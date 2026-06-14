@@ -55,6 +55,18 @@ import type {
 import type { ServerRemoveKeybindingInput, ServerUpsertKeybindingInput } from "./server.ts";
 import * as Schema from "effect/Schema";
 import type {
+  DiscoveredLocalServerList,
+  PreviewCloseInput,
+  PreviewEvent,
+  PreviewListInput,
+  PreviewListResult,
+  PreviewNavigateInput,
+  PreviewOpenInput,
+  PreviewRefreshInput,
+  PreviewReportStatusInput,
+  PreviewSessionSnapshot,
+} from "./preview.ts";
+import type {
   ClientOrchestrationCommand,
   OrchestrationGetFullThreadDiffInput,
   OrchestrationGetFullThreadDiffResult,
@@ -402,6 +414,97 @@ export const DesktopCloudAuthFetchResultSchema = Schema.Struct({
 });
 export type DesktopCloudAuthFetchResult = typeof DesktopCloudAuthFetchResultSchema.Type;
 
+/**
+ * Renderer-facing snapshot of a desktop preview tab. Mirrors the main-process
+ * PreviewTabState shape but uses serialisable primitives only.
+ */
+export type DesktopPreviewNavStatus =
+  | { kind: "Idle" }
+  | { kind: "Loading"; url: string; title: string }
+  | { kind: "Success"; url: string; title: string }
+  | {
+      kind: "LoadFailed";
+      url: string;
+      title: string;
+      code: number;
+      description: string;
+    };
+
+export interface DesktopPreviewTabState {
+  tabId: string;
+  webContentsId: number | null;
+  navStatus: DesktopPreviewNavStatus;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  /** Current zoom factor (1.0 = 100%). */
+  zoomFactor: number;
+  updatedAt: string;
+}
+
+/**
+ * Static config a renderer needs to mount a preview `<webview>`. Returned
+ * atomically by `DesktopPreviewBridge.getPreviewConfig()` so the renderer
+ * doesn't have to wait on three separate IPC round-trips before the webview
+ * can attach.
+ */
+export interface DesktopPreviewWebviewConfig {
+  /** `persist:t3code-preview` (or whatever the desktop chose). */
+  partition: string;
+  /**
+   * Canonical `<webview webpreferences="...">` string. Encodes the security
+   * posture (sandboxed but contextIsolation off so the picker preload can
+   * read the page's React DevTools hook). Always present.
+   */
+  webPreferences: string;
+  /**
+   * Absolute `file://`-style URL to the picker preload bundle. Set to null
+   * when the bundle isn't present (older builds, broken install) — the
+   * renderer must then disable element-pick affordances.
+   */
+  preloadUrl: string | null;
+}
+
+/**
+ * Single stack frame captured by react-grab's `getElementContext`. We surface
+ * the source file/line so coding agents can jump straight to the JSX that
+ * produced the picked DOM node.
+ */
+export interface PickedElementStackFrame {
+  functionName: string | null;
+  fileName: string | null;
+  lineNumber: number | null;
+  columnNumber: number | null;
+}
+
+/**
+ * A successful element pick from the preview webview. All fields are
+ * best-effort — pages that don't ship a React fiber tree (or aren't running
+ * in dev) will still produce a usable payload (selector + html preview),
+ * just without component / source attribution.
+ */
+export interface PickedElementPayload {
+  /** URL of the page the element was picked on. */
+  pageUrl: string;
+  /** Optional `<title>` of that page (best-effort). */
+  pageTitle: string | null;
+  /** Lowercase tag name, e.g. `"button"`. */
+  tagName: string;
+  /** CSS selector resolving back to the element on a re-render. */
+  selector: string | null;
+  /** Truncated outer-HTML preview (matches react-grab's `htmlPreview`). */
+  htmlPreview: string;
+  /** Nearest React component display name, or null when unavailable. */
+  componentName: string | null;
+  /** First source-mapped stack frame (file + line of the JSX source). */
+  source: PickedElementStackFrame | null;
+  /** Full owner-stack frames; can be empty. Useful for richer context. */
+  stack: ReadonlyArray<PickedElementStackFrame>;
+  /** Author CSS only (UA defaults stripped) — react-grab's `styles`. */
+  styles: string;
+  /** Wall-clock pick time as ISO-8601 string. */
+  pickedAt: string;
+}
+
 export interface DesktopBridge {
   getAppBranding: () => DesktopAppBranding | null;
   getLocalEnvironmentBootstrap: () => DesktopEnvironmentBootstrap | null;
@@ -460,6 +563,48 @@ export interface DesktopBridge {
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
   installUpdate: () => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
+  /**
+   * Desktop-only preview surface. Present iff the renderer is hosted by the
+   * Electron desktop build; web builds have `preview === undefined`.
+   */
+  preview?: DesktopPreviewBridge;
+}
+
+export interface DesktopPreviewBridge {
+  createTab: (tabId: string) => Promise<void>;
+  closeTab: (tabId: string) => Promise<void>;
+  registerWebview: (tabId: string, webContentsId: number) => Promise<void>;
+  navigate: (tabId: string, url: string) => Promise<void>;
+  goBack: (tabId: string) => Promise<void>;
+  goForward: (tabId: string) => Promise<void>;
+  refresh: (tabId: string) => Promise<void>;
+  zoomIn: (tabId: string) => Promise<void>;
+  zoomOut: (tabId: string) => Promise<void>;
+  resetZoom: (tabId: string) => Promise<void>;
+  /** Reload bypassing the HTTP cache. */
+  hardReload: (tabId: string) => Promise<void>;
+  /** Open the guest webview's DevTools (detached). */
+  openDevTools: (tabId: string) => Promise<void>;
+  /** Drop cookies + storage data for the preview partition (all tabs). */
+  clearCookies: () => Promise<void>;
+  /** Drop the HTTP cache for the preview partition (all tabs). */
+  clearCache: () => Promise<void>;
+  /**
+   * One-shot config for mounting a preview `<webview>`. Replaces three
+   * earlier round-trip calls (`getBrowserPartition`, `getWebviewPreferences`,
+   * `getPickPreloadPath`) so adding a new field here only requires touching
+   * the contract + main, not the renderer's mount logic.
+   */
+  getPreviewConfig: () => Promise<DesktopPreviewWebviewConfig>;
+  /**
+   * Activate the in-page element picker for the given tab. Resolves with
+   * the picked payload, or `null` when the user cancels (Escape / nav). The
+   * promise rejects if the picker can't be activated (no webview, etc.).
+   */
+  pickElement: (tabId: string) => Promise<PickedElementPayload | null>;
+  /** Cancel an in-flight `pickElement(tabId)` (renderer-side teardown). */
+  cancelPickElement: (tabId: string) => Promise<void>;
+  onStateChange: (listener: (tabId: string, state: DesktopPreviewTabState) => void) => () => void;
 }
 
 /**
@@ -617,6 +762,19 @@ export interface EnvironmentApi {
       options?: {
         onResubscribe?: () => void;
       },
+    ) => () => void;
+  };
+  preview: {
+    open: (input: typeof PreviewOpenInput.Encoded) => Promise<PreviewSessionSnapshot>;
+    navigate: (input: typeof PreviewNavigateInput.Encoded) => Promise<PreviewSessionSnapshot>;
+    refresh: (input: typeof PreviewRefreshInput.Encoded) => Promise<void>;
+    close: (input: typeof PreviewCloseInput.Encoded) => Promise<void>;
+    list: (input: typeof PreviewListInput.Encoded) => Promise<PreviewListResult>;
+    reportStatus: (input: typeof PreviewReportStatusInput.Encoded) => Promise<void>;
+    onEvent: (callback: (event: PreviewEvent) => void) => () => void;
+    subscribePorts: (
+      callback: (servers: DiscoveredLocalServerList) => void,
+      options?: { onResubscribe?: () => void },
     ) => () => void;
   };
 }
