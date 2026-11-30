@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { FileIcon, FolderIcon, PlusIcon } from "lucide-react";
 import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
@@ -14,36 +14,79 @@ import {
 import { useMatterComposerAppearance } from "../../matterComposerAppearance";
 import { shouldShowComposerContextStrip } from "../BranchToolbar.logic";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { composerFloatingLayerProps } from "./composerEventScope";
 
 /** The final-choice composer's attach control: a plus, where upstream draws a paperclip. */
 export function MatterComposerAttachButton({
   onOpenPicker,
+  onPickFolder,
 }: {
   readonly onOpenPicker: () => void;
+  /** Present when a folder can be attached; the plus then opens a Files / Folder menu. */
+  readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  if (onPickFolder === undefined) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              data-matter-composer-attach=""
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={onOpenPicker}
+              aria-label={gt("Attach files")}
+            />
+          }
+        >
+          <PlusIcon />
+        </TooltipTrigger>
+        <TooltipPopup>
+          <T>Attach files</T>
+        </TooltipPopup>
+      </Tooltip>
+    );
+  }
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            data-matter-composer-attach=""
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={onOpenPicker}
-            aria-label={gt("Attach files")}
-          />
-        }
-      >
-        <PlusIcon />
-      </TooltipTrigger>
-      <TooltipPopup>
-        <T>Attach files</T>
-      </TooltipPopup>
-    </Tooltip>
+    <Menu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  data-matter-composer-attach=""
+                  aria-label={gt("Attach files or a folder")}
+                />
+              }
+            />
+          }
+        >
+          <PlusIcon />
+        </TooltipTrigger>
+        <TooltipPopup>
+          <T>Attach files or a folder</T>
+        </TooltipPopup>
+      </Tooltip>
+      <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
+        <MenuItem onClick={onOpenPicker}>
+          <FileIcon />
+          <T context="attach menu item, opens a file picker">Files…</T>
+        </MenuItem>
+        <MenuItem onClick={onPickFolder}>
+          <FolderIcon />
+          <T context="attach menu item, opens a folder picker">Folder…</T>
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
   );
 }
 

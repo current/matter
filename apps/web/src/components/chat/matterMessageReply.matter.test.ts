@@ -214,6 +214,7 @@ describe("composerCommandKeyHandler Escape reply dismissal", () => {
         isDesktop: false,
       }),
       sendShortcut: "enter",
+      composerRichTextEnabled: false,
       routeKind: "server",
       phase: "ready",
       canSteer: false,
