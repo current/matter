@@ -23,7 +23,7 @@ import { IssueGlyph } from "../../issue/issuePresentation";
 import { PullRequestGlyph } from "../../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
-import { useSidebar } from "../../ui/sidebar";
+import { useSidebarMobile } from "../../ui/sidebar";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "../mainAppLocation";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
@@ -42,7 +42,7 @@ export function MatterStatusLine() {
   const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const environment = usePrimaryEnvironment();
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();

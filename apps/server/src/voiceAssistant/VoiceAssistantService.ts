@@ -2172,7 +2172,9 @@ const make = Effect.gen(function* () {
             Effect.catch((error) => Effect.succeed({ ok: false as const, error: error.message })),
           );
           if (loaded.ok) {
-            const latest = ThreadManagementService.latestRun(loaded.projection);
+            const latest = loaded.projection.runs.toSorted(
+              (left, right) => right.ordinal - left.ordinal,
+            )[0];
             const messages = loaded.projection.messages.slice(-8).map((message) => ({
               role: message.role,
               text: truncate(message.text, 600),

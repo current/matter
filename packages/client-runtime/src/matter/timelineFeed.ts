@@ -68,8 +68,12 @@ export interface MatterThreadItem {
 /**
  * A row status as each client's thread list resolves it (web's sidebar status, mobile's list
  * status). Both fold an opened failure back to "ready"; mobile reports "preparing" as "working".
+ * Mobile's connection states say nothing about the run, so they file like "ready".
  */
 export type MatterRowStatusInput =
+  | "connecting"
+  | "reconnecting"
+  | "offline"
   | "approval"
   | "input"
   | "request"

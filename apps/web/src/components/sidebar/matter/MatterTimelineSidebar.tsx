@@ -24,7 +24,7 @@ import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
-import { useSidebar } from "../../ui/sidebar";
+import { useSidebarMobile } from "../../ui/sidebar";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning } from "../SidebarUpdatePill";
@@ -893,7 +893,7 @@ export function MatterTimelineSidebar({
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const { items, children, projects, activeThreadKey, nowMs, keybindings, actions } = model;
   const [storedProjectFilter, setProjectFilter] = useMatterInboxProjectFilter();
   const [sort, setSort] = useMatterTimelineSort();

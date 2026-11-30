@@ -36,7 +36,7 @@ import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
 import { filterSidebarV2VisibleThreads } from "../../Sidebar.logic";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
-import { useSidebar } from "../../ui/sidebar";
+import { useSidebarMobile } from "../../ui/sidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
 import {
   toMatterThreadItem,
@@ -93,7 +93,7 @@ export interface MatterSidebarModel {
 export function useMatterSidebarModel(): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const threads = useQuietThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const projectGroups = useSidebarProjectGroups();

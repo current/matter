@@ -31,7 +31,7 @@ import {
 } from "../../desktopUpdate.logic";
 import { T3Wordmark } from "../../T3Wordmark";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
-import { useSidebar } from "../../ui/sidebar";
+import { useSidebarMobile } from "../../ui/sidebar";
 import { useNavigateToMainApp } from "../mainAppLocation";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
@@ -444,7 +444,7 @@ export function MatterFooter({ nowMs }: { nowMs: number }) {
   const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const pathname = useLocation({ select: (location) => location.pathname });
   const onSettings = pathname.startsWith("/settings");
   const primaryId = usePrimaryEnvironmentId();

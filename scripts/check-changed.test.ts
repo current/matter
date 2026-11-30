@@ -472,16 +472,7 @@ function launcherFixture() {
   }
   write(".gitignore", "node_modules/\nrecords/\n");
   write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
-  write(
-    "package.json",
-    JSON.stringify({
-      type: "module",
-      scripts: {
-        "knip:check:files": "knip --include files",
-        "knip:check:exports": "knip --exports",
-      },
-    }),
-  );
+  write("package.json", JSON.stringify({ type: "module" }));
   write("packages/example/package.json", JSON.stringify({ name: "example" }));
   const source = "packages/example/space & (draft) %PATH% ! 研究.ts";
   write(source, "export const value = 1;\n");
@@ -626,9 +617,7 @@ it("lints an Astro component and runs knip when only it changed", () => {
     "--no-error-on-unmatched-pattern",
     page,
   ]);
-  const commands = calls.map(({ args }) => args);
-  expect(commands).toContainEqual(["exec", "knip", "--include", "files"]);
-  expect(commands).toContainEqual(["exec", "knip", "--exports"]);
+  expect(calls.map(({ args }) => args)).toContainEqual(["run", "knip:check"]);
 });
 
 it.each(["install", "lint"])("reports a failing %s step with its output", (step) => {
@@ -712,7 +701,7 @@ it("skips knip and browser tests with --fast and says so", () => {
   expect(full.status, full.stdout + full.stderr).toBe(0);
   const fullCommands = project.calls().map(({ args }) => args);
   expect(fullCommands.some((args) => args[0] === "lint")).toBe(false);
-  expect(fullCommands).toContainEqual(["exec", "knip", "--exports"]);
+  expect(fullCommands).toContainEqual(["run", "knip:check"]);
   expect(fullCommands.find((args) => args[0] === "test")).toContain(
     "packages/example/widget.browser.test.ts",
   );

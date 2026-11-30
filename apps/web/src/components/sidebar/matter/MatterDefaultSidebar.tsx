@@ -23,7 +23,7 @@ import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { IssueGlyph } from "../../issue/issuePresentation";
 import { PullRequestGlyph } from "../../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
-import { useSidebar } from "../../ui/sidebar";
+import { useSidebarMobile } from "../../ui/sidebar";
 import {
   buildThreadGroups,
   compactAge,
@@ -321,7 +321,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
   const gt = useGT();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const { items, children, projects, activeThreadKey, nowMs, keybindings, actions } = model;
   const [storedProjectFilter, setProjectFilter] = useMatterInboxProjectFilter();
   const [sort, setSort] = useMatterSortMode();
