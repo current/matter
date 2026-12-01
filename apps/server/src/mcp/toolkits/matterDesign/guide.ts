@@ -217,7 +217,8 @@ You MUST evaluate each checkpoint below and sum them up in a one-line verdict, "
 - Alignment: elements that should share a vertical or horizontal lane but don't; icons or actions misaligned across repeated rows; labels, values and deltas in sibling tiles or rows sitting on different lines; content edges inset differently on one screen (20px here, 28px there).
 - Frame fit: content clipped at the frame's edge, or a band of empty ground at the bottom. A hugging frame fits its content by itself; a fixed frame that shows either gets design_update_layout with heightMode "hug", never a guessed height.
 - Copy and data: parts sum to their totals and percentages match their counts; a weekday agrees with its date (work it out, or drop the weekday); nothing uses what the flow has not collected yet (no first name before sign-up); no line contradicts the offer (a headline price that differs from the plan's, "free" beside a charge).
-- Duplicates and states: the same action twice on one screen (two "Sign in"), or states that contradict each other (a live timer beside "finished").
+- Duplicates and states: the same action twice on one screen (two "Sign in"), or states that contradict each other (a live timer beside "finished"). A button says what it does, never what the person feels ("That felt good").
+- Claims: a caption or annotation that interprets the data is checked against it (the "biggest drop" is the largest loss in the funnel shown; an estimate uses the right base); an AI or summary feature shows output that matches its own input exactly; a price, allowance or discount says who and what it applies to (per seat or per team, and the annual total).
 - Marks and imagery: initials in a tile where a company's mark belongs, a lone icon standing in for a product photo, an empty image box.
 - Signs of generated design: any item from the list under Craft that has no reason in this design.
 - Repetition: grid-like sameness. Vary scale, weight or spacing to create visual interest.
@@ -309,6 +310,7 @@ ${rotateForSeed(SCENE_PAIRINGS, seed)
   - warm off-white × red, orange, terracotta or burnt sienna: a recent cliché
   - warm off-white × fluorescent: neon does not belong on a sun-bleached ground
   - dark navy or charcoal × electric purple, lime or teal: overused in 2019–2024 SaaS
+  - deep navy or ink blue × amber, mustard or warm yellow: the default night look of generated apps (a nocturnal lean wants its own scene's light: sodium orange, neon, moonlight, a screen's glow)
   - pure white × muted earth tone: earth tones fall flat on pure white; they want a tinted ground from the same scene
   - tinted warm ground × any high-chroma accent: the tint mutes the chroma; use pure white or pure black instead
 - Neutrals:
@@ -352,7 +354,7 @@ A design that is tidy but could belong to any product in its category has no con
 - Find it in the product's own world: the object, place or ritual the product stands in for, or the moment where it pays off for the person (the first payment split, the song recognised, the plant watered on time). Sketch two or three and drop the one any competitor would ship. Name it in the brief in a few words.
 - Let the person try that moment rather than read about it or configure it: a flow that does the first real step with them, a hero that shows the result happening, an empty state that starts the work. A run of forms asking for preferences is setup, not a concept; ask for a choice only where the product cannot work without it, and make that choice feel like part of the idea.
 - Carry it through every frame: one motif or object that changes from screen to screen (fills, grows, moves, turns, gets used), headlines written in its language, options named in it with the plain meaning beside them (a name and a time, a name and a size), and quiet chrome so the idea holds the screen.
-- Keep it honest: the idea serves understanding. A label the person must act on stays plain, and screens whose job is clarity (settings, tables, dashboards) carry the concept in one place (the headline metric, the empty state, the one image), not in every label.
+- Keep it honest: the idea serves understanding. Name one or two moments in the concept's language and keep the rest plain: themed words on every heading, option and button read as generated copy. A label the person must act on stays plain, and screens whose job is clarity (settings, tables, dashboards) carry the concept in one place (the headline metric, the empty state, the one image), not in every label.
 
 ## Workflow
 
