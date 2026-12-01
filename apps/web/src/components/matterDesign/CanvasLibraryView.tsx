@@ -573,8 +573,8 @@ export default function CanvasLibraryView() {
                 <SearchInput
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder={gt("Search works")}
-                  aria-label={gt("Search works")}
+                  placeholder={gt("Search canvases")}
+                  aria-label={gt("Search canvases")}
                 />
               </div>
               <SegmentedPicker<View>
