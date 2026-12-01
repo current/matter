@@ -7,7 +7,7 @@ import type {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   MatterApiError,
@@ -79,6 +79,14 @@ type RecapView =
 
 const isMatterApiError = Schema.is(MatterApiError);
 
+/** Placeholder line widths (%) shaped like a typical recap, so the dialog keeps its size. */
+const RECAP_SKELETON: ReadonlyArray<ReadonlyArray<number>> = [
+  [100, 65],
+  [96, 40, 92, 55, 98, 35, 90, 50],
+  [100, 94, 40],
+  [100, 60],
+];
+
 const toProblem = (error: unknown): MatterRecapProblem =>
   isMatterApiError(error)
     ? matterRecapProblem(error)
@@ -127,13 +135,16 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
   const [view, setView] = useState<RecapView>({ phase: "loading", stale: null });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const threadId = props.threadRef.threadId;
+  // The request in flight, so closing the dialog or retrying drops a late answer.
+  const requestRef = useRef<AbortController | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the recap from the thread's server while the dialog is open
   useEffect(() => {
     if (config === null) return;
     const controller = new AbortController();
+    requestRef.current = controller;
     void loadRecap(config, threadId, controller.signal, setView);
-    return () => controller.abort();
+    return () => requestRef.current?.abort();
   }, [config, threadId]);
 
   const labels = {
@@ -144,6 +155,11 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
   };
   const shown =
     view.phase === "ready" ? view.recap : view.phase === "loading" ? view.stale : view.stale;
+  const isEmptyState =
+    view.phase === "error" &&
+    (view.problem === "nothing_to_recap" ||
+      view.problem === "not_found" ||
+      view.problem === "unsupported");
   const problemText: Record<MatterRecapProblem, string> = {
     not_found: gt("This thread no longer exists."),
     nothing_to_recap: gt("Nothing to recap yet: the agent hasn't replied."),
@@ -160,21 +176,25 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
         ? gt("Reading the thread…")
         : gt("Updating with the newest messages…")
       : view.phase === "ready"
-        ? gt("Made {age}", { age: formatRelativeTimeLabel(view.recap.generatedAt) })
+        ? gt("Updated {age}", { age: formatRelativeTimeLabel(view.recap.generatedAt) })
         : null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && closeMatterThreadRecap()}>
       <DialogPopup className="max-w-lg" data-matter-thread-recap="">
         <DialogHeader>
-          <DialogTitle>{gt("Recap")}</DialogTitle>
-          <DialogDescription>{thread?.title ?? ""}</DialogDescription>
+          <DialogTitle>{thread?.title ?? gt("Recap")}</DialogTitle>
+          {thread === null ? null : <DialogDescription>{gt("Recap")}</DialogDescription>}
         </DialogHeader>
         <DialogPanel>
           {view.phase === "error" ? (
-            <p className="mb-3 text-destructive-foreground text-sm" role="alert">
-              {problemText[view.problem]}
-            </p>
+            isEmptyState ? (
+              <p className="text-muted-foreground text-sm">{problemText[view.problem]}</p>
+            ) : (
+              <p className="mb-3 text-destructive-foreground text-sm" role="alert">
+                {problemText[view.problem]}
+              </p>
+            )
           ) : null}
           {shown !== null ? (
             <div
@@ -204,10 +224,14 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
             </div>
           ) : view.phase === "loading" ? (
             <div className="space-y-4" aria-busy>
-              {[0.7, 0.9, 0.55].map((width) => (
-                <div key={width} className="space-y-2">
+              {RECAP_SKELETON.map((lines, section) => (
+                // oxlint-disable-next-line react/no-array-index-key -- a fixed placeholder layout
+                <div key={section} className="space-y-2">
                   <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-4" style={{ width: `${width * 100}%` }} />
+                  {lines.map((width, line) => (
+                    // oxlint-disable-next-line react/no-array-index-key -- a fixed placeholder layout
+                    <Skeleton key={line} className="h-4" style={{ width: `${width}%` }} />
+                  ))}
                 </div>
               ))}
             </div>
@@ -217,17 +241,17 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
           <span className="me-auto text-muted-foreground text-xs" aria-live="polite">
             {status}
           </span>
-          {view.phase === "error" &&
-          view.problem !== "nothing_to_recap" &&
-          view.problem !== "not_found" &&
-          view.problem !== "unsupported" ? (
+          {view.phase === "error" && !isEmptyState ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
                 if (config === null) return;
+                requestRef.current?.abort();
+                const controller = new AbortController();
+                requestRef.current = controller;
                 setView({ phase: "loading", stale: view.stale });
-                void loadRecap(config, threadId, new AbortController().signal, setView);
+                void loadRecap(config, threadId, controller.signal, setView);
               }}
             >
               {gt("Try again")}
@@ -247,9 +271,15 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
               {isCopied ? gt("Copied!") : gt("Copy as Markdown")}
             </Button>
           ) : null}
-          <Button size="sm" onClick={closeMatterThreadRecap}>
-            {gt("Done")}
-          </Button>
+          {view.phase === "ready" ? (
+            <Button size="sm" onClick={closeMatterThreadRecap}>
+              {gt("Done")}
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={closeMatterThreadRecap}>
+              {gt("Close")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>
