@@ -52,7 +52,6 @@ import {
   FieldLetter,
   InspectorActionRow,
   InspectorCheckbox,
-  InspectorExpand,
   InspectorIcon,
   InspectorNumberField,
   InspectorRow,
@@ -341,26 +340,27 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
   );
 }
 
-/** X/Y, rotation, W/H and constraints of layers, in this row order. */
+/**
+ * X/Y, W/H, rotation and constraints of layers, in this row order, on the two-column grid.
+ * Rotation takes the left column, its 90° button inside the field.
+ */
 function LayerGeometry({ model }: { model: InspectorModel }) {
   const gt = useGT();
   const absolute = model.value(isAbsolute) === true;
-  const rotation = <RotationField model={model} />;
-  const rotate90 = model.readOnly ? null : <Rotate90Button model={model} />;
   return (
     <>
       {absolute ? (
-        <InspectorRow columns={3} dense trailing={rotate90}>
+        <InspectorRow>
           <PositionField model={model} axis="x" />
           <PositionField model={model} axis="y" />
-          {rotation}
         </InspectorRow>
-      ) : (
-        <InspectorRow trailing={rotate90}>{rotation}</InspectorRow>
-      )}
+      ) : null}
       <InspectorRow>
         <SizeField model={model} axis="width" />
         <SizeField model={model} axis="height" />
+      </InspectorRow>
+      <InspectorRow>
+        <RotationField model={model} />
       </InspectorRow>
       {absolute ? (
         <InspectorRow>
@@ -391,7 +391,9 @@ function RotationField({ model }: { model: InspectorModel }) {
   return (
     <InspectorNumberField
       label={<InspectorIcon icon={RotateCwIcon} small />}
+      labelTooltip={gt("Rotation")}
       suffix="°"
+      trailing={model.readOnly ? undefined : <Rotate90Button model={model} />}
       ariaLabel={gt("Rotation")}
       {...mixedNumber(model.value(rotationOf))}
       unit="deg"
@@ -414,7 +416,8 @@ function Rotate90Button({ model }: { model: InspectorModel }) {
     <IconButton
       label={gt("Rotate 90°")}
       tooltip={gt("Rotate 90° clockwise (⌥ for counterclockwise)")}
-      size="icon-xs"
+      size="icon-micro"
+      className="text-muted-foreground"
       onClick={(event) => {
         const step = event.altKey ? -90 : 90;
         void model.commit((target) =>
@@ -422,7 +425,7 @@ function Rotate90Button({ model }: { model: InspectorModel }) {
         );
       }}
     >
-      <InspectorIcon icon={RotateCwSquareIcon} />
+      <InspectorIcon icon={RotateCwSquareIcon} small />
     </IconButton>
   );
 }
@@ -687,7 +690,8 @@ function FlexGroup({
     );
   const crossDisabled = state.wrap !== true;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    // While focus is in here, the canvas shows the selection's padding and gap handles.
+    <div data-canvas-spacing-controls="" className="flex min-w-0 flex-col gap-1.5">
       <InspectorSubheader title={gt("Flex")}>
         <InspectorToggleGroup<"row" | "column">
           compact
@@ -830,7 +834,7 @@ function FlexBody({
           icon={(axis === "main") === column ? SeparatorHorizontalIcon : SeparatorVerticalIcon}
         />
       }
-      suffix={axis === "main" ? gt("Gap") : gt("Line gap")}
+      labelTooltip={axis === "main" ? gt("Gap") : gt("Line gap")}
       ariaLabel={axis === "main" ? gt("Gap") : gt("Line gap")}
       {...mixedNumber(mergeValues(targets.map(axis === "main" ? mainGapOf : crossGapOf)))}
       min={0}
@@ -997,6 +1001,7 @@ function PaddingRows({
   ) => (
     <InspectorNumberField
       label={<InspectorIcon icon={icon} />}
+      labelTooltip={ariaLabel}
       ariaLabel={ariaLabel}
       {...number}
       min={0}
@@ -1011,43 +1016,41 @@ function PaddingRows({
     />
   );
   const side = (name: (typeof SIDES)[number]) => merge((target) => sides(target)[name]);
-  return (
-    <div className="flex min-w-0 flex-col">
-      <InspectorRow
-        dense={dense}
-        trailing={
-          <InspectorToggle
-            label={gt("Individual padding")}
-            pressed={individual}
-            onPressedChange={setIndividual}
-          >
-            <InspectorIcon icon={MoveIcon} />
-          </InspectorToggle>
-        }
-      >
-        {field(
-          ["padding-left", "padding-right"],
-          MoveHorizontalIcon,
-          gt("Horizontal padding"),
-          pair("left", "right"),
-        )}
-        {field(
-          ["padding-top", "padding-bottom"],
-          MoveVerticalIcon,
-          gt("Vertical padding"),
-          pair("top", "bottom"),
-        )}
+  const toggle = (
+    <InspectorToggle
+      label={gt("Individual padding")}
+      pressed={individual}
+      onPressedChange={setIndividual}
+    >
+      <InspectorIcon icon={MoveIcon} />
+    </InspectorToggle>
+  );
+  // One way to set padding at a time: the horizontal and vertical pair, or each side.
+  return individual ? (
+    <div className={cn("flex min-w-0 flex-col", dense ? "gap-1.5" : "gap-2")}>
+      <InspectorRow dense={dense} trailing={toggle}>
+        {field(["padding-left"], ArrowLeftToLineIcon, gt("Left padding"), side("left"))}
+        {field(["padding-top"], ArrowUpToLineIcon, gt("Top padding"), side("top"))}
       </InspectorRow>
-      <InspectorExpand open={individual} dense={dense}>
-        <InspectorRow dense={dense}>
-          {field(["padding-left"], ArrowLeftToLineIcon, gt("Left padding"), side("left"))}
-          {field(["padding-top"], ArrowUpToLineIcon, gt("Top padding"), side("top"))}
-        </InspectorRow>
-        <InspectorRow dense={dense}>
-          {field(["padding-right"], ArrowRightToLineIcon, gt("Right padding"), side("right"))}
-          {field(["padding-bottom"], ArrowDownToLineIcon, gt("Bottom padding"), side("bottom"))}
-        </InspectorRow>
-      </InspectorExpand>
+      <InspectorRow dense={dense} trailing={<span aria-hidden className="w-7 shrink-0 sm:w-6" />}>
+        {field(["padding-right"], ArrowRightToLineIcon, gt("Right padding"), side("right"))}
+        {field(["padding-bottom"], ArrowDownToLineIcon, gt("Bottom padding"), side("bottom"))}
+      </InspectorRow>
     </div>
+  ) : (
+    <InspectorRow dense={dense} trailing={toggle}>
+      {field(
+        ["padding-left", "padding-right"],
+        MoveHorizontalIcon,
+        gt("Horizontal padding"),
+        pair("left", "right"),
+      )}
+      {field(
+        ["padding-top", "padding-bottom"],
+        MoveVerticalIcon,
+        gt("Vertical padding"),
+        pair("top", "bottom"),
+      )}
+    </InspectorRow>
   );
 }
