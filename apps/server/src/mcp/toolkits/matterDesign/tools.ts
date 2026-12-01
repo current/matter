@@ -15,7 +15,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Prompt, Tool, Toolkit } from "effect/ai";
+import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
 
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
@@ -91,7 +91,8 @@ const CreateCanvasTool = Tool.make("design_create_canvas", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const OpenCanvasTool = Tool.make("design_open_canvas", {
   ...shared,
@@ -100,7 +101,8 @@ const OpenCanvasTool = Tool.make("design_open_canvas", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ReadCanvasTool = Tool.make("design_read_canvas", {
   ...shared,
@@ -118,7 +120,8 @@ const CreateFolderTool = Tool.make("design_create_folder", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const UpdateCanvasTool = Tool.make("design_update_canvas", {
   ...shared,
@@ -133,7 +136,8 @@ const UpdateCanvasTool = Tool.make("design_update_canvas", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const DuplicateCanvasTool = Tool.make("design_duplicate_canvas", {
   ...shared,
@@ -142,7 +146,8 @@ const DuplicateCanvasTool = Tool.make("design_duplicate_canvas", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const UpdatePagesTool = Tool.make("design_update_pages", {
   ...shared,
@@ -151,7 +156,8 @@ const UpdatePagesTool = Tool.make("design_update_pages", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const PutFrameTool = Tool.make("design_put_frame", {
   ...shared,
@@ -160,7 +166,8 @@ const PutFrameTool = Tool.make("design_put_frame", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ReadLayersTool = Tool.make("design_read_layers", {
   ...shared,
@@ -235,7 +242,8 @@ const ReadSelectionTool = Tool.make("design_read_selection", {
   success: Result,
 })
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
@@ -244,7 +252,8 @@ const EditLayersTool = Tool.make("design_edit_layers", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
@@ -253,7 +262,8 @@ const UpdateLayoutTool = Tool.make("design_update_layout", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const AddFontTool = Tool.make("design_add_font", {
   ...shared,
@@ -265,7 +275,8 @@ const AddFontTool = Tool.make("design_add_font", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ImportAssetTool = Tool.make("design_import_asset", {
   ...shared,
@@ -278,7 +289,8 @@ const ImportAssetTool = Tool.make("design_import_asset", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ListCommentsTool = Tool.make("design_list_comments", {
   ...shared,
@@ -305,7 +317,8 @@ const ReplyCommentTool = Tool.make("design_reply_comment", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const FinishTool = Tool.make("design_finish", {
   ...shared,
@@ -314,7 +327,8 @@ const FinishTool = Tool.make("design_finish", {
   success: Result,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
