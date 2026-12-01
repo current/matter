@@ -2,6 +2,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import type { OpenPreviewMutation } from "./browser/openFileInPreview";
 import type { ClosedView, ClosedViewEntry } from "./closedViewStore";
+import { openCanvasPane } from "./components/matterDesign/canvasPaneOpen";
 import { openPreviewSession } from "./components/preview/openPreviewSession";
 import {
   rightPanelHostRef,
@@ -162,6 +163,9 @@ export async function reopenClosedView(
       break;
     case "linked-thread":
       panels.openLinkedThread(ref, surface);
+      break;
+    case "design":
+      openCanvasPane(ref, surface.workId, surface.pageId);
       break;
     default:
       panels.open(ref, surface.kind);
