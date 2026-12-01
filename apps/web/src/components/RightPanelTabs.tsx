@@ -125,6 +125,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { MatterDesignTabIcon } from "~/components/matterDesign/canvasPaneOpen";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -638,6 +639,8 @@ function surfaceTitle(
     case "thread":
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
+    case "design":
+      return surface.title ?? resolve(msg("Design"));
     case "linked-thread":
       return linkedThreadTitle(
         surface,
@@ -737,6 +740,8 @@ function SurfaceIcon({
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
+    case "design":
+      return <MatterDesignTabIcon surface={surface} />;
     case "device":
       return surface.target?.platform === "ios" ? (
         <AppleIcon className="size-3 shrink-0" />
