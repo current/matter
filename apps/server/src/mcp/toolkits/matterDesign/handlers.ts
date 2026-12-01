@@ -9,6 +9,7 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
+import { compareDesignWithBuild, renderDesignForCompare } from "./designCompare.ts";
 import { loadDesignIconSets, searchDesignIcons } from "./designIcons.ts";
 import { MatterDesignImageToolkit, MatterDesignToolkit } from "./tools.ts";
 
@@ -163,6 +164,11 @@ export const layerImages = McpToolAccess.toLayer(MatterDesignImageToolkit, {
   ),
   design_read_image: McpToolAccess.reads((args) =>
     run((tools, call) => tools.readImage(args, call)),
+  ),
+  design_compare: McpToolAccess.actsAsCaller((args) =>
+    compareDesignWithBuild(args, (store) =>
+      run((_tools, call) => renderDesignForCompare(store, args, call.signal)),
+    ),
   ),
 });
 

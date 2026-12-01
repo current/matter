@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { TrimmedNonEmptyString } from "../baseSchemas.ts";
+import { DesignFrameLiveUrl } from "./designLiveUrl.ts";
 
 export const DESIGN_CANVAS_MAX_FRAMES = 48;
 /** Serialized inline-styled HTML of one frame. Inline styles cost more bytes than classes. */
@@ -99,6 +100,8 @@ export const DesignFrame = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Not selectable or editable on the canvas (the frame's lock). Absent means unlocked. */
   locked: Schema.optional(Schema.Boolean),
+  /** The running app's page this frame is built as (a URL or a route), for Compare with build. */
+  liveUrl: Schema.optional(DesignFrameLiveUrl),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**

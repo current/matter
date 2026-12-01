@@ -1546,6 +1546,8 @@ describe("tool surface and guide", () => {
     "design_set_tokens",
     "design_import_project_tokens",
     "design_export",
+    // Navigates and resizes the agent's preview tab.
+    "design_compare",
   ]);
   // Token batches delete and rename; an import overwrites existing token values.
   const destructive = new Set([
@@ -1575,8 +1577,9 @@ describe("tool surface and guide", () => {
   });
 
   it("reminds every tool but the guide to read the guide first", () => {
+    // design_compare serves coding agents checking a build, who need no design method.
     for (const tool of tools)
-      if (tool.name !== "design_guide")
+      if (tool.name !== "design_guide" && tool.name !== "design_compare")
         expect(describeTool(tool.name), tool.name).toContain(GUIDE_FIRST);
     expect(describeTool("design_guide")).toContain("Call this first");
   });
@@ -2410,4 +2413,31 @@ describe("exports, font info and stored images", () => {
     });
     expect(textOf(none)).toContain("paints no image");
   });
+});
+
+it("links a frame to its live page through design_update_layout, and null clears it", async () => {
+  const { store, ops, callFor } = await setup();
+  const call = (name: string, args: Record<string, unknown>) =>
+    dispatch(ops, name, jsonDecoders.get(name)!(args) as never, {
+      ...callFor(),
+      signal: new AbortController().signal,
+    });
+  const page = { workId: "work", pageId: "page-main" };
+  await store.create({ id: "work", title: "Work" });
+  await store.putFrame({ ...page, frame });
+  const readHome = async () =>
+    ((await call("design_read_canvas", page)) as { page: { frames: Record<string, unknown>[] } })
+      .page.frames[0]!;
+
+  await call("design_update_layout", { ...page, frames: [{ id: "home", liveUrl: "/settings" }] });
+  expect(await readHome()).toMatchObject({ id: "home", liveUrl: "/settings" });
+  expect(() =>
+    jsonDecoders.get("design_update_layout")!({
+      ...page,
+      frames: [{ id: "home", liveUrl: "javascript:alert(1)" }],
+    }),
+  ).toThrow();
+
+  await call("design_update_layout", { ...page, frames: [{ id: "home", liveUrl: null }] });
+  expect(await readHome()).not.toHaveProperty("liveUrl");
 });

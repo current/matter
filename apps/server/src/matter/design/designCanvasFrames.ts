@@ -136,6 +136,7 @@ export function putDesignFrame(
     y: previous?.y ?? source.y ?? 0,
     ...(previous?.hidden ? { hidden: true } : {}),
     ...(previous?.locked ? { locked: true } : {}),
+    ...(previous?.liveUrl ? { liveUrl: previous.liveUrl } : {}),
     ...(imported.style ? { style: imported.style } : {}),
     layers: imported.layers,
     lastLayerEdit: { mutationId: `put_${revision}`, fingerprint, createdNodeIds: [] },

@@ -16,6 +16,7 @@ import {
   DesignLayerTree,
   DesignViewport,
 } from "./designCanvas.ts";
+import { DesignFrameLiveUrl } from "./designLiveUrl.ts";
 
 export const CanvasId = DesignFrameId;
 /**
@@ -444,6 +445,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Locks or unlocks the frame on the canvas (layers panel lock). */
   locked: Schema.optional(Schema.Boolean),
+  /** Links the frame to its page in the running app; null clears the link. */
+  liveUrl: Schema.optional(Schema.NullOr(DesignFrameLiveUrl)),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({

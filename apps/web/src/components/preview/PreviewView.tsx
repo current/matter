@@ -99,6 +99,7 @@ import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { usePreviewSession } from "./usePreviewSession";
 import { ZoomIndicator } from "./ZoomIndicator";
 import { AgentBrowserCursor } from "./AgentBrowserCursor";
+import { MatterDesignCompareBody } from "./MatterDesignCompare.matter";
 import { PreviewFindBar } from "./PreviewFindBar";
 import {
   findActiveBrowserRecordingRuntimeTabId,
@@ -1095,7 +1096,14 @@ export function PreviewView({
         }
       />
 
-      <div ref={serverBodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+      <MatterDesignCompareBody
+        bodyRef={serverBodyRef}
+        threadRef={threadRef}
+        tabId={tabId}
+        runtimeTabId={runtimeTabId}
+        zoomFactor={layoutZoomFactor}
+        serverSurface={isServerTab ? serverSurfaceRef : null}
+      >
         {runtimeTabId && snapshot && isServerTab ? (
           <>
             {viewport._tag !== "fill" && !showEmptyState && !isUnreachable ? (
@@ -1199,7 +1207,7 @@ export function PreviewView({
             />
           </div>
         ) : null}
-      </div>
+      </MatterDesignCompareBody>
     </div>
   );
 }
