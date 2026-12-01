@@ -13,6 +13,7 @@ import { FillSection } from "./FillSection";
 import { LayoutGridSection } from "./LayoutGridSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
+import { PathSections } from "./PathSections";
 import { SelectionColorsSection } from "./SelectionColorsSection";
 import {
   BlendingSection,
@@ -128,6 +129,7 @@ export function CanvasInspector({
           <BlendingSection model={model} />
           <FillSection model={model} />
           <SvgSection model={model} />
+          <PathSections model={model} />
           <TextSection model={model} />
           <UnderlineSection model={model} />
           <OutlineSection model={model} />
