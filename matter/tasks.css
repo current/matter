@@ -292,6 +292,10 @@
   color: var(--mtk-fg);
 }
 
+.mtk-thread-chip:is([data-state="needs"], [data-state="plan"]):not(:hover) > span:last-child {
+  color: var(--mtk-needs-ink);
+}
+
 .mtk-dot {
   width: 6px;
   height: 6px;
