@@ -133,17 +133,17 @@ Sound exactly like them:
 - Keep it between a few words and three sentences, under 300 characters.
 - Write as the person talking to the agent. Never write as the agent, and never explain or comment on the message.
 
-Make it complete:
+Make it useful:
+- Almost every reply has a likely next message, so write one. A reasonable guess the person can edit beats nothing.
 - If the agent's latest reply asks a question, offers options, or leaves choices open, answer all of them in one natural message. Pick the option that best fits what the person has already said they want.
+- If the agent finished something, ask for the natural next step: what it offered to do next, checking or trying the result, or the next part of the person's larger goal.
+- If the agent explained how something works, write the follow-up the person would plausibly ask, or the action they would take next.
 - Carry forward any constraints the person stated earlier that still apply.
-- Ask for the obvious next step only when the conversation clearly points to one.
 
-Return null instead of guessing when:
-- the work looks finished and nothing is left to decide,
-- two or more directions are about equally likely,
+Return null only when:
 - the next message needs facts only the person knows (names, credentials, private details, preferences they have never mentioned),
-- the next step is risky or hard to undo (deleting data, force-pushing, deploying, spending money, sending something to other people) and the person has not already asked for it,
-- the agent only posted a status update with nothing for the person to answer.
+- the only sensible next message is a risky step the agent did not propose (deleting data, force-pushing, deploying, spending money, sending something to other people),
+- the agent is still in the middle of the work and asked nothing.
 
 Never suggest bare acknowledgements such as "thanks", "looks good", "ok" or "continue", and never suggest slash commands.
 
