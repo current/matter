@@ -383,19 +383,22 @@ export default function CanvasWorkView({
           <CanvasSidePanel
             tab={tab}
             onTab={chooseTab}
-            chatThreadId={activeChat}
+            chatThreadRef={
+              activeChat && environmentId ? scopeThreadRef(environmentId, activeChat) : null
+            }
             commentCount={canvasCommentCount(work)}
             hidden={uiHidden}
             panels={{
-              chat: (
+              chat: environmentId ? (
                 <CanvasChatPanel
                   work={work}
                   pageId={page.id}
                   readOnly={readOnly}
+                  environmentId={environmentId}
                   preferredThreadId={chatThreadId}
                   onActiveThreadChange={setActiveChat}
                 />
-              ),
+              ) : null,
               layers: (
                 <>
                   <CanvasPagesSection

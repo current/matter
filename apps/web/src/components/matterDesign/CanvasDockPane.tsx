@@ -187,7 +187,7 @@ function DockPaneBody({
           to: "/design/$workId",
           params: { workId },
           search: {
-            page: page?.id ?? pageId ?? undefined,
+            ...((page?.id ?? pageId) ? { page: page?.id ?? pageId! } : {}),
             chat: hostThreadRef.threadId,
             env: hostThreadRef.environmentId,
           },

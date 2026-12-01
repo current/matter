@@ -35,6 +35,11 @@ const DESIGN_MANIFEST: AddonManifest = {
   platformRequirements: { surfaces: ["desktop", "web"] },
   dependencies: [],
   defaultEnabled: false,
+  onboarding: {
+    prompt: "Do you want a design canvas beside your chats?",
+    enableLabel: "Enable Matter Design",
+    skipLabel: "Skip",
+  },
   settingsRoute: "/settings/addons#addon-matter-design",
   contributions: ["settings", "sidebar-section", "routes", "commands", "agent-tools"],
   experimental: true,
