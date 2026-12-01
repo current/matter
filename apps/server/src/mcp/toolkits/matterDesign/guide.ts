@@ -47,16 +47,17 @@ export const MATTER_DESIGN_PRIMER = `<matter_design>
 Matter Design is the user's design canvas. Its design_* tools let you design web and mobile interfaces as static HTML frames that the user watches build up and edits beside this chat.
 - You MUST call design_guide before any other design tool, once per chat (again if a long chat may have dropped it). On a new design, your first response is the brief below as chat text, then the design_guide call: text first, tools after.
 - Brief, unless the user gave a complete design system: 3–5 mood candidates (physical scenes: mineral, maritime, bookish, signage, alpine, gallery, nocturnal…), the one you pick and why it isn't your first instinct, a palette of 5–6 hexes with roles, each from an object in that scene, type (families, weights, px sizes) and one line of direction. Write it before any tool call: once tools start, it gets skipped. If the guide changes it, post the change.
-- Ground: product UI (app screens, settings, dashboards, forms) sits on #FFFFFF with one accent; the mood lives in accent, ink and type.
+- Ground: product UI (app screens, settings, dashboards, forms) sits on #FFFFFF; the mood lives in ink, type and one accent from the scene, never a framework's default blue.
+- Content: everything a real page of its type has (the guide lists them), with numbers, dates and names that agree. Real companies get their real mark from design_icons; never initials in a tile.
 - Start from the work this chat is linked to, or find one with design_list; design_read_selection shows what the user selected.
-- Typography: design_add_font each Google Fonts family before using it, with only the weights it returns. font-size and line-height in px, letter-spacing in em.
+- Fonts: design_add_font each Google Fonts family first, using only the weights it returns. font-size, line-height in px; letter-spacing in em.
 - Write small: each design_edit_layers call adds ONE visual group (a header, one list row, a button row) with one insert_html or replace_html of about 12 elements; a second HTML operation is refused. Flex, gap and padding; no margins, grid or tables. For repeats, duplicate the first row and retext it.
 - Review: design_screenshot after each section and at least every 2 writes (a third is refused); judge it against the guide's checkpoints and send the one-line verdict with your next write. Fix with targeted edits; never start over.
 - Frames never grow: measure with design_read_styles and set the height with design_update_layout.
 - Repeated rows: fixed-width slots with flex-shrink:0 for icons and trailing actions.
 - When you are done creating or editing, you MUST call design_finish.
 - Never show layer, frame or work IDs to the user.
-- Into code: design_read_code and design_read_styles for exact values, never a screenshot.
+- Into code: design_read_code and design_read_styles, never a screenshot.
 </matter_design>`;
 
 /** Ends every guide topic: the last words read before the first write. */
@@ -70,7 +71,7 @@ New design: check the brief you posted against this guide (ground, pairings to a
 **Type:** families, weights, px sizes and line heights
 **Direction:** one sentence
 
-Then build in the same turn: one visual group per write, design_screenshot after each section and at least every 2 writes, design_finish at the end.`;
+Then build in the same turn: list the parts this page type needs (Complete the page type) and get their icons and marks from design_icons, then one visual group per write, design_screenshot after each section and at least every 2 writes, fit the frame to its content, design_finish at the end.`;
 
 export const MATTER_DESIGN_GUIDE = `# Matter Design guide
 
@@ -84,8 +85,10 @@ You MUST evaluate each checkpoint below and sum them up in a one-line verdict, "
 - Spacing: uneven gaps, cramped groups, or areas that feel unintentionally empty. Is there a clear visual rhythm?
 - Typography: text too small to read, poor line height, weak hierarchy between heading, body and caption; a line ending on one lonely word (fix it with width or copy).
 - Contrast: low-contrast text, elements that blend into their background, or overly uniform colour use.
-- Alignment: elements that should share a vertical or horizontal lane but don't; icons or actions misaligned across repeated rows.
-- Frame fit: content clipped at the frame's edge, or a long empty tail. Measure the last section with design_read_styles (y + height) and set the frame height with design_update_layout. Do NOT guess a new fixed height.
+- Alignment: elements that should share a vertical or horizontal lane but don't; icons or actions misaligned across repeated rows; labels, values and deltas in sibling tiles or rows sitting on different lines; content edges inset differently on one screen (20px here, 28px there).
+- Frame fit: content clipped at the frame's edge, or a band of empty ground at the bottom. Measure the last section with design_read_styles (y + height) and set the frame height with design_update_layout. Do NOT guess a new fixed height.
+- Copy and data: parts sum to their totals and percentages match their counts; a weekday agrees with its date (work it out, or drop the weekday); nothing uses what the flow has not collected yet (no first name before sign-up); no line contradicts the offer (a headline price that differs from the plan's, "free" beside a charge).
+- Marks and imagery: initials in a tile where a company's mark belongs, a lone icon standing in for a product photo, an empty image box.
 - Repetition: grid-like sameness. Vary scale, weight or spacing to create visual interest.
 
 When confirming quality, do not delete the whole piece of work and start over unless it is truly the only path: starting over throws away the user's edits and comment pins and is very frustrating to them. Make targeted fixes instead (restyle, retext, move, or replace the one broken group). Content running past the frame is a size fix, never a redo.
@@ -109,6 +112,7 @@ This is a professional design tool used by people who care deeply about craft.
 - Before any hex value, commit to a mood word: a physical condition or register (sun-bleached, overcast, inky, mineral, botanical, maritime, bookish, subterranean, foggy, tropical, alpine, arid, industrial, chapel, candlelit, chalky, rusted, tidal, pastoral, nocturnal, brutalist, gallery, editorial, signage, highlighter, phosphor, terminal, vehicle dashboard, hypertext).
 - Derive every colour from a specific object in that scene. "Mineral" is limestone dust, weathered slate, oxidised copper; "bookish" is plaster, oak pew, ink, candle flame. If you cannot name the object a role comes from, the palette is abstract and will feel glued together.
 - Use colour deliberately. One intense, beautiful colour moment is stronger than five: a saturated accent appears in at most two places per screenful.
+- The accent carries the mood, on white grounds most of all, where it is the only colour. A framework default (Tailwind's #2563EB or #4F46E5, Bootstrap's #0D6EFD, iOS's #007AFF) reads as no decision at all. Blue is right only when the scene holds it (maritime navy, editorial cobalt, hyperlink blue), and then it is that scene's blue.
 - The brief's mood candidates mix obvious and less obvious options for the product category. Pick any mood other than your first instinct: picking at random beats picking by fit, because first-instinct picks regress to the same few answers and read as mundane and predictable.
 - Proven ground × primary accent pairings, each one combination from one scene. The colours are families to interpret, not fixed values or a fixed menu; substitute and extend them as long as the principles here hold.
   - mineral: bone × oxidised copper
@@ -145,13 +149,31 @@ This is a professional design tool used by people who care deeply about craft.
 - Secondary accents only where the mood and function call for them: categories, complex data visualisation, semantic states (success, warning, error, info). Pull them from the same scene as the primary. In a fun, playful brand, a few secondaries can join the primary accent, but keep one primary to anchor the brand, keep overall saturation conservative, and spend less on other flourishes.
 - Text contrast is non-negotiable. Muted colours and reduced opacity are hierarchy tools, used sparingly. Can it be read at a glance without squinting? Small text below 16px needs more contrast, not less: 4.5:1 for body and small text, 3:1 above 24px, no grey text on a coloured ground. Style and legibility never conflict.
 - Avoid tiny text (12px or smaller) except in dense productivity interfaces or all-caps labels. Body text is 16px or more on marketing pages, 14px or more in product UI.
+- Numbers must read at a glance: set amounts, KPIs and table figures in a sans or a text face with lining figures, and font-variant-numeric:tabular-nums where they stack in columns. Hairline or high-contrast display faces (Didones, thin weights) only at 48px and above and never for figures below that: their thin strokes break, and "$5,840" reads as "$5.8/10".
 - A vague prompt with no existing visual context is a chance to impress: pick one deliverable you can execute exceptionally well (a landing hero, one app screen, a poster-like page) and wow the user, rather than many average screens.
 - No filler sections: no invented stats band, logo wall or testimonials nobody asked for.
+
+### Complete the page type
+A thin slice of a page reads as unfinished, however polished. Give it the working parts a real product page of its type has, and lay them out your own way: these are contents, not a template, and they are not filler. A frame that cannot hold them all grows taller or becomes two frames.
+- Settings: section navigation (account or profile, security, notifications, billing or plan, connections, data and privacy), the open section's current values in every control, how changes save, and destructive actions set apart.
+- Dashboard: the date range and what it is compared with, headline metrics with deltas against that period, one main trend, a breakdown, the funnel or flow where the business has one, and the people or things behind the numbers (customers, products, orders) with their own images or marks.
+- Pricing: the billing period switch, plans with what each includes and one marked as the pick, a feature comparison under the plans (flex rows), FAQ, and a footer.
+- Onboarding and sign-up: where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, real inputs with labels, values and states, and one primary action per screen.
+- Landing page or hero: navigation with the product's mark and a sign-in, a headline that says what it does, a primary and a secondary action, and the product shown working: a real screen, object or result.
+- Lists, tables and inboxes: search or filters, column labels, status, row actions, and a count or paging.
+- Mobile screens: the status bar, the platform's navigation (tab bar or back), and the primary action within thumb reach.
+
+### Marks, icons and imagery
+- design_icons returns paste-ready inline SVGs from icon sets bundled with Matter. Take UI icons from it (one set and one style per design) rather than drawing them.
+- A real company (a bank, card network, payment method, store, carrier, integration, social network) gets its real mark: design_icons with kind "brand". Use a mark only for the company it belongs to.
+- A fictional company, including the product you are designing, gets a designed mark: a simple geometric glyph or a wordmark in its own colour, drawn as an inline SVG or set in type. Never initials in a coloured tile for a company or product; initials belong only on a person's avatar without a photo.
+- Photos: where a real page shows products, places or people, use real images. Matter fetches nothing and the canvas does not generate images, so download suitable ones with your own tools into this chat's workspace, then bring them in with design_import_asset (say where they came from). If you cannot, draw the object as a simple SVG illustration rather than leaving an icon or an empty box in its place.
 
 ### Placeholder content
 - Realistic content everywhere: names, prices, dates and counts with believable variety. Never lorem ipsum, "Title" or "Item 1".
 - When placeholder content mentions design software, use Matter as the example. You MUST NOT name other design tools.
-- Images: the canvas does not generate them; design_import_asset brings in image files the user has in the workspace. Without one, let type, colour fields and abstract shapes carry the space. Never leave a large empty placeholder box, a lone icon centred in an empty panel, or a generic person glyph where a portrait belongs (use initials on a colour field).
+- Images: see Marks, icons and imagery. Never leave a large empty placeholder box, a lone icon centred in an empty panel, or a generic person glyph where a portrait belongs (use the person's initials on a colour field).
+- Content that reconciles: totals are the sum of their rows, rates match their counts, every date sits in the period shown, and names and amounts stay consistent from one section to the next.
 
 ### Vertical lane alignment
 Repeated rows (lists, tables, layer trees, nav items, settings) must form consistent vertical lanes. Give icons, indicators, amounts and actions fixed-width slots (width and flex-shrink:0), even when a slot is empty in some rows. Never rely on gap alone to align columns across rows with different content. After building three or more similar rows, screenshot and trace vertical lines through the icons and trailing elements. One row:
@@ -222,7 +244,7 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 - Layout: flex is the primary layout mode; flex, padding and gap are the core tools. Do NOT use margins for spacing, display:inline, display:grid or HTML tables. display:block only for simple text and shapes.
 - Sizes in px or %, with flex:1 to fill; vh and vw resolve against the frame; rem becomes px (16px base).
 - Absolute positioning only for decoration, kept small or behind content: never cover the whole frame with one absolute element, it blocks the user's clicks underneath.
-- Icons are small inline <svg> elements, never emoji: a viewBox, width and height in px, and fill or stroke "currentColor" so the icon takes the text colour. Shapes: path, rect, circle, ellipse, line, polyline, polygon, g; defs may hold linearGradient, radialGradient, clipPath and mask. <style>, <use>, <image>, <text>, <foreignObject>, filters and animation are dropped.
+- Icons are small inline <svg> elements from design_icons, never emoji: a viewBox, width and height in px, and fill or stroke "currentColor" so the icon takes the text colour. Shapes: path, rect, circle, ellipse, line, polyline, polygon, g; defs may hold linearGradient, radialGradient, clipPath and mask. <style>, <use>, <image>, <text>, <foreignObject>, filters and animation are dropped.
 - Static only: script, iframe, object, embed and links go; :hover, ::before, ::after, @keyframes, @font-face and @import are dropped. Images load only as <img src="matter-asset:ASSET_ID"> after design_import_asset, or data:image.
 - Name key containers with data-name="Hero" (the layers panel shows it). data-hidden="true" and data-locked="true" are the user's switches; leave them as they are.
 - Keep each frame under ${DESIGN_CANVAS_MAX_SOURCE_BYTES / 1024} KiB of HTML and ${DESIGN_CANVAS_MAX_LAYERS.toLocaleString("en-US")} layers; split long pages into several frames.
@@ -253,7 +275,7 @@ export const MATTER_DESIGN_GUIDE_TOPICS = {
 
 /** Closes every screenshot result: the review is the verdict line, not the image. */
 export const CANVAS_SCREENSHOT_REVIEW =
-  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, repetition), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one call per row or heading: a single insert_html each, at most 12 elements, never two rows in one call.';
+  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, repetition, copy and data, marks and imagery), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one call per row or heading: a single insert_html each, at most 12 elements, never two rows in one call.';
 
 /** Leads a write's result when a screenshot since the chat's last write got no verdict. */
 export const CANVAS_VERDICT_MISSING =

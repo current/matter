@@ -294,7 +294,7 @@ const AddFontTool = Tool.make("design_add_font", {
 
 const ImportAssetTool = Tool.make("design_import_asset", {
   ...shared,
-  description: `Import a PNG, JPEG, WebP, GIF or WOFF2 file from this chat's workspace into a work (2 MiB each), then use <img src="matter-asset:ASSET_ID"> or font-family 'Canvas-ASSET_ID'. ${GUIDE_FIRST}`,
+  description: `Import a PNG, JPEG, WebP, GIF or WOFF2 file from this chat's workspace into a work (2 MiB each), then use <img src="matter-asset:ASSET_ID"> or font-family 'Canvas-ASSET_ID'. Product photos, portraits and brand art: download them into the workspace with your own tools first; Matter fetches nothing. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     workId: CanvasId,
     assetId: CanvasId,
@@ -305,6 +305,26 @@ const ImportAssetTool = Tool.make("design_import_asset", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const IconsTool = Tool.make("design_icons", {
+  ...shared,
+  description: `Search the icon sets bundled with Matter (nothing is fetched) for paste-ready inline SVGs, several queries per call. kind "icon" (default) matches UI icons by name words ("credit card", "bell", "gear"): Tabler outlines, or Phosphor with style "filled" or "duotone"; keep one set and style per design. kind "brand" finds real company marks by name (Simple Icons: banks, card networks, payments, stores, social, software): use the real mark wherever a real company appears (account rows, payment methods, integrations, logo rows); a brand with no mark gets a designed mark, never initials in a tile. Photos are not here: download one with your own tools into this chat's workspace, then design_import_asset. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    queries: Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(12),
+    ),
+    kind: Schema.optional(Schema.Literals(["icon", "brand"])),
+    style: Schema.optional(Schema.Literals(["outline", "filled", "duotone"])),
+    set: Schema.optional(Schema.Literals(["tabler", "phosphor"])),
+    size: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 12, maximum: 96 }))),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 }))),
+  }),
+  success: TextResult,
+  toModelOutput: asText,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
 
 const ListCommentsTool = Tool.make("design_list_comments", {
   ...shared,
@@ -392,6 +412,7 @@ export const MatterDesignToolkit = Toolkit.make(
   UpdateLayoutTool,
   AddFontTool,
   ImportAssetTool,
+  IconsTool,
   ListCommentsTool,
   ReplyCommentTool,
   FinishTool,
