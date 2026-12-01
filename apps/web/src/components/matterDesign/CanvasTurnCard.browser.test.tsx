@@ -21,7 +21,6 @@ vi.mock("./useCanvasLibrary", () => ({
     locked: false,
     disconnected: false,
   }),
-  matterDesignCacheFor: vi.fn(),
 }));
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
