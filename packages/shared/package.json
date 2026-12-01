@@ -707,6 +707,10 @@
       "types": "./src/matterDesign/designCanvasCode.ts",
       "import": "./src/matterDesign/designCanvasCode.ts"
     },
+    "./matterDesign/designCanvasFonts": {
+      "types": "./src/matterDesign/designCanvasFonts.ts",
+      "import": "./src/matterDesign/designCanvasFonts.ts"
+    },
     "./matterDesign/designCanvasLayers": {
       "types": "./src/matterDesign/designCanvasLayers.ts",
       "import": "./src/matterDesign/designCanvasLayers.ts"

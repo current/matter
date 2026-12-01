@@ -5,7 +5,9 @@ import * as NodePath from "node:path";
 import type { CanvasAssetUpload, CanvasFontCatalog } from "@t3tools/contracts";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
-import { addDeclaredFonts, declaredFontFamilies } from "./canvasFontAutoAdd.ts";
+import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
+
+import { addDeclaredFonts } from "./canvasFontAutoAdd.ts";
 import type { makeCanvasFontService } from "./canvasFonts.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { setDesignCanvasEnabled } from "./designCanvasAccess.ts";
