@@ -13,6 +13,7 @@ import {
   DESIGN_LAYER_ATTRIBUTE,
   DESIGN_VOID_TAGS,
   isDesignAttributeAllowed,
+  declaredStyles,
   designFontFamily,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
@@ -163,10 +164,16 @@ export function sanitizeDesignStyle(
   probe ??= document.createElement("div");
   probe.style.cssText = style;
   const result: Array<[string, string, string]> = [];
+  const shorthands = new Set<string>();
   for (let index = 0; index < probe.style.length; index++) {
     const property = probe.style.item(index);
     if (BLOCKED_PROPERTIES.has(property)) continue;
     const raw = probe.style.getPropertyValue(property);
+    // A shorthand written with var() expands to longhands without values; it is kept whole.
+    if (raw === "" && style.includes("var(")) {
+      shorthands.add(property);
+      continue;
+    }
     const value = rewriteValue(raw, context);
     if (value === null) continue;
     result.push([
@@ -177,6 +184,15 @@ export function sanitizeDesignStyle(
       probe.style.getPropertyPriority(property),
     ]);
   }
+  if (shorthands.size > 0)
+    for (const [property, written] of declaredStyles(style)) {
+      if (property.startsWith("--") || BLOCKED_PROPERTIES.has(property)) continue;
+      if (!written.includes("var(")) continue;
+      probe.style.cssText = `${property}:${written}`;
+      const raw = probe.style.getPropertyValue(property);
+      const value = raw ? rewriteValue(raw, context) : null;
+      if (value) result.push([property, value, probe.style.getPropertyPriority(property)]);
+    }
   probe.style.cssText = "";
   return result;
 }

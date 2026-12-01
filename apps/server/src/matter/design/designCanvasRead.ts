@@ -257,8 +257,7 @@ function styleMatcher(query: DesignLayerQuery) {
         ? designColorKeysIn(resolved).includes(color)
         : resolved.toLowerCase().replace(/\s+/g, " ") === literal ||
           resolved.toLowerCase().split(/\s+/).includes(literal);
-      if (found)
-        return { property: key, value, ...(resolved !== value ? { resolved } : {}) };
+      if (found) return { property: key, value, ...(resolved !== value ? { resolved } : {}) };
     }
     return null;
   };

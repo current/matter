@@ -68,18 +68,34 @@ const KNOWN_CSS = new Set([
   "base.css",
   "colors.css",
 ]);
-const STYLE_FOLDERS = new Set(["styles", "style", "css", "theme", "themes", "tokens", "design-tokens"]);
+const STYLE_FOLDERS = new Set([
+  "styles",
+  "style",
+  "css",
+  "theme",
+  "themes",
+  "tokens",
+  "design-tokens",
+]);
 const TAILWIND_CONFIG = /^tailwind\.config\.(?:js|ts|cjs|mjs|cts|mts)$/;
 const DTCG_FILE = /^(?:design-)?tokens\.json$|\.tokens\.json$/;
 
-type Candidate = { path: string; depth: number; kind: "css" | "tailwind-v3" | "dtcg"; known: boolean };
+type Candidate = {
+  path: string;
+  depth: number;
+  kind: "css" | "tailwind-v3" | "dtcg";
+  known: boolean;
+};
 
 function classify(relative: string): Omit<Candidate, "path" | "depth"> | null {
   const name = NodePath.posix.basename(relative);
   const folders = relative.split("/").slice(0, -1);
   if (TAILWIND_CONFIG.test(name)) return { kind: "tailwind-v3", known: true };
   if (DTCG_FILE.test(name)) return { kind: "dtcg", known: true };
-  if (name.endsWith(".json") && folders.some((folder) => folder === "tokens" || folder === "design-tokens"))
+  if (
+    name.endsWith(".json") &&
+    folders.some((folder) => folder === "tokens" || folder === "design-tokens")
+  )
     return { kind: "dtcg", known: false };
   if (!name.endsWith(".css")) return null;
   if (KNOWN_CSS.has(name)) return { kind: "css", known: true };
@@ -90,7 +106,12 @@ function classify(relative: string): Omit<Candidate, "path" | "depth"> | null {
 async function ignoreFiles(root: string): Promise<IgnoreFile[]> {
   const files: IgnoreFile[] = [];
   for (const name of [".gitignore", ".ignore"]) {
-    const bytes = await readAuthorizedFileBytes(NodePath.join(root, name), root, [root], 256 * 1024);
+    const bytes = await readAuthorizedFileBytes(
+      NodePath.join(root, name),
+      root,
+      [root],
+      256 * 1024,
+    );
     if (bytes) files.push(parseIgnoreFile(bytes.toString("utf8")));
   }
   return files;
@@ -166,7 +187,9 @@ export async function scanProjectTokens(
     (a, b) =>
       Number(b.known) - Number(a.known) || a.depth - b.depth || a.path.localeCompare(b.path),
   );
-  let stopped: string | null = complete ? null : "the project is large; only part of it was searched";
+  let stopped: string | null = complete
+    ? null
+    : "the project is large; only part of it was searched";
   if (ranked.length > PROJECT_TOKEN_LIMITS.files)
     stopped = `only the first ${PROJECT_TOKEN_LIMITS.files} style files were read`;
   const byName = new Map<string, ProjectTokenScan["tokens"][number]>();
@@ -254,7 +277,9 @@ export async function importProjectTokens(input: {
           ...token,
           value,
           ...(dark === undefined ? {} : { dark }),
-          kind: channels ? ("other" as const) : (token.kind ?? inferDesignTokenKind(token.name, value)),
+          kind: channels
+            ? ("other" as const)
+            : (token.kind ?? inferDesignTokenKind(token.name, value)),
           ...(channels && !token.description
             ? { description: `HSL channels: use hsl(var(${token.name}))` }
             : {}),
@@ -284,9 +309,12 @@ export async function importProjectTokens(input: {
   const looped = new Set(designTokenCycles(kept.map((token) => ({ ...token, kind: token.kind }))));
   for (const name of looped) skip(name, "aliases itself through other tokens");
   kept = kept.filter((token) => !looped.has(token.name));
-  const room = CANVAS_MAX_TOKENS - [...existing].filter((name) => !kept.some((token) => token.name === name)).length;
+  const room =
+    CANVAS_MAX_TOKENS -
+    [...existing].filter((name) => !kept.some((token) => token.name === name)).length;
   if (kept.length > room) {
-    for (const token of kept.slice(room)) skip(token.name, `a work holds at most ${CANVAS_MAX_TOKENS} tokens`);
+    for (const token of kept.slice(room))
+      skip(token.name, `a work holds at most ${CANVAS_MAX_TOKENS} tokens`);
     kept = kept.slice(0, room);
   }
   const before = new Map((current.tokens ?? []).map((token) => [token.name, token]));

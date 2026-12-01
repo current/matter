@@ -163,7 +163,10 @@ function parseLiteral(tokens: readonly Token[], start: number): [Literal | typeo
     const items: Literal[] = [];
     let index = start + 1;
     let known = true;
-    while (index < tokens.length && !(tokens[index]!.type === "mark" && tokens[index]!.value === "]")) {
+    while (
+      index < tokens.length &&
+      !(tokens[index]!.type === "mark" && tokens[index]!.value === "]")
+    ) {
       const [value, after] = parseLiteral(tokens, index);
       if (value === UNKNOWN) known = false;
       else items.push(value);
@@ -175,7 +178,10 @@ function parseLiteral(tokens: readonly Token[], start: number): [Literal | typeo
   if (token.type === "mark" && token.value === "{") {
     const object: Record<string, Literal> = {};
     let index = start + 1;
-    while (index < tokens.length && !(tokens[index]!.type === "mark" && tokens[index]!.value === "}")) {
+    while (
+      index < tokens.length &&
+      !(tokens[index]!.type === "mark" && tokens[index]!.value === "}")
+    ) {
       const key = tokens[index]!;
       if (
         (key.type === "word" || key.type === "string" || key.type === "number") &&
@@ -208,7 +214,11 @@ const fontStack = (value: Literal): string | null => {
 
 /** The first value of a Tailwind size entry (`['0.875rem', { lineHeight }]` → `0.875rem`). */
 const firstValue = (value: Literal): string | null =>
-  typeof value === "string" ? value : Array.isArray(value) && typeof value[0] === "string" ? value[0] : null;
+  typeof value === "string"
+    ? value
+    : Array.isArray(value) && typeof value[0] === "string"
+      ? value[0]
+      : null;
 
 const TAILWIND_KEYS: ReadonlyArray<[key: string, prefix: string, kind: CanvasTokenKind]> = [
   ["colors", "color", "color"],
@@ -303,7 +313,8 @@ function dtcgValue(value: Json, type: string | undefined): string | null {
     if (typeof value.value === "number" && typeof value.unit === "string")
       return `${value.value}${value.unit}`;
     if (type === "shadow") {
-      const part = (key: string) => (value[key] === undefined ? null : dtcgValue(value[key]!, "dimension"));
+      const part = (key: string) =>
+        value[key] === undefined ? null : dtcgValue(value[key]!, "dimension");
       const color = value.color === undefined ? null : dtcgValue(value.color, "color");
       const parts = [part("offsetX"), part("offsetY"), part("blur"), part("spread"), color];
       if (parts.some((item) => item === null)) return null;

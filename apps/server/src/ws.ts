@@ -2101,7 +2101,9 @@ export const layerWsRpc = (
           projectRoot: (id) =>
             projectService
               .getShell(id)
-              .pipe(Effect.map(Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot }))),
+              .pipe(
+                Effect.map(Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot })),
+              ),
         }),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),

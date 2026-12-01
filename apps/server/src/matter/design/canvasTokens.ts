@@ -122,7 +122,7 @@ export function applyCanvasTokenOperations(
     const description =
       operation.description === null
         ? undefined
-        : (operation.description?.trim() || undefined) ?? current?.description;
+        : ((operation.description?.trim() || undefined) ?? current?.description);
     tokens.set(operation.name, {
       name: operation.name,
       kind: operation.kind ?? current?.kind ?? inferDesignTokenKind(operation.name, value),
@@ -142,7 +142,8 @@ export function applyCanvasTokenOperations(
       if (!tokens.has(reference))
         throw new Error(`${token.name} aliases ${reference}, which is not a token.`);
   const cycles = designTokenCycles(list);
-  if (cycles.length > 0) throw new Error(`These tokens alias each other in a loop: ${cycles.join(", ")}.`);
+  if (cycles.length > 0)
+    throw new Error(`These tokens alias each other in a loop: ${cycles.join(", ")}.`);
   const { tokens: _tokens, tokenTheme: _theme, ...rest } = work;
   const theme = input.theme ?? work.tokenTheme;
   return {
