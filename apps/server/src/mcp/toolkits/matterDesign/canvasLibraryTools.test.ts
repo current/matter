@@ -1546,6 +1546,7 @@ describe("tool surface and guide", () => {
     "design_set_tokens",
     "design_import_project_tokens",
     "design_export",
+    "design_import_preview",
   ]);
   // Token batches delete and rename; an import overwrites existing token values.
   const destructive = new Set([

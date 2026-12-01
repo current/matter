@@ -41,6 +41,7 @@ import {
   CanvasWork,
   CanvasWorkInput,
 } from "./canvasLibrary.ts";
+import { CanvasImportSnapshotInput, CanvasImportSnapshotResult } from "./previewSnapshot.ts";
 
 /** Wire names of Matter Design (ported from Synara Design, MIT). New wire values, so they say matterDesign. */
 export const MATTER_DESIGN_WS_METHODS = {
@@ -68,6 +69,7 @@ export const MATTER_DESIGN_WS_METHODS = {
   setChatSelection: "matterDesign.setChatSelection",
   setTokens: "matterDesign.setTokens",
   importProjectTokens: "matterDesign.importProjectTokens",
+  importSnapshot: "matterDesign.importSnapshot",
 } as const;
 
 /** Every Matter Design refusal: `code` is `DESIGN_CANVAS_DISABLED_CODE` while the add-on is off. */
@@ -205,6 +207,12 @@ const MatterDesignImportProjectTokensRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.imp
   error: MatterDesignError,
 });
 
+const MatterDesignImportSnapshotRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.importSnapshot, {
+  payload: CanvasImportSnapshotInput,
+  success: CanvasImportSnapshotResult,
+  error: MatterDesignError,
+});
+
 /** Spread into `WsRpcGroup` (one line in rpc.ts). */
 export const MATTER_DESIGN_RPCS = [
   MatterDesignSubscribeRpc,
@@ -231,6 +239,7 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignSetChatSelectionRpc,
   MatterDesignSetTokensRpc,
   MatterDesignImportProjectTokensRpc,
+  MatterDesignImportSnapshotRpc,
 ] as const;
 
 const read = AuthOrchestrationReadScope;
@@ -258,6 +267,7 @@ export const MATTER_DESIGN_GUARDED_RPC_SCOPES = {
   // Answers feed agents' screenshots and the selection feeds their turns.
   [MATTER_DESIGN_WS_METHODS.submitRender]: operate,
   [MATTER_DESIGN_WS_METHODS.setChatSelection]: operate,
+  [MATTER_DESIGN_WS_METHODS.importSnapshot]: operate,
 } as const;
 
 export const MATTER_DESIGN_RPC_SCOPES = {
