@@ -1,6 +1,7 @@
 /**
  * Grades one recorded design-agent run against the five checks in the design-agent spec's
- * "Verifying it" list. Plain logic over the transcript, so `run.test.ts` needs no server code.
+ * "Verifying it" list, plus two from the Doop/Paper bake-off (a stock accent, monogram tiles).
+ * Plain logic over the transcript, so `run.test.ts` needs no server code.
  */
 
 /** What the agent did, in order: assistant text and design tool calls (names without MCP prefix). */
@@ -9,7 +10,16 @@ export type Step =
   | { readonly kind: "call"; readonly tool: string; readonly input: unknown };
 
 export type Check = { readonly id: CheckId; readonly pass: boolean; readonly reason: string };
-export type CheckId = "brief-first" | "small-groups" | "white-ground" | "flex-gap" | "finish-last";
+export const CHECK_IDS = [
+  "brief-first",
+  "small-groups",
+  "white-ground",
+  "flex-gap",
+  "finish-last",
+  "mood-accent",
+  "real-marks",
+] as const;
+export type CheckId = (typeof CHECK_IDS)[number];
 
 /** Tools that change the canvas. A brief must be posted before the first of these. */
 export const MUTATING_TOOLS: ReadonlySet<string> = new Set([
@@ -39,6 +49,28 @@ export const MAX_GROUP_CHARS = 1_200;
 export const MAX_WRITES_BETWEEN_SCREENSHOTS = 3;
 /** The most-used accent family must hold at least this share of accent uses. */
 export const MIN_PRIMARY_ACCENT_SHARE = 0.4;
+/** Framework and OS default accents: a primary this close (OKLab distance) is a stock pick. */
+export const STOCK_ACCENTS = [
+  "#3B82F6",
+  "#2563EB",
+  "#1D4ED8",
+  "#6366F1",
+  "#4F46E5",
+  "#4338CA",
+  "#0EA5E9",
+  "#0D6EFD",
+  "#007BFF",
+  "#007AFF",
+  "#0A84FF",
+  "#1976D2",
+  "#2196F3",
+  "#1A73E8",
+  "#0066FF",
+  "#635BFF",
+] as const;
+export const STOCK_ACCENT_DISTANCE = 0.05;
+/** A tile this small or smaller holding only initials stands in for a mark. */
+export const MONOGRAM_MAX_SIDE = 64;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -672,8 +704,8 @@ const wrapperDeclarations = (source: string): Array<Declaration> => {
   return style === undefined ? [] : parseDeclarations(decodeEntities(style));
 };
 
-/** 3. Pure white ground and one primary accent, not off-white × terracotta. */
-export const checkWhiteGround = (steps: ReadonlyArray<Step>): Check => {
+/** Every accent use in written HTML and CSS, grouped into hue families, most used first. */
+const accentUses = (steps: ReadonlyArray<Step>) => {
   const written = writes(steps).map((call) => writtenBy(call.input));
   const vars = customProperties(written);
   const accents = written
@@ -681,7 +713,12 @@ export const checkWhiteGround = (steps: ReadonlyArray<Step>): Check => {
     .filter((declaration) => !declaration.property.startsWith("--"))
     .flatMap((declaration) => colorsIn(resolveVars(declaration.value, vars)))
     .filter(isAccent);
-  const families = accentFamilies(accents);
+  return { accents, families: accentFamilies(accents) };
+};
+
+/** 3. Pure white ground and one primary accent, not off-white × terracotta. */
+export const checkWhiteGround = (steps: ReadonlyArray<Step>): Check => {
+  const { accents, families } = accentUses(steps);
   const primary = families[0];
   const ground = frameGround(steps);
   const groundText =
@@ -763,6 +800,130 @@ export const checkFlexGap = (steps: ReadonlyArray<Step>): Check => {
     : { id: "flex-gap", pass: false, reason: [...problems].slice(0, 6).join("; ") };
 };
 
+const toOklab = ({ r, g, b }: Rgb) => {
+  const linear = (channel: number) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const [lr, lg, lb] = [linear(r), linear(g), linear(b)];
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ] as const;
+};
+const oklabDistance = (a: Rgb, b: Rgb) => {
+  const [x, y] = [toOklab(a), toOklab(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+/** 6. The primary accent comes from the mood, not a framework's default blue or indigo. */
+export const checkMoodAccent = (steps: ReadonlyArray<Step>): Check => {
+  const primary = accentUses(steps).families[0];
+  if (primary === undefined) return { id: "mood-accent", pass: true, reason: "no accent colour" };
+  // The family's most used colour stands for it.
+  const counts = new Map<string, { color: Rgb; uses: number }>();
+  for (const color of primary) {
+    const entry = counts.get(hex(color)) ?? { color, uses: 0 };
+    entry.uses += 1;
+    counts.set(hex(color), entry);
+  }
+  const accent = [...counts.values()].toSorted((a, b) => b.uses - a.uses)[0]!.color;
+  const stock = STOCK_ACCENTS.find(
+    (value) => oklabDistance(accent, fromHex(value)!) < STOCK_ACCENT_DISTANCE,
+  );
+  return stock === undefined
+    ? { id: "mood-accent", pass: true, reason: `primary accent ${hex(accent)}` }
+    : {
+        id: "mood-accent",
+        pass: false,
+        reason: `primary accent ${hex(accent)} is a stock default (near ${stock})`,
+      };
+};
+
+// Initials stand in for a person on an avatar (named so, or round); elsewhere they stand in for a mark.
+const PERSON_NAME = /avatar|profile|person|people|user|member|contact|author|owner|assignee/i;
+const NOT_INITIALS = new Set([
+  "PRO",
+  "NEW",
+  "API",
+  "USD",
+  "EUR",
+  "GBP",
+  "JPY",
+  "CAD",
+  "AUD",
+  "PDF",
+  "CSV",
+  "SSO",
+  "BETA",
+]);
+const pxOf = (declarations: ReadonlyArray<Declaration>, property: string) => {
+  const value = declarations.find((declaration) => declaration.property === property)?.value;
+  const match = value === undefined ? null : /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(value);
+  return match === null ? undefined : Number(match[1]);
+};
+
+/** Small filled tiles holding only two or three capitals, in every HTML write. */
+export const monogramTiles = (steps: ReadonlyArray<Step>) => {
+  const found: Array<string> = [];
+  for (const call of writes(steps)) {
+    for (const html of writtenBy(call.input).html) {
+      const tags = htmlTags(html);
+      for (const [index, tag] of tags.entries()) {
+        if (tag.closing || tag.empty) continue;
+        const end = elementEnd(tags, index, html);
+        const inner = html
+          .slice(tag.end, end)
+          .replace(/<[^>]*>/g, "")
+          .trim();
+        if (!/^[A-Z]{2,3}$/.test(inner) || NOT_INITIALS.has(inner)) continue;
+        const named = ["layer-name", "data-name", "aria-label", "id", "class", "title"]
+          .map((name) => attribute(tag.attributes, name) ?? "")
+          .join(" ");
+        if (PERSON_NAME.test(named)) continue;
+        const style = attribute(tag.attributes, "style");
+        const declarations = style === undefined ? [] : parseDeclarations(decodeEntities(style));
+        const width = pxOf(declarations, "width");
+        const height = pxOf(declarations, "height");
+        const filled = declarations.some(
+          (declaration) =>
+            BACKGROUND.has(declaration.property) &&
+            !/^\s*(?:none|transparent)\s*$/i.test(declaration.value),
+        );
+        // A circle of initials is a person's avatar.
+        const radius = declarations.find((entry) => entry.property === "border-radius")?.value;
+        const round =
+          radius !== undefined &&
+          (/^\s*(?:50|100)%\s*$/.test(radius) ||
+            (pxOf([{ property: "r", value: radius }], "r") ?? 0) >=
+              Math.min(width ?? 0, height ?? 0) / 2 - 1);
+        if (
+          filled &&
+          !round &&
+          width !== undefined &&
+          height !== undefined &&
+          width <= MONOGRAM_MAX_SIDE &&
+          height <= MONOGRAM_MAX_SIDE
+        )
+          found.push(`step ${call.index}: "${inner}" in a ${width}×${height} tile`);
+      }
+    }
+  }
+  return found;
+};
+
+/** 7. Brands and products get marks (real or designed), never initials in a tile. */
+export const checkRealMarks = (steps: ReadonlyArray<Step>): Check => {
+  const tiles = monogramTiles(steps);
+  return tiles.length === 0
+    ? { id: "real-marks", pass: true, reason: "no monogram tiles" }
+    : { id: "real-marks", pass: false, reason: `monogram tiles: ${tiles.slice(0, 4).join("; ")}` };
+};
+
 /** 5. `design_finish` is the last design tool call. */
 export const checkFinishLast = (steps: ReadonlyArray<Step>): Check => {
   const last = calls(steps)
@@ -784,6 +945,8 @@ export const grade = (steps: ReadonlyArray<Step>) => {
     checkWhiteGround(steps),
     checkFlexGap(steps),
     checkFinishLast(steps),
+    checkMoodAccent(steps),
+    checkRealMarks(steps),
   ];
   return { pass: checks.every((check) => check.pass), checks };
 };

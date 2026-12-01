@@ -9,6 +9,7 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
+import { loadDesignIconSets, searchDesignIcons } from "./designIcons.ts";
 import { MatterDesignScreenshotToolkit, MatterDesignToolkit } from "./tools.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
@@ -101,6 +102,9 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
     json((tools, call) => tools.readSelection(call)),
   ),
   design_list_comments: McpToolAccess.reads((args) => json((tools) => tools.listComments(args))),
+  design_icons: McpToolAccess.reads((args) =>
+    run(async () => ({ text: searchDesignIcons(await loadDesignIconSets(), args) })),
+  ),
   design_create_canvas: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.createCanvas(args, call)),
   ),

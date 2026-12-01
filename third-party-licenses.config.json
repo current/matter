@@ -16,6 +16,20 @@
       ]
     },
     {
+      "bundles": ["desktop"],
+      "license": "CC0-1.0",
+      "name": "Simple Icons (Matter Design brand marks)",
+      "sourceUrl": "https://github.com/simple-icons/simple-icons",
+      "generatedNotices": [
+        {
+          "licenseId": "CC0-1.0",
+          "preamble": [
+            "Matter Design's design_icons tool bundles the Simple Icons brand marks, dedicated to the public domain under CC0 1.0 Universal. The marks remain trademarks of their owners; Matter Design uses each only to depict the company it belongs to."
+          ]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",
