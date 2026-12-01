@@ -108,7 +108,7 @@ const OpenCanvasTool = Tool.make("design_open_canvas", {
 
 const ReadCanvasTool = Tool.make("design_read_canvas", {
   ...shared,
-  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, plus the work's pages and assets with font weights. ${GUIDE_FIRST}`,
+  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, plus the work's pages, assets with font weights and its tokens (count, theme, hash; read them with design_get_tokens). ${GUIDE_FIRST}`,
   parameters: CanvasPageInput,
   success: Result,
 })
