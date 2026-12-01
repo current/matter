@@ -635,7 +635,7 @@ function TaskBoardView({
                 </button>
               )}
             </section>
-            {status === "in_progress" ? (
+            {status === "in_progress" && awaiting.length > 0 ? (
               <section
                 className="mtk-column"
                 data-status="awaiting"
