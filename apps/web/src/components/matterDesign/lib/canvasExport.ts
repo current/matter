@@ -16,7 +16,11 @@ import {
   exportScaleFactor,
   type CanvasExportQuality,
 } from "./canvasExportSettings";
-import { canDrawCanvasElements, drawCanvasFrameElement } from "./canvasElementCapture";
+import {
+  canDrawCanvasElements,
+  drawCanvasFrameElement,
+  renderFrameShaderStills,
+} from "./canvasElementCapture";
 import {
   attachDesignFrameRenderer,
   authoredDesignFontName,
@@ -92,7 +96,7 @@ async function renderFrameImage(
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets),
+    buildDesignFrameExport(frame, assets, undefined, await renderFrameShaderStills(frame, assets)),
   );
   return decodeSvg(svg);
 }
@@ -288,13 +292,14 @@ async function drawTarget(
   box: { x: number; y: number; width: number; height: number },
 ) {
   const { rect, frame } = target;
+  const stills = await renderFrameShaderStills(frame, assets);
   const svg = createSvg(Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height)));
   svg.setAttribute("viewBox", `${rect.x} ${rect.y} ${rect.width} ${rect.height}`);
   svg.setAttribute("preserveAspectRatio", "none");
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets, target.layerId ?? undefined),
+    buildDesignFrameExport(frame, assets, target.layerId ?? undefined, stills),
   );
   const image = await decodeSvg(svg);
   try {

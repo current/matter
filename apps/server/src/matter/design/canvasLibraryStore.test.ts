@@ -916,6 +916,40 @@ describe("frames through the store", () => {
     expect(String((raced[1] as PromiseRejectedResult).reason)).toContain("revision conflict");
   });
 
+  it("saves a shader layer and reads it back identically after a restart", async () => {
+    const { store, directory } = await setup();
+    await store.create({ id: "work", title: "Work" });
+    const html =
+      '<section data-name="Hero" style="position:relative;height:480px">' +
+      `<matter-shader data-name="Glow" type="mesh-gradient" speed="0.4" frame="1200" params='{"colors":["#ff5500","#101010"],"distortion":0.6,"fit":"cover"}' style="position:absolute;inset:0"></matter-shader>` +
+      "<h1>Hello</h1></section>";
+    const put = await store.putFrame({
+      workId: "work",
+      pageId: "page-main",
+      frame: frameInput("home", { html, css: "" }),
+    });
+    expect(put.dropped).toEqual([]);
+    const shader = elementNode(put.frame, "matter-shader");
+    expect(shader).toMatchObject({
+      children: [],
+      attributes: {
+        "data-name": "Glow",
+        type: "mesh-gradient",
+        speed: "0.4",
+        frame: "1200",
+        params: '{"colors":["#ff5500","#101010"],"distortion":0.6,"fit":"cover"}',
+        style: "position:absolute;inset:0",
+      },
+    });
+    const work = await store.get("work");
+    expect(frameOf(work, "home")).toEqual(put.frame);
+    const cold = await reopen(directory);
+    expect(await cold.store.get("work")).toEqual(work);
+    expect(serializeDesignLayers(frameOf(work, "home").layers, false)).toContain(
+      '<matter-shader data-name="Glow" type="mesh-gradient"',
+    );
+  });
+
   it("patches frame layout, bumping revisions only for content changes", async () => {
     const { store } = await setup();
     await workWithFrames(store, "home", "detail");

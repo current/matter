@@ -26,6 +26,17 @@ import {
   designSvgScopedId,
   scopeDesignSvgAttribute,
 } from "@t3tools/shared/matterDesign/designCanvasSvg";
+import {
+  DESIGN_SHADER_TAG,
+  readDesignShaderLayer,
+} from "@t3tools/shared/matterDesign/designCanvasShaders";
+import {
+  DESIGN_SHADER_CSS,
+  paintDesignShaderStill,
+  releaseDesignShader,
+  syncDesignShader,
+  type DesignShaderMode,
+} from "./designShaders";
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -84,6 +95,8 @@ export type DesignRenderContext = {
   fonts: ReadonlyMap<string, string>;
   /** The work's token declarations (`designTokenDeclarations`), declared first on each frame root. */
   tokens?: string;
+  /** Still frames rendered ahead (exports), by layer ID: shader layers paint them, no WebGL. */
+  shaderStills?: ReadonlyMap<string, string>;
 };
 
 // Frames render inside Matter's own document, so anything that would reach outside the frame
@@ -265,6 +278,7 @@ function writeElementLayer(
   layerIds: boolean,
   svg: string | null,
   range = false,
+  shaders: DesignShaderMode = "none",
 ) {
   const attributes = new Map<string, string>();
   let style = "";
@@ -311,6 +325,20 @@ function writeElementLayer(
   // Hidden in the layers panel: not painted and takes no space, in the editor and in exports.
   if (node.attributes["data-hidden"] === "true")
     element.style.setProperty("display", "none", "important");
+  if (node.tag === DESIGN_SHADER_TAG && svg === null) {
+    const shader = readDesignShaderLayer(node.attributes);
+    const still = context.shaderStills?.get(node.id);
+    if (still) paintDesignShaderStill(element as HTMLElement, still);
+    else if (shader)
+      syncDesignShader(
+        element as HTMLElement,
+        { layer: shader, assetUrl: context.assetUrl },
+        shaders,
+        // Previews and captures keep their stills; live layers only fall back to one.
+        shaders === "still" ? 2 : 1,
+      );
+    else releaseDesignShader(element as HTMLElement);
+  }
 }
 
 const sameAttributes = (a: ElementLayer["attributes"], b: ElementLayer["attributes"]) => {
@@ -364,6 +392,8 @@ export type DesignFrameRenderer = {
    * typed into is left alone.
    */
   restore: (layerId: string | null) => void;
+  /** Frees what the frame's shader layers hold (WebGL contexts, still frames). */
+  dispose: () => void;
 };
 
 /**
@@ -376,7 +406,8 @@ export function createDesignFrameRenderer(
   {
     layerIds = true,
     root = owner.createElement("div"),
-  }: { layerIds?: boolean; root?: HTMLElement } = {},
+    shaders = "none",
+  }: { layerIds?: boolean; root?: HTMLElement; shaders?: DesignShaderMode } = {},
 ): DesignFrameRenderer {
   guardInertControls(root);
   /**
@@ -477,10 +508,12 @@ export function createDesignFrameRenderer(
           (previous!.node.type !== "element" ||
             !sameAttributes(previous!.node.attributes, node.attributes)))
       ) {
-        writeElementLayer(element, node, context, layerIds, scope, range);
+        writeElementLayer(element, node, context, layerIds, scope, range, shaders);
         changed = true;
       }
       next.set(id, { node, dom: element, svg: scope, range });
+      // A shader's content is its surface, which the shader runtime owns.
+      if (node.tag === DESIGN_SHADER_TAG && scope === null) return element;
       if (!DESIGN_VOID_TAGS.has(node.tag)) {
         const rich =
           scope === null &&
@@ -504,11 +537,16 @@ export function createDesignFrameRenderer(
       if (dom) roots.push(dom);
     }
     if (reconcileChildren(root, roots)) changed = true;
+    for (const [id, entry] of entries)
+      if (next.get(id)?.dom !== entry.dom) releaseShader(entry.dom);
     entries = next;
     lastStyle = frame.style;
     lastContext = context;
     lastSkip = skipLayerId;
     return changed;
+  };
+  const releaseShader = (dom: DesignLayerElement | Text) => {
+    if (dom instanceof HTMLElement && dom.localName === DESIGN_SHADER_TAG) releaseDesignShader(dom);
   };
   const restore: DesignFrameRenderer["restore"] = (layerId) => {
     if (!lastContext) return;
@@ -527,11 +565,17 @@ export function createDesignFrameRenderer(
         layerIds,
         entry.svg,
         entry.range,
+        shaders,
       );
   };
   return {
     root,
     update,
+    dispose: () => {
+      for (const entry of entries.values()) releaseShader(entry.dom);
+      // A renderer used again after dispose rewrites every layer, shaders included.
+      lastContext = null;
+    },
     element: (layerId) => {
       const dom = entries.get(layerId)?.dom;
       return dom && dom.nodeType === Node.ELEMENT_NODE ? (dom as DesignLayerElement) : null;
@@ -557,6 +601,7 @@ const DESIGN_FRAME_BASE_CSS = [
   "[data-matter-editing]{outline:none;caret-color:currentColor;}",
   // The range a text edit styles stays shown while the inspector has focus.
   "::highlight(matter-canvas-text){background-color:Highlight;}",
+  DESIGN_SHADER_CSS,
 ].join("");
 
 /** A one-off build (exports, previews): the same renderer, without keeping it. */
@@ -564,7 +609,7 @@ export function buildDesignFrameRoot(
   owner: Document,
   frame: { layers: DesignLayerTree; style?: string | undefined },
   context: DesignRenderContext,
-  options: { layerIds?: boolean; root?: HTMLElement } = {},
+  options: { layerIds?: boolean; root?: HTMLElement; shaders?: DesignShaderMode } = {},
 ): HTMLElement {
   const renderer = createDesignFrameRenderer(owner, options);
   renderer.update(frame, context);
@@ -572,23 +617,29 @@ export function buildDesignFrameRoot(
 }
 
 /** Gives a shadow root the frame stylesheet and a renderer that patches it in place. */
-export function attachDesignFrameRenderer(shadow: ShadowRoot): DesignFrameRenderer {
+export function attachDesignFrameRenderer(
+  shadow: ShadowRoot,
+  options: { shaders?: DesignShaderMode } = {},
+): DesignFrameRenderer {
   const sheet = shadow.ownerDocument.createElement("style");
   sheet.textContent = DESIGN_FRAME_BASE_CSS;
-  const renderer = createDesignFrameRenderer(shadow.ownerDocument);
+  const renderer = createDesignFrameRenderer(shadow.ownerDocument, options);
   shadow.replaceChildren(sheet, renderer.root);
   return renderer;
 }
 
-/** Static previews: rebuilt whole, since nothing in them is edited. */
+/**
+ * Static previews: rebuilt whole, since nothing in them is edited. Shader layers show still
+ * frames; the returned renderer's `dispose` frees them.
+ */
 export function renderDesignFrame(
   shadow: ShadowRoot,
   frame: { layers: DesignLayerTree; style?: string | undefined },
   context: DesignRenderContext,
-): HTMLElement {
-  const renderer = attachDesignFrameRenderer(shadow);
+): DesignFrameRenderer {
+  const renderer = attachDesignFrameRenderer(shadow, { shaders: "still" });
   renderer.update(frame, context);
-  return renderer.root;
+  return renderer;
 }
 
 function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
@@ -745,8 +796,11 @@ export function buildDesignFrameExport(
   assets: readonly LoadedCanvasAsset[],
   /** Paint only this layer (a layer export): everything else, frame fill included, is transparent. */
   isolateLayerId?: string,
+  /** Shader layers' still frames as data URLs (`renderDesignFrameShaderStills`). */
+  shaderStills?: ReadonlyMap<string, string>,
 ): HTMLElement {
-  const { context, fontCss } = exportRenderContext(assets);
+  const { context: assetContext, fontCss } = exportRenderContext(assets);
+  const context = shaderStills ? { ...assetContext, shaderStills } : assetContext;
   const host = document.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
   host.setAttribute(
     "style",

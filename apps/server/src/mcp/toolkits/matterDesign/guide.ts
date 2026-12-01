@@ -1,4 +1,12 @@
 import { DESIGN_CANVAS_MAX_LAYERS, DESIGN_CANVAS_MAX_SOURCE_BYTES } from "@t3tools/contracts";
+import {
+  DESIGN_SHADER_FRAME,
+  DESIGN_SHADER_SIZING_PARAMS,
+  DESIGN_SHADER_SPEED,
+  DESIGN_SHADERS,
+  type DesignShaderParamSpec,
+  type DesignShaderType,
+} from "@t3tools/shared/matterDesign/designCanvasShaders";
 
 import { TACTILE_REGISTER } from "./tactileRegister.ts";
 
@@ -390,6 +398,7 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 - Sizes in px or %, with flex:1 to fill; vh and vw resolve against the frame; rem becomes px (16px base).
 - Absolute positioning only for decoration, kept small or behind content: never cover the whole frame with one absolute element, it blocks the user's clicks underneath.
 - Icons are small inline <svg> elements from design_icons, never emoji: a viewBox, width and height in px, and fill or stroke "currentColor" so the icon takes the text colour. Shapes: path, rect, circle, ellipse, line, polyline, polygon, g; defs may hold linearGradient, radialGradient, clipPath and mask. <style>, <use>, <image>, <text>, <foreignObject>, filters and animation are dropped.
+- Animated shaders (gradients, noise, light, image filters, logo treatments) are one element, <matter-shader>: read design_guide topic "shaders" before the first one.
 - Static only: script, iframe, object, embed and links go; :hover, ::before, ::after, @keyframes, @font-face and @import are dropped. Images load only as <img src="matter-asset:ASSET_ID"> after design_import_asset, or data:image.
 - Name key containers with data-name="Hero" (the layers panel shows it). data-hidden="true" and data-locked="true" are the user's switches; leave them as they are.
 - Keep each frame under ${DESIGN_CANVAS_MAX_SOURCE_BYTES / 1024} KiB of HTML and ${DESIGN_CANVAS_MAX_LAYERS.toLocaleString("en-US")} layers; split long pages into several frames.
@@ -416,9 +425,68 @@ ${CANVAS_MOBILE_STATUS_BAR}
 ${GUIDE_NEXT_STEP}
 `;
 
+/** The shaders topic's example: a full-bleed background for a position:relative parent. */
+export const CANVAS_GUIDE_SHADER_EXAMPLE = `<matter-shader type="mesh-gradient" speed="0.4" frame="0" params='{"colors":["#0B0B0C","#1F3FFF","#F4F4F4"],"distortion":0.8,"swirl":0.2}' style="position:absolute;inset:0"></matter-shader>`;
+
+/** One param as the shaders topic lists it: its name and what it takes. */
+const shaderParamText = (name: string, spec: DesignShaderParamSpec) => {
+  switch (spec.kind) {
+    case "number":
+      return `${name} ${spec.min}..${spec.max}`;
+    case "color":
+      return `${name} colour`;
+    case "colors":
+      return `${name} [≤${spec.max} colours]`;
+    case "enum":
+      return `${name} ${spec.options.join("|")}`;
+    case "boolean":
+      return `${name} true|false`;
+    case "image":
+      return "image";
+  }
+};
+const shaderParamsText = (params: Readonly<Record<string, DesignShaderParamSpec>>) =>
+  Object.entries(params)
+    .map(([name, spec]) => shaderParamText(name, spec))
+    .join(", ");
+const shaderTypes = (...types: DesignShaderType[]) => types.join(", ");
+
+/** Animated shader layers, served as a guide topic; the param list comes from the catalog. */
+export const CANVAS_SHADERS_GUIDE = `# Shaders
+
+A shader is one animated layer that draws a gradient, noise, light or an image effect live on the canvas. One element, no children:
+
+${CANVAS_GUIDE_SHADER_EXAMPLE}
+
+- type: one of the types below.
+- params: a JSON object in single quotes; leave a param out for its default. Params are checked per type: unknown ones are dropped, numbers clamped to their range, colours read as hex, rgb() or hsl() (no names, no var()). Every change is listed under dropped: read it. Change them with set_attributes, which replaces the whole params object.
+- speed ${DESIGN_SHADER_SPEED.min}..${DESIGN_SHADER_SPEED.max}: 0 is a still, negative plays backwards; leave it out for the type's own pace. frame ${DESIGN_SHADER_FRAME.min}..${DESIGN_SHADER_FRAME.max}: the moment (ms) a still shows and an animation starts from.
+- Size and place it with style like any box: a background is position:absolute;inset:0 inside a position:relative parent, before the content.
+
+## Types
+- Gradients and ambient fields: ${shaderTypes("mesh-gradient", "static-mesh-gradient", "static-radial-gradient", "grain-gradient", "smoke-ring", "god-rays", "swirl", "warp", "neuro-noise", "perlin-noise", "simplex-noise", "voronoi", "waves", "spiral", "metaballs", "color-panels", "pulsing-border", "dot-orbit", "dot-grid", "dithering", "water", "paper-texture")}.
+- Image filters, which need params.image "matter-asset:ID" (design_import_asset first) and draw nothing useful without one: ${shaderTypes("fluted-glass", "image-dithering", "lens-distortion", "halftone-dots", "halftone-cmyk")}.
+- Logo treatments, given the logo as params.image (an SVG or a PNG with transparency): ${shaderTypes("liquid-metal", "gem-smoke", "heatmap")}. liquid-metal and gem-smoke draw a built-in shape (params.shape) without one; water and paper-texture take an optional image too.
+
+## Params
+Every type also takes the sizing params: ${shaderParamsText(DESIGN_SHADER_SIZING_PARAMS)}.
+${Object.entries(DESIGN_SHADERS)
+  .map(([type, spec]) => `- ${type}: ${shaderParamsText(spec.params)}`)
+  .join("\n")}
+
+## When to use one
+- Only when it carries the concept: a hero or cover whose idea is light, heat, water, signal or material; a logo treatment; one ambient brand moment. At most one per screen, never in every section, never as decoration behind body text. A glow with no reason is the "decorative blobs, orbs or mesh glows" sign under Craft.
+- Colours come from the brief's palette, like any other.
+- Text over a shader passes the contrast rule wherever the shader moves: choose its colours for that, or set the text on a solid panel.
+- design_screenshot shows a still at frame: judge the composition at that moment; the user sees it move. design_read_code exports it as the @paper-design/shaders-react component with these props.
+
+${GUIDE_NEXT_STEP}
+`;
+
 export const MATTER_DESIGN_GUIDE_TOPICS = [
   "guide",
   "mobile-status-bar",
+  "shaders",
   ...MATTER_DESIGN_REGISTERS,
 ] as const;
 export type MatterDesignGuideTopic = (typeof MATTER_DESIGN_GUIDE_TOPICS)[number];
@@ -427,9 +495,11 @@ export type MatterDesignGuideTopic = (typeof MATTER_DESIGN_GUIDE_TOPICS)[number]
 export const matterDesignGuideTopic = (topic: MatterDesignGuideTopic, seed: string) =>
   topic === "mobile-status-bar"
     ? CANVAS_MOBILE_STATUS_BAR_GUIDE
-    : topic === "tactile"
-      ? TACTILE_REGISTER
-      : matterDesignGuide(seed);
+    : topic === "shaders"
+      ? CANVAS_SHADERS_GUIDE
+      : topic === "tactile"
+        ? TACTILE_REGISTER
+        : matterDesignGuide(seed);
 
 /** Closes every screenshot result: the review is the verdict line, not the image. */
 export const CANVAS_SCREENSHOT_REVIEW =

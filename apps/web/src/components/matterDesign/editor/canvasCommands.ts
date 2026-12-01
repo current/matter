@@ -64,6 +64,9 @@ import {
 const FRAME_GAP = 80;
 /** Images are placed at most this big on their longer side (world pixels). */
 const IMAGE_MAX_SIDE = 800;
+/** The shader the toolbar inserts; the inspector switches its type. */
+const SHADER_HTML = (style: string) =>
+  `<matter-shader type="mesh-gradient" data-name="Shader" style="${style}"></matter-shader>`;
 
 const clampSize = (value: number, max: number) =>
   Math.round(Math.max(DESIGN_FRAME_MIN_SIZE, Math.min(max, value)));
@@ -970,7 +973,36 @@ export function makeCanvasCommands(
       );
   };
 
+  /**
+   * A shader layer, selected: the background of the selected frame (or the frame at `center`),
+   * filling it beneath its content; on an empty canvas spot, a new frame of its own.
+   */
+  const insertShader = async (center: Point) => {
+    const editor = getEditor();
+    if (editor.readOnly) return;
+    const selectedFrameId = editor.selection[0]?.frameId;
+    const frame =
+      editor.page.frames.find((item) => item.id === selectedFrameId) ??
+      frameAtPoint(editor.page.frames, center)?.frame;
+    if (frame && frame.locked !== true) {
+      await insertIntoFrame(frame.id, SHADER_HTML("position:absolute;inset:0"), {
+        ...(frame.layers.roots[0] ? { beforeId: frame.layers.roots[0] } : {}),
+        select: true,
+      });
+      return;
+    }
+    const created = await createFrame(
+      { x: center.x - 240, y: center.y - 160, width: 480, height: 320 },
+      SHADER_HTML("width:100%;height:100%"),
+    );
+    if (created?.content)
+      getEditor().select([
+        { kind: "layer", frameId: created.frameId, layerId: created.content.layerId },
+      ]);
+  };
+
   return {
+    insertShader,
     moveLayers,
     orderFrames,
     /** The editor as it is now (menus and the text editor read it when they act). */
