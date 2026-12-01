@@ -35,6 +35,7 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/po
 import { canvasShortcutLabelFor } from "../editor/canvasShortcuts";
 import { ShortcutTooltip } from "../editor/ShortcutTooltip";
 import { ColorField } from "./ColorField";
+import { FontDetails } from "./FontDetails";
 import { FontPicker, useCanvasFontCatalog } from "./FontPicker";
 import {
   InspectorCheckbox,
@@ -340,6 +341,12 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
           name: gt("Text color"),
         })}
         onRemove={declaresColor ? () => commit({ color: null }) : undefined}
+      />
+      <FontDetails
+        model={model}
+        targets={targets}
+        work={model.editor.work}
+        family={familyName ?? null}
       />
     </InspectorSection>
   );

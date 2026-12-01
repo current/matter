@@ -8,7 +8,20 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import type { CanvasAssetUpload, CanvasFontCatalog, CanvasFontFamily } from "@t3tools/contracts";
+import * as NodeUtil from "node:util";
+import * as NodeZlib from "node:zlib";
+import {
+  CANVAS_MAX_FONT_AXES,
+  CANVAS_MAX_FONT_FEATURES,
+  type CanvasAssetUpload,
+  type CanvasFontCatalog,
+  type CanvasFontFamily,
+} from "@t3tools/contracts";
+import {
+  bytesSource,
+  readFontFileInfo,
+  type FontDecompress,
+} from "@t3tools/shared/matterDesign/fontFileInfo";
 import {
   FontHttpError,
   decodeFontHttpText,
@@ -66,6 +79,10 @@ const CatalogEntry = Schema.Struct({
   /** Upright and italic weights; empty when the family has no such style. */
   upright: Schema.Array(Schema.Int),
   italic: Schema.Array(Schema.Int),
+  /** A variable family's other axes (width, optical size, custom), installed with it. */
+  axes: Schema.optional(
+    Schema.Array(Schema.Struct({ tag: Schema.String, min: Schema.Finite, max: Schema.Finite })),
+  ),
 });
 type CatalogEntry = typeof CatalogEntry.Type;
 const CatalogFile = Schema.Struct({
@@ -87,6 +104,25 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const sha256 = (value: string) => NodeCrypto.createHash("sha256").update(value).digest("hex");
 const clampWeight = (weight: number) => Math.min(900, Math.max(100, weight));
+/** Registered axes are lowercase, custom ones uppercase; `wght` and `ital` are requested anyway. */
+const EXTRA_AXIS_TAG = /^(?:[a-z]{4}|[A-Z][A-Z0-9]{3})$/;
+
+function extraAxes(axes: ReadonlyArray<unknown>): NonNullable<CatalogEntry["axes"]> {
+  return axes.flatMap((axis) =>
+    isRecord(axis) &&
+    typeof axis.tag === "string" &&
+    EXTRA_AXIS_TAG.test(axis.tag) &&
+    axis.tag !== "wght" &&
+    axis.tag !== "ital" &&
+    typeof axis.min === "number" &&
+    typeof axis.max === "number" &&
+    Number.isFinite(axis.min) &&
+    Number.isFinite(axis.max) &&
+    axis.min < axis.max
+      ? [{ tag: axis.tag, min: axis.min, max: axis.max }]
+      : [],
+  );
+}
 
 /** Weights a metadata `fonts` map lists for one style ("400", "400i"); CSS only takes 100..900. */
 function listedWeights(fonts: Record<string, unknown>, italic: boolean): number[] {
@@ -121,11 +157,13 @@ function catalogEntry(raw: Record<string, unknown>): CatalogEntry | null {
         ...[200, 300, 400, 500, 600, 700, 800].filter((w) => w > min && w < max),
         max,
       ];
+      const extra = Array.isArray(axes) ? extraAxes(axes) : [];
       return {
         ...base,
         axis: { min, max },
         upright: upright.length > 0 || italic.length === 0 ? weights : [],
         italic: italic.length > 0 ? weights : [],
+        ...(extra.length > 0 ? { axes: extra } : {}),
       };
     }
   }
@@ -169,17 +207,31 @@ const toFamily = (entry: CatalogEntry): CanvasFontFamily => ({
   variable: entry.axis !== null,
 });
 
-/** css2 request for every style the family has: an axis range, or each listed weight. */
-function cssUrl(entry: CatalogEntry): string {
+/**
+ * css2 request for every style the family has: an axis range, or each listed weight. With
+ * `allAxes`, a variable family's other axes come too; css2 wants tags lowercase first, then
+ * uppercase, each alphabetical, and every tuple in that order.
+ */
+function cssUrl(entry: CatalogEntry, allAxes: boolean): string {
   const range = entry.axis ? `${entry.axis.min}..${entry.axis.max}` : null;
   const styleWeights = (weights: readonly number[]) =>
     weights.length === 0 ? [] : range ? [range] : weights.map(String);
   const upright = styleWeights(entry.upright);
   const italic = styleWeights(entry.italic);
+  const lower = (tag: string) => (tag === tag.toLowerCase() ? 0 : 1);
+  const columns = [
+    { tag: "wght", range: null as string | null },
+    ...(allAxes && range ? (entry.axes ?? []) : []).map((axis) => ({
+      tag: axis.tag,
+      range: `${axis.min}..${axis.max}`,
+    })),
+  ].toSorted((a, b) => lower(a.tag) - lower(b.tag) || (a.tag < b.tag ? -1 : 1));
+  const tags = columns.map((column) => column.tag).join(",");
+  const tuple = (weight: string) => columns.map((column) => column.range ?? weight).join(",");
   const axes =
     italic.length === 0
-      ? `wght@${upright.join(";")}`
-      : `ital,wght@${[...upright.map((w) => `0,${w}`), ...italic.map((w) => `1,${w}`)].join(";")}`;
+      ? `${tags}@${upright.map(tuple).join(";")}`
+      : `ital,${tags}@${[...upright.map((w) => `0,${tuple(w)}`), ...italic.map((w) => `1,${tuple(w)}`)].join(";")}`;
   const name = encodeURIComponent(entry.family).replaceAll("%20", "+");
   return `${CSS_ORIGIN}/css2?family=${name}:${axes}&display=swap`;
 }
@@ -275,6 +327,37 @@ function isWoff2(bytes: Buffer): boolean {
   );
 }
 
+/** Errors for a file or family over the size limits: a smaller request (fewer axes) may fit. */
+const tooLarge = new WeakSet<Error>();
+const tooLargeError = (message: string, options?: ErrorOptions) => {
+  const error = new Error(message, options);
+  tooLarge.add(error);
+  return error;
+};
+
+const brotliDecompress = NodeUtil.promisify(NodeZlib.brotliDecompress);
+const inflate = NodeUtil.promisify(NodeZlib.inflate);
+/** zlib, since the Node that hosts the server may lack Brotli in DecompressionStream. */
+const zlibDecompress: FontDecompress = async (bytes, format) =>
+  new Uint8Array(
+    format === "brotli"
+      ? await brotliDecompress(bytes, { maxOutputLength: 32 * 1024 * 1024 })
+      : await inflate(bytes, { maxOutputLength: 32 * 1024 * 1024 }),
+  );
+
+/** The file's features and axes, so the inspector needn't decode WOFF2 (browsers can't yet). */
+async function fontTables(bytes: Buffer) {
+  const info = await readFontFileInfo(bytesSource(bytes), zlibDecompress);
+  if (!info) return {};
+  return {
+    features: [...info.features].toSorted().slice(0, CANVAS_MAX_FONT_FEATURES),
+    axes: info.axes.slice(0, CANVAS_MAX_FONT_AXES).map(({ name, ...axis }) => ({
+      ...axis,
+      ...(name ? { name: name.slice(0, 64) } : {}),
+    })),
+  };
+}
+
 /** Best effort: the cache only saves a refetch, so a failed write must not fail the add. */
 const saveQuietly = (filePath: string, contents: string | Uint8Array) =>
   Effect.runPromise(writeFileStringAtomically({ filePath, contents })).catch(() => undefined);
@@ -352,7 +435,7 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
       });
     } catch (cause) {
       if (cause instanceof FontHttpError && cause.code === "response-too-large") {
-        throw new Error(`A ${family} font file is larger than 2 MiB, so it can't be added.`, {
+        throw tooLargeError(`A ${family} font file is larger than 2 MiB, so it can't be added.`, {
           cause,
         });
       }
@@ -368,8 +451,8 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
   };
 
   /** A stylesheet that worked before still names cached files, so re-adding works offline. */
-  const stylesheet = async (entry: CatalogEntry): Promise<string> => {
-    const url = cssUrl(entry);
+  const stylesheet = async (entry: CatalogEntry, allAxes: boolean): Promise<string> => {
+    const url = cssUrl(entry, allAxes);
     const filePath = NodePath.join(directory, "css", `${sha256(url)}.css`);
     try {
       const css = decodeFontHttpText(
@@ -404,6 +487,51 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
     return bytes;
   };
 
+  const install = async (entry: CatalogEntry, allAxes: boolean): Promise<CanvasAssetUpload[]> => {
+    const faces = parseFontFaces(await stylesheet(entry, allAxes), entry.family);
+    if (faces.length === 0) throw new Error(`Google Fonts has no Latin files for ${entry.family}.`);
+
+    let totalBytes = 0;
+    const files = await Effect.runPromise(
+      Effect.forEach(
+        faces,
+        (face) =>
+          Effect.tryPromise({
+            try: async (signal) => {
+              const bytes = await fontFile(face.url, entry.family, signal);
+              totalBytes += bytes.length;
+              if (totalBytes > MAX_FAMILY_BYTES) {
+                throw tooLargeError(
+                  `${entry.family} needs more than 3 MiB of font files, which is too large to add to a canvas.`,
+                );
+              }
+              return bytes;
+            },
+            catch: (cause) => cause,
+          }),
+        { concurrency: DOWNLOAD_CONCURRENCY },
+      ),
+    );
+    const tables = await Promise.all(files.map(fontTables));
+    return faces.map((face, index) => {
+      const bytes = files[index]!;
+      return {
+        id: face.id,
+        name: entry.family,
+        mimeType: "font/woff2",
+        sizeBytes: bytes.length,
+        data: bytes.toString("base64"),
+        font: {
+          family: entry.family,
+          weight: face.weight,
+          style: face.style,
+          ...(face.unicodeRange === undefined ? {} : { unicodeRange: face.unicodeRange }),
+          ...tables[index],
+        },
+      };
+    });
+  };
+
   return {
     /** Families designs can install; `available: false` only when nothing could be loaded. */
     async catalog(): Promise<CanvasFontCatalog> {
@@ -428,46 +556,11 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
           `"${family.trim()}" isn't a Google Fonts family. Pick one from the catalog.`,
         );
       }
-      const faces = parseFontFaces(await stylesheet(entry), entry.family);
-      if (faces.length === 0)
-        throw new Error(`Google Fonts has no Latin files for ${entry.family}.`);
-
-      let totalBytes = 0;
-      const files = await Effect.runPromise(
-        Effect.forEach(
-          faces,
-          (face) =>
-            Effect.tryPromise({
-              try: async (signal) => {
-                const bytes = await fontFile(face.url, entry.family, signal);
-                totalBytes += bytes.length;
-                if (totalBytes > MAX_FAMILY_BYTES) {
-                  throw new Error(
-                    `${entry.family} needs more than 3 MiB of font files, which is too large to add to a canvas.`,
-                  );
-                }
-                return bytes;
-              },
-              catch: (cause) => cause,
-            }),
-          { concurrency: DOWNLOAD_CONCURRENCY },
-        ),
-      );
-      return faces.map((face, index) => {
-        const bytes = files[index]!;
-        return {
-          id: face.id,
-          name: entry.family,
-          mimeType: "font/woff2",
-          sizeBytes: bytes.length,
-          data: bytes.toString("base64"),
-          font: {
-            family: entry.family,
-            weight: face.weight,
-            style: face.style,
-            ...(face.unicodeRange === undefined ? {} : { unicodeRange: face.unicodeRange }),
-          },
-        };
+      // Every axis when it fits; a family too large with them keeps only its weights.
+      return await install(entry, true).catch((error: unknown) => {
+        if (error instanceof Error && tooLarge.has(error) && entry.axes)
+          return install(entry, false);
+        throw error;
       });
     },
   };

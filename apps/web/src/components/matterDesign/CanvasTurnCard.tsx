@@ -1,5 +1,5 @@
 import type { RunId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, useLocale } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
@@ -66,7 +66,7 @@ export function CanvasTurnCard({
   const previewContext = useCanvasPreviewContext(
     workId,
     query.data?.assets,
-    designTokenDeclarations(query.data?.tokens, query.data?.tokenTheme),
+    query.data ? designWorkTokenDeclarations(query.data) : "",
   );
   const turns = useCanvasTurnActivity(threadId);
   // The `ended` activity event (run settled, or the agent finished designing) clears it.

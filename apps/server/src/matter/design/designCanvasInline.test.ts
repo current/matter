@@ -176,6 +176,19 @@ describe("inlineDesignStyles cascade", () => {
     );
   });
 
+  it("keeps OpenType features, variation axes and text stroke from agent CSS", () => {
+    const { layers, dropped } = inline(
+      '<h1 data-k="title" style="-webkit-text-stroke:2px #FF0000">Title</h1>',
+      `h1{font-feature-settings:"liga" 0, "ss01";font-variation-settings:'wdth' 80, "slnt" -6}`,
+    );
+    expect(dropped).toEqual([]);
+    expect(declarationsOf(layers, "title")).toEqual({
+      "font-feature-settings": '"liga" 0, "ss01"',
+      "font-variation-settings": "'wdth' 80, \"slnt\" -6",
+      "-webkit-text-stroke": "2px #FF0000",
+    });
+  });
+
   it("converts rem to px using the stylesheet's html font-size", () => {
     const html = '<div data-k="box" class="box" style="margin:.5rem"></div>';
     const scaled = inline(html, "html{font-size:62.5%} .box{padding:1.6rem 2rem}");
@@ -615,6 +628,8 @@ describe("editDesignFrame", () => {
       "-webkit-text-stroke-width": "1px",
       "-webkit-text-stroke-color": "#000000",
       "paint-order": "stroke fill",
+      "font-feature-settings": '"tnum", "kern" 0, "ss02"',
+      "font-variation-settings": '"wdth" 75, "opsz" 12.5, "GRAD" -50',
       "box-shadow": "inset 0px 4px 12px 0px #00000040, 0px 1px 2px 0px #000000",
       "text-shadow": "1px 2px 3px #000000",
       filter: "blur(4px) grayscale(50%) drop-shadow(0px 4px 12px #00000040)",

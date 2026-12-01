@@ -1,19 +1,86 @@
-import type {
-  CanvasToken,
-  CanvasTokenKind,
-  CanvasTokenTheme,
-  CanvasWork,
+import {
+  CANVAS_DEFAULT_TOKEN_MODES,
+  type CanvasPage,
+  type CanvasToken,
+  type CanvasTokenKind,
+  type CanvasTokenMode,
+  type CanvasWork,
+  type DesignFrame,
 } from "@t3tools/contracts";
 
 type Tokens = readonly CanvasToken[] | undefined;
-type Theme = CanvasTokenTheme | undefined;
+/** A mode ID; undefined is the default mode. */
+type Mode = string | undefined;
+type TokenWork = Pick<CanvasWork, "tokens" | "tokenModes" | "tokenTheme" | "tokenLibraries">;
 
-export const designTokenValue = (token: CanvasToken, theme: Theme): string =>
-  theme === "dark" && token.dark !== undefined ? token.dark : token.value;
+/** The work's modes, default first. */
+export const designTokenModes = (
+  work: Pick<CanvasWork, "tokenModes">,
+): readonly CanvasTokenMode[] => work.tokenModes ?? CANVAS_DEFAULT_TOKEN_MODES;
 
-/** The declarations a frame root gets for the work's tokens in its theme: `--a:1;--b:2`. */
-export function designTokenDeclarations(tokens: Tokens, theme: Theme): string {
-  return (tokens ?? []).map((token) => `${token.name}:${designTokenValue(token, theme)}`).join(";");
+export const designTokenValue = (token: CanvasToken, mode: Mode): string =>
+  (mode === undefined ? undefined : token.modes?.[mode]) ?? token.value;
+
+/**
+ * Every token a work renders with: its libraries' in link order, then its own, so its own
+ * token wins over a library's of the same name (and keeps that library token's place).
+ */
+export function designWorkTokens(
+  work: Pick<CanvasWork, "tokens" | "tokenLibraries">,
+): CanvasToken[] {
+  if (!work.tokenLibraries?.length) return [...(work.tokens ?? [])];
+  const byName = new Map<string, CanvasToken>();
+  for (const library of work.tokenLibraries)
+    for (const token of library.tokens) byName.set(token.name, token);
+  for (const token of work.tokens ?? []) byName.set(token.name, token);
+  return [...byName.values()];
+}
+
+/** The mode a frame renders in: its own, else its page's, else the work's. */
+export function designFrameTokenMode(
+  work: Pick<CanvasWork, "tokenTheme">,
+  page: Pick<CanvasPage, "tokenMode"> | undefined,
+  frame: Pick<DesignFrame, "tokenMode"> | undefined,
+): Mode {
+  return frame?.tokenMode ?? page?.tokenMode ?? work.tokenTheme;
+}
+
+/** The declarations a frame root gets for the tokens in a mode: `--a:1;--b:2`. */
+export function designTokenDeclarations(tokens: Tokens, mode: Mode): string {
+  return (tokens ?? []).map((token) => `${token.name}:${designTokenValue(token, mode)}`).join(";");
+}
+
+/**
+ * Root declarations per frame for one page: what a renderer that sees one frame at a time
+ * declares first on that frame's root.
+ */
+export function designPageTokenDeclarations(
+  work: TokenWork,
+  page: Pick<CanvasPage, "tokenMode"> | undefined,
+): (frame: Pick<DesignFrame, "tokenMode">) => string {
+  const tokens = designWorkTokens(work);
+  const byMode = new Map<string, string>();
+  return (frame) => {
+    const mode = designFrameTokenMode(work, page, frame) ?? "";
+    let declarations = byMode.get(mode);
+    if (declarations === undefined)
+      byMode.set(mode, (declarations = designTokenDeclarations(tokens, mode || undefined)));
+    return declarations;
+  };
+}
+
+/** Root declarations for any frame of the work, found by ID on its page. */
+export function designWorkTokenDeclarations(
+  work: TokenWork & Pick<CanvasWork, "pages">,
+): (frame: { readonly id?: string; readonly tokenMode?: string | undefined }) => string {
+  const pages = new Map(work.pages.map((page) => [page, designPageTokenDeclarations(work, page)]));
+  return (frame) => {
+    const page =
+      frame.id === undefined
+        ? undefined
+        : work.pages.find((item) => item.frames.some((other) => other.id === frame.id));
+    return (page ? pages.get(page)! : designPageTokenDeclarations(work, undefined))(frame);
+  };
 }
 
 /** A frame as it renders: the tokens first, so the frame's own custom properties win. */
@@ -25,18 +92,18 @@ export function withDesignTokenStyle<F extends { readonly style?: string | undef
   return { ...frame, style: frame.style ? `${declarations};${frame.style}` : declarations };
 }
 
-/** Every frame of the work with its tokens declared, for renders that only see frames. */
-export function designWorkWithTokens<W extends Pick<CanvasWork, "pages" | "tokens" | "tokenTheme">>(
-  work: W,
-): W {
-  const declarations = designTokenDeclarations(work.tokens, work.tokenTheme);
-  if (!declarations) return work;
+/** Every frame of the work with its tokens declared in its mode, for renders that only see frames. */
+export function designWorkWithTokens<W extends TokenWork & Pick<CanvasWork, "pages">>(work: W): W {
+  if (designWorkTokens(work).length === 0) return work;
   return {
     ...work,
-    pages: work.pages.map((page) => ({
-      ...page,
-      frames: page.frames.map((frame) => withDesignTokenStyle(frame, declarations)),
-    })),
+    pages: work.pages.map((page) => {
+      const declarations = designPageTokenDeclarations(work, page);
+      return {
+        ...page,
+        frames: page.frames.map((frame) => withDesignTokenStyle(frame, declarations(frame))),
+      };
+    }),
   };
 }
 
@@ -104,14 +171,20 @@ export function substituteDesignVariables(
   return result + value.slice(last);
 }
 
-/** A token's value with its aliases followed, in a theme; null when it is not a token. */
-export function resolveDesignToken(tokens: Tokens, name: string, theme: Theme): string | null {
+/** Every value a token has: its default and each mode's. */
+export const designTokenValues = (token: CanvasToken): string[] => [
+  token.value,
+  ...Object.values(token.modes ?? {}),
+];
+
+/** A token's value with its aliases followed, in a mode; null when it is not a token. */
+export function resolveDesignToken(tokens: Tokens, name: string, mode: Mode): string | null {
   const byName = new Map((tokens ?? []).map((token) => [token.name, token]));
   const token = byName.get(name);
   if (!token) return null;
-  return substituteDesignVariables(designTokenValue(token, theme), (other) => {
+  return substituteDesignVariables(designTokenValue(token, mode), (other) => {
     const target = byName.get(other);
-    return target ? designTokenValue(target, theme) : undefined;
+    return target ? designTokenValue(target, mode) : undefined;
   });
 }
 
@@ -129,10 +202,7 @@ export function designTokenCycles(tokens: Tokens): string[] {
     }
     if (state.get(name) === "done") return;
     state.set(name, "visiting");
-    const references = new Set([
-      ...designVariableReferences(token.value),
-      ...designVariableReferences(token.dark ?? ""),
-    ]);
+    const references = new Set(designTokenValues(token).flatMap(designVariableReferences));
     for (const next of references) visit(next, [...path, name]);
     state.set(name, "done");
   };
@@ -275,27 +345,53 @@ const TAILWIND_NAMESPACES: Partial<Record<CanvasTokenKind, string>> = {
 const block = (selector: string, lines: readonly string[]) =>
   lines.length > 0 ? [`${selector} {`, ...lines.map((line) => `  ${line}`), "}"] : [];
 
-/** Tokens as plain CSS: light values on `:root`, dark ones on `.dark`. */
-export function designTokensCss(tokens: Tokens): string {
+const modeSelector = (mode: string) => `[data-mode="${mode}"]`;
+
+/** One block per mode after the default: the tokens whose value differs there. */
+function modeBlocks(
+  list: readonly CanvasToken[],
+  modes: readonly CanvasTokenMode[],
+  include: (token: CanvasToken) => boolean = () => true,
+) {
+  return modes.slice(1).flatMap((mode) =>
+    block(
+      modeSelector(mode.id),
+      list.flatMap((token) => {
+        const value = token.modes?.[mode.id];
+        return value === undefined || !include(token) ? [] : [`${token.name}: ${value};`];
+      }),
+    ),
+  );
+}
+
+/**
+ * Tokens as plain CSS: default values on `:root` (and the default mode's `[data-mode]`, so a
+ * nested section can switch back), each other mode's on its `[data-mode="id"]`.
+ */
+export function designTokensCss(
+  tokens: Tokens,
+  modes: readonly CanvasTokenMode[] = CANVAS_DEFAULT_TOKEN_MODES,
+): string {
   const list = tokens ?? [];
   return [
     ...block(
-      ":root",
+      `:root, ${modeSelector(modes[0]!.id)}`,
       list.map((token) => `${token.name}: ${token.value};`),
     ),
-    ...block(
-      ".dark",
-      list.flatMap((token) => (token.dark === undefined ? [] : [`${token.name}: ${token.dark};`])),
-    ),
+    ...modeBlocks(list, modes),
   ].join("\n");
 }
 
 /**
  * Tokens as a Tailwind v4 stylesheet: tokens already named in a theme namespace
  * (`--color-brand`) go in `@theme`, others stay on `:root` and are mapped into the namespace
- * of their kind with `@theme inline`, so dark values keep switching.
+ * of their kind with `@theme inline`, so mode values keep switching. Each other mode gets a
+ * `[data-mode]` block and a variant of its name (`dark:`).
  */
-export function designTokensTailwindTheme(tokens: Tokens): string {
+export function designTokensTailwindTheme(
+  tokens: Tokens,
+  modes: readonly CanvasTokenMode[] = CANVAS_DEFAULT_TOKEN_MODES,
+): string {
   const list = tokens ?? [];
   const namespaced = (token: CanvasToken) => {
     const space = TAILWIND_NAMESPACES[token.kind];
@@ -307,20 +403,24 @@ export function designTokensTailwindTheme(tokens: Tokens): string {
     const bare = token.name.slice(2).replace(new RegExp(`^${space}-`), "");
     return space === undefined || bare === space ? [] : [`--${space}-${bare}: var(${token.name});`];
   });
+  const switching = modes
+    .slice(1)
+    .filter((mode) => list.some((token) => token.modes?.[mode.id] !== undefined));
   return [
+    ...switching.map(
+      (mode) =>
+        `@custom-variant ${mode.id} (&:where(${modeSelector(mode.id)}, ${modeSelector(mode.id)} *));`,
+    ),
     ...block(
       "@theme",
       list.filter(namespaced).map((token) => `${token.name}: ${token.value};`),
     ),
     ...block("@theme inline", mapped),
     ...block(
-      ":root",
+      `:root, ${modeSelector(modes[0]!.id)}`,
       plain.map((token) => `${token.name}: ${token.value};`),
     ),
-    ...block(
-      ".dark",
-      list.flatMap((token) => (token.dark === undefined ? [] : [`${token.name}: ${token.dark};`])),
-    ),
+    ...modeBlocks(list, modes),
   ].join("\n");
 }
 
@@ -333,8 +433,7 @@ export function designTokensUsedBy(tokens: Tokens, values: Iterable<string>): Ca
       const token = byName.get(name);
       if (!token || used.has(name)) continue;
       used.add(name);
-      visit(token.value);
-      if (token.dark !== undefined) visit(token.dark);
+      for (const value of designTokenValues(token)) visit(value);
     }
   };
   for (const value of values) visit(value);

@@ -2,7 +2,7 @@ import "../../../index.css";
 
 import type { CanvasToken, CanvasWork } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -17,6 +17,8 @@ const native = vi.hoisted(() => ({
     importImage: vi.fn(),
     setTokens: vi.fn(),
     importProjectTokens: vi.fn(),
+    list: vi.fn(),
+    changePages: vi.fn(),
   },
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
@@ -24,6 +26,7 @@ const native = vi.hoisted(() => ({
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { toastManager } from "../../ui/toast";
+import { invalidateCanvasSummaries } from "../canvasWorkCache";
 import {
   element,
   frameOf,
@@ -35,7 +38,7 @@ import {
 } from "../editor/canvasEditorTestHarness";
 
 const TOKENS: CanvasToken[] = [
-  { name: "--brand", kind: "color", value: "#4f46e5", dark: "#818cf8" },
+  { name: "--brand", kind: "color", value: "#4f46e5", modes: { dark: "#818cf8" } },
   { name: "--ink", kind: "color", value: "#111111" },
   { name: "--space-2", kind: "spacing", value: "8px" },
 ];
@@ -77,13 +80,25 @@ function pressEnter(target: Element) {
   );
 }
 
-async function mount(work = workWith()) {
+const libraryWork = (tokens: CanvasToken[]): CanvasWork => ({
+  ...workOf([]),
+  id: "lib1",
+  title: "Brand kit",
+  tokens,
+});
+
+async function pick(combobox: string, option: string) {
+  await page.getByRole("combobox", { name: combobox, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+async function mount(work = workWith(), others: CanvasWork[] = []) {
   await page.viewport(1200, 900);
   resetCanvasStores();
   for (const mock of Object.values(native.canvas)) mock.mockReset();
   native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
   native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
-  const server = serveCanvas(native, work);
+  const server = serveCanvas(native, work, others);
   const mountedCanvas = await mountCanvas(work, { inspector: true });
   return {
     server,
@@ -129,7 +144,7 @@ describe("colour tokens in colour fields", () => {
 });
 
 describe("tokens section", () => {
-  it("adds, renames and deletes tokens, switches the theme, and hides Import without a project", async () => {
+  it("adds, renames and deletes tokens, switches the mode, and hides Import without a project", async () => {
     await using canvas = await mount();
     const { server } = canvas;
     await expect.element(page.getByRole("button", { name: "Edit --brand" })).toBeVisible();
@@ -167,13 +182,13 @@ describe("tokens section", () => {
     await expect.element(page.getByRole("button", { name: "Edit --brand-accent" })).toBeVisible();
 
     const editor = page.getByRole("dialog", { name: "--brand-accent" });
-    const dark = editor.getByRole("textbox", { name: "Token dark value" });
+    const dark = editor.getByRole("textbox", { name: "Token value in Dark" });
     await dark.fill("#cc6600");
     pressEnter(dark.element());
     await vi.waitFor(() =>
-      expect(server.work.tokens?.find((token) => token.name === "--brand-accent")?.dark).toBe(
-        "#cc6600",
-      ),
+      expect(server.work.tokens?.find((token) => token.name === "--brand-accent")?.modes).toEqual({
+        dark: "#cc6600",
+      }),
     );
 
     await editor.getByRole("button", { name: "Delete token" }).click();
@@ -193,6 +208,134 @@ describe("tokens section", () => {
       theme: "dark",
     });
     await expect.element(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await expect
+      .element(page.getByRole("button", { name: "Edit --brand" }))
+      .toMatchTextContent(/#818cf8$/);
+    await expect
+      .element(page.getByRole("button", { name: "Edit --ink" }))
+      .toMatchTextContent(/#111111$/);
+  });
+
+  it("adds a mode, sets and clears a token's value in it, and makes it the default", async () => {
+    await using canvas = await mount();
+    const { server } = canvas;
+    await page.getByRole("button", { name: "Edit modes" }).click();
+    const added = page.getByRole("textbox", { name: "New mode" });
+    await added.fill("High contrast");
+    pressEnter(added.element());
+    await vi.waitFor(() =>
+      expect(server.work.tokenModes).toEqual([
+        { id: "light", name: "Light" },
+        { id: "dark", name: "Dark" },
+        { id: "high-contrast", name: "High contrast" },
+      ]),
+    );
+    await expect
+      .element(page.getByRole("combobox", { name: "Token mode" }))
+      .toHaveTextContent("Light");
+
+    await page.getByRole("button", { name: "Make High contrast the default" }).click();
+    await vi.waitFor(() => expect(server.work.tokenModes?.[0]?.id).toBe("high-contrast"));
+    expect(server.work.tokens?.find((token) => token.name === "--brand")).toEqual(TOKENS[0]);
+    await page.getByRole("button", { name: "Delete mode Light" }).click();
+    await vi.waitFor(() =>
+      expect(server.work.tokenModes?.map((mode) => mode.id)).toEqual(["high-contrast", "dark"]),
+    );
+    await userEvent.keyboard("{Escape}");
+
+    await page.getByRole("button", { name: "Edit --ink" }).click();
+    const ink = page.getByRole("dialog", { name: "--ink" });
+    const dark = ink.getByRole("textbox", { name: "Token value in Dark" });
+    await expect.element(dark).toHaveAttribute("placeholder", "#111111");
+    await dark.fill("#eeeeee");
+    pressEnter(dark.element());
+    await vi.waitFor(() =>
+      expect(server.work.tokens?.find((token) => token.name === "--ink")?.modes).toEqual({
+        dark: "#eeeeee",
+      }),
+    );
+    await dark.fill("");
+    pressEnter(dark.element());
+    await vi.waitFor(() =>
+      expect(server.work.tokens?.find((token) => token.name === "--ink")?.modes).toBeUndefined(),
+    );
+  });
+
+  it("switches modes from a select once they no longer fit as segments", async () => {
+    await using canvas = await mount(
+      workWith({
+        tokenModes: [
+          { id: "light", name: "Light" },
+          { id: "dark", name: "Dark" },
+          { id: "dim", name: "Dim" },
+          { id: "print", name: "Print" },
+        ],
+      }),
+    );
+    await pick("Token mode", "Print");
+    await vi.waitFor(() => expect(canvas.server.work.tokenTheme).toBe("print"));
+    expect(page.getByRole("radio", { name: "Print" }).elements()).toHaveLength(0);
+  });
+
+  it("sets a page's and a frame's own mode, and follows again", async () => {
+    await using canvas = await mount();
+    const { server } = canvas;
+    await pick("Page token mode", "Dark");
+    await vi.waitFor(() => expect(server.work.pages[0]!.tokenMode).toBe("dark"));
+
+    select([{ kind: "frame", frameId: "f1" }]);
+    await expect
+      .element(page.getByRole("combobox", { name: "Frame token mode" }))
+      .toHaveTextContent("Page mode (Dark)");
+    await pick("Frame token mode", "Light");
+    await vi.waitFor(() => expect(server.frame("f1").tokenMode).toBe("light"));
+    await pick("Frame token mode", "Page mode (Dark)");
+    await vi.waitFor(() => expect(server.frame("f1").tokenMode).toBeUndefined());
+
+    select([]);
+    await pick("Page token mode", "Work mode (Light)");
+    await vi.waitFor(() => expect(server.work.pages[0]!.tokenMode).toBeUndefined());
+  });
+
+  it("links a library, marks overridden tokens, updates it when it changes, and unlinks it", async () => {
+    const library = libraryWork([
+      { name: "--brand", kind: "color", value: "#00aa00" },
+      { name: "--radius", kind: "radius", value: "4px" },
+    ]);
+    await using canvas = await mount(workWith(), [library]);
+    const { server } = canvas;
+    await page.getByRole("button", { name: "Link a token library" }).click();
+    await page.getByRole("menuitem", { name: /Brand kit/ }).click();
+    await vi.waitFor(() =>
+      expect(server.work.tokenLibraries?.map((item) => item.workId)).toEqual(["lib1"]),
+    );
+    const header = page.getByRole("button", { name: /^Brand kit/ });
+    await expect.element(header).toMatchTextContent("2 tokens");
+    expect(page.getByRole("button", { name: "Library changed · Update" }).elements()).toHaveLength(
+      0,
+    );
+
+    await header.click();
+    const libraryRows = page.getByRole("listitem").filter({ hasText: "--radius" });
+    await expect.element(libraryRows).toMatchTextContent("4px");
+    await expect
+      .element(page.getByRole("listitem").filter({ hasText: "Overridden" }))
+      .toMatchTextContent("--brand");
+
+    server.setOther({
+      ...library,
+      tokens: [...library.tokens!, { name: "--gap", kind: "spacing", value: "12px" }],
+    });
+    await invalidateCanvasSummaries(canvas.cache);
+    await page.getByRole("button", { name: "Library changed · Update" }).click();
+    await vi.waitFor(() => expect(server.work.tokenLibraries?.[0]?.tokens).toHaveLength(3));
+    await expect.element(header).toMatchTextContent("3 tokens");
+    await expect
+      .element(page.getByRole("button", { name: "Library changed · Update" }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole("button", { name: "Unlink Brand kit" }).click();
+    await vi.waitFor(() => expect(server.work.tokenLibraries).toBeUndefined());
   });
 
   it("refuses a name that is taken, and shows a refused write's reason", async () => {

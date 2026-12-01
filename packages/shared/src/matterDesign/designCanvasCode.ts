@@ -4,6 +4,7 @@
 import {
   DESIGN_CANVAS_MAX_DEPTH,
   type CanvasToken,
+  type CanvasTokenMode,
   type DesignFrame,
   type DesignLayer,
 } from "@t3tools/contracts";
@@ -593,7 +594,7 @@ const INLINE_TAGS = new Set(
 );
 // Text styles a copied layer inherited from the frame and its ancestors on the canvas.
 const INHERITED = new Set(
-  "color font font-family font-feature-settings font-size font-style font-variant font-weight letter-spacing line-height text-align text-shadow text-transform white-space word-spacing word-break overflow-wrap -webkit-font-smoothing -moz-osx-font-smoothing".split(
+  "color font font-family font-feature-settings font-variation-settings font-size font-style font-variant font-weight letter-spacing line-height text-align text-shadow text-transform white-space word-spacing word-break overflow-wrap paint-order -webkit-text-stroke -webkit-text-stroke-width -webkit-text-stroke-color -webkit-font-smoothing -moz-osx-font-smoothing".split(
     " ",
   ),
 );
@@ -740,6 +741,10 @@ export function canvasNodeToReact(input: {
   date: Date;
   /** The work's tokens: the ones the code reads are written out beside it. */
   tokens?: readonly CanvasToken[] | undefined;
+  /** The work's token modes, default first, for the exported mode blocks. */
+  tokenModes?: readonly CanvasTokenMode[] | undefined;
+  /** The mode the frame renders in, when not the default: the root carries its `data-mode`. */
+  tokenMode?: string | undefined;
 }): string {
   const { frame, layerId, flavor } = input;
   const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
@@ -981,7 +986,8 @@ export function canvasNodeToReact(input: {
       styles.set("background-color", "#fff");
     rootExtras(styles, hasText(frame.layers.roots));
     const context = { preserve: preserves("div", styles, false), layout: layoutOf("div", styles) };
-    return element("div", {}, styles, children(frame.layers.roots, context, 0));
+    const mode = input.tokenMode ? { "data-mode": input.tokenMode } : {};
+    return element("div", mode, styles, children(frame.layers.roots, context, 0));
   };
 
   const exportLayer = (node: DesignLayer): string[] | null => {
@@ -1042,7 +1048,7 @@ export function canvasNodeToReact(input: {
     : [];
   return [
     ...header,
-    ...tokenComment(input.tokens, frame, lines),
+    ...tokenComment(input.tokens, input.tokenModes, frame, lines),
     ...motionComment(designKeyframesCss(keyframes), lines ? hoverRules : []),
     "export default function () {",
     ...body,
@@ -1066,6 +1072,7 @@ function motionComment(keyframes: string, hoverRules: readonly string[]): string
 /** The tokens the exported code reads, as CSS and as a Tailwind v4 theme, in a comment. */
 function tokenComment(
   tokens: readonly CanvasToken[] | undefined,
+  modes: readonly CanvasTokenMode[] | undefined,
   frame: Pick<DesignFrame, "style">,
   lines: readonly string[] | null,
 ): string[] {
@@ -1078,11 +1085,11 @@ function tokenComment(
     "/*",
     " * Design tokens this component reads. Plain CSS (e.g. globals.css):",
     " *",
-    ...comment(designTokensCss(used)),
+    ...comment(designTokensCss(used, modes)),
     " *",
     " * Or as a Tailwind v4 theme:",
     " *",
-    ...comment(designTokensTailwindTheme(used)),
+    ...comment(designTokensTailwindTheme(used, modes)),
     " */",
   ];
 }

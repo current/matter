@@ -125,7 +125,7 @@ export function useCanvasPreviewContext(
   workId: string,
   assets: readonly CanvasAsset[] | undefined,
   /** The work's token declarations; a library summary's preview already carries them. */
-  tokens = "",
+  tokens: DesignRenderContext["tokens"] = "",
 ): DesignRenderContext {
   const fonts = useCanvasFonts(workId, assets);
   const assetUrl = useCanvasAssetUrls(workId, assets);

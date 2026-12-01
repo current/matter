@@ -11,6 +11,7 @@ import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSecti
 import { ExportSection } from "./ExportSection";
 import { FillSection } from "./FillSection";
 import { LayoutGridSection } from "./LayoutGridSection";
+import { FrameTokensSection } from "./FrameTokensSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
 import { PathSections } from "./PathSections";
@@ -125,6 +126,7 @@ export function CanvasInspector({
         <div key={selection} className="flex flex-col pb-3">
           <LayoutSection model={model} />
           <LayoutGridSection model={model} />
+          <FrameTokensSection model={model} />
           <RadiusSection model={model} />
           <BlendingSection model={model} />
           <FillSection model={model} />

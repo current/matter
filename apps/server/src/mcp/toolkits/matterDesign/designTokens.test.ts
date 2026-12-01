@@ -73,7 +73,7 @@ describe("design token tools", () => {
     });
     const css = (await ops.getTokens({ workId: "w", format: "css" })).text;
     expect(css).toContain(`hash ${set.hash}`);
-    expect(css).toContain(".dark {\n  --ink: #eee;\n}");
+    expect(css).toContain('[data-mode="dark"] {\n  --ink: #eee;\n}');
     expect((await ops.getTokens({ workId: "w", format: "tailwind" })).text).toContain(
       "@theme inline {\n  --color-ink: var(--ink);\n}",
     );
@@ -82,6 +82,42 @@ describe("design token tools", () => {
     expect(dark.hash).not.toBe(set.hash);
     const canvas = await ops.readCanvas({ workId: "w", pageId: "page-main" });
     expect(canvas.tokens).toMatchObject({ count: 2, theme: "dark", hash: dark.hash });
+  });
+
+  it("lists, links and updates token libraries", async () => {
+    const { store, ops, call } = await setup();
+    await store.create({ id: "kit", title: "Kit" });
+    await ops.setTokens(
+      { workId: "kit", operations: [{ type: "set", name: "--brand", value: "#0a7" }] },
+      call,
+    );
+    const offered = JSON.parse((await ops.getTokens({ workId: "w", format: "libraries" })).text);
+    expect(offered.linked).toEqual([]);
+    expect(offered.available).toEqual([
+      expect.objectContaining({ workId: "kit", title: "Kit", count: 1 }),
+    ]);
+    const linked = await ops.setTokens(
+      { workId: "w", operations: [{ type: "link_library", workId: "kit" }] },
+      call,
+    );
+    expect(linked).toMatchObject({ count: 0, libraryTokens: 1 });
+    const json = JSON.parse((await ops.getTokens({ workId: "w" })).text);
+    expect(json.tokens).toEqual([
+      expect.objectContaining({ name: "--brand", value: "#0a7", library: "Kit" }),
+    ]);
+    await ops.setTokens(
+      { workId: "kit", operations: [{ type: "set", name: "--brand", value: "#0b8" }] },
+      call,
+    );
+    const outdated = JSON.parse((await ops.getTokens({ workId: "w", format: "libraries" })).text);
+    expect(outdated.linked[0].state).toMatch(/^outdated/);
+    expect(outdated.available).toEqual([]);
+    await ops.setTokens(
+      { workId: "w", operations: [{ type: "update_library", workId: "kit" }] },
+      call,
+    );
+    const current = JSON.parse((await ops.getTokens({ workId: "w", format: "libraries" })).text);
+    expect(current.linked[0].state).toBe("current");
   });
 
   it("imports the chat's project tokens, and finds layers by colour", async () => {
