@@ -119,9 +119,13 @@ export type CanvasEditorApi = {
   viewport: DesignViewport;
   /**
    * Moves the camera and remembers it for this page. `automatic` placements (an empty page
-   * centred on first visit) are not remembered, so the first frames still fit the camera.
+   * centred on first visit) are not remembered, so the first frames still fit the camera; a
+   * `fitted` first fit is remembered as one, so a canvas of another size fits again.
    */
-  setViewport: (viewport: DesignViewport, options?: { automatic?: boolean }) => void;
+  setViewport: (
+    viewport: DesignViewport,
+    options?: { automatic?: boolean; fitted?: boolean },
+  ) => void;
   /** The camera as shown, previews included; pans and wheel zooms move it without a render. */
   camera: CanvasLiveCamera;
   /** False until the camera was moved or placed on this page in this client. */
@@ -202,12 +206,12 @@ export function CanvasEditorProvider({
   const camera =
     cameras[cameraKey] ?? openCanvasCamera(work.id, { id: page.id, viewport: page.viewport });
   /** Saves a camera under the page it belongs to, so a page switch never mixes them up. */
-  const saveCamera = (key: string, viewport: DesignViewport, placed: boolean) => {
+  const saveCamera = (key: string, viewport: DesignViewport, placed: boolean, fit = false) => {
     setCameras((current) => ({ ...current, [key]: { key, viewport, placed } }));
-    if (placed) saveCanvasCamera(key, viewport);
+    if (placed) saveCanvasCamera(key, viewport, { fit });
   };
   const setViewport: CanvasEditorApi["setViewport"] = (next, options) =>
-    saveCamera(cameraKey, boundCamera(next), !options?.automatic);
+    saveCamera(cameraKey, boundCamera(next), !options?.automatic, options?.fitted);
   const [liveCamera] = useState(() =>
     createLiveCamera(cameraKey, camera.viewport, (key, viewport) =>
       saveCamera(key, viewport, true),
