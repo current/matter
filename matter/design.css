@@ -1,3 +1,5 @@
+@import "./design-chat.css";
+
 /* Matter Design (ported from Synara Design, MIT). Canvas colours: the backdrop is the theme's
    background with a muted tint, so white frames keep their edges; selection blue and the dark
    chips stay fixed in every theme because they draw on the user's own frame content. */
