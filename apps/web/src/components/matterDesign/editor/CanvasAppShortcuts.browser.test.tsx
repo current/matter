@@ -3,7 +3,7 @@ import "../../../../../../matter/design-editor.css";
 
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { designTextRuns } from "@t3tools/shared/matterDesign/designCanvasText";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const native = vi.hoisted(() => ({
@@ -83,7 +83,7 @@ function selectText(target: HTMLElement, start: number, end: number) {
 }
 
 describe("canvas keys against the app's global shortcuts", () => {
-  beforeEach(async () => {
+  const setup = async (): Promise<Disposable> => {
     await page.viewport(1200, 900);
     resetCanvasStores();
     fired.length = 0;
@@ -91,14 +91,17 @@ describe("canvas keys against the app's global shortcuts", () => {
     native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
     native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
     window.addEventListener("keydown", appShortcuts, { capture: true });
-  });
-  afterEach(() => {
-    window.removeEventListener("keydown", appShortcuts, { capture: true });
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        window.removeEventListener("keydown", appShortcuts, { capture: true });
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("⌘B in a text edit bolds the range; the sidebar toggle never runs", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -126,6 +129,7 @@ describe("canvas keys against the app's global shortcuts", () => {
   });
 
   it("canvas shortcuts on a focused canvas win over the app's (⌘B, ⌘I, ⌘D)", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -151,6 +155,7 @@ describe("canvas keys against the app's global shortcuts", () => {
   });
 
   it("outside the canvas the app's shortcuts keep working", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work());
     const outside = document.createElement("button");

@@ -3,8 +3,9 @@ import "../../../../../../matter/design-editor.css";
 
 import type { CanvasCommentThread, CanvasEditLayersInput, CanvasWork } from "@t3tools/contracts";
 import { serializeDesignLayers } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { useImperativeHandle } from "react";
 import { userEvent } from "vite-plus/test/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -23,13 +24,7 @@ vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () =>
 import { fitDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
-import {
-  CanvasCacheProvider,
-  getCanvasWork,
-  storeCanvasWork,
-  useCanvasWork,
-  type CanvasCache,
-} from "../canvasWorkCache";
+import { CanvasCacheProvider, storeCanvasWork, useCanvasWork } from "../canvasWorkCache";
 import { CanvasEditorProvider, useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import {
   element,
@@ -84,6 +79,7 @@ const styleOf = (work: CanvasWork, layerId: string) => {
   const node = work.pages[0]!.frames[0]!.layers.nodes.find((item) => item.id === layerId);
   return node?.type === "element" ? (node.attributes.style ?? "") : "";
 };
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- negative checks (no extra edit, no camera move) need the editor's rAF-driven commits to have had their chance
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function key(root: HTMLElement, init: KeyboardEventInit) {
@@ -155,14 +151,19 @@ const pressKey = (target: Element, value: string) =>
   );
 
 describe("canvas editor bugs", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
     native.contextMenu.show.mockReset();
-  });
-  afterEach(() => vi.restoreAllMocks());
+    return {
+      [Symbol.dispose]() {
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("B1: clicking away from a text edit commits it once", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -183,6 +184,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B1: text typed into an empty text layer is inserted once", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -203,6 +205,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B2: the Text tool starts editing the text it creates", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -220,6 +223,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B8: held arrow keys move an absolute layer with a margin by every step", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -235,6 +239,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B9: the layers panel menu acts on the row that was right-clicked", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     native.contextMenu.show.mockResolvedValue("delete");
     const { screen } = await mountCanvas(workOf([f1]), { layers: true });
@@ -258,6 +263,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B10: duplicating does not replace what was copied", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -282,6 +288,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B11: pasting the same frames twice offsets each paste", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -308,6 +315,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B12: a resize released in the same tick as its last move saves that size", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -326,6 +334,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B12: a marquee released in the same tick as its last move selects", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -337,6 +346,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B13: a frame move the server refuses goes back", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen, root, host } = await mountCanvas(workOf([f1]));
     try {
@@ -356,6 +366,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B13: a layer move the server refuses goes back", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -370,6 +381,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B14: Backspace in the zoom menu does not delete the selection", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -394,6 +406,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B15: undo does nothing in a read-only canvas", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const first = await mountCanvas(workOf([f1]));
     await mounted.editor!.run({
@@ -415,6 +428,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B15: an undo that fails part-way leaves nothing half-undone and can be retried", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen } = await mountCanvas(workOf([f1]));
     try {
@@ -443,6 +457,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B16: undoing a frame delete brings back its comments and export rows", async () => {
+    using _canvas = setup();
     const thread: CanvasCommentThread = {
       id: "t1",
       frameId: "f1",
@@ -487,6 +502,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B16: undoing a layer delete brings back its export rows", async () => {
+    using _canvas = setup();
     const rows = { "layer:f1:a": [{ format: "png" as const, scale: "1x", suffix: "" }] };
     const work = workOf([f1], { exportSettings: rows });
     const server = serveCanvas(native, work);
@@ -509,6 +525,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B18: sending several layers to the back keeps their order", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -533,6 +550,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B19: clicking one layer of a multi-selection selects only it", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -549,6 +567,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B20: a layer moves once when its frame is dragged with it", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -570,6 +589,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B20: a fixed-position layer moves freely", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root, layer } = await mountCanvas(workOf([f1]));
     try {
@@ -584,6 +604,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B21: a hidden selected layer gets no selection box at the origin", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -599,6 +620,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B22: the hand cursor grabs as soon as the pan starts", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -618,6 +640,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B23: text pasted on empty canvas is one undo step", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]));
     try {
@@ -634,6 +657,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B24: select-all, select-others, N and fit all leave hidden and locked frames alone", async () => {
+    using _canvas = setup();
     const shown = frameOf("f3", [], [], { x: 450, y: 0, width: 100, height: 100 });
     const locked = frameOf("lk", [], [], { x: 0, y: 330, width: 100, height: 60, locked: true });
     const hidden = frameOf("hd", [], [], { x: 3000, y: 3000, width: 100, height: 100 });
@@ -675,6 +699,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B25: undoing a change on another page shows that page and brings the change into view", async () => {
+    using _canvas = setup();
     const far = frameOf("g1", [], [], { x: 2000, y: 2000, width: 200, height: 150 });
     const base = workOf([f1]);
     const twoPages: CanvasWork = {
@@ -720,6 +745,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B26: only images dragged over an editable canvas are taken; no drop falls through", async () => {
+    using _canvas = setup();
     const image = new File([new Uint8Array([137, 80, 78, 71])], "a.png", { type: "image/png" });
     const notes = new File(["hello"], "notes.txt", { type: "text/plain" });
     const editable = await mountCanvas(workOf([f1]));
@@ -764,6 +790,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B27: the Comment tool shows hidden comments and places one; a read-only work takes none", async () => {
+    using _canvas = setup();
     const add = vi.spyOn(toastManager, "add");
     serveCanvas(native, workOf([f1]));
     const editable = await mountCanvas(workOf([f1]));
@@ -800,6 +827,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B27b: a Comment tool click beside every frame says comments attach to a frame", async () => {
+    using _canvas = setup();
     const add = vi.spyOn(toastManager, "add");
     serveCanvas(native, workOf([f1]));
     const { screen, root, host } = await mountCanvas(workOf([f1]));
@@ -835,6 +863,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B27c: a blank editable page says how to start, and draws through the hint", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([]));
     const { screen, root, cached } = await mountCanvas(workOf([]));
     const hint = () => root.querySelector<HTMLElement>("[data-canvas-empty-hint]");
@@ -871,6 +900,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B28: a frame label or layer row rename ended with Enter or Escape hands the keyboard back", async () => {
+    using _canvas = setup();
     serveCanvas(native, workOf([f1]));
     const { screen, root } = await mountCanvas(workOf([f1]), { layers: true });
     try {
@@ -915,6 +945,7 @@ describe("canvas editor bugs", () => {
   });
 
   it("B29: closing a comment card hands the keyboard back to the canvas", async () => {
+    using _canvas = setup();
     const thread: CanvasCommentThread = {
       id: "t1",
       frameId: "f1",
@@ -954,7 +985,14 @@ describe("canvas editor bugs", () => {
 /** Two editors on one work, like the side pane and a second window. */
 const twoEditors: (CanvasEditorApi | undefined)[] = [];
 function Capture({ index }: { index: number }) {
-  twoEditors[index] = useCanvasEditor();
+  const editor = useCanvasEditor();
+  useImperativeHandle(
+    (captured: CanvasEditorApi | null) => {
+      if (captured) twoEditors[index] = captured;
+    },
+    () => editor,
+    [editor, index],
+  );
   return null;
 }
 function TwoEditors() {
@@ -979,12 +1017,13 @@ const restyle = (editor: CanvasEditorApi, layerId: string) =>
   });
 
 describe("canvas undo groups (B17)", () => {
-  beforeEach(() => {
+  const setup = () => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
+  };
 
   it("keeps another editor's change out of an open undo group", async () => {
+    setup();
     const work = workOf([f1]);
     const server = serveCanvas(native, work);
     const client = canvasTestCache();

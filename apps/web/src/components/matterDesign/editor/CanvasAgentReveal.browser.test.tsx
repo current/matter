@@ -2,7 +2,7 @@ import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
 import type { DesignFrame } from "@t3tools/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const native = vi.hoisted(() => ({
@@ -20,13 +20,7 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import {
-  CanvasCacheProvider,
-  getCanvasWork,
-  storeCanvasWork,
-  useCanvasWork,
-  type CanvasCache,
-} from "../canvasWorkCache";
+import { storeCanvasWork } from "../canvasWorkCache";
 import { useCanvasActivityStore } from "../canvasStores";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
@@ -53,6 +47,7 @@ const f1 = frameOf(
   ],
   ["title"],
 );
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- the reveal idle window and camera animation run on performance.now() and rAF, which fake timers would not drive
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** An agent writing to `frameId` (or, with `ended`, the end of its turn). */
 const activity = (frameId: string, ended = false) =>
@@ -62,6 +57,7 @@ const activity = (frameId: string, ended = false) =>
     pageId: "page1",
     frameIds: ended ? [] : [frameId],
     threadId: "agent-chat" as never,
+    // oxlint-disable-next-line t3code/no-wall-clock-in-tests -- the activity store expires entries against its own Date.now(), so a fixed epoch would already be stale
     expiresAt: new Date(Date.now() + 40_000).toISOString(),
     kind: "write",
     ...(ended ? { ended: true } : {}),
@@ -113,19 +109,22 @@ async function mountWithOffscreenFrame(fromRight = -40) {
 }
 
 describe("revealing what an agent works on", () => {
-  beforeEach(async () => {
+  const setup = async (): Promise<Disposable> => {
     await page.viewport(1200, 800);
     resetCanvasStores();
     useCanvasActivityStore.setState({ frames: {}, layers: {} });
     for (const mock of Object.values(native.canvas)) mock.mockReset();
     native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("brings an off-screen frame the agent writes into view, with the frames in view, once a turn", async () => {
+    using _canvas = await setup();
     const { screen, root } = await mountWithOffscreenFrame();
     try {
       expect(onScreen(root, "f2")).toBe(false);
@@ -157,6 +156,7 @@ describe("revealing what an agent works on", () => {
   });
 
   it("reveals a frame showing only a sliver at the edge, and leaves a half-visible one", async () => {
+    using _canvas = await setup();
     const sliver = await mountWithOffscreenFrame(16);
     try {
       expect(visibleShare(sliver.root, "f2")).toBeGreaterThan(0);
@@ -198,6 +198,7 @@ describe("revealing what an agent works on", () => {
   });
 
   it("never moves the camera while the user types into a text layer or drags", async () => {
+    using _canvas = await setup();
     const { screen, root, layer } = await mountWithOffscreenFrame();
     try {
       const before = mounted.editor!.camera.get();

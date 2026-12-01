@@ -1,7 +1,7 @@
 import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -107,16 +107,19 @@ const inspector = () =>
   document.querySelector<HTMLElement>('[role="region"][aria-label="Inspector"]');
 
 describe("inline SVG layers in the editor", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("selects the whole SVG on a click, a Cmd-click and a double-click; one row in the panel", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work(), { layers: true });
     try {
@@ -154,6 +157,7 @@ describe("inline SVG layers in the editor", () => {
   });
 
   it("resizes the SVG by its width and height with zero commits while the pointer moves", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -187,6 +191,7 @@ describe("inline SVG layers in the editor", () => {
   });
 
   it("duplicates the SVG whole, with its shapes and its own gradient scope", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -214,6 +219,7 @@ describe("inline SVG layers in the editor", () => {
   });
 
   it("pastes an SVG document as an SVG layer through the sanitizing insert", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -246,6 +252,7 @@ describe("inline SVG layers in the editor", () => {
   });
 
   it("shows the SVG's size, opacity and currentColor colour in the inspector, not text", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { inspector: true });
     try {

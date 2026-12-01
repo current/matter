@@ -1,7 +1,7 @@
 import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -37,6 +37,7 @@ import {
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const mod = { metaKey: isMac, ctrlKey: !isMac };
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- lets DOUBLE_CLICK_MS lapse so the next press starts a new gesture
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const key = (root: HTMLElement, init: KeyboardEventInit) =>
   root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
@@ -105,16 +106,19 @@ async function drag(
 }
 
 describe("hit test, click and drill", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("does not select a frame with layers by its body; its label or an empty frame does", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -136,6 +140,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("hits a 1px line from 3px away (a 4px tolerance), but not from 6px", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -153,6 +158,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("keeps siblings one click away and never selects a locked layer, on canvas or in the panel", async () => {
+    using _canvas = setup();
     const locked = {
       ...f1,
       layers: {
@@ -190,6 +196,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("drills on a second press within 500 ms and 5 px; Shift keeps the selection", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -214,6 +221,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("edits deep text directly on a double-click", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host, layer } = await mountCanvas(work());
     try {
@@ -229,6 +237,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("renames a frame inline from its label", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -259,6 +268,7 @@ describe("hit test, click and drill", () => {
   });
 
   it("starts a drag after 5 px, not before", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -279,16 +289,19 @@ describe("hit test, click and drill", () => {
 });
 
 describe("marquee", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("selects only frames once it holds a whole one, and toggles with Shift", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -318,6 +331,7 @@ describe("marquee", () => {
   });
 
   it("does nothing under 5 px and moves with Space held", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -348,6 +362,7 @@ describe("marquee", () => {
   });
 
   it("respects clipping and skips hidden and locked layers", async () => {
+    using _canvas = setup();
     const flagged = {
       ...f1,
       layers: {
@@ -399,16 +414,19 @@ describe("marquee", () => {
 });
 
 describe("handles and outlines", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("draws four 7×7 corners, invisible edges and a W × H badge in the canvas accent", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -449,6 +467,7 @@ describe("handles and outlines", () => {
   });
 
   it("turns the handles with a rotated layer and bounds a multi-selection", async () => {
+    using _canvas = setup();
     const rotated = {
       ...f1,
       layers: {
@@ -488,6 +507,7 @@ describe("handles and outlines", () => {
   });
 
   it("drags a flex gap handle with a live preview and saves the gap once", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -522,16 +542,19 @@ describe("handles and outlines", () => {
 });
 
 describe("drag", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("follows the world: a wheel pan during a drag keeps the layer under the pointer", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -557,6 +580,7 @@ describe("drag", () => {
   });
 
   it("keeps to one axis with Shift and duplicates with ⌥", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -601,6 +625,7 @@ describe("drag", () => {
   });
 
   it("moves an absolute layer into the container it is dropped on", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -625,6 +650,7 @@ describe("drag", () => {
   });
 
   it("records selection changes as undo steps", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -653,16 +679,19 @@ const enter = (target: Element, init: KeyboardEventInit = {}) =>
   );
 
 describe("text editing", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("puts the Text tool's caret into existing text, and T edits a selected text layer", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host, layer } = await mountCanvas(work());
     try {
@@ -687,6 +716,7 @@ describe("text editing", () => {
   });
 
   it("moves between text layers with Tab and ⇧Tab", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -717,6 +747,7 @@ describe("text editing", () => {
   });
 
   it("deletes a layer left empty in the same step, and keeps typed line breaks", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -753,6 +784,7 @@ describe("text editing", () => {
   });
 
   it("creates and types text as one undo step; an empty new text leaves nothing", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {

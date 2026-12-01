@@ -2,7 +2,7 @@ import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
 import type { ContextMenuItem } from "@t3tools/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const native = vi.hoisted(() => ({
@@ -20,7 +20,6 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { formatShortcutLabel } from "~/keybindings";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
 import { flushCanvasCameras } from "./canvasCamera";
@@ -41,6 +40,7 @@ import {
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const mod = { metaKey: isMac, ctrlKey: !isMac };
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- lets DOUBLE_CLICK_MS lapse so the next press starts a new gesture
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const key = (root: HTMLElement, init: KeyboardEventInit) =>
   root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
@@ -103,19 +103,22 @@ const renamingRow = () =>
     .layerRow;
 
 describe("canvas editor commands", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
     native.contextMenu.show.mockReset();
     native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
     native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("opens Paste, Go to frame and Hide UI from a right-click on empty canvas", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -144,6 +147,7 @@ describe("canvas editor commands", () => {
   });
 
   it("clicks a 100 × 100 box centred on the press; Shift squares, Alt draws from the centre", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     const insertedHtml = () =>
@@ -192,6 +196,7 @@ describe("canvas editor commands", () => {
   });
 
   it("moves the box's origin with Space held while drawing", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -217,6 +222,7 @@ describe("canvas editor commands", () => {
   });
 
   it("resizes with ⌘ arrows, fits and fills with ⌘⌥⇧R / ⌘⌥⇧F and handle double-clicks", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -277,6 +283,7 @@ describe("canvas editor commands", () => {
   });
 
   it("aligns with ⌥ letters and distributes with ⌃⌥H", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -301,6 +308,7 @@ describe("canvas editor commands", () => {
   });
 
   it("shows the key in the tooltips of the inspector's align and resize buttons", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { inspector: true });
     try {
@@ -316,6 +324,7 @@ describe("canvas editor commands", () => {
   });
 
   it("names each menu row's key, spelled for the platform, and keeps parent rows without one", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     /** The rows' keys as the menu shows them, by row id. */
@@ -380,6 +389,7 @@ describe("canvas editor commands", () => {
   });
 
   it("deselects with ⇧Esc and from the layer menu; Esc still selects the parent", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -409,6 +419,7 @@ describe("canvas editor commands", () => {
   });
 
   it("strikes text through with ⌘⇧X and from the Adjust text submenu", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -451,6 +462,7 @@ describe("canvas editor commands", () => {
   });
 
   it("toasts the actions that change nothing on screen", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const add = vi.spyOn(toastManager, "add");
     const { screen, root } = await mountCanvas(work());
@@ -483,6 +495,7 @@ describe("canvas editor commands", () => {
   });
 
   it("names the sizing mode in the size badge when it is not fixed", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     const badge = () =>
@@ -499,6 +512,7 @@ describe("canvas editor commands", () => {
   });
 
   it("toggles comments from the zoom menu", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -514,6 +528,7 @@ describe("canvas editor commands", () => {
   });
 
   it("outlines a selected layer's flex parent and, on hover, its flex siblings, dashed", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -547,6 +562,7 @@ describe("canvas editor commands", () => {
   });
 
   it("marks the cover frame's label and hides a label that would cover the frame above", async () => {
+    using _canvas = setup();
     const below = frameOf("f3", [], [], { x: 0, y: 310, width: 200, height: 100 });
     const covered = { ...workOf([f1, f2, below]), cover: { pageId: "page1", frameId: "f1" } };
     serveCanvas(native, covered);
@@ -570,6 +586,7 @@ describe("canvas editor commands", () => {
   });
 
   it("marks a locked frame's label with the lock, which neither lights up nor offers a rename", async () => {
+    using _canvas = setup();
     const withLocked = workOf([f1, { ...f2, locked: true }]);
     serveCanvas(native, withLocked);
     const { screen, root } = await mountCanvas(withLocked);
@@ -609,17 +626,20 @@ describe("canvas editor commands", () => {
 });
 
 describe("canvas layers panel", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
     native.contextMenu.show.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("opens and closes a whole subtree with Alt-click on a chevron", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { layers: true });
     try {
@@ -639,6 +659,7 @@ describe("canvas layers panel", () => {
   });
 
   it("saves a rename with Tab and renames the next row, Shift+Tab the previous one", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { layers: true });
     try {
@@ -661,6 +682,7 @@ describe("canvas layers panel", () => {
   });
 
   it("offers Collapse all on the panel's empty area", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { layers: true });
     try {

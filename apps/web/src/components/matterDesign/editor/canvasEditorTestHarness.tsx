@@ -16,7 +16,7 @@ import type {
   DesignLayerTree,
 } from "@t3tools/contracts";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { Profiler, useState, type ReactNode } from "react";
+import { Profiler, useImperativeHandle, useState, type ReactNode } from "react";
 import { afterEach, vi } from "vite-plus/test";
 import { ensureLocalApi } from "~/localApi";
 import { render, type Screen } from "../../../../test/render";
@@ -109,6 +109,7 @@ export const workOf = (frames: DesignFrame[], page: Partial<CanvasPage> = {}): C
   version: 3,
   kind: "work",
   id: "work1",
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- test fixture title; the harness never ships
   title: "Work",
   folderId: null,
   projectId: null,
@@ -120,6 +121,7 @@ export const workOf = (frames: DesignFrame[], page: Partial<CanvasPage> = {}): C
   pages: [
     {
       id: "page1",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- test fixture title; the harness never ships
       title: "Page 1",
       // The frame's origin sits at the viewport's top-left corner, at 100%.
       viewport: { x: 0, y: 0, zoom: 1 },
@@ -342,8 +344,13 @@ export const mounted: { editor: CanvasEditorApi | null; commits: number } = {
   commits: 0,
 };
 
+const captureEditor = (editor: CanvasEditorApi | null) => {
+  if (editor) mounted.editor = editor;
+};
+
 function Probe() {
-  mounted.editor = useCanvasEditor();
+  const editor = useCanvasEditor();
+  useImperativeHandle(captureEditor, () => editor, [editor]);
   return null;
 }
 

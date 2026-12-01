@@ -1,7 +1,7 @@
 import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -19,13 +19,7 @@ const native = vi.hoisted(() => ({
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { useCanvasActivityStore, useCanvasEditorStore } from "../canvasStores";
-import {
-  CanvasCacheProvider,
-  getCanvasWork,
-  storeCanvasWork,
-  useCanvasWork,
-  type CanvasCache,
-} from "../canvasWorkCache";
+import { storeCanvasWork } from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
   canvasClipboardHtml,
@@ -50,8 +44,11 @@ import {
   workOf,
 } from "./canvasEditorTestHarness";
 
+// oxlint-disable-next-line t3code/no-wall-clock-in-tests -- the activity store expires entries against its own Date.now(), so a fixed epoch would already be stale
+const expiresIn = (ms: number) => new Date(Date.now() + ms).toISOString();
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const mod = { metaKey: isMac, ctrlKey: !isMac };
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- lets CANVAS_OPACITY_DIGIT_MS lapse so the next digit starts a new opacity
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const key = (root: HTMLElement, init: KeyboardEventInit) =>
   root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
@@ -79,16 +76,19 @@ const work = () => workOf([f1, f2]);
 const lastEdit = () => native.canvas.editLayers.mock.calls.at(-1)![0].edit;
 
 describe("canvas shortcuts", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("undoes ungrouping without recreating the children that already exist", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -113,6 +113,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("keeps selection locks when applying opacity, clipping and pasted styles", async () => {
+    using _canvas = setup();
     const locked = { ...f2, locked: true, layers: f1.layers };
     const selectedWork = workOf([f1, locked]);
     const server = serveCanvas(native, selectedWork);
@@ -141,6 +142,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("resizes only unlocked items when selected alongside locked frames and layers", async () => {
+    using _canvas = setup();
     const locked = {
       ...f1,
       layers: {
@@ -179,6 +181,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("⌘⌫ ungroups, ⇧F frames the selection, ⌥⇧A removes flex, ⌥C clips", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -218,6 +221,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("digits set opacity with a selection (two quick digits exact) and zoom without one", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -243,6 +247,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("selects the others, steps frames with N, toggles comments and the UI", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -269,6 +274,7 @@ describe("canvas shortcuts", () => {
   });
 
   it("aligns and steps text with the text keys", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -309,16 +315,19 @@ const pasteEvent = (flavours: Record<string, string>) => {
 };
 
 describe("canvas clipboard", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("cuts layers from both selected frames into one clipboard fragment", async () => {
+    using _canvas = setup();
     const write = vi.fn(async (_items: ClipboardItem[]) => {});
     vi.spyOn(navigator.clipboard, "write").mockImplementation(write);
     const two = frameOf("f2", [element("second", "width:40px")], ["second"]);
@@ -345,6 +354,7 @@ describe("canvas clipboard", () => {
   });
 
   it("writes the tree into the HTML flavour and pastes it in another window, sanitized", async () => {
+    using _canvas = setup();
     const write = vi.fn(async () => {});
     vi.spyOn(navigator.clipboard, "write").mockImplementation(write);
     serveCanvas(native, work());
@@ -374,6 +384,7 @@ describe("canvas clipboard", () => {
   });
 
   it("pastes copied work assets with their destination IDs and font family", async () => {
+    using _canvas = setup();
     const photo = {
       id: "photo",
       name: "Photo",
@@ -416,6 +427,7 @@ describe("canvas clipboard", () => {
         { source: font, destination: movedFont },
       ],
     });
+    native.canvas.getAsset.mockRejectedValue(new Error("no asset bytes in this test"));
     serveCanvas(native, dest);
     const { screen, root } = await mountCanvas(dest);
     try {
@@ -444,6 +456,7 @@ describe("canvas clipboard", () => {
   });
 
   it("keeps the original and unrelated undo when replacement fails", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen } = await mountCanvas(work());
     try {
@@ -484,6 +497,7 @@ describe("canvas clipboard", () => {
   });
 
   it("pastes on top of the selection and in its place, from the clipboard", async () => {
+    using _canvas = setup();
     const html = canvasClipboardHtml(
       {
         frames: [],
@@ -542,14 +556,16 @@ const row = (key: string) =>
   document.querySelector<HTMLElement>(`[data-layer-row="${CSS.escape(key)}"]`);
 
 describe("layers panel", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   /** An HTML drag from one row to a point on another (the same point twice: moving slowly). */
   const dragRow = async (from: string, to: string, ratio: number, dx = 30) => {
@@ -580,6 +596,7 @@ describe("layers panel", () => {
   };
 
   it("indents 16 px a level and nests a slowly dropped row inside a container", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { layers: true });
     try {
@@ -605,6 +622,7 @@ describe("layers panel", () => {
   });
 
   it("moves several rows to another frame in one undo step", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen } = await mountCanvas(work(), { layers: true });
     try {
@@ -640,6 +658,7 @@ describe("layers panel", () => {
   });
 
   it("hides, locks, renames and reorders frames; dims hidden children and dots inherited locks", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, host } = await mountCanvas(work(), { layers: true });
     try {
@@ -683,6 +702,7 @@ describe("layers panel", () => {
   });
 
   it("keeps the lock and hidden flags on a read-only work as markers with nothing to press", async () => {
+    using _canvas = setup();
     const shown = frameOf(
       "shown",
       [
@@ -729,6 +749,7 @@ describe("layers panel", () => {
   });
 
   it("renames with ⌘R, collapses everything with ⌥L and centres the camera from the icon", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work(), { layers: true });
     try {
@@ -757,17 +778,20 @@ describe("layers panel", () => {
 });
 
 describe("comments tool, agent activity, camera and live inspector", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     useCanvasActivityStore.setState({ frames: {}, layers: {} });
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("closes an open thread with the first click and opens the composer on pointer up", async () => {
+    using _canvas = setup();
     const thread = {
       id: "t1",
       frameId: "f1",
@@ -805,6 +829,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
   });
 
   it("outlines an agent's frame with its radius, rains in the label and flashes layer reveals", async () => {
+    using _canvas = setup();
     const rounded = { ...f1, style: "background:#fff;border-radius:16px" };
     serveCanvas(native, workOf([rounded, f2]));
     const { screen, root } = await mountCanvas(workOf([rounded, f2]), { layers: true });
@@ -817,7 +842,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
           pageId: "page1",
           frameIds: ["f1"],
           threadId: "chat1" as never,
-          expiresAt: new Date(Date.now() + 40_000).toISOString(),
+          expiresAt: expiresIn(40_000),
           kind,
           ...(layerIds ? { layerIds } : {}),
         });
@@ -849,7 +874,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
         pageId: "page1",
         frameIds: [],
         threadId: "chat1" as never,
-        expiresAt: new Date().toISOString(),
+        expiresAt: expiresIn(0),
         ended: true,
       });
       await vi.waitFor(() => expect(outline.style.opacity).toBe("0"));
@@ -862,6 +887,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
   });
 
   it("flashes where a deleted layer was", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, cache: client } = await mountCanvas(work());
     try {
@@ -896,7 +922,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
         pageId: "page1",
         frameIds: ["f1"],
         threadId: "chat1" as never,
-        expiresAt: new Date(Date.now() + 40_000).toISOString(),
+        expiresAt: expiresIn(40_000),
         kind: "delete",
         layerIds: { f1: ["badge"] },
       });
@@ -914,6 +940,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
   });
 
   it("animates zoom commands without rendering, and tells a pinch from a held Ctrl", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -951,6 +978,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
   });
 
   it("ends a pan when the window loses focus, keeping where it got to", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -969,6 +997,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
   });
 
   it("updates the inspector's X and W while the canvas drags and resizes, without rendering the canvas", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work(), { inspector: true });
     try {

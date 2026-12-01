@@ -2,7 +2,7 @@ import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
 import type { CanvasPage, CanvasWork, DesignFrame } from "@t3tools/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -19,7 +19,6 @@ vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () =>
 import { fitDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
 import {
   CanvasCacheProvider,
-  getCanvasWork,
   storeCanvasWork,
   useCanvasWork,
   type CanvasCache,
@@ -129,21 +128,25 @@ const storedCameras = () =>
     string,
     { x: number; y: number; zoom: number }
   >;
+// oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- proves no camera write lands after the 300 ms write delay and first-fit settle, which run on performance.now() and rAF
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const serverWrites = () =>
   native.canvas.layout.mock.calls.length + native.canvas.editLayers.mock.calls.length;
 
 describe("per-client camera", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     localStorage.clear();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    localStorage.clear();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        localStorage.clear();
+      },
+    };
+  };
 
   it("fits a populated page on first visit in two windows that never write while idle", async () => {
+    using _canvas = setup();
     const frames = [frame("desktop", 0, 1440, 1024), frame("mobile", 1600, 390, 844)];
     const { screen } = await mount(workWith([page("page1", frames)]), [
       { pageId: "page1", label: "left" },
@@ -172,6 +175,7 @@ describe("per-client camera", () => {
   });
 
   it("centres an empty page's origin at 100% and fits its first frames", async () => {
+    using _canvas = setup();
     const { screen } = await mount(workWith([page("page1", [])]), [
       { pageId: "page1", label: "only" },
     ]);
@@ -192,6 +196,7 @@ describe("per-client camera", () => {
   });
 
   it("fits again while a pane opening around it is still taking its size", async () => {
+    using _canvas = setup();
     const frames = [frame("desktop", 0, 1440, 1024), frame("mobile", 1600, 390, 844)];
     // A side pane that opens narrow and then widens: the first fit lands on the narrow canvas.
     const { screen, rerender } = await mount(workWith([page("page1", frames)]), [
@@ -221,6 +226,7 @@ describe("per-client camera", () => {
   });
 
   it("stops fitting again once the canvas has kept its size for a moment", async () => {
+    using _canvas = setup();
     const frames = [frame("only", 0, 800, 600)];
     const { screen, rerender } = await mount(workWith([page("page1", frames)]), [
       { pageId: "page1", label: "pane", width: 300 },
@@ -239,6 +245,7 @@ describe("per-client camera", () => {
   });
 
   it("keeps each page's camera on that page across page switches and reopening", async () => {
+    using _canvas = setup();
     const work = workWith([
       page("page1", [frame("one", 0, 300, 200)], { x: 10, y: 20, zoom: 1 }),
       page("page2", [frame("two", 0, 300, 200)], { x: -40, y: 5, zoom: 2 }),
