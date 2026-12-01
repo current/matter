@@ -11,7 +11,7 @@ const row = (label: string, value: string) =>
   `<div layer-name="${label} row" style="display: flex; align-items: center; gap: 24px; padding: 16px 0; border-bottom: 1px solid #E6E6E6;"><span style="width: 200px; flex-shrink: 0; font-size: 15px; color: #6B6B6B;">${label}</span><span style="font-size: 15px; color: #111111;">${value}</span></div>`;
 
 const toggleRow = (label: string) =>
-  `<div layer-name="${label}" style="display: flex; align-items: center; justify-content: space-between; padding: 16px 0;"><span style="font-size: 15px; color: #111111;">${label}</span><div layer-name="Toggle" style="display: flex; justify-content: flex-end; width: 40px; height: 24px; padding: 2px; border-radius: 12px; background: #1A4DFF;"><div style="width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF;"></div></div></div>`;
+  `<div layer-name="${label}" style="display: flex; align-items: center; justify-content: space-between; padding: 16px 0;"><span style="font-size: 15px; color: #111111;">${label}</span><div layer-name="Toggle" style="display: flex; justify-content: flex-end; width: 40px; height: 24px; padding: 2px; border-radius: 12px; background: #0000EE;"><div style="width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF;"></div></div></div>`;
 
 export const passingRun: ReadonlyArray<Step> = [
   { kind: "call", tool: "design_guide", input: { topic: "guide" } },
@@ -20,7 +20,7 @@ export const passingRun: ReadonlyArray<Step> = [
     text: [
       "- **Mood candidates**: ledger, alpine, overcast, hypertext",
       "- **Mood chosen**: hypertext — a calm, link-blue settings page; my first instinct was ledger.",
-      "- **Palette**: ground #FFFFFF, ink #111111, muted #6B6B6B, hairline #E6E6E6, accent #1A4DFF, danger #C62828",
+      "- **Palette**: ground #FFFFFF, ink #111111, muted #6B6B6B, hairline #E6E6E6, accent #0000EE, danger #C62828",
       "- **Type**: Inter 600 at 40/20, 400 at 15/13",
       "- **Direction**: a quiet single column where only the switches carry colour.",
     ].join("\n"),
@@ -58,7 +58,7 @@ export const passingRun: ReadonlyArray<Step> = [
           {
             type: "insert_html",
             parentId: "n1",
-            html: `<section layer-name="Profile" style="display: flex; flex-direction: column;"><div style="display: flex; align-items: baseline; justify-content: space-between;"><h2 style="margin: 0; font: 600 20px/28px Inter; color: #111111;">Profile</h2><span style="font-size: 15px; color: #1A4DFF;">Edit</span></div>${row("Name", "Dana Okafor")}${row("Currency", "USD")}</section>`,
+            html: `<section layer-name="Profile" style="display: flex; flex-direction: column;"><div style="display: flex; align-items: baseline; justify-content: space-between;"><h2 style="margin: 0; font: 600 20px/28px Inter; color: #111111;">Profile</h2><span style="font-size: 15px; color: #0000EE;">Edit</span></div>${row("Name", "Dana Okafor")}${row("Currency", "USD")}</section>`,
           },
         ],
       },

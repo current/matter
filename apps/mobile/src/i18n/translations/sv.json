@@ -632,6 +632,8 @@
   "38eb5aec6609c2b8": "{count, plural, one {Added a font} other {Added # fonts}}",
   "3ccfdd9a6fdc9e7b": "{status, select, inProgress {Importing an asset} failed {Failed to import an asset} other {Imported an asset}}",
   "e2c4a709306bff96": "{count, plural, one {Imported an asset} other {Imported # assets}}",
+  "8cf87612698759f5": "{status, select, inProgress {Finding icons} failed {Failed to find icons} other {Found icons}}",
+  "b87d15c84cf30e8c": "{count, plural, one {Found icons} other {Found icons # times}}",
   "43829f063c716960": "{status, select, inProgress {Reading comments} failed {Failed to read comments} other {Read comments}}",
   "b4f1c93e6b1a45ff": "{count, plural, one {Read comments} other {Read comments # times}}",
   "04267ffde41b92ba": "{status, select, inProgress {Replying to a comment} failed {Failed to reply to a comment} other {Replied to a comment}}",
