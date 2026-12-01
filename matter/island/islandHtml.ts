@@ -8,9 +8,10 @@ import {
 import { SIRI_FLUID_DOTS_FRAG, SIRI_WAVE_FRAG, SIRI_WAVE_VERT } from "./siriWaveShaders.ts";
 
 /**
- * The notch renderer ("Pulse Deck + Drop"): a self-contained data: URL document. Shape and size
- * move with CSS transitions on spring-sampled `linear()` easings, so nothing runs once a state
- * settles. The pure logic is `islandModelRuntime`, embedded by source.
+ * The notch renderer: a self-contained data: URL document. The outline is Alcove's notch path,
+ * and it, the body and the content move on CSS transitions with spring-sampled `linear()`
+ * easings, so nothing runs once a state settles. The pure logic is `islandModelRuntime`,
+ * embedded by source.
  */
 export function buildIslandHtml(): string {
   const shadersJson = JSON.stringify({
@@ -34,24 +35,18 @@ export function buildIslandHtml(): string {
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Matter Island</title>
 <style>
-  @property --ear { syntax: "<length>"; inherits: true; initial-value: 0px; }
-  @property --br { syntax: "<length>"; inherits: true; initial-value: 10px; }
   :root {
     ${islandMotionCssVariables()}
     --fg: #f5f5f7;
-    --muted: rgba(245, 245, 247, 0.6);
-    --subtle: rgba(245, 245, 247, 0.5);
-    --line: rgba(255, 255, 255, 0.08);
-    --surface: rgba(255, 255, 255, 0.09);
-    --surface-hover: rgba(255, 255, 255, 0.12);
-    --amber: #ff9f0a;
-    --red: #ff453a;
-    --green: #34d399;
+    --muted: rgba(245, 245, 247, 0.62);
+    --subtle: rgba(245, 245, 247, 0.42);
+    --faint: rgba(255, 255, 255, 0.07);
+    --surface: rgba(255, 255, 255, 0.08);
+    --surface-hover: rgba(255, 255, 255, 0.13);
+    --amber: #ffb224;
+    --red: #ff5f57;
+    --green: #3dd68c;
     --send: #e5484d;
-    --notch-w: 200px;
-    --notch-h: 32px;
-    --wing-w: 36px;
-    --content-w: 420px;
     --shell-ease: var(--island-ease-settle);
     --shell-dur: var(--island-dur-settle);
     --sx: 1;
@@ -59,7 +54,7 @@ export function buildIslandHtml(): string {
   }
   @media (prefers-reduced-motion: reduce) {
     :root { ${reducedMotionVars} }
-    .swap-in, .content-in, .content-out { animation: none !important; }
+    .swap-in, .content-in, .content-out, .tick { animation: none !important; }
   }
   * { box-sizing: border-box; }
   html, body {
@@ -67,63 +62,100 @@ export function buildIslandHtml(): string {
     color: var(--fg); font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased; user-select: none; cursor: default;
   }
-  #shell {
-    position: absolute; top: 0; left: 50%; width: var(--notch-w); height: var(--notch-h);
-    background: #000; border-radius: 0 0 var(--br) var(--br);
-    transform: translateX(-50%) scale(var(--sx), var(--sy)); transform-origin: 50% 0;
+  #island {
+    position: absolute; inset: 0; transform-origin: 50% 0; pointer-events: none;
+    transform: scale(var(--sx), var(--sy));
+    transition: transform var(--island-dur-hover) var(--island-ease-hover);
+  }
+  #island.is-pressed { transition-duration: var(--island-dur-press); transition-timing-function: var(--island-ease-press); }
+  #frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #frame path { transition: d var(--shell-dur) var(--shell-ease), opacity 200ms ease-out; }
+  #fill { fill: #000; }
+  #rim { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; opacity: 0; }
+  .mode-open #rim, .is-pill #rim { opacity: 1; }
+  .mode-open #frame, .mode-hud #frame { filter: drop-shadow(0 14px 36px rgba(0, 0, 0, 0.5)); }
+  .is-hidden #frame path { opacity: 0; transition: d var(--shell-dur) var(--shell-ease), opacity 160ms ease-out var(--island-dur-collapse); }
+  #body {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%); overflow: hidden; pointer-events: auto;
+    width: 200px; height: 32px; border-radius: 0 0 12px 12px;
     transition:
       width var(--shell-dur) var(--shell-ease),
       height var(--shell-dur) var(--shell-ease),
-      --ear var(--shell-dur) var(--shell-ease),
-      --br var(--shell-dur) var(--shell-ease),
-      transform var(--island-dur-hover) var(--island-ease-hover),
-      opacity 160ms ease-out;
+      border-radius var(--shell-dur) var(--shell-ease);
   }
-  @supports (corner-shape: superellipse(1.4)) { #shell { corner-shape: superellipse(1.4); } }
-  #shell::before, #shell::after {
-    content: ""; position: absolute; top: 0; width: var(--ear); height: var(--ear); pointer-events: none;
-  }
-  #shell::before { right: 100%; background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear)); }
-  #shell::after { left: 100%; background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear)); }
-  #shell.pill { top: 6px; border-radius: var(--br); }
-  #shell.pill::before, #shell.pill::after { display: none; }
-  #shell.is-hidden { opacity: 0; transition-delay: 0ms, 0ms, 0ms, 0ms, 0ms, var(--island-dur-collapse); }
-  #shell.is-pressed { transition-duration: var(--shell-dur), var(--shell-dur), var(--shell-dur), var(--shell-dur), var(--island-dur-press), 160ms; transition-timing-function: var(--shell-ease), var(--shell-ease), var(--shell-ease), var(--shell-ease), var(--island-ease-press), ease-out; }
-  #clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-  #wings {
-    position: absolute; top: 0; left: 50%; height: var(--notch-h); transform: translateX(-50%);
-    display: flex; align-items: center; pointer-events: none;
-  }
-  .wing { width: var(--wing-w); height: 100%; display: flex; align-items: center; justify-content: center;
-    transition: width var(--shell-dur) var(--shell-ease), transform var(--shell-dur) var(--shell-ease); }
-  .gap { width: var(--notch-w); height: 100%; flex: none; transition: width var(--shell-dur) var(--shell-ease); }
+  .is-hidden #body { pointer-events: none; }
+  .is-pill #body { top: 6px; }
+
+  /* Single-row wings: content either side of a pure-black dead zone over the camera. */
+  #bar { position: absolute; top: 0; left: 0; right: 0; height: var(--bar-h, 32px); display: flex; align-items: center; }
+  .wing { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; gap: 7px; }
+  #wing-left { justify-content: center; }
+  #wing-right { justify-content: center; }
+  .mode-hud .wing { padding: 0 14px; }
+  .mode-open .wing { padding: 0 20px; }
+  .mode-hud #wing-left > * { width: 18px; display: inline-flex; justify-content: center; }
+  .mode-hud #wing-left, .mode-open #wing-left { justify-content: flex-start; }
+  .mode-hud #wing-right, .mode-open #wing-right { justify-content: flex-end; }
+  .dead { flex: none; width: var(--notch-w, 200px); height: 100%; }
   .wing > * { flex: none; }
-  .glyph { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
-  .glyph svg { width: 16px; height: 16px; fill: currentColor; }
-  .glyph.monogram { flex: none; font-weight: 600; font-size: 9.5px; line-height: 1; border-radius: 4px; background: none; border: 1.25px solid rgba(255,255,255,0.55); }
-  .ring-wrap { display: inline-flex; }
-  .ring { width: 16px; height: 16px; }
-  .ring circle { fill: none; stroke-width: 2.25; }
-  .dots { display: flex; gap: 3px; }
-  .dots i { width: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.3); }
-  .dots i.on { background: var(--fg); }
-  .count { font-variant-numeric: tabular-nums; font-weight: 560; font-size: 13px; }
-  .amber { display: flex; align-items: center; gap: 4px; }
-  .amber i { width: 8px; height: 8px; border-radius: 4px; background: var(--amber); }
-  .amber .count { color: var(--amber); font-size: 12px; }
-  .bang { color: var(--red); font-weight: 800; font-size: 15px; }
-  .check.is-done svg { transform: translateY(1px); }
-  .check svg { width: 15px; height: 15px; stroke: var(--fg); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  #wave { width: 56px; height: 24px; display: block; }
+  .wing > .grow { flex: 0 1 auto; min-width: 0; }
   .swap-in { animation: island-swap var(--island-dur-morph) var(--island-ease-morph) both; }
   @keyframes island-swap {
     from { opacity: 0; transform: scale(${t.swap.scale}); filter: blur(${t.swap.blur}px); }
     to { opacity: 1; transform: none; filter: none; }
   }
-  #panel { position: absolute; top: var(--notch-h); left: 50%; transform: translateX(-50%); width: var(--content-w); }
-  #panel-inner { position: relative; padding: 6px 14px 16px; max-height: calc(100vh - var(--notch-h) - 8px); overflow-y: auto; scrollbar-width: none; }
+  .tick { animation: island-tick 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes island-tick {
+    from { opacity: 0.55; transform: translateY(-2px); filter: blur(1px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+
+  .hud-label { font-size: 13.5px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-label.amber { color: var(--amber); }
+  .hud-label.red { color: var(--red); }
+  .hud-label.green { color: var(--green); }
+  #hudrow { position: absolute; left: 0; right: 0; top: var(--bar-h, 32px); height: 34px; padding: 0 14px 4px;
+    display: flex; align-items: center; gap: 9px; }
+  #hudrow > * { flex: none; }
+  .hud-title { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-detail { font-size: 12px; color: var(--subtle); max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-num { min-width: 22px; text-align: right; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; color: rgba(255,255,255,0.86); }
+  .slider { position: relative; width: 68px; height: 5px; border-radius: 2.5px; background: rgba(255,255,255,0.2); overflow: hidden; }
+  .slider i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: #fff; transition: width var(--island-dur-settle) var(--island-ease-settle); }
+  .summary { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; }
+  .summary b { color: var(--fg); font-weight: 600; }
+  .summary.amber b { color: var(--amber); }
+
+  .glyph { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
+  .glyph svg { width: 16px; height: 16px; fill: currentColor; }
+  .glyph.monogram { font-weight: 650; font-size: 9px; line-height: 1; border-radius: 4px; border: 1.25px solid rgba(255,255,255,0.5); }
+  .pi { width: 18px; height: 18px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; overflow: hidden; }
+  .pi img { width: 100%; height: 100%; object-fit: contain; }
+  .pi.mono { font: 700 10.5px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: color-mix(in srgb, currentColor 24%, transparent); }
+  .pi.emoji { font-size: 14px; line-height: 1; }
+  .pi.svg svg { width: 15px; height: 15px; }
+  .pi .glyph, .pi .glyph svg { width: 15px; height: 15px; }
+  .ring { width: 16px; height: 16px; display: block; }
+  .ring circle { fill: none; stroke-width: 2.25; }
+  .count { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+  .alert { display: inline-flex; align-items: center; gap: 5px; color: var(--amber); }
+  .alert i { width: 8px; height: 8px; border-radius: 4px; background: var(--amber); }
+  .bang { color: var(--red); font-weight: 800; font-size: 15px; }
+  .ok svg { width: 15px; height: 15px; stroke: var(--green); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .phase { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--muted); }
+  .phase svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .phase svg.stack { width: 16px; height: 16px; stroke-width: 2; }
+  .phase:has(svg.stack) { width: 16px; height: 16px; }
+  #island:not(.mode-open):not(.mode-hud) .wing .phase { width: 16px; height: 16px; color: var(--fg); }
+  #island:not(.mode-open):not(.mode-hud) .wing .phase svg { width: 16px; height: 16px; }
+  #island:not(.mode-open):not(.mode-hud) .wing .phase svg.stack { width: 18px; height: 18px; stroke-width: 1.8; }
+  .phase.input i { width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--amber); }
+  #wave { width: 56px; height: 24px; display: block; }
+
+  /* Open panel */
+  #panel { position: absolute; left: 0; right: 0; top: var(--bar-h, 32px); padding: 4px 12px 12px; }
   .content-in { animation: island-in ${t.insert.durationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${t.insert.delayMs}ms both; }
-  .content-out { position: absolute; top: 0; left: 0; right: 0; pointer-events: none;
+  .content-out { position: absolute; top: 4px; left: 12px; right: 12px; pointer-events: none;
     animation: island-out ${t.remove.durationMs}ms cubic-bezier(0.4, 0, 1, 1) both; }
   @keyframes island-in {
     from { opacity: 0; filter: blur(${t.insert.blur}px); transform: translateY(${t.insert.y}px); }
@@ -134,90 +166,119 @@ export function buildIslandHtml(): string {
     to { opacity: 0; filter: blur(${t.remove.blur}px); transform: translateY(${t.remove.y}px); }
   }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; min-height: 40px; }
-  .row.is-selected, .row[data-action]:hover { background: var(--surface); }
-  .row .text { flex: 1; min-width: 0; }
-  /* 500, not ~520: weights above 500 snap to Semibold when the system font is not variable. */
-  .row .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .detail { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .meta { color: var(--subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; flex: none; }
-  .row .state-dot { width: 6px; height: 6px; border-radius: 3px; flex: none; }
-  .row .meta.running { color: var(--green); }
-  .row .status { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-  .state-dot.running { background: var(--green); }
-  .state-dot.needs { background: var(--amber); }
-  .state-dot.failed { background: var(--red); }
-  .state-dot.done { background: rgba(255,255,255,0.24); }
-  .btn { height: 28px; padding: 0 12px; border-radius: 9px; background: var(--surface); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+  .rows { display: flex; flex-direction: column; gap: 2px; max-height: 384px; overflow-y: auto; scrollbar-width: none; }
+  .rows.has-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+  .row { border-radius: 16px; }
+  .row.is-focused { background: var(--faint); }
+  .row-main { display: flex; align-items: center; gap: 10px; padding: 7px 8px; min-height: 46px; border-radius: 16px; }
+  .row-main:hover { background: var(--surface); }
+  .row.is-focused .row-main:hover { background: transparent; }
+  .avatar { position: relative; width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; }
+  .avatar > .pi { width: 26px; height: 26px; border-radius: 8px; }
+  .avatar > .pi.mono { font-size: 12px; }
+  .avatar > .pi.emoji { font-size: 18px; }
+  .avatar > .pi.svg svg, .avatar > .pi .glyph, .avatar > .pi .glyph svg { width: 18px; height: 18px; }
+  .avatar .badge { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 4px; background: #000;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px #000; }
+  .avatar .badge .glyph, .avatar .badge .glyph svg { width: 10px; height: 10px; }
+  .avatar .badge .glyph.monogram { font-size: 6.5px; border-width: 1px; border-radius: 2.5px; }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .title { font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; }
+  .sub .ph { flex: none; }
+  .sub .detail { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.8; }
+  .state-needs-you .sub .ph { color: var(--amber); }
+  .state-failed .sub .ph, .state-limited .sub .ph { color: var(--red); }
+  .state-done .sub .ph { color: var(--green); }
+  .side { flex: none; align-self: flex-start; padding-top: 1px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .time { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--subtle); }
+  .prog { display: inline-flex; align-items: center; gap: 6px; }
+  .prog .slider { width: 44px; height: 4px; }
+  .prog .num { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 22px; text-align: right; }
+  .x { width: 22px; height: 22px; border-radius: 7px; color: var(--subtle); display: inline-flex; align-items: center; justify-content: center; }
+  .x:hover { background: var(--surface-hover); color: var(--fg); }
+  .x svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .inline { display: flex; gap: 5px; }
+  .btn { height: 30px; padding: 0 13px; border-radius: 999px; background: var(--surface); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
   .btn:hover { background: var(--surface-hover); }
   .btn.primary { background: #fff; color: #000; }
   .btn.primary:hover { background: rgba(255,255,255,0.86); }
-  .btn.small { height: 24px; padding: 0 9px; font-size: 12px; border-radius: 8px; }
-  .btn kbd { font: inherit; font-weight: 450; opacity: 0.5; margin-left: 5px; }
-  .btn kbd.sym { font-family: "SF Pro Text", -apple-system, "Apple Symbols", sans-serif; font-size: 12px; font-weight: 400; letter-spacing: 0.04em; opacity: 0.6; }
+  .btn.small { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 999px; }
+  .btn kbd { font: 500 10px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; margin-left: 7px; padding: 2px 4px; border-radius: 4px;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent); opacity: 0.7; font-variant-numeric: tabular-nums; }
   .btn.primary[disabled] { background: var(--surface); color: var(--subtle); }
-  .btn.primary[disabled]:hover { background: var(--surface); }
-  .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 12px; }
+  .card { padding: 0 10px 10px 44px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 10px; }
+  /* Buttons span the whole row, from under the avatar, so three choices fit on one line. */
+  .card .actions { margin-left: -34px; }
   .actions .spacer { flex: 1; }
-  .empty { color: var(--muted); padding: 10px 8px 4px; }
-  .empty b { color: var(--fg); font-weight: 500; }
-  .head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; color: var(--muted); font-size: 12px; }
-  .head .title { color: var(--muted); font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .head .pager { font-variant-numeric: tabular-nums; }
-  .card-title { font-weight: 600; font-size: 14px; margin: 2px 2px 6px; }
-  .question-text { margin: 0 2px 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
-  .mono { font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface); border-radius: 10px;
-    padding: 8px 10px; color: var(--fg); white-space: pre-wrap; word-break: break-word; display: -webkit-box;
-    -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .muted { color: var(--muted); }
-  .reason { color: var(--muted); font-size: 12px; margin: 6px 2px 0; text-wrap: pretty; }
-  .options { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; max-height: 248px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
-  .options.has-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
-  .option { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; text-align: left; }
+  .code { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; background: rgba(255,255,255,0.06); border-radius: 9px;
+    padding: 7px 9px; white-space: pre-wrap; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical; overflow: hidden; }
+  .req-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 5px; }
+  .req-label .pager { font-weight: 450; color: var(--subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .reason { color: var(--muted); font-size: 12px; margin: 6px 0 0; text-wrap: pretty; }
+  .q-text { margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+  .q-step { color: var(--subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .options { display: flex; flex-direction: column; gap: 4px; max-height: 196px; overflow-y: auto; scrollbar-width: none; }
+  .option { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 6px 10px 6px 8px; border-radius: 10px; text-align: left;
+    border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); }
   .option:hover { background: var(--surface); }
   .option.is-picked { background: var(--surface-hover); }
-  .option .letter { width: 20px; height: 20px; border-radius: 6px; flex: none; display: inline-flex; align-items: center;
-    justify-content: center; font-size: 11px; font-weight: 560; background: var(--surface); color: var(--muted); }
+  .option .letter { width: 20px; height: 20px; border-radius: 5px; flex: none; display: inline-flex; align-items: center;
+    justify-content: center; font-size: 11px; font-weight: 650; background: var(--surface); color: var(--muted); }
   .option.is-picked .letter { background: #fff; color: #000; }
-  .option .desc { color: var(--muted); font-size: 12px; }
-  .steps { margin: 2px 2px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; line-height: 18px; }
-  .steps li { display: flex; align-items: flex-start; gap: 10px; color: var(--fg); }
+  .option .desc { color: var(--subtle); font-size: 11.5px; }
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; line-height: 17px; font-size: 12.5px; }
+  .steps li { display: flex; gap: 9px; }
   .steps li::before { content: ""; width: 6px; height: 6px; margin: 6px 0 0 1px; border-radius: 50%; flex: none; border: 1.25px solid var(--subtle); }
   .steps .more { color: var(--subtle); }
   .steps .more::before { visibility: hidden; }
-  input.custom, textarea#draft {
-    width: 100%; font: inherit; color: var(--fg); background: var(--surface); border: 0; outline: none;
-    border-radius: 10px; padding: 8px 10px; resize: none; user-select: text;
-  }
-  textarea#draft { background: transparent; padding: 6px 2px; min-height: 30px; max-height: 120px; font-size: 14px; }
-  textarea#draft::placeholder, input.custom::placeholder { color: var(--subtle); }
-  .draft-wrap { position: relative; }
-  #voice-preview { position: absolute; inset: 0; padding: 6px 2px; font-size: 14px; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; overflow: hidden; }
-  #voice-preview .tentative { color: var(--subtle); }
-  .composer-top { display: flex; align-items: center; gap: 6px; }
-  .target { height: 24px; padding: 0 7px 0 9px; border-radius: 8px; background: var(--surface); font-size: 12px; font-weight: 500;
-    max-width: 260px; display: inline-flex; align-items: center; gap: 4px; }
+  .plan-title { font-weight: 600; margin: 0 0 6px; }
+  input.custom { width: 100%; margin-top: 6px; font: inherit; font-size: 12.5px; color: var(--fg); background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08); outline: none; border-radius: 10px; padding: 7px 9px; user-select: text; }
+  input.custom::placeholder { color: var(--subtle); }
+  .hint-inline { color: var(--subtle); }
+  .empty { color: var(--muted); padding: 8px 8px 6px; font-size: 12.5px; }
+
+  .composer { margin-top: 8px; display: flex; align-items: flex-end; gap: 6px; padding: 5px 5px 5px 6px; border-radius: 18px;
+    background: rgba(255,255,255,0.07); }
+  .composer.is-hidden { display: none; }
+  .target { height: 26px; padding: 0 7px 0 9px; border-radius: 13px; background: var(--surface); font-size: 12px; font-weight: 500;
+    max-width: 150px; display: inline-flex; align-items: center; gap: 4px; flex: none; }
   .target span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .target svg { width: 10px; height: 10px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .target svg { width: 9px; height: 9px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .target:hover { background: var(--surface-hover); }
-  .badge { height: 24px; padding: 0 8px; border-radius: 8px; font-size: 11px; font-weight: 500; display: inline-flex; align-items: center;
-    background: rgba(255,255,255,0.14); }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .mode-badge { height: 26px; padding: 0 8px; border-radius: 13px; font-size: 11px; font-weight: 600; display: none; align-items: center; background: rgba(255,255,255,0.14); flex: none; }
+  .mode-badge.is-on { display: inline-flex; }
+  .field { position: relative; flex: 1; min-width: 0; }
+  textarea#draft { display: block; width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: transparent; border: 0; outline: none;
+    resize: none; user-select: text; padding: 4px 2px; min-height: 26px; max-height: 76px; line-height: 18px; }
+  textarea#draft::placeholder { color: var(--subtle); }
+  #voice-preview { position: absolute; inset: 0; padding: 4px 2px; font-size: 13.5px; line-height: 18px; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; overflow: hidden; }
+  #voice-preview .tentative { color: var(--subtle); }
+  .icon-btn { width: 28px; height: 28px; border-radius: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); }
+  .icon-btn:hover { background: var(--surface-hover); }
+  .icon-btn svg.mi { width: 15px; height: 15px; }
+  .icon-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #mic { border-radius: 8px; background: transparent; color: var(--muted); }
+  #mic:hover { background: var(--surface); color: var(--fg); }
+  .icon-btn.send { background: var(--send); color: #fff; }
+  .icon-btn.send:hover { background: #d93d42; }
+  .icon-btn.send[disabled] { background: var(--surface); color: var(--subtle); }
+  .icon-btn.is-on, .icon-btn.is-on:hover { background: rgba(229,72,77,0.22); color: #ff6b6f; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chips:empty { display: none; }
   .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 9px; border-radius: 8px;
     background: var(--surface); font-size: 12px; max-width: 220px; }
   .chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chip button { width: 18px; height: 18px; border-radius: 5px; color: var(--muted); font-size: 14px; line-height: 1; }
   .chip button:hover { background: var(--surface-hover); color: var(--fg); }
-  .composer-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-  .composer-foot .hint { flex: 1; padding-left: 2px; color: var(--subtle); font-size: 11.5px; }
-  .icon-btn { width: 28px; height: 28px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); }
-  .icon-btn:hover { background: var(--surface-hover); }
-  .icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .icon-btn.send { background: var(--send); color: #fff; }
-  .icon-btn.send:hover { background: #d93f44; }
-  .icon-btn.send[disabled] { background: var(--surface); color: var(--subtle); }
-  .icon-btn.is-on, .icon-btn.is-on:hover { background: rgba(229,72,77,0.22); color: #ff6b6f; }
-  .zones { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .notice { color: var(--amber); font-size: 12px; margin: 6px 4px 0; }
+  .notice:empty { display: none; }
+  .hint { color: var(--subtle); font-size: 11px; text-align: center; margin-top: 7px; }
+  .zones { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding-top: 4px; }
   .zone { height: 74px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,0.22); display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 0 10px; text-align: center; color: var(--muted);
     transition: background-color 120ms, border-color 120ms, color 120ms; }
@@ -225,15 +286,27 @@ export function buildIslandHtml(): string {
   .zone b { color: var(--fg); font-weight: 500; }
   .zone.is-over { background: rgba(255,255,255,0.12); border-style: solid; border-color: rgba(255,255,255,0.35); color: var(--fg); }
   .zone.is-disabled { opacity: 0.35; }
-  .zone-hint { color: var(--subtle); font-size: 11.5px; text-align: center; margin-top: 8px; }
 </style>
 </head>
 <body>
-<div id="shell" class="is-hidden">
-  <div id="clip">
-    <div id="panel"><div id="panel-inner"></div></div>
+<div id="island" class="is-hidden">
+  <svg id="frame" aria-hidden="true"><path id="fill"></path><path id="rim"></path></svg>
+  <div id="body">
+    <div id="bar"><div class="wing" id="wing-left"></div><div class="dead"></div><div class="wing" id="wing-right"></div></div>
+    <div id="hudrow"></div>
+    <div id="panel">
+      <div id="stage"></div>
+      <div class="chips" id="chips"></div>
+      <div class="composer is-hidden" id="composer">
+        <button class="target" data-action="cycle-target" title="Tab to change"><span id="target-label"></span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
+        <span class="mode-badge" id="mode-badge"></span>
+        <div class="field"><textarea id="draft" rows="1" placeholder="Ask or add a task…"></textarea></div>
+        <button class="icon-btn" data-action="mic" id="mic" title="Dictate (hold ⌃)"></button>
+        <button class="icon-btn send" data-action="send" id="send" title="Send ↵" disabled></button>
+      </div>
+      <div class="notice" id="notice"></div>
+    </div>
   </div>
-  <div id="wings"><div class="wing" id="wing-left"></div><div class="gap"></div><div class="wing" id="wing-right"></div></div>
 </div>
 <script>
 (() => {
@@ -241,35 +314,63 @@ export function buildIslandHtml(): string {
   const SHADERS = ${shadersJson};
   const GLYPHS = ${glyphsJson};
   const bridge = window.matterIsland;
-  const shell = document.getElementById("shell");
-  const panel = document.getElementById("panel");
-  const panelInner = document.getElementById("panel-inner");
+  const root = document.documentElement;
+  const island = document.getElementById("island");
+  const body = document.getElementById("body");
+  const fillPath = document.getElementById("fill");
+  const rimPath = document.getElementById("rim");
   const wingLeft = document.getElementById("wing-left");
   const wingRight = document.getElementById("wing-right");
-  const gapEl = document.querySelector("#wings .gap");
+  const panel = document.getElementById("panel");
+  const hudRow = document.getElementById("hudrow");
+  const stage = document.getElementById("stage");
+  const composer = document.getElementById("composer");
+  const chipsEl = document.getElementById("chips");
+  const noticeEl = document.getElementById("notice");
+  const draftEl = document.getElementById("draft");
+  const sendEl = document.getElementById("send");
+  const micEl = document.getElementById("mic");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const ICONS = {
+    // Matter's own Dictate and Voice Mode marks (MatterComposerParts.matter.tsx).
+    mic: '<svg viewBox="0 0 16 16" class="mi"><rect x="5.75" y="1.75" width="4.5" height="7.5" rx="2.25" fill="currentColor" stroke="none"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0" stroke-width="1.5"/><path d="M8 12v2.25M5.75 14.25h4.5" stroke-width="1.5"/></svg>',
+    send: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    x: '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg>',
+    stack: '<svg viewBox="0 0 24 24" class="stack"><rect x="4" y="8" width="12" height="12" rx="3"/><path d="M8 4h9a3 3 0 0 1 3 3v9"/></svg>',
+    wave: '<svg viewBox="0 0 16 16" class="mi"><g fill="currentColor" stroke="none"><rect x="1.675" y="6" width="1.65" height="4" rx="0.825"/><rect x="4.425" y="3.75" width="1.65" height="8.5" rx="0.825"/><rect x="7.175" y="1.75" width="1.65" height="12.5" rx="0.825"/><rect x="9.925" y="4.25" width="1.65" height="7.5" rx="0.825"/><rect x="12.675" y="5.75" width="1.65" height="4.5" rx="0.825"/></g></svg>',
+    thinking: '<svg viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
+    researching: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/></svg>',
+    analyzing: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5-5-5M12 18h8"/></svg>',
+    writing: '<svg viewBox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/></svg>',
+  };
+  const PHASE_ICON = {
+    thinking: "thinking", searching: "researching", reading: "researching", browsing: "researching",
+    editing: "writing", writing: "writing", running: "analyzing", delegating: "analyzing",
+    working: "analyzing", compacting: "analyzing", setup: "analyzing", input: "input",
+  };
+  micEl.innerHTML = ICONS.mic;
+  sendEl.innerHTML = ICONS.send;
 
   let metrics = { hasNotch: true, notchWidth: 200, notchHeight: 32, windowWidth: 520 };
   let snapshot = null;
   let open = false;
-  let openReason = null;
-  let wantsPrompt = false;
-  let needsDeferred = false;
+  let hover = false;
   let dropActive = false;
   let dropZone = null;
   let pointerInside = false;
   let pressed = false;
-  let hoverPeek = false;
   let hoverTimer = 0;
   let leaveTimer = 0;
   let deadlineTimer = 0;
-  let autoPeek = { seen: [], until: 0 };
+  let clockTimer = 0;
+  let hud = { primed: false, seen: [], planDone: {}, current: null };
   // Request id → when the island answered it; hidden until it clears or the answer times out.
   let answered = new Map();
   let inputGuard = { key: "", since: 0 };
+  let focusedId = null;
   let notice = "";
-  let needsKey = null;
-  let glanceIndex = 0;
   let draft = "";
   let dictationHeld = false;
   let lastSyncedDraft = "";
@@ -279,9 +380,11 @@ export function buildIslandHtml(): string {
   let target = null;
   let question = { id: null, index: 0, answers: {}, custom: "" };
   let mode = "hidden";
+  let previousMode = "hidden";
+  let previousWingWidth = 40;
   let lastGeometryKey = "";
-  let lastWingKey = { left: "", right: "" };
-  let lastPanelKey = "";
+  let lastWing = { left: "", right: "" };
+  let lastStageKey = "";
   let lastPassthrough = null;
 
   function esc(value) {
@@ -295,27 +398,59 @@ export function buildIslandHtml(): string {
     bridge.setMousePassthrough(ignore);
   }
 
-  function relTime(iso) {
-    const ms = Date.now() - Date.parse(iso);
-    if (!Number.isFinite(ms) || ms < 60000) return "now";
-    if (ms < 3600000) return Math.round(ms / 60000) + "m";
-    if (ms < 86400000) return Math.round(ms / 3600000) + "h";
-    return Math.round(ms / 86400000) + "d";
-  }
-
   function providerGlyph(kind, name) {
     if (kind && GLYPHS.marks[kind]) return '<span class="glyph">' + GLYPHS.marks[kind] + "</span>";
     const letter = (kind && GLYPHS.monograms[kind]) || String(name || kind || "M").charAt(0).toUpperCase();
     return '<span class="glyph monogram">' + esc(letter) + "</span>";
   }
 
-  const MIC_SVG = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  const SEND_SVG = '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
-  const CHEVRON_SVG = '<svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg>';
-  const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function safeImageSrc(src) {
+    return /^data:image[/]/i.test(src) || /^https?:/i.test(src) ? src : null;
+  }
+
+  function safeSvg(markup) {
+    const text = String(markup || "");
+    return text.startsWith("<svg") && !/<script|[ ]on[a-z]+=|javascript:/i.test(text) ? text : null;
+  }
+
+  // The project's own icon; a thread without one shows its provider's mark.
+  function projectIcon(thread) {
+    const icon = thread.projectIcon;
+    if (icon && icon.kind === "image" && safeImageSrc(icon.src)) return '<span class="pi"><img alt="" src="' + esc(icon.src) + '" /></span>';
+    if (icon && icon.kind === "emoji") return '<span class="pi emoji">' + esc(icon.emoji) + "</span>";
+    if (icon && icon.kind === "svg" && safeSvg(icon.markup)) return '<span class="pi svg" style="color:' + esc(icon.color) + '">' + safeSvg(icon.markup) + "</span>";
+    if (icon && icon.kind === "monogram") return '<span class="pi mono" style="color:' + esc(icon.color) + '">' + esc(icon.text) + "</span>";
+    if (thread.providerKind && GLYPHS.marks[thread.providerKind]) return '<span class="pi">' + providerGlyph(thread.providerKind, thread.providerName) + "</span>";
+    const letter = (thread.providerKind && GLYPHS.monograms[thread.providerKind]) || String(thread.providerName || "M").charAt(0).toUpperCase();
+    return '<span class="pi mono" style="color:var(--muted)">' + esc(letter) + "</span>";
+  }
+
+  function avatar(thread) {
+    const badge = thread.projectIcon ? '<span class="badge">' + providerGlyph(thread.providerKind, thread.providerName) + "</span>" : "";
+    return '<span class="avatar">' + projectIcon(thread) + badge + "</span>";
+  }
+
+  function phaseIcon(phase) {
+    const icon = PHASE_ICON[phase] || "analyzing";
+    if (icon === "input") return '<span class="phase input"><i></i></span>';
+    return '<span class="phase">' + ICONS[icon] + "</span>";
+  }
+
+  function ring(progress) {
+    const r = 6.5, c = 2 * Math.PI * r;
+    const done = c * Math.min(1, progress.completed / Math.max(1, progress.total));
+    return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="' + r + '" stroke="rgba(255,255,255,0.22)"/>' +
+      '<circle cx="8" cy="8" r="' + r + '" stroke="#f5f5f7" stroke-linecap="round" stroke-dasharray="' + done.toFixed(2) + " " + c.toFixed(2) +
+      '" transform="rotate(-90 8 8)"/></svg>';
+  }
+
+  function slider(fraction, className) {
+    const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+    return '<span class="slider' + (className ? " " + className : "") + '"><i style="width:' + pct + '%"></i></span>';
+  }
 
   function threadByKey(key) {
-    return (snapshot && snapshot.recentThreads.find((t) => t.key === key)) || null;
+    return (snapshot && snapshot.threads.find((thread) => thread.key === key)) || null;
   }
 
   // ---- Siri wave (mounted only while listening) ----
@@ -376,7 +511,7 @@ export function buildIslandHtml(): string {
     const frame = (now) => {
       waveRaf = 0;
       if (!gl || !waveCanvas || !waveCanvas.isConnected) { destroyWave(); return; }
-      // SVG-free, but still stepped at ~30 fps: the wave is the only thing moving.
+      // Stepped at ~30 fps: the wave is the only thing that moves continuously.
       if (now - waveLast >= 32) {
         waveLast = now;
         const visual = waveVisual();
@@ -396,112 +531,174 @@ export function buildIslandHtml(): string {
   }
 
   // ---- Wings ----
-  function rightWingHtml(w) {
-    switch (w.kind) {
-      case "listening": return { key: "listening", html: '<canvas id="wave"></canvas>' };
-      case "needs-you": return { key: "needs", html: '<span class="amber"><i></i><span class="count">' + w.count + "</span></span>" };
-      case "failed": return { key: "failed", html: '<span class="bang">!</span>' };
-      case "running-many": return { key: "many:" + w.count, html: '<span class="count">' + w.count + "</span>" };
-      case "running": {
-        if (w.progress) {
-          const r = 6.5, c = 2 * Math.PI * r;
-          const done = c * Math.min(1, w.progress.completed / w.progress.total);
-          return { key: "ring:" + w.progress.completed + "/" + w.progress.total, html:
-            '<span class="ring-wrap"><svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="' + r + '" stroke="rgba(255,255,255,0.22)"/>' +
-            '<circle cx="8" cy="8" r="' + r + '" stroke="#f5f5f7" stroke-linecap="round" stroke-dasharray="' + done.toFixed(2) + " " + c.toFixed(2) +
-            '" transform="rotate(-90 8 8)"/></svg></span>' };
-        }
-        const lit = w.step % 3;
-        return { key: "dots:" + lit, html: '<span class="dots">' + [0, 1, 2].map((i) => "<i" + (i === lit ? ' class="on"' : "") + "></i>").join("") + "</span>" };
-      }
-      case "done": return { key: "done", html: '<span class="check is-done">' + CHECK_SVG + "</span>" };
-      default: return { key: "", html: "" };
+  const NONE = { key: "", html: "" };
+
+  function compactWings(c) {
+    if (c.kind === "idle") return { left: NONE, right: NONE };
+    if (c.kind === "listening") {
+      return { left: { key: "mic", html: '<span class="phase" style="color:var(--fg)">' + ICONS.mic + "</span>" },
+        right: { key: "wave", html: '<canvas id="wave"></canvas>' } };
     }
+    let left = c.lead ? { key: "p:" + c.lead.key, html: projectIcon(c.lead) } : NONE;
+    if (c.kind === "running" && c.count > 1) {
+      const projects = new Set(M.rows(snapshot, answered).filter((row) => row.state === "running")
+        .map((row) => row.thread.projectTitle || row.thread.key));
+      if (projects.size > 1) left = { key: "stack", html: '<span class="phase" style="color:var(--fg)">' + ICONS.stack + "</span>" };
+    }
+    let right = NONE;
+    if (c.kind === "needs-you") right = { key: "needs:" + c.count, html: '<span class="alert"><i></i><span class="count">' + c.count + "</span></span>" };
+    else if (c.kind === "failed") right = { key: "failed", html: '<span class="bang">!</span>' };
+    else if (c.kind === "done") right = { key: "done", html: '<span class="ok">' + ICONS.check + "</span>" };
+    else if (c.count > 1) right = { key: "many:" + c.count, html: '<span class="count">' + c.count + "</span>" };
+    else if (c.progress) right = { key: "ring:" + c.progress.completed + "/" + c.progress.total, html: ring(c.progress) };
+    else right = { key: "ph:" + c.phase, html: phaseIcon(c.phase) };
+    return { left, right };
   }
 
-  function leftWingHtml(w) {
-    if (w.kind === "idle") return { key: "", html: "" };
-    if (w.kind === "listening") return { key: "mic", html: '<span class="glyph check">' + MIC_SVG + "</span>" };
-    const thread = snapshot && snapshot.recentThreads.find((t) => t.providerKind === w.providerKind);
-    return { key: "p:" + (w.providerKind || ""), html: providerGlyph(w.providerKind, thread ? thread.providerName : null) };
+  // Row 1 says what happened beside the camera; row 2 says which thread.
+  function hudContent(event) {
+    const thread = threadByKey(event.threadKey);
+    if (!thread) return { left: NONE, right: NONE, row: NONE };
+    const id = event.id;
+    const title = '<span class="hud-title">' + esc(thread.title) + "</span>";
+    let left, right, detail = "";
+    if (event.kind === "needs-you") {
+      left = '<span class="alert"><i></i></span>';
+      right = '<span class="hud-label amber">Needs you</span>';
+      const request = thread.requests[0];
+      detail = !request ? "" : request.kind === "approval" ? request.title : request.kind === "question" ? "Question" : "Plan ready";
+    } else if (event.kind === "failed") {
+      left = '<span class="bang">!</span>';
+      right = '<span class="hud-label red">' + (thread.status === "limited" ? "Usage limit" : "Failed") + "</span>";
+    } else if (event.kind === "done") {
+      left = '<span class="ok">' + ICONS.check + "</span>";
+      right = '<span class="hud-label green">Done</span>';
+      if (thread.startedAt && thread.finishedAt) detail = M.formatElapsed(thread.finishedAt - thread.startedAt);
+    } else {
+      const plan = thread.plan || { completed: 0, total: 1 };
+      left = ring(plan);
+      right = '<span class="hud-num tick">' + plan.completed + "/" + plan.total + "</span>";
+      detail = plan.currentStep || "";
+    }
+    return {
+      left: { key: "hl:" + id, html: left },
+      right: { key: "hr:" + id, html: right },
+      row: { key: "row:" + id, html: projectIcon(thread) + title + (detail ? '<span class="hud-detail">' + esc(detail) + "</span>" : "") },
+    };
+  }
+
+  function openWings(c) {
+    const all = M.rows(snapshot, answered);
+    const needs = all.filter((row) => row.state === "needs-you").length;
+    const running = all.filter((row) => row.state === "running").length;
+    let left;
+    if (dropActive) left = '<span class="summary"><b>Drop</b> to attach</span>';
+    else if (needs > 0) left = '<span class="summary amber"><b>' + needs + "</b> need" + (needs === 1 ? "s" : "") + " you</span>";
+    else if (running > 0) left = '<span class="summary"><b>' + running + "</b> running</span>";
+    else left = '<span class="summary">Matter</span>';
+    const listening = c.kind === "listening";
+    // The hover glance is read-only: no Voice Mode button until the island is opened.
+    const right = listening ? { key: "o:wave", html: '<canvas id="wave"></canvas>' }
+      : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
+      : NONE;
+    return { left: { key: "o:" + left, html: left }, right };
   }
 
   function paintWing(el, slot, next) {
-    if (lastWingKey[slot] === next.key) return;
-    const swapping = lastWingKey[slot] !== "" && next.key !== "";
-    lastWingKey[slot] = next.key;
+    if (lastWing[slot] === next.key) return;
+    const swapping = lastWing[slot] !== "" && next.key !== "";
+    lastWing[slot] = next.key;
     el.innerHTML = next.html;
-    if (swapping && el.firstElementChild) el.firstElementChild.classList.add("swap-in");
+    if (swapping) for (const child of el.children) child.classList.add("swap-in");
   }
 
-  // ---- Cards ----
-  function needsList() { return snapshot ? M.needsYouItems(snapshot, answered) : []; }
-
-  function currentNeeds(list) {
-    if (list.length === 0) return null;
-    const found = list.findIndex((item) => item.id === needsKey);
-    const index = found >= 0 ? found : 0;
-    needsKey = list[index].id;
-    return { item: list[index], index };
+  let lastHudRow = "";
+  function paintHudRow(next) {
+    if (lastHudRow === next.key) return;
+    lastHudRow = next.key;
+    hudRow.innerHTML = next.html;
+    hudRow.classList.remove("content-in");
+    if (!next.html) return;
+    void hudRow.offsetWidth;
+    hudRow.classList.add("content-in");
   }
 
-  function rowHtml(opts) {
-    return '<div class="row' + (opts.selected ? " is-selected" : "") + '"' + (opts.action ? ' data-action="' + opts.action + '"' : "") +
-      (opts.data || "") + ">" + providerGlyph(opts.providerKind, opts.providerName) +
-      '<div class="text"><div class="title">' + esc(opts.title) + '</div><div class="detail">' + esc(opts.detail) + "</div></div>" +
-      (opts.trailing || "") + "</div>";
-  }
-
-  function approvalButtons(approval) {
-    const choices = approval.canRespond ? M.inlineApprovalChoices(approval) : null;
-    if (!choices) return null;
-    const button = (option, label, primary) => '<button class="btn small' + (primary ? " primary" : "") + '" data-action="approve" data-request="' +
-      esc(approval.requestId) + '" data-decision="' + option.decision + '">' + label + "</button>";
-    return '<div style="display:flex;gap:5px;flex:none">' + button(choices.decline, "Deny", false) + button(choices.accept, "Approve", true) + "</div>";
-  }
-
-  function peekHtml() {
-    const rows = M.peekRows(snapshot, answered);
-    if (rows.length === 0) {
-      return '<div class="empty"><b>No agents running.</b> Click to ask or add a task.</div>';
+  // ---- Open panel ----
+  function rowSub(row) {
+    const t = row.thread;
+    if (row.state === "done") return phaseText("Done", null, null);
+    if (row.state === "failed") return phaseText("Failed", null, null);
+    if (row.state === "limited") return phaseText("Usage limit", null, null);
+    if (row.state === "needs-you") {
+      const first = row.requests[0];
+      // The open card already says what is asked.
+      const open = row.requests.some((r) => M.requestId(r) === focusedId);
+      const what = !first || open ? null : first.kind === "approval" ? first.title + (first.detail ? ": " + first.detail : "")
+        : first.kind === "question" ? (first.questions[0] ? first.questions[0].question : "Has a question")
+        : "Plan ready" + (first.stepCount > 0 ? " · " + first.stepCount + " to-dos" : "");
+      return phaseText(first && first.kind === "plan" ? "Plan ready" : "Needs you", "input", first && first.kind === "plan" ? null : what);
     }
-    return rows.map((row) => {
-      const thread = threadByKey(row.threadKey);
-      const dot = row.kind === "needs-you" ? "needs" : row.kind;
-      const trailing = (row.needsYou && row.needsYou.kind === "approval" ? approvalButtons(row.needsYou.item) : null) ||
-        '<span class="state-dot ' + dot + '"></span>';
-      return rowHtml({ providerKind: row.providerKind, providerName: thread ? thread.providerName : null, title: row.title, detail: row.detail, trailing });
-    }).join("");
+    return phaseText(t.phaseLabel || "Working", t.phase || "working", t.detail);
   }
 
-  // The left wing already shows the first item's provider right above this line; repeat it only when it differs.
-  function needsHeader(entry, total, lead) {
-    const thread = threadByKey(entry.item.threadKey);
-    const glyph = entry.item.providerKind === lead.providerKind ? "" : providerGlyph(entry.item.providerKind, thread ? thread.providerName : null);
-    return '<div class="head">' + glyph +
-      '<span class="title">' + esc(entry.item.item.threadTitle) + "</span>" +
-      (total > 1 ? '<span class="pager">' + (entry.index + 1) + " of " + total + " · ⌘↑↓</span>" : "") + "</div>";
+  function phaseText(label, phase, detail) {
+    return '<div class="sub">' + (phase ? phaseIcon(phase) : "") + '<span class="ph">' + esc(label) + "</span>" +
+      (detail ? '<span class="detail">' + esc(detail) + "</span>" : "") + "</div>";
   }
 
-  // Deny-style choices first, the primary last; shortcuts number them left to right.
-  function orderedApprovalOptions(approval) {
-    return approval.options.filter((o) => o.decision !== "accept").concat(approval.options.filter((o) => o.decision === "accept"));
+  function rowSide(row) {
+    const t = row.thread;
+    if (row.state === "done" || row.state === "failed" || row.state === "limited") {
+      return '<div class="side"><button class="x" data-action="dismiss" data-key="' + esc(t.key) + '" title="Clear">' + ICONS.x + "</button></div>";
+    }
+    const focused = row.requests.some((r) => M.requestId(r) === focusedId);
+    const first = row.requests[0];
+    if (!focused && first && first.kind === "approval" && first.canRespond) {
+      const choices = M.inlineApprovalChoices(first);
+      if (choices) {
+        const b = (option, label, primary) => '<button class="btn small' + (primary ? " primary" : "") + '" data-action="approve" data-request="' +
+          esc(first.requestId) + '" data-decision="' + option.decision + '">' + label + "</button>";
+        return '<div class="side"><div class="inline">' + b(choices.decline, "Deny", false) + b(choices.accept, "Allow", true) + "</div></div>";
+      }
+    }
+    const time = t.startedAt ? '<span class="time" data-since="' + t.startedAt + '">' + M.formatElapsed(Date.now() - t.startedAt) + "</span>" : "";
+    const plan = t.plan && t.plan.total > 0 && row.state === "running"
+      ? '<span class="prog">' + slider(t.plan.completed / t.plan.total) + '<span class="num">' + t.plan.completed + "/" + t.plan.total + "</span></span>" : "";
+    return '<div class="side">' + time + plan + "</div>";
   }
 
-  function approvalCard(approval) {
-    let html = '<div class="card-title">' + esc(approval.title) + "</div>";
-    if (approval.detail) html += '<div class="mono">' + esc(approval.detail) + "</div>";
+  function rowHtml(row) {
+    const focusedRequest = row.requests.find((r) => M.requestId(r) === focusedId) || null;
+    const t = row.thread;
+    return '<div class="row state-' + row.state + (focusedRequest ? " is-focused" : "") + '">' +
+      '<div class="row-main" data-action="row" data-key="' + esc(t.key) + '">' + avatar(t) +
+      '<div class="text"><div class="title">' + esc(t.title) + "</div>" + rowSub(row) + "</div>" + rowSide(row) + "</div>" +
+      (focusedRequest ? requestCard(row, focusedRequest) : "") + "</div>";
+  }
+
+  // Who asks (when a subagent does) and where this request sits among all of them.
+  function subagentNote(row, request, label) {
+    const list = M.openRequests(snapshot, answered);
+    const who = request.threadId !== row.thread.threadId ? "A subagent asks" : "";
+    const index = list.findIndex((entry) => entry.id === M.requestId(request));
+    const pager = list.length > 1 ? '<span class="pager">' + (index + 1) + " of " + list.length + " · ⌘↓</span>" : "";
+    const text = [who, label].filter(Boolean).join(" · ");
+    return text || pager ? '<div class="req-label"><span>' + esc(text) + "</span>" + pager + "</div>" : "";
+  }
+
+  function approvalCard(row, approval) {
+    let html = subagentNote(row, approval, approval.title);
+    // A word joiner between hyphens keeps a flag like --reporter whole when the command wraps.
+    if (approval.detail) html += '<div class="code">' + esc(approval.detail).replace(/-(?=-)/g, "-\u2060") + "</div>";
     if (approval.reason) html += '<div class="reason">' + esc(approval.reason) + "</div>";
     if (!approval.canRespond) {
-      return html + '<div class="actions"><span class="muted spacer">Answer this one in Matter.</span><button class="btn primary" data-action="open-thread" data-env="' +
-        esc(approval.environmentId) + '" data-thread="' + esc(approval.threadId) + '">Open ↗</button></div>';
+      return html + '<div class="actions"><span class="spacer reason">Answer this one in Matter.</span><button class="btn primary" data-action="open-thread" data-env="' +
+        esc(row.thread.environmentId) + '" data-thread="' + esc(row.thread.threadId) + '">Open ↗</button></div>';
     }
-    html += '<div class="actions"><button class="btn" data-action="later">Later</button><span class="spacer"></span>';
-    const ordered = orderedApprovalOptions(approval);
-    for (const [i, option] of ordered.entries()) {
-      const index = i + 1;
+    html += '<div class="actions">';
+    for (const [i, option] of M.orderedApprovalOptions(approval).entries()) {
       html += '<button class="btn' + (option.decision === "accept" ? " primary" : "") + '" data-action="approve" data-request="' + esc(approval.requestId) +
-        '" data-decision="' + option.decision + '" title="' + esc(option.warning || "") + '">' + esc(option.label) + "<kbd>" + index + "</kbd></button>";
+        '" data-decision="' + option.decision + '" title="' + esc(option.warning || "") + '">' + esc(option.label) + "<kbd>" + (i + 1) + "</kbd></button>";
     }
     return html + "</div>";
   }
@@ -516,30 +713,31 @@ export function buildIslandHtml(): string {
     return (Array.isArray(picked) ? picked.length > 0 : picked !== undefined) || state.custom.trim().length > 0;
   }
 
-  function questionCard(input) {
+  function questionCard(row, input) {
     const state = questionState(input);
     const q = input.questions[state.index] || input.questions[0];
     if (!q) return "";
     const picked = state.answers[q.id];
     const pickedSet = new Set(Array.isArray(picked) ? picked : picked ? [picked] : []);
-    let html = '<div class="card-title">' + esc(q.header || "Question") + (input.questions.length > 1 ? ' <span class="muted">' + (state.index + 1) + "/" + input.questions.length + "</span>" : "") + "</div>";
-    html += '<div class="question-text" title="' + esc(q.question) + '">' + esc(q.question) + "</div>";
+    let html = subagentNote(row, input, "") + '<div class="q-text" title="' + esc(q.question) + '">' + esc(q.question) +
+      (input.questions.length > 1 ? '<span class="q-step">' + (state.index + 1) + "/" + input.questions.length + "</span>" : "") + "</div>";
     html += '<div class="options">' + q.options.map((option, i) =>
       '<button class="option' + (pickedSet.has(option.value) ? " is-picked" : "") + '" data-action="pick-option" data-value="' + esc(option.value) + '">' +
       '<span class="letter">' + String.fromCharCode(65 + i) + "</span><span><div>" + esc(option.label) + "</div>" +
       (option.description ? '<div class="desc">' + esc(option.description) + "</div>" : "") + "</span></button>").join("") + "</div>";
-    if (q.allowCustomAnswer) html += '<input class="custom" id="custom-answer" placeholder="Something else…" style="margin-top:6px" value="' + esc(state.custom) + '" />';
+    if (q.allowCustomAnswer) html += '<input class="custom" id="custom-answer" placeholder="Something else…" value="' + esc(state.custom) + '" />';
     const last = state.index >= input.questions.length - 1;
-    html += '<div class="actions">' + (input.dismissible ? '<button class="btn" data-action="skip-question">Skip</button>' : '<button class="btn" data-action="later">Later</button>') +
-      '<span class="spacer"></span><button class="btn primary" data-action="submit-question"' + (hasAnswer(state, q) ? "" : " disabled") + ">" + (last ? "Submit" : "Next") + "<kbd>↵</kbd></button></div>";
+    html += '<div class="actions">' + (input.dismissible ? '<button class="btn" data-action="skip-question">Skip</button>' : "") +
+      '<span class="spacer"></span><button class="btn primary" data-action="submit-question"' + (hasAnswer(state, q) ? "" : " disabled") + ">" +
+      (last ? "Submit" : "Next") + "<kbd>↵</kbd></button></div>";
     return html;
   }
 
-  function planCard(plan) {
-    let html = '<div class="card-title">' + esc(plan.title || "Plan ready") + "</div>";
+  function planCard(row, plan) {
+    let html = subagentNote(row, plan, "") + (plan.title ? '<div class="plan-title">' + esc(plan.title) + "</div>" : "");
     if (plan.steps.length > 0) {
-      html += '<ul class="steps">' + plan.steps.map((step) => "<li>" + esc(step) + "</li>").join("") +
-        (plan.stepCount > plan.steps.length ? '<li class="more">+' + (plan.stepCount - plan.steps.length) + " more</li>" : "") + "</ul>";
+      html += '<ul class="steps">' + plan.steps.slice(0, 4).map((step) => "<li>" + esc(step) + "</li>").join("") +
+        (plan.stepCount > Math.min(4, plan.steps.length) ? '<li class="more">+' + (plan.stepCount - Math.min(4, plan.steps.length)) + " more</li>" : "") + "</ul>";
     }
     const data = ' data-env="' + esc(plan.environmentId) + '" data-thread="' + esc(plan.threadId) + '"';
     return html + '<div class="actions"><button class="btn" data-action="open-thread"' + data + '>Open ↗</button><span class="spacer"></span>' +
@@ -547,16 +745,90 @@ export function buildIslandHtml(): string {
       (plan.canApprove ? '<button class="btn primary" data-action="approve-plan" data-plan="' + esc(plan.planId) + '"' + data + ">Approve<kbd>↵</kbd></button>" : "") + "</div>";
   }
 
-  function needsCard() {
-    const list = needsList();
-    const entry = currentNeeds(list);
-    if (!entry) return { key: "needs:none", html: "" };
-    const body = entry.item.kind === "approval" ? approvalCard(entry.item.item)
-      : entry.item.kind === "question" ? questionCard(entry.item.item) : planCard(entry.item.item);
-    // The custom answer stays out of the key: typing it must never rebuild the card under the caret.
-    const questionKey = entry.item.kind === "question" ? JSON.stringify({ index: question.index, answers: question.answers }) : "";
-    return { key: "needs:" + entry.item.id + ":" + list.length + ":" + questionKey, html: needsHeader(entry, list.length, list[0]) + body,
-      item: entry.item.id + ":" + (entry.item.kind === "question" ? question.index : "") };
+  function requestCard(row, request) {
+    const inner = request.kind === "approval" ? approvalCard(row, request)
+      : request.kind === "question" ? questionCard(row, request) : planCard(row, request);
+    return '<div class="card">' + inner + "</div>";
+  }
+
+  // The focused request stays put while it exists; otherwise the first one.
+  function focusedRequest() {
+    const list = M.openRequests(snapshot, answered);
+    if (list.length === 0) { focusedId = null; return null; }
+    const found = list.find((entry) => entry.id === focusedId);
+    const entry = found || list[0];
+    focusedId = entry.id;
+    return entry;
+  }
+
+  function dropStage() {
+    const selected = snapshot.selectedThread;
+    const zone = (id, label, sub, enabled) =>
+      '<div class="zone' + (dropZone === id ? " is-over" : "") + (enabled ? "" : " is-disabled") + '" data-zone="' + id + '"><b>' + esc(label) + "</b><span>" + esc(sub) + "</span></div>";
+    const html = '<div class="zones">' +
+      zone("thread", "This thread", selected ? selected.title : "None open", Boolean(selected)) +
+      zone("new-thread", "New thread", "Start with it", Boolean(snapshot.canStartThread)) +
+      zone("task", "New task", "Save for later", Boolean(snapshot.canCreateTask)) +
+      '</div><div class="hint">Drop to attach, then add a note before sending.</div>';
+    return { key: "drop:" + dropZone + ":" + (selected ? selected.title : ""), html };
+  }
+
+  function listStage() {
+    focusedRequest();
+    const all = M.rows(snapshot, answered);
+    if (all.length === 0) return { key: "empty", html: '<div class="empty">No agents running. <span class="hint-inline">Type to start one.</span></div>' };
+    const html = '<div class="rows">' + all.map(rowHtml).join("") + "</div>";
+    // Elapsed times tick in place, and a custom answer is typed in place: neither rebuilds the list.
+    const key = "rows:" + html.replace(/data-since="[0-9]+">[^<]*/g, "") + JSON.stringify({ i: question.index, a: question.answers });
+    return { key, html, item: focusedId || "" };
+  }
+
+  function paintStage() {
+    const next = mode !== "open" ? { key: "none", html: "" } : dropActive ? dropStage() : listStage();
+    inputGuard = M.stepInputGuard(inputGuard, next.item || "", Date.now());
+    composer.classList.toggle("is-hidden", !open || dropActive);
+    if (next.key === lastStageKey) return;
+    const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+    const kind = (key) => key.split(":")[0];
+    const sameKind = kind(lastStageKey) === kind(next.key);
+    lastStageKey = next.key;
+    const active = document.activeElement;
+    const customFocused = active && active.id === "custom-answer";
+    const selection = customFocused ? [active.selectionStart, active.selectionEnd] : null;
+    const scroll = stage.querySelector(".rows") ? stage.querySelector(".rows").scrollTop : 0;
+    const old = stage.querySelector(".view:not(.content-out)");
+    if (old && !sameKind && !wasEmpty && !reducedMotion.matches) {
+      old.classList.add("content-out");
+      old.addEventListener("animationend", () => old.remove(), { once: true });
+    } else if (old) {
+      old.remove();
+    }
+    for (const stale of stage.querySelectorAll(".content-out")) if (stale !== old) stale.remove();
+    if (!next.html) return;
+    const view = document.createElement("div");
+    view.className = "view" + (sameKind && !wasEmpty ? "" : " content-in");
+    view.innerHTML = next.html;
+    stage.appendChild(view);
+    const rowsEl = view.querySelector(".rows");
+    if (rowsEl) {
+      rowsEl.scrollTop = scroll;
+      markOverflow(rowsEl);
+      // A measure taken while the panel grows can stick; re-check once the list settles.
+      if (rowsObserver) { rowsObserver.disconnect(); rowsObserver.observe(rowsEl); }
+    }
+    const custom = view.querySelector("#custom-answer");
+    if (custom && customFocused && open) {
+      custom.focus();
+      custom.setSelectionRange(selection[0], selection[1]);
+    }
+  }
+
+  const rowsObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => { for (const entry of entries) markOverflow(entry.target); })
+    : null;
+
+  function markOverflow(el) {
+    el.classList.toggle("has-more", el.scrollTop + el.clientHeight < el.scrollHeight - 8);
   }
 
   function targetLabel(t) {
@@ -577,240 +849,132 @@ export function buildIslandHtml(): string {
 
   const REMOTE_PATHS_NOTICE = "Local files can't go to a thread on another computer.";
 
-  function promptCard() {
+  // The composer is built once, so typing and dictation never lose the caret.
+  function paintComposer() {
+    if (!open || dropActive) return;
     ensureTarget();
     const parsed = M.parseCapturePrefix(draft);
-    const listening = M.isListening(snapshot) && snapshot.voice.phase !== "idle";
+    const listening = snapshot.voice.phase !== "idle" && snapshot.voice.phase !== "error";
+    document.getElementById("target-label").textContent = targetLabel(target);
+    const badge = document.getElementById("mode-badge");
+    badge.textContent = parsed.interactionMode === "plan" ? "Plan" : parsed.interactionMode === "goal" ? "Goal" : "";
+    badge.classList.toggle("is-on", parsed.interactionMode !== "default");
     const chips = files.map((f, i) => '<span class="chip"><span>' + esc(f.name) + '</span><button data-action="remove-file" data-index="' + i + '">×</button></span>')
       .concat(urls.map((u, i) => '<span class="chip"><span>' + esc(u) + '</span><button data-action="remove-url" data-index="' + i + '">×</button></span>')).join("");
-    const canSend = Boolean(target) && (parsed.text.length > 0 || files.length > 0 || urls.length > 0);
-    const html =
-      '<div class="composer-top"><button class="target" data-action="cycle-target" title="Tab to change"><span>' + esc(targetLabel(target)) + "</span>" + CHEVRON_SVG + "</button>" +
-      (parsed.interactionMode !== "default" ? '<span class="badge">' + (parsed.interactionMode === "plan" ? "Plan" : "Goal") + "</span>" : "") + "</div>" +
-      '<div class="draft-wrap"><textarea id="draft" rows="1" placeholder="' + (listening ? "Listening…" : "Ask, steer or add a task…") + '"></textarea>' +
-      (listening ? '<div id="voice-preview" aria-live="polite"></div>' : "") + "</div>" +
-      (chips ? '<div class="chips">' + chips + "</div>" : "") +
-      (notice ? '<div class="reason">' + esc(notice) + "</div>" : "") +
-      '<div class="composer-foot"><span class="hint">Tab target · ' + (dictationHeld ? "release ⌃ to stop" : "⌃ hold to dictate") + " · ↵ send</span>" +
-      '<button class="icon-btn' + (listening ? " is-on" : "") + '" data-action="mic" title="Dictate">' + MIC_SVG + "</button>" +
-      '<button class="icon-btn send" data-action="send" title="Send"' + (canSend ? "" : " disabled") + ">" + SEND_SVG + "</button></div>";
-    return { key: "prompt:" + targetLabel(target) + ":" + parsed.interactionMode + ":" + chips + ":" + listening + ":" + canSend + ":" + notice + ":" + dictationHeld, html, prompt: true };
-  }
-
-  function glanceStatus(thread) {
-    const tone = thread.status === "running" ? "running" : thread.status === "approval" || thread.status === "input" ? "needs"
-      : thread.status === "failed" ? "failed" : null;
-    const age = '<span class="meta' + (tone === "running" ? " running" : "") + '">' + relTime(thread.updatedAt) + "</span>";
-    return '<span class="status">' + (tone ? '<span class="state-dot ' + tone + '"></span>' : "") + age + "</span>";
-  }
-
-  function glanceCard() {
-    const threads = M.glanceThreads(snapshot);
-    glanceIndex = Math.min(glanceIndex, Math.max(0, threads.length - 1));
-    const rows = threads.map((thread, i) => {
-      const detail = thread.status === "running" ? (thread.currentActivity ? thread.currentActivity.label : "Working")
-        : thread.status === "approval" || thread.status === "input" ? "Needs you"
-        : thread.status === "failed" ? "Failed" : thread.status === "limited" ? "Usage limit"
-        : thread.status === "done" ? "Done" : thread.projectTitle || "Idle";
-      return rowHtml({ providerKind: thread.providerKind, providerName: thread.providerName, title: thread.title, detail, selected: i === glanceIndex,
-        action: "open-thread", data: ' data-env="' + esc(thread.environmentId) + '" data-thread="' + esc(thread.threadId) + '"',
-        trailing: glanceStatus(thread) });
-    }).join("");
-    const html = rows + '<div class="actions"><button class="btn" data-action="voice-mode">Voice Mode</button><span class="spacer"></span>' +
-      '<button class="btn primary" data-action="ask">Ask…<kbd class="sym">⌃⌃</kbd></button></div>';
-    return { key: "glance:" + threads.map((t) => t.key + t.status + relTime(t.updatedAt) + (t.currentActivity ? t.currentActivity.label : "")).join("|") + ":" + glanceIndex, html };
-  }
-
-  function dropCard() {
-    const threadTarget = M.captureTargets(snapshot).find((t) => t.kind === "thread");
-    const threadTitle = threadTarget ? (threadByKey(threadTarget.environmentId + ":" + threadTarget.threadId) || {}).title : null;
-    const zone = (id, label, sub, enabled) =>
-      '<div class="zone' + (dropZone === id ? " is-over" : "") + (enabled ? "" : " is-disabled") + '" data-zone="' + id + '"><b>' + esc(label) + "</b><span>" + esc(sub) + "</span></div>";
-    const html = '<div class="zones">' +
-      zone("thread", "This thread", threadTitle ? "→ " + threadTitle : "None open", Boolean(threadTarget)) +
-      zone("new-thread", "New thread", "Start with it", Boolean(snapshot && snapshot.canStartThread)) +
-      zone("task", "New task", "Save for later", Boolean(snapshot && snapshot.canCreateTask)) +
-      '</div><div class="zone-hint">Drop to attach, then add a note before sending.</div>';
-    return { key: "drop:" + dropZone + ":" + threadTitle, html };
-  }
-
-  function openCardKind() {
-    const needsCount = needsDeferred ? 0 : needsList().length;
-    return M.chooseOpenCard({
-      dropActive,
-      needsYouCount: needsCount,
-      hasDraft: draft.trim().length > 0 || files.length > 0 || urls.length > 0,
-      wantsPrompt: wantsPrompt || openReason === "shortcut" || (snapshot ? snapshot.voice.phase !== "idle" : false),
-      glanceCount: snapshot ? M.glanceThreads(snapshot).length : 0,
-    });
-  }
-
-  function buildPanel() {
-    if (!snapshot) return { key: "none", html: "" };
-    if (mode === "peek") {
-      const html = peekHtml();
-      return { key: "peek:" + html, html, item: M.peekRows(snapshot, answered).map((row) => (row.needsYou ? row.needsYou.id : "")).join(",") };
-    }
-    if (mode !== "open") return { key: "none", html: "" };
-    const kind = openCardKind();
-    if (kind === "drop") return dropCard();
-    if (kind === "needs-you") return needsCard();
-    if (kind === "prompt") return promptCard();
-    return glanceCard();
-  }
-
-  function paintPanel() {
-    const next = buildPanel();
-    inputGuard = M.stepInputGuard(inputGuard, next.item || "", Date.now());
-    if (next.key === lastPanelKey) return;
-    const wasEmpty = lastPanelKey === "" || lastPanelKey === "none";
-    const sameCard = lastPanelKey.split(":")[0] === next.key.split(":")[0];
-    lastPanelKey = next.key;
-    const active = document.activeElement;
-    const focusedId = active && (active.id === "draft" || active.id === "custom-answer") ? active.id : null;
-    const selection = focusedId ? [active.selectionStart, active.selectionEnd] : null;
-    const old = panelInner.querySelector(".card");
-    if (old && !sameCard && !wasEmpty) {
-      old.classList.remove("content-in");
-      old.classList.add("content-out");
-      old.addEventListener("animationend", () => old.remove(), { once: true });
-      if (reducedMotion.matches) old.remove();
-    } else if (old) {
-      old.remove();
-    }
-    for (const stale of panelInner.querySelectorAll(".content-out")) if (stale !== old) stale.remove();
-    if (!next.html) return;
-    const card = document.createElement("div");
-    card.className = "card" + (sameCard && !wasEmpty ? "" : " content-in");
-    card.innerHTML = next.html;
-    panelInner.appendChild(card);
-    const textarea = card.querySelector("#draft");
-    if (textarea) {
-      textarea.value = draft;
-      autosize(textarea);
-      if (open) {
-        textarea.focus();
-        if (focusedId === "draft") textarea.setSelectionRange(selection[0], selection[1]);
-        else textarea.setSelectionRange(draft.length, draft.length);
+    if (chipsEl.dataset.key !== chips) { chipsEl.dataset.key = chips; chipsEl.innerHTML = chips; }
+    noticeEl.textContent = notice;
+    sendEl.disabled = !(target && (parsed.text.length > 0 || files.length > 0 || urls.length > 0));
+    micEl.classList.toggle("is-on", listening);
+    micEl.title = dictationHeld ? "Release ⌃ to stop" : "Dictate (hold ⌃)";
+    draftEl.placeholder = listening ? "Listening…" : target && target.kind === "thread" ? "Reply or ask…" : "Ask or add a task…";
+    if (draftEl.value !== draft) { draftEl.value = draft; autosize(); }
+    let preview = document.getElementById("voice-preview");
+    if (listening) {
+      if (!preview) {
+        preview = document.createElement("div");
+        preview.id = "voice-preview";
+        preview.setAttribute("aria-live", "polite");
+        draftEl.parentElement.appendChild(preview);
       }
-    }
-    const options = card.querySelector(".options");
-    if (options) fitOptions(options);
-    const custom = card.querySelector("#custom-answer");
-    if (custom && open && focusedId === "custom-answer") {
-      custom.focus();
-      custom.setSelectionRange(selection[0], selection[1]);
+      paintVoicePreview(preview);
+    } else if (preview) {
+      preview.remove();
     }
   }
 
-  // The live words sit after the draft inside the field: the draft prefix is invisible and only lays them out.
+  // The live words sit after the draft inside the field: the draft prefix only lays them out.
   function paintVoicePreview(preview) {
     const committed = snapshot.voice.previewCommitted.trim();
     const tentative = snapshot.voice.previewTentative.trim();
-    const textarea = document.getElementById("draft");
-    if (textarea) textarea.placeholder = committed || tentative ? "" : "Listening…";
-    const prefix = draft ? '<span style="color:transparent">' + esc(draft) + (/\\s$/.test(draft) ? "" : " ") + "</span>" : "";
+    if (committed || tentative) draftEl.placeholder = "";
+    const spacer = draft && !draft.endsWith(" ") && !draft.endsWith("\\n") ? " " : "";
+    const prefix = draft ? '<span style="color:transparent">' + esc(draft) + spacer + "</span>" : "";
     preview.innerHTML = prefix + esc(committed) + (committed && tentative ? " " : "") + '<span class="tentative">' + esc(tentative) + "</span>";
   }
 
-  // A long list shows whole rows plus 40% of the next one, faded out, so it reads as scrollable.
-  function fitOptions(options) {
-    const limit = 272;
-    if (options.scrollHeight > limit) {
-      const next = [...options.children].find((o) => o.offsetTop - options.offsetTop + o.offsetHeight > limit);
-      if (next) options.style.maxHeight = Math.round(next.offsetTop - options.offsetTop + next.offsetHeight * 0.4) + "px";
-    }
-    markOptionsOverflow(options);
-  }
-
-  // Fades the list's bottom edge while more options sit below it.
-  function markOptionsOverflow(options) {
-    options.classList.toggle("has-more", options.scrollTop + options.clientHeight < options.scrollHeight - 2);
-  }
-
-  function autosize(textarea) {
-    textarea.style.height = "auto";
-    textarea.style.height = Math.min(120, textarea.scrollHeight) + "px";
+  function autosize() {
+    draftEl.style.height = "auto";
+    draftEl.style.height = Math.min(76, draftEl.scrollHeight) + "px";
   }
 
   // ---- Geometry ----
-  function contentHeight() {
-    const live = panelInner.querySelector(".card:not(.content-out)");
-    return live ? Math.ceil(panelInner.offsetHeight) : 0;
-  }
-
-  let previousMode = "hidden";
-  let previousWingWidth = 36;
-
   function springFor(from, to, wingWidthChanged) {
     if (to === "open") return from === "open" ? "morph" : "expand";
-    if (to === "peek") return from === "open" ? "collapse" : from === "peek" ? "morph" : "peek";
-    if (to === "collapsed") return from === "hidden" ? "notification" : from === "collapsed" ? (wingWidthChanged ? "pop" : "settle") : "collapse";
+    if (to === "hud") return from === "open" ? "collapse" : "notification";
+    if (to === "compact") {
+      if (from === "hidden") return "notification";
+      if (from === "compact") return wingWidthChanged ? "pop" : "morph";
+      return "collapse";
+    }
     return "collapse";
   }
 
-  function applyGeometry(wing) {
-    const g = M.shellGeometry(mode, wing, metrics, mode === "peek" || mode === "open" ? contentHeight() : 0);
-    const key = [mode, g.width, g.height, g.ear, g.bottomRadius, g.pill, wing.wingWidth].join(",");
-    const root = document.documentElement.style;
-    root.setProperty("--notch-w", metrics.notchWidth + "px");
-    root.setProperty("--notch-h", metrics.notchHeight + "px");
-    root.setProperty("--content-w", (mode === "peek" ? 360 : 420) + "px");
-    placeWings(g, wing);
+  function applyGeometry(c) {
+    const contentH = mode === "open" ? Math.ceil(panel.offsetHeight) : 0;
+    const g = M.shellGeometry(mode, c, metrics, contentH);
+    root.style.setProperty("--bar-h", metrics.notchHeight + "px");
+    root.style.setProperty("--notch-w", (g.pill && mode !== "compact" ? 24 : metrics.notchWidth) + "px");
+    const key = [mode, g.width, g.height, g.topRadius, g.bottomRadius, g.pill].join(",");
     if (key === lastGeometryKey) return;
     lastGeometryKey = key;
-    const spring = springFor(previousMode, mode, previousWingWidth !== wing.wingWidth);
-    shell.style.setProperty("--shell-ease", "var(--island-ease-" + spring + ")");
-    shell.style.setProperty("--shell-dur", "var(--island-dur-" + spring + ")");
-    root.setProperty("--wing-w", wing.wingWidth + "px");
-    shell.style.width = g.width + "px";
-    shell.style.height = g.height + "px";
-    shell.style.setProperty("--ear", g.ear + "px");
-    shell.style.setProperty("--br", Math.min(g.bottomRadius, g.pill ? g.height / 2 : g.bottomRadius) + "px");
-    shell.classList.toggle("pill", g.pill);
-    shell.classList.toggle("is-hidden", mode === "hidden");
+    const spring = springFor(previousMode, mode, previousWingWidth !== c.wingWidth);
+    root.style.setProperty("--shell-ease", "var(--island-ease-" + spring + ")");
+    root.style.setProperty("--shell-dur", "var(--island-dur-" + spring + ")");
+    const top = g.pill ? M.PILL_TOP : 0;
+    const d = 'path("' + M.shellPath(g, window.innerWidth, top) + '")';
+    fillPath.style.d = d;
+    rimPath.style.d = d;
+    body.style.width = g.width + "px";
+    body.style.height = g.height + "px";
+    const br = g.pill ? Math.min(g.bottomRadius, g.height / 2) : g.bottomRadius;
+    body.style.borderRadius = g.pill ? br + "px" : "0 0 " + br + "px " + br + "px";
+    island.classList.toggle("is-pill", g.pill);
+    for (const name of ["hidden", "compact", "hud", "open"]) island.classList.toggle("mode-" + name, mode === name);
+    island.classList.toggle("is-hidden", mode === "hidden");
     previousMode = mode;
-    previousWingWidth = wing.wingWidth;
-    if (mode === "hidden" && (reducedMotion.matches || !metrics.hasNotch)) scheduleIdleNotice();
-  }
-
-  // Expanded, the wing icons ride the shell's spring out to the card's content edges, like the
-  // expanded Dynamic Island; collapsed, they sit beside the camera. Pill screens close the gap.
-  const WING_INSET = { peek: 22, glance: 22, needs: 16 };
-  function placeWings(g, wing) {
-    const expanded = mode === "peek" || mode === "open";
-    const gapW = g.pill && expanded ? 0 : metrics.notchWidth;
-    gapEl.style.width = gapW + "px";
-    const inset = WING_INSET[lastPanelKey.split(":")[0]] || 14;
-    for (const [el, side] of [[wingLeft, -1], [wingRight, 1]]) {
-      const child = el.firstElementChild;
-      const shift = expanded && child ? side * (g.width / 2 - inset - gapW / 2 - wing.wingWidth / 2 - child.offsetWidth / 2) : 0;
-      el.style.transform = shift ? "translateX(" + shift.toFixed(1) + "px)" : "";
-    }
+    previousWingWidth = c.wingWidth;
+    if (mode === "hidden") scheduleIdleNotice();
   }
 
   let idleNoticeTimer = 0;
   function scheduleIdleNotice() {
     clearTimeout(idleNoticeTimer);
-    const wait = reducedMotion.matches ? 0 : 400;
+    const wait = reducedMotion.matches ? 0 : 420;
     idleNoticeTimer = setTimeout(() => { if (mode === "hidden" && bridge.notifyAnimationIdle) bridge.notifyAnimationIdle(); }, wait);
   }
 
   function applyBloom() {
-    const bloom = pointerInside && (mode === "collapsed" || mode === "hidden") && !open;
+    const bloom = pointerInside && (mode === "compact" || mode === "hidden" || mode === "hud") && !open;
     const sx = pressed ? ${t.press} : bloom ? ${t.hoverBloom.x} : 1;
     const sy = pressed ? ${t.press} : bloom ? ${t.hoverBloom.y} : 1;
-    shell.style.setProperty("--sx", String(sx));
-    shell.style.setProperty("--sy", String(sy));
-    shell.classList.toggle("is-pressed", pressed);
+    root.style.setProperty("--sx", String(sx));
+    root.style.setProperty("--sy", String(sy));
+    island.classList.toggle("is-pressed", pressed);
+  }
+
+  // Elapsed times tick once a second, only while the open island shows them.
+  function syncClock() {
+    const want = mode === "open" && stage.querySelector("[data-since]");
+    if (want && !clockTimer) {
+      clockTimer = setInterval(() => {
+        const now = Date.now();
+        for (const el of stage.querySelectorAll("[data-since]")) {
+          const text = M.formatElapsed(now - Number(el.dataset.since));
+          if (el.textContent !== text) el.textContent = text;
+        }
+      }, 1000);
+    } else if (!want && clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = 0;
+    }
   }
 
   // ---- Render ----
-  function scheduleDeadline(wing) {
+  function scheduleDeadline(c) {
     clearTimeout(deadlineTimer);
     const now = Date.now();
     const expiries = [...answered.values()].map((at) => at + M.ANSWER_TIMEOUT_MS);
-    const deadlines = [autoPeek.until, wing.expiresAt, ...expiries].filter((value) => typeof value === "number" && value > now);
+    const deadlines = [hud.current ? hud.current.until : null, c.expiresAt, ...expiries].filter((value) => typeof value === "number" && value > now);
     if (deadlines.length === 0) return;
     deadlineTimer = setTimeout(render, Math.min(...deadlines) - now + 16);
   }
@@ -818,57 +982,75 @@ export function buildIslandHtml(): string {
   function render() {
     if (!snapshot) return;
     const now = Date.now();
-    answered = M.pruneAnswered(answered, new Set(M.needsYouItems(snapshot).map((item) => item.id)), now);
-    const wing = M.deriveWing(snapshot, now, answered);
-    const autoPeeking = M.isAutoPeeking(autoPeek, now);
+    answered = M.pruneAnswered(answered, new Set(M.openRequests(snapshot).map((entry) => entry.id)), now);
+    const c = M.deriveCompact(snapshot, now, answered);
+    const event = M.activeHud(hud, now);
     mode = snapshot.settings.enabled
-      ? M.resolveMode({ open, dropActive, hoverPeek, autoPeeking, wingKind: wing.kind })
+      ? M.resolveMode({ open, dropActive, hover, hud: Boolean(event), compactKind: c.kind })
       : "hidden";
-    // Hovering the bare notch still peeks, so the island stays one gesture away when idle.
-    paintWing(wingLeft, "left", mode === "hidden" ? { key: "", html: "" } : leftWingHtml(wing));
-    paintWing(wingRight, "right", mode === "hidden" ? { key: "", html: "" } : rightWingHtml(wing));
-    if (wing.kind === "listening" && mode !== "hidden") mountWave(); else destroyWave();
-    paintPanel();
-    const preview = document.getElementById("voice-preview");
-    if (preview) paintVoicePreview(preview);
-    applyGeometry(wing);
+    const wings = mode === "open" ? openWings(c) : mode === "hud" ? hudContent(event) : mode === "compact" ? compactWings(c) : { left: NONE, right: NONE };
+    paintWing(wingLeft, "left", wings.left);
+    paintWing(wingRight, "right", wings.right);
+    paintHudRow(wings.row || NONE);
+    if (document.getElementById("wave")) mountWave(); else destroyWave();
+    paintStage();
+    paintComposer();
+    applyGeometry(c);
     applyBloom();
-    scheduleDeadline(wing);
+    syncClock();
+    scheduleDeadline(c);
   }
 
   if (typeof ResizeObserver === "function") {
-    new ResizeObserver(() => { if (mode === "peek" || mode === "open") { lastGeometryKey = ""; render(); } }).observe(panelInner);
+    new ResizeObserver(() => { if (mode === "open") { lastGeometryKey = ""; render(); } }).observe(panel);
   }
 
   // ---- Open / close ----
   function openIsland(reason) {
     // The target is fixed when the island opens, so a busy thread can't take over the draft.
-    if (!open && snapshot) target = M.reconcileTarget(snapshot, null);
+    // With nothing running, the composer starts a new thread rather than replying to an old one.
+    if (!open && snapshot) target = M.reconcileTarget(snapshot, M.rows(snapshot, answered).length === 0 ? { kind: "new-thread" } : null);
+    const wasOpen = open;
     open = true;
-    openReason = reason;
-    hoverPeek = false;
-    autoPeek = { seen: autoPeek.seen, until: 0 };
+    if (!wasOpen && snapshot) targetFocusedRow();
+    hover = false;
+    hud = { ...hud, current: null };
     if (reason !== "drop") bridge.focusWindow();
     render();
+    // With nothing to answer, the keyboard goes straight to the draft.
+    if (!wasOpen && (reason !== "click" || M.openRequests(snapshot, answered).length === 0)) {
+      if (M.openRequests(snapshot, answered).length === 0) focusDraft();
+    }
+  }
+
+  function focusDraft() {
+    draftEl.focus();
+    draftEl.setSelectionRange(draft.length, draft.length);
   }
 
   function closeIsland() {
     flushDraft();
     const wasOpen = open;
     open = false;
-    openReason = null;
-    wantsPrompt = false;
+    hover = false;
     dictationHeld = false;
-    needsDeferred = false;
     dropActive = false;
     dropZone = null;
-    hoverPeek = false;
     notice = "";
+    focusedId = null;
     if (snapshot && snapshot.voice.phase === "recording") bridge.sendAction({ type: "voice-stop" });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (wasOpen) bridge.releaseFocus();
     // Main made the window click-through; the next pointer move re-sends what the pointer is over.
     lastPassthrough = null;
     render();
+  }
+
+  // A click on the hover-opened island must not keep the keyboard from the app the user was in.
+  function afterPassiveAction() {
+    if (open) return;
+    bridge.releaseFocus();
+    lastPassthrough = null;
   }
 
   let draftTimer = 0;
@@ -899,27 +1081,38 @@ export function buildIslandHtml(): string {
     files = [];
     urls = [];
     syncDraft("", true);
+    draftEl.value = "";
     closeIsland();
   }
 
+  function findRequest(id) {
+    const entry = M.openRequests(snapshot, answered).find((item) => item.id === id);
+    return entry ? entry.request : null;
+  }
+
   function respondApproval(requestId, decision) {
-    const approval = snapshot.pendingApprovals.find((item) => item.requestId === requestId);
-    if (!approval) return;
+    const approval = findRequest(requestId);
+    if (!approval || approval.kind !== "approval") return;
     answered.set(requestId, Date.now());
     bridge.sendAction({ type: "respond-approval", environmentId: approval.environmentId, threadId: approval.threadId, requestId, decision });
-    if (!open) {
-      // A click in Peek can key the panel; hand the keyboard straight back.
-      bridge.releaseFocus();
-      lastPassthrough = null;
-    }
+    afterPassiveAction();
+    render();
+  }
+
+  function approvePlan(planId) {
+    const plan = findRequest(planId);
+    if (!plan || plan.kind !== "plan" || !plan.canApprove) return;
+    answered.set(planId, Date.now());
+    bridge.sendAction({ type: "approve-plan", environmentId: plan.environmentId, threadId: plan.threadId, planId });
+    afterPassiveAction();
     render();
   }
 
   function inputBlocked() { return M.isInputGuarded(inputGuard, Date.now()); }
 
   function currentQuestionInput() {
-    const entry = currentNeeds(needsList());
-    return entry && entry.item.kind === "question" ? entry.item.item : null;
+    const entry = focusedRequest();
+    return entry && entry.request.kind === "question" ? entry.request : null;
   }
 
   function pickOption(value) {
@@ -953,46 +1146,72 @@ export function buildIslandHtml(): string {
     }
     answered.set(input.requestId, Date.now());
     bridge.sendAction({ type: "respond-user-input", environmentId: input.environmentId, threadId: input.threadId, requestId: input.requestId, answers: state.answers });
+    afterPassiveAction();
     render();
   }
 
-  function stepNeeds(delta) {
-    const list = needsList();
-    const entry = currentNeeds(list);
-    if (!entry || list.length < 2) return;
-    needsKey = list[(entry.index + delta + list.length) % list.length].id;
+  function stepFocus(delta) {
+    const list = M.openRequests(snapshot, answered);
+    if (list.length < 2) return;
+    const index = Math.max(0, list.findIndex((entry) => entry.id === focusedId));
+    focusedId = list[(index + delta + list.length) % list.length].id;
+    targetFocusedRow();
     render();
+  }
+
+  // While a request card is open, an empty composer replies to that chat.
+  function targetFocusedRow() {
+    if (hasDraftWork()) return;
+    const entry = focusedRequest();
+    if (entry) target = { kind: "thread", environmentId: entry.row.thread.environmentId, threadId: entry.row.thread.threadId };
+  }
+
+  function onRowClick(key) {
+    const row = M.rows(snapshot, answered).find((candidate) => candidate.thread.key === key);
+    if (!row) return;
+    if (row.requests.length > 0 && !row.requests.some((r) => M.requestId(r) === focusedId)) {
+      focusedId = M.requestId(row.requests[0]);
+      if (open) targetFocusedRow();
+      render();
+      return;
+    }
+    if (row.requests.length > 0) return;
+    bridge.sendAction({ type: "open-thread", environmentId: row.thread.environmentId, threadId: row.thread.threadId });
+    closeIsland();
   }
 
   document.addEventListener("click", (event) => {
     const el = event.target.closest("[data-action]");
-    const insideShell = event.target.closest("#shell");
+    const inside = event.target.closest("#body");
     if (!el) {
-      if (!insideShell) { if (open) closeIsland(); return; }
+      if (!inside) { if (open) closeIsland(); return; }
       if (!open) openIsland("click");
+      if (event.target.closest(".composer")) focusDraft();
       return;
     }
     const d = el.dataset;
     const answers = d.action === "approve" || d.action === "approve-plan" || d.action === "pick-option" || d.action === "submit-question" || d.action === "skip-question";
     if (answers && inputBlocked()) { event.stopPropagation(); return; }
     switch (d.action) {
-      case "approve": event.stopPropagation(); respondApproval(d.request, d.decision); return;
+      case "approve": respondApproval(d.request, d.decision); return;
+      case "approve-plan": approvePlan(d.plan); return;
+      case "row": onRowClick(d.key); return;
       case "open-thread":
         bridge.sendAction({ type: "open-thread", environmentId: d.env, threadId: d.thread });
         closeIsland();
         return;
-      case "approve-plan":
-        answered.set(d.plan, Date.now());
-        bridge.sendAction({ type: "approve-plan", environmentId: d.env, threadId: d.thread, planId: d.plan });
-        render();
+      case "dismiss":
+        bridge.sendAction({ type: "dismiss-done", key: d.key });
+        afterPassiveAction();
         return;
       case "revise":
         target = { kind: "thread", environmentId: d.env, threadId: d.thread };
-        needsDeferred = true;
-        wantsPrompt = true;
+        if (!open) openIsland("click");
+        syncDraft(draft.startsWith("/plan") ? draft : "/plan " + draft, true);
+        draftEl.value = draft;
+        focusDraft();
         render();
         return;
-      case "later": needsDeferred = true; render(); return;
       case "pick-option": pickOption(d.value); return;
       case "submit-question": submitQuestion(); return;
       case "skip-question": {
@@ -1000,6 +1219,7 @@ export function buildIslandHtml(): string {
         if (!input) return;
         answered.set(input.requestId, Date.now());
         bridge.sendAction({ type: "dismiss-user-input", environmentId: input.environmentId, threadId: input.threadId, requestId: input.requestId });
+        afterPassiveAction();
         render();
         return;
       }
@@ -1008,7 +1228,6 @@ export function buildIslandHtml(): string {
       case "remove-url": urls = urls.filter((_, i) => i !== Number(d.index)); render(); return;
       case "mic": toggleDictation(); return;
       case "send": submitCapture(); return;
-      case "ask": wantsPrompt = true; render(); return;
       case "voice-mode":
         bridge.sendAction({ type: "assistant-open-voice-mode-modal" });
         closeIsland();
@@ -1019,95 +1238,79 @@ export function buildIslandHtml(): string {
   function toggleDictation() {
     if (!snapshot) return;
     if (!snapshot.voice.available) { bridge.sendAction({ type: "open-voice-settings" }); closeIsland(); return; }
+    if (!open) openIsland("click");
     syncDraft(draft, true);
     bridge.sendAction({ type: snapshot.voice.phase === "recording" ? "voice-stop" : "voice-start" });
   }
 
+  draftEl.addEventListener("input", () => {
+    syncDraft(draftEl.value);
+    autosize();
+    render();
+  });
+  draftEl.addEventListener("focus", () => paintComposer());
+  draftEl.addEventListener("blur", () => paintComposer());
+
   document.addEventListener("input", (event) => {
-    if (event.target.id === "draft") {
-      syncDraft(event.target.value);
-      autosize(event.target);
-      // The card only rebuilds when the send state or the /plan · /goal badge changes.
-      render();
-    } else if (event.target.id === "custom-answer") {
-      question.custom = event.target.value;
-      const input = currentQuestionInput();
-      const q = input ? input.questions[questionState(input).index] : null;
-      const submit = panelInner.querySelector('.card:not(.content-out) [data-action="submit-question"]');
-      if (submit && q) submit.disabled = !hasAnswer(question, q);
-    }
+    if (event.target.id !== "custom-answer") return;
+    question.custom = event.target.value;
+    const input = currentQuestionInput();
+    const q = input ? input.questions[questionState(input).index] : null;
+    const submit = stage.querySelector('.view:not(.content-out) [data-action="submit-question"]');
+    if (submit && q) submit.disabled = !hasAnswer(question, q);
   });
 
   window.addEventListener("keydown", (event) => {
     if (!open) return;
-    const typing = event.target && (event.target.tagName === "TEXTAREA" || event.target.tagName === "INPUT");
     if (event.key === "Escape") { event.preventDefault(); closeIsland(); return; }
-    const kind = lastPanelKey.split(":")[0];
-    if (kind === "prompt") {
+    if (dropActive) return;
+    const inDraft = event.target === draftEl;
+    const typing = inDraft || (event.target && event.target.tagName === "INPUT");
+    if (event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); stepFocus(event.key === "ArrowDown" ? 1 : -1); return; }
+    if (inDraft) {
       if (event.key === "Tab") { event.preventDefault(); flushDraft(); target = M.nextTarget(ensureTarget(), target); render(); return; }
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!event.repeat) submitCapture(); }
       return;
     }
-    if (kind === "needs") {
+    if (event.key === "Tab") { event.preventDefault(); focusDraft(); return; }
+    const entry = focusedRequest();
+    if (entry && !event.metaKey && !event.ctrlKey && !event.altKey) {
       // Held keys and presses right after the request changed never answer the next one.
       if (event.repeat || inputBlocked()) return;
-      if (event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); stepNeeds(event.key === "ArrowDown" ? 1 : -1); return; }
-      const entry = currentNeeds(needsList());
-      if (!entry) return;
-      if (entry.item.kind === "approval") {
-        const approval = entry.item.item;
+      const request = entry.request;
+      if (request.kind === "approval" && request.canRespond) {
+        const ordered = M.orderedApprovalOptions(request);
         const digit = Number.parseInt(event.key, 10);
-        const ordered = orderedApprovalOptions(approval);
-        if (approval.canRespond && digit >= 1 && digit <= ordered.length) { event.preventDefault(); respondApproval(approval.requestId, ordered[digit - 1].decision); return; }
-        if (approval.canRespond && event.key === "Enter") {
-          const accept = approval.options.find((o) => o.decision === "accept");
-          if (accept) { event.preventDefault(); respondApproval(approval.requestId, accept.decision); }
+        if (digit >= 1 && digit <= ordered.length) { event.preventDefault(); respondApproval(request.requestId, ordered[digit - 1].decision); return; }
+        if (event.key === "Enter") {
+          const accept = request.options.find((o) => o.decision === "accept");
+          if (accept) { event.preventDefault(); respondApproval(request.requestId, accept.decision); }
+          return;
         }
-        return;
       }
-      if (entry.item.kind === "question") {
+      if (request.kind === "question") {
         if (event.key === "Enter") { event.preventDefault(); submitQuestion(); return; }
-        if (!typing && event.key.length === 1 && !event.metaKey && !event.ctrlKey) {
+        if (!typing && event.key.length === 1) {
           const index = event.key.toUpperCase().charCodeAt(0) - 65;
-          const q = entry.item.item.questions[questionState(entry.item.item).index];
-          if (q && index >= 0 && index < q.options.length) { event.preventDefault(); pickOption(q.options[index].value); }
+          const q = request.questions[questionState(request).index];
+          if (q && index >= 0 && index < q.options.length) { event.preventDefault(); pickOption(q.options[index].value); return; }
         }
-        return;
       }
-      if (entry.item.kind === "plan" && event.key === "Enter" && entry.item.item.canApprove) {
-        event.preventDefault();
-        const plan = entry.item.item;
-        answered.set(plan.planId, Date.now());
-        bridge.sendAction({ type: "approve-plan", environmentId: plan.environmentId, threadId: plan.threadId, planId: plan.planId });
-        render();
-      }
-      return;
+      if (request.kind === "plan" && event.key === "Enter") { event.preventDefault(); approvePlan(request.planId); return; }
     }
-    if (kind === "glance") {
-      const threads = M.glanceThreads(snapshot);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        glanceIndex = (glanceIndex + (event.key === "ArrowDown" ? 1 : -1) + threads.length) % Math.max(1, threads.length);
-        render();
-        return;
-      }
-      if (event.key === "Enter" && threads[glanceIndex]) {
-        event.preventDefault();
-        bridge.sendAction({ type: "open-thread", environmentId: threads[glanceIndex].environmentId, threadId: threads[glanceIndex].threadId });
-        closeIsland();
-        return;
-      }
-      if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-        wantsPrompt = true;
-        syncDraft(draft + event.key);
-        render();
-      }
+    // Any other printable key starts a draft.
+    if (!typing && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      syncDraft(draft + event.key);
+      draftEl.value = draft;
+      focusDraft();
+      autosize();
+      render();
     }
   });
 
   document.addEventListener("scroll", (event) => {
-    if (event.target.classList && event.target.classList.contains("options")) markOptionsOverflow(event.target);
+    if (event.target.classList && event.target.classList.contains("rows")) markOverflow(event.target);
   }, true);
 
   // ---- Hover, press, passthrough ----
@@ -1119,16 +1322,20 @@ export function buildIslandHtml(): string {
       const cx = window.innerWidth / 2;
       return x >= cx - half && x <= cx + half && y >= 0 && y <= metrics.notchHeight;
     }
-    const rect = shell.getBoundingClientRect();
-    const ear = mode === "collapsed" ? 8 : 18;
+    const rect = body.getBoundingClientRect();
+    const ear = mode === "open" ? 18 : 10;
     return x >= rect.left - ear && x <= rect.right + ear && y >= rect.top && y <= rect.bottom;
+  }
+
+  function hasDraftWork() {
+    return draft.trim().length > 0 || files.length > 0 || urls.length > 0;
   }
 
   function onEnter() {
     clearTimeout(leaveTimer);
     if (open) return;
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => { if (pointerInside && !open) { hoverPeek = true; render(); } }, M.HOVER_DWELL_MS);
+    hoverTimer = setTimeout(() => { if (pointerInside && !open && !hover) { hover = true; render(); } }, M.HOVER_DWELL_MS);
     applyBloom();
   }
 
@@ -1137,7 +1344,12 @@ export function buildIslandHtml(): string {
     pressed = false;
     applyBloom();
     clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(() => { if (!pointerInside && hoverPeek) { hoverPeek = false; render(); } }, 120);
+    leaveTimer = setTimeout(() => {
+      if (pointerInside || !hover || open) return;
+      hover = false;
+      if (!hasDraftWork()) focusedId = null;
+      render();
+    }, M.HOVER_LEAVE_MS);
   }
 
   window.addEventListener("pointermove", (event) => {
@@ -1153,17 +1365,17 @@ export function buildIslandHtml(): string {
     setPassthrough(true);
     onLeave();
   });
-  shell.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || open || event.target.closest("[data-action]")) return;
+  body.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || open || hover || event.target.closest("[data-action]")) return;
     pressed = true;
     applyBloom();
   });
   window.addEventListener("pointerup", () => { if (pressed) { pressed = false; applyBloom(); } });
-  shell.addEventListener("contextmenu", (event) => { event.preventDefault(); bridge.showContextMenu(); });
+  body.addEventListener("contextmenu", (event) => { event.preventDefault(); bridge.showContextMenu(); });
   window.addEventListener("blur", () => { if (open && !dropActive) closeIsland(); });
 
   // ---- Drop ----
-  function looksLikeUrl(text) { return /^https?:\\/\\/\\S+$/i.test(text.trim()); }
+  function looksLikeUrl(text) { return /^https?:[/][/][^ ]+$/i.test(text.trim()); }
 
   function zoneAt(x, y) {
     const el = document.elementFromPoint(x, y);
@@ -1211,10 +1423,10 @@ export function buildIslandHtml(): string {
     dropActive = false;
     dropZone = null;
     open = true;
-    openReason = "drop";
-    wantsPrompt = true;
+    hover = false;
     bridge.focusWindow();
     render();
+    focusDraft();
   });
 
   // ---- Bridge ----
@@ -1238,11 +1450,10 @@ export function buildIslandHtml(): string {
       draftTimer = 0;
       draft = next.voice.draftText;
       lastSyncedDraft = draft;
-      const textarea = document.getElementById("draft");
-      if (textarea && textarea.value !== draft) { textarea.value = draft; autosize(textarea); }
+      if (draftEl.value !== draft) { draftEl.value = draft; autosize(); }
     }
-    const ids = M.needsYouItems(next).map((item) => item.id);
-    autoPeek = M.stepAutoPeek(autoPeek, ids, Date.now(), !open && next.settings.showNotifications && !next.mainWindowFocused);
+    const canAnnounce = !open && !hover && next.settings.showNotifications && !next.mainWindowFocused;
+    hud = M.stepHud(hud, next, Date.now(), canAnnounce);
     render();
   });
 
@@ -1250,15 +1461,13 @@ export function buildIslandHtml(): string {
     if (command.type === "close-panel") { closeIsland(); return; }
     if (command.type === "open") {
       if (open && command.reason === "shortcut") { closeIsland(); return; }
-      wantsPrompt = command.reason === "shortcut";
       openIsland(command.reason);
       return;
     }
     if (command.type === "dictation-hold") {
       if (!open) return;
-      wantsPrompt = true;
       dictationHeld = command.phase === "start";
-      if (command.phase === "start") { syncDraft(draft, true); bridge.sendAction({ type: "voice-start" }); }
+      if (command.phase === "start") { focusDraft(); syncDraft(draft, true); bridge.sendAction({ type: "voice-start" }); }
       else bridge.sendAction({ type: command.phase === "end" ? "voice-stop" : "voice-cancel" });
       render();
       return;

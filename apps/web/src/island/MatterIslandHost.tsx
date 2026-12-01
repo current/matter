@@ -1,7 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
+import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-parser";
+import {
+  providerHasNativeGoals,
+  withNativeGoalCommand,
+} from "@t3tools/client-runtime/matter/interaction-mode";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import {
+  presentThreadShell,
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
+import type {
+  PendingThreadRequests,
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import { transcribeCloudPcm, transcribeEnvironmentPcm } from "@t3tools/client-runtime/voice-input";
 import {
   DEFAULT_RUNTIME_MODE,
@@ -9,23 +22,29 @@ import {
   PlanId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2ThreadShell,
   type ProviderApprovalDecision,
   type ScopedThreadRef,
+  type ServerProvider,
 } from "@t3tools/contracts";
+import { getProjectFaviconResourceKey } from "@t3tools/shared/projectFavicon";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
+import type { Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { msg } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useMatterApiConfig } from "../addons/matterApi";
 import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
+import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
+import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useTheme } from "../hooks/useTheme";
 import { m } from "../i18n/messages";
 import { cn, newMessageId, newThreadId } from "../lib/utils";
+import { MATTER_AI_STATUS_PHASES } from "../matterAiStatus";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "../speech/appleSpeech";
 import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
@@ -38,20 +57,13 @@ import {
   useEnvironmentSpeechInput,
   useVoiceTranscriptionDestination,
 } from "../speech/useEnvironmentSpeechInput";
-import { useMatterApiConfig } from "../addons/matterApi";
-import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-parser";
-import {
-  providerHasNativeGoals,
-  withNativeGoalCommand,
-} from "@t3tools/client-runtime/matter/interaction-mode";
-import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
-import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
-import { primaryServerProvidersAtom } from "../state/server";
-import { usePreparedConnection } from "../state/session";
+import { projectFaviconUrlAtom } from "../state/assets";
 import { useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentSummaries } from "../state/presentation";
+import { primaryServerProvidersAtom } from "../state/server";
+import { usePreparedConnection } from "../state/session";
 import { environmentShell } from "../state/shell";
 import {
   environmentThreadDetails,
@@ -65,7 +77,18 @@ import { MatterVoiceModeBar } from "./MatterVoiceModeBar";
 import { useHasVoiceModeHost } from "./voiceModeHost";
 import { VoiceBriefingCoordinator } from "./VoiceBriefingCoordinator";
 import { captureTaskTitle, composeCaptureText } from "./islandCapture";
-import { EMPTY_ISLAND_THREAD_PREVIEW, summarizeThreadProjection } from "./islandThreadActivity";
+import {
+  loadIslandLucideMarkup,
+  peekIslandLucideMarkup,
+  resolveIslandProjectIcon,
+} from "./islandProjectIcon";
+import {
+  deriveIslandThreadActivity,
+  isIslandMainThread,
+  islandShellState,
+  orderIslandThreads,
+  type IslandShellState,
+} from "./islandThreadActivity";
 import { useIslandSettings } from "./islandSettingsStore";
 import {
   registerHostBridge,
@@ -80,28 +103,46 @@ import { encodeWav16k } from "./voiceModeAudio";
 import type {
   IslandAction,
   IslandApprovalOption,
-  IslandDoneNotification,
   IslandDroppedFile,
-  IslandPendingApproval,
-  IslandPendingPlan,
-  IslandPendingUserInput,
+  IslandPhase,
+  IslandPlanProgress,
+  IslandRequest,
   IslandSnapshot,
-  IslandThreadSummary,
+  IslandThread,
 } from "../../../../matter/island/types";
 import type {
   VoiceAssistantClientAction,
   VoiceAvailableTtsInfo,
   VoiceTranscribeResponse,
   VoiceWorkspaceContext,
+  VoiceWorkspaceThreadSummary,
 } from "../../../../matter/voice-assistant/types";
 
-const MAX_RECENT_THREADS = 12;
-const MAX_DONE_NOTIFICATIONS = 8;
-const MAX_WATCHED_RUNNING_THREADS = 6;
+const MAX_ISLAND_THREADS = 16;
+const MAX_DONE_THREADS = 6;
+const MAX_WATCHED_ACTIVITY_THREADS = 8;
 // Idle plan-mode threads are watched for a ready plan only among the most recent few.
 const MAX_WATCHED_PLAN_THREADS = 3;
+const MAX_CONTEXT_THREADS = 12;
 const MAX_CACHED_PLAN_OVERVIEWS = 16;
 const SNAPSHOT_SYNC_INTERVAL_MS = 32;
+
+/** Watch entries name what the host subscribes to: `<kind>\u0002<key>`, joined by \u0001. */
+const WATCH_SEPARATOR = "\u0001";
+const WATCH_KIND_SEPARATOR = "\u0002";
+type WatchKind = "detail" | "requests" | "children" | "favicon";
+
+function watchEntry(kind: WatchKind, key: string): string {
+  return `${kind}${WATCH_KIND_SEPARATOR}${key}`;
+}
+
+/** A finished run of a main thread that the user has not opened yet. */
+interface IslandDoneEntry {
+  readonly key: string;
+  readonly runId: string;
+  readonly finishedAt: number;
+  readonly outcome: "done" | "failed" | "limited";
+}
 
 function defaultApprovalOptions(): ReadonlyArray<IslandApprovalOption> {
   return [
@@ -134,6 +175,11 @@ function currentTimestampIso(): string {
   return new Date().toISOString();
 }
 
+function epochMillis(iso: string | null | undefined): number {
+  const value = iso ? Date.parse(iso) : Number.NaN;
+  return Number.isNaN(value) ? 0 : value;
+}
+
 function approvalKindTitle(kind: string, appName?: string): string {
   if (appName) return appName;
   switch (kind) {
@@ -150,19 +196,457 @@ function approvalKindTitle(kind: string, appName?: string): string {
   }
 }
 
-function mapThreadStatus(
-  rawStatus: ReturnType<typeof resolveSidebarThreadStatus>,
-  latestRunStatus: string | undefined,
-): IslandThreadSummary["status"] {
-  if (rawStatus === "approval") return "approval";
-  if (rawStatus === "input" || rawStatus === "request") return "input";
-  if (rawStatus === "working" || rawStatus === "waiting") return "running";
-  if (rawStatus === "limited") return "limited";
-  if (rawStatus === "failed" || (rawStatus === "ready" && latestRunStatus === "failed")) {
-    return "failed";
+function toApprovalRequest(
+  ref: ScopedThreadRef,
+  threadTitle: string,
+  approval: ThreadPendingApproval,
+): IslandRequest {
+  return {
+    kind: "approval",
+    environmentId: ref.environmentId,
+    threadId: ref.threadId,
+    threadTitle,
+    requestId: approval.requestId,
+    requestKind: approval.requestKind,
+    title: approvalKindTitle(approval.requestKind, approval.appName),
+    detail: approval.detail ?? null,
+    reason: approval.reason ?? null,
+    canRespond: approval.responseCapability === "live",
+    options:
+      approval.options && approval.options.length > 0
+        ? approval.options.map((option) => ({
+            decision: option.decision,
+            label: option.label,
+            ...(option.warning ? { warning: option.warning } : {}),
+          }))
+        : defaultApprovalOptions(),
+  };
+}
+
+function toQuestionRequest(
+  ref: ScopedThreadRef,
+  threadTitle: string,
+  input: ThreadPendingUserInput,
+): IslandRequest {
+  return {
+    kind: "question",
+    environmentId: ref.environmentId,
+    threadId: ref.threadId,
+    threadTitle,
+    requestId: input.requestId,
+    dismissible: input.dismissible,
+    canRespond: input.responseCapability !== "not_resumable",
+    questions: input.questions.map((question) => ({
+      id: question.id,
+      header: question.header,
+      question: question.question,
+      multiSelect: question.multiSelect,
+      allowCustomAnswer: question.allowCustomAnswer !== false,
+      options: question.options.map((option) => ({
+        label: option.label,
+        value: option.value ?? option.label,
+        ...(option.description ? { description: option.description } : {}),
+      })),
+    })),
+  };
+}
+
+function untitled(title: string): string {
+  return title || m(msg("Untitled thread"));
+}
+
+interface IslandThreadsView {
+  /** Main threads by thread key, for captures, replies and the selected thread. */
+  readonly mainShells: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly newestKey: string | null;
+  readonly threads: ReadonlyArray<IslandThread>;
+  readonly planMarkdownById: ReadonlyMap<string, string>;
+  readonly watchSignature: string;
+  /** Lucide project icons to render, joined by \u0001. */
+  readonly missingLucideNames: string;
+}
+
+const EMPTY_VIEW: IslandThreadsView = {
+  mainShells: new Map(),
+  newestKey: null,
+  threads: [],
+  planMarkdownById: new Map(),
+  watchSignature: "",
+  missingLucideNames: "",
+};
+
+interface IslandThreadRecord {
+  readonly key: string;
+  readonly ref: ScopedThreadRef;
+  readonly shell: EnvironmentThreadShell;
+  readonly title: string;
+  readonly state: IslandShellState;
+  readonly approvals: IslandRequest[];
+  readonly questions: IslandRequest[];
+  plan: IslandRequest | null;
+  requestAt: number;
+}
+
+interface IslandThreadsInput {
+  /** Bumps whenever a subscribed atom changes. */
+  readonly revision: number;
+  readonly enabled: boolean;
+  /** The watch signature whose subscriptions are live. */
+  readonly liveWatch: string;
+  readonly doneEntries: ReadonlyArray<IslandDoneEntry>;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly serverProviders: ReadonlyArray<ServerProvider>;
+}
+
+let lastIslandThreads: {
+  readonly input: IslandThreadsInput;
+  readonly view: IslandThreadsView;
+} | null = null;
+
+/** Audio levels re-render the host many times a second; the threads change only with `revision`. */
+function readIslandThreadsCached(input: IslandThreadsInput): IslandThreadsView {
+  const last = lastIslandThreads;
+  if (
+    last !== null &&
+    last.input.revision === input.revision &&
+    last.input.enabled === input.enabled &&
+    last.input.liveWatch === input.liveWatch &&
+    last.input.doneEntries === input.doneEntries &&
+    last.input.projects === input.projects &&
+    last.input.serverProviders === input.serverProviders
+  ) {
+    return last.view;
   }
-  if (rawStatus === "ready" && latestRunStatus === "completed") return "done";
-  return "idle";
+  const view = readIslandThreads(input);
+  lastIslandThreads = { input, view };
+  return view;
+}
+
+/**
+ * Reads every main thread the island shows. Atoms backed by a detail stream are read only once
+ * `liveWatch` shows their subscription, so a render never opens a stream of its own.
+ */
+function readIslandThreads(input: IslandThreadsInput): IslandThreadsView {
+  if (!input.enabled) return EMPTY_VIEW;
+  const live = new Set(input.liveWatch.split(WATCH_SEPARATOR));
+  const wanted = new Set<string>();
+  const read = <A,>(kind: WatchKind, key: string, atom: () => Atom.Atom<A>): A | null => {
+    const entry = watchEntry(kind, key);
+    wanted.add(entry);
+    return live.has(entry) ? appAtomRegistry.get(atom()) : null;
+  };
+
+  const mainShells = new Map<string, EnvironmentThreadShell>();
+  let newestKey: string | null = null;
+  let newestAt = Number.NEGATIVE_INFINITY;
+  for (const shell of appAtomRegistry.get(environmentThreadShells.navigationThreadShellsAtom)) {
+    if (!isIslandMainThread(shell)) continue;
+    const key = threadKey({ environmentId: shell.environmentId, threadId: shell.id });
+    mainShells.set(key, shell);
+    const updatedAt = epochMillis(shell.updatedAt);
+    if (updatedAt > newestAt) {
+      newestAt = updatedAt;
+      newestKey = key;
+    }
+  }
+
+  const records: IslandThreadRecord[] = [];
+  const planCandidates: IslandThreadRecord[] = [];
+  for (const [key, shell] of mainShells) {
+    const ref = { environmentId: shell.environmentId, threadId: shell.id };
+    const record: IslandThreadRecord = {
+      key,
+      ref,
+      shell,
+      title: untitled(shell.title),
+      state: islandShellState(resolveSidebarThreadStatus(shell), shell.latestRun?.status),
+      approvals: [],
+      questions: [],
+      plan: null,
+      requestAt: 0,
+    };
+    const addRequests = (
+      asking: ScopedThreadRef,
+      pending: PendingThreadRequests | null,
+      includeQuestions: boolean,
+    ) => {
+      for (const approval of pending?.approvals ?? []) {
+        record.approvals.push(toApprovalRequest(asking, record.title, approval));
+        record.requestAt = Math.max(record.requestAt, epochMillis(approval.createdAt));
+      }
+      if (!includeQuestions) return;
+      for (const userInput of pending?.userInputs ?? []) {
+        record.questions.push(toQuestionRequest(asking, record.title, userInput));
+        record.requestAt = Math.max(record.requestAt, epochMillis(userInput.createdAt));
+      }
+    };
+    if (shell.hasPendingApprovals || shell.hasPendingUserInput) {
+      addRequests(
+        ref,
+        read("requests", key, () => environmentThreadDetails.pendingRequestsAtom(ref)),
+        true,
+      );
+    }
+    // A descendant's approval (or a card only the user can answer) rolls up to this thread.
+    if (shell.pendingSubagentRequest !== null) {
+      wanted.add(watchEntry("children", key));
+      for (const child of appAtomRegistry.get(environmentThreadShells.childThreadInputsAtom(ref))) {
+        // The coordinating agent answers its subagents' other questions.
+        const asksUser =
+          child.lineage.sideChat === true || child.source.pendingRuntimeRequest?.userOnly === true;
+        if (!asksUser && !child.hasPendingApprovals) continue;
+        const childRef = { environmentId: child.environmentId, threadId: child.id };
+        addRequests(
+          childRef,
+          read("requests", threadKey(childRef), () =>
+            environmentThreadDetails.pendingRequestsAtom(childRef),
+          ),
+          asksUser,
+        );
+      }
+    }
+    if (
+      shell.interactionMode === "plan" &&
+      shell.hasActionableProposedPlan &&
+      record.state !== "running"
+    ) {
+      planCandidates.push(record);
+    }
+    records.push(record);
+  }
+
+  const planMarkdownById = new Map<string, string>();
+  for (const record of planCandidates
+    .toSorted((a, b) => epochMillis(b.shell.updatedAt) - epochMillis(a.shell.updatedAt))
+    .slice(0, MAX_WATCHED_PLAN_THREADS)) {
+    const projection = Option.getOrNull(
+      read("detail", record.key, () => environmentThreadDetails.stateAtom(record.ref))?.data ??
+        Option.none(),
+    );
+    const plan = projection?.plans.findLast(
+      (candidate) => candidate.kind === "proposed_plan" && candidate.status === "active",
+    );
+    if (!plan || plan.kind !== "proposed_plan") continue;
+    const overview = cachedPlanOverview(plan.id, plan.markdown);
+    planMarkdownById.set(plan.id, plan.markdown);
+    record.plan = {
+      kind: "plan",
+      environmentId: record.ref.environmentId,
+      threadId: record.ref.threadId,
+      threadTitle: record.title,
+      planId: plan.id,
+      title: overview.title,
+      steps: overview.steps.slice(0, 5).map((step) => step.text),
+      stepCount: overview.steps.length,
+      canApprove:
+        record.state !== "needs-you" &&
+        record.approvals.length === 0 &&
+        record.questions.length === 0,
+    };
+    record.requestAt = Math.max(record.requestAt, epochMillis(record.shell.updatedAt));
+  }
+
+  const doneByKey = new Map(input.doneEntries.map((entry) => [entry.key, entry] as const));
+  const shown: Array<{
+    readonly record: IslandThreadRecord;
+    readonly status: IslandThread["status"];
+    readonly sortAt: number;
+    readonly startedAt: number | null;
+    readonly finishedAt: number | null;
+  }> = [];
+  for (const record of records) {
+    const { shell } = record;
+    const runStartedAt = shell.source.activityRunStartedAt ?? shell.source.latestRunStartedAt;
+    const startedAt = runStartedAt ? DateTime.toEpochMillis(runStartedAt) : null;
+    const hasRequests =
+      record.approvals.length > 0 || record.questions.length > 0 || record.plan !== null;
+    if (record.state === "needs-you" || hasRequests) {
+      shown.push({
+        record,
+        status: "needs-you",
+        sortAt: record.requestAt || epochMillis(shell.updatedAt),
+        startedAt,
+        finishedAt: null,
+      });
+    } else if (record.state === "running") {
+      shown.push({
+        record,
+        status: "running",
+        sortAt: startedAt ?? epochMillis(shell.updatedAt),
+        startedAt,
+        finishedAt: null,
+      });
+    } else {
+      const done = doneByKey.get(record.key);
+      // A newer run replaces what an older one finished.
+      if (done === undefined || done.runId !== shell.latestRun?.runId) continue;
+      shown.push({
+        record,
+        status: done.outcome,
+        sortAt: done.finishedAt,
+        startedAt,
+        finishedAt: done.finishedAt,
+      });
+    }
+  }
+
+  const providerByInstanceId = new Map(
+    input.serverProviders.map((provider) => [provider.instanceId as string, provider] as const),
+  );
+  const projectByKey = new Map(
+    input.projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
+  );
+  const missingLucide = new Set<string>();
+  let watchedActivity = 0;
+  const threads = orderIslandThreads(shown, MAX_ISLAND_THREADS).map(
+    ({ record, status, startedAt, finishedAt }): IslandThread => {
+      const { shell } = record;
+      let phase: IslandPhase | null = null;
+      let detail: string | null = null;
+      let plan: IslandPlanProgress | null = null;
+      if (status === "needs-you" || status === "running") {
+        const activityInput = {
+          awaitingUser: status === "needs-you",
+          preparingWorktree:
+            shell.source.activityRunStatus === "preparing" || shell.runtime?.status === "preparing",
+        };
+        if (watchedActivity < MAX_WATCHED_ACTIVITY_THREADS) {
+          watchedActivity += 1;
+          const state = read("detail", record.key, () =>
+            environmentThreadDetails.stateAtom(record.ref),
+          );
+          const activity = deriveIslandThreadActivity(
+            state ? Option.getOrNull(state.data) : null,
+            activityInput,
+          );
+          ({ phase, detail, plan } = activity);
+        } else {
+          phase = activityInput.awaitingUser
+            ? "input"
+            : activityInput.preparingWorktree
+              ? "setup"
+              : "working";
+        }
+      }
+
+      const project = projectByKey.get(`${shell.environmentId}:${shell.projectId}`) ?? null;
+      let projectIcon: IslandThread["projectIcon"] = null;
+      if (project) {
+        const kind = project.projectIcon?.kind;
+        let lucideMarkup: string | null | undefined;
+        let faviconUrl: string | null = null;
+        if (project.projectIcon?.kind === "lucide") {
+          lucideMarkup = peekIslandLucideMarkup(project.projectIcon.name);
+          if (lucideMarkup === undefined) missingLucide.add(project.projectIcon.name);
+        } else if (kind !== "monogram" && kind !== "emoji") {
+          const target = {
+            environmentId: project.environmentId,
+            cwd: project.workspaceRoot,
+            faviconPath: project.faviconPath,
+          };
+          faviconUrl = read(
+            "favicon",
+            getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath),
+            () => projectFaviconUrlAtom(target),
+          );
+        }
+        projectIcon = resolveIslandProjectIcon(project, { faviconUrl, lucideMarkup });
+      }
+
+      const provider = providerByInstanceId.get(shell.providerInstanceId);
+      return {
+        key: record.key,
+        environmentId: shell.environmentId,
+        threadId: shell.id,
+        title: record.title,
+        projectTitle: project?.title ?? null,
+        projectIcon,
+        providerKind: provider?.driver ?? null,
+        providerName: provider?.displayName ?? null,
+        status,
+        phase,
+        phaseLabel: phase === null ? null : m(MATTER_AI_STATUS_PHASES[phase].label),
+        detail,
+        startedAt,
+        finishedAt,
+        plan,
+        requests: [
+          ...record.approvals,
+          ...record.questions,
+          ...(record.plan === null ? [] : [record.plan]),
+        ],
+      };
+    },
+  );
+
+  return {
+    mainShells,
+    newestKey,
+    threads,
+    planMarkdownById,
+    watchSignature: [...wanted].toSorted().join(WATCH_SEPARATOR),
+    missingLucideNames: [...missingLucide].toSorted().join(WATCH_SEPARATOR),
+  };
+}
+
+function subscribeWatchEntry(entry: string, onChange: () => void): () => void {
+  const separator = entry.indexOf(WATCH_KIND_SEPARATOR);
+  const kind = entry.slice(0, separator) as WatchKind;
+  const key = entry.slice(separator + 1);
+  const options = { immediate: true };
+  switch (kind) {
+    case "detail":
+      return appAtomRegistry.subscribe(
+        environmentThreadDetails.stateAtom(parseThreadKey(key)),
+        onChange,
+        options,
+      );
+    case "requests":
+      return appAtomRegistry.subscribe(
+        environmentThreadDetails.pendingRequestsAtom(parseThreadKey(key)),
+        onChange,
+        options,
+      );
+    case "children":
+      return appAtomRegistry.subscribe(
+        environmentThreadShells.childThreadInputsAtom(parseThreadKey(key)),
+        onChange,
+        options,
+      );
+    case "favicon": {
+      const [environmentId, cwd, faviconPath] = JSON.parse(key) as [string, string, string | null];
+      return appAtomRegistry.subscribe(
+        projectFaviconUrlAtom({
+          environmentId: EnvironmentId.make(environmentId),
+          cwd,
+          faviconPath,
+        }),
+        onChange,
+        options,
+      );
+    }
+  }
+}
+
+function contextThreadStatus(state: IslandShellState, shell: EnvironmentThreadShell) {
+  switch (state) {
+    case "needs-you":
+      return shell.hasPendingApprovals || shell.pendingSubagentRequest === "approval"
+        ? "approval"
+        : "input";
+    default:
+      return state;
+  }
+}
+
+function latestMessageText(
+  shell: EnvironmentThreadShell,
+  role: "user" | "assistant",
+): string | null {
+  const message = shell.source.latestVisibleMessage;
+  if (message?.role !== role) return null;
+  const text = message.text.replace(/\s+/g, " ").trim();
+  return text ? text.slice(0, 520) : null;
 }
 
 function isEditableElementFocused(): boolean {
@@ -216,10 +700,9 @@ export function MatterIslandHost() {
   );
   const [draftText, setDraftText] = useState("");
   const [draftRevision, setDraftRevision] = useState(0);
-  const [doneNotifications, setDoneNotifications] = useState<ReadonlyArray<IslandDoneNotification>>(
-    [],
-  );
+  const [doneEntries, setDoneEntries] = useState<ReadonlyArray<IslandDoneEntry>>([]);
   const [stateRevision, setStateRevision] = useState(0);
+  const [liveWatch, setLiveWatch] = useState("");
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
 
   const deepgramAvailableRef = useRef(deepgramAvailable);
@@ -242,7 +725,15 @@ export function MatterIslandHost() {
 
   const routeTarget = resolveThreadRouteTarget(routeParams);
   const routeThreadKey = routeTarget?.kind === "server" ? threadKey(routeTarget.threadRef) : null;
-  const selectedThreadKey = routeThreadKey;
+
+  // Opening a finished thread while Matter is focused counts as reviewing it.
+  const [doneRouteKey, setDoneRouteKey] = useState(routeThreadKey);
+  if (doneRouteKey !== routeThreadKey) {
+    setDoneRouteKey(routeThreadKey);
+    if (mainWindowFocused && doneEntries.some((entry) => entry.key === routeThreadKey)) {
+      setDoneEntries(doneEntries.filter((entry) => entry.key !== routeThreadKey));
+    }
+  }
 
   const activeHostEnvironmentId =
     (routeTarget?.kind === "server" ? routeTarget.threadRef.environmentId : null) ??
@@ -258,13 +749,13 @@ export function MatterIslandHost() {
     routeThreadKeyRef.current = routeThreadKey;
   }, [routeThreadKey]);
 
-  // Done pins stay until opened or dismissed; the thread on screen counts as reviewed.
+  // Done rows stay until opened or dismissed; the thread on screen counts as reviewed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window focus/blur for notch visibility
   useEffect(() => {
     const clearRoutedDone = () => {
       const routed = routeThreadKeyRef.current;
       if (!routed) return;
-      setDoneNotifications((existing) =>
+      setDoneEntries((existing) =>
         existing.some((entry) => entry.key === routed)
           ? existing.filter((entry) => entry.key !== routed)
           : existing,
@@ -286,7 +777,7 @@ export function MatterIslandHost() {
     };
   }, []);
 
-  // Subscribe to all environment shells & detect newly finished runs while unfocused
+  // Subscribe to all environment shells & detect newly finished runs of main threads
   const previousCompletedRunRef = useRef(new Map<string, string | null>());
   const initializedEnvsRef = useRef(new Set<EnvironmentId>());
   const mainFocusedRef = useRef(mainWindowFocused);
@@ -303,7 +794,10 @@ export function MatterIslandHost() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to connected environment thread shells for Island & Voice Mode snapshots
   useEffect(() => {
     if (!needsLiveShells) return;
-    const unsubscribes: Array<() => void> = [];
+    const bump = () => setStateRevision((n) => n + 1);
+    const unsubscribes: Array<() => void> = [
+      appAtomRegistry.subscribe(environmentThreadShells.navigationThreadShellsAtom, bump),
+    ];
     for (const environmentId of environmentIds) {
       const unsubscribe = appAtomRegistry.subscribe(
         environmentShell.stateValueAtom(environmentId),
@@ -313,23 +807,22 @@ export function MatterIslandHost() {
             const subagentRequests = appAtomRegistry.get(
               environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
             );
+            const hiddenKeys = appAtomRegistry.get(environmentThreadShells.hiddenThreadKeysAtom);
             for (const raw of shell.snapshot.value.threads) {
+              // Subagents and delegated tasks report back to their parent; only main threads notify.
+              if (!isIslandMainThread(raw)) continue;
               const key = threadKey({ environmentId, threadId: raw.id });
               const presented = presentThreadShell(
                 environmentId,
                 raw,
                 subagentRequests.get(raw.id) ?? null,
               );
-              const status = mapThreadStatus(
+              const state = islandShellState(
                 resolveSidebarThreadStatus(presented),
                 presented.latestRun?.status,
               );
               const outcome =
-                status === "done"
-                  ? ("completed" as const)
-                  : status === "failed" || status === "limited"
-                    ? status
-                    : null;
+                state === "done" || state === "failed" || state === "limited" ? state : null;
               const finishedRunId = outcome ? (presented.latestRun?.runId ?? null) : null;
               const prevRunId = previousCompletedRunRef.current.get(key) ?? null;
               previousCompletedRunRef.current.set(key, finishedRunId);
@@ -339,28 +832,26 @@ export function MatterIslandHost() {
                 outcome !== null &&
                 finishedRunId !== null &&
                 finishedRunId !== prevRunId &&
-                raw.archivedAt === null &&
+                !hiddenKeys.has(key) &&
                 !(mainFocusedRef.current && key === routeThreadKeyRef.current)
               ) {
-                setDoneNotifications((existing) => {
-                  const filtered = existing.filter((entry) => entry.key !== key);
-                  return [
-                    {
-                      key,
-                      environmentId,
-                      threadId: raw.id,
-                      threadTitle: presented.title || m(msg("Untitled thread")),
-                      completedAt: Date.now(),
-                      outcome,
-                    },
-                    ...filtered,
-                  ].slice(0, MAX_DONE_NOTIFICATIONS);
-                });
+                const entry: IslandDoneEntry = {
+                  key,
+                  runId: finishedRunId,
+                  finishedAt: Date.now(),
+                  outcome,
+                };
+                setDoneEntries((existing) =>
+                  [entry, ...existing.filter((item) => item.key !== key)].slice(
+                    0,
+                    MAX_DONE_THREADS,
+                  ),
+                );
               }
             }
             initializedEnvsRef.current.add(environmentId);
           }
-          setStateRevision((n) => n + 1);
+          bump();
         },
         { immediate: true },
       );
@@ -371,64 +862,38 @@ export function MatterIslandHost() {
     };
   }, [needsLiveShells, environmentIds]);
 
-  // Collect raw shells across all environments
-  const shellsByKey = new Map<
-    string,
-    {
-      readonly environmentId: EnvironmentId;
-      readonly raw: OrchestrationV2ThreadShell;
-      readonly title: string;
-      readonly status: IslandThreadSummary["status"];
-      readonly runStartedAt: string | null;
-      readonly runCompletedAt: string | null;
+  const view = readIslandThreadsCached({
+    revision: stateRevision,
+    enabled: needsLiveShells,
+    liveWatch,
+    doneEntries,
+    projects,
+    serverProviders,
+  });
+  const { mainShells, threads, planMarkdownById, watchSignature, missingLucideNames } = view;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to detail streams, requests and favicons of the threads the island shows
+  useEffect(() => {
+    if (!needsLiveShells || watchSignature.length === 0) return;
+    const onChange = () => {
+      setLiveWatch(watchSignature);
+      setStateRevision((n) => n + 1);
+    };
+    const unsubscribes = watchSignature
+      .split(WATCH_SEPARATOR)
+      .map((entry) => subscribeWatchEntry(entry, onChange));
+    return () => {
+      for (const stop of unsubscribes) stop();
+    };
+  }, [needsLiveShells, watchSignature]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- renders lucide project icons once their lazy chunk loads
+  useEffect(() => {
+    if (missingLucideNames.length === 0) return;
+    for (const name of missingLucideNames.split(WATCH_SEPARATOR)) {
+      void loadIslandLucideMarkup(name).then(() => setStateRevision((n) => n + 1));
     }
-  >();
-
-  if (needsLiveShells) {
-    const delegatedUnderParent = appAtomRegistry.get(
-      environmentThreadShells.delegatedUnderParentAtom,
-    );
-    const hiddenKeys = appAtomRegistry.get(environmentThreadShells.hiddenThreadKeysAtom);
-
-    for (const environmentId of environmentIds) {
-      const shell = appAtomRegistry.get(environmentShell.stateValueAtom(environmentId));
-      if (shell.status !== "live" || Option.isNone(shell.snapshot)) continue;
-      const subagentRequests = appAtomRegistry.get(
-        environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
-      );
-      for (const raw of shell.snapshot.value.threads) {
-        if (raw.archivedAt !== null) continue;
-        const ref: ScopedThreadRef = { environmentId, threadId: raw.id };
-        const key = threadKey(ref);
-        if (hiddenKeys.has(key)) continue;
-        if (isShownUnderParent(ref, raw.lineage, delegatedUnderParent)) continue;
-        const presented = presentThreadShell(
-          environmentId,
-          raw,
-          subagentRequests.get(raw.id) ?? null,
-        );
-        const sidebarStatus = resolveSidebarThreadStatus(presented);
-        const runStartedAt = raw.activityRunStartedAt ?? raw.latestRunStartedAt ?? null;
-        const runCompletedAt = raw.activeRunId ? null : (raw.latestRunCompletedAt ?? null);
-        shellsByKey.set(key, {
-          environmentId,
-          raw,
-          title: presented.title || m(msg("Untitled thread")),
-          status: mapThreadStatus(sidebarStatus, presented.latestRun?.status),
-          runStartedAt: runStartedAt ? DateTime.formatIso(runStartedAt) : null,
-          runCompletedAt: runCompletedAt ? DateTime.formatIso(runCompletedAt) : null,
-        });
-      }
-    }
-  }
-
-  // Sort recent threads newest-first
-  const sortedShells = [...shellsByKey.entries()]
-    .toSorted(
-      ([, a], [, b]) =>
-        DateTime.toEpochMillis(b.raw.updatedAt) - DateTime.toEpochMillis(a.raw.updatedAt),
-    )
-    .slice(0, MAX_RECENT_THREADS);
+  }, [missingLucideNames]);
 
   const scopedVoiceThreadKey = assistantState.scopedThread
     ? threadKey({
@@ -438,49 +903,9 @@ export function MatterIslandHost() {
     : null;
 
   const effectiveSelectedKey =
-    (scopedVoiceThreadKey && shellsByKey.has(scopedVoiceThreadKey) ? scopedVoiceThreadKey : null) ??
-    (selectedThreadKey && shellsByKey.has(selectedThreadKey) ? selectedThreadKey : null) ??
-    sortedShells[0]?.[0] ??
-    null;
-
-  // Mount detail streams for the selected/scoped thread + any thread awaiting approval or user input
-  const watchedDetailKeys = new Set<string>();
-  if (effectiveSelectedKey) watchedDetailKeys.add(effectiveSelectedKey);
-  if (scopedVoiceThreadKey) watchedDetailKeys.add(scopedVoiceThreadKey);
-  let watchedRunning = 0;
-  for (const [key, entry] of shellsByKey) {
-    if (entry.status === "approval" || entry.status === "input") {
-      watchedDetailKeys.add(key);
-    } else if (entry.status === "running" && watchedRunning < MAX_WATCHED_RUNNING_THREADS) {
-      watchedDetailKeys.add(key);
-      watchedRunning += 1;
-    }
-  }
-  const planThreadKeys = new Set<string>();
-  for (const [key, entry] of sortedShells) {
-    if (planThreadKeys.size >= MAX_WATCHED_PLAN_THREADS) break;
-    if (entry.raw.interactionMode !== "plan" || entry.status === "running") continue;
-    planThreadKeys.add(key);
-    watchedDetailKeys.add(key);
-  }
-  const watchedDetailKeySignature = [...watchedDetailKeys].toSorted().join("\u0001");
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to detail streams for Island preview & pending requests
-  useEffect(() => {
-    if (!needsLiveShells || watchedDetailKeySignature.length === 0) return;
-    const keys = watchedDetailKeySignature.split("\u0001");
-    const unsubscribes = keys.map((key) => {
-      const ref = parseThreadKey(key);
-      return appAtomRegistry.subscribe(
-        environmentThreadDetails.stateAtom(ref),
-        () => setStateRevision((n) => n + 1),
-        { immediate: true },
-      );
-    });
-    return () => {
-      for (const stop of unsubscribes) stop();
-    };
-  }, [needsLiveShells, watchedDetailKeySignature]);
+    (scopedVoiceThreadKey && mainShells.has(scopedVoiceThreadKey) ? scopedVoiceThreadKey : null) ??
+    (routeThreadKey && mainShells.has(routeThreadKey) ? routeThreadKey : null) ??
+    view.newestKey;
 
   // Resolve active thread environment for speech input
   const selectedRef = effectiveSelectedKey ? parseThreadKey(effectiveSelectedKey) : null;
@@ -490,19 +915,21 @@ export function MatterIslandHost() {
     environmentIds[0] ??
     EnvironmentId.make("local");
   const selectedShell = effectiveSelectedKey
-    ? (shellsByKey.get(effectiveSelectedKey) ?? null)
+    ? (mainShells.get(effectiveSelectedKey) ?? null)
     : null;
-  const projectByKey = new Map(
-    projects.map((p) => [`${p.environmentId}:${p.id}`, p.title] as const),
-  );
-  const selectedProjectTitle = selectedShell
-    ? (projectByKey.get(`${selectedShell.environmentId}:${selectedShell.raw.projectId}`) ?? null)
+  // "New thread" starts in the project (and with the model) of the thread the island targets.
+  const referenceProject = selectedShell
+    ? (projects.find(
+        (project) =>
+          project.environmentId === selectedShell.environmentId &&
+          project.id === selectedShell.projectId,
+      ) ?? null)
     : null;
 
   const speech = useEnvironmentSpeechInput({
     environmentId: speechEnvironmentId,
-    projectId: selectedShell?.raw.projectId ?? null,
-    projectName: selectedProjectTitle,
+    projectId: selectedShell?.projectId ?? null,
+    projectName: referenceProject?.title ?? null,
     ownerKey: "matter-island-voice",
     disabled: !islandBridge || !settings.enabled,
     offerSetup: false,
@@ -519,143 +946,9 @@ export function MatterIslandHost() {
     },
   });
 
-  // Build pending approvals, user inputs, and recent thread summaries once per render
   const providerByInstanceId = new Map(
     serverProviders.map((provider) => [provider.instanceId as string, provider] as const),
   );
-  const planMarkdownById = new Map<string, string>();
-
-  const { pendingApprovals, pendingUserInputs, pendingPlans, recentThreads } = (() => {
-    void stateRevision;
-    const approvals: IslandPendingApproval[] = [];
-    const userInputs: IslandPendingUserInput[] = [];
-    const plans: IslandPendingPlan[] = [];
-    const threads: IslandThreadSummary[] = [];
-
-    for (const key of planThreadKeys) {
-      const entry = shellsByKey.get(key);
-      if (!entry) continue;
-      const projection = Option.getOrNull(
-        appAtomRegistry.get(environmentThreadDetails.stateAtom(parseThreadKey(key))).data,
-      );
-      const plan = projection?.plans.findLast(
-        (candidate) => candidate.kind === "proposed_plan" && candidate.status === "active",
-      );
-      if (!plan || plan.kind !== "proposed_plan") continue;
-      const overview = cachedPlanOverview(plan.id, plan.markdown);
-      planMarkdownById.set(plan.id, plan.markdown);
-      plans.push({
-        environmentId: entry.environmentId,
-        threadId: entry.raw.id,
-        threadTitle: entry.title,
-        planId: plan.id,
-        title: overview.title,
-        steps: overview.steps.slice(0, 5).map((step) => step.text),
-        stepCount: overview.steps.length,
-        canApprove: entry.status !== "approval" && entry.status !== "input",
-      });
-    }
-
-    for (const [key, entry] of shellsByKey) {
-      if (entry.status !== "approval" && entry.status !== "input") continue;
-      const ref = parseThreadKey(key);
-      const pending = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(ref));
-      if (!pending) continue;
-      for (const approval of pending.approvals) {
-        approvals.push({
-          environmentId: entry.environmentId,
-          threadId: entry.raw.id,
-          threadTitle: entry.title,
-          requestId: approval.requestId,
-          requestKind: approval.requestKind,
-          title: approvalKindTitle(approval.requestKind, approval.appName),
-          detail: approval.detail ?? null,
-          reason: approval.reason ?? null,
-          canRespond: approval.responseCapability === "live",
-          options:
-            approval.options && approval.options.length > 0
-              ? approval.options.map((opt) => ({
-                  decision: opt.decision,
-                  label: opt.label,
-                  ...(opt.warning ? { warning: opt.warning } : {}),
-                }))
-              : defaultApprovalOptions(),
-        });
-      }
-      for (const input of pending.userInputs) {
-        userInputs.push({
-          environmentId: entry.environmentId,
-          threadId: entry.raw.id,
-          threadTitle: entry.title,
-          requestId: input.requestId,
-          dismissible: input.dismissible,
-          canRespond: input.responseCapability !== "not_resumable",
-          questions: input.questions.map((q) => ({
-            id: q.id,
-            header: q.header,
-            question: q.question,
-            multiSelect: q.multiSelect,
-            allowCustomAnswer: q.allowCustomAnswer !== false,
-            options: q.options.map((opt) => ({
-              label: opt.label,
-              value: opt.value ?? opt.label,
-              ...(opt.description ? { description: opt.description } : {}),
-            })),
-          })),
-        });
-      }
-    }
-
-    const shellsForSummary = (() => {
-      if (!scopedVoiceThreadKey) return sortedShells;
-      if (sortedShells.some(([key]) => key === scopedVoiceThreadKey)) return sortedShells;
-      const scopedEntry = shellsByKey.get(scopedVoiceThreadKey);
-      if (!scopedEntry) return sortedShells;
-      return [
-        [scopedVoiceThreadKey, scopedEntry] as const,
-        ...sortedShells.slice(0, MAX_RECENT_THREADS - 1),
-      ];
-    })();
-
-    for (const [key, entry] of shellsForSummary) {
-      const ref = parseThreadKey(key);
-      const preview = watchedDetailKeys.has(key)
-        ? summarizeThreadProjection(
-            Option.getOrNull(appAtomRegistry.get(environmentThreadDetails.stateAtom(ref)).data),
-          )
-        : EMPTY_ISLAND_THREAD_PREVIEW;
-      threads.push({
-        key,
-        environmentId: entry.environmentId,
-        threadId: entry.raw.id,
-        title: entry.title,
-        projectTitle: projectByKey.get(`${entry.environmentId}:${entry.raw.projectId}`) ?? null,
-        status: entry.status,
-        updatedAt: DateTime.formatIso(entry.raw.updatedAt),
-        latestUserMessage: preview.latestUserMessage,
-        latestAssistantMessage: preview.latestAssistantMessage,
-        toolCallCount: preview.toolCallCount,
-        isStreaming: preview.isStreaming,
-        providerInstanceId: entry.raw.providerInstanceId,
-        providerKind: providerByInstanceId.get(entry.raw.providerInstanceId)?.driver ?? null,
-        providerName: providerByInstanceId.get(entry.raw.providerInstanceId)?.displayName ?? null,
-        model: entry.raw.modelSelection.model,
-        branch: entry.raw.branch,
-        runStartedAt: entry.runStartedAt,
-        runCompletedAt: entry.runCompletedAt,
-        currentActivity: preview.currentActivity,
-        recentActivities: preview.recentActivities,
-        plan: preview.plan,
-      });
-    }
-
-    return {
-      pendingApprovals: approvals,
-      pendingUserInputs: userInputs,
-      pendingPlans: plans,
-      recentThreads: threads,
-    };
-  })();
 
   const sendReplyToThread = useStableCallback(
     (
@@ -666,22 +959,19 @@ export function MatterIslandHost() {
     ) => {
       const envId = EnvironmentId.make(environmentId);
       const tId = ThreadId.make(threadId);
-      const key = threadKey({ environmentId: envId, threadId: tId });
-      const shellEntry = shellsByKey.get(key);
+      const shellEntry = mainShells.get(threadKey({ environmentId: envId, threadId: tId }));
       const trimmed = text.trim();
       if (!trimmed) return;
       // No prefix keeps the thread's own mode; /plan or /goal switches it.
       const interactionMode =
-        requestedMode === "default"
-          ? (shellEntry?.raw.interactionMode ?? "default")
-          : requestedMode;
+        requestedMode === "default" ? (shellEntry?.interactionMode ?? "default") : requestedMode;
       const provider = shellEntry
-        ? providerByInstanceId.get(shellEntry.raw.providerInstanceId)
+        ? providerByInstanceId.get(shellEntry.providerInstanceId)
         : undefined;
       const outgoing = withNativeGoalCommand({
         prompt: trimmed,
         interactionMode,
-        nativeGoalStarted: shellEntry?.raw.interactionMode === "goal",
+        nativeGoalStarted: shellEntry?.interactionMode === "goal",
         attachmentCount: 0,
         nativeGoals: providerHasNativeGoals(
           provider?.driver ?? null,
@@ -699,10 +989,8 @@ export function MatterIslandHost() {
             text: outgoing,
             attachments: [],
           },
-          ...(shellEntry?.raw.modelSelection
-            ? { modelSelection: shellEntry.raw.modelSelection }
-            : {}),
-          runtimeMode: shellEntry?.raw.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+          ...(shellEntry?.modelSelection ? { modelSelection: shellEntry.modelSelection } : {}),
+          runtimeMode: shellEntry?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
           interactionMode,
           createdAt: currentTimestampIso(),
         },
@@ -710,27 +998,15 @@ export function MatterIslandHost() {
     },
   );
 
-  // "New thread" starts in the project (and with the model) of the thread the island targets.
-  const referenceShell = effectiveSelectedKey
-    ? (shellsByKey.get(effectiveSelectedKey) ?? null)
-    : null;
-  const referenceProject = referenceShell
-    ? (projects.find(
-        (project) =>
-          project.environmentId === referenceShell.environmentId &&
-          project.id === referenceShell.raw.projectId,
-      ) ?? null)
-    : null;
-
   const startCaptureThread = useStableCallback(
     (text: string, requestedMode: "default" | "plan" | "goal") => {
-      if (!referenceShell || !referenceProject) return;
+      if (!selectedShell || !referenceProject) return;
       const trimmed = text.trim();
       if (!trimmed) return;
       const threadId = newThreadId();
       const createdAt = currentTimestampIso();
-      const { modelSelection, runtimeMode } = referenceShell.raw;
-      const provider = providerByInstanceId.get(referenceShell.raw.providerInstanceId);
+      const { modelSelection, runtimeMode } = selectedShell;
+      const provider = providerByInstanceId.get(selectedShell.providerInstanceId);
       const outgoing = withNativeGoalCommand({
         prompt: trimmed,
         interactionMode: requestedMode,
@@ -781,7 +1057,7 @@ export function MatterIslandHost() {
         .create({
           title,
           ...(note ? { note } : {}),
-          ...(referenceShell ? { projectId: referenceShell.raw.projectId } : {}),
+          ...(selectedShell ? { projectId: selectedShell.projectId } : {}),
         })
         .catch((error: unknown) => console.warn("Island could not create a task", error));
     },
@@ -791,7 +1067,7 @@ export function MatterIslandHost() {
     (environmentId: string, threadId: string, planId: string) => {
       const envId = EnvironmentId.make(environmentId);
       const tId = ThreadId.make(threadId);
-      const shellEntry = shellsByKey.get(threadKey({ environmentId: envId, threadId: tId }));
+      const shellEntry = mainShells.get(threadKey({ environmentId: envId, threadId: tId }));
       const markdown = planMarkdownById.get(planId);
       if (!shellEntry || markdown === undefined) return;
       void approveMatterPlan({
@@ -799,8 +1075,8 @@ export function MatterIslandHost() {
         planId: PlanId.make(planId),
         planMarkdown: markdown,
         thread: {
-          interactionMode: shellEntry.raw.interactionMode,
-          runtimeMode: shellEntry.raw.runtimeMode,
+          interactionMode: shellEntry.interactionMode,
+          runtimeMode: shellEntry.runtimeMode,
         },
         setInteractionMode,
         startTurn: startCaptureTurn,
@@ -811,8 +1087,11 @@ export function MatterIslandHost() {
   const getRoutedThread = useStableCallback((): VoiceAssistantThreadScope | null => {
     if (routeTarget?.kind !== "server" || routeThreadKey === null) return null;
     const { environmentId, threadId } = routeTarget.threadRef;
-    const title = shellsByKey.get(routeThreadKey)?.title;
-    return { environmentId, threadId, title: title || m(msg("Untitled thread")) };
+    return {
+      environmentId,
+      threadId,
+      title: untitled(mainShells.get(routeThreadKey)?.title ?? ""),
+    };
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the visible page card (outside this tree) for the floating Voice Mode bar
@@ -840,6 +1119,18 @@ export function MatterIslandHost() {
       null;
     const activeThreadId = scoped?.threadId ?? selectedRef?.threadId ?? null;
     const activeKey = scopedVoiceThreadKey ?? effectiveSelectedKey;
+    const newest = [...mainShells.values()]
+      .toSorted((a, b) => epochMillis(b.updatedAt) - epochMillis(a.updatedAt))
+      .slice(0, MAX_CONTEXT_THREADS);
+    const scopedShell = scopedVoiceThreadKey ? mainShells.get(scopedVoiceThreadKey) : undefined;
+    const contextThreads =
+      scopedShell && !newest.includes(scopedShell)
+        ? [scopedShell, ...newest.slice(0, MAX_CONTEXT_THREADS - 1)]
+        : newest;
+    const projectTitleByKey = new Map(
+      projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
+    );
+    const requests = threads.flatMap((thread) => thread.requests);
     return {
       activeEnvironmentId: activeEnvId,
       activeThreadId,
@@ -852,40 +1143,58 @@ export function MatterIslandHost() {
         workspaceRoot: p.workspaceRoot,
         archived: p.archivedAt !== null,
       })),
-      threads: recentThreads.map((t) => ({
-        environmentId: t.environmentId,
-        threadId: t.threadId,
-        title: t.title,
-        projectId: shellsByKey.get(t.key)?.raw.projectId ?? null,
-        projectTitle: t.projectTitle,
-        status: t.status,
-        updatedAt: t.updatedAt,
-        latestUserMessage: t.latestUserMessage,
-        latestAssistantMessage: t.latestAssistantMessage,
-        isActive: t.key === activeKey,
-      })),
-      pendingApprovals: pendingApprovals.map((a) => ({
-        environmentId: a.environmentId,
-        threadId: a.threadId,
-        threadTitle: a.threadTitle,
-        requestId: a.requestId,
-        requestKind: a.requestKind,
-        title: a.title,
-        detail: a.detail,
-        reason: a.reason,
-      })),
-      pendingQuestions: pendingUserInputs.map((q) => ({
-        environmentId: q.environmentId,
-        threadId: q.threadId,
-        threadTitle: q.threadTitle,
-        requestId: q.requestId,
-        questions: q.questions.map((item) => ({
-          id: item.id,
-          header: item.header,
-          question: item.question,
-          options: item.options.map((opt) => opt.label),
-        })),
-      })),
+      threads: contextThreads.map((shell): VoiceWorkspaceThreadSummary => {
+        const key = threadKey({ environmentId: shell.environmentId, threadId: shell.id });
+        return {
+          environmentId: shell.environmentId,
+          threadId: shell.id,
+          title: untitled(shell.title),
+          projectId: shell.projectId,
+          projectTitle: projectTitleByKey.get(`${shell.environmentId}:${shell.projectId}`) ?? null,
+          status: contextThreadStatus(
+            islandShellState(resolveSidebarThreadStatus(shell), shell.latestRun?.status),
+            shell,
+          ),
+          updatedAt: shell.updatedAt,
+          latestUserMessage: latestMessageText(shell, "user"),
+          latestAssistantMessage: latestMessageText(shell, "assistant"),
+          isActive: key === activeKey,
+        };
+      }),
+      pendingApprovals: requests.flatMap((request) =>
+        request.kind === "approval"
+          ? [
+              {
+                environmentId: request.environmentId,
+                threadId: request.threadId,
+                threadTitle: request.threadTitle,
+                requestId: request.requestId,
+                requestKind: request.requestKind,
+                title: request.title,
+                detail: request.detail,
+                reason: request.reason,
+              },
+            ]
+          : [],
+      ),
+      pendingQuestions: requests.flatMap((request) =>
+        request.kind === "question"
+          ? [
+              {
+                environmentId: request.environmentId,
+                threadId: request.threadId,
+                threadTitle: request.threadTitle,
+                requestId: request.requestId,
+                questions: request.questions.map((item) => ({
+                  id: item.id,
+                  header: item.header,
+                  question: item.question,
+                  options: item.options.map((opt) => opt.label),
+                })),
+              },
+            ]
+          : [],
+      ),
     };
   });
 
@@ -1103,7 +1412,7 @@ export function MatterIslandHost() {
           environmentId: EnvironmentId.make(action.environmentId),
           threadId: ThreadId.make(action.threadId),
         });
-        setDoneNotifications((existing) => existing.filter((item) => item.key !== key));
+        setDoneEntries((existing) => existing.filter((item) => item.key !== key));
         void navigate({
           to: "/$environmentId/$threadId",
           params: {
@@ -1114,11 +1423,7 @@ export function MatterIslandHost() {
         return;
       }
       case "dismiss-done": {
-        if (action.key) {
-          setDoneNotifications((existing) => existing.filter((item) => item.key !== action.key));
-        } else {
-          setDoneNotifications([]);
-        }
+        setDoneEntries((existing) => existing.filter((item) => item.key !== action.key));
         return;
       }
       case "update-draft": {
@@ -1241,12 +1546,14 @@ export function MatterIslandHost() {
         theme: resolvedTheme,
         mainWindowFocused,
         settings,
-        doneNotifications,
-        pendingApprovals,
-        pendingUserInputs,
-        pendingPlans,
-        recentThreads,
-        selectedThreadKey: effectiveSelectedKey,
+        threads,
+        selectedThread: selectedShell
+          ? {
+              environmentId: selectedShell.environmentId,
+              threadId: selectedShell.id,
+              title: untitled(selectedShell.title),
+            }
+          : null,
         canStartThread: referenceProject !== null,
         canCreateTask: tasksApiConfig !== null,
         localEnvironmentId,

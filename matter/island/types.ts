@@ -54,6 +54,7 @@ export interface IslandApprovalOption {
   readonly warning?: string | undefined;
 }
 
+/** `environmentId` / `threadId` name the thread that asked, which may be a subagent of the row. */
 export interface IslandPendingApproval {
   readonly environmentId: string;
   readonly threadId: string;
@@ -92,23 +93,20 @@ export interface IslandPendingUserInput {
   readonly questions: ReadonlyArray<IslandUserInputQuestion>;
 }
 
-export interface IslandDoneNotification {
-  readonly key: string;
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly threadTitle: string;
-  /** Local clock (Date.now) when the run ended. */
-  readonly completedAt: number;
-  readonly outcome: "completed" | "failed" | "limited";
-}
-
-export type IslandActivityKind = "command" | "edit" | "read" | "search" | "web" | "tool" | "agent";
-
-export interface IslandActivity {
-  readonly kind: IslandActivityKind;
-  readonly label: string;
-  readonly running: boolean;
-}
+/** `MatterAiStatusPhase` from `@t3tools/client-runtime/matter/ai-status`, copied so the notch needs no imports. */
+export type IslandPhase =
+  | "thinking"
+  | "searching"
+  | "reading"
+  | "browsing"
+  | "editing"
+  | "running"
+  | "delegating"
+  | "working"
+  | "writing"
+  | "input"
+  | "compacting"
+  | "setup";
 
 export interface IslandPlanProgress {
   readonly completed: number;
@@ -116,31 +114,49 @@ export interface IslandPlanProgress {
   readonly currentStep: string | null;
 }
 
-export interface IslandThreadSummary {
+/** A project's icon as the notch can draw it without the web app's components. */
+export type IslandProjectIcon =
+  | { readonly kind: "image"; readonly src: string }
+  | { readonly kind: "emoji"; readonly emoji: string }
+  /** `color` is a CSS colour for the notch's black ground. */
+  | { readonly kind: "monogram"; readonly text: string; readonly color: string }
+  /** Sanitized SVG markup drawn in `currentColor`. */
+  | { readonly kind: "svg"; readonly markup: string; readonly color: string };
+
+/** Something a main thread (or a subagent under it) waits on the user for. */
+export type IslandRequest =
+  | ({ readonly kind: "approval" } & IslandPendingApproval)
+  | ({ readonly kind: "question" } & IslandPendingUserInput)
+  | ({ readonly kind: "plan" } & IslandPendingPlan);
+
+/**
+ * One top-level thread the island shows. Subagents, delegated children, side chats and workflow
+ * steps never appear; what they ask for rolls up into their main thread's `requests`.
+ */
+export interface IslandThread {
   readonly key: string;
   readonly environmentId: string;
   readonly threadId: string;
   readonly title: string;
   readonly projectTitle: string | null;
-  readonly status: "running" | "approval" | "input" | "done" | "failed" | "limited" | "idle";
-  readonly updatedAt: string;
-  readonly latestUserMessage: string | null;
-  readonly latestAssistantMessage: string | null;
-  readonly toolCallCount: number;
-  readonly isStreaming: boolean;
-  readonly providerInstanceId: string;
-  /** Driver kind (`claudeAgent`, `codex`, …) picks the wing glyph; null when unknown. */
+  readonly projectIcon: IslandProjectIcon | null;
+  /** Driver kind (`claudeAgent`, `codex`, …); null when unknown. */
   readonly providerKind: string | null;
   readonly providerName: string | null;
-  readonly model: string | null;
-  readonly branch: string | null;
-  /** ISO start of the active run, or of the latest run once it has finished. */
-  readonly runStartedAt: string | null;
-  readonly runCompletedAt: string | null;
-  readonly currentActivity: IslandActivity | null;
-  /** Newest first, excluding `currentActivity`. */
-  readonly recentActivities: ReadonlyArray<IslandActivity>;
+  readonly status: "running" | "needs-you" | "done" | "failed" | "limited";
+  /** The live phase while running; `input` while it needs the user. */
+  readonly phase: IslandPhase | null;
+  /** The phase in the user's language ("Editing", "Needs your input"). */
+  readonly phaseLabel: string | null;
+  /** What the phase is about: the running tool's file, command or search, or the plan step. */
+  readonly detail: string | null;
+  /** Epoch ms the current (or last) run started; null when unknown. */
+  readonly startedAt: number | null;
+  /** Epoch ms the run ended; null while it runs. */
+  readonly finishedAt: number | null;
   readonly plan: IslandPlanProgress | null;
+  /** Approvals, then questions, then a ready plan: the thread's own or its subagents'. */
+  readonly requests: ReadonlyArray<IslandRequest>;
 }
 
 export interface IslandVoiceState {
@@ -203,13 +219,14 @@ export interface IslandSnapshot {
   readonly theme: "dark" | "light";
   readonly mainWindowFocused: boolean;
   readonly settings: IslandSettings;
-  readonly doneNotifications: ReadonlyArray<IslandDoneNotification>;
-  readonly pendingApprovals: ReadonlyArray<IslandPendingApproval>;
-  readonly pendingUserInputs: ReadonlyArray<IslandPendingUserInput>;
-  readonly pendingPlans: ReadonlyArray<IslandPendingPlan>;
-  readonly recentThreads: ReadonlyArray<IslandThreadSummary>;
-  /** The thread the composer sends to by default (routed thread, else the newest). */
-  readonly selectedThreadKey: string | null;
+  /** Main threads that need the user, run, or finished unseen; needs-you first, then newest. */
+  readonly threads: ReadonlyArray<IslandThread>;
+  /** The thread the composer sends to by default (the routed thread, else the newest). */
+  readonly selectedThread: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly title: string;
+  } | null;
   /** Whether "New thread" has a project to start in. */
   readonly canStartThread: boolean;
   readonly canCreateTask: boolean;
@@ -273,7 +290,8 @@ export type IslandAction =
       readonly threadId: string;
       readonly planId: string;
     }
-  | { readonly type: "dismiss-done"; readonly key?: string }
+  /** Clears a finished thread's row (by thread key) without opening it. */
+  | { readonly type: "dismiss-done"; readonly key: string }
   | { readonly type: "voice-start" }
   | { readonly type: "voice-stop" }
   | { readonly type: "voice-cancel" }

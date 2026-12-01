@@ -13,5 +13,5 @@ export function shouldKeepIslandWindowAlive(
   // first spring run on frame 1 with nothing to flash.
   if (hasNotch) return true;
   if (forcedOpen) return true;
-  return islandModel.deriveWing(snapshot, nowMs).kind !== "idle";
+  return islandModel.deriveCompact(snapshot, nowMs).kind !== "idle";
 }

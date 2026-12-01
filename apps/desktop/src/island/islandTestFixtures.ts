@@ -1,13 +1,12 @@
 import {
   DEFAULT_ISLAND_SETTINGS,
   type IslandPendingApproval,
+  type IslandRequest,
   type IslandSnapshot,
-  type IslandThreadSummary,
+  type IslandThread,
 } from "../../../../matter/island/types.ts";
 
-export function makeIslandThread(
-  overrides: Partial<IslandThreadSummary> = {},
-): IslandThreadSummary {
+export function makeIslandThread(overrides: Partial<IslandThread> = {}): IslandThread {
   const key = overrides.key ?? "env:thread";
   const [environmentId = "env", threadId = "thread"] = key.split(":");
   return {
@@ -16,24 +15,25 @@ export function makeIslandThread(
     threadId,
     title: `Thread ${threadId}`,
     projectTitle: null,
-    status: "idle",
-    updatedAt: "2026-11-26T10:00:00.000Z",
-    latestUserMessage: null,
-    latestAssistantMessage: null,
-    toolCallCount: 0,
-    isStreaming: false,
-    providerInstanceId: "claudeAgent",
+    projectIcon: null,
     providerKind: "claudeAgent",
     providerName: "Claude",
-    model: null,
-    branch: null,
-    runStartedAt: null,
-    runCompletedAt: null,
-    currentActivity: null,
-    recentActivities: [],
+    status: "running",
+    phase: "thinking",
+    phaseLabel: "Thinking",
+    detail: null,
+    startedAt: 0,
+    finishedAt: null,
     plan: null,
+    requests: [],
     ...overrides,
   };
+}
+
+export function makeIslandApprovalRequest(
+  overrides: Partial<IslandPendingApproval> = {},
+): IslandRequest {
+  return { kind: "approval", ...makeIslandApproval(overrides) };
 }
 
 export function makeIslandApproval(
@@ -62,12 +62,8 @@ export function makeIslandSnapshot(overrides: Partial<IslandSnapshot> = {}): Isl
     theme: "dark",
     mainWindowFocused: false,
     settings: DEFAULT_ISLAND_SETTINGS,
-    doneNotifications: [],
-    pendingApprovals: [],
-    pendingUserInputs: [],
-    pendingPlans: [],
-    recentThreads: [],
-    selectedThreadKey: null,
+    threads: [],
+    selectedThread: null,
     canStartThread: true,
     canCreateTask: true,
     localEnvironmentId: "env",

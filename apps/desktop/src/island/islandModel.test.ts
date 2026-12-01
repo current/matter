@@ -6,22 +6,26 @@ import {
   sampleSpringEasing,
   springFromDurationBounce,
 } from "../../../../matter/island/islandMotion.ts";
-import type { IslandDoneNotification } from "../../../../matter/island/types.ts";
-import { makeIslandApproval, makeIslandSnapshot, makeIslandThread } from "./islandTestFixtures.ts";
+import type { IslandRequest } from "../../../../matter/island/types.ts";
+import {
+  makeIslandApproval,
+  makeIslandApprovalRequest,
+  makeIslandSnapshot,
+  makeIslandThread,
+} from "./islandTestFixtures.ts";
 
 const NOTCH = { hasNotch: true, notchWidth: 200, notchHeight: 32, windowWidth: 520 };
 
-function done(overrides: Partial<IslandDoneNotification> = {}): IslandDoneNotification {
-  return {
-    key: "env:done",
-    environmentId: "env",
-    threadId: "done",
-    threadTitle: "Finished thread",
-    completedAt: 10_000,
-    outcome: "completed",
-    ...overrides,
-  };
-}
+const question: IslandRequest = {
+  kind: "question",
+  environmentId: "env",
+  threadId: "child",
+  threadTitle: "Subagent",
+  requestId: "question-1",
+  dismissible: true,
+  canRespond: true,
+  questions: [],
+};
 
 function easingValues(easing: string): number[] {
   return easing
@@ -57,106 +61,82 @@ describe("spring easings", () => {
   });
 });
 
-describe("wing state", () => {
+describe("compact notch", () => {
   it("hides when nothing is going on", () => {
-    const wing = M.deriveWing(makeIslandSnapshot(), 0);
-    expect(wing.kind).toBe("idle");
-    expect(
-      M.resolveMode({
-        open: false,
-        dropActive: false,
-        hoverPeek: false,
-        autoPeeking: false,
-        wingKind: wing.kind,
-      }),
-    ).toBe("hidden");
+    expect(M.deriveCompact(makeIslandSnapshot(), 0)).toMatchObject({ kind: "idle", lead: null });
+    expect(M.deriveCompact(null, 0).kind).toBe("idle");
   });
 
-  it("shows one running agent with its plan ring, or event-driven dots without a plan", () => {
-    const withPlan = M.deriveWing(
-      makeIslandSnapshot({
-        recentThreads: [
-          makeIslandThread({
-            key: "env:a",
-            status: "running",
-            providerKind: "codex",
-            plan: { completed: 2, total: 5, currentStep: null },
-          }),
-        ],
-      }),
-      0,
-    );
-    expect(withPlan).toMatchObject({
+  it("shows one runner's plan ring, its phase without a plan, and a count for several", () => {
+    const planned = makeIslandThread({
+      key: "env:a",
+      plan: { completed: 2, total: 5, currentStep: "Wire it" },
+    });
+    expect(M.deriveCompact(makeIslandSnapshot({ threads: [planned] }), 0)).toMatchObject({
       kind: "running",
-      providerKind: "codex",
+      count: 1,
       progress: { completed: 2, total: 5 },
-      wingWidth: 36,
     });
-    const dots = M.deriveWing(
+    const plain = makeIslandThread({ key: "env:b", phase: "editing" });
+    expect(M.deriveCompact(makeIslandSnapshot({ threads: [plain] }), 0)).toMatchObject({
+      kind: "running",
+      phase: "editing",
+      progress: null,
+    });
+    const many = M.deriveCompact(
       makeIslandSnapshot({
-        recentThreads: [makeIslandThread({ key: "env:a", status: "running", toolCallCount: 7 })],
-      }),
-      0,
-    );
-    expect(dots).toMatchObject({ kind: "running", progress: null, step: 7 });
-  });
-
-  it("counts several running agents behind the newest provider", () => {
-    const wing = M.deriveWing(
-      makeIslandSnapshot({
-        recentThreads: [
-          makeIslandThread({
-            key: "env:old",
-            status: "running",
-            providerKind: "codex",
-            runStartedAt: "2026-11-26T09:00:00.000Z",
-          }),
-          makeIslandThread({
-            key: "env:new",
-            status: "running",
-            providerKind: "claudeAgent",
-            runStartedAt: "2026-11-26T09:30:00.000Z",
-          }),
-          makeIslandThread({ key: "env:idle", status: "idle" }),
+        threads: [
+          makeIslandThread({ key: "env:old", startedAt: 1 }),
+          makeIslandThread({ key: "env:new", startedAt: 2 }),
+          planned,
         ],
       }),
       0,
     );
-    expect(wing).toMatchObject({ kind: "running-many", count: 2, providerKind: "claudeAgent" });
+    expect(many).toMatchObject({ kind: "running", count: 3, progress: null });
+    expect(many.lead?.key).toBe("env:new");
   });
 
-  it("puts what needs you first, with wider wings and a count", () => {
+  it("counts every thread that needs the user, including a subagent's request", () => {
     const snapshot = makeIslandSnapshot({
-      recentThreads: [
-        makeIslandThread({ key: "env:a", status: "running" }),
-        makeIslandThread({ key: "env:thread", status: "approval", providerKind: "codex" }),
+      threads: [
+        makeIslandThread({ key: "env:a", status: "needs-you", requests: [question] }),
+        makeIslandThread({
+          key: "env:b",
+          status: "needs-you",
+          requests: [makeIslandApprovalRequest({ threadId: "b", requestId: "r-b" })],
+        }),
+        makeIslandThread({
+          key: "env:c",
+          status: "needs-you",
+          requests: [makeIslandApprovalRequest({ threadId: "c", requestId: "r-c" })],
+        }),
+        makeIslandThread({ key: "env:d" }),
       ],
-      pendingApprovals: [makeIslandApproval(), makeIslandApproval({ requestId: "request-2" })],
     });
-    expect(M.deriveWing(snapshot, 0)).toMatchObject({
-      kind: "needs-you",
-      count: 2,
-      wingWidth: 44,
-      providerKind: "codex",
-    });
-    // Answered locally: the wing steps down before the server confirms.
-    expect(M.deriveWing(snapshot, 0, new Set(["request-1", "request-2"])).kind).toBe("running");
+    expect(M.deriveCompact(snapshot, 0)).toMatchObject({ kind: "needs-you", count: 3 });
+    // Answered from the island: the thread reads as running until the snapshot agrees.
+    const answered = new Map([
+      ["question-1", 0],
+      ["r-b", 0],
+      ["r-c", 0],
+    ]);
+    expect(M.deriveCompact(snapshot, 0, answered).kind).toBe("running");
   });
 
-  it("shows a failure or usage limit until it is seen, ahead of running work", () => {
-    const snapshot = makeIslandSnapshot({
-      recentThreads: [makeIslandThread({ key: "env:a", status: "running" })],
-      doneNotifications: [done({ outcome: "limited" })],
+  it("shows a failure ahead of running work, and a ✓ for 4 s after a run ends", () => {
+    const failed = makeIslandSnapshot({
+      threads: [
+        makeIslandThread({ key: "env:a" }),
+        makeIslandThread({ key: "env:f", status: "limited", finishedAt: 0 }),
+      ],
     });
-    expect(M.deriveWing(snapshot, 999_999).kind).toBe("failed");
-  });
-
-  it("holds the ✓ for 4 s after a run finishes, then retracts", () => {
-    const snapshot = makeIslandSnapshot({ doneNotifications: [done({ completedAt: 10_000 })] });
-    const wing = M.deriveWing(snapshot, 10_000);
-    expect(wing).toMatchObject({ kind: "done", expiresAt: 14_000 });
-    expect(M.deriveWing(snapshot, 13_999).kind).toBe("done");
-    expect(M.deriveWing(snapshot, 14_000).kind).toBe("idle");
+    expect(M.deriveCompact(failed, 999_999).kind).toBe("failed");
+    const done = makeIslandSnapshot({
+      threads: [makeIslandThread({ key: "env:d", status: "done", finishedAt: 10_000 })],
+    });
+    expect(M.deriveCompact(done, 13_999)).toMatchObject({ kind: "done", expiresAt: 14_000 });
+    expect(M.deriveCompact(done, 14_000).kind).toBe("idle");
   });
 
   it("shows the wave while listening, even with notch status turned off", () => {
@@ -164,184 +144,141 @@ describe("wing state", () => {
     const listening = makeIslandSnapshot({
       settings: { ...base.settings, showNotifications: false },
       voice: { ...base.voice, phase: "recording" },
-      recentThreads: [makeIslandThread({ key: "env:a", status: "running" })],
+      threads: [makeIslandThread()],
     });
-    expect(M.deriveWing(listening, 0)).toMatchObject({ kind: "listening", wingWidth: 64 });
-    expect(M.deriveWing({ ...listening, voice: base.voice }, 0).kind).toBe("idle");
-    const voiceMode = makeIslandSnapshot({
-      assistant: { ...base.assistant, handsFreeActive: true },
-    });
-    expect(M.deriveWing(voiceMode, 0).kind).toBe("listening");
+    expect(M.deriveCompact(listening, 0)).toMatchObject({ kind: "listening", wingWidth: 64 });
+    expect(M.deriveCompact({ ...listening, voice: base.voice }, 0).kind).toBe("idle");
   });
 });
 
-describe("island mode and Open card", () => {
-  it("opens over everything, peeks on hover or auto-peek, else shows the wings", () => {
+describe("open rows", () => {
+  it("orders needs-you, then running newest first, then finished newest first", () => {
+    const snapshot = makeIslandSnapshot({
+      threads: [
+        makeIslandThread({ key: "env:d1", status: "done", finishedAt: 5 }),
+        makeIslandThread({ key: "env:r1", startedAt: 1 }),
+        makeIslandThread({ key: "env:d2", status: "failed", finishedAt: 9 }),
+        makeIslandThread({ key: "env:r2", startedAt: 2 }),
+        makeIslandThread({ key: "env:n", status: "needs-you", requests: [question] }),
+      ],
+    });
+    expect(M.rows(snapshot).map((row) => row.thread.key)).toEqual([
+      "env:n",
+      "env:r2",
+      "env:r1",
+      "env:d2",
+      "env:d1",
+    ]);
+    expect(M.openRequests(snapshot).map((entry) => entry.id)).toEqual(["question-1"]);
+  });
+
+  it("formats elapsed time so it never reads as a clock", () => {
+    expect(M.formatElapsed(42_000)).toBe("42s");
+    expect(M.formatElapsed(252_000)).toBe("4m");
+    expect(M.formatElapsed(3_900_000)).toBe("1h 5m");
+  });
+});
+
+describe("HUD", () => {
+  const running = makeIslandSnapshot({
+    threads: [
+      makeIslandThread({ key: "env:a", plan: { completed: 1, total: 4, currentStep: null } }),
+    ],
+  });
+  const primed = M.stepHud(
+    { primed: false, seen: [], planDone: {}, current: null },
+    running,
+    0,
+    true,
+  );
+
+  it("never announces what is already there at launch", () => {
+    expect(primed.current).toBeNull();
+    expect(primed.primed).toBe(true);
+  });
+
+  it("announces a new request over a finished run, once, for 3 s", () => {
+    const next = makeIslandSnapshot({
+      threads: [
+        makeIslandThread({ key: "env:a", status: "needs-you", requests: [question] }),
+        makeIslandThread({ key: "env:b", status: "done", finishedAt: 1 }),
+      ],
+    });
+    const state = M.stepHud(primed, next, 1000, true);
+    expect(state.current).toMatchObject({ kind: "needs-you", threadKey: "env:a", until: 4000 });
+    expect(M.activeHud(state, 3999)).not.toBeNull();
+    expect(M.activeHud(state, 4000)).toBeNull();
+    const again = M.stepHud({ ...state, current: null }, next, 5000, true);
+    expect(again.current).toBeNull();
+  });
+
+  it("announces a finished plan step, and stays quiet while it can't show", () => {
+    const stepped = makeIslandSnapshot({
+      threads: [
+        makeIslandThread({ key: "env:a", plan: { completed: 2, total: 4, currentStep: null } }),
+      ],
+    });
+    expect(M.stepHud(primed, stepped, 10, true).current).toMatchObject({ kind: "progress" });
+    const quiet = M.stepHud(primed, stepped, 10, false);
+    expect(quiet.current).toBeNull();
+    // Seen while hidden: it doesn't replay once the island can show again.
+    expect(M.stepHud(quiet, stepped, 20, true).current).toBeNull();
+  });
+});
+
+describe("mode and shell", () => {
+  it("opens over everything, announces with the HUD, else shows the wings", () => {
     const base = {
       open: false,
       dropActive: false,
-      hoverPeek: false,
-      autoPeeking: false,
-      wingKind: "running" as const,
+      hover: false,
+      hud: false,
+      compactKind: "running" as const,
     };
-    expect(M.resolveMode(base)).toBe("collapsed");
-    expect(M.resolveMode({ ...base, hoverPeek: true })).toBe("peek");
-    expect(M.resolveMode({ ...base, autoPeeking: true })).toBe("peek");
-    expect(M.resolveMode({ ...base, autoPeeking: true, open: true })).toBe("open");
-    expect(M.resolveMode({ ...base, wingKind: "idle", dropActive: true })).toBe("open");
+    expect(M.resolveMode(base)).toBe("compact");
+    expect(M.resolveMode({ ...base, compactKind: "idle" })).toBe("hidden");
+    expect(M.resolveMode({ ...base, hud: true })).toBe("hud");
+    expect(M.resolveMode({ ...base, hud: true, hover: true })).toBe("open");
+    expect(M.resolveMode({ ...base, compactKind: "idle", dropActive: true })).toBe("open");
   });
 
-  it("picks Drop > Needs you > Prompt > Glance", () => {
-    const none = {
-      dropActive: false,
-      needsYouCount: 0,
-      hasDraft: false,
-      wantsPrompt: false,
-      glanceCount: 3,
-    };
+  it("sizes the shell on Alcove's radii: housing, wings, HUD, open", () => {
+    const c = M.deriveCompact(makeIslandSnapshot({ threads: [makeIslandThread()] }), 0);
+    expect(M.shellGeometry("hidden", c, NOTCH, 0)).toMatchObject({ width: 200, height: 32 });
+    expect(M.shellGeometry("compact", c, NOTCH, 0)).toMatchObject({
+      width: 280,
+      topRadius: 10,
+      bottomRadius: 12,
+    });
+    expect(M.shellGeometry("hud", c, NOTCH, 0)).toMatchObject({
+      width: 372,
+      height: 66,
+      topRadius: 12,
+      bottomRadius: 20,
+    });
+    expect(M.shellGeometry("open", c, NOTCH, 200.4)).toMatchObject({
+      width: 408,
+      height: 232,
+      topRadius: 18,
+      bottomRadius: 28,
+    });
+  });
+
+  it("draws every state with the same path commands, so CSS can morph between them", () => {
+    const c = M.deriveCompact(makeIslandSnapshot({ threads: [makeIslandThread()] }), 0);
+    const commands = (mode: "hidden" | "compact" | "hud" | "open") =>
+      M.shellPath(M.shellGeometry(mode, c, NOTCH, 120), 520, 0).replace(/[^A-Z]/g, "");
     expect(
-      M.chooseOpenCard({ ...none, dropActive: true, needsYouCount: 2, wantsPrompt: true }),
-    ).toBe("drop");
-    expect(M.chooseOpenCard({ ...none, needsYouCount: 1, wantsPrompt: true })).toBe("needs-you");
-    expect(M.chooseOpenCard({ ...none, wantsPrompt: true })).toBe("prompt");
-    expect(M.chooseOpenCard(none)).toBe("glance");
-    // Nothing to glance at: go straight to the composer.
-    expect(M.chooseOpenCard({ ...none, glanceCount: 0 })).toBe("prompt");
-  });
-
-  it("keeps a draft the user is writing on screen when a request arrives", () => {
-    expect(
-      M.chooseOpenCard({
-        dropActive: false,
-        needsYouCount: 1,
-        hasDraft: true,
-        wantsPrompt: false,
-        glanceCount: 2,
-      }),
-    ).toBe("prompt");
-    expect(
-      M.chooseOpenCard({
-        dropActive: true,
-        needsYouCount: 1,
-        hasDraft: true,
-        wantsPrompt: false,
-        glanceCount: 2,
-      }),
-    ).toBe("drop");
-  });
-
-  it("sizes the shell: hidden is the camera housing, wings flank it, Peek and Open widen", () => {
-    const idle = M.deriveWing(makeIslandSnapshot(), 0);
-    expect(M.shellGeometry("hidden", idle, NOTCH, 0)).toMatchObject({
-      width: 200,
-      height: 32,
-      ear: 0,
-    });
-    const running = M.deriveWing(
-      makeIslandSnapshot({ recentThreads: [makeIslandThread({ status: "running" })] }),
-      0,
-    );
-    expect(M.shellGeometry("collapsed", running, NOTCH, 0)).toEqual({
-      width: 272,
-      height: 32,
-      ear: 8,
-      bottomRadius: 10,
-      pill: false,
-    });
-    expect(M.shellGeometry("peek", running, NOTCH, 120)).toMatchObject({
-      width: 360,
-      height: 152,
-      ear: 18,
-      bottomRadius: 24,
-    });
-    expect(M.shellGeometry("open", running, NOTCH, 200).width).toBe(420);
-    const external = { ...NOTCH, hasNotch: false, notchWidth: 168, notchHeight: 34 };
-    expect(M.shellGeometry("collapsed", running, external, 0)).toMatchObject({
-      ear: 0,
-      bottomRadius: 17,
-      pill: true,
-    });
-  });
-
-  it("keeps the shell on whole points when the notch is fractional", () => {
-    const running = M.deriveWing(
-      makeIslandSnapshot({ recentThreads: [makeIslandThread({ status: "running" })] }),
-      0,
-    );
-    const wideNotch = { ...NOTCH, notchWidth: 353.5 };
-    expect(M.shellGeometry("collapsed", running, wideNotch, 0).width).toBe(426);
-    expect(M.shellGeometry("open", running, wideNotch, 200).width).toBe(426);
-  });
-});
-
-describe("auto-peek", () => {
-  it("peeks for 3 s the first time a request shows up, once per request", () => {
-    let state = M.stepAutoPeek({ seen: [], until: 0 }, ["request-1"], 1000, true);
-    expect(M.isAutoPeeking(state, 1000)).toBe(true);
-    expect(M.isAutoPeeking(state, 3999)).toBe(true);
-    expect(M.isAutoPeeking(state, 4000)).toBe(false);
-    state = M.stepAutoPeek(state, ["request-1"], 5000, true);
-    expect(M.isAutoPeeking(state, 5000)).toBe(false);
-    state = M.stepAutoPeek(state, ["request-1", "request-2"], 6000, true);
-    expect(state.until).toBe(9000);
-  });
-
-  it("marks requests seen without peeking while the island is open or the app shows them", () => {
-    let state = M.stepAutoPeek({ seen: [], until: 0 }, ["request-1"], 1000, false);
-    expect(M.isAutoPeeking(state, 1000)).toBe(false);
-    state = M.stepAutoPeek(state, ["request-1"], 2000, true);
-    expect(M.isAutoPeeking(state, 2000)).toBe(false);
-  });
-
-  it("forgets answered requests, so an id that comes back peeks again", () => {
-    let state = M.stepAutoPeek({ seen: [], until: 0 }, ["request-1"], 0, true);
-    state = M.stepAutoPeek(state, [], 4000, true);
-    expect(state.seen).toEqual([]);
-    state = M.stepAutoPeek(state, ["request-1"], 5000, true);
-    expect(M.isAutoPeeking(state, 5000)).toBe(true);
-  });
-});
-
-describe("Peek and Glance rows", () => {
-  it("lists needs-you, then running, then finished, four at most", () => {
-    const snapshot = makeIslandSnapshot({
-      pendingApprovals: [makeIslandApproval({ threadId: "thread" })],
-      recentThreads: [
-        makeIslandThread({ key: "env:thread", status: "approval" }),
-        makeIslandThread({ key: "env:r1", status: "running" }),
-        makeIslandThread({ key: "env:r2", status: "running" }),
-      ],
-      doneNotifications: [
-        done({ key: "env:d1", threadId: "d1" }),
-        done({ key: "env:d2", threadId: "d2", outcome: "failed" }),
-      ],
-    });
-    const rows = M.peekRows(snapshot);
-    expect(rows.map((row) => row.kind)).toEqual(["needs-you", "running", "running", "done"]);
-    expect(rows[0]?.needsYou?.kind).toBe("approval");
-  });
-
-  it("glances at active threads first, then the most recent", () => {
-    const snapshot = makeIslandSnapshot({
-      recentThreads: [
-        makeIslandThread({ key: "env:new", status: "done", updatedAt: "2026-11-26T12:00:00.000Z" }),
-        makeIslandThread({
-          key: "env:run",
-          status: "running",
-          updatedAt: "2026-11-26T08:00:00.000Z",
-        }),
-        makeIslandThread({ key: "env:mid", status: "idle", updatedAt: "2026-11-26T11:00:00.000Z" }),
-      ],
-    });
-    expect(M.glanceThreads(snapshot).map((t) => t.key)).toEqual(["env:run", "env:new", "env:mid"]);
+      new Set([commands("hidden"), commands("compact"), commands("hud"), commands("open")]),
+    ).toEqual(new Set(["MLALCLCLAZ"]));
   });
 });
 
 describe("quick capture", () => {
   it("cycles → thread, New thread, Task with Tab", () => {
     const snapshot = makeIslandSnapshot({
-      selectedThreadKey: "env:b",
-      recentThreads: [makeIslandThread({ key: "env:a" }), makeIslandThread({ key: "env:b" })],
+      selectedThread: { environmentId: "env", threadId: "b", title: "B" },
+      threads: [makeIslandThread({ key: "env:a" }), makeIslandThread({ key: "env:b" })],
     });
     const targets = M.captureTargets(snapshot);
     expect(targets).toEqual([
@@ -378,7 +315,8 @@ describe("quick capture", () => {
 });
 
 describe("capture target", () => {
-  const plan = {
+  const plan: IslandRequest = {
+    kind: "plan",
     environmentId: "env",
     threadId: "bg",
     threadTitle: "Background thread",
@@ -391,19 +329,27 @@ describe("capture target", () => {
 
   it("keeps Revise…'s plan thread even when it is not the selected thread", () => {
     const snapshot = makeIslandSnapshot({
-      selectedThreadKey: "env:a",
-      recentThreads: [makeIslandThread({ key: "env:a" })],
-      pendingPlans: [plan],
+      selectedThread: { environmentId: "env", threadId: "a", title: "A" },
+      threads: [
+        makeIslandThread({ key: "env:a" }),
+        makeIslandThread({
+          key: "env:bg",
+          title: "Background thread",
+          status: "needs-you",
+          requests: [plan],
+        }),
+      ],
     });
     const revise = { kind: "thread" as const, environmentId: "env", threadId: "bg" };
     expect(M.reconcileTarget(snapshot, revise)).toEqual(revise);
     expect(M.threadTitle(snapshot, "env:bg")).toBe("Background thread");
   });
 
-  it("holds a chosen thread while another thread becomes the newest, until it disappears", () => {
+  it("holds a chosen thread while another becomes the selected one, until it disappears", () => {
     const chosen = { kind: "thread" as const, environmentId: "env", threadId: "a" };
     const busier = makeIslandSnapshot({
-      recentThreads: [makeIslandThread({ key: "env:b" }), makeIslandThread({ key: "env:a" })],
+      selectedThread: { environmentId: "env", threadId: "b", title: "B" },
+      threads: [makeIslandThread({ key: "env:b" }), makeIslandThread({ key: "env:a" })],
     });
     expect(M.captureTargets(busier)[0]).toEqual({
       kind: "thread",
@@ -411,7 +357,10 @@ describe("capture target", () => {
       threadId: "b",
     });
     expect(M.reconcileTarget(busier, chosen)).toEqual(chosen);
-    const gone = makeIslandSnapshot({ recentThreads: [makeIslandThread({ key: "env:b" })] });
+    const gone = makeIslandSnapshot({
+      selectedThread: { environmentId: "env", threadId: "b", title: "B" },
+      threads: [makeIslandThread({ key: "env:b" })],
+    });
     expect(M.reconcileTarget(gone, chosen)).toEqual({
       kind: "thread",
       environmentId: "env",
@@ -428,8 +377,8 @@ describe("capture target", () => {
   it("sends local paths only to threads on this Mac", () => {
     const snapshot = makeIslandSnapshot({
       localEnvironmentId: "env",
-      selectedThreadKey: "remote:r",
-      recentThreads: [makeIslandThread({ key: "remote:r" }), makeIslandThread({ key: "env:a" })],
+      selectedThread: { environmentId: "remote", threadId: "r", title: "R" },
+      threads: [makeIslandThread({ key: "remote:r" }), makeIslandThread({ key: "env:a" })],
     });
     expect(
       M.capturePathsAllowed(snapshot, { kind: "thread", environmentId: "env", threadId: "a" }),
@@ -483,8 +432,27 @@ describe("answering safely", () => {
     const live = new Set(["pending"]);
     expect([...M.pruneAnswered(answered, live, 2000).keys()]).toEqual(["pending"]);
     expect(M.pruneAnswered(answered, live, 1000 + M.ANSWER_TIMEOUT_MS).size).toBe(0);
-    const snapshot = makeIslandSnapshot({ pendingApprovals: [makeIslandApproval()] });
-    expect(M.needsYouItems(snapshot, new Map([["request-1", 0]]))).toEqual([]);
+    const snapshot = makeIslandSnapshot({
+      threads: [makeIslandThread({ status: "needs-you", requests: [makeIslandApprovalRequest()] })],
+    });
+    expect(M.openRequests(snapshot, new Map([["request-1", 0]]))).toEqual([]);
+  });
+
+  it("numbers Deny first, standing permissions next and allow-once last", () => {
+    const ordered = M.orderedApprovalOptions(
+      makeIslandApproval({
+        options: [
+          { decision: "accept", label: "Allow once" },
+          { decision: "acceptForSession", label: "Always allow" },
+          { decision: "decline", label: "Deny" },
+        ],
+      }),
+    );
+    expect(ordered.map((option) => option.decision)).toEqual([
+      "decline",
+      "acceptForSession",
+      "accept",
+    ]);
   });
 
   it("offers inline Approve / Deny only for a real accept and decline", () => {
