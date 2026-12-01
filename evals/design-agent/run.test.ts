@@ -55,7 +55,23 @@ it("the fake canvas answers the reference run without errors", () => {
   );
   expect(results.filter((result) => result.isError)).toEqual([]);
   expect(results[0]!.content).toEqual([{ type: "text", text: "the guide" }]);
-  expect(results.at(-2)!.content.map((part) => part.type)).toEqual(["image", "text"]);
+  expect(results.at(-2)!.content.map((part) => part.type)).toEqual(["text", "image", "text"]);
+});
+
+it("the fake canvas paces writes as the server does", () => {
+  const canvas = makeFakeCanvas({ guideTopics: { guide: "the guide" }, placeholderPng: "AAAA" });
+  const ids = { workId: "work_1", pageId: "page_1" };
+  const insert = { type: "insert_html", parentId: null, html: "<p>Row</p>" };
+  const edit = (operations: ReadonlyArray<unknown>) =>
+    canvas("design_edit_layers", { ...ids, edit: { frameId: "f", mutationId: "m", operations } });
+  canvas("design_create_canvas", { id: "c", title: "T" });
+  const frame = { id: "f", title: "F", html: "", width: 390, height: 844, expectedRevision: 0 };
+  expect(canvas("design_put_frame", { ...ids, frame }).isError).toBe(false);
+  expect(edit([insert, insert])).toMatchObject({ isError: true });
+  // Refused calls count too: this is the third write since the last screenshot.
+  expect(edit([insert])).toMatchObject({ isError: true });
+  canvas("design_screenshot", { ...ids, frameId: "f" });
+  expect(edit([insert]).isError).toBe(false);
 });
 
 describe("1. brief before the first mutating call", () => {
