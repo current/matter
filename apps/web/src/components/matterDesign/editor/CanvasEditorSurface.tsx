@@ -1,5 +1,6 @@
 import { cn } from "~/lib/utils";
 import { useCanvasEditorStore } from "../canvasStores";
+import { CanvasHandoffHost } from "../handoff/CanvasHandoffDialog";
 import { CanvasInspector } from "../inspector/CanvasInspector";
 import { CanvasViewport } from "./CanvasViewport";
 
@@ -35,6 +36,7 @@ export function CanvasEditorSurface({
           <CanvasInspector className="min-h-0 flex-1" selectionRow={inspector === "slim"} />
         </aside>
       )}
+      <CanvasHandoffHost />
     </div>
   );
 }
