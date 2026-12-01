@@ -72,6 +72,26 @@ const MOOD_SCENES = [
   "subterranean",
 ] as const;
 
+/**
+ * Looks for brand moments (onboarding, heroes, empty states); the primer gives each chat one as
+ * its lean, because one fixed default made every chat white, heavy black type and a red accent.
+ */
+const DESIGN_LEANS = [
+  "crisp: white, a heavy grotesk set tight, black doing the work, one saturated accent",
+  "atmospheric: a ground tinted from the scene's light (never cream), a medium-weight display, one deep ink for type and shapes",
+  "nocturnal: a deep ground from the scene, light type, one luminous accent",
+  "editorial: white or newsprint, a huge regular-weight display, rules and numerals as ornament",
+  "chromatic: a saturated scene colour as the ground, black or white type, flat shapes",
+  "playful: two or three accents together, sticker shapes, a mark with character",
+] as const;
+
+/** A session counter steps through the leans in turn, so consecutive chats never share one. */
+const leanForSeed = (seed: string) =>
+  (/^\d+$/.test(seed)
+    ? DESIGN_LEANS[Number(seed) % DESIGN_LEANS.length]!
+    : rotateForSeed(DESIGN_LEANS, `${seed}:lean`)[0]!
+  ).split(":")[0];
+
 /** Ground × primary accent, one combination from one scene each: examples, never a menu. */
 const SCENE_PAIRINGS = [
   "signage: sign-paint black × chrome yellow",
@@ -136,11 +156,11 @@ const MATTER_DESIGN_REGISTERS = ["tactile"] as const;
  * shows as examples.
  */
 export const matterDesignPrimer = (seed: string) => `<matter_design>
-Matter Design: design_* tools draw web and app interfaces as HTML frames beside this chat.
+Matter Design: design_* tools draw interfaces as HTML frames beside this chat.
 - You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read the frames, then a brief that reuses their fonts, colours and radii.
 - The look comes from, highest first: 1 the user's words; 2 references, brand, or a design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, which apply only when nothing above decides.
 - Brief: source; concept (one idea from the product's world that every frame carries; the user tries its core moment, not forms); palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 2).join("; ")}, …), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write; once tools start it gets skipped.
-- Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
+- Defaults: product UI on #FFFFFF; brand moments (onboarding, heroes) in this chat lean ${leanForSeed(seed)} unless the concept says otherwise; one accent used decisively. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
 - Content: what a real page of its type has; numbers, dates and names agree. Real companies' marks come from design_icons.
 - Fonts: a Google Fonts family in font-family loads on that write (fonts.fallback lists misses). Sizes px, letter-spacing em.
 - Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
@@ -254,7 +274,9 @@ Matter's own opinions, for a prompt that leaves the look open. Each one yields t
 
 - Be a minimalist: fewer elements, highly refined visual ideas. When choosing between adding a visual element and removing one, default to removal. White space is a feature, not wasted space.
 - Add a human touch so even the most minimal design feels alive: a real name, a line of copy with a voice.
-- The default look: confident, crisp and product-real. A heavy sans display with tight tracking, high contrast (black and white do most of the work), one saturated accent used decisively, and type and graphic shapes (rules, blocks, numbers, the product itself) doing the work instead of soft illustration. Where a flow or hero needs an image, draw one simple motif in SVG that carries the product's idea and changes from screen to screen, rather than decoration.
+- The default look: confident and product-real, with high contrast, one accent used decisively, and type and graphic shapes (rules, blocks, numbers, the product itself) doing the work instead of soft illustration. Dense product UI (settings, tables, dashboards, tools) stays on white. Brand moments (onboarding, heroes, empty states, marketing) take one of these leans:
+${DESIGN_LEANS.map((lean) => `  - ${lean}`).join("\n")}
+  The primer names this chat's lean, so different chats look different: take it unless the concept clearly asks for another, and name the lean in the brief's Direction. Any lean can go wrong by habit: a red or red-orange accent on white, black heavy grotesk on every screen, the same look as your last design. Where a flow or hero needs an image, draw one simple motif in SVG that carries the product's idea and changes from screen to screen, rather than decoration.
 - Vary spacing deliberately: tighter to group related elements, generous to let hero content breathe.
 - Favour layout asymmetry and scale contrast (a very large headline next to small muted text) over grid-like sameness.
 - Invest in text hierarchy, spacing and contrast. Designs should feel made by an authoritative designer with a strong point of view, not assembled from a component library.
@@ -266,7 +288,7 @@ Matter's own opinions, for a prompt that leaves the look open. Each one yields t
 - A vague prompt with no existing visual context is a chance to impress: pick one deliverable you can execute exceptionally well (a landing hero, one app screen, a poster-like page) and wow the user, rather than many average screens.
 
 ### Type
-- Expressive, punchy typography inspired by Swiss editorial print as the base of hierarchy and contrast. Display type is a heavy sans (700–900) set tight (-0.03 to -0.05em at display sizes), with light or regular labels: maximise the contrast between them. None or open tracking on small caps and very small labels. Headings take text-wrap:balance and paragraphs text-wrap:pretty.
+- Expressive, punchy typography inspired by Swiss editorial print as the base of hierarchy and contrast. Display type is set large and tight (-0.03 to -0.05em at display sizes) against light or regular labels, maximising the contrast between them: a heavy sans (700–900) for the crisp, chromatic and playful leans, a medium or regular weight at an even larger size for the atmospheric and editorial ones. None or open tracking on small caps and very small labels. Headings take text-wrap:balance and paragraphs text-wrap:pretty.
 - Choose the face for this product and say why in the brief: what about its shapes suits the scene (a grotesk for engineering, a condensed or wide sans for signage, a mono for instruments). Heavy sans families to consider in this chat, among many: ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 6).join(", ")}. Inter, Inter Tight, Geist, Roboto and similar stock grotesks are overused in product UI: use them only when the brand does. The same goes for any face you notice yourself reaching for by habit.
 - A serif display only when the user or brand asks for one, or for real editorial content (a publication, long reading). A soft editorial serif (Fraunces, Instrument Serif, Playfair and their kin) on a calm, wellness, finance or notes product is a current cliché.
 
