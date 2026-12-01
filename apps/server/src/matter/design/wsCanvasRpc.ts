@@ -4,6 +4,8 @@ import {
   type CanvasChatSelectionInput,
   type CanvasCopyAssetsInput,
   type CanvasImportImageInput,
+  type CanvasImportProjectTokensInput,
+  type CanvasSetTokensInput,
   type CanvasStreamEvent,
   type CanvasSubmitRenderInput,
   type CanvasTurnActivityInput,
@@ -19,6 +21,7 @@ import * as Stream from "effect/Stream";
 
 import { canvasImageAsset } from "./canvasAssets.ts";
 import { setCanvasChatSelection } from "./canvasChatSelection.ts";
+import { importProjectTokens } from "./projectTokens.ts";
 import { makeCanvasFontService } from "./canvasFonts.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests.ts";
@@ -40,6 +43,10 @@ export interface MatterDesignRpcHandlerDeps {
   readonly projectExists: (
     projectId: ProjectId,
   ) => Effect.Effect<boolean, { readonly message: string }>;
+  /** The folder of the project a work is linked to, for importing its design tokens. */
+  readonly projectRoot: (
+    projectId: ProjectId,
+  ) => Effect.Effect<string | null, { readonly message: string }>;
 }
 
 const isRpcError = Schema.is(MatterDesignRpcError);
@@ -173,6 +180,28 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
     ) => rpc(() => library.restoreTurn(input)),
     [MATTER_DESIGN_WS_METHODS.submitRender]: (input: CanvasSubmitRenderInput) =>
       rpc(async () => ({ accepted: submitCanvasRender(input) })),
+    [MATTER_DESIGN_WS_METHODS.setTokens]: (input: CanvasSetTokensInput) =>
+      rpc(() => library.setTokens(input)),
+    [MATTER_DESIGN_WS_METHODS.importProjectTokens]: (input: CanvasImportProjectTokensInput) =>
+      gate.pipe(
+        Effect.andThen(attempt(() => library.get(input.workId))),
+        Effect.flatMap((work) =>
+          work.projectId
+            ? deps
+                .projectRoot(work.projectId)
+                .pipe(Effect.mapError((cause) => toMatterDesignRpcError(cause, FAILED)))
+            : Effect.succeed(null),
+        ),
+        Effect.flatMap((root) =>
+          root
+            ? attempt(() => importProjectTokens({ store: library, workId: input.workId, root }))
+            : Effect.fail(
+                new MatterDesignRpcError({
+                  message: "Link this work to a project to import its design tokens.",
+                }),
+              ),
+        ),
+      ),
     [MATTER_DESIGN_WS_METHODS.setChatSelection]: (input: CanvasChatSelectionInput) =>
       rpc(async () => {
         setCanvasChatSelection(input);

@@ -2,6 +2,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import type { CanvasStreamEvent, EnvironmentId } from "@t3tools/contracts";
+import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { createElement, Fragment, useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
@@ -34,7 +35,7 @@ async function answerRender(
 ) {
   const api = matterDesignApiFor(environmentId);
   try {
-    const work = await api.get({ workId: event.workId });
+    const work = designWorkWithTokens(await api.get({ workId: event.workId }));
     const page = work.pages.find((item) => item.id === event.pageId);
     if (!page) throw new Error("page not found");
     // The renderer loads only when an agent asks for a render, not with the chat layout.

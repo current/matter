@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadId } from "@t3tools/contracts";
+import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
@@ -73,7 +74,7 @@ async function exportCanvasFile(
   pageId: string | undefined,
   missingPage: string,
 ) {
-  const snapshot = await api.get({ workId });
+  const snapshot = designWorkWithTokens(await api.get({ workId }));
   const assets = await loadCanvasAssets(workId, snapshot.assets, api);
   // Loaded on export only: the renderer and the PDF writer stay out of the page's chunk.
   const { exportCanvasPagePng, exportCanvasWorkPdf } = await import("./lib/canvasExport");

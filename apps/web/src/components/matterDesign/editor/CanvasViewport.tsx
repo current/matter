@@ -1,4 +1,5 @@
 import type { DesignFrame } from "@t3tools/contracts";
+import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { claimShortcuts } from "../lib/shortcutClaims";
@@ -146,7 +147,11 @@ export function CanvasViewport({
   // Same `${workId}/${pageId}` key as the activity store: which chat writes each active frame.
   const agentActivity = useCanvasActivityStore((state) => state.frames[`${work.id}/${page.id}`]);
   const assetUrl = useCanvasAssetUrls(work.id, work.assets);
-  const renderContext = { assetUrl, fonts: editor.fonts };
+  const renderContext = {
+    assetUrl,
+    fonts: editor.fonts,
+    tokens: designTokenDeclarations(work.tokens, work.tokenTheme),
+  };
   const uiHidden = useCanvasEditorStore((state) => state.uiHidden);
 
   // Drafts give way once the saved document catches up with them.

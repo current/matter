@@ -16,6 +16,7 @@ import {
   designFontFamily,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
+import { withDesignTokenStyle } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import {
   DESIGN_SVG_ID_PREFIX,
   DESIGN_SVG_NAMESPACE,
@@ -80,6 +81,8 @@ export type DesignRenderContext = {
   assetUrl: (id: string) => string | null;
   /** Lower-cased family names designs use, mapped to the family registered for this canvas. */
   fonts: ReadonlyMap<string, string>;
+  /** The work's token declarations (`designTokenDeclarations`), declared first on each frame root. */
+  tokens?: string;
 };
 
 // Frames render inside Matter's own document, so anything that would reach outside the frame
@@ -381,7 +384,7 @@ export function createDesignFrameRenderer(
     const released = lastSkip !== null && lastSkip !== skipLayerId ? lastSkip : null;
     if (contextChanged || frame.style !== lastStyle) {
       root.removeAttribute("style");
-      applyStyle(root, frame.style ?? "", context);
+      applyStyle(root, withDesignTokenStyle(frame, context.tokens ?? "").style ?? "", context);
       changed = true;
     }
     const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));

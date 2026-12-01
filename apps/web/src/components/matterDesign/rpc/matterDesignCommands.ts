@@ -38,6 +38,8 @@ export const matterDesignCommands = {
   restoreTurn: command(M.restoreTurn),
   submitRender: command(M.submitRender),
   setChatSelection: command(M.setChatSelection),
+  setTokens: command(M.setTokens),
+  importProjectTokens: command(M.importProjectTokens),
 };
 
 type EventSink = {

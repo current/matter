@@ -42,6 +42,7 @@ import {
   planDesignLayerTree,
 } from "../../../matter/design/designCanvasRead.ts";
 import { groupLimitError, makeDesignReviewTracker } from "./designReview.ts";
+import { makeDesignTokenOperations, tokenSummary } from "./designTokens.ts";
 import { CANVAS_SCREENSHOT_REVIEW, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 
 /** How long a frame shows "agent working" after the agent's latest read or write. */
@@ -360,6 +361,7 @@ export function makeDesignToolOperations(input: {
           frames: page.frames.map(frameSummary),
           openComments: page.comments.filter((thread) => thread.status === "open").length,
         },
+        tokens: tokenSummary(work),
       };
     },
 
@@ -479,12 +481,21 @@ export function makeDesignToolOperations(input: {
         text?: string | undefined;
         name?: string | undefined;
         tag?: string | undefined;
+        value?: string | undefined;
+        property?: string | undefined;
         limit?: number | undefined;
       },
       call: DesignCall,
     ) {
-      if (args.text === undefined && args.name === undefined && args.tag === undefined)
-        throw new Error("Give at least one of text, name or tag.");
+      if (
+        args.text === undefined &&
+        args.name === undefined &&
+        args.tag === undefined &&
+        args.value === undefined
+      )
+        throw new Error("Give at least one of text, name, tag or value.");
+      if (args.property !== undefined && args.value === undefined)
+        throw new Error("property narrows a value search: give value too.");
       if (args.layerId !== undefined && args.frameId === undefined)
         throw new Error("layerId needs the frameId of the frame that holds it.");
       const work = await store.get(args.workId);
@@ -492,7 +503,15 @@ export function makeDesignToolOperations(input: {
       if (args.frameId !== undefined) frameOf(work, args.pageId, args.frameId);
       const found = findDesignLayers(
         page.frames,
-        { text: args.text, name: args.name, tag: args.tag },
+        {
+          text: args.text,
+          name: args.name,
+          tag: args.tag,
+          value: args.value,
+          property: args.property,
+          tokens: work.tokens,
+          theme: work.tokenTheme,
+        },
         { frameId: args.frameId, layerId: args.layerId, limit: args.limit ?? FIND_DEFAULT_LIMIT },
       );
       const frames: Record<string, string[]> = {};
@@ -786,6 +805,8 @@ export function makeDesignToolOperations(input: {
       const updated = pageOf(work, args.pageId).comments.find((item) => item.id === args.threadId);
       return { threadId: args.threadId, status: updated?.status ?? null };
     },
+
+    ...makeDesignTokenOperations(store),
 
     /** Ends the caller's design session: its activity indicators clear on every canvas. */
     finish(call: DesignCall) {

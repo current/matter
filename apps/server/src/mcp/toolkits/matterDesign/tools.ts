@@ -24,6 +24,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST } from "./guide.ts";
+import { GetTokensTool, ImportProjectTokensTool, SetTokensTool } from "./tokenTools.ts";
 
 // Matter fork: listed only while the matter-design add-on is on (see McpHttpServer).
 
@@ -189,7 +190,7 @@ const ReadLayersTool = Tool.make("design_read_layers", {
 
 const FindLayersTool = Tool.make("design_find_layers", {
   ...shared,
-  description: `Find element layers on a page by text, layer name or tag (case-insensitive substring; * anchors to the whole value), optionally inside one frame or subtree. ${GUIDE_FIRST}`,
+  description: `Find element layers on a page by text, layer name or tag (case-insensitive substring; * anchors to the whole value), or by a style value: value "#1a1a1a" finds every layer whose declared styles or SVG paint use that colour in any notation, a token set to it included; value "var(--brand)" finds the layers bound to that token; property narrows it ("color", "background", "border"). Optionally inside one frame or subtree. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     frameId: Schema.optional(DesignFrameId),
@@ -197,6 +198,10 @@ const FindLayersTool = Tool.make("design_find_layers", {
     text: Schema.optional(SearchText),
     name: Schema.optional(SearchText),
     tag: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{0,15}$/))),
+    value: Schema.optional(SearchText),
+    property: Schema.optional(
+      Schema.String.check(Schema.isPattern(/^-{0,2}[a-zA-Z][a-zA-Z0-9-]{0,79}$/)),
+    ),
     limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
   }),
   success: Result,
@@ -398,6 +403,9 @@ export const MatterDesignToolkit = Toolkit.make(
   CreateCanvasTool,
   OpenCanvasTool,
   ReadCanvasTool,
+  GetTokensTool,
+  SetTokensTool,
+  ImportProjectTokensTool,
   CreateFolderTool,
   UpdateCanvasTool,
   DuplicateCanvasTool,
