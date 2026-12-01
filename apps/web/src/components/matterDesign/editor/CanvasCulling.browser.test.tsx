@@ -21,6 +21,7 @@ vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () =>
 
 import { storeCanvasWork } from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
+import { createCanvasFrameCuller } from "./canvasFrameCulling";
 import { CANVAS_LOD_ATTRIBUTE } from "./canvasLevelOfDetail";
 import {
   element,
@@ -213,6 +214,41 @@ describe("frames away from the camera keep their layers out of the DOM", () => {
       expect(label.style.getPropertyValue("--canvas-zoom")).toBe("1");
     } finally {
       await screen.unmount();
+    }
+  });
+
+  it("keeps building after a remount disposed it mid-page (StrictMode)", async () => {
+    const culler = createCanvasFrameCuller();
+    const frames = Array.from({ length: 6 }, (_, index) => ({
+      id: `f${index}`,
+      x: index * 120,
+      y: 0,
+      width: 100,
+      height: 100,
+    }));
+    culler.update({ view: { x: 0, y: 0, zoom: 1 }, size: { width: 800, height: 600 }, frames });
+    const built = new Set<string>();
+    // Each build spends a whole animation frame's budget, as a dense frame does.
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const slowBuild = (id: string) => () => {
+      clock += 30;
+      built.add(id);
+    };
+    const mount = () => {
+      for (const frame of frames) {
+        culler.watch(frame.id, () => {});
+        culler.build(frame.id, slowBuild(frame.id));
+      }
+    };
+    mount();
+    culler.dispose();
+    mount();
+    try {
+      await vi.waitFor(() => expect(built.size).toBe(frames.length), { timeout: 3_000 });
+    } finally {
+      culler.dispose();
+      now.mockRestore();
     }
   });
 });

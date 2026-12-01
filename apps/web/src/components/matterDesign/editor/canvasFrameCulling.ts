@@ -93,6 +93,7 @@ export function createCanvasFrameCuller(): CanvasFrameCuller {
     if (queue.size > 0 && !scheduled)
       scheduled = requestAnimationFrame(() => {
         scheduled = 0;
+        spent = 0;
         flush();
       });
   };
@@ -146,6 +147,9 @@ export function createCanvasFrameCuller(): CanvasFrameCuller {
       cancelAnimationFrame(reset);
       scheduled = 0;
       reset = 0;
+      // A remount (StrictMode's in development) reuses this culler: a budget left spent with
+      // its reset cancelled would stall every later build.
+      spent = 0;
       queue.clear();
       watchers.clear();
     },
