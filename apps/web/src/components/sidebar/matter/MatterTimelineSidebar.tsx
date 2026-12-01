@@ -1080,7 +1080,12 @@ export function MatterTimelineSidebar({
           <ChecklistGlyph />
           <span>{gt("Tasks")}</span>
         </button>
-        <MatterDesignNavItem className="mts-ni" pathname={pathname} go={go} icon={<DesignGlyph />} />
+        <MatterDesignNavItem
+          className="mts-ni"
+          pathname={pathname}
+          go={go}
+          icon={<DesignGlyph />}
+        />
         <button
           type="button"
           className="mts-ni"

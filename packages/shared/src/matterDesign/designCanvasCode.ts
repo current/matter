@@ -5,7 +5,11 @@
 
 import { DESIGN_CANVAS_MAX_DEPTH, type DesignFrame, type DesignLayer } from "@t3tools/contracts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
-import { DESIGN_SVG_TAGS, DESIGN_SVG_TEXT_TAGS, scopeDesignSvgAttribute } from "./designCanvasSvg.ts";
+import {
+  DESIGN_SVG_TAGS,
+  DESIGN_SVG_TEXT_TAGS,
+  scopeDesignSvgAttribute,
+} from "./designCanvasSvg.ts";
 import { designTextBlockKind } from "./designCanvasText.ts";
 
 /** "Copy as code": React with inline styles (⌥R) or with Tailwind classes (⌥T). */
@@ -947,7 +951,7 @@ export function canvasNodeToReact(input: {
     }
     if (!renderable(node)) return null;
     const ancestors: ElementLayer[] = [];
-    for (let id = parents.get(node.id); id && ancestors.length <= DESIGN_CANVAS_MAX_DEPTH; ) {
+    for (let id = parents.get(node.id); id && ancestors.length <= DESIGN_CANVAS_MAX_DEPTH;) {
       const parent = nodes.get(id);
       if (parent?.type !== "element") break;
       ancestors.unshift(parent);
