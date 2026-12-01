@@ -95,8 +95,19 @@ describe("Compare with build in the preview", () => {
     await slider.fill("80");
     await vi.waitFor(() => expect(overlay()!.querySelector("img")!.style.opacity).toBe("0.8"));
 
+    // The controls are a header row above the page, not a bar over it.
+    const toolbar = document.querySelector<HTMLElement>("[data-design-compare-toolbar]")!;
+    expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      box.getBoundingClientRect().top,
+    );
+    const toggleLeft = () =>
+      screen.getByRole("button", { name: "Side by side" }).element().getBoundingClientRect().left;
+    const overlayToggleLeft = toggleLeft();
+
     await screen.getByRole("button", { name: "Side by side" }).click();
     await vi.waitFor(() => expect(overlay()).toBeUndefined());
+    expect(document.querySelector("[data-design-compare-toolbar]")).toBe(toolbar);
+    expect(toggleLeft()).toBe(overlayToggleLeft);
     await expect.element(screen.getByRole("img", { name: "Settings" })).toBeVisible();
     expect(document.querySelector('[role="slider"], input[type="range"]')).toBeNull();
     // Beside the page, the frame sits at the page's top, keeps its inset on both sides and its

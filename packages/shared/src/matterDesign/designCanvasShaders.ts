@@ -467,9 +467,9 @@ export const DESIGN_IMAGE_FILTER_TYPES: ReadonlySet<DesignShaderType> = new Set(
 export const isDesignShaderType = (value: unknown): value is DesignShaderType =>
   typeof value === "string" && Object.hasOwn(DESIGN_SHADERS, value);
 
-/** "mesh-gradient" → "Mesh gradient". */
+/** "mesh-gradient" → "Mesh gradient"; acronyms stay capitalized ("Halftone CMYK"). */
 export const designShaderLabel = (type: string) =>
-  type.charAt(0).toUpperCase() + type.slice(1).replaceAll("-", " ");
+  (type.charAt(0).toUpperCase() + type.slice(1).replaceAll("-", " ")).replace(/\bcmyk\b/g, "CMYK");
 /** "mesh-gradient" → "MeshGradient", the package's React component. */
 export const designShaderComponentName = (type: string) =>
   type.replace(/(?:^|-)([a-z])/g, (_, letter: string) => letter.toUpperCase());

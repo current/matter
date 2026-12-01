@@ -47,10 +47,11 @@ const work = (): CanvasWork => ({
         element("footer", "position:absolute;left:20px;top:120px;padding:12px", ["inst"], "div", {
           "data-name": "Footer",
         }),
-        element("inst", "padding:8px", ["instText"], "div", {
+        element("inst", "padding:8px", ["instLabel"], "div", {
           "data-name": "Button",
           "data-instance-of": "c1",
         }),
+        element("instLabel", "display:block", ["instText"], "span"),
         text("instText", "Go"),
         element(
           "note",
@@ -110,6 +111,33 @@ describe("component labels on the canvas", () => {
       await vi.waitFor(() => expect(shownLabel(root)).toBeTruthy());
     } finally {
       useCanvasEditorStore.getState().setPanelHover(null);
+      select([]);
+      flushCanvasCameras();
+      await screen.unmount();
+    }
+  });
+
+  it("puts the size badge of a layer inside an instance below the instance's ring", async () => {
+    resetCanvasStores();
+    native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
+    serveCanvas(native, work());
+    const { root, screen } = await mountCanvas(work());
+    const ring = () => root.querySelector<HTMLElement>("[data-canvas-component-outline]");
+    const badge = () =>
+      root.querySelector<HTMLElement>("[data-canvas-selection-group] [data-canvas-chip-meta]")
+        ?.parentElement ?? null;
+    try {
+      select([{ kind: "layer", frameId: "f1", layerId: "instLabel" }]);
+      await vi.waitFor(() => expect(ring()).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(badge()!.getBoundingClientRect().top).toBeGreaterThan(
+          ring()!.getBoundingClientRect().bottom,
+        ),
+      );
+      // The instance's name keeps 4px clear of its ring.
+      const label = shownLabel(root)!.getBoundingClientRect();
+      expect(ring()!.getBoundingClientRect().top - label.bottom).toBeCloseTo(4, 0);
+    } finally {
       select([]);
       flushCanvasCameras();
       await screen.unmount();

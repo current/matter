@@ -106,7 +106,7 @@ describe("drawnRect", () => {
 });
 
 describe("size badge", () => {
-  const names = { fit: "Fit", fill: "Fill", relative: "Relative" };
+  const names = { fit: "Fit", fill: "Fill", relative: "Relative", w: "W", h: "H" };
   const text = (parts: ReturnType<typeof sizeBadgeParts>) =>
     parts.map((part) => (part.muted ? `(${part.text})` : part.text)).join(" ");
 
@@ -117,14 +117,14 @@ describe("size badge", () => {
     expect(text(sizeBadgeParts({ width: 1192, height: 1178 }, fixed, names))).toBe("1192 × 1178");
   });
 
-  it("follows a size with its muted mode only when it is not fixed", () => {
+  it("names each axis's mode after the size when they differ, skipping fixed ones", () => {
     const fillFit = { width: "fill", height: "fit" } as const;
     expect(text(sizeBadgeParts({ width: 1192, height: 1178 }, fillFit, names))).toBe(
-      "1192 (Fill) × 1178 (Fit)",
+      "1192 × 1178 (· W Fill, H Fit)",
     );
     const relative = { width: "fixed", height: "relative" } as const;
     expect(text(sizeBadgeParts({ width: 320, height: 48 }, relative, names))).toBe(
-      "320 × 48 (Relative)",
+      "320 × 48 (· H Relative)",
     );
   });
 

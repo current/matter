@@ -629,6 +629,45 @@ describe("canvas editor commands", () => {
       await screen.unmount();
     }
   });
+  it("shows the rename hint only beside a title that fits in full", async () => {
+    using _canvas = setup();
+    const wide = frameOf("wide", [], [], { title: "Plan", y: 80, width: 400, height: 100 });
+    const narrow = frameOf("narrow", [], [], {
+      title: "A frame title far too long for its frame",
+      x: 450,
+      y: 80,
+      width: 120,
+      height: 100,
+    });
+    const titled = workOf([wide, narrow]);
+    serveCanvas(native, titled);
+    const { screen, root } = await mountCanvas(titled);
+    const label = (frameId: string) =>
+      root.querySelector<HTMLElement>(`[data-canvas-frame-label="${frameId}"]`)!;
+    // A hint that doesn't fit wraps below the label's single 22px line, where it is clipped.
+    const hintShows = (frameId: string) => {
+      const row = label(frameId).firstElementChild!.getBoundingClientRect();
+      const hint = label(frameId)
+        .querySelector("[data-canvas-frame-rename-hint]")!
+        .getBoundingClientRect();
+      return hint.width > 0 && hint.top < row.bottom - 1 && hint.right <= row.right + 1;
+    };
+    try {
+      await vi.waitFor(() => expect(label("narrow")).toBeTruthy());
+      await userEvent.hover(label("wide"));
+      await vi.waitFor(() => expect(hintShows("wide")).toBe(true));
+      await userEvent.hover(label("narrow"));
+      await vi.waitFor(() =>
+        expect(
+          label("narrow").querySelector("[data-canvas-frame-rename-hint]")!.getBoundingClientRect()
+            .width,
+        ).toBeGreaterThan(0),
+      );
+      expect(hintShows("narrow")).toBe(false);
+    } finally {
+      await screen.unmount();
+    }
+  });
 });
 
 describe("canvas layers panel", () => {

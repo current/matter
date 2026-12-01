@@ -60,7 +60,7 @@ export function MatterDesignCompareBody(props: {
     ) : null;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-matter-design-compare="">
-      {comparison && compareKey && side ? (
+      {comparison && compareKey ? (
         <CompareToolbar compareKey={compareKey} comparison={comparison} />
       ) : null}
       <div ref={setRoot} className="relative flex min-h-0 flex-1">
@@ -94,9 +94,6 @@ export function MatterDesignCompareBody(props: {
             ) : (
               draw(null)
             )}
-            {side ? null : (
-              <CompareToolbar compareKey={compareKey} comparison={comparison} floating />
-            )}
           </>
         ) : null}
       </div>
@@ -104,7 +101,7 @@ export function MatterDesignCompareBody(props: {
   );
 }
 
-/** Whether a preview tab shows a comparison, and how: the panel hides its device toolbar beside one. */
+/** Whether a preview tab shows a comparison, and how: the panel hides its device toolbar during one. */
 export function useDesignComparisonMode(threadRef: ScopedThreadRef, tabId: string | null) {
   const key = tabId ? designCompareKey(threadRef, tabId) : null;
   return useDesignCompareStore((state) => (key ? (state.byTab[key]?.mode ?? null) : null));
@@ -132,7 +129,8 @@ function SideDesign({ box, comparison }: { box: PageBox | null; comparison: Desi
     <aside
       ref={setAside}
       data-design-compare-side=""
-      className="relative w-1/2 min-w-0 shrink-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto border-s border-border"
+      // No scrollbar gutters: the column is as wide as the page's, so both draw at one scale.
+      className="relative w-1/2 min-w-0 shrink-0 overflow-x-hidden overflow-y-auto border-s border-border [scrollbar-width:none]"
     >
       {box?.chrome ? (
         // Mirrors the page's control strip, so both columns start their picture at one line.
@@ -301,14 +299,16 @@ function ServerPageBox(props: {
   return props.children(box);
 }
 
+/**
+ * One header row above both modes, never over the page. The opacity slider sits left of the
+ * mode toggle, so the toggle and close stay put when the mode changes.
+ */
 function CompareToolbar({
   compareKey,
   comparison,
-  floating = false,
 }: {
   compareKey: string;
   comparison: DesignComparison;
-  floating?: boolean;
 }) {
   const gt = useGT();
   const percent = Math.round(comparison.opacity * 100);
@@ -316,30 +316,9 @@ function CompareToolbar({
   return (
     <div
       data-design-compare-toolbar=""
-      className={cn(
-        "flex items-center gap-2 text-xs",
-        floating
-          ? "absolute bottom-3 left-1/2 z-40 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border border-border bg-popover py-1 ps-2.5 pe-1 text-popover-foreground shadow-lg/5"
-          : "h-9.5 shrink-0 border-b border-border/70 bg-background ps-3 pe-1.5",
-      )}
+      className="flex h-9.5 shrink-0 items-center gap-2 border-b border-border/70 bg-background ps-3 pe-1.5 text-xs"
     >
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{comparison.title}</span>
-      <ToggleGroup
-        aria-label={gt("Comparison view")}
-        className="shrink-0"
-        value={[comparison.mode]}
-        onValueChange={(value) => {
-          const mode = value[0];
-          if (mode === "overlay" || mode === "side") updateDesignComparison(compareKey, { mode });
-        }}
-      >
-        <Toggle aria-label={gt("Overlay on the page")} value="overlay">
-          <LayersIcon className="size-3.5" />
-        </Toggle>
-        <Toggle aria-label={gt("Side by side")} value="side">
-          <Columns2Icon className="size-3.5" />
-        </Toggle>
-      </ToggleGroup>
       {comparison.mode === "overlay" ? (
         <>
           <input
@@ -362,6 +341,22 @@ function CompareToolbar({
           </span>
         </>
       ) : null}
+      <ToggleGroup
+        aria-label={gt("Comparison view")}
+        className="shrink-0"
+        value={[comparison.mode]}
+        onValueChange={(value) => {
+          const mode = value[0];
+          if (mode === "overlay" || mode === "side") updateDesignComparison(compareKey, { mode });
+        }}
+      >
+        <Toggle aria-label={gt("Overlay on the page")} value="overlay">
+          <LayersIcon className="size-3.5" />
+        </Toggle>
+        <Toggle aria-label={gt("Side by side")} value="side">
+          <Columns2Icon className="size-3.5" />
+        </Toggle>
+      </ToggleGroup>
       <IconButton
         label={gt("Close comparison")}
         tooltip={gt("Close comparison")}

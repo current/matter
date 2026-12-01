@@ -268,14 +268,16 @@ describe("tokens section", () => {
     await page.getByRole("button", { name: "Edit --ink" }).click();
     const ink = page.getByRole("dialog", { name: /--ink$/ });
     const dark = ink.getByRole("textbox", { name: "Token value in Dark" });
-    await expect.element(dark).toHaveAttribute("placeholder", "#111111");
-    await dark.fill("#eeeeee");
+    // Hex reads as everywhere else in the inspector; a bare hex typed back gets its "#".
+    await expect.element(dark).toHaveAttribute("placeholder", "111111");
+    await dark.fill("EEEEEE");
     pressEnter(dark.element());
     await vi.waitFor(() =>
       expect(server.work.tokens?.find((token) => token.name === "--ink")?.modes).toEqual({
         dark: "#eeeeee",
       }),
     );
+    await expect.element(dark).toHaveValue("EEEEEE");
     await dark.fill("");
     pressEnter(dark.element());
     await vi.waitFor(() =>

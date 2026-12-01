@@ -285,7 +285,7 @@ export function FontPicker({
             </span>
           </span>
         </ComboboxTrigger>
-        <ComboboxPopup align="start" className="w-64">
+        <ComboboxPopup align="start" variant="solid" className="w-64">
           {/* Boxed, as the inspector's other search fields (tokens, layers) are. */}
           <div className="px-2 pt-2">
             <ComboboxInput

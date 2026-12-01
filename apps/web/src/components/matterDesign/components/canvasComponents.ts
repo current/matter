@@ -111,6 +111,14 @@ export function componentSets(
   return [...sets].map(([name, members]) => ({ name, members }));
 }
 
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A variant's props for display, capitalized: `[["Size", "Sm"], ["State", "Hover"]]`. */
+export const variantEntries = (component: Pick<CanvasComponent, "variant">) =>
+  Object.entries(component.variant ?? {}).map(
+    ([key, value]) => [capitalized(key), capitalized(value)] as const,
+  );
+
 /** A variant as `size=sm, state=hover`; empty without one. */
 export const variantLabel = (component: Pick<CanvasComponent, "variant">) =>
   Object.entries(component.variant ?? {})
