@@ -5,13 +5,19 @@ import type {
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
 } from "@t3tools/contracts";
+import { jpegDimensions } from "./jpegHeader.ts";
 import { pngDimensions } from "./pngHeader.ts";
 
 const RENDER_TIMEOUT_MS = 20_000;
 /** Measuring only lays the frame out; a tree read waits this long before showing `?`. */
 const CANVAS_MEASURE_TIMEOUT_MS = 5_000;
 type RenderEvent = Extract<CanvasStreamEvent, { type: "render" }>;
-type RenderResult = { png: string; width: number; height: number };
+type RenderResult = {
+  data: string;
+  mimeType: "image/png" | "image/jpeg";
+  width: number;
+  height: number;
+};
 type Answer = CanvasSubmitRenderInput["result"];
 type Pending = {
   /** Settles the request with a window's answer. */
@@ -85,8 +91,9 @@ function requestFromWindow<A>(
 
 /**
  * The server has no layout engine, so an open Matter window renders the frame through the same
- * sanitized renderer the canvas uses and posts back a PNG. The first answer wins. With
- * `layerId` the image is the frame cropped to that layer's box.
+ * sanitized renderer the canvas uses and posts back a PNG, or a JPEG when `format` asks for one
+ * (older windows still answer PNG). The first answer wins. With `layerId` the image is the
+ * frame cropped to that layer's box.
  */
 export function requestCanvasRender(
   publish: (event: RenderEvent) => void,
@@ -97,6 +104,7 @@ export function requestCanvasRender(
     maxSide: number;
     layerId?: string;
     scale?: 1 | 2;
+    format?: "jpeg";
   },
   signal?: AbortSignal,
 ): Promise<RenderResult> {
@@ -106,10 +114,16 @@ export function requestCanvasRender(
     label: "Screenshot",
     accept: (result) => {
       if ("error" in result) throw new Error(`Screenshot failed: ${result.error}`);
+      if ("jpeg" in result) {
+        const dimensions = jpegDimensions(Buffer.from(result.jpeg, "base64"));
+        if (!dimensions)
+          throw new Error("Screenshot failed: the renderer returned an invalid JPEG.");
+        return { data: result.jpeg, mimeType: "image/jpeg", ...dimensions };
+      }
       if (!("png" in result)) throw new Error("Screenshot failed: the window returned no image.");
       const dimensions = pngDimensions(Buffer.from(result.png, "base64"));
       if (!dimensions) throw new Error("Screenshot failed: the renderer returned an invalid PNG.");
-      return { png: result.png, ...dimensions };
+      return { data: result.png, mimeType: "image/png", ...dimensions };
     },
   });
 }

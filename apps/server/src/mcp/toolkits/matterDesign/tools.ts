@@ -367,7 +367,7 @@ const FinishTool = Tool.make("design_finish", {
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
-  description: `See a frame (or a section with layerId, or the whole page) as a PNG rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
+  description: `See a frame (or a section with layerId, or the whole page) as an image rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     frameId: Schema.optional(DesignFrameId),
@@ -380,7 +380,7 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
     layerId: Schema.NullOr(Schema.String),
     review: Schema.String,
     screenshot: Schema.Struct({
-      mimeType: Schema.Literal("image/png"),
+      mimeType: Schema.Literals(["image/png", "image/jpeg"]),
       data: Schema.String,
       width: Schema.Int,
       height: Schema.Int,
