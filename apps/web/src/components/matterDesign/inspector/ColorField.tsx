@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { useGT } from "gt-react";
-import { PipetteIcon, XIcon } from "lucide-react";
+import { PipetteIcon, SwatchBookIcon, Unlink2Icon, XIcon } from "lucide-react";
+import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -9,7 +10,9 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { Toggle } from "../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
-import { CHECKER_STYLE, ColorPicker } from "./ColorPicker";
+import { useCanvasEditor } from "../editor/CanvasEditorContext";
+import { ColorPicker } from "./ColorPicker";
+import { ColorSwatch } from "./ColorSwatch";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
@@ -25,6 +28,8 @@ import {
   type MaybeMixed,
   type Rgba,
 } from "./inspectorValues";
+import { colorTokensOf, tokenReference, tokenValueOf } from "./inspectorTokens";
+import { TokenPicker } from "./TokenPicker";
 import { collectFrameColors, resolveCssColor } from "./useInspectorModel";
 
 const COMMIT_DELAY_MS = 150;
@@ -40,40 +45,6 @@ const eyeDropper = (): EyeDropperConstructor | null =>
   typeof window !== "undefined" && "EyeDropper" in window
     ? ((window as unknown as { EyeDropper: EyeDropperConstructor }).EyeDropper ?? null)
     : null;
-
-function ColorSwatch({
-  color,
-  mixed = false,
-  className,
-}: {
-  color: Rgba | null;
-  mixed?: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        // The hairline sits over the colour, so a white swatch on a light field (or a black one
-        // on a dark field) keeps its edge.
-        "relative block size-4 shrink-0 overflow-hidden rounded-sm after:pointer-events-none after:absolute after:inset-0 after:rounded-sm after:ring-1 after:ring-foreground/16 after:ring-inset",
-        className,
-      )}
-      style={CHECKER_STYLE}
-    >
-      <span
-        className="absolute inset-0"
-        style={{
-          background: mixed
-            ? "linear-gradient(135deg, #d4d4d4 0 50%, #737373 50% 100%)"
-            : color
-              ? `rgba(${color.r}, ${color.g}, ${color.b}, ${color.a})`
-              : "transparent",
-        }}
-      />
-    </span>
-  );
-}
 
 /** The hex text of a color; Enter or blur submits, Escape restores the stored value. */
 function HexInput({
@@ -139,8 +110,9 @@ export function ColorField({
   removeLabel,
   onRemove,
   trailing,
+  tokens = true,
 }: {
-  /** Any CSS color (computed values are fine), MIXED, or null when unset. */
+  /** Any CSS color (computed values are fine), `var(--token)`, MIXED, or null when unset. */
   value: MaybeMixed<string> | null;
   ariaLabel: string;
   disabled?: boolean;
@@ -153,15 +125,25 @@ export function ColorField({
   onRemove?: (() => void) | undefined;
   /** A control at the end of the field (a fill's type menu, a gradient stop's position). */
   trailing?: ReactNode;
+  /**
+   * Offers the work's colour tokens. Off where a binding would not survive (the page colour sits
+   * outside the frames that declare tokens; shadows are read back resolved).
+   */
+  tokens?: boolean;
 }) {
   const gt = useGT();
+  const { work } = useCanvasEditor();
+  const colorTokens = tokens ? colorTokensOf(work) : [];
   const mixed = isMixed(value);
-  const color = value === null || isMixed(value) ? null : resolveCssColor(value);
+  const bound = value === null || isMixed(value) ? null : tokenReference(value);
+  const boundValue = bound ? resolveDesignToken(work.tokens, bound, work.tokenTheme) : null;
+  const color =
+    value === null || isMixed(value) ? null : resolveCssColor(bound ? (boundValue ?? "") : value);
   const [open, setOpen] = useState(false);
   const [previous, setPrevious] = useState<Rgba | null>(null);
   const [draft, setDraft] = useState<Rgba | null>(null);
   /** The stored colour is wider than sRGB (oklch, display-p3): the picker shows Clipped. */
-  const wide = value === null || isMixed(value) ? null : parseWideColor(value);
+  const wide = value === null || isMixed(value) ? null : parseWideColor(boundValue ?? value);
   const clipped = wide !== null && isOutOfSrgb(wide.linear);
   const [frameColors, setFrameColors] = useState<string[]>([]);
   const timer = useRef<number | null>(null);
@@ -291,6 +273,15 @@ export function ColorField({
   };
   const hasEyedropper = eyeDropper() !== null;
 
+  const pickToken = (name: string) => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+    committed.current = null;
+    setDraft(null);
+    onCommit(tokenValueOf(name));
+  };
+
   return (
     <InspectorPropertyRow
       active={open}
@@ -416,25 +407,84 @@ export function ColorField({
           </div>
         </PopoverPopup>
       </Popover>
-      <HexInput
-        color={shown}
-        mixed={mixed && !draft}
-        ariaLabel={ariaLabel}
-        disabled={disabled}
-        className="flex-1"
-        onSubmit={submitHex}
-      />
-      <InspectorNumberField
-        {...opacityProps}
-        bare
-        className="w-11 shrink-0 text-muted-foreground"
-        alignEnd
-        onCommit={(input) => {
-          if (input.kind !== "length") return;
-          const base = shown ?? FALLBACK_COLOR;
-          onCommit(toCssColor({ ...base, a: Math.min(100, Math.max(0, input.value)) / 100 }));
-        }}
-      />
+      {bound && !draft ? (
+        <>
+          <TokenPicker
+            tokens={colorTokens}
+            current={bound}
+            title={ariaLabel}
+            disabled={disabled}
+            onPick={pickToken}
+            trigger={
+              <button
+                type="button"
+                aria-label={gt("{name} token, change it", { name: ariaLabel })}
+                className="h-full min-w-0 flex-1 cursor-default truncate text-start outline-none focus-visible:underline"
+              >
+                <span className={boundValue ? undefined : "text-destructive-foreground"}>
+                  {bound}
+                </span>
+              </button>
+            }
+          />
+          {/* Detaching keeps the colour the token gives now, as a literal. */}
+          <IconButton
+            label={gt("Detach {name} from its token", { name: ariaLabel })}
+            tooltip={gt("Detach token")}
+            size="icon-micro"
+            variant="ghost-muted"
+            disabled={disabled || !boundValue}
+            onClick={() => {
+              const wideToken = boundValue ? parseWideColor(boundValue) : null;
+              if (boundValue && wideToken && isOutOfSrgb(wideToken.linear)) onCommit(boundValue);
+              else if (color) onCommit(toCssColor(color));
+            }}
+          >
+            <Unlink2Icon />
+          </IconButton>
+        </>
+      ) : (
+        <>
+          <HexInput
+            color={shown}
+            mixed={mixed && !draft}
+            ariaLabel={ariaLabel}
+            disabled={disabled}
+            className="flex-1"
+            onSubmit={submitHex}
+          />
+          <InspectorNumberField
+            {...opacityProps}
+            bare
+            className="w-11 shrink-0 text-muted-foreground"
+            alignEnd
+            onCommit={(input) => {
+              if (input.kind !== "length") return;
+              const base = shown ?? FALLBACK_COLOR;
+              onCommit(toCssColor({ ...base, a: Math.min(100, Math.max(0, input.value)) / 100 }));
+            }}
+          />
+          {colorTokens.length > 0 ? (
+            <TokenPicker
+              tokens={colorTokens}
+              current={null}
+              title={ariaLabel}
+              disabled={disabled}
+              onPick={pickToken}
+              trigger={
+                <IconButton
+                  label={gt("Use a token for {name}", { name: ariaLabel })}
+                  tooltip={gt("Use a token")}
+                  size="icon-micro"
+                  variant="ghost-muted"
+                >
+                  <SwatchBookIcon />
+                </IconButton>
+              }
+            />
+          ) : null}
+        </>
+      )}
       {trailing}
     </InspectorPropertyRow>
   );

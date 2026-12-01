@@ -50,6 +50,7 @@ export function PageSection() {
       <ColorField
         value={page.color ?? themeCanvasColor()}
         ariaLabel={gt("Page color")}
+        tokens={false}
         disabled={disabled}
         onPreview={(color) => preview(color)}
         onCommit={(color) => {
