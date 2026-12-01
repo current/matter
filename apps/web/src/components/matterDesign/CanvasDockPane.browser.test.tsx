@@ -14,6 +14,9 @@ vi.mock("./useCanvasLibrary", () => ({
     locked: false,
     disconnected: false,
   }),
+}));
+vi.mock("./canvasWorkCache", async (original) => ({
+  ...(await original<typeof import("./canvasWorkCache")>()),
   matterDesignCacheFor: () => scope.cache,
 }));
 
