@@ -23,12 +23,16 @@ import { deriveProviderInstanceConfigMap } from "../../provider/ProviderInstance
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { predictionRoutes, type PredictionRoute } from "./predictionPolicy.ts";
-import {
-  buildPredictionPrompt,
-  PREDICTION_OUTPUT_JSON_SCHEMA,
-  PREDICTION_SYSTEM_PROMPT,
-  predictionFormatInstruction,
-} from "./predictionText.ts";
+
+/** One stateless call: Claude gets the system prompt and a JSON schema, Codex one combined prompt. */
+export interface MatterOneShotTask {
+  readonly systemPrompt: string;
+  readonly prompt: string;
+  /** The answer's JSON schema, already serialized. */
+  readonly jsonSchema: string;
+  /** Codex's text generation has no system prompt or schema, so it reads this instead. */
+  readonly codexPrompt: string;
+}
 
 export class MatterPredictionRunError extends Schema.TaggedError<MatterPredictionRunError>()(
   "MatterPredictionRunError",
@@ -44,7 +48,10 @@ export class MatterPredictionRunError extends Schema.TaggedError<MatterPredictio
   }
 }
 
-/** Runs one stateless prediction call; the coordinator owns timing, caching and clean-up. */
+/**
+ * Runs one stateless model call (composer predictions, thread recaps); callers own timing,
+ * caching and clean-up.
+ */
 export class MatterPredictionRunner extends Context.Service<
   MatterPredictionRunner,
   {
@@ -55,7 +62,7 @@ export class MatterPredictionRunner extends Context.Service<
     readonly run: (input: {
       readonly route: PredictionRoute;
       readonly threadId: ThreadId;
-      readonly transcript: string;
+      readonly task: MatterOneShotTask;
     }) => Effect.Effect<unknown, MatterPredictionRunError>;
   }
 >()("t3/matter/composerPredictions/MatterPredictionRunner") {}
@@ -68,7 +75,6 @@ const ClaudeResult = Schema.Struct({
   result: Schema.optional(Schema.String),
 });
 const decodeClaudeResult = Schema.decodeUnknownOption(ClaudeResult);
-const PREDICTION_JSON_SCHEMA = JSON.stringify(PREDICTION_OUTPUT_JSON_SCHEMA);
 
 const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -125,7 +131,7 @@ const make = Effect.gen(function* () {
     );
 
   const runClaude = Effect.fn("MatterPredictionRunner.runClaude")(
-    function* (route: PredictionRoute, transcript: string) {
+    function* (route: PredictionRoute, task: MatterOneShotTask) {
       const settings = yield* readSettings;
       const config = Option.isSome(settings)
         ? deriveProviderInstanceConfigMap(settings.value)[route.instanceId]
@@ -164,11 +170,11 @@ const make = Effect.gen(function* () {
           "--settings",
           '{"disableAllHooks":true}',
           "--system-prompt",
-          `${PREDICTION_SYSTEM_PROMPT}\n\n${predictionFormatInstruction("suggestion")}`,
+          task.systemPrompt,
           "--output-format",
           "json",
           "--json-schema",
-          PREDICTION_JSON_SCHEMA,
+          task.jsonSchema,
           "--model",
           route.model,
           "--effort",
@@ -183,7 +189,7 @@ const make = Effect.gen(function* () {
             env,
             cwd,
             shell: spawnCommand.shell,
-            stdin: { stream: Stream.encodeText(Stream.make(buildPredictionPrompt(transcript))) },
+            stdin: { stream: Stream.encodeText(Stream.make(task.prompt)) },
             forceKillAfter: "1 second",
           }),
         )
@@ -204,7 +210,7 @@ const make = Effect.gen(function* () {
 
   const runCodex = Effect.fn("MatterPredictionRunner.runCodex")(function* (
     route: PredictionRoute,
-    transcript: string,
+    task: MatterOneShotTask,
   ) {
     const instance = yield* instanceRegistry.getInstance(route.instanceId);
     if (instance === undefined) return yield* fail(route, "setup");
@@ -214,7 +220,7 @@ const make = Effect.gen(function* () {
     const generated = yield* instance.textGeneration
       .generateTranscriptionPostProcessing({
         cwd,
-        prompt: `${PREDICTION_SYSTEM_PROMPT}\n\n${predictionFormatInstruction("transcription")}\n\n${buildPredictionPrompt(transcript)}`,
+        prompt: task.codexPrompt,
         modelSelection: { instanceId: route.instanceId, model: route.model },
       })
       .pipe(Effect.mapError((cause) => fail(route, "output", cause)));
@@ -224,7 +230,7 @@ const make = Effect.gen(function* () {
   const run = Effect.fn("MatterPredictionRunner.run")(function* (input: {
     readonly route: PredictionRoute;
     readonly threadId: ThreadId;
-    readonly transcript: string;
+    readonly task: MatterOneShotTask;
   }) {
     yield* Effect.annotateCurrentSpan({
       "matter.prediction.route": input.route.kind,
@@ -232,8 +238,8 @@ const make = Effect.gen(function* () {
       "orchestration_v2.thread_id": input.threadId,
     });
     return input.route.kind === "claude"
-      ? yield* runClaude(input.route, input.transcript)
-      : yield* runCodex(input.route, input.transcript);
+      ? yield* runClaude(input.route, input.task)
+      : yield* runCodex(input.route, input.task);
   });
 
   return MatterPredictionRunner.of({ routes, run });

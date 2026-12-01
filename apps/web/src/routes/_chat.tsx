@@ -5,6 +5,7 @@ import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIn
 import { MatterIslandHost } from "../island/MatterIslandHost";
 import { ClaudeCloudModalHost } from "../components/cloud/ClaudeCloudModal";
 import { MatterDesignEventBridge } from "../components/matterDesign/useCanvasLibrary";
+import { MatterThreadRecapHost } from "../components/chat/MatterThreadRecap.matter";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
@@ -31,6 +32,7 @@ function ChatRouteLayout() {
       <MatterIslandHost />
       <ClaudeCloudModalHost />
       <MatterDesignEventBridge />
+      <MatterThreadRecapHost />
     </>
   );
 }

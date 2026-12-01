@@ -62,9 +62,11 @@ import * as VoiceAssistantService from "./voiceAssistant/VoiceAssistantService.t
 import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
 import * as MatterDesign from "./matter/design/MatterDesignService.ts";
 import * as MatterDelegationInstructions from "./matter/delegation/MatterDelegationInstructions.ts";
+import * as MatterDelegationQueue from "./matter/delegation/MatterDelegationQueue.ts";
 import * as VoiceTtsService from "./voiceAssistant/VoiceTtsService.ts";
 import { layerMatterAddonsAndBots } from "./bots/botsHttp.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
+import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
@@ -949,8 +951,10 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     layerMatterAddonsAndBots,
     layerMatterTasks,
+    layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
     MatterDesign.layerTurnEnds.pipe(Layer.provideMerge(MatterDesign.layer)),
+    MatterDelegationQueue.layer,
   ),
   McpHttpServer.layer.pipe(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),

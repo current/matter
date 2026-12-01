@@ -7,6 +7,8 @@ import {
 } from "@t3tools/contracts";
 import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 
+import { matterDelegationAtCapacity } from "./matterDelegationQueueHooks.ts";
+
 type DelegationSettings = Pick<
   ServerSettings,
   | "agentUsageLimitsVisible"
@@ -40,7 +42,9 @@ const matterDelegationRanksByPace = (
 
 /**
  * Ranks the instances that can run a child right now by usage pace. Excluded instances can't, so
- * they are never ranked. The session block is read once, so live ordering travels here.
+ * they are never ranked. An account whose delegation slots are all taken ranks after every account
+ * with one free, so a fan-out spreads instead of queueing. The session block is read once, so live
+ * ordering travels here.
  */
 export function withMatterDelegationRanks<
   Result extends { readonly providers: ReadonlyArray<OrchestratorMcpProviderCapability> },
@@ -52,6 +56,7 @@ export function withMatterDelegationRanks<
   providers: ReadonlyArray<ServerProvider>,
   now: number,
   result: Result,
+  atCapacity: ReadonlySet<ProviderInstanceId> = matterDelegationAtCapacity(),
 ): Result {
   if (!matterDelegationRanksByPace(settings)) return result;
   const eligible = new Set(
@@ -59,11 +64,15 @@ export function withMatterDelegationRanks<
       .filter((entry) => entry.canRunChildTask)
       .map((entry) => entry.providerInstanceId),
   );
+  const byPace = rankByUsagePace(
+    providers.filter((provider) => eligible.has(provider.instanceId)),
+    now,
+  );
   const ranked = new Map(
-    rankByUsagePace(
-      providers.filter((provider) => eligible.has(provider.instanceId)),
-      now,
-    ).map(({ provider, pace }, index) => [provider.instanceId, { rank: index + 1, pace }]),
+    [
+      ...byPace.filter(({ provider }) => !atCapacity.has(provider.instanceId)),
+      ...byPace.filter(({ provider }) => atCapacity.has(provider.instanceId)),
+    ].map(({ provider, pace }, index) => [provider.instanceId, { rank: index + 1, pace }]),
   );
   return {
     ...result,

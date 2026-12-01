@@ -156,6 +156,7 @@ import {
   matterUsageVisible,
   withMatterDelegationRanks,
 } from "../matter/delegation/matterDelegationPolicy.ts";
+import * as MatterDelegationQueue from "../matter/delegation/matterDelegationQueueHooks.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -2054,7 +2055,9 @@ const make = Effect.gen(function* () {
       ).text;
     const workState =
       task.result !== null ? "result_available" : heldForRestart ? "working" : taskWorkState;
-    const runStatus = taskStatusForRun(taskResultRun ?? childRun);
+    const runStatus = MatterDelegationQueue.isMatterDelegationQueued(taskResultRun ?? childRun)
+      ? "queued"
+      : taskStatusForRun(taskResultRun ?? childRun);
     const status =
       task.result !== null
         ? taskStatusForRun(
@@ -3199,6 +3202,11 @@ const make = Effect.gen(function* () {
         };
       }
       const parentNodeId = parentRun.rootNodeId;
+      const matterHold = yield* MatterDelegationQueue.matterDelegationAdmit({
+        commandId,
+        instanceId: target.modelSelection.instanceId,
+        replay: isRetryOfAcceptedDelegation,
+      });
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
       return yield* Effect.uninterruptibleMask((restore) =>
@@ -3226,8 +3234,10 @@ const make = Effect.gen(function* () {
               // delegations deliver through the blocking tool call until `awaitTask`
               // gives up the wait (timeout, cancelled call) and upgrades the wake.
               completionWake: input.mode === "wait" ? "settled_only" : "always",
+              ...(matterHold ? { holdStart: true as const } : {}),
             })
             .pipe(
+              MatterDelegationQueue.matterDelegationDispatching(commandId),
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"
                   ? threadManagementFailure(error)
@@ -3256,6 +3266,7 @@ const make = Effect.gen(function* () {
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,
           );
           if (
+            !matterHold &&
             childThreadId !== null &&
             childRunEvent?.event.type === "run.created" &&
             childRunEvent.event.payload.workspacePreparation !== undefined
@@ -3266,6 +3277,17 @@ const make = Effect.gen(function* () {
               runId: childRunEvent.event.payload.id,
             });
           }
+          yield* MatterDelegationQueue.matterDelegationDispatched({
+            commandId,
+            held: matterHold,
+            instanceId: taskInstanceId,
+            childThreadId,
+            runId:
+              childRunEvent?.event.type === "run.created" ? childRunEvent.event.payload.id : null,
+            prepare:
+              childRunEvent?.event.type === "run.created" &&
+              childRunEvent.event.payload.workspacePreparation !== undefined,
+          });
           // A retry replays the accepted task, whose account can differ from `target`.
           const warning = (yield* agentUsageLimitsVisible)
             ? usageWarning(

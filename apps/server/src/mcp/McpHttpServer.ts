@@ -95,6 +95,9 @@ import {
   MatterDesignScreenshotTool,
   MatterDesignToolkit,
 } from "./toolkits/matterDesign/tools.ts";
+import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
+import * as MatterTasksHandlers from "./toolkits/matterTasks/handlers.ts";
+import * as MatterTasksService from "../matter/tasks/MatterTasksService.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
@@ -1992,5 +1995,9 @@ export const layer = layerMcpTransport(
     layerMilestoneEvents,
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudService.layerWithRunner)),
     layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
+    // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
+    toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
+      Layer.provide(MatterTasksService.layer),
+    ),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );

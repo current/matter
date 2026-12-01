@@ -6,6 +6,8 @@ import {
   buildTimelineSections,
   compactAge,
   isTimelineSectionOpen,
+  matterAttentionQueue,
+  nextAttentionKey,
   timelineRowState,
   withDescendantWork,
   workingDescendantSince,
@@ -102,6 +104,52 @@ describe("buildTimelineSections", () => {
   it("keeps generic item fields on the rows it returns", () => {
     const rows = [{ ...item("today"), extra: 1 }];
     expect(buildTimelineSections(rows, options)[0]?.items[0]?.extra).toBe(1);
+  });
+});
+
+describe("matterAttentionQueue", () => {
+  it("visits the Needs you section in its order, then unseen finished chats, newest first", () => {
+    const rows = [
+      item("old-done", { attention: "review", unread: true, activityAt: local(3, 8) }),
+      item("approval", { attention: "needs", needsKind: "approval", activityAt: local(3, 9) }),
+      item("new-done", { attention: "review", unread: true, activityAt: local(3, 10, 10) }),
+      item("parent", { activityAt: local(3, 10, 8) }),
+      item("failed", { attention: "review", failed: true, unread: true, activityAt: local(3, 7) }),
+      item("seen", { attention: "review", unread: false }),
+      item("running", { attention: "running", unread: true }),
+      item("settled-done", { attention: "review", unread: true, settled: true }),
+      item("snoozed-done", { attention: "review", unread: true, snoozed: true }),
+    ];
+    const needsChildParents = new Set(["local:parent"]);
+    const queue = matterAttentionQueue(rows, { needsChildParents, sort: "updated" });
+    const [needsSection] = buildTimelineSections(rows, { ...options, needsChildParents });
+
+    expect(queue).toEqual([
+      "local:parent",
+      "local:approval",
+      "local:failed",
+      "local:new-done",
+      "local:old-done",
+    ]);
+    expect(needsSection?.items.map((entry) => entry.key)).toEqual(queue.slice(0, 3));
+  });
+});
+
+describe("nextAttentionKey", () => {
+  const queue = ["local:a", "local:b", "local:c"];
+
+  it("moves to the next chat and wraps around", () => {
+    expect(nextAttentionKey(queue, "local:a")).toBe("local:b");
+    expect(nextAttentionKey(queue, "local:c")).toBe("local:a");
+  });
+
+  it("starts at the first chat when the open one isn't queued", () => {
+    expect(nextAttentionKey(queue, "local:other")).toBe("local:a");
+    expect(nextAttentionKey(queue, null)).toBe("local:a");
+  });
+
+  it("has nowhere to go when nothing is queued", () => {
+    expect(nextAttentionKey([], "local:a")).toBeNull();
   });
 });
 

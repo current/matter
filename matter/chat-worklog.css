@@ -113,6 +113,11 @@
 [data-timeline-row-kind="turn-fold"] .border-b {
   border-bottom-width: 0;
 }
+/* "Working for" heads the live turn with no rule, and its rows sit right under it. */
+[data-timeline-row-kind="working"] > .border-b {
+  border-bottom-width: 0;
+  padding-bottom: 0;
+}
 
 /* The turn fold swaps a right chevron for a down one; a click turns the new one in from the
    old angle. Keyboard focus alone (`:focus-visible`) never spins it. */

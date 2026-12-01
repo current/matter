@@ -133,4 +133,19 @@ describe("MatterDelegationSettings", () => {
     });
     await expect.element(page.getByRole("checkbox", { name: /Claude pro/ })).not.toBeChecked();
   });
+
+  it("runs four subagents per account by default and can lift the limit", async () => {
+    await using _screen = await setup();
+    const cap = page.getByRole("combobox", { name: "Subagents per account" });
+    await expect.element(cap).toHaveTextContent("4");
+    await userEvent.click(cap);
+    await userEvent.click(page.getByRole("option", { name: "No limit" }));
+    expect(state.updateSettings).toHaveBeenCalledWith({ mattrDelegationMaxPerAccount: 0 });
+    await expect.element(cap).toHaveTextContent("No limit");
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Reset subagents per account to default" }),
+    );
+    expect(state.updateSettings).toHaveBeenLastCalledWith({ mattrDelegationMaxPerAccount: 4 });
+  });
 });

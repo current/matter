@@ -1,7 +1,8 @@
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, MAX_MATTER_DELEGATION_PER_ACCOUNT } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import type { ProviderInstanceEntry } from "../../providerInstances";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { MatterSwitchableAccounts } from "./MatterSwitchableAccounts";
 import { useSearchableSetting } from "./settingsSearch";
@@ -28,15 +29,23 @@ export function MatterDelegationSettings({
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["mattrMultiProviderDelegation"]);
   const paceMixed = useScopedSettingsMixed(["mattrDelegationBalanceByPace"]);
+  const capMixed = useScopedSettingsMixed(["mattrDelegationMaxPerAccount"]);
   if (scope.kind === "project" || scope.kind === "checkout") return null;
   const enabled = settings.mattrMultiProviderDelegation;
   const defaultEnabled = DEFAULT_SERVER_SETTINGS.mattrMultiProviderDelegation;
   const byPace = settings.mattrDelegationBalanceByPace;
   const defaultByPace = DEFAULT_SERVER_SETTINGS.mattrDelegationBalanceByPace;
+  const cap = settings.mattrDelegationMaxPerAccount;
+  const defaultCap = DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount;
+  const capLabel = (value: number) => (value === 0 ? gt("No limit") : String(value));
   return (
     <SettingsRow
       serverScoped
-      settingKeys={["mattrMultiProviderDelegation", "mattrDelegationBalanceByPace"]}
+      settingKeys={[
+        "mattrMultiProviderDelegation",
+        "mattrDelegationBalanceByPace",
+        "mattrDelegationMaxPerAccount",
+      ]}
       mixed={mixed}
       {...searchableSetting("matter-multi-provider-delegation")}
       description={gt(
@@ -97,6 +106,47 @@ export function MatterDelegationSettings({
                 disabled={disabled}
                 onCheckedChange={(next) => updateSettings({ mattrDelegationBalanceByPace: next })}
               />
+            </div>
+            <div className="mt-2 flex items-start justify-between gap-3 border-t border-border/40 pt-2">
+              <span className={disabled ? "min-w-0 opacity-64" : "min-w-0"}>
+                <span className="flex items-center gap-1 text-sm text-foreground">
+                  {gt("Subagents per account")}
+                  {cap !== defaultCap && !capMixed ? (
+                    <SettingResetButton
+                      ariaLabel={gt("Reset subagents per account to default")}
+                      onClick={() => updateSettings({ mattrDelegationMaxPerAccount: defaultCap })}
+                    />
+                  ) : null}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {gt("How many run at once on each account. More wait in a queue.")}
+                </span>
+              </span>
+              <Select
+                value={capMixed ? null : String(cap)}
+                disabled={disabled}
+                onValueChange={(value) => {
+                  const next = Number(value);
+                  if (Number.isInteger(next))
+                    updateSettings({ mattrDelegationMaxPerAccount: next });
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-28 shrink-0"
+                  aria-label={gt("Subagents per account")}
+                >
+                  <SelectValue>{capMixed ? gt("Mixed") : capLabel(cap)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {Array.from({ length: MAX_MATTER_DELEGATION_PER_ACCOUNT }, (_, index) => (
+                    <SelectItem key={index + 1} value={String(index + 1)}>
+                      {String(index + 1)}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="0">{gt("No limit")}</SelectItem>
+                </SelectPopup>
+              </Select>
             </div>
           </div>
         </>
