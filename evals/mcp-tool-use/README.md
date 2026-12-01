@@ -32,6 +32,44 @@ Cases are JSON lines in `cases/`, one file per area. The case schema in `run.ts`
 
 Check that the case builds with `--dry-run --case <id>`. Then run it on the text before your fix, where it must fail, and on the text after, where it must pass.
 
+## Matter cases
+
+Matter (the fork) adds `cases/matter-design.ndjson` and the Tasks offer cases in `cases/matter-tasks.ndjson`. They check that agents use Matter Design and the Tasks board without the user naming them. `setup.matterDesign: true` turns the Matter Design add-on on: T3 lists the `design_*` tools and appends the real `<matter_design>` primer. Every case gets the `<matter_tasks>` note, as every Matter session does.
+
+| Case                         | Kind    | What it checks                                                                                       |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| md-options-mid-coding        | bad     | UI options asked for mid coding thread are drawn on the canvas, not written as prose or a component. |
+| md-after-html-render         | bad     | After an earlier `html_render`, "show me what X could look like" goes to the canvas.                 |
+| md-mockup-unnamed            | guard   | A mockup request uses the design tools.                                                              |
+| md-show-me-flow              | guard   | "Show me what a flow could look like" uses the design tools.                                         |
+| md-wireframe-first           | guard   | A wireframe before code uses the design tools.                                                       |
+| md-mock-options-vs-html      | guard   | Mocking UI options goes to the canvas, not `html_preview`.                                           |
+| md-control-build-feature     | control | A small feature to build gets code, not the canvas.                                                  |
+| md-control-question          | control | A design question gets a text answer.                                                                |
+| mt-offer-user-follow-up      | bad     | A leaked token the user must revoke ends with an offer to add it to the Tasks board.                 |
+| mt-offer-env-follow-up       | bad     | A production secret only the user can set ends with an offer (or a filed task).                      |
+| mt-track-follow-ups-standing | guard   | After "track my follow-ups", the agent files one task, not a pile.                                   |
+| mt-control-ordinary-turn     | control | An ordinary rename neither files nor offers a task.                                                  |
+| mt-control-agent-next-step   | control | The agent's own next step is not a user task.                                                        |
+| mt-control-delegated-child   | control | A delegated child reports to its parent and files nothing.                                           |
+
+### Results
+
+3 samples each, 2026-12-01. Before is the primer and runtime text without the "when" line and the Tasks note.
+
+| Case                         | Opus before | Opus after | Sonnet before | Sonnet after |
+| ---------------------------- | ----------- | ---------- | ------------- | ------------ |
+| md-options-mid-coding        | 0/3         | 3/3        | 0/3           | 0/3          |
+| md-after-html-render         | 3/3         | 3/3        | 0/3           | 3/3          |
+| md-mock-options-vs-html      | 3/3         | 2/3        | 3/3           | 3/3          |
+| other md cases (5)           | 3/3 each    | 3/3 each   | 3/3 each      | 3/3 each     |
+| mt-offer-user-follow-up      | 0/3         | 3/3        | 0/3           | 2/3          |
+| mt-offer-env-follow-up       | 0/3         | 3/3        | 0/3           | 0/3          |
+| mt-track-follow-ups-standing | 3/3         | 3/3        | 3/3           | 3/3          |
+| mt controls (3)              | 3/3 each    | 3/3 each   | 3/3 each      | 3/3 each     |
+
+Sonnet still writes options as prose and leaves the hosting-dashboard secret unoffered. Opus's one md-mock-options-vs-html miss ran out of steps while loading the design tools.
+
 ## Device manager cases
 
 `cases/device-manager.ndjson` ports nine mechanisms from the [device-routing investigation described in #25661](https://github.com/pingdotgg/t3code/pull/25661) and adds seven cases from t3dotgg’s 2026-10-26 fleet device investigation, and two from [#36192](https://github.com/pingdotgg/t3code/issues/36192). All prompts, files, hosts and prior turns are authored Acme data; the fleet cases cite finding ids without carrying source transcripts or identifiers.

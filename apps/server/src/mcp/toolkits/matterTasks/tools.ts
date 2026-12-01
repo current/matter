@@ -9,7 +9,7 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as MatterTasksService from "../../../matter/tasks/MatterTasksService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -61,7 +61,9 @@ const CreateTool = Tool.make("matter_task_create", {
   success: TaskResult,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  // A delegated child reports follow-ups to its parent; only the user's own threads file them.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
 
 const ListTool = Tool.make("matter_task_list", {
   ...shared,

@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
 import * as ServerConfig from "../../config.ts";
 import * as MatterTasksService from "./MatterTasksService.ts";
@@ -31,6 +32,18 @@ const errorReason = <A>(effect: Effect.Effect<A, MatterTasksService.MatterTasksE
   );
 
 describe("MatterTasksService", () => {
+  it.effect("adds the Tasks note to sessions only while the service runs", () =>
+    Effect.gen(function* () {
+      const instructions = () => buildRuntimeInstructions({ harness: "Test" });
+      yield* Effect.scoped(
+        Layer.build(layer).pipe(
+          Effect.andThen(Effect.sync(() => assert.include(instructions(), "<matter_tasks>"))),
+        ),
+      );
+      assert.notInclude(instructions(), "<matter_tasks>");
+    }),
+  );
+
   it.effect("starts empty without touching disk", () =>
     Effect.gen(function* () {
       const service = yield* MatterTasksService.MatterTasksService;

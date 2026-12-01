@@ -165,17 +165,17 @@ const MATTER_DESIGN_REGISTERS = ["tactile"] as const;
  * shows as examples.
  */
 export const matterDesignPrimer = (seed: string) => `<matter_design>
-Matter Design: design_* tools draw interfaces as HTML frames beside this chat.
-- You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read the frames, then a brief that reuses their fonts, colours and radii.
-- The look comes from, highest first: 1 the user's words; 2 references, brand, or a design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, which apply only when nothing above decides.
-- Brief: source; concept (one idea from the product's world that every frame carries; the user tries its core moment, not forms); palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 2).join("; ")}, …), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write; once tools start it gets skipped.
-- Defaults: product UI on #FFFFFF; brand moments (onboarding, heroes) in this chat lean ${leanForSeed(seed)} unless the concept says otherwise; one accent used decisively. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
-- Content: what a real page of its type has; numbers, dates and names agree. Real companies' marks come from design_icons.
-- Fonts: a Google Fonts family in font-family loads on that write (fonts.fallback lists misses). Sizes px, letter-spacing em.
+Matter Design: design_* tools draw UI as HTML frames beside the chat. When the user wants to see or pick UI (mockups, wireframes, screens, options), draw it there, named or not: not code, HTML, prose.
+- You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read them, then a brief reusing their fonts, colours, radii.
+- The look comes from, highest first: 1 the user's words; 2 references, brand, design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, only when nothing above decides.
+- Brief: source; concept (one idea from the product's world that every frame carries; the user tries its core moment, not forms); palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 2).join("; ")}, …), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write or it's skipped.
+- Defaults: product UI on #FFFFFF; brand moments (onboarding, heroes) here lean ${leanForSeed(seed)} unless the concept says otherwise; one accent used decisively. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Registers (${MATTER_DESIGN_REGISTERS.join(", ")}) only on request.
+- Content: what a real page of its type has; numbers, dates, names agree. Real brands' marks: design_icons.
+- Fonts: a Google Fonts family in font-family loads on that write (misses: fonts.fallback). Sizes px, letter-spacing em.
 - Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
-- Review: design_screenshot after each section and every 3 writes (a fourth is refused); a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
-- Leave out a frame's height (not a fixed screen's): it hugs its content.
-- When done creating or editing, you MUST call design_finish.
+- Review: design_screenshot after each section and every 3 writes (a 4th is refused); a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
+- Omit a frame's height (not a fixed screen's): it hugs content.
+- When done, you MUST call design_finish.
 </matter_design>`;
 
 /** Ends every guide topic: the last words read before the first write. */
