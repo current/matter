@@ -43,7 +43,7 @@ export function sanitizeCanvasTokenValue(name: string, value: string): string {
 const escapeName = (name: string) => name.replace(/[-]/g, "\\-");
 
 /** `var(--from…)` written as `var(--to…)`. */
-export function renameVariableReferences(value: string, from: string, to: string): string {
+function renameVariableReferences(value: string, from: string, to: string): string {
   return value.replace(new RegExp(`var\\(\\s*${escapeName(from)}(?=\\s*[,)])`, "g"), `var(${to}`);
 }
 
