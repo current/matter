@@ -108,7 +108,7 @@ const WEIGHT_KEYS: Readonly<Record<number, string>> = {
 };
 
 /** Layers with their own text: the Text, Underline and Text stroke sections apply. */
-export const textTargets = (model: InspectorModel) =>
+const textTargets = (model: InspectorModel) =>
   model.targets.filter((target) => target.hasText && !target.isFrame);
 
 /** A style option: a weight, upright or italic ("700" or "700i"). */

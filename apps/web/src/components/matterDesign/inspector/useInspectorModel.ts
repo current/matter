@@ -310,7 +310,7 @@ export type InspectorModel = {
 };
 
 /** The model over `targets`, outside React (keyboard commands build one when they run). */
-export function makeInspectorModel(
+function makeInspectorModel(
   editor: CanvasEditorApi,
   targets: readonly InspectorTarget[],
 ): InspectorModel {

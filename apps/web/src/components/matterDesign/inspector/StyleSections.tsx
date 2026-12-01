@@ -410,7 +410,7 @@ const OUTLINE_RESET: StylePatch = {
 };
 
 /** Outline is shown for layers that are not text-only. */
-export const outlineTargets = (model: InspectorModel) =>
+const outlineTargets = (model: InspectorModel) =>
   model.targets.filter((target) => !target.isFrame && !(target.hasText && !target.container));
 
 const hasOutline = (target: InspectorTarget) =>

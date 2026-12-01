@@ -77,7 +77,7 @@ function normalizeFill(fill: Fill): Fill {
 }
 
 /** A target's fill stack, read from its stored style (asset URLs as authored). */
-export function fillsOf(target: InspectorTarget): Fill[] {
+function fillsOf(target: InspectorTarget): Fill[] {
   const color = resolveCssColor(target.computed["background-color"]);
   // A colour wider than sRGB stays as written, so the picker can show it as clipped.
   const specified = target.specified("background-color");

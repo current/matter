@@ -20,7 +20,7 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../lib/matterDesignApi", () => ({ ensureMatterDesignApi: () => native.canvas }));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import {
   element,

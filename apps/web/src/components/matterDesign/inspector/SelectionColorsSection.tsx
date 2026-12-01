@@ -35,7 +35,7 @@ type ColorUse = {
 export type SelectionColor = { color: Rgba; uses: ColorUse[] };
 
 /** Collects the distinct colours in the selected frames and layers, most used first. */
-export function collectSelectionColors(model: InspectorModel): SelectionColor[] {
+function collectSelectionColors(model: InspectorModel): SelectionColor[] {
   const groups: SelectionColor[] = [];
   const seen = new Set<string>();
   const add = (value: string, use: ColorUse) => {
@@ -133,7 +133,7 @@ export function collectSelectionColors(model: InspectorModel): SelectionColor[] 
 }
 
 /** The patches that repaint `from` as `to` wherever the group uses it, by layer. */
-export function recolorPatches(
+function recolorPatches(
   group: SelectionColor,
   to: string,
 ): Map<string, { item: CanvasSelectionItem; patch: StylePatch }> {

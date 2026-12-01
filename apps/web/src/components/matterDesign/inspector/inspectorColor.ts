@@ -12,7 +12,7 @@ const toLinear = (value: number) =>
 const fromLinear = (value: number) =>
   value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
 
-export function rgbaToLinear(color: Rgba): LinearRgb {
+function rgbaToLinear(color: Rgba): LinearRgb {
   return { r: toLinear(color.r / 255), g: toLinear(color.g / 255), b: toLinear(color.b / 255) };
 }
 
@@ -22,7 +22,7 @@ export function linearToRgba(color: LinearRgb, alpha = 1): Rgba {
   return { r: byte(color.r), g: byte(color.g), b: byte(color.b), a: clamp(alpha, 0, 1) };
 }
 
-export function linearToOklab({ r, g, b }: LinearRgb): Oklab {
+function linearToOklab({ r, g, b }: LinearRgb): Oklab {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -33,7 +33,7 @@ export function linearToOklab({ r, g, b }: LinearRgb): Oklab {
   };
 }
 
-export function oklabToLinear({ l: lightness, a, b }: Oklab): LinearRgb {
+function oklabToLinear({ l: lightness, a, b }: Oklab): LinearRgb {
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -51,7 +51,7 @@ export function rgbaToOklch(color: Rgba): Oklch {
   return { l, c, h };
 }
 
-export function oklchToLinear({ l, c, h }: Oklch): LinearRgb {
+function oklchToLinear({ l, c, h }: Oklch): LinearRgb {
   const radians = (h * Math.PI) / 180;
   return oklabToLinear({ l, a: c * Math.cos(radians), b: c * Math.sin(radians) });
 }
@@ -68,7 +68,7 @@ export function rgbaToHsv(color: Rgba): Hsv {
   return { h: (((h * 60) % 360) + 360) % 360, s: max === 0 ? 0 : delta / max, v: max };
 }
 
-export function hsvToRgba({ h, s, v }: Hsv, alpha = 1): Rgba {
+function hsvToRgba({ h, s, v }: Hsv, alpha = 1): Rgba {
   const f = (n: number) => {
     const k = (n + h / 60) % 6;
     return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
