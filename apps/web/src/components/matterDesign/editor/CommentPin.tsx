@@ -13,7 +13,7 @@ export const COMMENT_PIN_SIZE = 26;
 type AgentAuthor = Extract<CanvasCommentAuthor, { kind: "agent" }>;
 
 /** First letter of the user's name; Matter keeps no profile name, so the pin shows a person glyph. */
-export function useCommentUserInitial(): string | null {
+export function commentUserInitial(): string | null {
   return null;
 }
 
@@ -66,11 +66,11 @@ export function CommentAvatar({
       aria-hidden
       className={cn(
         "flex size-5 shrink-0 items-center justify-center rounded-full text-3xs font-semibold",
-        shape === "drop" && "rounded-bl-[calc(var(--radius-sm)-2px)]",
+        shape === "drop" && "rounded-bl-xs",
         resolved
           ? "bg-muted-foreground/45 text-white"
           : author.kind === "agent"
-            ? "bg-popover shadow-[0_0_0_1px_rgb(0_0_0/0.1)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12)]"
+            ? "bg-popover ring-1 ring-border ring-inset"
             : "bg-primary text-primary-foreground",
         className,
       )}
@@ -149,11 +149,9 @@ export function CommentPin({
   const unreadShown = unread && !resolved;
   const agentReply = thread ? agentReplies(thread).at(-1)?.author : undefined;
   const preview = hovered && !active && first;
-  const shadow = active
-    ? "shadow-md ring-3 ring-accent"
-    : "shadow-[0_2px_8px_rgb(0_0_0/0.18)]";
+  const shadow = active ? "shadow-md ring-3 ring-accent" : "shadow-md";
   const body: ReactNode = preview ? (
-    <span className="flex items-center gap-2 rounded-full rounded-bl-sm bg-popover py-0.75 ps-0.75 pe-3 shadow-[0_4px_14px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.04)]">
+    <span className="flex items-center gap-2 rounded-full rounded-bl-sm bg-popover py-0.75 ps-0.75 pe-3 shadow-lg ring-1 ring-border/50">
       <CommentAvatar
         author={first.author}
         userInitial={userInitial}
@@ -180,10 +178,10 @@ export function CommentPin({
         author={author}
         userInitial={userInitial}
         resolved={resolved}
-        className="size-auto flex-1 rounded-bl-[calc(var(--radius-sm)-2px)]"
+        className="size-auto flex-1 rounded-bl-xs"
       />
       {agentReply && !resolved && (
-        <span className="absolute -end-1.25 -top-1.25 flex size-3.5 items-center justify-center rounded-full bg-popover shadow-[0_1px_3px_rgb(0_0_0/0.2)]">
+        <span className="absolute -end-1.25 -top-1.25 flex size-3.5 items-center justify-center rounded-full bg-popover shadow-sm">
           <CommentAgentGlyph author={agentReply} className="size-2" />
         </span>
       )}
@@ -203,7 +201,7 @@ export function CommentPin({
       data-canvas-comment-pin=""
       aria-label={unreadShown && label ? gt("{label}, unread", { label }) : label}
       aria-expanded={active}
-      className="pointer-events-auto absolute bottom-0 left-0 flex rounded-full rounded-bl-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="pointer-events-auto absolute bottom-0 left-0 flex rounded-full rounded-bl-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onPointerDown={(event) => event.stopPropagation()}

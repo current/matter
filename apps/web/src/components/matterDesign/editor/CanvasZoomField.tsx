@@ -30,6 +30,7 @@ export function CanvasZoomField({
   const [draft, setDraft] = useState(() => percentOf(zoom));
   const [editing, setEditing] = useState(false);
   const value = editing ? draft : percentOf(zoom);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the field after the menu has moved focus into its popup
   useEffect(() => {
     if (!autoFocus) return;
     // The menu moves focus to its popup when it opens; take it once that has happened.

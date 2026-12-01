@@ -1,16 +1,19 @@
 import { SearchIcon } from "lucide-react";
-import { cn } from "~/lib/utils";
-import { Input, type InputProps } from "../../ui/input";
+import type { InputProps } from "../../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 
-/** A small search field: Matter's input with a leading magnifier. */
-export function SearchInput({ className, size = "sm", ...props }: InputProps) {
+/** A small search field: Matter's input group with a leading magnifier. */
+export function SearchInput({
+  className,
+  size = "sm",
+  ...props
+}: InputProps & { className?: string }) {
   return (
-    <div className="relative w-full">
-      <Input size={size} className={cn("[&>[data-slot=input]]:pl-7.5", className)} {...props} />
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/70"
-      />
-    </div>
+    <InputGroup className={className}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden="true" className="size-3.5" />
+      </InputGroupAddon>
+      <InputGroupInput type="text" size={size} {...props} />
+    </InputGroup>
   );
 }

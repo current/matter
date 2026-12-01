@@ -1,7 +1,7 @@
 // The canvas keyboard map: which press means which editor command (in precedence order), which
 // key events the canvas may handle, and the guide of documented presses tooltips read.
 
-import { msg, useMessages } from "gt-react";
+import { msg } from "gt-react";
 import type { KeybindingShortcut } from "@t3tools/contracts";
 import { formatShortcutLabel } from "~/keybindings";
 import { isMacPlatform } from "~/lib/utils";
@@ -405,8 +405,6 @@ export function canvasShortcutLabel(
   });
 }
 
-/* ------------------------------------------------------------------ the guide */
-
 /** One press of a documented shortcut: the key (lower case) and its modifiers. */
 export type CanvasShortcutPress = {
   key: string;
@@ -733,19 +731,4 @@ export function canvasMenuShortcut(
       : CANVAS_SHORTCUT_GUIDE.find((item) => sameShortcut(item.shortcut, shortcut))?.press;
   const found = pressed ? pressShortcut(pressed, platform) : null;
   return found ? { detail: formatShortcutLabel(found, platform) } : {};
-}
-
-/**
- * The guide as rows of the app's shortcuts sheet: a translation key and the press spelled for
- * `platform`. Presses the platform does not have are left out.
- */
-export function canvasShortcutSheetRows(
-  platform: string,
-): { id: string; label: string; shortcutLabel: string }[] {
-  return CANVAS_SHORTCUT_GUIDE.flatMap((item) => {
-    const shortcutLabel = pressLabel(item.press, platform);
-    return shortcutLabel
-      ? [{ id: `canvas:${JSON.stringify(item.shortcut)}`, label: item.label, shortcutLabel }]
-      : [];
-  });
 }

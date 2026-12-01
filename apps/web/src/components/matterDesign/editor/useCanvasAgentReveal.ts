@@ -4,7 +4,8 @@
 // as context, through the animated camera.
 
 import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { canvasActivityKey, useCanvasActivityStore } from "../canvasStores";
 import { INSPECTOR_ROOT_ATTRIBUTE } from "./canvasTextSession";
 import type { useCanvasCameraCommands } from "./useCanvasCamera";
@@ -93,16 +94,14 @@ export function useCanvasAgentReveal({
   /** The user is mid-gesture, typing into a text layer or writing a comment. */
   busy: () => boolean;
 }) {
-  const latest = useRef({ frames, cameraPlaced, commands, busy });
-  useLayoutEffect(() => {
-    latest.current = { frames, cameraPlaced, commands, busy };
-  });
+  const latest = useStableCallback(() => ({ frames, cameraPlaced, commands, busy }));
   /** `threadId\nframeId` pairs already handled in the agent's current turn. */
   const handled = useRef(new Set<string>());
   const lastInput = useRef(0);
   const checkNow = useRef<() => void>(() => {});
 
   // Any press, key or wheel on the canvas counts as the user being at work.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native capture listeners on the viewport DOM note the user's last input
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -118,11 +117,12 @@ export function useCanvasAgentReveal({
   }, [root]);
 
   const key = canvasActivityKey(workId, pageId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the agent activity store and moves the live camera to frames agents write
   useEffect(() => {
     handled.current.clear();
     const check = () => {
       const element = root.current;
-      const current = latest.current;
+      const current = latest();
       if (!element) return;
       const entries = useCanvasActivityStore.getState().frames[key] ?? {};
       const now = Date.now();
@@ -170,9 +170,10 @@ export function useCanvasAgentReveal({
     check();
     return useCanvasActivityStore.subscribe(check);
     // `frames` is read through `latest`; a new frame re-runs the check below.
-  }, [camera, key, root]);
+  }, [camera, key, latest, root]);
 
   // The frame an agent is writing can land after its activity: check once it does.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync, react/exhaustive-effect-dependencies -- A new frame re-runs the activity store check, which may have waited for it.
   useEffect(() => checkNow.current(), [frames.length]);
 }
 

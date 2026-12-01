@@ -9,13 +9,13 @@ import {
   memo,
   useImperativeHandle,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
   type RefObject,
 } from "react";
 import { useGT } from "gt-react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { sizingModeOf } from "../inspector/layoutPatches";
 import { readTarget } from "../inspector/useInspectorModel";
@@ -152,6 +152,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
 }) {
   const editor = useCanvasEditor();
   const { selection, editingText, readOnly, domVersion, page, camera, viewport } = editor;
+  const { elementFor, layers } = editor;
   const tool = useCanvasEditorStore((state) => state.tool);
   const panelHover = useCanvasEditorStore((state) => state.panelHover);
   const container = useRef<HTMLDivElement>(null);
@@ -167,6 +168,8 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   });
 
   // Boxes are measured in world pixels, so the camera moving never needs a new measurement.
+  // `page` and `domVersion` signal new layers and re-rendered DOM.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered frames' DOM a frame after it changes
   useLayoutEffect(() => {
     const id = requestAnimationFrame(() => {
       const element = root.current;
@@ -181,14 +184,14 @@ export const CanvasOverlay = memo(function CanvasOverlay({
             ? { x: frame.x, y: frame.y, width: frame.width, height: frame.height }
             : null;
         }
-        const node = editor.elementFor(item);
+        const node = elementFor(item);
         const box = node ? elementBox(node, origin) : null;
         return box ? screenToWorldRect(box, view) : null;
       };
       const measure = (item: CanvasSelectionItem): Measured | null => {
         const bounds = rectOf(item);
         if (!bounds) return null;
-        const node = item.kind === "layer" ? editor.elementFor(item) : null;
+        const node = item.kind === "layer" ? elementFor(item) : null;
         const angle = node ? layerAngle(node) : 0;
         const size = node && angle ? layoutSize(node) : null;
         const rect = size
@@ -203,7 +206,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       };
       const target = panelHover ?? hover;
       const only = selection.length === 1 ? selection[0]! : null;
-      const parent = only && altHeld ? parentSelection(editor.layers(only.frameId), only) : null;
+      const parent = only && altHeld ? parentSelection(layers(only.frameId), only) : null;
       const measured = selection.flatMap((item) => {
         const box = measure(item);
         return box ? [box] : [];
@@ -211,13 +214,13 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       // Flex layouts show their structure: a selected layer's flex parent, and while a child of
       // a selected flex container is hovered, that child's siblings.
       const isFlex = (item: CanvasSelectionItem | null): item is CanvasSelectionItem => {
-        const node = item?.kind === "layer" ? editor.elementFor(item) : null;
+        const node = item?.kind === "layer" ? elementFor(item) : null;
         return node !== null && getComputedStyle(node).display.includes("flex");
       };
-      const onlyParent = only ? parentSelection(editor.layers(only.frameId), only) : null;
+      const onlyParent = only ? parentSelection(layers(only.frameId), only) : null;
       const flexParent = isFlex(onlyParent) ? rectOf(onlyParent) : null;
       const flexSiblings: Geometry["flexSiblings"] = [];
-      const index = only ? editor.layers(only.frameId) : undefined;
+      const index = only ? layers(only.frameId) : undefined;
       if (
         only?.kind === "layer" &&
         target?.kind === "layer" &&
@@ -243,28 +246,27 @@ export const CanvasOverlay = memo(function CanvasOverlay({
         flexSiblings,
         spacing:
           only && measured.length === 1 && !measured[0]!.angle
-            ? spacingHandles(editor, only, measured[0]!.rect, origin, view)
+            ? spacingHandles({ elementFor }, only, measured[0]!.rect, origin, view)
             : [],
         radii: Object.fromEntries(
           [...agentFrames].map((frameId) => [
             frameId,
-            editor.elementFor({ kind: "frame", frameId })
-              ? getComputedStyle(editor.elementFor({ kind: "frame", frameId })!).borderRadius
+            elementFor({ kind: "frame", frameId })
+              ? getComputedStyle(elementFor({ kind: "frame", frameId })!).borderRadius
               : "0px",
           ]),
         ),
       });
     });
     return () => cancelAnimationFrame(id);
-    // `page` and `domVersion` signal new layers and re-rendered DOM; the editor's functions
-    // are stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     altHeld,
     agentFrames,
     camera,
+    elementFor,
     frames,
     hover,
+    layers,
     nonce,
     page,
     panelHover,
@@ -278,26 +280,15 @@ export const CanvasOverlay = memo(function CanvasOverlay({
     single?.item.kind === "layer" ? editor.layers(single.item.frameId) : undefined;
   // The badge: the selection's W × H, each led by its sizing mode when it is not fixed.
   const gt = useGT();
-  const singleModes = useMemo(() => {
-    if (single?.item.kind !== "layer") return null;
-    const target = readTarget(editor, single.item);
-    return target
-      ? { width: sizingModeOf(target, "width"), height: sizingModeOf(target, "height") }
-      : null;
-    // `domVersion` is the signal for a changed layout.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [single?.key, domVersion]);
-  const sizingNames = useMemo(
-    () => ({
-      fit: gt("Fit"),
-      fill: gt("Fill"),
-      relative: gt("Relative"),
-    }),
-    [gt],
-  );
+  // The item is the selection's own object, so a new measurement of it reads nothing again.
+  const singleItem = single?.item;
+  const singleTarget = singleItem?.kind === "layer" ? readTarget(editor, singleItem) : null;
+  const singleModes = singleTarget
+    ? { width: sizingModeOf(singleTarget, "width"), height: sizingModeOf(singleTarget, "height") }
+    : null;
+  const sizingNames = { fit: gt("Fit"), fill: gt("Fill"), relative: gt("Relative") };
   const chipMeta = (rect: WorldRect) => [sizeBadgeText(rect, singleModes, sizingNames)];
-  const latest = useRef({ single, chipMeta });
-  latest.current = { single, chipMeta };
+  const latestChip = useStableCallback(() => ({ single, chipMeta }));
 
   useImperativeHandle(
     handle,
@@ -311,7 +302,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           box.style.setProperty("--canvas-box-dy", `${dy}px`);
         }
         const group = overlay.querySelector<HTMLElement>("[data-canvas-selection-group]");
-        const { single: current, chipMeta: meta } = latest.current;
+        const { single: current, chipMeta: meta } = latestChip();
         if (!group || !current || !keys.has(current.key)) return;
         group.style.setProperty("--sel-dx", `${dx}px`);
         group.style.setProperty("--sel-dy", `${dy}px`);
@@ -330,11 +321,12 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       },
       settle: () => setNonce((value) => value + 1),
     }),
-    [],
+    [latestChip],
   );
 
   // A new measurement replaces whatever a gesture previewed, its chip text included, and moves
   // the size badge: comment pins step off it.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears gesture previews written to the overlay DOM and moves comment pins once a measurement renders
   useLayoutEffect(() => {
     const overlay = container.current;
     if (!overlay) return;
@@ -343,7 +335,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       "[data-canvas-box],[data-canvas-selection-group]",
     ))
       for (const property of LIVE_PROPERTIES) element.style.removeProperty(property);
-    const { single: current, chipMeta: meta } = latest.current;
+    const { single: current, chipMeta: meta } = latestChip();
     if (!current) return;
     const values = meta(current.rect);
     for (const span of overlay.querySelectorAll<HTMLElement>(
@@ -352,9 +344,10 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       const value = values[Number(span.getAttribute(CHIP_META_ATTRIBUTE))];
       if (value !== undefined && span.textContent !== value) span.textContent = value;
     }
-  }, [geometry, root]);
+  }, [geometry, latestChip, root]);
 
   // A zoom moves the badge (screen-sized, under the selection) against the pins it may cover.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the live camera, which zooms without a render
   useLayoutEffect(() => {
     let zoom = camera.get().zoom;
     return camera.subscribe((view) => {

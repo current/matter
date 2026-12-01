@@ -34,10 +34,10 @@ export const exportEntriesOf = (editor: CanvasEditorApi, item: CanvasSelectionIt
 /** The file label: the layer name, else the first 20 characters of its text. */
 export function exportNodeLabel(editor: CanvasEditorApi, item: CanvasSelectionItem): string {
   const frame = editor.frame(item.frameId);
-  if (item.kind === "frame") return frame?.title ?? "Frame";
+  if (item.kind === "frame") return frame?.title ?? m(msg("Frame"));
   const index = editor.layers(item.frameId);
   const node = index?.nodes.get(item.layerId);
-  if (!index || !node) return frame?.title ?? "Layer";
+  if (!index || !node) return frame?.title ?? m(msg("Layer"));
   if (node.type === "element" && node.attributes["data-name"]?.trim())
     return node.attributes["data-name"].trim();
   const text =

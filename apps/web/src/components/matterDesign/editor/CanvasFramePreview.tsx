@@ -24,6 +24,7 @@ export const CanvasFramePreview = memo(function CanvasFramePreview({
   context?: DesignRenderContext;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- renders the frame's layers into its shadow root, a DOM tree React does not own
   useLayoutEffect(() => {
     const element = host.current!;
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });

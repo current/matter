@@ -47,3 +47,15 @@
     transform: translateY(0);
   }
 }
+[data-canvas-agent-pulse] {
+  animation: canvas-agent-pulse 1.6s ease-in-out 3;
+}
+[data-canvas-agent-rain] > span > span {
+  animation: canvas-agent-rain 1.2s ease-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-canvas-agent-pulse],
+  [data-canvas-agent-rain] > span > span {
+    animation: none;
+  }
+}

@@ -25,12 +25,7 @@ import {
   useCanvasCommentActions,
 } from "./CanvasComments";
 import { useCanvasEditor } from "./CanvasEditorContext";
-import {
-  agentReplies,
-  CommentAgentGlyph,
-  CommentAvatar,
-  useCommentUserInitial,
-} from "./CommentPin";
+import { agentReplies, CommentAgentGlyph, CommentAvatar, commentUserInitial } from "./CommentPin";
 
 /**
  * The count beside the panel's "Comments" tab: the open threads the panel lists, on every page
@@ -60,18 +55,15 @@ const readShowResolved = () => {
 };
 
 /**
- * The Comments panel: every thread of the work,
- * with Search, Sort (Newest first, Oldest first, By page), author and page filters and a stored
- * Show resolved toggle; unread threads carry a dot. A row opens its thread on the canvas,
- * switching to its page, and pans to the pin (showing comments again if ⇧C hid them); resolved
- * rows reopen in place unless the work is read only.
+ * The Comments panel: every thread of the work, with Search, Sort (Newest first, Oldest first, By
+ * page), author and page filters and a stored Show resolved toggle; unread threads carry a dot.
  */
 export function CanvasCommentsPanel({ className }: { className?: string }) {
   const gt = useGT();
   const editor = useCanvasEditor();
   const { work, page, activeCommentId } = editor;
   const actions = useCanvasCommentActions();
-  const userInitial = useCommentUserInitial();
+  const userInitial = commentUserInitial();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [author, setAuthor] = useState<Author>("anyone");
@@ -256,7 +248,7 @@ function CommentRow({
         aria-current={active || undefined}
         data-comment-row={thread.id}
         className={cn(
-          "flex w-full items-start gap-2 rounded-md px-2 py-1.75 text-start text-[13px] outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-active:bg-accent",
+          "flex w-full items-start gap-2 rounded-md px-2 py-1.75 text-start text-xs outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-active:bg-accent",
           resolved && onReopen && "pe-20",
         )}
         onClick={onSelect}
