@@ -865,7 +865,10 @@ export function summarizeToolGroup(
     else groups.set(key, { action, t3Action, entries: [entry] });
   }
   if (designCounts.size > 0 && groups.size === 0 && sources.size === 0) {
-    return { summary: matterDesignToolGroupSummary(designCounts, resolve), hasFailure: designFailed };
+    return {
+      summary: matterDesignToolGroupSummary(designCounts, resolve),
+      hasFailure: designFailed,
+    };
   }
   const summaries = [...groups].map(([action, group], index) => ({
     index,

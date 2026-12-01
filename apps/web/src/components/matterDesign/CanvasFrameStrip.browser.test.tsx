@@ -207,7 +207,9 @@ describe("design selection chip", () => {
       .getBoundingClientRect();
     expect(chipBox.height).toBe(28);
     // No thumbnail: nothing letterboxes a frame inside the composer.
-    expect(screen.container.querySelector("[data-matter-design-selection-chip] [inert]")).toBeNull();
+    expect(
+      screen.container.querySelector("[data-matter-design-selection-chip] [inert]"),
+    ).toBeNull();
     const clear = { threadId, workId: "work1", pageId: "page1", items: [] };
     await vi.waitFor(() =>
       expect(api.setChatSelection).toHaveBeenCalledWith({

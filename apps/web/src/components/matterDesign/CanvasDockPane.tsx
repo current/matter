@@ -8,12 +8,7 @@ import { observeResize } from "../../lib/observeResize";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { CanvasPageMenu } from "./CanvasPageMenu";
-import {
-  askInChat,
-  CanvasHeaderStatus,
-  CanvasStatus,
-  useCanvasWorkArchiving,
-} from "./canvasPane";
+import { askInChat, CanvasHeaderStatus, CanvasStatus, useCanvasWorkArchiving } from "./canvasPane";
 import { updateCanvasPane } from "./canvasPaneOpen";
 import { useCanvasWork } from "./canvasWorkCache";
 import { CanvasEditorProvider, useCanvasEditor } from "./editor/CanvasEditorContext";
