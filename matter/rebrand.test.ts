@@ -135,6 +135,11 @@ describe("matter/rebrand", () => {
     );
     expect(zipViewer).toBe(`gt("Archive contents"); gt("Back to archive");`);
 
+    const designCopy = `gt("Archive", { $context: "section of archived design canvases" }); gt("Canvas archived"); <T>Restore this design from Archive to chat about it.</T>`;
+    expect(
+      rebrandSource(designCopy, "/repo/apps/web/src/components/matterDesign/CanvasLibraryView.tsx"),
+    ).toBe(designCopy);
+
     const streamAnimations = rebrandSource(
       `name: msg("Rise & Settle", { $context: "streaming text animation" }),\ndescription: msg("New words settle in from a soft blur, with a caret", { $context: "streaming text animation" }),`,
       "/repo/apps/web/src/matterStreamAnimation.ts",

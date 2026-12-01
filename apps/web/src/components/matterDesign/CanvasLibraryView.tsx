@@ -559,6 +559,7 @@ export default function CanvasLibraryView() {
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedPicker<Section>
               ariaLabel={gt("Library sections")}
+              className="w-fit [&>button]:px-3"
               value={section}
               disabled={!connection.supported}
               onValueChange={(next) => goTo(next)}
@@ -569,16 +570,17 @@ export default function CanvasLibraryView() {
               ]}
             />
             <div className="ms-auto flex min-w-0 items-center gap-2">
-              <div className="w-56 max-w-full">
+              <div className="w-56 min-w-40 max-w-full">
                 <SearchInput
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder={gt("Search canvases")}
+                  placeholder={gt("Search", { $context: "search field for design canvases" })}
                   aria-label={gt("Search canvases")}
                 />
               </div>
               <SegmentedPicker<View>
                 iconOnly
+                className="w-fit [&>button]:px-2"
                 ariaLabel={gt("Library layout")}
                 value={view}
                 onValueChange={(next) => {

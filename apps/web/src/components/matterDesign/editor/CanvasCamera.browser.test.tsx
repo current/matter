@@ -245,6 +245,59 @@ describe("per-client camera", () => {
     }
   });
 
+  it("fits again in a canvas of another size until the user moves the camera", async () => {
+    using _canvas = setup();
+    const frames = [frame("desktop", 0, 1440, 1475)];
+    const work = workWith([page("page1", frames)]);
+    // The chat's side pane fits the frame first; the full editor then opens wider.
+    const pane = await mount(work, [{ pageId: "page1", label: "pane", width: 200 }]);
+    await vi.waitFor(() => expectCamera("pane", fitFor("pane", frames)));
+    await sleep(CANVAS_FIRST_FIT_SETTLE_MS + 100);
+    await pane.screen.unmount();
+
+    const editor = await mount(work, [{ pageId: "page1", label: "editor", width: 700 }]);
+    try {
+      await vi.waitFor(() => expectCamera("editor", fitFor("editor", frames)));
+      wheel("editor", 0, 40);
+      await vi.waitFor(() =>
+        expect(camera("editor").y).toBeCloseTo(fitFor("editor", frames).y - 40),
+      );
+      const moved = camera("editor");
+      await sleep(CANVAS_FIRST_FIT_SETTLE_MS + 100);
+      await editor.screen.unmount();
+
+      // A camera the user placed is restored as they left it.
+      const reopened = await mount(work, [{ pageId: "page1", label: "pane", width: 200 }]);
+      await vi.waitFor(() => expectCamera("pane", moved));
+      await reopened.screen.unmount();
+    } finally {
+      await editor.screen.unmount().catch(() => {});
+    }
+  });
+
+  it("zooms to fit every frame on ⇧1 once the user moved the camera", async () => {
+    using _canvas = setup();
+    const frames = [frame("desktop", 0, 1440, 1475)];
+    const { screen } = await mount(workWith([page("page1", frames)]), [
+      { pageId: "page1", label: "editor", width: 700 },
+    ]);
+    try {
+      await vi.waitFor(() => expectCamera("editor", fitFor("editor", frames)));
+      wheel("editor", 200, 300);
+      await vi.waitFor(() =>
+        expect(camera("editor").y).toBeCloseTo(fitFor("editor", frames).y - 300),
+      );
+      const root = viewportOf("editor");
+      root.focus();
+      root.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "!", code: "Digit1", shiftKey: true, bubbles: true }),
+      );
+      await vi.waitFor(() => expectCamera("editor", fitFor("editor", frames)));
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("keeps each page's camera on that page across page switches and reopening", async () => {
     using _canvas = setup();
     const work = workWith([
