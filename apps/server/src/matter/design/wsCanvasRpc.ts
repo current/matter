@@ -201,6 +201,9 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
       rpc(async () => ({ accepted: submitCanvasRender(input) })),
     [MATTER_DESIGN_WS_METHODS.setTokens]: (input: CanvasSetTokensInput) =>
       rpc(() => library.setTokens(input)),
+    [MATTER_DESIGN_WS_METHODS.changeComponents]: (
+      input: Parameters<CanvasLibraryStore["changeComponents"]>[0],
+    ) => rpc(() => library.changeComponents(input)),
     [MATTER_DESIGN_WS_METHODS.importProjectTokens]: (input: CanvasImportProjectTokensInput) =>
       gate.pipe(
         Effect.andThen(attempt(() => library.get(input.workId))),

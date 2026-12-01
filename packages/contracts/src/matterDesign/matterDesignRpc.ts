@@ -13,6 +13,7 @@ import {
   CanvasBindChatInput,
   CanvasChatSelectionInput,
   CanvasCommentChangeInput,
+  CanvasComponentChangeInput,
   CanvasCopyAssetsInput,
   CanvasCopyAssetsResult,
   CanvasCreateInput,
@@ -68,6 +69,7 @@ export const MATTER_DESIGN_WS_METHODS = {
   setChatSelection: "matterDesign.setChatSelection",
   setTokens: "matterDesign.setTokens",
   importProjectTokens: "matterDesign.importProjectTokens",
+  changeComponents: "matterDesign.changeComponents",
 } as const;
 
 /** Every Matter Design refusal: `code` is `DESIGN_CANVAS_DISABLED_CODE` while the add-on is off. */
@@ -205,6 +207,12 @@ const MatterDesignImportProjectTokensRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.imp
   error: MatterDesignError,
 });
 
+const MatterDesignChangeComponentsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.changeComponents, {
+  payload: CanvasComponentChangeInput,
+  success: CanvasWork,
+  error: MatterDesignError,
+});
+
 /** Spread into `WsRpcGroup` (one line in rpc.ts). */
 export const MATTER_DESIGN_RPCS = [
   MatterDesignSubscribeRpc,
@@ -231,6 +239,7 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignSetChatSelectionRpc,
   MatterDesignSetTokensRpc,
   MatterDesignImportProjectTokensRpc,
+  MatterDesignChangeComponentsRpc,
 ] as const;
 
 const read = AuthOrchestrationReadScope;
@@ -253,6 +262,7 @@ export const MATTER_DESIGN_GUARDED_RPC_SCOPES = {
   [MATTER_DESIGN_WS_METHODS.addFont]: operate,
   [MATTER_DESIGN_WS_METHODS.restoreTurn]: operate,
   [MATTER_DESIGN_WS_METHODS.setTokens]: operate,
+  [MATTER_DESIGN_WS_METHODS.changeComponents]: operate,
   // Reads the project's files, but writes what it finds into the work.
   [MATTER_DESIGN_WS_METHODS.importProjectTokens]: operate,
   // Answers feed agents' screenshots and the selection feeds their turns.

@@ -5,6 +5,7 @@ import type {
   CanvasBindChatInput,
   CanvasChatSelectionInput,
   CanvasCommentChangeInput,
+  CanvasComponentChangeInput,
   CanvasCopyAssetsInput,
   CanvasCopyAssetsResult,
   CanvasCreateInput,
@@ -62,6 +63,7 @@ export interface MatterDesignApi {
   readonly importProjectTokens: (
     input: CanvasImportProjectTokensInput,
   ) => Promise<CanvasImportProjectTokensResult>;
+  readonly changeComponents: (input: CanvasComponentChangeInput) => Promise<CanvasWork>;
 }
 
 let installed: MatterDesignApi | null = null;

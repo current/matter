@@ -48,6 +48,7 @@ export type CanvasShortcut =
   | { id: "copy-styles" }
   | { id: "paste-styles" }
   | { id: "wrap" }
+  | { id: "create-component" }
   | { id: "frame-selection" }
   | { id: "ungroup" }
   | { id: "toggle-hidden" }
@@ -67,6 +68,7 @@ export type CanvasShortcut =
   | { id: "page"; step: 1 | -1 }
   | { id: "frame-step"; step: 1 | -1 }
   | { id: "dashboard" }
+  | { id: "present" }
   | { id: "toggle-ui" }
   | { id: "show-layers" }
   | { id: "collapse-layers" }
@@ -230,6 +232,11 @@ const RULES: readonly Rule[] = [
   (k, c) => (k.mod && k.alt && k.code === "KeyC" && c.selection ? { id: "copy-styles" } : null),
   (k, c) => (k.mod && k.alt && k.code === "KeyV" && c.selection ? { id: "paste-styles" } : null),
   (k, c) => (k.mod && k.alt && k.code === "KeyG" && c.selection ? { id: "wrap" } : null),
+  // ⌘⌥K makes each selected layer a component.
+  (k, c) =>
+    only(k, { mod: true, alt: true }) && k.code === "KeyK" && c.selection && !c.readOnly
+      ? { id: "create-component" }
+      : null,
   (k, c) => (k.mod && k.shift && k.key === "g" && c.selection ? { id: "ungroup" } : null),
   (k, c) => (k.mod && k.key === "backspace" && c.selection ? { id: "ungroup" } : null),
   // ⌘⇧H hides, ⌘⇧L locks.
@@ -285,6 +292,8 @@ const RULES: readonly Rule[] = [
   (k) => (k.key === "backspace" || k.key === "delete" ? { id: "delete" } : null),
   // Esc backs out one step; ⇧Esc (or ⌃Esc) deselects at once.
   (k) => (k.key === "escape" ? { id: "escape", deselect: k.ctrl || k.shift } : null),
+  // ⌥⌘Enter presents the page as a prototype.
+  (k) => (only(k, { mod: true, alt: true }) && k.key === "enter" ? { id: "present" } : null),
   // ⇧Enter or \ selects the parent.
   (k) => ((k.key === "enter" && k.shift) || k.key === "\\" ? { id: "select-parent" } : null),
   (k) => (k.key === "enter" ? { id: "enter" } : null),
@@ -544,6 +553,7 @@ export const CANVAS_SHORTCUT_GUIDE: readonly CanvasShortcutGuideEntry[] = [
     press("f", { mod: true, alt: true, shift: true }),
   ),
   entry({ id: "wrap" }, msg("Wrap in frame"), press("g", { mod: true, alt: true })),
+  entry({ id: "create-component" }, msg("Create component"), press("k", { mod: true, alt: true })),
   entry({ id: "frame-selection" }, msg("Frame the selection"), press("f", { shift: true })),
   entry({ id: "ungroup" }, msg("Ungroup"), press("g", { mod: true, shift: true })),
   entry({ id: "add-flex" }, msg("Add flex"), press("a", { shift: true })),
@@ -649,6 +659,7 @@ export const CANVAS_SHORTCUT_GUIDE: readonly CanvasShortcutGuideEntry[] = [
     msg("Open the canvas library"),
     press("d", { mod: true, shift: true }),
   ),
+  entry({ id: "present" }, msg("Present"), press("enter", { mod: true, alt: true })),
 ];
 
 const CODE_OF_KEY: Readonly<Record<string, string>> = {

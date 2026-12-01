@@ -15,6 +15,7 @@ import {
   TextToolIcon,
   UndoIcon,
 } from "../icons";
+import { PlayIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
 import { Button } from "../../ui/button";
@@ -40,6 +41,7 @@ import { CanvasZoomField } from "./CanvasZoomField";
 import { ShortcutTooltip } from "./ShortcutTooltip";
 import type { CanvasLiveCamera } from "./canvasCamera";
 import { canvasHistoryFor } from "./canvasHistory";
+import { openCanvasPresent, presentStartFrameId } from "./canvasPrototype";
 import { canvasShortcutLabel, canvasShortcutLabelFor } from "./canvasShortcuts";
 import { useCanvasCameraCommands } from "./useCanvasCamera";
 
@@ -160,6 +162,7 @@ export function CanvasFloatingToolbar({
   const setTool = useCanvasEditorStore((state) => state.setTool);
   const file = useRef<HTMLInputElement>(null);
   const { canUndo, canRedo } = useCanvasHistoryAvailability(editor.work.id);
+  const presentShortcut = canvasShortcutLabelFor({ id: "present" });
   // Hands focus back to the canvas, so single-key shortcuts keep working and the clicked
   // button never shows a keyboard focus ring.
   const refocus = () => viewportElement()?.focus({ preventScroll: true });
@@ -235,6 +238,15 @@ export function CanvasFloatingToolbar({
           }}
         >
           <RedoIcon />
+        </ActionButton>
+        {TOOLBAR_SEPARATOR}
+        <ActionButton
+          label={gt("Present")}
+          {...(presentShortcut ? { shortcut: presentShortcut } : {})}
+          disabled={presentStartFrameId(editor.page.frames, editor.selection) === null}
+          onClick={() => openCanvasPresent(editor)}
+        >
+          <PlayIcon />
         </ActionButton>
         {trailing ? (
           <>

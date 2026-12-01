@@ -99,6 +99,8 @@ export const DesignFrame = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Not selectable or editable on the canvas (the frame's lock). Absent means unlocked. */
   locked: Schema.optional(Schema.Boolean),
+  /** Where a prototype flow starts (present mode opens here). Absent means it does not. */
+  flowStart: Schema.optional(Schema.Boolean),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**

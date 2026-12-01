@@ -1,0 +1,243 @@
+import "../../../index.css";
+import "../../../../../../matter/design.css";
+import "../../../../../../matter/design-editor.css";
+
+import type { CanvasComponent, CanvasComponentChangeInput, CanvasWork } from "@t3tools/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+const native = vi.hoisted(() => ({
+  canvas: {
+    editLayers: vi.fn(),
+    layout: vi.fn(),
+    restoreFrames: vi.fn(),
+    get: vi.fn(),
+    getAsset: vi.fn(),
+    setChatSelection: vi.fn(),
+    fontCatalog: vi.fn(),
+    addFont: vi.fn(),
+    changeComponents: vi.fn(),
+  },
+  contextMenu: { show: vi.fn() },
+  dialogs: { confirm: vi.fn() },
+}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
+
+import { toastManager } from "../../ui/toast";
+import { flushCanvasCameras } from "../editor/canvasCamera";
+import {
+  at,
+  element,
+  frameOf,
+  mountCanvas,
+  mounted,
+  resetCanvasStores,
+  select,
+  serveCanvas,
+  text,
+  viewportPoint,
+  workOf,
+} from "../editor/canvasEditorTestHarness";
+import { COMPONENT_DRAG_TYPE } from "./canvasComponents";
+import { CanvasComponentsPanel } from "./CanvasComponentsPanel";
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const BUTTON: CanvasComponent = {
+  id: "c1",
+  name: "Button",
+  pageId: "page1",
+  frameId: "f1",
+  layerId: "btn",
+  createdAt: at(0),
+};
+const buttonStyle = "padding:8px;background-color:#ff0000";
+
+/** A main (`btn`), an instance of it with a new fill and label (`inst`) and a plain layer. */
+const work = (): CanvasWork => ({
+  ...workOf([
+    frameOf(
+      "f1",
+      [
+        element("btn", `position:absolute;left:20px;top:20px;${buttonStyle}`, ["btnText"], "div", {
+          "data-name": "Button",
+        }),
+        text("btnText", "OK"),
+        element(
+          "inst",
+          "position:absolute;left:20px;top:100px;padding:8px;background-color:#00ff00",
+          ["instText"],
+          "div",
+          { "data-name": "Button", "data-instance-of": "c1" },
+        ),
+        text("instText", "Go"),
+        element(
+          "plain",
+          "position:absolute;left:200px;top:20px;width:40px;height:40px",
+          [],
+          "div",
+          {
+            "data-name": "Badge",
+          },
+        ),
+      ],
+      ["btn", "inst", "plain"],
+    ),
+  ]),
+  components: [BUTTON],
+});
+
+const operations = () =>
+  native.canvas.changeComponents.mock.calls.map(
+    ([input]) => (input as CanvasComponentChangeInput).operation,
+  );
+
+async function mount({ panel = false } = {}) {
+  resetCanvasStores();
+  for (const mock of Object.values(native.canvas)) mock.mockReset();
+  native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
+  native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
+  const server = serveCanvas(native, work());
+  native.canvas.changeComponents.mockImplementation(async () => server.work);
+  const canvas = await mountCanvas(work(), {
+    inspector: true,
+    children: panel ? <CanvasComponentsPanel className="h-[300px] w-[280px]" /> : null,
+  });
+  return {
+    server,
+    ...canvas,
+    [Symbol.asyncDispose]: async () => {
+      select([]);
+      flushCanvasCameras();
+      await canvas.screen.unmount();
+    },
+  };
+}
+
+describe("components in the editor", () => {
+  it("makes the selected layer a component with ⌥⌘K", async () => {
+    await using canvas = await mount();
+    select([{ kind: "layer", frameId: "f1", layerId: "plain" }]);
+    await vi.waitFor(() => expect(mounted.editor!.selection).toHaveLength(1));
+    canvas.root.focus();
+    canvas.root.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "k",
+        code: "KeyK",
+        altKey: true,
+        metaKey: isMac,
+        ctrlKey: !isMac,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(operations()).toEqual([
+        expect.objectContaining({
+          type: "create",
+          name: "Badge",
+          pageId: "page1",
+          frameId: "f1",
+          layerId: "plain",
+        }),
+      ]),
+    );
+  });
+
+  it("refuses to make a layer inside an instance a component", async () => {
+    await using _canvas = await mount();
+    using toast = vi.spyOn(toastManager, "add");
+    select([{ kind: "layer", frameId: "f1", layerId: "inst" }]);
+    await vi.waitFor(() => expect(mounted.editor!.selection).toHaveLength(1));
+    // Through the command the context menu and the key share.
+    await mounted.editor!.commands.createComponent();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Layers inside an instance can't become components." }),
+    );
+    expect(native.canvas.changeComponents).not.toHaveBeenCalled();
+  });
+
+  it("lists an instance's overrides and resets one, all, or detaches", async () => {
+    await using _canvas = await mount();
+    select([{ kind: "layer", frameId: "f1", layerId: "inst" }]);
+    const overrides = page.getByRole("list", { name: "Overrides" });
+    await expect.element(overrides.getByText("Text: “Go”")).toBeVisible();
+    await expect.element(overrides.getByText("background-color: #00ff00")).toBeVisible();
+
+    await page.getByRole("button", { name: "Reset background-color: #00ff00" }).click();
+    await vi.waitFor(() =>
+      expect(operations().at(-1)).toEqual({
+        type: "reset",
+        pageId: "page1",
+        frameId: "f1",
+        layerId: "inst",
+        overrides: ["style:btn:background-color"],
+      }),
+    );
+
+    await page.getByRole("button", { name: "Reset all" }).click();
+    await vi.waitFor(() =>
+      expect(operations().at(-1)).toEqual({
+        type: "reset",
+        pageId: "page1",
+        frameId: "f1",
+        layerId: "inst",
+      }),
+    );
+
+    await page.getByRole("button", { name: "Detach" }).click();
+    await vi.waitFor(() =>
+      expect(operations().at(-1)).toEqual({
+        type: "detach",
+        pageId: "page1",
+        frameId: "f1",
+        layerId: "inst",
+      }),
+    );
+  });
+
+  it("places a fresh instance where a component row is dropped", async () => {
+    await using canvas = await mount();
+    const point = viewportPoint(canvas.root, 300, 250);
+    const transfer = new DataTransfer();
+    transfer.setData(COMPONENT_DRAG_TYPE, "c1");
+    canvas.root.dispatchEvent(
+      new DragEvent("drop", {
+        dataTransfer: transfer,
+        clientX: point.x,
+        clientY: point.y,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await vi.waitFor(() => expect(native.canvas.editLayers).toHaveBeenCalled());
+    const [operation] = native.canvas.editLayers.mock.calls.at(-1)![0].edit.operations;
+    expect(operation).toMatchObject({ type: "insert_layers", parentId: null });
+    const root = operation.layers.nodes.find(
+      (node: { id: string }) => node.id === operation.layers.roots[0],
+    );
+    expect(root.attributes["data-instance-of"]).toBe("c1");
+    expect(root.attributes.style).toContain("left:300px;top:250px");
+    expect(root.attributes.style).toMatch(/background-color:\s?#ff0000/);
+    await vi.waitFor(() =>
+      expect(canvas.server.frame("f1").layers.roots).toContain(operation.layers.roots[0]),
+    );
+  });
+
+  it("lists components with their instance count and selects the main from a row", async () => {
+    await using _canvas = await mount({ panel: true });
+    const row = page.getByRole("button", { name: /^Button/ });
+    await expect.element(row.getByText("1 instance")).toBeVisible();
+    // The thumbnail draws the main itself, scaled into its box.
+    const thumb = document.querySelector<HTMLElement>('[data-component-row="c1"] [inert]')!;
+    expect(thumb.shadowRoot?.textContent).toContain("OK");
+    expect(thumb.style.transform).toMatch(/scale\(/);
+    await row.click();
+    await vi.waitFor(() =>
+      expect(mounted.editor!.selection).toEqual([{ kind: "layer", frameId: "f1", layerId: "btn" }]),
+    );
+    await expect.element(page.getByText("Main component", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("textbox", { name: "Component name" }))
+      .toHaveValue("Button");
+  });
+});

@@ -44,6 +44,7 @@ type Action =
   | "backward"
   | "back"
   | "wrap"
+  | "create-component"
   | "ungroup"
   | "flex"
   | "hide"
@@ -317,6 +318,11 @@ export async function showCanvasContextMenu(input: {
       ? [
           { id: "wrap" as const, label: m(msg("Wrap in frame")), ...keyOf({ id: "wrap" }) },
           {
+            id: "create-component" as const,
+            label: m(msg("Create component")),
+            ...keyOf({ id: "create-component" }),
+          },
+          {
             id: "ungroup" as const,
             label: m(msg("Ungroup")),
             ...keyOf({ id: "ungroup" }),
@@ -431,6 +437,8 @@ export async function showCanvasContextMenu(input: {
       return void commands.arrange(clicked);
     case "wrap":
       return void commands.wrap();
+    case "create-component":
+      return void commands.createComponent();
     case "ungroup":
       return void commands.ungroup();
     case "flex":

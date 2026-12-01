@@ -21,6 +21,9 @@ import { CanvasCommentLayer } from "./CanvasComments";
 import { useCanvasEditor } from "./CanvasEditorContext";
 import { CANVAS_FRAME_LABEL_HEIGHT, CanvasFrameView } from "./CanvasFrameView";
 import { CanvasOverlay, type CanvasOverlayHandle } from "./CanvasOverlay";
+import { CanvasPresentHost } from "./CanvasPresent";
+import { CanvasPrototypeArrows } from "./CanvasPrototypeArrows";
+import { openCanvasPresent } from "./canvasPrototype";
 import { CanvasFloatingToolbar, CanvasZoomMenu } from "./CanvasToolbar";
 import {
   pasteIntoCanvas,
@@ -277,6 +280,8 @@ export function CanvasViewport({
         return void commands.pasteStyles().then(() => showCanvasToast(gt("Styles pasted")));
       case "wrap":
         return void commands.wrap();
+      case "create-component":
+        return void commands.createComponent();
       case "frame-selection":
         return void commands.frameSelection();
       case "unlock-all":
@@ -330,6 +335,8 @@ export function CanvasViewport({
       }
       case "dashboard":
         return editor.openLibrary?.();
+      case "present":
+        return void openCanvasPresent(editor);
       case "toggle-ui":
         return toggleUi();
       case "show-layers":
@@ -732,6 +739,8 @@ export function CanvasViewport({
         altHeld={altHeld}
         agentFrames={agentFrameSet}
       />
+      <CanvasPrototypeArrows root={root} frames={frames} />
+      <CanvasPresentHost />
       <div
         ref={live}
         data-canvas-gesture-layer=""
