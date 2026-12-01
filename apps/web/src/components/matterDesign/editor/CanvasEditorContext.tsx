@@ -9,6 +9,7 @@ import type {
 import {
   createContext,
   useContext,
+  useDeferredValue,
   useEffect,
   useInsertionEffect,
   useLayoutEffect,
@@ -175,6 +176,25 @@ export function useCanvasEditor(): CanvasEditorApi {
   const value = useContext(CanvasEditorContext);
   if (!value) throw new Error("useCanvasEditor must be used inside CanvasEditorProvider.");
   return value;
+}
+
+/**
+ * The editor for a side panel (layers, inspector): a change shows on the canvas first and the
+ * panel follows in a deferred render, which React splits into short tasks and drops when a newer
+ * change comes in. Until its first such render the panel shows `fallback`, so mounting it never
+ * lengthens the canvas's own task.
+ */
+export function DeferredCanvasEditor({
+  fallback = null,
+  children,
+}: {
+  fallback?: ReactNode;
+  children: ReactNode;
+}) {
+  const editor = useCanvasEditor();
+  const deferred = useDeferredValue<CanvasEditorApi | null>(editor, null);
+  if (!deferred) return fallback;
+  return <CanvasEditorContext.Provider value={deferred}>{children}</CanvasEditorContext.Provider>;
 }
 
 const mutationId = () => `m_${randomUUID().replaceAll("-", "")}`;

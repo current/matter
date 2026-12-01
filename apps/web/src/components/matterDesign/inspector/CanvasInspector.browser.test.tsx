@@ -242,6 +242,31 @@ describe("CanvasInspector", () => {
       .toBeVisible();
   });
 
+  it("follows each selection change, showing the new selection's values", async () => {
+    // The inspector renders behind the canvas (a deferred render): it must still land on the
+    // selection the canvas shows, never keep the previous one's sections or values.
+    await setup([{ kind: "frame", frameId: "frame1" }]);
+    await using _screen = await mount();
+    await expect.element(page.getByRole("textbox", { name: "X position" })).toHaveValue("40");
+    await expect.element(page.getByRole("textbox", { name: "Width" })).toHaveValue("320");
+
+    select([{ kind: "layer", frameId: "frame1", layerId: "title" }]);
+    await expect
+      .element(page.getByRole("textbox", { name: "Text color", exact: true }))
+      .toHaveValue("FF0000");
+    expect(page.getByRole("textbox", { name: "X position" }).elements()).toHaveLength(0);
+
+    select([{ kind: "layer", frameId: "frame1", layerId: "box" }]);
+    await expect.element(page.getByRole("textbox", { name: "Gap" })).toHaveValue("8");
+    expect(page.getByRole("textbox", { name: "Text color", exact: true }).elements()).toHaveLength(
+      0,
+    );
+
+    select([]);
+    await expect.element(page.getByRole("heading", { name: "Page", exact: true })).toBeVisible();
+    expect(page.getByRole("textbox", { name: "Gap" }).elements()).toHaveLength(0);
+  });
+
   it("disables editing in a read-only canvas", async () => {
     await setup([{ kind: "layer", frameId: "frame1", layerId: "title" }]);
     await using _screen = await mount(true);

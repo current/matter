@@ -1,12 +1,15 @@
 import type { DesignFrame } from "@t3tools/contracts";
 import {
+  memo,
   useEffect,
   useRef,
   useState,
-  type ComponentProps,
+  type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useGT } from "gt-react";
 import {
   FrameToolIcon,
@@ -46,7 +49,7 @@ import { pasteIntoCanvas, readClipboard } from "./canvasClipboard";
 import { showCanvasContextMenu } from "./canvasContextMenu";
 import { canvasMenuShortcut, canvasShortcutLabelFor } from "./canvasShortcuts";
 import { ShortcutTooltip } from "./ShortcutTooltip";
-import { useCanvasEditor } from "./CanvasEditorContext";
+import { DeferredCanvasEditor, useCanvasEditor } from "./CanvasEditorContext";
 import {
   LAYER_AUTOSCROLL_EDGE,
   LAYER_DEPTH_STEP,
@@ -106,8 +109,25 @@ const indentOf = (depth: number) => treeRowIndent(depth, LAYER_INDENT);
 
 /**
  * The layers panel: frames and element layers in paint order (front first), synced with the canvas.
+ * It renders behind the canvas (`DeferredCanvasEditor`), and each row re-renders only when what it
+ * shows changes, so a selection on a big page costs the rows it touches.
  */
 export function CanvasLayersPanel({ className }: { className?: string }) {
+  const gt = useGT();
+  return (
+    <DeferredCanvasEditor
+      fallback={
+        <div className={cn("flex min-h-0 flex-col", className)}>
+          <TreeSectionHeader title={gt("Layers")} className="mt-1.5" />
+        </div>
+      }
+    >
+      <LayersPanelBody className={className} />
+    </DeferredCanvasEditor>
+  );
+}
+
+function LayersPanelBody({ className }: { className?: string | undefined }) {
   const gt = useGT();
   const editor = useCanvasEditor();
   const compare = useDesignCompare();
@@ -440,7 +460,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
     } else navigate(event);
   };
 
-  const onDragOver = (event: React.DragEvent<HTMLDivElement>, at: number) => {
+  const onDragOver = (event: DragEvent<HTMLDivElement>, at: number) => {
     if (!dragging) return;
     event.preventDefault();
     const element = list.current;
@@ -507,6 +527,115 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   // One tab stop for the tree: the first selected row, else the first row.
   const tabStop = rows.find((row) => selected.has(row.key))?.key ?? rows[0]?.key;
 
+  const rowAt = (key: string) => rows.findIndex((entry) => entry.key === key);
+  // Rows take these once and keep them: each calls the latest render's handler.
+  const onRowPick = useStableCallback((key: string, event: PickModifiers) => {
+    const row = rows[rowAt(key)];
+    if (row) pick(row, event);
+  });
+  const onRowToggle = useStableCallback((key: string, deep: boolean) => {
+    const row = rows[rowAt(key)];
+    if (row) toggle(row, deep);
+  });
+  const onRowCentre = useStableCallback((key: string) => {
+    const row = rows[rowAt(key)];
+    if (row) centre(row);
+  });
+  const onRowFlag = useStableCallback((key: string, name: string, on: boolean) => {
+    const row = rows[rowAt(key)];
+    if (row) void flagRow(row, name, on);
+  });
+  const onRowRename = useStableCallback((key: string | null) => setRenaming(key));
+  const onRowRenameTab = useStableCallback((key: string, backward: boolean) =>
+    renameNext(key, backward),
+  );
+  const onRowRenameDone = useStableCallback(() => editor.focusCanvas());
+  const onRowRenameCommit = useStableCallback((key: string, value: string) => {
+    const row = rows[rowAt(key)];
+    setRenaming(null);
+    if (!row) return;
+    const item = row.item;
+    const title = value.trim();
+    if (title === row.label) return;
+    if (isLayerItem(item)) void commands.rename(item, value);
+    else if (title)
+      void editor.run({
+        kind: "layout",
+        frames: [{ id: item.frameId, title: title.slice(0, 120) }],
+      });
+  });
+  const onRowHover = useStableCallback((key: string) => {
+    const row = rows[rowAt(key)];
+    if (row) setPanelHover(row.item);
+  });
+  const onRowContextMenu = useStableCallback((key: string, event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const row = rows[rowAt(key)];
+    if (!row || !pickable(row)) return;
+    // Right-click selects the row unless it is already selected; the
+    // menu opens on the editor that selection renders.
+    if (!selected.has(row.key)) select([row.item]);
+    const position = { x: event.clientX, y: event.clientY };
+    requestAnimationFrame(() => {
+      void showCanvasContextMenu({
+        commands,
+        position,
+        onCompare: compare,
+        onRename: (item) => setRenaming(selectionKey(item)),
+        onPaste: (mode) =>
+          void readClipboard().then((content) => {
+            const current = commands.editor();
+            const frame = current.frame(row.item.frameId);
+            if (!content || !frame) return;
+            return pasteIntoCanvas(
+              current,
+              commands,
+              content,
+              { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 },
+              mode,
+            );
+          }),
+      });
+    });
+  });
+  const onRowDragStart = useStableCallback((key: string, event: DragEvent<HTMLDivElement>) => {
+    setDragging(key);
+    motion.current = null;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/x-matter-layer", key);
+    setTreeRowDragImage(event);
+  });
+  const onRowDragEnd = useStableCallback(() => {
+    setDragging(null);
+    setDrop(null);
+  });
+  const onRowDragOver = useStableCallback((key: string, event: DragEvent<HTMLDivElement>) =>
+    onDragOver(event, rowAt(key)),
+  );
+  const onRowDrop = useStableCallback((event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const sources = dragging ? draggedRows(dragging) : [];
+    setDragging(null);
+    setDrop(null);
+    if (sources.length && drop) void commitDrop(sources, drop);
+  });
+  const handlers: LayerRowHandlers = {
+    pick: onRowPick,
+    toggle: onRowToggle,
+    centre: onRowCentre,
+    flag: onRowFlag,
+    rename: onRowRename,
+    renameTab: onRowRenameTab,
+    renameDone: onRowRenameDone,
+    renameCommit: onRowRenameCommit,
+    hover: onRowHover,
+    contextMenu: onRowContextMenu,
+    dragStart: onRowDragStart,
+    dragEnd: onRowDragEnd,
+    dragOver: onRowDragOver,
+    drop: onRowDrop,
+  };
+
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <TreeSectionHeader title={gt("Layers")} className="mt-1.5" />
@@ -545,196 +674,35 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
             {gt("Frames and their layers appear here.")}
           </p>
         ) : (
-          rows.map((row, at) => {
-            const Icon =
-              row.component === "main"
-                ? MainComponentIcon
-                : row.component === "instance"
-                  ? InstanceIcon
-                  : ROW_ICONS[row.kind];
-            const isSelected = selected.has(row.key);
-            const writable = !editor.readOnly;
-            const lockedHere = row.locked || row.lockedByParent;
+          rows.map((row) => {
             const lineHere = drop?.line.key === row.key ? drop.line.edge : null;
             return (
-              <LayerTreeRow
+              <LayerRow
                 key={row.key}
                 rowKey={row.key}
-                {...EXPLORER_ROW_PROPS}
-                role="treeitem"
-                aria-selected={isSelected}
-                aria-disabled={lockedHere || undefined}
-                aria-expanded={row.expandable ? isOpen(row.key) : undefined}
-                aria-level={row.depth + 1}
-                tabIndex={row.key === tabStop ? 0 : -1}
-                data-layer-row={row.key}
-                draggable={writable && renaming !== row.key && !lockedHere}
-                indent={indentOf(row.depth)}
-                selected={isSelected}
+                depth={row.depth}
+                label={row.label}
+                kind={row.kind}
+                component={row.component}
+                expandable={row.expandable}
+                expanded={isOpen(row.key)}
+                hidden={row.hidden}
+                locked={row.locked}
+                hiddenByParent={row.hiddenByParent}
+                lockedByParent={row.lockedByParent}
+                agentActive={row.kind === "frame" && agentFrames.has(row.item.frameId)}
+                selected={selected.has(row.key)}
                 tinted={tinted.has(row.key)}
                 run={runs.get(row.key)}
-                actionsPinned={row.locked || row.hidden || row.lockedByParent}
-                muted={row.hidden || row.hiddenByParent}
-                className={cn(dragging === row.key && "opacity-40")}
+                tabStop={row.key === tabStop}
+                writable={!editor.readOnly}
+                renaming={renaming === row.key}
+                dragging={dragging === row.key}
                 drop={lineHere}
                 dropIndent={
                   lineHere && lineHere !== "inside" && drop ? indentOf(drop.depth) : undefined
                 }
-                disclosure={
-                  row.expandable
-                    ? { open: isOpen(row.key), onToggle: (deep) => toggle(row, deep) }
-                    : null
-                }
-                // A frame an agent is working on shows the activity indicator instead of its icon.
-                icon={
-                  row.kind === "frame" ? (
-                    <CanvasAgentIconSlot
-                      active={agentFrames.has(row.item.frameId)}
-                      scope="frame"
-                      icon={<Icon className="size-3.5" />}
-                    />
-                  ) : (
-                    <Icon
-                      className={cn("size-3.5", row.component && "text-(--canvas-accent)")}
-                      data-layer-component={row.component ?? undefined}
-                    />
-                  )
-                }
-                onIconDoubleClick={() => centre(row)}
-                label={row.label}
-                editor={
-                  renaming === row.key ? (
-                    <TreeRowRenameInput
-                      defaultValue={row.label}
-                      label={gt("Rename")}
-                      maxLength={120}
-                      onCancel={() => setRenaming(null)}
-                      onTab={(backward) => renameNext(row.key, backward)}
-                      onDone={editor.focusCanvas}
-                      onCommit={(value) => {
-                        const item = row.item;
-                        setRenaming(null);
-                        const title = value.trim();
-                        if (title === row.label) return;
-                        if (isLayerItem(item)) void commands.rename(item, value);
-                        else if (title)
-                          void editor.run({
-                            kind: "layout",
-                            frames: [{ id: item.frameId, title: title.slice(0, 120) }],
-                          });
-                      }}
-                    />
-                  ) : undefined
-                }
-                actions={
-                  !writable ? (
-                    // Read only: the flags that are on stay as markers, in the buttons' places.
-                    row.locked || row.lockedByParent || row.hidden ? (
-                      <>
-                        {row.locked ? (
-                          <LayerFlagMarker label={gt("Locked")} flag="locked">
-                            <LockIcon className="size-3 opacity-80" strokeWidth={2} />
-                          </LayerFlagMarker>
-                        ) : row.lockedByParent ? (
-                          <InheritedLockDot label={gt("Locked by a parent layer")} />
-                        ) : (
-                          <span className="size-6" />
-                        )}
-                        {row.hidden ? (
-                          <LayerFlagMarker label={gt("Hidden")} flag="hidden">
-                            <HiddenIcon className="size-3 opacity-80" strokeWidth={2} />
-                          </LayerFlagMarker>
-                        ) : (
-                          <span className="size-6" />
-                        )}
-                      </>
-                    ) : null
-                  ) : (
-                    <>
-                      {row.lockedByParent && !row.locked ? (
-                        <InheritedLockDot label={gt("Locked by a parent layer")} />
-                      ) : (
-                        <LayerFlagButton
-                          label={row.locked ? gt("Unlock") : gt("Lock")}
-                          active={row.locked}
-                          shortcut={canvasShortcutLabelFor({ id: "toggle-locked" })}
-                          onClick={() => void flagRow(row, LAYER_LOCKED_ATTRIBUTE, !row.locked)}
-                        >
-                          {row.locked ? (
-                            <LockIcon className="size-3" strokeWidth={2} />
-                          ) : (
-                            <UnlockIcon className="size-3" strokeWidth={2} />
-                          )}
-                        </LayerFlagButton>
-                      )}
-                      <LayerFlagButton
-                        label={row.hidden ? gt("Show") : gt("Hide")}
-                        active={row.hidden}
-                        shortcut={canvasShortcutLabelFor({ id: "toggle-hidden" })}
-                        onClick={() => void flagRow(row, LAYER_HIDDEN_ATTRIBUTE, !row.hidden)}
-                      >
-                        {row.hidden ? (
-                          <HiddenIcon className="size-3" strokeWidth={2} />
-                        ) : (
-                          <VisibleIcon className="size-3" strokeWidth={2} />
-                        )}
-                      </LayerFlagButton>
-                    </>
-                  )
-                }
-                onClick={(event) => pick(row, event)}
-                onDoubleClick={() => {
-                  if (writable && !lockedHere) setRenaming(row.key);
-                }}
-                onMouseEnter={() => setPanelHover(row.item)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  if (!pickable(row)) return;
-                  // Right-click selects the row unless it is already selected; the
-                  // menu opens on the editor that selection renders.
-                  if (!isSelected) select([row.item]);
-                  const position = { x: event.clientX, y: event.clientY };
-                  requestAnimationFrame(() => {
-                    void showCanvasContextMenu({
-                      commands,
-                      position,
-                      onCompare: compare,
-                      onRename: (item) => setRenaming(selectionKey(item)),
-                      onPaste: (mode) =>
-                        void readClipboard().then((content) => {
-                          const current = commands.editor();
-                          const frame = current.frame(row.item.frameId);
-                          if (!content || !frame) return;
-                          return pasteIntoCanvas(
-                            current,
-                            commands,
-                            content,
-                            { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 },
-                            mode,
-                          );
-                        }),
-                    });
-                  });
-                }}
-                onDragStart={(event) => {
-                  setDragging(row.key);
-                  motion.current = null;
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/x-matter-layer", row.key);
-                  setTreeRowDragImage(event);
-                }}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setDrop(null);
-                }}
-                onDragOver={(event) => onDragOver(event, at)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const sources = dragging ? draggedRows(dragging) : [];
-                  setDragging(null);
-                  setDrop(null);
-                  if (sources.length && drop) void commitDrop(sources, drop);
-                }}
+                handlers={handlers}
               />
             );
           })
@@ -744,16 +712,213 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   );
 }
 
+type LayerRowHandlers = {
+  pick: (key: string, event: PickModifiers) => void;
+  toggle: (key: string, deep: boolean) => void;
+  centre: (key: string) => void;
+  flag: (key: string, name: string, on: boolean) => void;
+  rename: (key: string | null) => void;
+  renameTab: (key: string, backward: boolean) => void;
+  renameDone: () => void;
+  renameCommit: (key: string, value: string) => void;
+  hover: (key: string) => void;
+  contextMenu: (key: string, event: MouseEvent<HTMLDivElement>) => void;
+  dragStart: (key: string, event: DragEvent<HTMLDivElement>) => void;
+  dragEnd: () => void;
+  dragOver: (key: string, event: DragEvent<HTMLDivElement>) => void;
+  drop: (event: DragEvent<HTMLDivElement>) => void;
+};
+
 /**
- * A row that takes the row hover while the canvas pointer is over its layer. Each row subscribes
- * to whether it is the hovered one, so a hover change renders the last and the new row only.
+ * One layers row, from plain values and stable handlers so it renders again only when what it
+ * shows changes. It also takes the row hover while the canvas pointer is over its layer: each row
+ * subscribes to whether it is the hovered one, so a hover change renders the last and new row only.
  */
-function LayerTreeRow({ rowKey, ...props }: ComponentProps<typeof TreeRow> & { rowKey: string }) {
+const LayerRow = memo(function LayerRow({
+  rowKey,
+  depth,
+  label,
+  kind,
+  component,
+  expandable,
+  expanded,
+  hidden,
+  locked,
+  hiddenByParent,
+  lockedByParent,
+  agentActive,
+  selected,
+  tinted,
+  run,
+  tabStop,
+  writable,
+  renaming,
+  dragging,
+  drop,
+  dropIndent,
+  handlers,
+}: Pick<
+  Row,
+  | "depth"
+  | "label"
+  | "kind"
+  | "component"
+  | "expandable"
+  | "hidden"
+  | "locked"
+  | "hiddenByParent"
+  | "lockedByParent"
+> & {
+  rowKey: string;
+  expanded: boolean;
+  agentActive: boolean;
+  selected: boolean;
+  tinted: boolean;
+  run: TreeRowRun | undefined;
+  tabStop: boolean;
+  writable: boolean;
+  renaming: boolean;
+  dragging: boolean;
+  drop: "before" | "after" | "inside" | null;
+  dropIndent: number | undefined;
+  handlers: LayerRowHandlers;
+}) {
+  const gt = useGT();
   const hovered = useCanvasEditorStore(
     (state) => state.canvasHover !== null && selectionKey(state.canvasHover) === rowKey,
   );
-  return <TreeRow {...props} hovered={hovered} />;
-}
+  const Icon =
+    component === "main"
+      ? MainComponentIcon
+      : component === "instance"
+        ? InstanceIcon
+        : ROW_ICONS[kind];
+  const lockedHere = locked || lockedByParent;
+  return (
+    <TreeRow
+      {...EXPLORER_ROW_PROPS}
+      role="treeitem"
+      aria-selected={selected}
+      aria-disabled={lockedHere || undefined}
+      aria-expanded={expandable ? expanded : undefined}
+      aria-level={depth + 1}
+      tabIndex={tabStop ? 0 : -1}
+      data-layer-row={rowKey}
+      draggable={writable && !renaming && !lockedHere}
+      indent={indentOf(depth)}
+      selected={selected}
+      tinted={tinted}
+      hovered={hovered}
+      run={run}
+      actionsPinned={locked || hidden || lockedByParent}
+      muted={hidden || hiddenByParent}
+      className={cn(dragging && "opacity-40")}
+      drop={drop}
+      dropIndent={dropIndent}
+      disclosure={
+        expandable
+          ? { open: expanded, onToggle: (deep) => handlers.toggle(rowKey, deep === true) }
+          : null
+      }
+      // A frame an agent is working on shows the activity indicator instead of its icon.
+      icon={
+        kind === "frame" ? (
+          <CanvasAgentIconSlot
+            active={agentActive}
+            scope="frame"
+            icon={<Icon className="size-3.5" />}
+          />
+        ) : (
+          <Icon
+            className={cn("size-3.5", component && "text-(--canvas-accent)")}
+            data-layer-component={component ?? undefined}
+          />
+        )
+      }
+      onIconDoubleClick={() => handlers.centre(rowKey)}
+      label={label}
+      editor={
+        renaming ? (
+          <TreeRowRenameInput
+            defaultValue={label}
+            label={gt("Rename")}
+            maxLength={120}
+            onCancel={() => handlers.rename(null)}
+            onTab={(backward) => handlers.renameTab(rowKey, backward)}
+            onDone={handlers.renameDone}
+            onCommit={(value) => handlers.renameCommit(rowKey, value)}
+          />
+        ) : undefined
+      }
+      actions={
+        !writable ? (
+          // Read only: the flags that are on stay as markers, in the buttons' places.
+          locked || lockedByParent || hidden ? (
+            <>
+              {locked ? (
+                <LayerFlagMarker label={gt("Locked")} flag="locked">
+                  <LockIcon className="size-3 opacity-80" strokeWidth={2} />
+                </LayerFlagMarker>
+              ) : lockedByParent ? (
+                <InheritedLockDot label={gt("Locked by a parent layer")} />
+              ) : (
+                <span className="size-6" />
+              )}
+              {hidden ? (
+                <LayerFlagMarker label={gt("Hidden")} flag="hidden">
+                  <HiddenIcon className="size-3 opacity-80" strokeWidth={2} />
+                </LayerFlagMarker>
+              ) : (
+                <span className="size-6" />
+              )}
+            </>
+          ) : null
+        ) : (
+          <>
+            {lockedByParent && !locked ? (
+              <InheritedLockDot label={gt("Locked by a parent layer")} />
+            ) : (
+              <LayerFlagButton
+                label={locked ? gt("Unlock") : gt("Lock")}
+                active={locked}
+                shortcut={canvasShortcutLabelFor({ id: "toggle-locked" })}
+                onClick={() => handlers.flag(rowKey, LAYER_LOCKED_ATTRIBUTE, !locked)}
+              >
+                {locked ? (
+                  <LockIcon className="size-3" strokeWidth={2} />
+                ) : (
+                  <UnlockIcon className="size-3" strokeWidth={2} />
+                )}
+              </LayerFlagButton>
+            )}
+            <LayerFlagButton
+              label={hidden ? gt("Show") : gt("Hide")}
+              active={hidden}
+              shortcut={canvasShortcutLabelFor({ id: "toggle-hidden" })}
+              onClick={() => handlers.flag(rowKey, LAYER_HIDDEN_ATTRIBUTE, !hidden)}
+            >
+              {hidden ? (
+                <HiddenIcon className="size-3" strokeWidth={2} />
+              ) : (
+                <VisibleIcon className="size-3" strokeWidth={2} />
+              )}
+            </LayerFlagButton>
+          </>
+        )
+      }
+      onClick={(event) => handlers.pick(rowKey, event)}
+      onDoubleClick={() => {
+        if (writable && !lockedHere) handlers.rename(rowKey);
+      }}
+      onMouseEnter={() => handlers.hover(rowKey)}
+      onContextMenu={(event) => handlers.contextMenu(rowKey, event)}
+      onDragStart={(event) => handlers.dragStart(rowKey, event)}
+      onDragEnd={handlers.dragEnd}
+      onDragOver={(event) => handlers.dragOver(rowKey, event)}
+      onDrop={handlers.drop}
+    />
+  );
+});
 
 /** A lock inherited from a parent: a dot in the lock's place. */
 function InheritedLockDot({ label }: { label: string }) {
