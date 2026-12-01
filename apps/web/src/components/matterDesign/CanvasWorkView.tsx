@@ -20,7 +20,6 @@ import {
 } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import {
-  askInChat,
   CanvasHeaderStatus,
   CanvasStatus,
   CanvasWorkCrumb,
@@ -348,14 +347,8 @@ export default function CanvasWorkView({
       pageId={page.id}
       readOnly={readOnly}
       threadId={activeChat}
-      onAskAgent={
-        activeChat && environmentId
-          ? (prompt) => {
-              chooseTab("chat");
-              askInChat(scopeThreadRef(environmentId, activeChat), prompt);
-            }
-          : null
-      }
+      // The chat tab shows the asked chat: the editor asks the chat this panel reports.
+      onAgentAsked={() => chooseTab("chat")}
       onSelectPage={selectPage}
       onOpenLibrary={openLibrary}
     >

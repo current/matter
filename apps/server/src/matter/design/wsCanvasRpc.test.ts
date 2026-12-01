@@ -32,6 +32,7 @@ const setup = Effect.promise(async () => {
     stateDir,
     projectExists: () => Effect.succeed(true),
     projectRoot: () => Effect.succeed(null),
+    askChat: () => Effect.void,
   });
   return { stateDir, handlers };
 });
