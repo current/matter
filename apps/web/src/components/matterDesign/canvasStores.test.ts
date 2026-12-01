@@ -121,3 +121,20 @@ it("keeps one pending pane request per chat and work, and hands them over once",
   expect(useCanvasPaneRequestStore.getState().take()).toHaveLength(2);
   expect(useCanvasPaneRequestStore.getState().take()).toEqual([]);
 });
+
+it("a finish scoped to frames drops only those frames, and is not the end of the turn", () => {
+  store().record(activity({ frameIds: ["home", "detail"] }));
+  store().record(activity({ frameIds: ["home"], threadId: other }));
+  store().record(activity({ frameIds: ["home"], ended: true, scoped: true }));
+  expect(store().frames[canvasActivityKey("work", "page")]).toEqual({
+    home: { threadId: other, expiresAt: NOW + 40_000 },
+    detail: { threadId: agent, expiresAt: NOW + 40_000 },
+  });
+  expect(
+    canvasLayerActivity(store(), "work", "page", "home").get(FRAME_ACTIVITY_KEY),
+  ).toMatchObject({ threadId: other });
+  const surfaced = { [agent]: ["work"] };
+  expect(
+    canvasPaneRequestFor(activity({ ended: true, scoped: true }), surfaced, env).surfaced,
+  ).toBe(surfaced);
+});

@@ -3,6 +3,7 @@ import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
   DesignFrame,
   DesignFrameHeight,
+  DesignFrameHeightMode,
   DesignFrameId,
   DesignFramePutInput,
   DesignFrameStyle,
@@ -376,6 +377,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   y: Schema.optional(Coordinate),
   width: Schema.optional(DesignFrameWidth),
   height: Schema.optional(DesignFrameHeight),
+  /** Without it, a new height makes a hugging frame fixed. */
+  heightMode: Schema.optional(DesignFrameHeightMode),
   title: Schema.optional(Title),
   remove: Schema.optional(Schema.Boolean),
   /** Hides or shows the frame on the canvas (layers panel eye). */
@@ -600,7 +603,7 @@ export const CanvasStreamEvent = Schema.Union([
   /**
    * Frames (and layers) an agent is working on right now; the badge expires on its own.
    * Without `kind` the event is a write, as older servers sent it. An `ended` event says
-   * the thread's turn ended: drop its activity on this page.
+   * the thread's turn ended: drop its activity on this page (with `scoped`, only on `frameIds`).
    */
   Schema.Struct({
     type: Schema.Literal("activity"),
@@ -618,6 +621,8 @@ export const CanvasStreamEvent = Schema.Union([
       ),
     ),
     ended: Schema.optional(Schema.Boolean),
+    /** With `ended`: the agent finished only `frameIds`, and its turn goes on. */
+    scoped: Schema.optional(Schema.Boolean),
   }),
   /**
    * An agent asked for a screenshot (or, with `measure`, for layer boxes); any connected
@@ -634,12 +639,16 @@ export const CanvasStreamEvent = Schema.Union([
     layerId: Schema.optional(DesignLayerId),
     /** Image pixels per design pixel, still capped by `maxSide`. */
     scale: Schema.optional(Schema.Literals([1, 2])),
+    /** Answer with a JPEG; windows that predate it answer with a PNG. */
+    format: Schema.optional(Schema.Literal("jpeg")),
     /** Answer with the boxes of these layers of `frameId` instead of an image. */
     measure: Schema.optional(
       Schema.Struct({
         layerIds: Schema.Array(DesignLayerId).check(Schema.isMaxLength(CANVAS_MEASURE_MAX_LAYERS)),
         /** Also report computed styles (for at most CANVAS_MEASURE_MAX_STYLED_LAYERS). */
         styles: Schema.optional(Schema.Boolean),
+        /** Also report the frame's content height, laid out with an automatic height. */
+        contentHeight: Schema.optional(Schema.Boolean),
       }),
     ),
   }),
@@ -670,12 +679,21 @@ export const CanvasSubmitRenderInput = Schema.Struct({
       width: Schema.Int,
       height: Schema.Int,
     }),
+    Schema.Struct({
+      jpeg: Schema.String.check(
+        Schema.isMaxLength(8_000_000),
+        Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
+      ),
+      width: Schema.Int,
+      height: Schema.Int,
+    }),
     Schema.Struct({ error: Schema.String.check(Schema.isMaxLength(500)) }),
     /** The answer to a `measure` request. */
     Schema.Struct({
       layers: Schema.Array(CanvasMeasuredLayer).check(
         Schema.isMaxLength(CANVAS_MEASURE_MAX_LAYERS),
       ),
+      contentHeight: Schema.optional(Schema.Finite),
     }),
   ]),
 });

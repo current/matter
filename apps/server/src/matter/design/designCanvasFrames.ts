@@ -120,11 +120,13 @@ export function putDesignFrame(
     throw new Error(`Canvas page has reached its ${DESIGN_CANVAS_MAX_FRAMES}-view limit.`);
   const imported = importDesignFrameSource(source);
   const revision = expectedRevision + 1;
+  const hug = (source.heightMode ?? previous?.heightMode) === "hug";
   const frame: DesignFrame = {
     id: source.id,
     title: source.title,
     width: source.width,
     height: source.height,
+    ...(hug ? { heightMode: "hug" as const } : {}),
     revision,
     x:
       previous?.x ??

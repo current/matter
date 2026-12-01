@@ -224,3 +224,137 @@ it("renders inline SVG in screenshots, page images and measurements (pixel check
   ]);
   expect(measured.layers[1]!.styles).toMatchObject({ fill: "rgb(0, 0, 255)" });
 });
+
+it("measures a frame's content height with an automatic height, past absolute layers too", async () => {
+  const measured = await answerCanvasRenderRequest(
+    request({ maxSide: 64, measure: { layerIds: [], contentHeight: true } }),
+    page,
+    [],
+  );
+  // Frame padding 16 + box padding 16 + button 40 + 16 + 16; the hidden layer takes no room.
+  expect(measured).toEqual({ layers: [], contentHeight: 104 });
+
+  const tall: CanvasPage = {
+    ...page,
+    frames: [
+      {
+        ...page.frames[0]!,
+        layers: {
+          roots: ["pin"],
+          nodes: [
+            {
+              id: "pin",
+              type: "element",
+              tag: "div",
+              attributes: { style: "position:absolute;top:500px;left:0;width:10px;height:40px" },
+              children: [],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const pinned = await answerCanvasRenderRequest(
+    request({ maxSide: 64, measure: { layerIds: [], contentHeight: true } }),
+    tall,
+    [],
+  );
+  expect(pinned).toEqual({ layers: [], contentHeight: 540 });
+});
+
+/** Installs (or replaces) Chromium's HTML-in-Canvas draw call for one test. */
+function stubDrawElementImage(
+  draw: (this: CanvasRenderingContext2D, element: Element, x: number, y: number) => unknown,
+): Disposable {
+  const prototype = CanvasRenderingContext2D.prototype;
+  const original = Object.getOwnPropertyDescriptor(prototype, "drawElementImage");
+  Object.defineProperty(prototype, "drawElementImage", {
+    value: draw,
+    configurable: true,
+    writable: true,
+  });
+  return {
+    [Symbol.dispose]: () => {
+      if (original) Object.defineProperty(prototype, "drawElementImage", original);
+      else Reflect.deleteProperty(prototype, "drawElementImage");
+    },
+  };
+}
+
+async function jpegPixels(jpeg: string) {
+  expect(atob(jpeg).slice(0, 2)).toBe("\xff\xd8");
+  return pixels(jpeg);
+}
+
+it("answers an agent's JPEG request with a JPEG of the same size as the PNG", async () => {
+  const frame = await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), page, []);
+  if (!("jpeg" in frame)) throw new Error("expected a JPEG");
+  expect([frame.width, frame.height]).toEqual([390, 320]);
+  const image = await jpegPixels(frame.jpeg);
+  expect([image.width, image.height]).toEqual([390, 320]);
+  expect(near(image.read(45, 66), [23, 64, 57])).toBe(true);
+
+  const crop = await answerCanvasRenderRequest(
+    request({ format: "jpeg", layerId: "button", scale: 2 }),
+    page,
+    [],
+  );
+  expect("jpeg" in crop && [crop.width, crop.height]).toEqual([186, 80]);
+  const all = await answerCanvasRenderRequest(request({ format: "jpeg", frameId: null }), page, []);
+  expect("jpeg" in all && [all.width, all.height]).toEqual([390 + 64, 320 + 64]);
+});
+
+it("falls back to the SVG path when drawElementImage throws or paints nothing", async () => {
+  for (const draw of [
+    () => {
+      throw new DOMException("No cached paint record for element.", "InvalidStateError");
+    },
+    () => undefined,
+  ]) {
+    using _api = stubDrawElementImage(draw);
+    const frame = await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), page, []);
+    if (!("jpeg" in frame)) throw new Error("expected a JPEG");
+    expect(near((await jpegPixels(frame.jpeg)).read(45, 66), [23, 64, 57])).toBe(true);
+    const crop = await answerCanvasRenderRequest(
+      request({ format: "jpeg", layerId: "button", scale: 2 }),
+      page,
+      [],
+    );
+    expect("jpeg" in crop && [crop.width, crop.height]).toEqual([186, 80]);
+    const all = await answerCanvasRenderRequest(
+      request({ format: "jpeg", frameId: null }),
+      page,
+      [],
+    );
+    expect("jpeg" in all && all.width).toBe(390 + 64);
+    expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
+  }
+});
+
+it("screenshots through drawElementImage when it paints, on white, offset to the crop", async () => {
+  const calls: Array<[number, number, boolean]> = [];
+  using _api = stubDrawElementImage(function (element, x, y) {
+    calls.push([x, y, element.parentElement?.hasAttribute("layoutsubtree") === true]);
+    this.fillStyle = "#ff00ff";
+    this.fillRect(0, 0, 10, 10);
+  });
+  const frame = await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), page, []);
+  if (!("jpeg" in frame)) throw new Error("expected a JPEG");
+  const image = await jpegPixels(frame.jpeg);
+  expect([image.width, image.height]).toEqual([390, 320]);
+  expect(near(image.read(4, 4), [255, 0, 255])).toBe(true);
+  expect(near(image.read(200, 200), [255, 255, 255])).toBe(true);
+  expect(calls.at(-1)).toEqual([-0, -0, true]);
+
+  await answerCanvasRenderRequest(
+    request({ format: "jpeg", layerId: "button", scale: 2 }),
+    page,
+    [],
+  );
+  expect(calls.at(-1)).toEqual([-64, -64, true]);
+  // PNG requests (older servers) never take the element path.
+  const before = calls.length;
+  expect("png" in (await answerCanvasRenderRequest(request({ scale: 1 }), page, []))).toBe(true);
+  expect(calls).toHaveLength(before);
+  expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
+});
