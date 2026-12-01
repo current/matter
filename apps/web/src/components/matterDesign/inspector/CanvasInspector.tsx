@@ -10,6 +10,7 @@ import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
 import { ExportSection } from "./ExportSection";
 import { FillSection } from "./FillSection";
+import { LayoutGridSection } from "./LayoutGridSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
 import { SelectionColorsSection } from "./SelectionColorsSection";
@@ -122,6 +123,7 @@ export function CanvasInspector({
       <ScrollArea className="min-h-0 flex-1" scrollFade>
         <div key={selection} className="flex flex-col pb-3">
           <LayoutSection model={model} />
+          <LayoutGridSection model={model} />
           <RadiusSection model={model} />
           <BlendingSection model={model} />
           <FillSection model={model} />

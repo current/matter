@@ -41,7 +41,9 @@ import { ShortcutTooltip } from "./ShortcutTooltip";
 import type { CanvasLiveCamera } from "./canvasCamera";
 import { canvasHistoryFor } from "./canvasHistory";
 import { canvasShortcutLabel, canvasShortcutLabelFor } from "./canvasShortcuts";
+import { useCanvasPixelGrid } from "./canvasPixelGrid";
 import { useCanvasCameraCommands } from "./useCanvasCamera";
+import { setCanvasAgentMotionReduced, useCanvasAgentMotionPreference } from "./canvasAgentMotion";
 
 type ToolEntry = { tool: CanvasTool; key: string; icon: typeof CursorIcon; label: string };
 
@@ -309,6 +311,8 @@ export function CanvasZoomMenu({
   const [open, setOpen] = useState(false);
   const commentsHidden = useCanvasEditorStore((state) => state.commentsHidden);
   const toggleComments = useCanvasEditorStore((state) => state.toggleComments);
+  const pixelGrid = useCanvasPixelGrid();
+  const reduceAgentMotion = useCanvasAgentMotionPreference();
   const zoomCommands: ZoomCommand[] = [
     {
       label: gt("Zoom in"),
@@ -384,6 +388,16 @@ export function CanvasZoomMenu({
         <MenuCheckboxItem checked={!commentsHidden} onCheckedChange={() => toggleComments()}>
           {gt("Show comments")}
           <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
+        </MenuCheckboxItem>
+        <MenuCheckboxItem checked={pixelGrid.shown} onCheckedChange={pixelGrid.toggle}>
+          {gt("Pixel grid")}
+        </MenuCheckboxItem>
+        {/* Stills the agent rain and skips reveal flashes on this device. */}
+        <MenuCheckboxItem
+          checked={reduceAgentMotion}
+          onCheckedChange={(checked) => setCanvasAgentMotionReduced(checked)}
+        >
+          {gt("Reduce agent animations")}
         </MenuCheckboxItem>
       </MenuPopup>
     </Menu>

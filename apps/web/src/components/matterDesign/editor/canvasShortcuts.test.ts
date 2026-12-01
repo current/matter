@@ -324,6 +324,13 @@ describe("matchCanvasShortcut", () => {
     ).toEqual({ id: "paste-styles" });
   });
 
+  it("toggles the layout grid with ⇧G only with an editable selection", () => {
+    const shiftG = press("G", { code: "KeyG", shiftKey: true });
+    expect(matchCanvasShortcut(shiftG, context)).toEqual({ id: "toggle-layout-grid" });
+    expect(matchCanvasShortcut(shiftG, { ...context, selection: 0 })).toBeNull();
+    expect(matchCanvasShortcut(shiftG, { ...context, readOnly: true })).toBeNull();
+  });
+
   it("deselects with ⇧Esc and strikes text through with ⌘⇧X", () => {
     expect(matchCanvasShortcut(press("Escape", { shiftKey: true }), context)).toEqual({
       id: "escape",
@@ -376,6 +383,7 @@ const SHORTCUT_IDS: Record<CanvasShortcut["id"], true> = {
   "show-layers": true,
   "collapse-layers": true,
   "toggle-comments": true,
+  "toggle-layout-grid": true,
   delete: true,
   escape: true,
   "select-parent": true,

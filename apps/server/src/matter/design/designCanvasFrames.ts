@@ -136,6 +136,7 @@ export function putDesignFrame(
     y: previous?.y ?? source.y ?? 0,
     ...(previous?.hidden ? { hidden: true } : {}),
     ...(previous?.locked ? { locked: true } : {}),
+    ...(previous?.layoutGrid ? { layoutGrid: previous.layoutGrid } : {}),
     ...(imported.style ? { style: imported.style } : {}),
     layers: imported.layers,
     lastLayerEdit: { mutationId: `put_${revision}`, fingerprint, createdNodeIds: [] },
@@ -146,8 +147,8 @@ export function putDesignFrame(
 
 /**
  * A new frame copied from `source` (on this page or another of the work): its size, height mode,
- * style and layers, every layer under a new ID. Without x and y it goes at the right end of the
- * source's row. Retrying the same copy returns the frame it made.
+ * layout grid, style and layers, every layer under a new ID. Without x and y it goes at the right
+ * end of the source's row. Retrying the same copy returns the frame it made.
  */
 export function copyDesignFrame(
   frames: readonly DesignFrame[],
@@ -179,6 +180,7 @@ export function copyDesignFrame(
     height: source.height,
     ...(source.heightMode ? { heightMode: source.heightMode } : {}),
     revision: 1,
+    ...(source.layoutGrid ? { layoutGrid: source.layoutGrid } : {}),
     ...(source.style ? { style: source.style } : {}),
     layers: copyDesignLayers(
       new Map(source.layers.nodes.map((node) => [node.id, node])),

@@ -307,7 +307,10 @@ function restoreRemovedFrames(page: PageState, removeIds: ReadonlySet<string>): 
   ];
 }
 
-/** Undo of a layout write: geometry, titles and flags back, removed frames restored whole. */
+/**
+ * Undo of a layout write: geometry, titles, flags and layout grids back, removed frames restored
+ * whole.
+ */
 export function invertLayout(
   page: PageState,
   patches: readonly CanvasFrameLayoutPatch[],
@@ -332,6 +335,7 @@ export function invertLayout(
             ...(patch.title !== undefined ? { title: frame.title } : {}),
             ...(patch.hidden !== undefined ? { hidden: frame.hidden === true } : {}),
             ...(patch.locked !== undefined ? { locked: frame.locked === true } : {}),
+            ...(patch.layoutGrid !== undefined ? { layoutGrid: frame.layoutGrid ?? null } : {}),
           },
         ];
       }),

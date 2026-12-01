@@ -82,6 +82,20 @@ export const DesignLayerEditReceipt = Schema.Struct({
   dropped: Schema.optional(Schema.Array(Schema.String).check(Schema.isMaxLength(100))),
 });
 export type DesignLayerEditReceipt = typeof DesignLayerEditReceipt.Type;
+/** One axis of a layout grid: `count` stretched tracks, `gutter` apart, `margin` from each edge. */
+export const DesignLayoutGridTrack = Schema.Struct({
+  count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 48 })),
+  gutter: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: DESIGN_FRAME_MAX_HEIGHT })),
+  margin: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: DESIGN_FRAME_MAX_HEIGHT })),
+});
+export type DesignLayoutGridTrack = typeof DesignLayoutGridTrack.Type;
+/** A frame's layout grid: editor guides only, never rendered into the design or its exports. */
+export const DesignLayoutGrid = Schema.Struct({
+  columns: Schema.optional(DesignLayoutGridTrack),
+  rows: Schema.optional(DesignLayoutGridTrack),
+  visible: Schema.Boolean,
+});
+export type DesignLayoutGrid = typeof DesignLayoutGrid.Type;
 export const DesignFrame = Schema.Struct({
   id: DesignFrameId,
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
@@ -99,6 +113,7 @@ export const DesignFrame = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Not selectable or editable on the canvas (the frame's lock). Absent means unlocked. */
   locked: Schema.optional(Schema.Boolean),
+  layoutGrid: Schema.optional(DesignLayoutGrid),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**
