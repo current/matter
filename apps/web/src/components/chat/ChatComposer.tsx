@@ -137,7 +137,12 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ComposerSurface } from "./ComposerSurface";
-import { MatterComposerAttachButton } from "./MatterComposerParts.matter";
+import {
+  canHoverGooeyAnchor,
+  MatterComposerAttachButton,
+  MatterGooeyAnchor,
+  MatterVoiceModeIcon,
+} from "./MatterComposerParts.matter";
 import { MatterComposerReplyBar } from "./MatterComposerReplyBar.matter";
 import { MatterDesignComposerChip } from "../matterDesign/MatterDesignComposerChip";
 import {
@@ -146,6 +151,7 @@ import {
 } from "./MatterComposerModeControl.matter";
 import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
+import { useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
@@ -2150,6 +2156,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? voiceModeThreadKey(environmentId, activeThreadId)
       : null;
   const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread);
+  const [gooeyVoiceEnabled] = useMatterGooeyVoiceSetting();
   const handleOpenThreadVoiceModeStable = useStableCallback(() => {
     if (routeKind !== "server" || activeThreadId === null) return;
     openThreadVoiceMode({
@@ -3874,6 +3881,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     speechInput.state.phase === "idle" &&
     pendingPrimaryAction === null &&
     !isEditingQueuedMessage;
+  const voiceModeDisabled = environmentUnavailable !== null || !canOperateThread;
+  const gooeyVoice =
+    gooeyVoiceEnabled &&
+    speechInput.available &&
+    showVoiceModeTrigger &&
+    !voiceModeDisabled &&
+    canHoverGooeyAnchor();
   return (
     <form
       ref={composerFormRef}
@@ -4416,18 +4430,44 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           onCancel={() => speechInput.cancel()}
                           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
                         />
-                        <ComposerSpeechButton
-                          state={speechInput.state}
-                          shortcutLabel={dictationShortcutLabel}
-                          disabled={dictationDisabled}
-                          onStart={() => speechInput.start()}
-                          onStop={() => void speechInput.stop()}
-                        />
+                        {gooeyVoice ? (
+                          <MatterGooeyAnchor
+                            label={
+                              dictationShortcutLabel
+                                ? `${gt("Dictate")} (${dictationShortcutLabel})`
+                                : gt("Dictate")
+                            }
+                            actions={[
+                              {
+                                id: "voice-mode",
+                                label: gt("Voice mode"),
+                                icon: <MatterVoiceModeIcon />,
+                                onSelect: handleOpenThreadVoiceModeStable,
+                              },
+                            ]}
+                          >
+                            <ComposerSpeechButton
+                              state={speechInput.state}
+                              hideTooltip
+                              disabled={dictationDisabled}
+                              onStart={() => speechInput.start()}
+                              onStop={() => void speechInput.stop()}
+                            />
+                          </MatterGooeyAnchor>
+                        ) : (
+                          <ComposerSpeechButton
+                            state={speechInput.state}
+                            shortcutLabel={dictationShortcutLabel}
+                            disabled={dictationDisabled}
+                            onStart={() => speechInput.start()}
+                            onStop={() => void speechInput.stop()}
+                          />
+                        )}
                       </>
                     ) : null}
-                    {showVoiceModeTrigger ? (
+                    {!gooeyVoice && showVoiceModeTrigger ? (
                       <ComposerVoiceModeButton
-                        disabled={environmentUnavailable !== null || !canOperateThread}
+                        disabled={voiceModeDisabled}
                         onOpen={handleOpenThreadVoiceModeStable}
                       />
                     ) : null}

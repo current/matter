@@ -2,16 +2,42 @@ import "~/index.css";
 import "../../../../../matter/composer.css";
 
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 
+import {
+  MATTER_GOOEY_VOICE_STORAGE_KEY,
+  useMatterGooeyVoiceSetting,
+  writeMatterGooeyVoice,
+} from "../../matterGooeyVoice";
 import { ComposerSurface } from "./ComposerSurface";
 import {
   MatterComposerAttachButton,
   MatterComposerProjectLabel,
   MatterDictateIcon,
+  MatterGooeyAnchor,
   MatterVoiceModeIcon,
 } from "./MatterComposerParts.matter";
+
+function gooeySetting(enabled: boolean): Disposable {
+  writeMatterGooeyVoice(enabled);
+  return { [Symbol.dispose]: () => localStorage.removeItem(MATTER_GOOEY_VOICE_STORAGE_KEY) };
+}
+
+function reduceMotion(matches: boolean): Disposable {
+  const real = window.matchMedia.bind(window);
+  const spy = vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+    query === "(prefers-reduced-motion: reduce)"
+      ? ({
+          matches,
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        } as unknown as MediaQueryList)
+      : real(query),
+  );
+  return { [Symbol.dispose]: () => spy.mockRestore() };
+}
 
 function Composer(props: {
   readonly sendDisabled: boolean;
@@ -21,18 +47,18 @@ function Composer(props: {
   readonly onDictate?: () => void;
   readonly onVoiceMode?: () => void;
 }) {
-  const sendButton = (
-    <span className="inline-flex">
-      <button
-        type="submit"
-        className="rounded-full disabled:pointer-events-none"
-        disabled={props.sendDisabled}
-      >
-        Send
-      </button>
-    </span>
+  const [gooeyVoice] = useMatterGooeyVoiceSetting();
+  const mic = (
+    <button
+      type="button"
+      aria-label="Start voice input"
+      onPointerDown={(event) => {
+        if (event.button === 0) props.onDictate?.();
+      }}
+    >
+      <MatterDictateIcon />
+    </button>
   );
-
   return (
     <div style={{ width: 640 }}>
       <form
@@ -62,21 +88,41 @@ function Composer(props: {
                         <button type="button">Full access</button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      aria-label="Start voice input"
-                      onClick={() => props.onDictate?.()}
-                    >
-                      <MatterDictateIcon />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Start voice mode"
-                      onClick={() => props.onVoiceMode?.()}
-                    >
-                      <MatterVoiceModeIcon />
-                    </button>
-                    {sendButton}
+                    {gooeyVoice ? (
+                      <MatterGooeyAnchor
+                        label="Dictate (Alt+Space)"
+                        actions={[
+                          {
+                            id: "voice-mode",
+                            label: "Voice mode",
+                            icon: <MatterVoiceModeIcon />,
+                            onSelect: () => props.onVoiceMode?.(),
+                          },
+                        ]}
+                      >
+                        {mic}
+                      </MatterGooeyAnchor>
+                    ) : (
+                      <>
+                        {mic}
+                        <button
+                          type="button"
+                          aria-label="Start voice mode"
+                          onClick={() => props.onVoiceMode?.()}
+                        >
+                          <MatterVoiceModeIcon />
+                        </button>
+                      </>
+                    )}
+                    <span className="inline-flex">
+                      <button
+                        type="submit"
+                        className="rounded-full disabled:pointer-events-none"
+                        disabled={props.sendDisabled}
+                      >
+                        Send
+                      </button>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -87,7 +133,7 @@ function Composer(props: {
               <MatterComposerProjectLabel title="Matter" />
               <div className="flex flex-1 items-center">
                 {props.activeThread ? (
-                  <span data-composer-context-control="">t3-composer</span>
+                  <span data-composer-context-control="">t3-gooey</span>
                 ) : (
                   <button
                     type="button"
@@ -100,7 +146,7 @@ function Composer(props: {
               </div>
               <div className="flex items-center">
                 <button type="button" data-slot="combobox-trigger">
-                  {props.activeThread ? "t3/composer-polish" : "From main"}
+                  {props.activeThread ? "t3/gooey-composer-polish" : "From main"}
                 </button>
               </div>
               <button
@@ -195,26 +241,105 @@ describe("final choice composer", () => {
   });
 });
 
-describe("composer voice buttons", () => {
-  it("shows Dictate and Voice Mode inline before send", async () => {
-    const onDictate = vi.fn();
+describe("gooey voice button", () => {
+  const svg = () => document.querySelector("[data-matter-gooey-svg]");
+  const voiceMode = () => page.getByRole("button", { name: "Voice mode" });
+
+  it("keeps Dictate inline and moves Voice Mode into the pop-out", async () => {
+    using _setting = gooeySetting(false);
+    await using _screen = await render(<Composer sendDisabled contextRow />, { router: false });
+
+    const mic = page.getByRole("button", { name: "Start voice input" });
+    await expect.element(mic).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Start voice mode" })).toBeVisible();
+    expect(document.querySelector("[data-matter-gooey-anchor]")).toBeNull();
+
+    await act(() => writeMatterGooeyVoice(true));
+    await expect.element(mic).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Start voice mode" }))
+      .not.toBeInTheDocument();
+    expect(document.querySelector("[data-matter-gooey-anchor]")).not.toBeNull();
+    // Idle state mounts zero SVG filters.
+    expect(svg()).toBeNull();
+    expect(document.querySelector("feGaussianBlur")).toBeNull();
+  });
+
+  it("pours Voice Mode out of Dictate on hover even while Send is disabled", async () => {
+    using _setting = gooeySetting(true);
+    using _motion = reduceMotion(false);
     const onVoiceMode = vi.fn();
+    const onDictate = vi.fn();
     await using _screen = await render(
-      <Composer sendDisabled contextRow onDictate={onDictate} onVoiceMode={onVoiceMode} />,
+      <Composer sendDisabled contextRow onVoiceMode={onVoiceMode} onDictate={onDictate} />,
       { router: false },
     );
-    const mic = page.getByRole("button", { name: "Start voice input" });
-    const voice = page.getByRole("button", { name: "Start voice mode" });
-    await expect.element(mic).toBeVisible();
-    await expect.element(voice).toBeVisible();
-    const send = document.querySelector('button[type="submit"]')!;
-    expect((voice.element() as HTMLElement).getBoundingClientRect().right).toBeLessThanOrEqual(
-      send.getBoundingClientRect().left + 1,
-    );
 
-    await act(() => (mic.element() as HTMLButtonElement).click());
-    await act(() => (voice.element() as HTMLButtonElement).click());
-    expect(onDictate).toHaveBeenCalledTimes(1);
+    await userEvent.hover(page.getByRole("button", { name: "Start voice input" }));
+    await expect.element(voiceMode()).toBeVisible();
+    expect(svg()).not.toBeNull();
+    expect(document.querySelector("feColorMatrix")).not.toBeNull();
+    expect(onDictate).not.toHaveBeenCalled();
+
+    await userEvent.click(voiceMode());
     expect(onVoiceMode).toHaveBeenCalledTimes(1);
+    await expect.poll(svg).toBeNull();
+    await expect.element(voiceMode()).not.toBeInTheDocument();
+  });
+
+  it("closes when the pointer leaves, and a left click on the mic still dictates", async () => {
+    using _setting = gooeySetting(true);
+    using _motion = reduceMotion(false);
+    const onDictate = vi.fn();
+    await using _screen = await render(<Composer sendDisabled contextRow onDictate={onDictate} />, {
+      router: false,
+    });
+
+    const mic = page.getByRole("button", { name: "Start voice input" });
+    await userEvent.hover(mic);
+    await expect.element(voiceMode()).toBeVisible();
+    await userEvent.hover(page.getByRole("button", { name: "Opus 5.5" }));
+    await expect.poll(svg).toBeNull();
+
+    await userEvent.click(mic);
+    expect(onDictate).toHaveBeenCalledTimes(1);
+  });
+
+  it("also opens on right-click and closes on Escape or an outside click", async () => {
+    using _setting = gooeySetting(true);
+    using _motion = reduceMotion(false);
+    await using _screen = await render(<Composer sendDisabled contextRow />, { router: false });
+
+    const mic = page.getByRole("button", { name: "Start voice input" });
+    const openWithRightClick = async () => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      await act(() => mic.element().dispatchEvent(event));
+      expect(event.defaultPrevented).toBe(true);
+      await expect.element(voiceMode()).toBeVisible();
+    };
+
+    await openWithRightClick();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(svg).toBeNull();
+
+    await openWithRightClick();
+    await act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    await expect.poll(svg).toBeNull();
+  });
+
+  it("skips the SVG blur filter under reduced motion", async () => {
+    using _setting = gooeySetting(true);
+    using _motion = reduceMotion(true);
+    await using _screen = await render(<Composer sendDisabled contextRow />, { router: false });
+
+    await userEvent.hover(page.getByRole("button", { name: "Start voice input" }));
+    await expect.element(voiceMode()).toBeVisible();
+    expect(svg()).toBeNull();
+    expect(document.querySelector("feGaussianBlur")).toBeNull();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(voiceMode()).not.toBeInTheDocument();
   });
 });

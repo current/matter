@@ -16,6 +16,7 @@ import { isMacPlatform } from "../../lib/utils";
 import { MatterSidebarLayoutSetting } from "../sidebar/matter/MatterSidebarLayoutSetting";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { DEFAULT_MATTER_GOOEY_VOICE, useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
 import {
   DEFAULT_MATTER_THREAD_RIBBON,
   useMatterThreadRibbonSetting,
@@ -67,6 +68,7 @@ export function MatterShellAppearanceSettings() {
   const m = useMessages();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const [gooeyVoice, setGooeyVoice] = useMatterGooeyVoiceSetting();
   const [threadRibbon, setThreadRibbon] = useMatterThreadRibbonSetting();
   const [statusBar, setStatusBar] = useMatterStatusBarSetting();
   const material = settings.shellMaterial;
@@ -294,6 +296,29 @@ export function MatterShellAppearanceSettings() {
       <MatterAiStatusSetting />
       <MatterStreamAnimationSetting />
       <MatterComposerAppearanceSettings />
+      <SettingsRow
+        id="matter-gooey-voice"
+        title={gt("Gooey voice button")}
+        description={gt(
+          "Hover the Dictate button to pop out Voice Mode. Turn off to show both buttons inline.",
+        )}
+        devicePreference
+        resetAction={
+          gooeyVoice !== DEFAULT_MATTER_GOOEY_VOICE ? (
+            <SettingResetButton
+              ariaLabel={gt("Reset gooey voice button to default")}
+              onClick={() => setGooeyVoice(DEFAULT_MATTER_GOOEY_VOICE)}
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={gooeyVoice}
+            onCheckedChange={(checked) => setGooeyVoice(Boolean(checked))}
+            aria-label={gt("Gooey voice button")}
+          />
+        }
+      />
       <SettingsRow
         id="matter-thread-ribbon"
         title={gt("Thread ribbon")}
