@@ -115,21 +115,21 @@ function MenuEntries<Id extends string>({
   return items.map((item, index) => {
     const Icon = item.icon === undefined ? undefined : MENU_ICONS[item.icon];
     const lead = !withIcons ? null : item.checked ? (
-      <CheckIcon aria-hidden className="mfs-menu-check" />
+      <CheckIcon aria-hidden className="mk-menu-check" />
     ) : Icon !== undefined ? (
       <Icon aria-hidden />
     ) : (
-      <span className="mfs-menu-gap" aria-hidden />
+      <span className="mk-menu-gap" aria-hidden />
     );
     const separator =
       item.separatorBefore && index > 0 ? (
-        <MenuPrimitive.Separator className="mfs-menu-sep" />
+        <MenuPrimitive.Separator className="mk-menu-sep" />
       ) : null;
     if (item.header) {
       return (
         <Fragment key={item.id}>
           {separator}
-          <div className="mfs-menu-label">{item.label}</div>
+          <div className="mk-menu-label">{item.label}</div>
         </Fragment>
       );
     }
@@ -138,10 +138,10 @@ function MenuEntries<Id extends string>({
         <Fragment key={item.id}>
           {separator}
           <MenuPrimitive.SubmenuRoot>
-            <MenuPrimitive.SubmenuTrigger className="mfs-menu-item" disabled={item.disabled}>
+            <MenuPrimitive.SubmenuTrigger className="mk-menu-item" disabled={item.disabled}>
               {lead}
-              <span className="mfs-menu-text">{item.label}</span>
-              <ChevronRightIcon aria-hidden className="mfs-menu-sub" />
+              <span className="mk-menu-text">{item.label}</span>
+              <ChevronRightIcon aria-hidden className="mk-menu-sub" />
             </MenuPrimitive.SubmenuTrigger>
             <MenuPrimitive.Portal>
               <MenuPrimitive.Positioner
@@ -151,7 +151,8 @@ function MenuEntries<Id extends string>({
                 sideOffset={2}
                 className="z-[130]"
               >
-                <MenuPrimitive.Popup className="dropdown-glass mfs-menu outline-none [-webkit-app-region:no-drag]">
+                <MenuPrimitive.Popup data-matter-sidebar-actions=""
+                  className="dropdown-glass mk-menu outline-none [-webkit-app-region:no-drag]">
                   <MenuEntries items={item.children} onSelect={onSelect} />
                 </MenuPrimitive.Popup>
               </MenuPrimitive.Positioner>
@@ -164,13 +165,13 @@ function MenuEntries<Id extends string>({
       <Fragment key={item.id}>
         {separator}
         <MenuPrimitive.Item
-          className="mfs-menu-item"
+          className="mk-menu-item"
           disabled={item.disabled}
           data-destructive={item.destructive ? "" : undefined}
           onClick={() => onSelect(item.id)}
         >
           {lead}
-          <span className="mfs-menu-text">{item.label}</span>
+          <span className="mk-menu-text">{item.label}</span>
           {item.detail ? <em>{item.detail}</em> : null}
         </MenuPrimitive.Item>
       </Fragment>
@@ -218,7 +219,8 @@ function MatterContextMenu<Id extends string>({
         >
           <MenuPrimitive.Popup
             aria-label={label}
-            className="dropdown-glass mfs-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
+            data-matter-sidebar-actions=""
+                  className="dropdown-glass mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
           >
             <MenuEntries
               items={items}

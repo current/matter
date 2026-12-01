@@ -1,4 +1,4 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` classes come from the fork stylesheet matter/tasks.css, which loads outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` and `mk-*` classes come from the fork stylesheets matter/tasks.css and matter/kit.css, which load outside Tailwind. */
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -256,13 +256,25 @@ function TaskSchedulePicker({
         <div className="mtk-popover-body">
           <span className="mtk-popover-label">{gt("Due date")}</span>
           <div className="mtk-quick-dates">
-            <button type="button" onClick={() => onChange({ dueDate: localIsoDate(today) })}>
+            <button
+              type="button"
+              className="mk-chip"
+              onClick={() => onChange({ dueDate: localIsoDate(today) })}
+            >
               {gt("Today")}
             </button>
-            <button type="button" onClick={() => onChange({ dueDate: localIsoDate(tomorrow) })}>
+            <button
+              type="button"
+              className="mk-chip"
+              onClick={() => onChange({ dueDate: localIsoDate(tomorrow) })}
+            >
               {gt("Tomorrow")}
             </button>
-            <button type="button" onClick={() => onChange({ dueDate: localIsoDate(nextWeek) })}>
+            <button
+              type="button"
+              className="mk-chip"
+              onClick={() => onChange({ dueDate: localIsoDate(nextWeek) })}
+            >
               {gt("Next week")}
             </button>
           </div>
@@ -287,7 +299,7 @@ function TaskSchedulePicker({
             ) : null}
           </div>
           <span className="mtk-popover-label">{gt("Priority")}</span>
-          <div className="mtk-segmented" role="radiogroup" aria-label={gt("Priority")}>
+          <div className="mk-seg" role="radiogroup" aria-label={gt("Priority")}>
             {(["none", "low", "medium", "high"] as const).map((priority) => (
               <button
                 key={priority}
@@ -585,7 +597,7 @@ function TaskAgentSection({
       </div>
       {moreOpen ? (
         <div className="mtk-agent-more">
-          <div className="mtk-segmented" role="radiogroup" aria-label={gt("Workspace")}>
+          <div className="mk-seg" role="radiogroup" aria-label={gt("Workspace")}>
             <button
               type="button"
               role="radio"
@@ -603,7 +615,7 @@ function TaskAgentSection({
               {gt("Worktree")}
             </button>
           </div>
-          <div className="mtk-segmented" role="radiogroup" aria-label={gt("Mode")}>
+          <div className="mk-seg" role="radiogroup" aria-label={gt("Mode")}>
             <button
               type="button"
               role="radio"

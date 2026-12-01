@@ -1,3 +1,4 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mk-*` classes come from the fork stylesheet matter/kit.css, which loads outside Tailwind. */
 import type { CSSProperties } from "react";
 import { msg, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -16,8 +17,7 @@ export const SHELL_COLOR_LABELS: Record<string, string> = {
   "obsidian-amber": msg("Obsidian Amber", { $context: "window shell color" }),
 };
 
-const SWATCH_CLASS =
-  "relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset ring-foreground/15 outline-none focus-visible:ring-2 focus-visible:ring-ring data-selected:ring-2 data-selected:ring-foreground";
+const SWATCH_CLASS = "mk-swatch";
 
 const CUSTOM_SWATCH_BACKGROUND =
   "conic-gradient(from 90deg, #c0673f, #b5852b, #6b8f5e, #3f6e8c, #4b4fa8, #7d4e85, #b86a74, #c0673f)";
@@ -87,10 +87,7 @@ export function CustomColorSwatch({
         render={
           <label
             data-selected={selected ? "" : undefined}
-            className={cn(
-              SWATCH_CLASS,
-              "has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset",
-            )}
+            className={SWATCH_CLASS}
             style={{ background: selected && value ? value : CUSTOM_SWATCH_BACKGROUND }}
           >
             {selected && value ? <SwatchCheck color={value} /> : null}
@@ -132,9 +129,9 @@ export function AppearanceSlider({
   onChange: (value: number) => void;
 }) {
   const ratio = (value - min) / (max - min);
+  // The fill ends under the 16px thumb's centre.
   const style = {
-    "--settings-slider-progress": `${ratio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
+    "--mk-slider-fill": `calc(${ratio * 100}% + ${0.5 - ratio}rem)`,
   } as CSSProperties;
   return (
     <div className="flex w-full items-center gap-3 sm:w-52">
@@ -146,7 +143,7 @@ export function AppearanceSlider({
       </output>
       <input
         aria-label={label}
-        className="settings-slider min-w-0 flex-1"
+        className="mk-slider min-w-0 flex-1"
         id={id}
         max={max}
         min={min}

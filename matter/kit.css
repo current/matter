@@ -1,0 +1,559 @@
+/* Matter kit: the tokens and building blocks every Matter surface shares, and the look of the
+   popups upstream's components/ui draws (menus, popovers, selects, comboboxes, tooltips, preview
+   cards). Imported first by shell.css, so a feature stylesheet that styles its own popup still
+   wins at equal specificity. Unlayered and keyed to the primitives' data-slot attributes, so it
+   wins over their Tailwind utilities without touching upstream markup. New UI uses these classes
+   (or the components in apps/web/src/components/matter/kit) instead of inventing its own.
+
+   Blocks: .mk-pop (popup surface), .mk-menu + .mk-menu-item/-label/-sep/-text/-hint/-check,
+   .mk-row, .mk-chip, .mk-pill, .mk-seg (segmented control), .mk-slider, .mk-swatch, .mk-empty.
+   Dialogs and sheets: matter/kit-overlays.css. Form controls and display: kit-controls.css. */
+
+:root {
+  --mk-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --mk-radius-item: 6px;
+  --mk-radius-control: 7px;
+  --mk-radius-pop: 10px;
+  --mk-radius-panel: 14px;
+  --mk-radius-tip: 7px;
+  --mk-item-h: 28px;
+  --mk-accent: #3478f6;
+  --mk-danger: #e5484d;
+
+  --mk-surface: var(--popover);
+  --mk-ink: var(--popover-foreground);
+  --mk-muted: color-mix(in srgb, var(--popover-foreground) 56%, transparent);
+  --mk-faint: color-mix(in srgb, var(--popover-foreground) 36%, transparent);
+  --mk-line: color-mix(in srgb, var(--popover-foreground) 9%, transparent);
+  --mk-hover: color-mix(in srgb, var(--popover-foreground) 7%, transparent);
+  --mk-press: color-mix(in srgb, var(--popover-foreground) 11%, transparent);
+  /* In-page fills (chips, segmented tracks) read the page's ink, not the popup's. */
+  --mk-fill: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+  --mk-fill-hover: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --mk-raised: var(--card);
+  --mk-pop-ring: rgb(0 0 0 / 8%);
+  --mk-pop-shadow: 0 12px 32px -10px rgb(0 0 0 / 20%), 0 2px 6px rgb(0 0 0 / 5%);
+  --mk-tip-shadow: 0 4px 14px -4px rgb(0 0 0 / 16%);
+}
+
+/* Popups render in a portal outside the inset card, so they read the root theme. Dark gives them
+   the card's raised surface (shell.css sets the same inside the card) instead of near-black. */
+:root.dark:not([data-theme-id]) {
+  --popover: #1c1c1c;
+}
+
+.dark {
+  --mk-accent: #4c8dff;
+  --mk-hover: color-mix(in srgb, var(--popover-foreground) 8%, transparent);
+  --mk-press: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
+  --mk-fill: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mk-fill-hover: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --mk-raised: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --mk-pop-ring: rgb(255 255 255 / 9%);
+  --mk-pop-shadow: 0 16px 40px -14px rgb(0 0 0 / 72%), 0 0 0 0.5px rgb(0 0 0 / 40%);
+  --mk-tip-shadow: 0 6px 18px -6px rgb(0 0 0 / 60%);
+}
+
+/* ---------- Popup surfaces ---------- */
+
+:is(
+  [data-slot="menu-popup"],
+  [data-slot="select-popup"],
+  [data-slot="combobox-popup"],
+  [data-slot="autocomplete-popup"],
+  [data-slot="popover-popup"]:not([data-variant="panel"]),
+  [data-slot="preview-card-popup"],
+  .mk-pop,
+  .mk-menu
+) {
+  --accent: var(--mk-hover);
+  --accent-foreground: var(--mk-ink);
+  border-color: var(--mk-pop-ring);
+  border-radius: var(--mk-radius-pop);
+  box-shadow: var(--mk-pop-shadow);
+  color: var(--mk-ink);
+}
+
+:is(
+  [data-slot="menu-popup"],
+  [data-slot="select-popup"],
+  [data-slot="combobox-popup"],
+  [data-slot="autocomplete-popup"],
+  [data-slot="popover-popup"],
+  [data-slot="preview-card-popup"],
+  [data-slot="tooltip-popup"]
+)::before {
+  display: none;
+}
+
+/* A popover holding a calendar keeps upstream's larger corner. */
+[data-slot="popover-popup"]:has([data-slot="calendar"]) {
+  border-radius: var(--mk-radius-panel);
+}
+
+/* Select's popup is a bare wrapper; the list inside is the surface. */
+[data-slot="select-popup"] > [data-slot="select-list"],
+[data-slot="select-popup"]:has(> [data-slot="select-list"]) {
+  border-radius: var(--mk-radius-pop);
+}
+
+.mk-pop,
+.mk-menu {
+  border-width: 1px;
+  border-style: solid;
+  background: color-mix(in srgb, var(--mk-surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 1.14));
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 1.14));
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .mk-pop,
+  .mk-menu {
+    background: var(--mk-surface);
+  }
+}
+
+.mk-pop {
+  padding: 12px;
+}
+
+.mk-menu {
+  min-width: 212px;
+  padding: 4px;
+}
+
+/* Popups grow from their trigger; the primitives already animate scale and opacity. */
+:is(.mk-pop, .mk-menu) {
+  transition:
+    opacity 140ms var(--mk-ease),
+    scale 140ms var(--mk-ease);
+}
+
+:is(.mk-pop, .mk-menu):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.97;
+}
+
+/* ---------- Menu rows (menus, selects, comboboxes, autocompletes) ---------- */
+
+:is(
+  [data-slot="menu-item"],
+  [data-slot="menu-checkbox-item"],
+  [data-slot="menu-radio-item"],
+  [data-slot="menu-sub-trigger"],
+  [data-slot="select-item"],
+  [data-slot="combobox-item"],
+  [data-slot="autocomplete-item"],
+  .mk-menu-item
+) {
+  border-radius: var(--mk-radius-item);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (min-width: 640px) {
+  :is(
+    [data-slot="menu-item"],
+    [data-slot="menu-checkbox-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-sub-trigger"],
+    [data-slot="select-item"],
+    [data-slot="combobox-item"],
+    [data-slot="autocomplete-item"]
+  ) {
+    min-height: var(--mk-item-h);
+  }
+}
+
+:is([data-slot="combobox-item"], [data-slot="autocomplete-item"]):is(
+  [data-highlighted],
+  :hover:not([data-disabled])
+) {
+  background-color: var(--mk-hover);
+}
+
+.mk-menu-item {
+  display: flex;
+  min-height: var(--mk-item-h);
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--mk-ink);
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+
+.mk-menu-item[data-highlighted] {
+  background: var(--mk-hover);
+}
+
+.mk-menu-item[data-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.mk-menu-item > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--mk-muted);
+}
+
+.mk-menu-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.mk-menu-hint, .mk-menu-item em, [data-slot="menu-shortcut"], [data-slot="menu-item-detail"]) {
+  color: var(--mk-muted);
+  font-size: 11.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-menu-check {
+  width: 14px;
+  height: 14px;
+  color: var(--mk-ink);
+}
+
+:is(
+  .mk-menu-label,
+  [data-slot="menu-label"],
+  [data-slot="select-group-label"],
+  [data-slot="autocomplete-group-label"]
+) {
+  color: var(--mk-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mk-menu-label {
+  padding: 7px 8px 4px;
+}
+
+:is(.mk-menu-sep, [data-slot="menu-popup"] [data-slot="separator"], [data-slot="menu-separator"]) {
+  background: var(--mk-line);
+}
+
+.mk-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+}
+
+@media (forced-colors: active) {
+  :is(.mk-menu-item, [data-slot$="-item"])[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* ---------- Tooltips and hover cards ---------- */
+
+[data-slot="tooltip-popup"] {
+  border-color: var(--mk-pop-ring);
+  border-radius: var(--mk-radius-tip);
+  background-color: var(--mk-surface);
+  box-shadow: var(--mk-tip-shadow);
+  color: var(--mk-ink);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* The glass variant carries hover cards (threads, subagents): a small panel, not a label. */
+[data-slot="tooltip-popup"][data-variant="glass"] {
+  border-radius: var(--mk-radius-pop);
+  background: color-mix(in srgb, var(--mk-surface) 88%, transparent);
+  box-shadow: var(--mk-pop-shadow);
+}
+
+[data-slot="tooltip-popup"][data-variant="glass"] > [data-slot="tooltip-viewport"] {
+  padding: 6px 8px;
+}
+
+/* ---------- Rows ---------- */
+
+/* A list row: icon, text, trailing hint. 30px, hover fill, 7px corners. */
+.mk-row {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--mk-radius-control);
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: start;
+}
+
+.mk-row:where(button, a, [role="button"], [role="option"]):hover,
+.mk-row[data-highlighted] {
+  background: var(--mk-fill);
+}
+
+.mk-row[aria-current="page"],
+.mk-row[data-selected] {
+  background: var(--mk-fill-hover);
+}
+
+.mk-row > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+/* ---------- Chips and pills ---------- */
+
+/* A chip is a quiet control: words on a faint fill, like the composer tray and thread ribbon. */
+.mk-chip {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mk-chip:where(button, a):hover,
+.mk-chip[data-popup-open] {
+  background: var(--mk-fill-hover);
+  color: var(--foreground);
+}
+
+.mk-chip > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+/* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). */
+.mk-pill {
+  --mk-pill: var(--foreground);
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mk-pill) 10%, transparent);
+  color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mk-pill[data-tone="accent"] {
+  --mk-pill: var(--mk-accent);
+}
+
+.mk-pill[data-tone="warning"] {
+  --mk-pill: #c7782a;
+}
+
+.mk-pill[data-tone="danger"] {
+  --mk-pill: var(--mk-danger);
+}
+
+.mk-pill[data-tone="success"] {
+  --mk-pill: #2f9e5a;
+}
+
+/* ---------- Segmented control ---------- */
+
+.mk-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+
+.mk-seg > button {
+  height: 22px;
+  flex: 1;
+  padding: 0 9px;
+  border-radius: var(--mk-radius-item);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mk-seg > button:hover {
+  color: var(--foreground);
+}
+
+.mk-seg > button[aria-checked="true"] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--foreground);
+}
+
+.mk-seg > button:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+/* ---------- Slider ---------- */
+
+/* A range input. The caller sets --mk-slider-fill to where the fill ends (the thumb's centre);
+   upstream's settings sliders already compute theirs. */
+.settings-slider {
+  --mk-slider-fill: var(--settings-slider-fill-position);
+}
+
+:is(.mk-slider, .settings-slider) {
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+:is(.mk-slider, .settings-slider)::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--mk-accent) 0 var(--mk-slider-fill, 0%),
+    var(--mk-fill-hover) var(--mk-slider-fill, 0%) 100%
+  );
+  box-shadow: none;
+}
+
+:is(.mk-slider, .settings-slider)::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mk-fill-hover);
+  box-shadow: none;
+}
+
+:is(.mk-slider, .settings-slider)::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mk-accent);
+}
+
+:is(.mk-slider, .settings-slider)::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 18%),
+    0 1px 3px rgb(0 0 0 / 22%);
+  transition: scale 120ms var(--mk-ease);
+}
+
+:is(.mk-slider, .settings-slider)::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 18%),
+    0 1px 3px rgb(0 0 0 / 22%);
+}
+
+:is(.mk-slider, .settings-slider):active::-webkit-slider-thumb {
+  scale: 1.08;
+}
+
+:is(.mk-slider, .settings-slider):focus-visible {
+  outline: none;
+}
+
+:is(.mk-slider, .settings-slider):focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 2px var(--ring),
+    0 1px 3px rgb(0 0 0 / 22%);
+}
+
+:is(.mk-slider, .settings-slider):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Swatch ---------- */
+
+.mk-swatch {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+  cursor: pointer;
+  outline: none;
+  transition: box-shadow 120ms var(--mk-ease);
+}
+
+.mk-swatch[data-selected] {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 0 0 2px var(--background),
+    0 0 0 3.5px var(--foreground);
+}
+
+.mk-swatch:is(:focus-visible, :has(:focus-visible)) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 0 0 2px var(--background),
+    0 0 0 3.5px var(--ring);
+}
+
+/* ---------- Empty state ---------- */
+
+.mk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px 20px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.mk-empty > svg {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  color: var(--mk-faint);
+}
+
+.mk-empty-title {
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.mk-pop, .mk-menu),
+  .mk-swatch,
+  :is(.mk-slider, .settings-slider)::-webkit-slider-thumb {
+    transition: none;
+  }
+}
