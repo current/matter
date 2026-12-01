@@ -151,8 +151,10 @@ function MenuEntries<Id extends string>({
                 sideOffset={2}
                 className="z-[130]"
               >
-                <MenuPrimitive.Popup data-matter-sidebar-actions=""
-                  className="dropdown-glass mk-menu outline-none [-webkit-app-region:no-drag]">
+                <MenuPrimitive.Popup
+                  data-matter-sidebar-actions=""
+                  className="dropdown-glass mk-menu outline-none [-webkit-app-region:no-drag]"
+                >
                   <MenuEntries items={item.children} onSelect={onSelect} />
                 </MenuPrimitive.Popup>
               </MenuPrimitive.Positioner>
@@ -220,7 +222,7 @@ function MatterContextMenu<Id extends string>({
           <MenuPrimitive.Popup
             aria-label={label}
             data-matter-sidebar-actions=""
-                  className="dropdown-glass mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
+            className="dropdown-glass mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
           >
             <MenuEntries
               items={items}
