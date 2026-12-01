@@ -43,7 +43,7 @@ export function treeRowIndent(depth: number, step = TREE_ROW_DEPTH_INDENT_PX): n
 
 /** Row actions that only show while the row is hovered or focused (an eye, a lock). */
 export const TREE_ROW_REVEAL_CLASS_NAME =
-  "opacity-0 group-hover/tree-row:opacity-100 group-focus-visible/tree-row:opacity-100 focus-visible:opacity-100";
+  "opacity-0 group-hover/tree-row:opacity-100 group-focus-visible/tree-row:opacity-100 focus-within:opacity-100";
 
 /** A section's title over tree rows ("Pages", "Layers"): the sidebar's muted label tone. */
 const TREE_SECTION_LABEL_CLASS_NAME = cn(
