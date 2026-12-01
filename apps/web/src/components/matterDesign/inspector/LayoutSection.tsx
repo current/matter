@@ -342,7 +342,7 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
 
 /**
  * X/Y, W/H, rotation and constraints of layers, in this row order, on the two-column grid.
- * Rotation takes the left column, its 90° button inside the field.
+ * Rotation takes the left column and its 90° button starts the right one.
  */
 function LayerGeometry({ model }: { model: InspectorModel }) {
   const gt = useGT();
@@ -361,6 +361,11 @@ function LayerGeometry({ model }: { model: InspectorModel }) {
       </InspectorRow>
       <InspectorRow>
         <RotationField model={model} />
+        {model.readOnly ? null : (
+          <div className="flex min-w-0 items-center">
+            <Rotate90Button model={model} />
+          </div>
+        )}
       </InspectorRow>
       {absolute ? (
         <InspectorRow>
@@ -393,7 +398,6 @@ function RotationField({ model }: { model: InspectorModel }) {
       label={<InspectorIcon icon={RotateCwIcon} small />}
       labelTooltip={gt("Rotation")}
       suffix="°"
-      trailing={model.readOnly ? undefined : <Rotate90Button model={model} />}
       ariaLabel={gt("Rotation")}
       {...mixedNumber(model.value(rotationOf))}
       unit="deg"
@@ -416,7 +420,6 @@ function Rotate90Button({ model }: { model: InspectorModel }) {
     <IconButton
       label={gt("Rotate 90°")}
       tooltip={gt("Rotate 90° clockwise (⌥ for counterclockwise)")}
-      size="icon-micro"
       className="text-muted-foreground"
       onClick={(event) => {
         const step = event.altKey ? -90 : 90;
@@ -835,6 +838,7 @@ function FlexBody({
         />
       }
       labelTooltip={axis === "main" ? gt("Gap") : gt("Line gap")}
+      suffix={axis === "main" ? gt("Gap") : gt("Line gap")}
       ariaLabel={axis === "main" ? gt("Gap") : gt("Line gap")}
       {...mixedNumber(mergeValues(targets.map(axis === "main" ? mainGapOf : crossGapOf)))}
       min={0}
@@ -877,8 +881,14 @@ function FlexBody({
         }
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        {gapField("main")}
-        {wrap === true ? gapField("cross") : null}
+        <InspectorRow dense columns={1} trailing={<TrailingSlot />}>
+          {gapField("main")}
+        </InspectorRow>
+        {wrap === true ? (
+          <InspectorRow dense columns={1} trailing={<TrailingSlot />}>
+            {gapField("cross")}
+          </InspectorRow>
+        ) : null}
         <PaddingRows model={model} targets={targets} dense />
       </div>
     </div>
@@ -961,6 +971,11 @@ function AlignmentGrid({
   );
 }
 
+/** The width of a row's trailing toggle, so rows without one keep the same right edge. */
+function TrailingSlot() {
+  return <span aria-hidden className="w-7 shrink-0 sm:w-6" />;
+}
+
 function PaddingRows({
   model,
   targets,
@@ -1032,7 +1047,7 @@ function PaddingRows({
         {field(["padding-left"], ArrowLeftToLineIcon, gt("Left padding"), side("left"))}
         {field(["padding-top"], ArrowUpToLineIcon, gt("Top padding"), side("top"))}
       </InspectorRow>
-      <InspectorRow dense={dense} trailing={<span aria-hidden className="w-7 shrink-0 sm:w-6" />}>
+      <InspectorRow dense={dense} trailing={<TrailingSlot />}>
         {field(["padding-right"], ArrowRightToLineIcon, gt("Right padding"), side("right"))}
         {field(["padding-bottom"], ArrowDownToLineIcon, gt("Bottom padding"), side("bottom"))}
       </InspectorRow>
