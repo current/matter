@@ -1,5 +1,17 @@
 import { T, useGT } from "gt-react";
 import { FileIcon, FolderIcon, PlusIcon } from "lucide-react";
+import {
+  type CSSProperties,
+  type FocusEvent as ReactFocusEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { useMatterComposerAppearance } from "../../matterComposerAppearance";
 import { shouldShowComposerContextStrip } from "../BranchToolbar.logic";
@@ -172,5 +184,281 @@ export function MatterVoiceModeIcon({ className }: { readonly className?: string
       <rect x="9.925" y="4.25" width="1.65" height="7.5" rx="0.825" fill="currentColor" />
       <rect x="12.675" y="5.75" width="1.65" height="4.5" rx="0.825" fill="currentColor" />
     </svg>
+  );
+}
+
+export interface MatterGooeyAction {
+  readonly id: string;
+  readonly label: string;
+  readonly disabled?: boolean | undefined;
+  readonly icon: ReactNode;
+  readonly onSelect: () => void;
+}
+
+type GooeyPhase = "closed" | "opening" | "open" | "closing";
+
+const GOOEY_STEP_PX = 38;
+const GOOEY_STAGGER_MS = 40;
+const GOOEY_OPEN_MS = 460;
+const GOOEY_CLOSE_MS = 230;
+const GOOEY_HOVER_OPEN_MS = 120;
+const GOOEY_HOVER_CLOSE_MS = 240;
+const GOOEY_SVG_WIDTH = 88;
+const GOOEY_SVG_HEIGHT = 168;
+const GOOEY_ANCHOR_CX = 44;
+const GOOEY_ANCHOR_CY = 130;
+const GOOEY_CIRCLE_RADIUS = 14;
+// Exact libraries.dev/gooey metaball alpha matrix (blur=6, contrast=18, intercept=0.5 - 18*5/12 = -7).
+const GOOEY_COLOR_MATRIX = "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7";
+
+function matchesMedia(query: string): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(query).matches
+  );
+}
+
+/** Hover reveals the pop-out, so touch-only devices keep every action inline instead. */
+export function canHoverGooeyAnchor(): boolean {
+  return matchesMedia("(hover: hover) and (pointer: fine)");
+}
+
+/**
+ * Pops actions out of a composer button with the libraries.dev/gooey two-layer technique: an SVG
+ * metaball silhouette behind crisp DOM buttons. Hover (or right-click, or keyboard focus) opens it;
+ * the SVG filter mounts only while open or animating, so the idle button carries no filter cost.
+ */
+export function MatterGooeyAnchor({
+  children,
+  label,
+  actions,
+}: {
+  readonly children: ReactNode;
+  /** The anchor's own name, shown beside it on hover in place of its tooltip. */
+  readonly label: string;
+  readonly actions: ReadonlyArray<MatterGooeyAction>;
+}) {
+  const gt = useGT();
+  const [phase, setPhase] = useState<GooeyPhase>("closed");
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rawFilterId = useId();
+  const filterId = `matter-gooey-${rawFilterId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const isOpen = phase === "opening" || phase === "open";
+
+  const clearHoverTimer = () => {
+    if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+  };
+
+  const closeMenu = () => {
+    clearHoverTimer();
+    if (matchesMedia("(prefers-reduced-motion: reduce)")) {
+      setReducedMotion(true);
+      setPhase("closed");
+      return;
+    }
+    setPhase((current) => (current === "closed" ? "closed" : "closing"));
+  };
+
+  const openMenu = () => {
+    clearHoverTimer();
+    if (actions.length === 0) return;
+    const reduce = matchesMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(reduce);
+    setPhase((current) => (current === "open" ? "open" : reduce ? "open" : "opening"));
+  };
+
+  const dismissMenu = useEffectEvent(() => {
+    closeMenu();
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops a pending hover timer when the anchor unmounts (dictation starting replaces it)
+  useEffect(
+    () => () => {
+      if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- advances opening/closing animation phases and unmounts the SVG filter after closing
+  useEffect(() => {
+    if (phase === "opening") {
+      const timeout = setTimeout(
+        () => setPhase("open"),
+        GOOEY_OPEN_MS + Math.max(0, actions.length - 1) * GOOEY_STAGGER_MS,
+      );
+      return () => clearTimeout(timeout);
+    }
+    if (phase === "closing") {
+      const timeout = setTimeout(
+        () => setPhase("closed"),
+        GOOEY_CLOSE_MS + Math.max(0, actions.length - 1) * 25,
+      );
+      return () => clearTimeout(timeout);
+    }
+  }, [phase, actions.length]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds outside-click and Escape dismissal only while the pop-out is visible
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && anchorRef.current?.contains(target)) return;
+      dismissMenu();
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismissMenu();
+    };
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [isOpen]);
+
+  const handlePointerEnter = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (event.pointerType !== "mouse") return;
+    clearHoverTimer();
+    if (!isOpen) hoverTimer.current = setTimeout(openMenu, GOOEY_HOVER_OPEN_MS);
+  };
+
+  const handlePointerLeave = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (event.pointerType !== "mouse") return;
+    clearHoverTimer();
+    if (phase !== "closed") hoverTimer.current = setTimeout(closeMenu, GOOEY_HOVER_CLOSE_MS);
+  };
+
+  const handleContextMenu = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    if (actions.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (isOpen) closeMenu();
+    else openMenu();
+  };
+
+  const handleFocus = (event: ReactFocusEvent<HTMLSpanElement>) => {
+    if (event.target.matches(":focus-visible")) openMenu();
+  };
+
+  const handleBlur = (event: ReactFocusEvent<HTMLSpanElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && anchorRef.current?.contains(next)) return;
+    if (phase !== "closed") closeMenu();
+  };
+
+  const showOverlay = phase !== "closed" && actions.length > 0;
+  const showGooeySvg = showOverlay && !reducedMotion;
+  const stepStyle = (index: number) =>
+    ({
+      "--mc-gooey-y": `${-(index + 1) * GOOEY_STEP_PX}px`,
+      "--mc-gooey-delay": `${
+        phase === "closing" ? (actions.length - 1 - index) * 25 : index * GOOEY_STAGGER_MS
+      }ms`,
+    }) as CSSProperties;
+
+  return (
+    <span
+      ref={anchorRef}
+      data-matter-gooey-anchor=""
+      data-matter-gooey-state={phase}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onContextMenu={handleContextMenu}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+    >
+      <span data-matter-gooey-primary="" onPointerDownCapture={() => isOpen && closeMenu()}>
+        {children}
+        <span data-matter-gooey-label="" aria-hidden="true">
+          {label}
+        </span>
+      </span>
+      {showOverlay ? (
+        <span
+          data-matter-gooey-stage=""
+          data-state={phase}
+          data-reduced-motion={reducedMotion ? "true" : undefined}
+        >
+          {showGooeySvg ? (
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              data-matter-gooey-svg=""
+              width={GOOEY_SVG_WIDTH}
+              height={GOOEY_SVG_HEIGHT}
+              viewBox={`0 0 ${GOOEY_SVG_WIDTH} ${GOOEY_SVG_HEIGHT}`}
+            >
+              <defs>
+                <filter
+                  id={filterId}
+                  filterUnits="userSpaceOnUse"
+                  x="0"
+                  y="0"
+                  width={GOOEY_SVG_WIDTH}
+                  height={GOOEY_SVG_HEIGHT}
+                  colorInterpolationFilters="sRGB"
+                >
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+                  <feColorMatrix in="blur" type="matrix" values={GOOEY_COLOR_MATRIX} result="goo" />
+                  <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+                </filter>
+              </defs>
+              <g filter={`url(#${filterId})`}>
+                <circle
+                  cx={GOOEY_ANCHOR_CX}
+                  cy={GOOEY_ANCHOR_CY}
+                  r={GOOEY_CIRCLE_RADIUS}
+                  data-matter-gooey-blob="anchor"
+                />
+                {actions.map((action, index) => (
+                  <circle
+                    key={action.id}
+                    cx={GOOEY_ANCHOR_CX}
+                    cy={GOOEY_ANCHOR_CY}
+                    r={GOOEY_CIRCLE_RADIUS}
+                    data-matter-gooey-blob="satellite"
+                    style={stepStyle(index)}
+                  />
+                ))}
+              </g>
+            </svg>
+          ) : null}
+
+          <div role="group" aria-label={gt("Voice actions")} data-matter-gooey-actions="">
+            {actions.map((action, index) => (
+              <button
+                key={action.id}
+                type="button"
+                className="rounded-full"
+                data-matter-gooey-action={action.id}
+                aria-label={action.label}
+                disabled={action.disabled || phase === "closing"}
+                tabIndex={phase === "closing" ? -1 : 0}
+                style={stepStyle(index)}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (action.disabled || phase === "closing") return;
+                  action.onSelect();
+                  closeMenu();
+                }}
+              >
+                {action.icon}
+                <span data-matter-gooey-label="" aria-hidden="true">
+                  {action.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </span>
+      ) : null}
+    </span>
   );
 }

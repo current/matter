@@ -19,6 +19,12 @@
   --mc-send-hover: #d93d42;
   --mc-send-idle: #c9cacf;
   --mc-send-idle-ink: #ffffff;
+  --mc-gooey-satellite: #e4e5e9;
+  --mc-gooey-satellite-ink: #2c2d32;
+  --mc-gooey-satellite-hover: rgb(0 0 0 / 6%);
+  --mc-gooey-shadow: drop-shadow(0 2px 8px rgb(20 22 30 / 16%));
+  --mc-gooey-label-bg: #24252a;
+  --mc-gooey-label-ink: #f5f5f7;
   /* Upstream's composer tokens, so popovers and icon rings that read them match the card. */
   --chat-composer-glass-surface: var(--mc-card);
   --chat-composer-outline: var(--mc-card-line);
@@ -43,6 +49,12 @@
   --mc-amber: #d39a52;
   --mc-send-idle: #2a2a2a;
   --mc-send-idle-ink: #8a8a8a;
+  --mc-gooey-satellite: #2c2c2e;
+  --mc-gooey-satellite-ink: #ececee;
+  --mc-gooey-satellite-hover: rgb(255 255 255 / 8%);
+  --mc-gooey-shadow: drop-shadow(0 3px 10px rgb(0 0 0 / 38%));
+  --mc-gooey-label-bg: #28282b;
+  --mc-gooey-label-ink: #f1f1f3;
 }
 
 /* Custom themes keep their own surfaces; only the shape and controls follow the frame. */
@@ -520,6 +532,244 @@ html[data-theme-id] [data-matter-composer] {
     > button[aria-haspopup="menu"][data-composer-context-control]:not([data-composer-shortcut])
     > svg {
     display: revert-layer;
+  }
+}
+
+/* Gooey Dictate pop-out (libraries.dev/gooey two-layer SVG silhouette + crisp DOM): hovering the
+   mic pours Voice Mode out above it. The SVG filter mounts only while opening/open/closing, so the
+   closed state carries zero GPU cost. */
+[data-matter-gooey-anchor] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+[data-matter-gooey-primary] {
+  position: relative;
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-matter-gooey-stage] {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+[data-matter-gooey-svg] {
+  position: absolute;
+  right: -30px;
+  bottom: -24px;
+  width: 88px;
+  height: 168px;
+  overflow: visible;
+  pointer-events: none;
+  filter: var(--mc-gooey-shadow);
+}
+
+[data-matter-gooey-blob] {
+  fill: var(--mc-gooey-satellite);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-matter-gooey-stage]:not([data-state="closing"]) [data-matter-gooey-blob="anchor"] {
+  animation: matter-gooey-anchor-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+[data-matter-gooey-stage][data-state="closing"] [data-matter-gooey-blob="anchor"] {
+  animation: matter-gooey-anchor-in 200ms cubic-bezier(0.4, 0, 0.2, 1) 60ms reverse both;
+}
+
+/* The mic sits on the anchor blob while open, so its own square hover fill would show. */
+[data-matter-gooey-anchor]:not([data-matter-gooey-state="closed"])
+  [data-matter-gooey-primary]
+  > button {
+  background-color: transparent;
+  color: var(--mc-gooey-satellite-ink);
+}
+
+[data-matter-gooey-actions] {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+}
+
+[data-matter-gooey-action] {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+  color: var(--mc-gooey-satellite-ink);
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  transform-origin: center;
+  transition: background-color 140ms ease;
+}
+
+[data-matter-gooey-action]:hover,
+[data-matter-gooey-action]:focus-visible {
+  background-color: var(--mc-gooey-satellite-hover);
+}
+
+[data-matter-gooey-action]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+[data-matter-gooey-action]:disabled {
+  cursor: default;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+[data-matter-gooey-action] svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex: none;
+  pointer-events: none;
+}
+
+[data-matter-gooey-label] {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translate3d(4px, -50%, 0);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background-color: var(--mc-gooey-label-bg);
+  color: var(--mc-gooey-label-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+  transition:
+    opacity 130ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-matter-gooey-action]:hover [data-matter-gooey-label],
+[data-matter-gooey-action]:focus-visible [data-matter-gooey-label],
+[data-matter-gooey-primary]:hover > [data-matter-gooey-label],
+[data-matter-gooey-primary]:has(> button:focus-visible) > [data-matter-gooey-label] {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0);
+}
+
+[data-matter-gooey-stage][data-state="opening"] [data-matter-gooey-blob="satellite"],
+[data-matter-gooey-stage][data-state="open"] [data-matter-gooey-blob="satellite"] {
+  animation: matter-gooey-blob-in 460ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--mc-gooey-delay, 0ms)
+    both;
+}
+
+[data-matter-gooey-stage][data-state="closing"] [data-matter-gooey-blob="satellite"] {
+  animation: matter-gooey-blob-out 230ms cubic-bezier(0.4, 0, 0.2, 1) var(--mc-gooey-delay, 0ms)
+    both;
+}
+
+[data-matter-gooey-stage][data-state="opening"] [data-matter-gooey-action],
+[data-matter-gooey-stage][data-state="open"] [data-matter-gooey-action] {
+  animation: matter-gooey-action-in 460ms cubic-bezier(0.34, 1.56, 0.64, 1)
+    var(--mc-gooey-delay, 0ms) both;
+}
+
+[data-matter-gooey-stage][data-state="closing"] [data-matter-gooey-action] {
+  pointer-events: none;
+  animation: matter-gooey-action-out 230ms cubic-bezier(0.4, 0, 0.2, 1) var(--mc-gooey-delay, 0ms)
+    both;
+}
+
+[data-matter-gooey-stage][data-reduced-motion="true"] [data-matter-gooey-action] {
+  animation: none;
+  background-color: var(--mc-gooey-satellite);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+  transform: translate3d(0, var(--mc-gooey-y), 0);
+}
+
+@keyframes matter-gooey-anchor-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes matter-gooey-blob-in {
+  from {
+    transform: translate3d(0, 0, 0) scale(0.82);
+  }
+  to {
+    transform: translate3d(0, var(--mc-gooey-y), 0) scale(1);
+  }
+}
+
+@keyframes matter-gooey-blob-out {
+  from {
+    transform: translate3d(0, var(--mc-gooey-y), 0) scale(1);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(0.82);
+  }
+}
+
+@keyframes matter-gooey-action-in {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.82);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, var(--mc-gooey-y), 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes matter-gooey-action-out {
+  0% {
+    transform: translate3d(0, var(--mc-gooey-y), 0) scale(1);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.82);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-gooey-stage] [data-matter-gooey-action],
+  [data-matter-gooey-stage] [data-matter-gooey-blob="satellite"] {
+    animation: none;
+    transform: translate3d(0, var(--mc-gooey-y), 0);
+  }
+
+  [data-matter-gooey-label] {
+    transition: none;
   }
 }
 

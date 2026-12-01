@@ -127,6 +127,8 @@ export function ComposerSpeechButton(props: {
   state: VoiceInputState;
   shortcutLabel?: string | null;
   disabled?: boolean;
+  /** Leaves out the tooltip when a wrapper labels the button itself. */
+  hideTooltip?: boolean;
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
   /** Return the start promise so a released hold can finish once recording begins. */
@@ -160,23 +162,27 @@ export function ComposerSpeechButton(props: {
     window.addEventListener("blur", release);
   };
 
+  const button = (
+    <Button
+      type="button"
+      size={props.size === "compact" ? "icon-xs" : "icon-sm"}
+      variant="ghost"
+      aria-label={label}
+      disabled={props.disabled}
+      onPointerDown={startHold}
+      onClick={(event) => {
+        // Pointer clicks already started on pointerdown; keyboard and assistive clicks have no detail.
+        if (event.detail === 0 && !props.disabled) void props.onStart();
+      }}
+      className="shrink-0"
+    >
+      <MatterDictateIcon />
+    </Button>
+  );
+  if (props.hideTooltip) return button;
   return (
     <ShortcutTooltip label={label} shortcut={props.shortcutLabel}>
-      <Button
-        type="button"
-        size={props.size === "compact" ? "icon-xs" : "icon-sm"}
-        variant="ghost"
-        aria-label={label}
-        disabled={props.disabled}
-        onPointerDown={startHold}
-        onClick={(event) => {
-          // Pointer clicks already started on pointerdown; keyboard and assistive clicks have no detail.
-          if (event.detail === 0 && !props.disabled) void props.onStart();
-        }}
-        className="shrink-0"
-      >
-        <MatterDictateIcon />
-      </Button>
+      {button}
     </ShortcutTooltip>
   );
 }
