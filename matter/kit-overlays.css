@@ -10,22 +10,26 @@
   --mk-radius-dialog: 16px;
   --mk-radius-toast: 12px;
   --mk-dialog-pad: 20px;
-  --mk-dialog-surface: color-mix(in srgb, var(--mk-surface) 94%, transparent);
+  /* Glass opacity still applies, from a higher floor than popups: 80% → 96%. */
+  --mk-dialog-surface: color-mix(
+    in srgb,
+    var(--mk-surface) calc(80% + var(--glass-opacity, 80%) * 0.2),
+    transparent
+  );
   --mk-dialog-shadow:
     0 28px 64px -20px rgb(0 0 0 / 26%), 0 8px 20px -8px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 4%);
   --mk-sheet-shadow: 0 0 40px -12px rgb(0 0 0 / 18%);
-  --mk-scrim: rgb(0 0 0 / 10%);
-  --mk-scrim-blur: 0px;
+  --mk-scrim: rgb(0 0 0 / 16%);
+  --mk-scrim-blur: 3px;
 }
 
 .dark {
-  --mk-dialog-surface: color-mix(in srgb, var(--mk-surface) 96%, transparent);
   --mk-dialog-shadow:
     inset 0 1px rgb(255 255 255 / 4%), 0 32px 72px -20px rgb(0 0 0 / 80%),
     0 0 0 0.5px rgb(0 0 0 / 50%);
   --mk-sheet-shadow: 0 0 48px -12px rgb(0 0 0 / 70%);
   --mk-scrim: rgb(0 0 0 / 44%);
-  --mk-scrim-blur: 2px;
+  --mk-scrim-blur: 3px;
 }
 
 /* ---------- Backdrops ---------- */
@@ -51,12 +55,23 @@
 .mk-dialog {
   border-color: var(--mk-pop-ring);
   background: var(--mk-dialog-surface);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  backdrop-filter: blur(32px) saturate(1.2);
   box-shadow: var(--mk-dialog-shadow);
   color: var(--mk-ink);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* In light, bright content behind a dialog still shows through any glass; dialogs are opaque. */
+:root:not(.dark)
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="command-dialog-popup"]
+  ).dialog-glass,
+:root:not(.dark) .mk-dialog {
+  background: var(--mk-surface);
 }
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -107,8 +122,8 @@
 
 /* The close button: a quiet 28px square in the corner. */
 :is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] {
-  top: 12px;
-  inset-inline-end: 12px;
+  top: 16px;
+  inset-inline-end: 16px;
   width: 28px;
   height: 28px;
   border-radius: var(--mk-radius-control);
@@ -171,30 +186,38 @@
   padding-top: 4px;
 }
 
-:where([data-slot="dialog-popup"]:has([data-slot="dialog-footer"]:not(.border-t)))
-  [data-slot="dialog-panel"] {
-  padding-bottom: 4px;
-}
-
-/* Footers: buttons on the surface, no tinted band. The default variant keeps a hairline. */
+/* Footers: buttons on the surface under one hairline, whichever variant upstream picked. An alert
+   has no panel, so its bare footer sits right under the message without one. */
 :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
   gap: 8px;
-  padding: 12px var(--mk-dialog-pad);
+  padding: 12px var(--mk-dialog-pad) 14px;
+  border-top: 1px solid var(--mk-line);
   background: transparent;
 }
 
-:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]).border-t {
-  border-top-color: var(--mk-line);
-}
-
-:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]):not(.border-t) {
-  padding-top: 12px;
-  padding-bottom: var(--mk-dialog-pad);
-}
-
-/* An alert has no panel: its bare footer sits right under the message. */
 [data-slot="alert-dialog-footer"]:not(.border-t) {
   padding-top: 4px;
+  padding-bottom: var(--mk-dialog-pad);
+  border-top-width: 0;
+}
+
+/* The button beside the primary action (Cancel) is outlined in every footer, like the alert's;
+   a wizard's Back further left stays a ghost. */
+:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  :is(
+    [data-slot="button"],
+    [data-slot="dialog-close"],
+    [data-slot="alert-dialog-close"]
+  ).border-transparent:has(+ button:last-child) {
+  border-color: var(--mk-field-line, var(--mk-pop-ring));
+}
+
+/* Wells drawn with the page background (code and JSON editors) would be pure black on the dark
+   dialog surface; they take the kit's in-popup fill instead. */
+.dark
+  :is([data-slot="dialog-popup"], [data-slot="sheet-popup"], [data-slot="alert-dialog-popup"])
+  .bg-background:not([data-slot]) {
+  background-color: var(--mk-fill);
 }
 
 /* ---------- Wizard ---------- */
@@ -248,6 +271,10 @@
   box-shadow:
     inset 0 1px var(--mk-line),
     inset 0 -1px var(--mk-line);
+}
+
+.dark [data-slot="dialog-header"] ~ [data-slot="dialog-panel"] {
+  background: color-mix(in srgb, var(--mk-ink) 5.5%, transparent);
 }
 
 [data-slot="dialog-header"] ~ [data-slot="dialog-footer"]:not(.border-t) {
@@ -347,6 +374,12 @@
   color: var(--mk-muted);
   font-size: 12px;
   font-weight: 400;
+}
+
+/* Each hint is label plus keys; centre them on one line. */
+[data-slot="command-footer"] :has(> [data-slot="kbd-group"], > [data-slot="kbd"]) {
+  display: inline-flex;
+  align-items: center;
 }
 
 [data-slot="command-footer"] [data-slot="kbd"] {

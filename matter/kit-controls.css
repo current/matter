@@ -252,12 +252,14 @@
   box-shadow: none;
 }
 
+/* An outline, so the checked state's box-shadow reset can't swallow it. */
 [data-slot="switch"]:focus-visible {
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
+  outline: 2px solid color-mix(in srgb, var(--mk-accent) 60%, transparent);
+  outline-offset: 2px;
 }
 
 [data-slot="switch-thumb"],
-.dark [data-slot="switch-thumb"][data-unchecked] {
+.dark [data-slot="switch-thumb"] {
   background-color: #fff;
   box-shadow: var(--mk-knob-shadow);
 }
@@ -387,8 +389,9 @@
 
 /* ---------- Badge ---------- */
 
-/* Status labels read as .mk-pill: round and tinted. Padding follows the badge's own type size, so
-   sm, default and lg stay apart. */
+/* Status labels read as .mk-pill: round and tinted, except default and destructive, which stay
+   solid so emphasis still shows at a glance. Padding follows the badge's own type size, so sm,
+   default and lg stay apart. */
 [data-slot="badge"] {
   --mk-pill: var(--foreground);
   border-radius: 999px;
@@ -396,13 +399,14 @@
   font-weight: 500;
 }
 
-[data-slot="badge"]:is(
-  [data-variant="default"],
-  [data-variant="secondary"],
-  [data-variant="destructive"]
-) {
-  background-color: color-mix(in srgb, var(--mk-pill) 10%, transparent);
-  color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+[data-slot="badge"][data-variant="secondary"] {
+  background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+}
+
+[data-slot="badge"]:is([data-variant="default"], [data-variant="destructive"]) {
+  background-color: var(--mk-pill);
+  color: #fff;
 }
 
 [data-slot="badge"][data-variant="default"] {
@@ -411,10 +415,6 @@
 
 [data-slot="badge"][data-variant="destructive"] {
   --mk-pill: var(--mk-danger);
-}
-
-[data-slot="badge"][data-variant="secondary"] {
-  color: color-mix(in srgb, var(--foreground) 78%, transparent);
 }
 
 [data-slot="badge"][data-variant="outline"] {
@@ -434,6 +434,9 @@
 /* ---------- Kbd ---------- */
 
 [data-slot="kbd"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 4px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -567,4 +570,9 @@
   ) {
     transition: none;
   }
+}
+
+/* The value beside a settings slider reads in the interface face, like every other number. */
+output:has(+ :is(.settings-slider, .mk-slider)) {
+  font-family: inherit;
 }
