@@ -1,2 +1,415 @@
 /* Matter kit: dialogs, alert dialogs, sheets, toasts, the command palette and the wizard.
-   Tokens and popup surfaces live in kit.css. */
+   Tokens and popup surfaces live in kit.css. Unlayered and keyed to the primitives' data-slot
+   attributes plus their `dialog-glass` / `dialog-backdrop` classes, so media dialogs (bare,
+   transparent) and Clerk's modal keep upstream's look. Widths, heights and positioning stay the
+   primitives'; only surface, type, spacing, radius, ring, shadow and backdrop change here.
+
+   Blocks: .mk-dialog (dialog surface), .mk-sheet (edge panel surface). */
+
+:root {
+  --mk-radius-dialog: 16px;
+  --mk-radius-toast: 12px;
+  --mk-dialog-pad: 20px;
+  --mk-dialog-surface: color-mix(in srgb, var(--mk-surface) 94%, transparent);
+  --mk-dialog-shadow:
+    0 28px 64px -20px rgb(0 0 0 / 26%), 0 8px 20px -8px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 4%);
+  --mk-sheet-shadow: 0 0 40px -12px rgb(0 0 0 / 18%);
+  --mk-scrim: rgb(0 0 0 / 10%);
+  --mk-scrim-blur: 0px;
+}
+
+.dark {
+  --mk-dialog-surface: color-mix(in srgb, var(--mk-surface) 96%, transparent);
+  --mk-dialog-shadow:
+    inset 0 1px rgb(255 255 255 / 4%), 0 32px 72px -20px rgb(0 0 0 / 80%),
+    0 0 0 0.5px rgb(0 0 0 / 50%);
+  --mk-sheet-shadow: 0 0 48px -12px rgb(0 0 0 / 70%);
+  --mk-scrim: rgb(0 0 0 / 44%);
+  --mk-scrim-blur: 2px;
+}
+
+/* ---------- Backdrops ---------- */
+
+:is(
+  [data-slot="dialog-backdrop"],
+  [data-slot="alert-dialog-backdrop"],
+  [data-slot="command-dialog-backdrop"]
+).dialog-backdrop,
+[data-slot="sheet-backdrop"] {
+  background: var(--mk-scrim);
+  -webkit-backdrop-filter: blur(var(--mk-scrim-blur));
+  backdrop-filter: blur(var(--mk-scrim-blur));
+}
+
+/* ---------- Dialog surface ---------- */
+
+:is(
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"],
+  [data-slot="command-dialog-popup"]
+).dialog-glass,
+.mk-dialog {
+  border-color: var(--mk-pop-ring);
+  background: var(--mk-dialog-surface);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: var(--mk-dialog-shadow);
+  color: var(--mk-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="command-dialog-popup"]
+  ).dialog-glass,
+  .mk-dialog {
+    background: var(--mk-surface) !important;
+  }
+}
+
+/* Phones get upstream's square bottom sheet. */
+@media (min-width: 640px) {
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="command-dialog-popup"]
+  ).dialog-glass {
+    border-radius: var(--mk-radius-dialog);
+  }
+}
+
+.mk-dialog {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--mk-radius-dialog);
+  transition:
+    opacity 200ms var(--mk-ease),
+    scale 200ms var(--mk-ease);
+}
+
+.mk-dialog:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.98;
+}
+
+/* Base UI dialogs keep their own scale/opacity transition; only the curve changes. */
+:is(
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"],
+  [data-slot="command-dialog-popup"]
+).dialog-glass,
+[data-slot="sheet-popup"] {
+  transition-timing-function: var(--mk-ease);
+}
+
+/* The close button: a quiet 28px square in the corner. */
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] {
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--mk-radius-control);
+  color: var(--mk-muted);
+}
+
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"]:hover {
+  background: var(--mk-hover);
+  color: var(--mk-ink);
+}
+
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] > svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Dialog type ---------- */
+
+:is([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.005em;
+}
+
+:is(
+  [data-slot="dialog-description"],
+  [data-slot="alert-dialog-description"],
+  [data-slot="sheet-description"]
+) {
+  color: var(--mk-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ---------- Dialog layout: header, panel, footer ---------- */
+
+:is([data-slot="dialog-header"], [data-slot="alert-dialog-header"], [data-slot="sheet-header"]) {
+  gap: 6px;
+  padding: var(--mk-dialog-pad) var(--mk-dialog-pad) 16px;
+}
+
+/* Keep the title clear of the close button. */
+:where([data-slot="dialog-popup"], [data-slot="sheet-popup"]):has(> [data-slot="button"])
+  :is([data-slot="dialog-title"], [data-slot="sheet-title"]) {
+  padding-inline-end: 28px;
+}
+
+/* Context lives in :where() so these stay at one attribute and the wizard can override. */
+:where([data-slot="dialog-popup"]:has([data-slot="dialog-panel"])) [data-slot="dialog-header"],
+:where([data-slot="sheet-popup"]:has([data-slot="sheet-panel"])) [data-slot="sheet-header"] {
+  padding-bottom: 12px;
+}
+
+[data-slot="dialog-panel"] {
+  padding: var(--mk-dialog-pad);
+}
+
+:where([data-slot="dialog-popup"]:has([data-slot="dialog-header"])) [data-slot="dialog-panel"] {
+  padding-top: 4px;
+}
+
+:where([data-slot="dialog-popup"]:has([data-slot="dialog-footer"]:not(.border-t)))
+  [data-slot="dialog-panel"] {
+  padding-bottom: 4px;
+}
+
+/* Footers: buttons on the surface, no tinted band. The default variant keeps a hairline. */
+:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
+  gap: 8px;
+  padding: 12px var(--mk-dialog-pad);
+  background: transparent;
+}
+
+:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]).border-t {
+  border-top-color: var(--mk-line);
+}
+
+:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]):not(.border-t) {
+  padding-top: 12px;
+  padding-bottom: var(--mk-dialog-pad);
+}
+
+/* An alert has no panel: its bare footer sits right under the message. */
+[data-slot="alert-dialog-footer"]:not(.border-t) {
+  padding-top: 4px;
+}
+
+/* ---------- Wizard ---------- */
+
+/* Steps: a segmented track, like .mk-seg. */
+[data-slot="dialog-header"] > ol[role="list"] {
+  margin-top: 6px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--mk-fill);
+  box-shadow: none;
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > * {
+  min-height: 30px;
+  padding-block: 4px;
+  border-radius: var(--mk-radius-control);
+  font-size: 13px;
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > [aria-current="step"] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > *:not([aria-current="step"]):hover {
+  background: transparent;
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > * > span:first-child {
+  width: 18px;
+  height: 18px;
+  font-size: 11.5px;
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > * > span:first-child > svg {
+  width: 12px;
+  height: 12px;
+}
+
+[data-slot="dialog-header"] > ol[role="list"] > li > * > span:last-child {
+  font-size: 13px;
+}
+
+/* A wizard's step body sits beside the header (a DialogPanel sits in a scroll area): an inset
+   band between hairlines instead of a lighter slab. */
+[data-slot="dialog-header"] ~ [data-slot="dialog-panel"] {
+  padding: 16px var(--mk-dialog-pad) 18px;
+  background: color-mix(in srgb, var(--mk-ink) 2.5%, transparent);
+  box-shadow:
+    inset 0 1px var(--mk-line),
+    inset 0 -1px var(--mk-line);
+}
+
+[data-slot="dialog-header"] ~ [data-slot="dialog-footer"]:not(.border-t) {
+  padding-top: 14px;
+}
+
+/* ---------- Sheets ---------- */
+
+[data-slot="sheet-popup"],
+.mk-sheet {
+  border-color: var(--mk-pop-ring);
+  background: var(--mk-surface);
+  box-shadow: var(--mk-sheet-shadow);
+  color: var(--mk-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+[data-slot="sheet-popup"]::before {
+  display: none;
+}
+
+.mk-sheet {
+  display: flex;
+  flex-direction: column;
+  border-style: solid;
+  border-width: 0;
+}
+
+.mk-sheet[data-side="right"] {
+  border-inline-start-width: 1px;
+}
+
+.mk-sheet[data-side="left"] {
+  border-inline-end-width: 1px;
+}
+
+/* ---------- Command palette ---------- */
+
+/* Scoped to the palette dialog: the composer's slash menu reuses CommandItem in its own popup. */
+[data-slot="command-dialog-popup"] [data-slot="autocomplete-start-addon"] svg {
+  color: var(--mk-muted);
+}
+
+[data-slot="command-dialog-popup"] [data-slot="command-group-label"] {
+  padding: 8px 8px 4px;
+  color: var(--mk-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+[data-slot="command-dialog-popup"] [data-slot="command-item"] {
+  min-height: 32px;
+  gap: 8px;
+  padding-block: 5px;
+  border-radius: var(--mk-radius-control);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The palette tracks its own row through `active`, painted with a forced bg-accent. */
+[data-slot="command-dialog-popup"] [data-slot="command-item"][data-active] {
+  --accent: var(--mk-hover);
+  --accent-foreground: var(--mk-ink);
+}
+
+[data-slot="command-dialog-popup"]
+  [data-slot="command-item"][data-highlighted]:not([class*="data-highlighted:bg-transparent"]) {
+  background-color: var(--mk-hover);
+}
+
+/* Palette rows set their titles in text-sm; menu rows are 13px. */
+[data-slot="command-dialog-popup"] [data-slot="command-item"] .text-sm {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+[data-slot="command-dialog-popup"] [data-slot="command-item"] > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mk-muted);
+}
+
+[data-slot="command-dialog-popup"] [data-slot="command-shortcut"] {
+  color: var(--mk-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot="command-footer"] {
+  padding-block: 8px;
+  border-top-color: var(--mk-line);
+  background: transparent;
+  color: var(--mk-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+[data-slot="command-footer"] [data-slot="kbd"] {
+  background: var(--mk-hover);
+  color: var(--mk-muted);
+  font-size: 11px;
+}
+
+/* ---------- Toasts ---------- */
+
+:is([data-slot="toast-viewport"] > [data-position], [data-slot="toast-popup"]) {
+  border-color: var(--mk-pop-ring);
+  border-radius: var(--mk-radius-toast);
+  box-shadow: var(--mk-pop-shadow);
+  color: var(--mk-ink);
+}
+
+/* The tooltip-style anchored toast ("Copied") reads as a tooltip. */
+[data-slot="toast-popup"]:not(:has([data-slot="toast-close"])) {
+  border-radius: var(--mk-radius-tip);
+  background: var(--mk-surface);
+  box-shadow: var(--mk-tip-shadow);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+:is([data-slot="toast-viewport"] > [data-position], [data-slot="toast-popup"])
+  [data-slot="toast-title"] {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+[data-slot="toast-popup"]:not(:has([data-slot="toast-close"])) [data-slot="toast-title"] {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+[data-slot="toast-description"] {
+  color: var(--mk-muted);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+[data-slot="toast-icon"] svg {
+  width: 15px;
+}
+
+[data-slot="toast-close"] {
+  border-color: var(--mk-pop-ring);
+  background: var(--mk-surface);
+  box-shadow: var(--mk-tip-shadow);
+  color: var(--mk-muted);
+}
+
+[data-slot="toast-close"]:hover {
+  background: var(--mk-surface);
+  color: var(--mk-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-dialog {
+    transition: none;
+  }
+}
