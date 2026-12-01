@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { MatterDesignRpcApi } from "./rpc/matterDesignRpcApi";
+import { matterDesignApiFor, type MatterDesignRpcApi } from "./rpc/matterDesignRpcApi";
 
 /**
  * One canvas data cache per environment (Synara's per-frame QueryClient): works, the library
@@ -78,6 +78,10 @@ export function canvasCacheFor(
   if (!cache) caches.set(environmentId, (cache = createCanvasCache(api(), environmentId)));
   return cache;
 }
+
+/** The environment's cache over its RPC-backed API. */
+export const matterDesignCacheFor = (environmentId: EnvironmentId) =>
+  canvasCacheFor(environmentId, () => matterDesignApiFor(environmentId));
 
 function stateOf(cache: CanvasCache): CacheState {
   let state = states.get(cache);

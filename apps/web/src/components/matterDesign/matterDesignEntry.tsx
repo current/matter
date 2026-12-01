@@ -7,14 +7,13 @@ import type { ComponentProps, ReactNode } from "react";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../CommandPalette.logic";
 import { MenuItem, MenuItemLabel } from "../ui/menu";
-import { CanvasCacheProvider, useCanvasCache, useCanvasQuery } from "./canvasWorkCache";
-import { MATTER_DESIGN_ADDON_ID, matterDesignCacheFor } from "./useCanvasLibrary";
-
-export const MATTER_DESIGN_PATH = "/design";
-
-export function isMatterDesignPage(pathname: string) {
-  return pathname === MATTER_DESIGN_PATH || pathname.startsWith(`${MATTER_DESIGN_PATH}/`);
-}
+import {
+  CanvasCacheProvider,
+  matterDesignCacheFor,
+  useCanvasCache,
+  useCanvasQuery,
+} from "./canvasWorkCache";
+import { MATTER_DESIGN_ADDON_ID, MATTER_DESIGN_PATH, isMatterDesignPage } from "./matterDesignRoutes";
 
 export const useMatterDesignEnabled = () => useIsAddonEnabled(MATTER_DESIGN_ADDON_ID);
 

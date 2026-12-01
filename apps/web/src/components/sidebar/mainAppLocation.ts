@@ -2,7 +2,7 @@ import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
-import { isMatterDesignPage } from "../matterDesign/matterDesignEntry";
+import { isMatterDesignPage } from "../matterDesign/matterDesignRoutes";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
 /** Settings, Usage, Tasks and Matter Design open as modals over the last main-app view. */
