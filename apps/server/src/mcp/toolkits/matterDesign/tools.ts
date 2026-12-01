@@ -1,5 +1,6 @@
 import {
   CANVAS_MEASURE_MAX_STYLED_LAYERS,
+  DESIGN_CANVAS_MAX_FRAMES,
   CanvasCreateInput,
   CanvasDuplicateInput,
   CanvasEditLayersInput,
@@ -243,6 +244,41 @@ const ReadCodeTool = Tool.make("design_read_code", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const ExportTool = Tool.make("design_export", {
+  ...shared,
+  description: `Save frames or layers as files in this chat's workspace (directory, default "design-exports"; never outside the workspace), when the user wants files to ship or share: png, jpg or webp at scale 1, 2 or 3, svg (the HTML inside a foreignObject, fonts and images embedded), pdf (one page per target, in the order given, in one file) or code (design_read_code's React component as .tsx). Files are named after each frame or layer unless fileName names the one file; an existing file is replaced only with overwrite: true. Returns each file's path and size. Images, svg and pdf need an open Matter window. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    targets: Schema.Array(
+      Schema.Struct({ frameId: DesignFrameId, layerId: Schema.optional(DesignLayerId) }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(DESIGN_CANVAS_MAX_FRAMES)),
+    format: Schema.Literals(["png", "jpg", "webp", "svg", "pdf", "code"]),
+    scale: Schema.optional(Schema.Literals([1, 2, 3])),
+    codeFormat: Schema.optional(Schema.Literals(["inline", "tailwind"])),
+    directory: Schema.optional(
+      Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1024)),
+    ),
+    fileName: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+    overwrite: Schema.optional(Schema.Boolean),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const FontInfoTool = Tool.make("design_font_info", {
+  ...shared,
+  description: `Look up a font family before using it: whether it is on Google Fonts (its category, weights and styles), close names when it is not, and with workId whether the work already has it and which faces. Read-only; offline it says the catalog is unavailable. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    family: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    workId: Schema.optional(CanvasId),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
 const ReadStylesTool = Tool.make("design_read_styles", {
   ...shared,
   description: `Get exact computed CSS and boxes (frame pixels) of up to ${CANVAS_MEASURE_MAX_STYLED_LAYERS} element layers, as an open Matter window lays them out: for code export and exact measurements. ${GUIDE_FIRST}`,
@@ -417,7 +453,34 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
-export const MatterDesignScreenshotToolkit = Toolkit.make(MatterDesignScreenshotTool);
+export const MatterDesignReadImageTool = Tool.make("design_read_image", {
+  failure: shared.failure,
+  dependencies: shared.dependencies,
+  description: `See the image an element layer paints (an <img> or a background url()) as stored, with its asset id, MIME type and pixel size: to check an imported photo or reuse its asset id. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({ ...FrameInput.fields, layerId: DesignLayerId }),
+  success: Schema.Struct({
+    workId: Schema.String,
+    pageId: Schema.String,
+    frameId: Schema.String,
+    layerId: Schema.String,
+    assetId: Schema.NullOr(Schema.String),
+    source: Schema.String,
+    image: Schema.Struct({
+      mimeType: Schema.Literals(["image/png", "image/jpeg", "image/webp", "image/gif"]),
+      data: Schema.String,
+      width: Schema.Int,
+      height: Schema.Int,
+    }),
+  }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+/** Tools whose results carry an image, registered so it reaches the model as image content. */
+export const MatterDesignImageToolkit = Toolkit.make(
+  MatterDesignScreenshotTool,
+  MatterDesignReadImageTool,
+);
 
 export const MatterDesignToolkit = Toolkit.make(
   GuideTool,
@@ -437,6 +500,8 @@ export const MatterDesignToolkit = Toolkit.make(
   FindLayersTool,
   ReadCodeTool,
   ReadStylesTool,
+  ExportTool,
+  FontInfoTool,
   ReadSelectionTool,
   EditLayersTool,
   UpdateLayoutTool,

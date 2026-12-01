@@ -18,5 +18,5 @@ it.effect("builds the design tool handlers, so the server starts", () =>
 );
 
 it.effect("builds the design screenshot handler, so the server starts", () =>
-  builds(McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layerScreenshot)),
+  builds(McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layerImages)),
 );

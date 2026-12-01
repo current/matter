@@ -39,7 +39,7 @@ import {
 } from "./guide.ts";
 import { TACTILE_REGISTER } from "./tactileRegister.ts";
 import { advertisedJsonSchema } from "../../advertisedJsonSchema.ts";
-import { MatterDesignScreenshotTool, MatterDesignToolkit } from "./tools.ts";
+import { MatterDesignImageToolkit, MatterDesignToolkit } from "./tools.ts";
 
 const directories: string[] = [];
 const closers: Array<() => void> = [];
@@ -140,7 +140,7 @@ const MATTER_DESIGN_GUIDE = matterDesignGuide(threadId);
 const PRIMERS = Array.from({ length: 64 }, (_, index) => matterDesignPrimer(String(index)));
 const tools: ReadonlyArray<Tool.Any> = [
   ...Object.values(MatterDesignToolkit.tools),
-  MatterDesignScreenshotTool,
+  ...Object.values(MatterDesignImageToolkit.tools),
 ];
 const toolNamed = (name: string) => tools.find((tool) => tool.name === name)!;
 const decoders = new Map(
@@ -198,6 +198,9 @@ const dispatch = (ops: Operations, name: string, args: never, call: DesignCall) 
     design_get_tokens: (a) => ops.getTokens(a),
     design_set_tokens: (a, c) => ops.setTokens(a, c),
     design_import_project_tokens: (a, c) => ops.importProjectTokens(a, c),
+    design_export: (a, c) => ops.exportFiles(a, c),
+    design_font_info: (a) => ops.fontInfo(a),
+    design_read_image: (a, c) => ops.readImage(a, c),
   };
   return table[name]!(args, call);
 };
@@ -1542,6 +1545,7 @@ describe("tool surface and guide", () => {
     "design_finish",
     "design_set_tokens",
     "design_import_project_tokens",
+    "design_export",
   ]);
   // Token batches delete and rename; an import overwrites existing token values.
   const destructive = new Set([
@@ -1551,6 +1555,8 @@ describe("tool surface and guide", () => {
     "design_update_layout",
     "design_set_tokens",
     "design_import_project_tokens",
+    // overwrite: true replaces files in the workspace.
+    "design_export",
   ]);
 
   it("advertises an object input schema for every tool", () => {
@@ -2135,4 +2141,273 @@ it("finish with frameIds clears only those frames", async () => {
   ]);
   // The session goes on: a full finish still finds the page.
   expect(jsonOf(await invoke("design_finish", {}))).toEqual({ finished: true, clearedPages: 1 });
+});
+
+describe("exports, font info and stored images", () => {
+  const exported = async () => {
+    const context = await setup();
+    jsonOf(await context.invoke("design_create_canvas", { id: "work", title: "Launch kit" }));
+    jsonOf(
+      await context.invoke("design_put_frame", {
+        ...page,
+        frame: { ...frame, html: "<main><h1>Hello</h1></main>" },
+      }),
+    );
+    return context;
+  };
+  const fileAnswer = (event: RenderEvent): CanvasSubmitRenderInput["result"] =>
+    event.export?.format === "pdf"
+      ? {
+          file: Buffer.from("%PDF-1.7").toString("base64"),
+          mimeType: "application/pdf",
+          width: 390,
+          height: 844,
+          pages: event.export.targets.length,
+        }
+      : { file: pngBase64(780, 1688), mimeType: "image/png", width: 780, height: 1688 };
+
+  it("writes a frame's code into the workspace and never overwrites unasked", async () => {
+    const { directory, invoke } = await exported();
+    const args = { ...page, targets: [{ frameId: "home" }], format: "code" };
+    const result = jsonOf(await invoke("design_export", args));
+    const target = NodePath.join(await NodeFSP.realpath(directory), "design-exports", "home.tsx");
+    expect(result.files).toEqual([
+      expect.objectContaining({ path: target, relativePath: "design-exports/home.tsx" }),
+    ]);
+    expect(await NodeFSP.readFile(target, "utf8")).toContain("Hello");
+    const again = await invoke("design_export", args);
+    expect(again.isError).toBe(true);
+    expect(textOf(again)).toContain("overwrite: true");
+    expect(jsonOf(await invoke("design_export", { ...args, overwrite: true })).files).toHaveLength(
+      1,
+    );
+    const named = jsonOf(await invoke("design_export", { ...args, fileName: "Hero" }));
+    expect(named.files[0].relativePath).toBe("design-exports/Hero.tsx");
+  });
+
+  it("keeps every file inside the workspace", async () => {
+    const { directory, invoke } = await exported();
+    const outside = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "matter-design-outside-"));
+    directories.push(outside);
+    await NodeFSP.symlink(outside, NodePath.join(directory, "link"));
+    const args = { ...page, targets: [{ frameId: "home" }], format: "code" };
+    for (const directoryArg of ["../escape", outside, "link", "link/nested"]) {
+      const refused = await invoke("design_export", { ...args, directory: directoryArg });
+      expect(refused.isError, directoryArg).toBe(true);
+      expect(textOf(refused), directoryArg).toMatch(/workspace/);
+    }
+    expect(await NodeFSP.readdir(outside)).toEqual([]);
+    const badName = await invoke("design_export", { ...args, fileName: "../x.tsx" });
+    expect(textOf(badName)).toContain("plain file name");
+    // An absolute path inside the workspace is fine.
+    const inside = jsonOf(
+      await invoke("design_export", { ...args, directory: NodePath.join(directory, "out") }),
+    );
+    expect(inside.files[0].relativePath).toBe("out/home.tsx");
+  });
+
+  it("renders images and a combined PDF through an open window, at full size", async () => {
+    const { directory, invoke, store } = await exported();
+    const missing = await invoke("design_export", {
+      ...page,
+      targets: [{ frameId: "home" }],
+      format: "png",
+    });
+    expect(textOf(missing)).toContain("open Matter");
+    jsonOf(
+      await invoke("design_put_frame", {
+        ...page,
+        frame: { ...frame, id: "about", title: "About", html: "<p>About</p>" },
+      }),
+    );
+    const requests = openWindow(store, fileAnswer);
+    const png = jsonOf(
+      await invoke("design_export", {
+        ...page,
+        targets: [{ frameId: "home" }, { frameId: "about" }],
+        format: "png",
+        scale: 2,
+      }),
+    );
+    expect(png.files.map((file: { relativePath: string }) => file.relativePath)).toEqual([
+      "design-exports/home@2x.png",
+      "design-exports/about@2x.png",
+    ]);
+    expect(png.files[0]).toMatchObject({ width: 780, height: 1688, mimeType: "image/png" });
+    const pdf = jsonOf(
+      await invoke("design_export", {
+        ...page,
+        targets: [{ frameId: "about" }, { frameId: "home" }],
+        format: "pdf",
+        fileName: "deck",
+      }),
+    );
+    expect(pdf.files).toEqual([
+      expect.objectContaining({ relativePath: "design-exports/deck.pdf", pages: 2, bytes: 8 }),
+    ]);
+    expect(requests.map((event) => event.export)).toEqual([
+      { format: "png", scale: 2, targets: [{ frameId: "home" }], title: "Launch kit" },
+      { format: "png", scale: 2, targets: [{ frameId: "about" }], title: "Launch kit" },
+      {
+        format: "pdf",
+        scale: 1,
+        targets: [{ frameId: "about" }, { frameId: "home" }],
+        title: "Launch kit",
+      },
+    ]);
+    expect(
+      await NodeFSP.readFile(NodePath.join(directory, "design-exports", "deck.pdf"), "utf8"),
+    ).toBe("%PDF-1.7");
+  });
+
+  it("refuses an old window's screenshot as an export", async () => {
+    const { invoke, store } = await exported();
+    openWindow(store, () => ({ png: pngBase64(4, 4), width: 4, height: 4 }));
+    const result = await invoke("design_export", {
+      ...page,
+      targets: [{ frameId: "home" }],
+      format: "png",
+    });
+    expect(textOf(result)).toContain("reload Matter");
+  });
+
+  it("does not count exports toward the writes between screenshots", async () => {
+    const { invoke, store } = await exported();
+    openWindow(store, fileAnswer);
+    const insert = { type: "insert_html", parentId: null, html: "<p>Row</p>" };
+    // The frame was the first write; two more make the third, and the fourth is refused.
+    for (const mutationId of ["a", "b"])
+      jsonOf(
+        await invoke("design_edit_layers", {
+          ...page,
+          edit: { frameId: "home", mutationId, operations: [insert] },
+        }),
+      );
+    for (let index = 0; index < 3; index++)
+      jsonOf(
+        await invoke("design_export", {
+          ...page,
+          targets: [{ frameId: "home" }],
+          format: "png",
+          overwrite: true,
+        }),
+      );
+    const fourth = await invoke("design_edit_layers", {
+      ...page,
+      edit: { frameId: "home", mutationId: "c", operations: [insert] },
+    });
+    expect(textOf(fourth)).toContain("3 writes since your last design_screenshot");
+  });
+
+  it("reports a font family's catalog entry, close names, and whether the work has it", async () => {
+    const { directory, store } = await setup();
+    const catalog = {
+      available: true,
+      families: [
+        {
+          family: "Inter",
+          category: "Sans Serif",
+          weights: [100, 900],
+          italic: true,
+          variable: true,
+        },
+        {
+          family: "Inter Tight",
+          category: "Sans Serif",
+          weights: [400],
+          italic: false,
+          variable: false,
+        },
+      ],
+    };
+    let online = true;
+    const ops = makeDesignToolOperations({
+      store,
+      fonts: {
+        ...makeCanvasFontService({ stateDir: directory }),
+        catalog: async () => (online ? catalog : { families: [], available: false }),
+      },
+    });
+    await store.create({ id: "work", title: "Work" });
+    await store.putAssets("work", [
+      {
+        id: "font_inter_400_normal_latin",
+        name: "Inter",
+        mimeType: "font/woff2",
+        sizeBytes: 4,
+        data: Buffer.from("wOF2").toString("base64"),
+        font: { family: "Inter", weight: "400", style: "normal" },
+      },
+    ]);
+    expect(await ops.fontInfo({ family: "inter", workId: "work" })).toEqual({
+      family: "Inter",
+      available: true,
+      catalog: "listed on Google Fonts",
+      category: "Sans Serif",
+      weights: [100, 900],
+      styles: ["normal", "italic"],
+      variable: true,
+      inWork: true,
+      workFaces: ["400 normal"],
+    });
+    expect(await ops.fontInfo({ family: "Inter Display" })).toMatchObject({
+      available: false,
+      catalog: "not on Google Fonts",
+      suggestions: ["Inter", "Inter Tight"],
+    });
+    online = false;
+    const offline = await ops.fontInfo({ family: "Inter", workId: "work" });
+    expect(offline).toMatchObject({ available: true, inWork: true });
+    expect(offline.catalog).toContain("unavailable");
+  });
+
+  it("returns the image a layer paints, from its img or its background", async () => {
+    const { invoke, store } = await exported();
+    const data = pngBase64(640, 480);
+    await store.putAssets("work", [
+      {
+        id: "photo",
+        name: "photo.png",
+        mimeType: "image/png",
+        sizeBytes: Buffer.from(data, "base64").length,
+        data,
+        width: 640,
+        height: 480,
+      },
+    ]);
+    jsonOf(
+      await invoke("design_put_frame", {
+        ...page,
+        frame: {
+          ...frame,
+          id: "gallery",
+          title: "Gallery",
+          html: '<img src="matter-asset:photo" alt=""><div style="background-image:url(matter-asset:photo)"></div><p>None</p>',
+        },
+      }),
+    );
+    const nodes = (await store.get("work")).pages[0]!.frames.find((item) => item.id === "gallery")!
+      .layers.nodes;
+    const idOf = (tag: string) =>
+      nodes.find((node) => node.type === "element" && node.tag === tag)!.id;
+    for (const [tag, source] of [
+      ["img", "img"],
+      ["div", "background"],
+    ] as const) {
+      const result = jsonOf(
+        await invoke("design_read_image", { ...page, frameId: "gallery", layerId: idOf(tag) }),
+      );
+      expect(result).toMatchObject({
+        assetId: "photo",
+        source,
+        image: { mimeType: "image/png", data, width: 640, height: 480 },
+      });
+    }
+    const none = await invoke("design_read_image", {
+      ...page,
+      frameId: "gallery",
+      layerId: idOf("p"),
+    });
+    expect(textOf(none)).toContain("paints no image");
+  });
 });

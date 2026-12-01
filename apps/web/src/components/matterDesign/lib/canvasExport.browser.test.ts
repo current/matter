@@ -358,3 +358,49 @@ it("screenshots through drawElementImage when it paints, on white, offset to the
   expect(calls).toHaveLength(before);
   expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
 });
+
+it("answers an agent's export with full-size files: an image, a layer, an SVG and a PDF", async () => {
+  const exportOf = (format: "png" | "webp" | "svg" | "pdf", scale: 1 | 2 | 3, layerId?: string) =>
+    answerCanvasRenderRequest(
+      request({
+        export: {
+          format,
+          scale,
+          targets: [{ frameId: "card", ...(layerId ? { layerId } : {}) }],
+          title: "Card",
+        },
+      }),
+      page,
+      [],
+    );
+  const png = await exportOf("png", 3);
+  if (!("file" in png)) throw new Error("expected a file");
+  // maxSide caps screenshots, not exports.
+  expect([png.mimeType, png.width, png.height]).toEqual(["image/png", 1170, 960]);
+  const layer = await exportOf("webp", 2, "button");
+  expect("file" in layer && [layer.mimeType, layer.width, layer.height]).toEqual([
+    "image/webp",
+    186,
+    80,
+  ]);
+  const svg = await exportOf("svg", 1);
+  if (!("file" in svg)) throw new Error("expected a file");
+  const source = new TextDecoder().decode(Uint8Array.from(atob(svg.file), (c) => c.charCodeAt(0)));
+  expect(source).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  expect(source).toContain("<foreignObject");
+  expect(source).toContain("Upgrade");
+  const pdf = await answerCanvasRenderRequest(
+    request({
+      export: {
+        format: "pdf",
+        scale: 1,
+        targets: [{ frameId: "card" }, { frameId: "card", layerId: "button" }],
+      },
+    }),
+    page,
+    [],
+  );
+  if (!("file" in pdf)) throw new Error("expected a file");
+  expect([pdf.mimeType, pdf.pages]).toEqual(["application/pdf", 2]);
+  expect(atob(pdf.file).slice(0, 5)).toBe("%PDF-");
+});

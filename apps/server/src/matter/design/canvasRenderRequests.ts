@@ -9,6 +9,8 @@ import { jpegDimensions } from "./jpegHeader.ts";
 import { pngDimensions } from "./pngHeader.ts";
 
 const RENDER_TIMEOUT_MS = 20_000;
+/** A full-size PDF of many frames takes longer than a screenshot. */
+const EXPORT_TIMEOUT_MS = 90_000;
 /** Measuring only lays the frame out; a tree read waits this long before showing `?`. */
 const CANVAS_MEASURE_TIMEOUT_MS = 5_000;
 type RenderEvent = Extract<CanvasStreamEvent, { type: "render" }>;
@@ -189,6 +191,47 @@ export function requestCanvasContentHeight(
         if (!("layers" in result) || result.contentHeight === undefined)
           throw new Error("Measuring failed: this Matter window cannot measure content height.");
         return result.contentHeight;
+      },
+    },
+  );
+}
+
+type ExportRequest = NonNullable<RenderEvent["export"]>;
+export type CanvasExportFile = Extract<Answer, { file: string }>;
+
+/**
+ * A full-size export file (image, SVG or a PDF of every target), rendered by an open window
+ * through the same exporter as the user's export rows.
+ */
+export function requestCanvasExport(
+  publish: (event: RenderEvent) => void,
+  input: { workId: string; pageId: string } & ExportRequest,
+  signal?: AbortSignal,
+): Promise<CanvasExportFile> {
+  const { workId, pageId, ...request } = input;
+  const [first] = request.targets;
+  return requestFromWindow(
+    publish,
+    {
+      workId,
+      pageId,
+      frameId: first?.frameId ?? null,
+      ...(first?.layerId !== undefined ? { layerId: first.layerId } : {}),
+      maxSide: 4096,
+      export: request,
+    },
+    {
+      signal,
+      timeoutMs: EXPORT_TIMEOUT_MS,
+      label: "Export",
+      accept: (result) => {
+        if ("error" in result) throw new Error(`Export failed: ${result.error}`);
+        // An older window answers every render request with a screenshot.
+        if (!("file" in result))
+          throw new Error(
+            "Export failed: this Matter window predates exports. Ask the user to reload Matter, then retry.",
+          );
+        return result;
       },
     },
   );
