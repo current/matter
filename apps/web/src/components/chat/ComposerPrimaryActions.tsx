@@ -70,7 +70,6 @@ interface ComposerPrimaryActionsProps {
   hideCompactToggle?: boolean;
   keepFullHistory?: boolean;
   onToggleKeepFullHistory?: () => void;
-  wrapPrimaryCircle?: (button: ReactNode, state: { readonly active: boolean }) => ReactNode;
 }
 
 const formatPendingPrimaryActionLabel = (
@@ -262,7 +261,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   hideCompactToggle = false,
   keepFullHistory = false,
   onToggleKeepFullHistory,
-  wrapPrimaryCircle,
 }: ComposerPrimaryActionsProps) {
   const gt = useGT();
   const m = useMessages();
@@ -381,11 +379,10 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     !isEditingQueuedMessage &&
     !isSendHeld
   ) {
-    const stopButton = renderStopGenerationButton(false);
     return (
       <>
         {children}
-        {wrapPrimaryCircle ? wrapPrimaryCircle(stopButton, { active: true }) : stopButton}
+        {renderStopGenerationButton(false)}
       </>
     );
   }
@@ -445,11 +442,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         : submitLabel);
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
-  const isSendButtonDisabled =
-    isBusyOrHeld ||
-    isSendDisabled ||
-    isEnvironmentUnavailable ||
-    (!hasSendableContent && !showResume);
   const sendButton = (
     <button
       type={showResume ? "button" : "submit"}
@@ -468,7 +460,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         if (showResume) onResume?.();
         else onSubmitMessage?.(event);
       }}
-      disabled={isSendButtonDisabled}
+      disabled={
+        isBusyOrHeld ||
+        isSendDisabled ||
+        isEnvironmentUnavailable ||
+        (!hasSendableContent && !showResume)
+      }
       aria-label={submitStatus ?? submitLabel}
       aria-busy={isBusyOrHeld || undefined}
     >
@@ -501,15 +498,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     </button>
   );
 
-  const submitTooltipTrigger = (
+  const submit = (
     <Tooltip key="submit">
       <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
       <TooltipPopup>{submitTooltip}</TooltipPopup>
     </Tooltip>
   );
-  const submit = wrapPrimaryCircle
-    ? wrapPrimaryCircle(submitTooltipTrigger, { active: !isSendButtonDisabled })
-    : submitTooltipTrigger;
   if (compactTokens === null || hideCompactToggle) {
     return withStopButton(
       <>

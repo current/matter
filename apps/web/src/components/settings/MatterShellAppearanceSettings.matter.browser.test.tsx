@@ -4,11 +4,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
-import {
-  MATTER_GOOEY_SEND_STORAGE_KEY,
-  readMatterGooeySend,
-  writeMatterGooeySend,
-} from "../../matterGooeySend";
 import type { ScopedSettingsPatch } from "./scopedSettings";
 
 const state = vi.hoisted(() => ({
@@ -123,23 +118,5 @@ describe("MatterShellAppearanceSettings", () => {
     await expect
       .element(page.getByRole("button", { name: "Default" }))
       .toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("toggles and resets the Gooey send button setting", async () => {
-    writeMatterGooeySend(true);
-    using _cleanup = {
-      [Symbol.dispose]: () => localStorage.removeItem(MATTER_GOOEY_SEND_STORAGE_KEY),
-    };
-    await using _screen = await renderSettings();
-    const toggle = page.getByRole("switch", { name: "Gooey send button" });
-    await expect.element(toggle).toBeChecked();
-
-    await userEvent.click(toggle);
-    await expect.element(toggle).not.toBeChecked();
-    expect(readMatterGooeySend()).toBe(false);
-
-    await userEvent.click(page.getByRole("button", { name: "Reset gooey send button to default" }));
-    await expect.element(toggle).toBeChecked();
-    expect(readMatterGooeySend()).toBe(true);
   });
 });

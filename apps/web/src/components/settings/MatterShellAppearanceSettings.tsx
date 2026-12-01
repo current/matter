@@ -16,7 +16,6 @@ import { isMacPlatform } from "../../lib/utils";
 import { MatterSidebarLayoutSetting } from "../sidebar/matter/MatterSidebarLayoutSetting";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { DEFAULT_MATTER_GOOEY_SEND, useMatterGooeySendSetting } from "../../matterGooeySend";
 import {
   DEFAULT_MATTER_THREAD_RIBBON,
   useMatterThreadRibbonSetting,
@@ -68,7 +67,6 @@ export function MatterShellAppearanceSettings() {
   const m = useMessages();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const [gooeySend, setGooeySend] = useMatterGooeySendSetting();
   const [threadRibbon, setThreadRibbon] = useMatterThreadRibbonSetting();
   const [statusBar, setStatusBar] = useMatterStatusBarSetting();
   const material = settings.shellMaterial;
@@ -296,29 +294,6 @@ export function MatterShellAppearanceSettings() {
       <MatterAiStatusSetting />
       <MatterStreamAnimationSetting />
       <MatterComposerAppearanceSettings />
-      <SettingsRow
-        id="matter-gooey-send"
-        title={gt("Gooey send button")}
-        description={gt(
-          "Right-click the send button to pop out Dictate and Voice Mode. Turn off to show both buttons inline.",
-        )}
-        devicePreference
-        resetAction={
-          gooeySend !== DEFAULT_MATTER_GOOEY_SEND ? (
-            <SettingResetButton
-              ariaLabel={gt("Reset gooey send button to default")}
-              onClick={() => setGooeySend(DEFAULT_MATTER_GOOEY_SEND)}
-            />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={gooeySend}
-            onCheckedChange={(checked) => setGooeySend(Boolean(checked))}
-            aria-label={gt("Gooey send button")}
-          />
-        }
-      />
       <SettingsRow
         id="matter-thread-ribbon"
         title={gt("Thread ribbon")}
