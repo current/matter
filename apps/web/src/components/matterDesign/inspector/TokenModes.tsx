@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   CANVAS_MAX_TOKEN_MODES,
   type CanvasTokenMode,
@@ -9,6 +10,7 @@ import { useGT } from "gt-react";
 import { MoonIcon, Settings2Icon, StarIcon, SunIcon, Trash2Icon } from "lucide-react";
 
 import { ensureLocalApi } from "~/localApi";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { IconButton } from "../ui/icon-button";
 import { SegmentedPicker } from "../ui/SegmentedPicker";
@@ -53,6 +55,7 @@ function TokenModesPopover({
   work: CanvasWork;
   apply: (operations: readonly CanvasTokenOperation[]) => Promise<boolean>;
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const modes = designTokenModes(work);
   const full = modes.length >= CANVAS_MAX_TOKEN_MODES;
@@ -74,13 +77,20 @@ function TokenModesPopover({
   return (
     <Popover>
       <PopoverTrigger
+        ref={popoverAnchorRef}
         render={
           <IconButton label={gt("Edit modes")} tooltip={gt("Edit modes")} className="-me-1">
             <Settings2Icon />
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+        variant="solid"
+      >
         <div className="flex w-64 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{gt("Modes")}</PopoverTitle>
           <ul className="flex flex-col gap-1.5">
