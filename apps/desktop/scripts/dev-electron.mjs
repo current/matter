@@ -54,6 +54,12 @@ const remoteDebuggingPort = process.env.T3CODE_DESKTOP_REMOTE_DEBUGGING_PORT?.tr
 const hostPlatform = NodeOS.platform();
 const parentPid = process.ppid;
 const parentWatchIntervalMs = 1_000;
+// An app that dies right after launch (another dev window holding the shared dev profile's
+// single-instance lock exits 130) would otherwise respawn about once a second.
+const startupCrashMs = 5_000;
+const crashWindowMs = 60_000;
+const maxCrashesPerWindow = 3;
+const recentCrashes = [];
 
 NodeChildProcess.execFileSync(
   process.execPath,
@@ -141,15 +147,29 @@ function startApp() {
     }
   });
 
+  const startedAt = Date.now();
   app.once("exit", (code, signal) => {
     if (currentApp === app) {
       currentApp = null;
     }
 
     const exitedAbnormally = signal !== null || code !== 0;
-    if (!shuttingDown && !expectedExits.has(app) && exitedAbnormally) {
-      scheduleRestart();
+    if (shuttingDown || expectedExits.has(app) || !exitedAbnormally) return;
+    const now = Date.now();
+    recentCrashes.push(now);
+    while (recentCrashes.length > 0 && now - recentCrashes[0] > crashWindowMs)
+      recentCrashes.shift();
+    if (now - startedAt < startupCrashMs || recentCrashes.length >= maxCrashesPerWindow) {
+      console.error(
+        `[dev-electron] Electron exited (${signal ?? `code ${code}`}) ${Math.round((now - startedAt) / 1000)}s after launch; not relaunching.` +
+          (code === 130
+            ? " Another Matter (Dev) window probably holds the shared dev profile; stop it first."
+            : ""),
+      );
+      void shutdown(1);
+      return;
     }
+    scheduleRestart();
   });
 }
 
