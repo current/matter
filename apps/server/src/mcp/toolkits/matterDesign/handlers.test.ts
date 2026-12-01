@@ -7,15 +7,16 @@ import { expect } from "vite-plus/test";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as MatterDesignHandlers from "./handlers.ts";
 
-it.effect.each([
-  ["design tools", MatterDesignHandlers.layer],
-  ["design screenshot", MatterDesignHandlers.layerScreenshot],
-] as const)("builds the %s handlers, so the server starts", ([, handlers]) =>
+const builds = <A, E>(layer: Layer.Layer<A, E>) =>
   Effect.gen(function* () {
-    const built = yield* Layer.build(McpToolAccess.HandlersLayer.layer(handlers)).pipe(
-      Effect.scoped,
-      Effect.exit,
-    );
+    const built = yield* Layer.build(layer).pipe(Effect.scoped, Effect.exit);
     expect(Exit.isSuccess(built)).toBe(true);
-  }),
+  });
+
+it.effect("builds the design tool handlers, so the server starts", () =>
+  builds(McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layer)),
+);
+
+it.effect("builds the design screenshot handler, so the server starts", () =>
+  builds(McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layerScreenshot)),
 );
