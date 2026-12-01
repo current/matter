@@ -2638,6 +2638,7 @@
   "ac0de2a59d9c8860": "Urządzenie",
   "1354df9fb7278843": "Oglądaj symulator iOS lub emulator Android.",
   "fdcd9643e2e63b15": "Zadaj poboczne pytanie, podczas gdy ten wątek dalej pracuje.",
+  "7810d54298dc35ed": "Design",
   "1944f04b75ddf26d": "Wątek na {label}",
   "314cfeebf191ba0d": "wymaga zatwierdzenia",
   "4e5b7363441a3831": "wymaga danych wejściowych",
@@ -3654,7 +3655,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "na komputerze, który otworzył tę stronę"]
+      "c": [
+        " ",
+        "na komputerze, który otworzył tę stronę"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3666,7 +3670,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· dostęp otrzymuje każdy, kto go uruchamia"]
+      "c": [
+        " ",
+        "· dostęp otrzymuje każdy, kto go uruchamia"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
@@ -6864,6 +6871,40 @@
   "c9cae7bac5f42342": "Wczytaj więcej",
   "54f59582f641cbaf": "Zgłoszenia",
   "01e7836447bcad93": "Zgłoszenia przypisane do mnie",
+  "c85e258356e265a4": "Could not open a chat for this design. Retry when the computer is connected.",
+  "4a00305dda1a153e": "New chat",
+  "175257f0e58a0e31": "Chats",
+  "00171e8526b4e3ee": "No linked chats yet",
+  "f017662739db2d57": "Restore this design from Archive to chat about it.",
+  "1981b20a6a3405ba": "Start a chat to work on this design with an agent.",
+  "25dc264a252f50ef": "Open full size",
+  "597180fa86a01845": "Hide inspector",
+  "81a0fb6c3e73dbd1": "Show inspector",
+  "97d2e1631d097cf6": "Matter Design is off. Turn it on in Settings → Add-ons.",
+  "1705aed52f8d1500": "Open Add-ons",
+  "5f5dc5c1705ab99b": "{count, plural, one {{count} more frame} other {{count} more frames}}",
+  "b3fbf2697a7fce67": "{name} + {count} more",
+  "e70d7493eb8b3a2b": "Design frame · {design}",
+  "061c6ae73664a96b": "Selected on the design · {frame}",
+  "33d34b233c69ecd8": "Don't send this selection",
+  "9e8a30593cf1dc7d": "Needs input",
+  "049cb7b4f7d8b511": "Unread reply",
+  "e7a41589667d8a7d": "Chat",
+  "4cea99612e5ea303": "Layers",
+  "6f938d5cbd13aeab": "Comments",
+  "7e3ae7ab34f2c743": "Design panels",
+  "5348033fb6771e8d": "Resize the panel",
+  "12a91fbcff29e37d": "Created {created}, updated {updated} frames",
+  "7ec15ff86c75f99e": "{count, plural, one {Created {count} frame} other {Created {count} frames}}",
+  "4cccf9f4717e11c2": "{count, plural, one {Updated {count} frame} other {Updated {count} frames}}",
+  "30025cac6377c373": "Restored to the previous version",
+  "a57c3eeb49dc4500": "{count, plural, one {{frames} goes back to before this turn. Later edits to it are replaced.} other {{frames} go back to before this turn. Later edits to them are replaced.}}",
+  "24773935b77278aa": "Put the frames this turn changed back to how they were before it? Later edits to those frames are replaced too.",
+  "dfdc7086f66e1ee1": "Could not save the change. Retry before leaving.",
+  "5e0e2614707c1580": "Restore previous version",
+  "f13512d893ca44fd": "Restore previous version?",
+  "d2bfee5ced14b49e": "Restore",
+  "c06ae5bac6e40cc0": "Open",
   "fa878724d26480b0": "Design",
   "2ec0b96efe5f7daa": "Open in Matter Design",
   "3a883fbaed8d7561": "Aplikacja",

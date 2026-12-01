@@ -12,6 +12,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
+import { isMatterDesignSurface } from "./components/matterDesign/matterDesignSurface";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
 
 export type ClosedView =

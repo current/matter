@@ -1,13 +1,12 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { PaletteIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { useActiveAgentPages, useCanvasPaneRequestStore, type CanvasPaneOpenRequest } from "./canvasStores";
-import { CanvasAgentIconSlot } from "./editor/CanvasAgentActivity";
 import {
   matterDesignSurface,
   matterDesignSurfaceId,
@@ -110,14 +109,25 @@ export function useMatterDesignPaneRequests(): void {
   useCanvasPaneOpenRequests({ onOpenPaneRequested: sheetLayout ? null : openCanvasPaneForAgent });
 }
 
-/** The design tab's glyph, handing its place to the agent indicator while an agent works there. */
+const CanvasAgentIconSlot = lazy(() =>
+  import("./editor/CanvasAgentActivity").then((module) => ({
+    default: module.CanvasAgentIconSlot,
+  })),
+);
+
+/**
+ * The design tab's glyph, handing its place to the agent indicator while an agent works there.
+ * The indicator loads with the first agent activity, so the tab strip stays light.
+ */
 export function MatterDesignTabIcon({ surface }: { surface: MatterDesignSurface }) {
   const working = useActiveAgentPages(surface.workId).size > 0;
+  const [indicatorLoaded, setIndicatorLoaded] = useState(working);
+  if (working && !indicatorLoaded) setIndicatorLoaded(true);
+  const icon = <PaletteIcon className="size-3 shrink-0" />;
+  if (!indicatorLoaded) return icon;
   return (
-    <CanvasAgentIconSlot
-      active={working}
-      scope="work"
-      icon={<PaletteIcon className="size-3 shrink-0" />}
-    />
+    <Suspense fallback={icon}>
+      <CanvasAgentIconSlot active={working} scope="work" icon={icon} />
+    </Suspense>
   );
 }
