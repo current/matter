@@ -460,7 +460,8 @@
   text-align: left;
 }
 
-button.mfs-lab:hover {
+button.mfs-lab:hover,
+button.mfs-lab[data-menu-open] {
   color: var(--mfs-fg);
 }
 
@@ -972,6 +973,7 @@ button.mfs-lab[aria-expanded="false"] .mfs-fold {
 /* Frosted popovers for the brand and activity menus. */
 .mfs-menu {
   min-width: 212px;
+  max-width: 288px;
   padding: 4px;
   border-radius: 10px;
   box-shadow: 0 16px 40px -18px rgb(0 0 0 / 55%);
@@ -1037,6 +1039,68 @@ button.mfs-lab[aria-expanded="false"] .mfs-fold {
   height: 1px;
   margin: 4px 6px;
   background: color-mix(in srgb, var(--popover-foreground) 9%, transparent);
+}
+
+/* Thread and project menus (MatterSidebarActions.matter.tsx): upstream's menu items as a popover. */
+.mfs-menu-item[data-disabled] {
+  opacity: 0.42;
+}
+
+.mfs-menu-item[data-destructive] {
+  color: var(--destructive);
+}
+
+.mfs-menu-item[data-destructive] > svg {
+  color: currentColor;
+}
+
+.mfs-menu-item[data-popup-open] {
+  background: color-mix(in srgb, var(--popover-foreground) 8%, transparent);
+}
+
+.mfs-menu-item > .mfs-menu-sub {
+  width: 13px;
+  height: 13px;
+  margin-inline-end: -2px;
+}
+
+.mfs-menu-gap {
+  width: 15px;
+  flex: none;
+}
+
+/* The in-place title editor every layout's rows share. */
+.mfs-rename {
+  min-width: 0;
+  flex: 1;
+  height: 22px;
+  margin: -2px 6px -2px -5px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ring);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+}
+
+.mfs.mfs :is(.mfs-row, .mfs-sub, .mts-row, .mts-sub) .mfs-rename {
+  pointer-events: auto;
+}
+
+/* Drag to reorder in Pinned: the dragged row dims and a line marks where it lands. */
+[data-matter-pinned-drag][data-dragging] {
+  opacity: 0.45;
+}
+
+[data-matter-pinned-drag][data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--ring);
+}
+
+[data-matter-pinned-drag][data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--ring);
 }
 
 .mfs-menu-host {

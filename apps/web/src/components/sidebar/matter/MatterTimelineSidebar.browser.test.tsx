@@ -175,11 +175,18 @@ function model(overrides: Partial<MatterSidebarModel> = {}): MatterSidebarModel 
     activeThreadKey: today.key,
     nowMs: NOW_MS,
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    menu: null,
+    renamingKey: null,
     actions: {
       openThread: vi.fn(),
       newThread: vi.fn(),
       openThreadMenu: vi.fn(),
-      runThreadAction: vi.fn(),
+      openProjectMenu: vi.fn(),
+      closeMenu: vi.fn(),
+      startRename: vi.fn(),
+      cancelRename: vi.fn(),
+      commitRename: vi.fn(),
+      reorderPinned: vi.fn(),
     },
     ...overrides,
   };
@@ -532,8 +539,7 @@ describe("MatterTimelineSidebar", () => {
     row(screen.container, lastWeek)!.dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }),
     );
-    await page.getByRole("menuitem", { name: "Archive" }).click();
-    expect(current.actions.runThreadAction).toHaveBeenCalledWith(lastWeek, "archive");
+    expect(current.actions.openThreadMenu).toHaveBeenCalledWith(lastWeek, { x: 80, y: 120 });
 
     await page.getByRole("button", { name: "Needs you, 1 waiting" }).click();
     await expect
@@ -567,8 +573,7 @@ describe("MatterTimelineSidebar", () => {
     row(screen.container, settled)!.dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }),
     );
-    await page.getByRole("menuitem", { name: "Unsettle" }).click();
-    expect(current.actions.runThreadAction).toHaveBeenCalledWith(settled, "unsettle");
+    expect(current.actions.openThreadMenu).toHaveBeenCalledWith(settled, { x: 80, y: 120 });
   });
 
   it("lists a thread waiting on background work under Active, marked Waiting", async () => {
@@ -588,7 +593,7 @@ describe("MatterTimelineSidebar", () => {
     expect(waitingRow.querySelector(".mts-l2 .mlf-st")?.textContent).toBe("Waiting");
   });
 
-  it("adds projects and opens project settings from the scope and thread menus", async () => {
+  it("adds projects from the scope menu and opens the project menu from a row's icon", async () => {
     using _server = useServer();
     const current = model();
     await using screen = await renderTimeline(current);
@@ -596,11 +601,18 @@ describe("MatterTimelineSidebar", () => {
     await page.getByRole("menuitem", { name: "Add project" }).click();
     expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
 
-    row(screen.container, lastWeek)!.dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }),
-    );
-    await page.getByRole("menuitem", { name: "Project settings" }).click();
-    expect(current.actions.runThreadAction).toHaveBeenCalledWith(lastWeek, "project-settings");
+    row(screen.container, lastWeek)!
+      .querySelector(".mlf-proj-icon")!
+      .dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 120,
+        }),
+      );
+    expect(current.actions.openProjectMenu).toHaveBeenCalledWith(MATTER.key, { x: 40, y: 120 });
+    expect(current.actions.openThreadMenu).not.toHaveBeenCalled();
   });
 
   it("leads with the provider once the list shows one project", async () => {

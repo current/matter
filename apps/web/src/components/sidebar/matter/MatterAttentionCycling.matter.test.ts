@@ -46,7 +46,17 @@ function model(
     items,
     children,
     activeThreadKey,
-    actions: { openThread, newThread: vi.fn(), openThreadMenu: vi.fn() },
+    actions: {
+      openThread,
+      newThread: vi.fn(),
+      openThreadMenu: vi.fn(),
+      openProjectMenu: vi.fn(),
+      closeMenu: vi.fn(),
+      startRename: vi.fn(),
+      cancelRename: vi.fn(),
+      commitRename: vi.fn(),
+      reorderPinned: vi.fn(),
+    },
     openThread,
   };
 }

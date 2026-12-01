@@ -1,5 +1,6 @@
 import {
   buildMatterThreadItem,
+  sortMatterPinned,
   type MatterProjectRef,
   type MatterThreadAttention,
   type MatterThreadItem,
@@ -105,7 +106,7 @@ export function buildSpaceSections(
     }
   }
   return {
-    pinned: pinned.toSorted(byActivityDesc),
+    pinned: sortMatterPinned(pinned),
     today: today.toSorted(byActivityDesc),
     earlier: [...earlierLive.toSorted(byActivityDesc), ...settled.toSorted(byActivityDesc)],
     liveCount: pinned.length + today.length + earlierLive.length,

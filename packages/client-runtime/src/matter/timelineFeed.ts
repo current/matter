@@ -9,6 +9,7 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
+import { sortPinnedThreadsByOrderKey } from "../state/threadSort.ts";
 import { resolveThreadCurrentPullRequestLink } from "../threadPullRequests.ts";
 
 /** Where a thread sits in the attention order, most urgent first. */
@@ -40,6 +41,8 @@ export interface MatterThreadItem {
   readonly failed: boolean;
   readonly unread: boolean;
   readonly pinned: boolean;
+  /** Upstream's pinned order, which a drag in the Pinned section rewrites. */
+  readonly pinOrderKey?: string | null;
   readonly settled: boolean;
   /** When it settled, for the Settled section's order. */
   readonly settledAt?: string | null;
@@ -148,6 +151,7 @@ export function buildMatterThreadItem(
     failed: status === "failed",
     unread,
     pinned: thread.pinnedAt != null,
+    pinOrderKey: thread.pinOrderKey,
     settled: thread.settledOverride === "settled",
     settledAt: thread.settledAt,
     snoozed: effectiveSnoozed(thread, { now: nowIso }),
@@ -424,6 +428,19 @@ function settledAtMs(item: MatterThreadItem): number {
   return Number.isFinite(at) ? at : 0;
 }
 
+/** Pinned threads in upstream's pin order (the one a drag sets), newest pins first when unkeyed. */
+export function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): T[] {
+  return sortPinnedThreadsByOrderKey(
+    items.map((item) => ({
+      id: item.ref.threadId,
+      environmentId: item.ref.environmentId,
+      createdAt: item.createdAt,
+      pinOrderKey: item.pinOrderKey ?? null,
+      item,
+    })),
+  ).map((entry) => entry.item);
+}
+
 /**
  * The feed in reading order. State leads: everything waiting on you, then pinned (which keeps its
  * place while it runs), then everything else working, whatever its age. The rest follows by local
@@ -485,7 +502,10 @@ export function buildTimelineSections<T extends MatterThreadItem>(
       id: kind,
       kind,
       monthStartMs: null,
-      items: [...bucket].sort(kind === "working" ? latestStartFirst : newestFirst),
+      items:
+        kind === "pinned"
+          ? sortMatterPinned(bucket)
+          : [...bucket].sort(kind === "working" ? latestStartFirst : newestFirst),
       ...SECTION_SHAPE[kind],
     });
   }
