@@ -266,7 +266,7 @@ export function useCanvasViewportCamera({
           height: element.clientHeight,
           until: performance.now() + CANVAS_FIRST_FIT_SETTLE_MS,
         };
-        setViewport(fitted);
+        setViewport(fitted, { fitted: true });
       } else
         setViewport(
           { x: element.clientWidth / 2, y: element.clientHeight / 2, zoom: 1 },
@@ -307,7 +307,7 @@ export function useCanvasViewportCamera({
         height,
         until: performance.now() + CANVAS_FIRST_FIT_SETTLE_MS,
       };
-      setViewport(fitted);
+      setViewport(fitted, { fitted: true });
     });
   }, [camera, currentFrames, root, setViewport]);
 }

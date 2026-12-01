@@ -36,6 +36,11 @@ import {
 } from "@t3tools/client-runtime/t3ToolSummary";
 import { mFallback, msg } from "gt-i18n";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
+import {
+  matterDesignToolRowLabel,
+  matterDesignToolSummaryLabel,
+  resolveMatterDesignToolId,
+} from "../matter/designTools.ts";
 import type { MFunctionType } from "gt-i18n/types";
 
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
@@ -155,6 +160,15 @@ function workEntryToolName(
   }
   if (typeof data?.toolName === "string") return data.toolName;
   return resolveT3McpToolDefinition(entry.toolTitle) ? entry.toolTitle : entry.label;
+}
+
+function workEntryDesignTool(
+  entry: Pick<WorkLogPresentationEntry, "label" | "toolTitle" | "toolData" | "structuredPayload">,
+): string | null {
+  return (
+    resolveMatterDesignToolId(workEntryToolName(entry)) ??
+    resolveMatterDesignToolId(entry.toolTitle)
+  );
 }
 
 function workEntryToolInput(
@@ -311,6 +325,14 @@ export function resolveWorkEntryToolPresentation(
     workEntryToolInput(entry),
   );
   const output = workEntryToolOutput(entry);
+  const designTool = definition === null ? workEntryDesignTool(entry) : null;
+  if (designTool !== null) {
+    const designStatus = t3ToolResultIndicatesFailure(output)
+      ? "failed"
+      : (entry.toolLifecycleStatus ?? fallbackStatus);
+    const displayName = matterDesignToolRowLabel(designTool, designStatus, resolve)!;
+    return { displayName, icon: "t3-code" as const };
+  }
   const failed = definition !== null && t3ToolResultIndicatesFailure(output);
   const status = entry.toolLifecycleStatus ?? fallbackStatus;
   const presentation = resolveT3McpToolPresentation(
@@ -818,7 +840,15 @@ export function summarizeToolGroup(
     }
   >();
   const sources = new Map<string, ToolActivitySource>();
+  const designCounts = new Map<string, number>();
+  let designFailed = false;
   for (const entry of entries) {
+    const designTool = workEntryDesignTool(entry);
+    if (designTool !== null) {
+      designCounts.set(designTool, (designCounts.get(designTool) ?? 0) + 1);
+      designFailed ||= workEntryDisplayIndicatesToolFailure(entry);
+      continue;
+    }
     const t3Action = resolveT3McpSummaryAction(
       workEntryToolName(entry),
       t3ToolSummaryCall(entry).input,
@@ -853,6 +883,10 @@ export function summarizeToolGroup(
     .slice(0, 2)
     .sort((a, b) => a.index - b.index);
   const labels = selected.map(({ label }) => label);
+  const shownDesign = [...designCounts].sort((a, b) => b[1] - a[1]).slice(0, 2);
+  labels.unshift(
+    ...shownDesign.map(([tool, count]) => matterDesignToolSummaryLabel(tool, count, resolve)!),
+  );
   if (sources.size > 0) {
     const sourceValues = [...sources.values()];
     const sourceNames = [...new Set(sourceValues.map((source) => source.name))];
@@ -872,10 +906,14 @@ export function summarizeToolGroup(
   const sourcedCount = entries.filter(
     (entry) =>
       entry.toolSource !== undefined &&
-      resolveT3McpToolDefinition(workEntryToolName(entry)) === null,
+      resolveT3McpToolDefinition(workEntryToolName(entry)) === null &&
+      workEntryDesignTool(entry) === null,
   ).length;
   const remainingCount =
-    entries.length - sourcedCount - selected.reduce((count, group) => count + group.count, 0);
+    entries.length -
+    sourcedCount -
+    selected.reduce((count, group) => count + group.count, 0) -
+    shownDesign.reduce((total, [, count]) => total + count, 0);
   if (remainingCount > 0) {
     labels.push(
       resolve(
@@ -890,7 +928,10 @@ export function summarizeToolGroup(
     index === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1),
   );
   const summary = joinClauses(sentenceLabels, resolve);
-  return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
+  return {
+    summary,
+    hasFailure: designFailed || summaries.some((group) => group.failedCount > 0),
+  };
 }
 
 export function toolGroupSummaryKind(

@@ -19,18 +19,26 @@ export const canvasCameraKey = (workId: string, pageId: string) => `${workId}/${
  */
 export type CanvasCamera = { key: string; viewport: DesignViewport; placed: boolean };
 
+/** `fit`: an automatic fit the user never moved, so another canvas size fits again. */
+type StoredCamera = DesignViewport & { fit?: true };
+
 const coordinate = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1_000_000;
 
-function readAll(): Record<string, DesignViewport> {
+function readAll(): Record<string, StoredCamera> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     if (typeof parsed !== "object" || parsed === null) return {};
-    const cameras: Record<string, DesignViewport> = {};
+    const cameras: Record<string, StoredCamera> = {};
     for (const [key, value] of Object.entries(parsed)) {
-      const view = value as Partial<DesignViewport> | null;
+      const view = value as Partial<StoredCamera> | null;
       if (view && coordinate(view.x) && coordinate(view.y) && coordinate(view.zoom))
-        cameras[key] = { x: view.x!, y: view.y!, zoom: clampZoom(view.zoom!) };
+        cameras[key] = {
+          x: view.x!,
+          y: view.y!,
+          zoom: clampZoom(view.zoom!),
+          ...(view.fit === true ? { fit: true } : {}),
+        };
     }
     return cameras;
   } catch {
@@ -38,7 +46,7 @@ function readAll(): Record<string, DesignViewport> {
   }
 }
 
-const pending = new Map<string, DesignViewport>();
+const pending = new Map<string, StoredCamera>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flushOnHide = false;
 
@@ -61,13 +69,22 @@ export function flushCanvasCameras() {
   }
 }
 
-function readCanvasCamera(key: string): DesignViewport | null {
+function readCanvasCamera(key: string): StoredCamera | null {
   return pending.get(key) ?? readAll()[key] ?? null;
 }
 
 /** Remembers a page's camera for this client. The key names the page the camera is on. */
-export function saveCanvasCamera(key: string, viewport: DesignViewport) {
-  pending.set(key, { x: viewport.x, y: viewport.y, zoom: viewport.zoom });
+export function saveCanvasCamera(
+  key: string,
+  viewport: DesignViewport,
+  options: { fit?: boolean } = {},
+) {
+  pending.set(key, {
+    x: viewport.x,
+    y: viewport.y,
+    zoom: viewport.zoom,
+    ...(options.fit ? { fit: true } : {}),
+  });
   if (!flushOnHide) {
     flushOnHide = true;
     window.addEventListener("pagehide", flushCanvasCameras);
@@ -85,7 +102,10 @@ const isDefaultViewport = (view: DesignViewport) =>
 export function openCanvasCamera(workId: string, page: Pick<CanvasPage, "id" | "viewport">) {
   const key = canvasCameraKey(workId, page.id);
   const stored = readCanvasCamera(key);
-  if (stored) return { key, viewport: stored, placed: true } satisfies CanvasCamera;
+  if (stored) {
+    const viewport = { x: stored.x, y: stored.y, zoom: stored.zoom };
+    return { key, viewport, placed: stored.fit !== true } satisfies CanvasCamera;
+  }
   return {
     key,
     viewport: page.viewport,
@@ -123,6 +143,9 @@ export type CanvasLiveCamera = {
   sync: (key: string, viewport: DesignViewport) => void;
 };
 
+const sameViewport = (a: DesignViewport, b: DesignViewport) =>
+  a.x === b.x && a.y === b.y && a.zoom === b.zoom;
+
 export function createLiveCamera(
   key: string,
   viewport: DesignViewport,
@@ -141,7 +164,7 @@ export function createLiveCamera(
     },
     commit: () => {
       if (!state.dirty) return;
-      state = { ...state, dirty: false };
+      state = { ...state, saved: state.viewport, dirty: false };
       save(state.key, state.viewport);
     },
     revert: () => {
@@ -153,6 +176,8 @@ export function createLiveCamera(
       return () => listeners.delete(listener);
     },
     sync: (nextKey, next) => {
+      // The echo of this camera's own commit: replacing the view would stop a running zoom.
+      if (nextKey === state.key && sameViewport(next, state.saved)) return;
       if (state.key !== nextKey && state.dirty) save(state.key, state.viewport);
       state = { key: nextKey, viewport: next, saved: next, dirty: false };
       notify();

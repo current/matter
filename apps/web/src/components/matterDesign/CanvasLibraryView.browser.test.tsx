@@ -251,6 +251,17 @@ describe("canvas library", () => {
     await expect.element(page.getByText("Nothing matches “zzz”")).toBeVisible();
   });
 
+  it("keeps the section tabs compact, on one row with search and layout", async () => {
+    using _state = setup();
+    await using _screen = await mountLibrary();
+    const tabs = page.getByRole("radiogroup", { name: "Library sections" }).element();
+    const search = page.getByRole("searchbox", { name: "Search canvases" }).element();
+    const row = tabs.parentElement!.getBoundingClientRect();
+    expect(tabs.getBoundingClientRect().width).toBeLessThan(row.width / 2);
+    expect(search.getBoundingClientRect().top).toBeLessThan(tabs.getBoundingClientRect().bottom);
+    expect(search.getAttribute("placeholder")).toBe("Search");
+  });
+
   it("switches between grid and list and remembers the choice", async () => {
     using _state = setup();
     {

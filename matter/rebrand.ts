@@ -48,7 +48,9 @@ const rebrandProjectFile = (text: string) =>
     .replace(/\blabel: "t3\.json"/g, 'label: "matter.json"');
 
 const CLIENT_SOURCE = /\/(apps\/web\/src|packages\/[^/]+\/src)\//;
-const ZIP_OR_PROJECT_FILE = /\/(components\/files\/|zip\/|ProjectSettingsPanel\.tsx$)/;
+// Matter Design canvases keep a real Archive; only threads' Archive became Hide.
+const ZIP_OR_PROJECT_FILE =
+  /\/(components\/files\/|components\/matterDesign\/|zip\/|ProjectSettingsPanel\.tsx$)/;
 const STREAM_ANIMATION_FILE = /\/(matterStreamAnimation\.ts|MatterStreamAnimationSetting\.tsx)$/;
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 
