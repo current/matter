@@ -224,3 +224,40 @@ it("renders inline SVG in screenshots, page images and measurements (pixel check
   ]);
   expect(measured.layers[1]!.styles).toMatchObject({ fill: "rgb(0, 0, 255)" });
 });
+
+it("measures a frame's content height with an automatic height, past absolute layers too", async () => {
+  const measured = await answerCanvasRenderRequest(
+    request({ maxSide: 64, measure: { layerIds: [], contentHeight: true } }),
+    page,
+    [],
+  );
+  // Frame padding 16 + box padding 16 + button 40 + 16 + 16; the hidden layer takes no room.
+  expect(measured).toEqual({ layers: [], contentHeight: 104 });
+
+  const tall: CanvasPage = {
+    ...page,
+    frames: [
+      {
+        ...page.frames[0]!,
+        layers: {
+          roots: ["pin"],
+          nodes: [
+            {
+              id: "pin",
+              type: "element",
+              tag: "div",
+              attributes: { style: "position:absolute;top:500px;left:0;width:10px;height:40px" },
+              children: [],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const pinned = await answerCanvasRenderRequest(
+    request({ maxSide: 64, measure: { layerIds: [], contentHeight: true } }),
+    tall,
+    [],
+  );
+  expect(pinned).toEqual({ layers: [], contentHeight: 540 });
+});

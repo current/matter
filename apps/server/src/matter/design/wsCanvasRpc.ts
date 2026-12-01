@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 
 import { canvasImageAsset } from "./canvasAssets.ts";
 import { setCanvasChatSelection } from "./canvasChatSelection.ts";
+import { scheduleHugFit } from "./canvasFrameHug.ts";
 import { makeCanvasFontService } from "./canvasFonts.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests.ts";
@@ -143,12 +144,30 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
     [MATTER_DESIGN_WS_METHODS.bindChat]: (input: Parameters<CanvasLibraryStore["bindChat"]>[0]) =>
       rpc(() => library.bindChat(input)),
     [MATTER_DESIGN_WS_METHODS.layout]: (input: Parameters<CanvasLibraryStore["layout"]>[0]) =>
-      rpc(() => library.layout(input)),
+      rpc(async () => {
+        const work = await library.layout(input);
+        // A new width reflows a hugging frame; turning hug on needs its first measurement.
+        const reflowed = (input.frames ?? []).filter(
+          (patch) => !patch.remove && (patch.width !== undefined || patch.heightMode === "hug"),
+        );
+        scheduleHugFit(library, {
+          workId: input.workId,
+          pageId: input.pageId,
+          frameIds: reflowed.map((patch) => patch.id),
+        });
+        return work;
+      }),
     [MATTER_DESIGN_WS_METHODS.editLayers]: (
       input: Parameters<CanvasLibraryStore["editLayers"]>[0],
     ) =>
       rpc(async () => {
         const result = await library.editLayers(input);
+        if (result.frame.heightMode === "hug")
+          scheduleHugFit(library, {
+            workId: input.workId,
+            pageId: input.pageId,
+            frameIds: [result.frame.id],
+          });
         return {
           work: result.work,
           createdNodeIds: result.createdNodeIds,

@@ -176,7 +176,7 @@ const dispatch = (ops: Operations, name: string, args: never, call: DesignCall) 
     design_import_asset: (a, c) => ops.importAsset(a, c),
     design_list_comments: (a) => ops.listComments(a),
     design_reply_comment: (a, c) => ops.replyComment(a, c),
-    design_finish: (_a, c) => ops.finish(c),
+    design_finish: (a, c) => ops.finish(a, c),
   };
   return table[name]!(args, call);
 };
@@ -1605,4 +1605,257 @@ describe("tool surface and guide", () => {
       expect.objectContaining({ workId: "work", threadId, ended: true }),
     ]);
   });
+});
+
+describe("frames that hug their content", () => {
+  const hugFrame = { id: "home", title: "Home", html: "", width: 1440, expectedRevision: 0 };
+  const measuringWindow = (
+    store: ReturnType<typeof makeCanvasLibraryStore>,
+    contentHeight: () => number,
+  ) =>
+    openWindow(store, (event) =>
+      event.measure?.contentHeight
+        ? { layers: [], contentHeight: contentHeight() }
+        : { png: pngBase64(4, 4), width: 4, height: 4 },
+    );
+
+  it("a frame put without a height hugs, and its height is the measured content", async () => {
+    const { store, invoke } = await setup();
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    const requests = measuringWindow(store, () => 1234.4);
+    const put = jsonOf(await invoke("design_put_frame", { ...page, frame: hugFrame }));
+    expect(put).toMatchObject({ frameId: "home", height: 1235, heightMode: "hug", revision: 2 });
+    expect(requests[0]!.measure).toEqual({ layerIds: [], contentHeight: true });
+    const stored = (await store.get("work")).pages[0]!.frames[0]!;
+    expect(stored).toMatchObject({ height: 1235, heightMode: "hug" });
+  });
+
+  it("each write refits a hugging frame; a given height makes it fixed until hug is asked for", async () => {
+    const { store, invoke, callFor } = await setup();
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    let content = 300;
+    const requests = measuringWindow(store, () => content);
+    jsonOf(await invoke("design_put_frame", { ...page, frame: hugFrame }));
+    content = 640;
+    const edited = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "row",
+          operations: [{ type: "insert_html", parentId: null, html: "<p>Row</p>" }],
+        },
+      }),
+    );
+    expect(edited).toMatchObject({ height: 640, heightMode: "hug" });
+
+    const fixedCall = callFor({ threadId: ThreadId.make("layout") });
+    await invoke(
+      "design_update_layout",
+      { ...page, frames: [{ id: "home", height: 900 }] },
+      fixedCall,
+    );
+    let stored = (await store.get("work")).pages[0]!.frames[0]!;
+    expect(stored.height).toBe(900);
+    expect(stored.heightMode).toBeUndefined();
+    const before = requests.length;
+    jsonOf(
+      await invoke(
+        "design_edit_layers",
+        {
+          ...page,
+          edit: {
+            frameId: "home",
+            mutationId: "row-2",
+            operations: [{ type: "insert_html", parentId: null, html: "<p>Row 2</p>" }],
+          },
+        },
+        fixedCall,
+      ),
+    );
+    expect(requests).toHaveLength(before);
+
+    content = 720;
+    await invoke(
+      "design_update_layout",
+      { ...page, frames: [{ id: "home", heightMode: "hug" }] },
+      fixedCall,
+    );
+    stored = (await store.get("work")).pages[0]!.frames[0]!;
+    expect(stored).toMatchObject({ height: 720, heightMode: "hug" });
+  });
+
+  it("a frame put with a height stays fixed, and without a window a hugging frame keeps a provisional height", async () => {
+    const { store, invoke } = await setup();
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    const fixed = jsonOf(
+      await invoke("design_put_frame", { ...page, frame: { ...hugFrame, height: 900 } }),
+    );
+    expect(fixed).toMatchObject({ height: 900, heightMode: "fixed" });
+    const unmeasured = jsonOf(
+      await invoke("design_put_frame", { ...page, frame: { ...hugFrame, id: "second" } }),
+    );
+    expect(unmeasured).toMatchObject({ heightMode: "hug", revision: 1 });
+    expect((await store.get("work")).pages[0]!.frames).toHaveLength(2);
+  });
+});
+
+describe("x-clone in insert_html", () => {
+  async function cardWithTitle(invoke: Awaited<ReturnType<typeof setup>>["invoke"]) {
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    jsonOf(
+      await invoke("design_put_frame", {
+        ...page,
+        frame: {
+          id: "home",
+          title: "Home",
+          html: "",
+          width: 390,
+          height: 844,
+          expectedRevision: 0,
+        },
+      }),
+    );
+    return jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "card",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: '<div data-name="Card" style="padding:12px;color:#111"><p style="margin:0">Plan</p></div>',
+            },
+          ],
+        },
+      }),
+    );
+  }
+
+  it("copies a layer with new IDs, patches its style and returns the ID map", async () => {
+    const { store, invoke } = await setup();
+    const card = await cardWithTitle(invoke);
+    const cardId = card.createdNodeIds[0] as string;
+    const result = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "row",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: `<section style="display:flex;gap:8px"><x-clone layer-id="${cardId}" style="color:#B00020;padding:16px"></x-clone></section>`,
+            },
+          ],
+        },
+      }),
+    );
+    expect(result.duplicates).toHaveLength(1);
+    const [copy] = result.duplicates;
+    expect(copy.sourceId).toBe(cardId);
+    expect(Object.keys(copy.idMap)).toHaveLength(3);
+    expect(copy.textLayers).toEqual([{ id: expect.any(String), text: "Plan" }]);
+    const frame = (await store.get("work")).pages[0]!.frames[0]!;
+    const clone = frame.layers.nodes.find((node) => node.id === copy.newId)!;
+    expect(clone).toMatchObject({ type: "element", tag: "div" });
+    const style = clone.type === "element" ? clone.attributes.style : "";
+    expect(style).toContain("color:#B00020");
+    expect(style).toContain("padding:16px");
+    expect(style).not.toContain("#111");
+    expect(clone.type === "element" && clone.attributes["data-name"]).toBe("Card");
+    // The original is untouched.
+    const original = frame.layers.nodes.find((node) => node.id === cardId)!;
+    expect(original.type === "element" && original.attributes.style).toContain("color:#111");
+  });
+
+  it("refuses an unknown layer, and drops unsafe overrides like any style", async () => {
+    const { invoke } = await setup();
+    const card = await cardWithTitle(invoke);
+    const refused = await invoke("design_edit_layers", {
+      ...page,
+      edit: {
+        frameId: "home",
+        mutationId: "missing",
+        operations: [
+          { type: "insert_html", parentId: null, html: '<x-clone layer-id="nope"></x-clone>' },
+        ],
+      },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("Layer not found: nope");
+    await invoke("design_screenshot", { ...page, frameId: "home" }).catch(() => {});
+    const unsafe = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        verdict: "Verdict: fine",
+        edit: {
+          frameId: "home",
+          mutationId: "unsafe",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: `<x-clone layer-id="${card.createdNodeIds[0]}" style="background:url(https://example.com/x.png)"></x-clone>`,
+            },
+          ],
+        },
+      }),
+    );
+    expect(unsafe.dropped.join("\n")).toContain("Dropped background on <x-clone");
+  });
+});
+
+it("reports styles that do nothing where they sit", async () => {
+  const { invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  jsonOf(
+    await invoke("design_put_frame", {
+      ...page,
+      frame: { id: "home", title: "Home", html: "", width: 390, height: 844, expectedRevision: 0 },
+    }),
+  );
+  const result = jsonOf(
+    await invoke("design_edit_layers", {
+      ...page,
+      edit: {
+        frameId: "home",
+        mutationId: "block",
+        operations: [
+          {
+            type: "insert_html",
+            parentId: null,
+            html: '<div style="gap:8px;align-items:center"><p style="flex:1;margin:0">A</p><span style="width:40px;top:4px">B</span></div><div style="display:flex;gap:8px"><p style="flex:1;margin:0">C</p></div>',
+          },
+        ],
+      },
+    }),
+  );
+  const lines: string[] = result.ignoredStyles.layers;
+  expect(lines).toHaveLength(3);
+  expect(lines[0]).toMatch(/<div>\): align-items \(it is not display:flex\); gap \(gap spaces/);
+  expect(lines[1]).toMatch(/<p>\): flex \(its parent is not display:flex\)/);
+  expect(lines[2]).toMatch(
+    /<span>\): top \(it is position:static\); width \(it is display:inline\)/,
+  );
+});
+
+it("finish with frameIds clears only those frames", async () => {
+  const { store, invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  jsonOf(await invoke("design_put_frame", { workId: "work", pageId: "page-main", frame }));
+  const events = record(store);
+  expect(jsonOf(await invoke("design_finish", { frameIds: ["home"] }))).toEqual({
+    finished: true,
+    frameIds: ["home"],
+    clearedPages: 1,
+  });
+  expect(events.activity()).toEqual([
+    expect.objectContaining({ workId: "work", frameIds: ["home"], ended: true, scoped: true }),
+  ]);
+  // The session goes on: a full finish still finds the page.
+  expect(jsonOf(await invoke("design_finish", {}))).toEqual({ finished: true, clearedPages: 1 });
 });

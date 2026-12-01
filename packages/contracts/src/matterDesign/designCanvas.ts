@@ -25,6 +25,9 @@ export const DesignFrameWidth = Schema.Int.check(
 export const DesignFrameHeight = Schema.Int.check(
   Schema.isBetween({ minimum: DESIGN_FRAME_MIN_SIZE, maximum: DESIGN_FRAME_MAX_HEIGHT }),
 );
+/** "hug": the height follows the content, as an open window measures it; "fixed" keeps it. */
+export const DesignFrameHeightMode = Schema.Literals(["fixed", "hug"]);
+export type DesignFrameHeightMode = typeof DesignFrameHeightMode.Type;
 export const DesignFrameId = Schema.String.check(
   Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/),
 );
@@ -86,6 +89,8 @@ export const DesignFrame = Schema.Struct({
   y: Coordinate,
   width: DesignFrameWidth,
   height: DesignFrameHeight,
+  /** Present only for "hug"; the stored height is then the last measured content height. */
+  heightMode: Schema.optional(Schema.Literal("hug")),
   revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   style: Schema.optional(DesignFrameStyle),
   layers: DesignLayerTree,
@@ -108,6 +113,8 @@ export const DesignFramePutInput = Schema.Struct({
   style: Schema.optional(DesignFrameStyle),
   width: DesignFrameWidth,
   height: DesignFrameHeight,
+  /** Without it a replaced frame keeps its mode and a new one is fixed. */
+  heightMode: Schema.optional(DesignFrameHeightMode),
   x: Schema.optional(Coordinate),
   y: Schema.optional(Coordinate),
   expectedRevision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),

@@ -157,6 +157,29 @@ export function requestCanvasMeasure(
   );
 }
 
+/** A frame's content height, laid out by an open window with an automatic height. */
+export function requestCanvasContentHeight(
+  publish: (event: RenderEvent) => void,
+  input: { workId: string; pageId: string; frameId: string },
+  signal?: AbortSignal,
+): Promise<number> {
+  return requestFromWindow(
+    publish,
+    { ...input, maxSide: 64, measure: { layerIds: [], contentHeight: true } },
+    {
+      signal,
+      timeoutMs: CANVAS_MEASURE_TIMEOUT_MS,
+      label: "Measurement",
+      accept: (result) => {
+        if ("error" in result) throw new Error(`Measuring failed: ${result.error}`);
+        if (!("layers" in result) || result.contentHeight === undefined)
+          throw new Error("Measuring failed: this Matter window cannot measure content height.");
+        return result.contentHeight;
+      },
+    },
+  );
+}
+
 export function submitCanvasRender(input: CanvasSubmitRenderInput): boolean {
   const entry = pending.get(input.requestId);
   if (!entry) return false;
