@@ -639,6 +639,8 @@ export const CanvasStreamEvent = Schema.Union([
     layerId: Schema.optional(DesignLayerId),
     /** Image pixels per design pixel, still capped by `maxSide`. */
     scale: Schema.optional(Schema.Literals([1, 2])),
+    /** Answer with a JPEG; windows that predate it answer with a PNG. */
+    format: Schema.optional(Schema.Literal("jpeg")),
     /** Answer with the boxes of these layers of `frameId` instead of an image. */
     measure: Schema.optional(
       Schema.Struct({
@@ -671,6 +673,14 @@ export const CanvasSubmitRenderInput = Schema.Struct({
   result: Schema.Union([
     Schema.Struct({
       png: Schema.String.check(
+        Schema.isMaxLength(8_000_000),
+        Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
+      ),
+      width: Schema.Int,
+      height: Schema.Int,
+    }),
+    Schema.Struct({
+      jpeg: Schema.String.check(
         Schema.isMaxLength(8_000_000),
         Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
       ),

@@ -16,6 +16,7 @@ import {
   exportScaleFactor,
   type CanvasExportQuality,
 } from "./canvasExportSettings";
+import { canDrawCanvasElements, drawCanvasFrameElement } from "./canvasElementCapture";
 import {
   attachDesignFrameRenderer,
   authoredDesignFontName,
@@ -96,26 +97,37 @@ async function renderFrameImage(
   return decodeSvg(svg);
 }
 
-async function encodePng(canvas: HTMLCanvasElement): Promise<Blob> {
+type ScreenshotType = "image/png" | "image/jpeg";
+
+async function encodeImage(
+  canvas: HTMLCanvasElement,
+  type: ScreenshotType = "image/png",
+): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Canvas export could not encode the PNG image."));
-    }, "image/png");
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Canvas export could not encode the image."));
+      },
+      type,
+      type === "image/jpeg" ? IMAGE_QUALITY : undefined,
+    );
   });
 }
 
-/**
- * One frame at up to `maxSide` pixels on its longer side and at most `maxScale` pixels per
- * design pixel, e.g. for an agent screenshot.
- */
-async function exportCanvasFramePng(
+/** A frame's on-canvas scale: up to `maxSide` pixels on its longer side, at most `maxScale`. */
+const frameScale = (frame: CanvasPage["frames"][number], maxSide: number, maxScale = 2) =>
+  Math.min(maxScale, maxSide / Math.max(frame.width, frame.height));
+
+/** One frame for an agent screenshot through the SVG path. */
+async function exportCanvasFrameImage(
   frame: CanvasPage["frames"][number],
   assets: readonly LoadedCanvasAsset[],
   maxSide: number,
-  maxScale = 2,
+  maxScale: number | undefined,
+  type: ScreenshotType,
 ): Promise<Blob> {
-  const scale = Math.min(maxScale, maxSide / Math.max(frame.width, frame.height));
+  const scale = frameScale(frame, maxSide, maxScale);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(frame.width * scale));
   canvas.height = Math.max(1, Math.round(frame.height * scale));
@@ -126,7 +138,7 @@ async function exportCanvasFramePng(
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return await encodePng(canvas);
+    return await encodeImage(canvas, type);
   } finally {
     image.removeAttribute("src");
     canvas.width = 0;
@@ -134,12 +146,46 @@ async function exportCanvasFramePng(
   }
 }
 
-async function pagePng(
+/** Frame painters for a page image: the SVG path, or HTML-in-Canvas for agent screenshots. */
+type FramePainter = (
+  frame: CanvasPage["frames"][number],
+  scale: number,
+) => Promise<{ image: CanvasImageSource; release: () => void }>;
+
+const svgFramePainter =
+  (assets: readonly LoadedCanvasAsset[]): FramePainter =>
+  async (frame) => {
+    const image = await renderFrameImage(frame, assets);
+    return { image, release: () => image.removeAttribute("src") };
+  };
+
+const elementFramePainter =
+  (assets: readonly LoadedCanvasAsset[]): FramePainter =>
+  async (frame, scale) => {
+    const rect = { x: 0, y: 0, width: frame.width, height: frame.height };
+    const image = await drawCanvasFrameElement(frame, assets, rect, scale);
+    return {
+      image,
+      release: () => {
+        image.width = 0;
+        image.height = 0;
+      },
+    };
+  };
+
+async function pageImage(
   page: CanvasPage,
   assets: readonly LoadedCanvasAsset[],
   maxPixels: number,
   maxSide = MAX_PAGE_SIDE,
-): Promise<{ png: Blob; bounds: PageBounds }> {
+  {
+    type = "image/png",
+    paint = svgFramePainter(assets),
+  }: {
+    type?: ScreenshotType;
+    paint?: FramePainter;
+  } = {},
+): Promise<{ blob: Blob; bounds: PageBounds }> {
   const frames = page.frames.filter((frame) => frame.hidden !== true);
   const bounds = pageBounds(frames);
   const scale = Math.min(
@@ -157,16 +203,16 @@ async function pagePng(
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.setTransform(scale, 0, 0, scale, -bounds.x * scale, -bounds.y * scale);
     for (const frame of frames) {
-      const image = await renderFrameImage(frame, assets);
+      const { image, release } = await paint(frame, scale);
       try {
         context.fillStyle = "#ffffff";
         context.fillRect(frame.x, frame.y, frame.width, frame.height);
         context.drawImage(image, frame.x, frame.y, frame.width, frame.height);
       } finally {
-        image.removeAttribute("src");
+        release();
       }
     }
-    return { png: await encodePng(canvas), bounds };
+    return { blob: await encodeImage(canvas, type), bounds };
   } finally {
     canvas.width = 0;
     canvas.height = 0;
@@ -178,7 +224,7 @@ export async function exportCanvasPagePng(
   assets: readonly LoadedCanvasAsset[] = [],
   maxPixels = MAX_PAGE_PIXELS,
 ): Promise<Blob> {
-  return (await pagePng(page, assets, maxPixels)).png;
+  return (await pageImage(page, assets, maxPixels)).blob;
 }
 
 /** PDF pages contain the same raster composition as PNG, in saved page order. */
@@ -192,7 +238,7 @@ export async function exportCanvasWorkPdf(
   pdf.setTitle(work.title);
   const maxPixels = Math.min(MAX_PAGE_PIXELS, Math.floor(MAX_PDF_PIXELS / pages.length));
   for (const page of pages) {
-    const { png, bounds } = await pagePng(page, assets, maxPixels);
+    const { blob: png, bounds } = await pageImage(page, assets, maxPixels);
     const image = await pdf.embedPng(await png.arrayBuffer());
     const pointsPerPixel = Math.min(
       0.75,
@@ -392,11 +438,12 @@ export async function exportCanvasTargetsPdf(
 }
 
 /** A region of a frame (a layer's box) with the frame painted around it, on white. */
-async function exportCanvasRegionPng(
+async function exportCanvasRegionImage(
   frame: CanvasExportTarget["frame"],
   assets: readonly LoadedCanvasAsset[],
   rect: CanvasExportTarget["rect"],
   factor: number,
+  type: ScreenshotType,
 ): Promise<Blob> {
   const width = Math.max(1, Math.round(rect.width * factor));
   const height = Math.max(1, Math.round(rect.height * factor));
@@ -404,7 +451,49 @@ async function exportCanvasRegionPng(
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
   await drawTarget(context, { frame, layerId: null, rect }, assets, { x: 0, y: 0, width, height });
-  return encode(canvas, "image/png");
+  return encode(canvas, type, type === "image/jpeg" ? IMAGE_QUALITY : undefined);
+}
+
+/**
+ * A JPEG screenshot through HTML-in-Canvas, which paints what the user sees (`backdrop-filter`
+ * included), on white. Null (API missing, failure, timeout) sends the caller to the SVG path.
+ */
+async function elementJpeg(
+  frame: CanvasExportTarget["frame"],
+  assets: readonly LoadedCanvasAsset[],
+  rect: CanvasExportTarget["rect"],
+  factor: number,
+): Promise<Blob | null> {
+  if (!canDrawCanvasElements()) return null;
+  try {
+    const canvas = await drawCanvasFrameElement(frame, assets, rect, factor);
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return await encode(canvas, "image/jpeg", IMAGE_QUALITY);
+  } catch {
+    return null;
+  }
+}
+
+async function pageScreenshot(
+  page: CanvasPage,
+  assets: readonly LoadedCanvasAsset[],
+  maxSide: number,
+  type: ScreenshotType,
+): Promise<Blob> {
+  const render = (paint?: FramePainter) =>
+    pageImage(page, assets, maxSide * maxSide, maxSide, { type, ...(paint ? { paint } : {}) });
+  if (type === "image/jpeg" && canDrawCanvasElements()) {
+    try {
+      return (await render(elementFramePainter(assets))).blob;
+    } catch {
+      /* Falls back to the SVG path below. */
+    }
+  }
+  return (await render()).blob;
 }
 
 /** Computed properties a styles read reports: layout, spacing, type, color, border, effects. */
@@ -575,17 +664,26 @@ export async function answerCanvasRenderRequest(
       contentHeight: event.measure.contentHeight ?? false,
     });
   }
+  const type: ScreenshotType = event.format === "jpeg" ? "image/jpeg" : "image/png";
+  const jpeg = type === "image/jpeg";
   let blob: Blob;
   if (frame && event.layerId) {
     const [box] = (await measureCanvasFrameLayers(frame, assets, [event.layerId])).layers;
     if (!box || box.width < 1 || box.height < 1) throw new Error("the layer is hidden or empty");
     const factor = Math.min(event.scale ?? 2, event.maxSide / Math.max(box.width, box.height));
-    blob = await exportCanvasRegionPng(frame, assets, box, factor);
-  } else if (frame) blob = await exportCanvasFramePng(frame, assets, event.maxSide, event.scale);
-  else blob = (await pagePng(page, assets, event.maxSide * event.maxSide, event.maxSide)).png;
-  const png = await blobToBase64(blob);
+    blob =
+      (jpeg ? await elementJpeg(frame, assets, box, factor) : null) ??
+      (await exportCanvasRegionImage(frame, assets, box, factor, type));
+  } else if (frame) {
+    const rect = { x: 0, y: 0, width: frame.width, height: frame.height };
+    blob =
+      (jpeg
+        ? await elementJpeg(frame, assets, rect, frameScale(frame, event.maxSide, event.scale))
+        : null) ?? (await exportCanvasFrameImage(frame, assets, event.maxSide, event.scale, type));
+  } else blob = await pageScreenshot(page, assets, event.maxSide, type);
+  const data = await blobToBase64(blob);
   const bitmap = await createImageBitmap(blob);
   const size = { width: bitmap.width, height: bitmap.height };
   bitmap.close();
-  return { png, ...size };
+  return jpeg ? { jpeg: data, ...size } : { png: data, ...size };
 }
