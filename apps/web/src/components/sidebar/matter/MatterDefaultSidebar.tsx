@@ -477,7 +477,6 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           <ListChecksIcon aria-hidden />
           <span>{gt("Tasks")}</span>
         </button>
-        <MatterDesignNavItem className="mfs-ni" pathname={pathname} go={go} />
         <button
           type="button"
           className="mfs-ni"
@@ -516,6 +515,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           <ClockIcon aria-hidden />
           <span>{gt("Automations")}</span>
         </button>
+        <MatterDesignNavItem className="mfs-ni" pathname={pathname} go={go} />
         <button
           type="button"
           className="mfs-ni"
