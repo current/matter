@@ -17,6 +17,12 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+
+import {
+  setMatterDelegationQueueHooks,
+  type MatterDelegationDispatched,
+} from "../matter/delegation/matterDelegationQueueHooks.ts";
 
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -113,6 +119,7 @@ const unpacedProviders = [provider(claudeMain, 30), provider(claudeAlt, 80)];
 const serviceLayer = (
   settings: Partial<ServerSettingsType>,
   providers: ReadonlyArray<ServerProvider> = unpacedProviders,
+  threads: Partial<ThreadManagementService.ThreadManagementService["Service"]> = {},
 ) =>
   OrchestratorMcpService.layer.pipe(
     Layer.provide(
@@ -128,6 +135,7 @@ const serviceLayer = (
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           hasReceipt: () => Effect.succeed(false),
           getThreadRecords: () => Effect.succeed(parentProjection),
+          ...threads,
         }),
         ServerSettings.layerTest({
           providerInstances: { [claudeAlt]: { driver: claudeDriver, enabled: true } },
@@ -268,5 +276,142 @@ describe("OrchestratorMcpService Matter delegation", () => {
       assert.include(failure.message, "claude-alt");
       assert.include(failure.message, "Settings → Threads");
     }).pipe(Effect.provide(serviceLayer({ mattrDelegationExcludedInstanceIds: [claudeAlt] }))),
+  );
+
+  it.effect("ranks an account whose delegation slots are full after one with a free slot", () =>
+    Effect.gen(function* () {
+      setMatterDelegationQueueHooks({
+        admit: () => Effect.succeed(false),
+        abandon: () => Effect.void,
+        dispatched: () => Effect.void,
+        isQueued: () => false,
+        atCapacity: () => new Set([claudeAlt]),
+      });
+      const byId = yield* capabilitiesWith({}, pacedProviders).pipe(
+        Effect.ensuring(Effect.sync(() => setMatterDelegationQueueHooks(null))),
+      );
+      // Alt spends faster but has no free slot, so main goes first.
+      assert.equal(byId.get(claudeMain)?.delegationRank, 1);
+      assert.equal(byId.get(claudeAlt)?.delegationRank, 2);
+    }),
+  );
+
+  it.effect("holds a child past its account's cap and reports it queued", () =>
+    Effect.gen(function* () {
+      const childThreadId = ThreadId.make("thread:matter-queued-child");
+      const childRunId = RunId.make("run:matter-queued-child");
+      const taskId = NodeId.make("node:matter-queued-task");
+      const commands = yield* Ref.make<ReadonlyArray<Record<string, unknown>>>([]);
+      const dispatchedTo = yield* Ref.make<ReadonlyArray<MatterDelegationDispatched>>([]);
+      const task = {
+        id: taskId,
+        threadId: parentThreadId,
+        runId: parentProjection.runs[0]!.id,
+        parentNodeId: NodeId.make("node:matter-delegation-root"),
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: claudeDriver,
+        providerInstanceId: claudeMain,
+        providerThreadId: null,
+        childThreadId,
+        nativeTaskRef: null,
+        prompt: "Review the change.",
+        title: null,
+        model: "claude-opus-5-5",
+        status: "running",
+        result: null,
+        startedAt: null,
+        completedAt: null,
+      };
+      const childProjection = {
+        thread: { id: childThreadId, title: "Child" },
+        runs: [
+          {
+            id: childRunId,
+            ordinal: 1,
+            status: "preparing",
+            modelSelection: { instanceId: claudeMain, model: "claude-opus-5-5" },
+          },
+        ],
+        contextTransfers: [],
+        messages: [],
+        subagents: [],
+        providerThreads: [],
+        providerTurns: [],
+        runtimeRequests: [],
+        turnItems: [],
+      } as unknown as OrchestrationV2ThreadProjection;
+      setMatterDelegationQueueHooks({
+        admit: () => Effect.succeed(true),
+        abandon: () => Effect.void,
+        dispatched: (input) => Ref.update(dispatchedTo, (all) => [...all, input]),
+        isQueued: (runId) => runId === childRunId,
+        atCapacity: () => new Set(),
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const result = yield* service.delegateTask(scope, {
+          task: "Review the change.",
+          target: { providerInstanceId: claudeMain },
+          mode: "async",
+          clientRequestId: "matter-delegation-queued-1",
+        });
+        assert.equal(result.status, "queued");
+        assert.equal(result.taskId, taskId);
+        assert.equal((yield* Ref.get(commands))[0]?.holdStart, true);
+        assert.deepEqual(yield* Ref.get(dispatchedTo), [
+          {
+            commandId: (yield* Ref.get(commands))[0]?.commandId,
+            held: true,
+            instanceId: claudeMain,
+            childThreadId,
+            runId: childRunId,
+            prepare: false,
+          },
+        ] as never);
+        assert.equal((yield* service.taskStatus(scope, taskId)).status, "queued");
+      }).pipe(
+        Effect.provide(
+          serviceLayer({}, unpacedProviders, {
+            getThreadRecords: (threadId) =>
+              Ref.get(commands).pipe(
+                Effect.map((sent) =>
+                  threadId === childThreadId
+                    ? childProjection
+                    : ({
+                        ...parentProjection,
+                        subagents: sent.length > 0 ? [task] : [],
+                      } as unknown as OrchestrationV2ThreadProjection),
+                ),
+              ),
+            isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+            assertProviderInstanceEnabled: () => Effect.void,
+            dispatch: (command) =>
+              Ref.update(commands, (sent) => [...sent, command as Record<string, unknown>]).pipe(
+                Effect.as({
+                  sequence: 1,
+                  storedEvents: [
+                    {
+                      sequence: 1,
+                      commandId: null,
+                      event: { type: "subagent.updated", payload: task },
+                    },
+                    {
+                      sequence: 2,
+                      commandId: null,
+                      event: {
+                        type: "run.created",
+                        threadId: childThreadId,
+                        payload: { id: childRunId },
+                      },
+                    },
+                  ],
+                } as never),
+              ),
+          }),
+        ),
+        Effect.ensuring(Effect.sync(() => setMatterDelegationQueueHooks(null))),
+      );
+    }),
   );
 });

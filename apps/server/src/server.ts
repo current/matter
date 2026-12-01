@@ -61,6 +61,7 @@ import { speechStreamRouteLayer } from "./speech/stream.ts";
 import * as VoiceAssistantService from "./voiceAssistant/VoiceAssistantService.ts";
 import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
 import * as MatterDelegationInstructions from "./matter/delegation/MatterDelegationInstructions.ts";
+import * as MatterDelegationQueue from "./matter/delegation/MatterDelegationQueue.ts";
 import * as VoiceTtsService from "./voiceAssistant/VoiceTtsService.ts";
 import { layerMatterAddonsAndBots } from "./bots/botsHttp.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
@@ -949,6 +950,7 @@ const layerMakeRoutes = Layer.mergeAll(
     layerMatterAddonsAndBots,
     layerMatterTasks,
     MatterDelegationInstructions.layer,
+    MatterDelegationQueue.layer,
   ),
   McpHttpServer.layer.pipe(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
