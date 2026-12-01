@@ -16,7 +16,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasShaders";
 import { useGT } from "gt-react";
 import { ImageIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
@@ -25,6 +25,7 @@ import { IconButton } from "../ui/icon-button";
 import { previewDesignShader, renderDesignShaderStill } from "../lib/designShaders";
 import { ColorField } from "./ColorField";
 import {
+  FieldLetter,
   InspectorCheckbox,
   InspectorNumberField,
   InspectorSection,
@@ -38,11 +39,17 @@ import type { InspectorModel, InspectorTarget } from "./useInspectorModel";
 const SIZING_SHOWN = new Set(["fit", "scale", "rotation", "offsetX", "offsetY"]);
 const THUMB = { width: 72, height: 48 } as const;
 
-/** "grainMixer" → "Grain mixer": the package's param names, as the agent writes them. */
+/** "grainMixer" → "Grain mixer", "offsetX" → "Offset X": the package's param names. */
 const paramLabel = (name: string) => {
-  const words = name.replace(/([A-Z])/g, " $1").toLowerCase();
+  const words = name
+    .replace(/([A-Z])/g, " $1")
+    .toLowerCase()
+    .replace(/ ([a-z])$/, (letter) => letter.toUpperCase());
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+/** Units the package's params carry; a suffix is also the field's scrub handle. */
+const PARAM_SUFFIX: Partial<Record<string, string>> = { rotation: "°" };
+const SPEED_SUFFIX = "×";
 const stepFor = (spec: { min: number; max: number }) => {
   const range = spec.max - spec.min;
   return range <= 2 ? 0.01 : range <= 20 ? 0.1 : 1;
@@ -108,6 +115,8 @@ function ShaderTypePicker({
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
+  // Opening focuses the current type, which also scrolls it into the grid's view.
+  const current = useRef<HTMLButtonElement>(null);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -121,7 +130,7 @@ function ShaderTypePicker({
           <span className="min-w-0 truncate">{designShaderLabel(value)}</span>
         </span>
       </PopoverTrigger>
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} initialFocus={current}>
         <div className="flex w-72 flex-col gap-2">
           <PopoverTitle>{gt("Shader type")}</PopoverTitle>
           <div
@@ -136,6 +145,7 @@ function ShaderTypePicker({
                 role="option"
                 aria-selected={type === value}
                 data-shader-type={type}
+                ref={type === value ? current : undefined}
                 className={cn(
                   "flex min-w-0 flex-col gap-1 rounded-md p-1 text-start text-2xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
                   type === value && "bg-accent text-foreground",
@@ -167,6 +177,43 @@ function ShaderTypePicker({
 
 type ParamPatch = Record<string, DesignShaderParamValue | null>;
 
+function NumberParam({
+  name,
+  spec,
+  value,
+  label,
+  disabled,
+  onPreview,
+  onCommit,
+}: {
+  name: string;
+  spec: Extract<DesignShaderParamSpec, { kind: "number" }>;
+  value: DesignShaderParamValue | undefined;
+  /** A letter inside the field ("X"), which scrubs. */
+  label?: ReactNode;
+  disabled: boolean;
+  onPreview: (patch: ParamPatch) => void;
+  onCommit: (patch: ParamPatch) => void;
+}) {
+  return (
+    <InspectorNumberField
+      label={label}
+      ariaLabel={paramLabel(name)}
+      value={typeof value === "number" ? value : spec.default}
+      unit=""
+      suffix={PARAM_SUFFIX[name]}
+      min={spec.min}
+      max={spec.max}
+      step={stepFor(spec)}
+      disabled={disabled}
+      onPreview={(next) => onPreview({ [name]: next })}
+      onCommit={(input) => {
+        if (input.kind === "length") onCommit({ [name]: input.value });
+      }}
+    />
+  );
+}
+
 function ParamField({
   name,
   spec,
@@ -191,18 +238,13 @@ function ParamField({
     case "number":
       return (
         <ParamRow label={label}>
-          <InspectorNumberField
-            ariaLabel={label}
-            value={typeof value === "number" ? value : spec.default}
-            unit=""
-            min={spec.min}
-            max={spec.max}
-            step={stepFor(spec)}
+          <NumberParam
+            name={name}
+            spec={spec}
+            value={value}
             disabled={disabled}
-            onPreview={(next) => onPreview({ [name]: next })}
-            onCommit={(input) => {
-              if (input.kind === "length") onCommit({ [name]: input.value });
-            }}
+            onPreview={onPreview}
+            onCommit={onCommit}
           />
         </ParamRow>
       );
@@ -365,6 +407,10 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
   const specs = designShaderParamSpecs(layer.type);
   const own = specs.filter(([name]) => !SIZING_SHOWN.has(name) && !/^(?:origin|world)/.test(name));
   const sizing = specs.filter(([name]) => SIZING_SHOWN.has(name));
+  const offsets = (["offsetX", "offsetY"] as const).flatMap((name) => {
+    const spec = sizing.find(([candidate]) => candidate === name)?.[1];
+    return spec?.kind === "number" ? [{ name, spec }] : [];
+  });
   const field = ([name, spec]: readonly [string, DesignShaderParamSpec]) => (
     <ParamField
       key={name}
@@ -387,6 +433,7 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
           ariaLabel={gt("Speed")}
           value={layer.speed}
           unit=""
+          suffix={SPEED_SUFFIX}
           min={DESIGN_SHADER_SPEED.min}
           max={DESIGN_SHADER_SPEED.max}
           step={0.05}
@@ -415,7 +462,25 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
       </ParamRow>
       {own.map(field)}
       <InspectorSubheader title={gt("Sizing")} />
-      {sizing.map(field)}
+      {sizing.filter(([name]) => offsets.length < 2 || !name.startsWith("offset")).map(field)}
+      {offsets.length === 2 ? (
+        <ParamRow label={gt("Offset", { $context: "a shader's shift inside its layer" })}>
+          <div className="grid grid-cols-2 gap-2">
+            {offsets.map(({ name, spec }) => (
+              <NumberParam
+                key={name}
+                name={name}
+                spec={spec}
+                value={layer.params[name]}
+                label={<FieldLetter>{name === "offsetX" ? gt("X") : gt("Y")}</FieldLetter>}
+                disabled={model.readOnly}
+                onPreview={(patch) => preview({ params: merged(patch) })}
+                onCommit={commitParams}
+              />
+            ))}
+          </div>
+        </ParamRow>
+      ) : null}
     </InspectorSection>
   );
 }

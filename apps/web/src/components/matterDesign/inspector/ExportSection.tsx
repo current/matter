@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, CopyIcon, EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
@@ -38,13 +38,13 @@ import {
   canEncodeCanvasVideo,
   canvasVideoExportProgress,
   subscribeCanvasVideoExport,
+  type CanvasVideoExportProgress,
 } from "../lib/canvasVideoExport";
 import { IconButton } from "../ui/icon-button";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
   InspectorMixedRow,
-  InspectorRow,
   InspectorSection,
   InspectorSelect,
 } from "./InspectorControls";
@@ -209,35 +209,30 @@ export function ExportSection({ model }: { model: InspectorModel }) {
             </div>
           ))
         )}
-        <Button
-          size="xs"
-          variant="secondary"
-          className="mt-1 w-full"
-          disabled={pending !== null}
-          onClick={() => void run("files", () => actions.exportFiles(items))}
-        >
-          {pending === "files" || video ? <Spinner className="size-3.5" /> : null}
-          <span className="truncate">
-            {video
-              ? gt("Exporting video… {percent}%", {
-                  percent: video.total > 0 ? Math.floor((video.done / video.total) * 100) : 0,
-                })
-              : name !== null
+        {video ? (
+          <VideoExportProgress {...video} />
+        ) : (
+          <Button
+            size="xs"
+            variant="secondary"
+            className="mt-1 w-full"
+            disabled={pending !== null}
+            onClick={() => void run("files", () => actions.exportFiles(items))}
+          >
+            {pending === "files" ? <Spinner className="size-3.5" /> : null}
+            <span className="truncate">
+              {name !== null
                 ? gt("Export {name}", { name })
                 : gt(
                     "{count, plural, one {Export {count} element} other {Export {count} elements}}",
                     { count: items.length },
                   )}
-          </span>
-          {!video && name !== null && canvasShortcutLabelFor({ id: "export-files" }) ? (
-            <Kbd className="shrink-0">{canvasShortcutLabelFor({ id: "export-files" })}</Kbd>
-          ) : null}
-        </Button>
-        {video ? (
-          <Button size="xs" variant="ghost" className="w-full" onClick={video.cancel}>
-            {gt("Cancel export")}
+            </span>
+            {name !== null && canvasShortcutLabelFor({ id: "export-files" }) ? (
+              <Kbd className="shrink-0">{canvasShortcutLabelFor({ id: "export-files" })}</Kbd>
+            ) : null}
           </Button>
-        ) : null}
+        )}
         {items.length > 1 && hasPdf ? (
           <Button
             size="xs"
@@ -252,6 +247,35 @@ export function ExportSection({ model }: { model: InspectorModel }) {
         ) : null}
       </div>
     </InspectorSection>
+  );
+}
+
+/** The running video export in place of the Export button: its progress and Cancel. */
+function VideoExportProgress({ done, total, cancel }: CanvasVideoExportProgress) {
+  const gt = useGT();
+  const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+  const label = gt("Exporting video… {percent}%", { percent });
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <div className="flex h-6 min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums">
+          {label}
+        </span>
+        <Button size="xs" variant="ghost" className="-me-1.5 shrink-0" onClick={cancel}>
+          {gt("Cancel export")}
+        </Button>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1 overflow-hidden rounded-full bg-muted"
+      >
+        <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -356,6 +380,16 @@ function ExportSizeField({
 
 const QUALITIES: readonly CanvasExportQuality[] = ["high", "medium", "low"];
 
+/** A settings row whose label column fits "Color space" and "Frame rate" whole. */
+function SettingRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{label}</span>
+      <div className="grid min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
 /** A row's settings: file suffix, colour space (display only), PDF quality, video length and rate. */
 function ExportRowSettings({
   entry,
@@ -398,11 +432,11 @@ function ExportRowSettings({
         }
       />
       <PopoverPopup side="left" align="start" sideOffset={12} padding="compact">
-        <div className="flex w-56 flex-col gap-1.5">
+        <div className="flex w-60 flex-col gap-1.5">
           <PopoverPrimitive.Title className="pb-0.5 text-xs font-medium">
             {gt("Settings")}
           </PopoverPrimitive.Title>
-          <InspectorRow label={gt("File suffix")} columns={1}>
+          <SettingRow label={gt("File suffix")}>
             <span className={INSPECTOR_FIELD_CLASS_NAME}>
               <input
                 aria-label={gt("File suffix")}
@@ -419,26 +453,26 @@ function ExportRowSettings({
                 }}
               />
             </span>
-          </InspectorRow>
-          <InspectorRow label={gt("Color space")} columns={1}>
+          </SettingRow>
+          <SettingRow label={gt("Color space")}>
             <span className={INSPECTOR_FIELD_CLASS_NAME} data-disabled="">
               {/* oxlint-disable-next-line t3code/no-untranslated-copy -- color space names are standard identifiers */}
               {entry.format === "pdf" || isVideo ? "sRGB" : "Display P3"}
             </span>
-          </InspectorRow>
+          </SettingRow>
           {entry.format === "pdf" ? (
-            <InspectorRow label={gt("Quality")} columns={1}>
+            <SettingRow label={gt("Quality")}>
               <InspectorSelect
                 ariaLabel={gt("Quality")}
                 value={entry.quality ?? "high"}
                 options={QUALITIES.map((value) => ({ value, label: qualityLabels[value] }))}
                 onChange={(quality) => onChange({ ...entry, quality })}
               />
-            </InspectorRow>
+            </SettingRow>
           ) : null}
           {isVideo ? (
             <>
-              <InspectorRow label={gt("Duration (seconds)")} columns={1}>
+              <SettingRow label={gt("Duration")}>
                 <span className={INSPECTOR_FIELD_CLASS_NAME}>
                   <input
                     aria-label={gt("Duration (seconds)")}
@@ -457,9 +491,12 @@ function ExportRowSettings({
                       if (event.key === "Enter") commitSeconds(event.currentTarget.value);
                     }}
                   />
+                  <span className="shrink-0 select-none text-muted-foreground">
+                    {gt("s", { $context: "unit: seconds" })}
+                  </span>
                 </span>
-              </InspectorRow>
-              <InspectorRow label={gt("Frame rate")} columns={1}>
+              </SettingRow>
+              <SettingRow label={gt("Frame rate")}>
                 <InspectorSelect
                   ariaLabel={gt("Frame rate")}
                   value={String(entry.fps ?? 30)}
@@ -472,7 +509,7 @@ function ExportRowSettings({
                     if (fps) onChange({ ...entry, fps });
                   }}
                 />
-              </InspectorRow>
+              </SettingRow>
             </>
           ) : null}
         </div>

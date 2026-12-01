@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -8,7 +9,7 @@ import { CodeIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { newMessageId } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 import { threadEnvironment } from "~/state/threads";
@@ -30,6 +31,8 @@ import { Radio, RadioGroup } from "../../ui/radio-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
+import { useCanvasPreviewContext } from "../canvasAssets";
+import { CanvasFrameStrip } from "../CanvasFrameStrip";
 import { useCanvasCache } from "../canvasWorkCache";
 import { useCanvasEditor, type CanvasEditorApi } from "../editor/CanvasEditorContext";
 import { layerLabel } from "../editor/canvasSelection";
@@ -44,6 +47,9 @@ import {
 } from "./canvasHandoffStore";
 
 type Destination = "new" | "linked";
+
+const OPTION_CLASS_NAME =
+  "flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors has-data-checked:border-foreground/32 has-data-checked:bg-muted/72";
 
 function targetName(editor: CanvasEditorApi, target: CanvasHandoffTarget) {
   const { item } = target;
@@ -123,6 +129,12 @@ function CanvasHandoffForm({
   const { api } = useCanvasCache();
   const work = editor.work;
   const name = targetName(editor, target);
+  const frame = editor.frame(target.item.frameId);
+  const previewContext = useCanvasPreviewContext(
+    work.id,
+    work.assets,
+    designWorkTokenDeclarations(work),
+  );
   const projects = useProjects();
   const project =
     work.projectId === null
@@ -242,12 +254,15 @@ function CanvasHandoffForm({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
+        {frame ? (
+          <CanvasFrameStrip frames={[frame]} context={previewContext} className="rounded-lg" />
+        ) : null}
         <RadioGroup
           value={destination}
           onValueChange={(value) => setDestination(value as Destination)}
           aria-label={gt("Where to build it")}
         >
-          <label className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 has-data-disabled:opacity-64">
+          <label className={cn(OPTION_CLASS_NAME, "has-data-disabled:opacity-64")}>
             <Radio
               value="new"
               disabled={newReason !== null}
@@ -269,9 +284,14 @@ function CanvasHandoffForm({
             </span>
           </label>
           {chats.length > 0 ? (
-            <label className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5">
+            <label className={OPTION_CLASS_NAME}>
               <Radio value="linked" aria-labelledby={`${radioId}-linked`} className="mt-0.5" />
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col",
+                  chats.length === 1 ? "gap-0.5" : "gap-1.5",
+                )}
+              >
                 <span id={`${radioId}-linked`} className="text-sm font-medium text-foreground">
                   {gt("Linked chat")}
                 </span>

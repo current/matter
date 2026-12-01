@@ -97,11 +97,11 @@ function TokenModesPopover({
                   />
                 </div>
                 {index === 0 ? (
-                  <span className="w-12 shrink-0 text-center text-2xs text-muted-foreground">
+                  <span className="w-13 shrink-0 text-center text-2xs text-muted-foreground">
                     {gt("Default", { $context: "the default design token mode" })}
                   </span>
                 ) : (
-                  <>
+                  <div className="flex w-13 shrink-0 justify-center gap-1">
                     <IconButton
                       label={gt("Make {name} the default", { name: mode.name })}
                       tooltip={gt("Make default")}
@@ -116,7 +116,7 @@ function TokenModesPopover({
                     >
                       <Trash2Icon />
                     </IconButton>
-                  </>
+                  </div>
                 )}
               </li>
             ))}

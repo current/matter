@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
@@ -13,6 +14,7 @@ export function TokenTextField({
   placeholder,
   disabled = false,
   autoFocus = false,
+  leading,
   onCommit,
   onDraft,
 }: {
@@ -21,6 +23,7 @@ export function TokenTextField({
   placeholder?: string | undefined;
   disabled?: boolean;
   autoFocus?: boolean;
+  leading?: ReactNode;
   /** Absent for a form field that only reports its text through `onDraft`. */
   onCommit?: (text: string) => void;
   onDraft?: (text: string) => void;
@@ -33,7 +36,11 @@ export function TokenTextField({
     if (draft !== value) onCommit(draft);
   };
   return (
-    <div className={INSPECTOR_FIELD_CLASS_NAME} data-disabled={disabled ? "" : undefined}>
+    <div
+      className={cn(INSPECTOR_FIELD_CLASS_NAME, leading !== undefined && "gap-2 ps-1")}
+      data-disabled={disabled ? "" : undefined}
+    >
+      {leading}
       <input
         aria-label={ariaLabel}
         className={INSPECTOR_INPUT_CLASS_NAME}

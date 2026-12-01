@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
+  type PointerEvent,
   type Ref,
   type SyntheticEvent,
 } from "react";
@@ -42,9 +42,13 @@ import {
 
 /** Room kept around a frame that is scaled down to fit the window. */
 const PADDING = 32;
+/** The control bar's row under the stage: the bar and the space below it. */
+const BAR_ROOM = 52;
 /** How long a missed click outlines the frame's links. */
 const HOTSPOT_MS = 900;
 const EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+/** How far a press may travel and still follow a link. */
+const MAX_PRESS_TRAVEL = 6;
 
 const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" &&
@@ -121,7 +125,9 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
   const links = frame
     ? designFrameLinks(frame).filter((link) => frames.some((item) => item.id === link.to))
     : [];
-  const scale = frame ? presentFitScale(frame, room, PADDING) : 1;
+  const scale = frame
+    ? presentFitScale(frame, { width: room.width, height: room.height - BAR_ROOM }, PADDING)
+    : 1;
 
   const close = () => stopPresenting();
   const go = (to: string, transition: DesignLinkTransition) => {
@@ -167,9 +173,18 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
     });
     setHotspots((current) => ({ nonce: (current?.nonce ?? 0) + 1, rects }));
   };
-  const onClick = (event: MouseEvent) => {
+  // Presses, not clicks: the renderer disables buttons, and the browser never clicks a disabled one.
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (event: PointerEvent) => {
     event.stopPropagation();
-    if (move || !frame) return;
+    pressed.current = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    event.stopPropagation();
+    const start = pressed.current;
+    pressed.current = null;
+    if (!start || event.button !== 0 || move || !frame) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > MAX_PRESS_TRAVEL) return;
     if ((event.target as Element).closest("[data-canvas-present-bar]")) return;
     const byLayer = new Map(links.map((link) => [link.layerId, link]));
     // The pressed layer or the nearest linked layer around it.
@@ -255,55 +270,64 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
       tabIndex={-1}
       data-canvas-present=""
       style={{ "--canvas-page-color": page?.color ?? "var(--canvas-backdrop)" } as CSSProperties}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--canvas-page-color) outline-none select-none [-webkit-app-region:no-drag]"
+      className="fixed inset-0 z-50 flex flex-col bg-(--canvas-page-color) outline-none select-none [-webkit-app-region:no-drag]"
       {...CONTAINED}
-      onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onClick={contain}
     >
-      {frame ? (
-        <div
-          ref={stage}
-          data-canvas-present-stage=""
-          className="relative overflow-clip"
-          style={{ width: frame.width * scale, height: frame.height * scale }}
-        >
-          {move?.plan.leavingOnTop ? null : leavingView}
-          <PresentFrame
-            key={frame.id}
-            ref={arriving}
-            frame={frame}
-            context={context}
-            scale={scale}
-          />
-          {move?.plan.leavingOnTop ? leavingView : null}
-          {hotspots ? (
-            <div key={hotspots.nonce} className="pointer-events-none absolute inset-0">
-              {hotspots.rects.map((rect) => (
-                <div
-                  key={rect.key}
-                  data-canvas-present-hotspot={rect.key}
-                  ref={(node) => {
-                    if (node && !prefersReducedMotion())
-                      node.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
-                        duration: HOTSPOT_MS,
-                        fill: "forwards",
-                      });
-                  }}
-                  className="absolute rounded-sm border-2 border-(--canvas-accent) bg-(--canvas-accent)/12"
-                  style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-                />
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{gt("This page has no frames to present.")}</p>
-      )}
-      <div className="pointer-events-none absolute inset-x-2 bottom-3 flex justify-center">
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        {frame ? (
+          <div
+            ref={stage}
+            data-canvas-present-stage=""
+            className="relative overflow-clip"
+            style={{ width: frame.width * scale, height: frame.height * scale }}
+          >
+            {move?.plan.leavingOnTop ? null : leavingView}
+            <PresentFrame
+              key={frame.id}
+              ref={arriving}
+              frame={frame}
+              context={context}
+              scale={scale}
+            />
+            {move?.plan.leavingOnTop ? leavingView : null}
+            {hotspots ? (
+              <div key={hotspots.nonce} className="pointer-events-none absolute inset-0">
+                {hotspots.rects.map((rect) => (
+                  <div
+                    key={rect.key}
+                    data-canvas-present-hotspot={rect.key}
+                    ref={(node) => {
+                      if (node && !prefersReducedMotion())
+                        node.animate(
+                          [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }],
+                          {
+                            duration: HOTSPOT_MS,
+                            fill: "forwards",
+                          },
+                        );
+                    }}
+                    className="absolute rounded-sm border-2 border-(--canvas-accent) bg-(--canvas-accent)/12"
+                    style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {gt("This page has no frames to present.")}
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 justify-center px-2 pb-3">
         <div
           data-canvas-present-bar=""
           className={cn(
             CANVAS_FLOATING_SURFACE_CLASS_NAME,
-            "pointer-events-auto flex max-w-full min-w-0 items-center gap-0.5 p-1",
+            "flex max-w-full min-w-0 items-center gap-0.5 p-1",
           )}
         >
           <IconButton

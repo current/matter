@@ -96,7 +96,8 @@ describe("motion playback on the canvas", () => {
     const root = () => host("f1").shadowRoot!.lastElementChild as HTMLElement;
     await vi.waitFor(() => expect(layer("card")).toBeTruthy());
 
-    // Rest: the layer's own style and no animation at all.
+    // Rest: the layer's own style and no animation at all; Stop holds its place, disabled.
+    expect(button("Stop motion")!.disabled).toBe(true);
     expect(getComputedStyle(layer("card")!).opacity).toBe("0.8");
     expect(root().getAnimations({ subtree: true })).toEqual([]);
 
@@ -121,7 +122,7 @@ describe("motion playback on the canvas", () => {
     ).toEqual(["paused"]);
 
     button("Stop motion")!.click();
-    await vi.waitFor(() => expect(button("Stop motion")).toBeNull());
+    await vi.waitFor(() => expect(button("Stop motion")!.disabled).toBe(true));
     expect(root().hasAttribute("data-matter-motion")).toBe(false);
     expect(root().getAnimations({ subtree: true })).toEqual([]);
     expect(getComputedStyle(layer("card")!).opacity).toBe("0.8");
@@ -194,32 +195,27 @@ describe("motion playback on the canvas", () => {
     const { layer, host, root: viewport } = await mountCanvas(work, { toolbar: true });
     await vi.waitFor(() => expect(layer("cta")).toBeTruthy());
     const root = host("f1").shadowRoot!.lastElementChild as HTMLElement;
-    /** `deep`: ⌘ (Ctrl elsewhere) hovers the deepest layer, as it selects one. */
-    const hoverAt = async (x: number, y: number, deep = false) => {
+    const hoverAt = async (x: number, y: number) => {
       const point = viewportPoint(viewport, x, y);
-      pointer(viewport, "pointermove", point.x, point.y, {
-        buttons: 0,
-        metaKey: deep,
-        ctrlKey: deep,
-      });
+      pointer(viewport, "pointermove", point.x, point.y, { buttons: 0 });
       await nextFrame();
     };
 
-    await hoverAt(60, 60);
+    await hoverAt(160, 90);
     expect(layer("card")!.hasAttribute(DESIGN_HOVERED_ATTRIBUTE)).toBe(false);
     expect(getComputedStyle(layer("cta")!).backgroundColor).toBe("rgb(0, 0, 0)");
 
     button("Preview interactions")!.click();
     await vi.waitFor(() => expect(root.hasAttribute(DESIGN_HOVER_PREVIEW_ATTRIBUTE)).toBe(true));
-    // The hit test hovers the top-level card; its subtree's hover styles need the layer itself.
+    // Off the child, only the card's chain is hovered, so the child keeps its own style.
     await vi.waitFor(() =>
       expect(layer("card")!.hasAttribute(DESIGN_HOVERED_ATTRIBUTE)).toBe(true),
     );
     expect(root.hasAttribute(DESIGN_HOVERED_ATTRIBUTE)).toBe(true);
     expect(getComputedStyle(layer("cta")!).backgroundColor).toBe("rgb(0, 0, 0)");
 
-    // Hovering the child itself gives it its hover style.
-    await hoverAt(40, 40, true);
+    // The pointer over the child hovers it, though a click there would select the card.
+    await hoverAt(40, 40);
     await vi.waitFor(() => expect(layer("cta")!.hasAttribute(DESIGN_HOVERED_ATTRIBUTE)).toBe(true));
     expect(getComputedStyle(layer("cta")!).backgroundColor).toBe("rgb(255, 0, 0)");
 

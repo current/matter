@@ -171,34 +171,52 @@ function ServerPageOverlay(props: {
   const [box, setBox] = useState<PageBox | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the streamed canvas's box in the DOM whenever it or the panel resizes.
   useEffect(() => {
-    const canvas = surface.current?.canvas();
-    if (!canvas) return;
-    const measure = () => {
-      const rect = canvas.getBoundingClientRect();
-      const origin = root.getBoundingClientRect();
-      if (viewportWidth === null || viewportHeight === null) {
+    let stopResize: (() => void) | undefined;
+    const attach = () => {
+      const canvas = surface.current?.canvas();
+      if (!canvas) return false;
+      const measure = () => {
+        const rect = canvas.getBoundingClientRect();
+        const origin = root.getBoundingClientRect();
+        if (viewportWidth === null || viewportHeight === null) {
+          setBox({
+            left: rect.left - origin.left,
+            top: rect.top - origin.top,
+            width: rect.width,
+            height: rect.height,
+            unit: zoom,
+          });
+          return;
+        }
+        const fit = Math.min(rect.width / viewportWidth, rect.height / viewportHeight);
+        const width = viewportWidth * fit;
+        const height = viewportHeight * fit;
         setBox({
-          left: rect.left - origin.left,
-          top: rect.top - origin.top,
-          width: rect.width,
-          height: rect.height,
-          unit: zoom,
+          left: rect.left - origin.left + (rect.width - width) / 2,
+          top: rect.top - origin.top + (rect.height - height) / 2,
+          width,
+          height,
+          unit: fit * zoom,
         });
-        return;
-      }
-      const fit = Math.min(rect.width / viewportWidth, rect.height / viewportHeight);
-      const width = viewportWidth * fit;
-      const height = viewportHeight * fit;
-      setBox({
-        left: rect.left - origin.left + (rect.width - width) / 2,
-        top: rect.top - origin.top + (rect.height - height) / 2,
-        width,
-        height,
-        unit: fit * zoom,
-      });
+      };
+      measure();
+      stopResize = observeResize([canvas, root], measure);
+      return true;
     };
-    measure();
-    return observeResize([canvas, root], measure);
+    if (attach()) return () => stopResize?.();
+    // The surface offers its canvas only once the stream paints a frame, which sizes the canvas.
+    const mutations = new MutationObserver(() => {
+      if (attach()) mutations.disconnect();
+    });
+    mutations.observe(root, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["width", "height"],
+    });
+    return () => {
+      mutations.disconnect();
+      stopResize?.();
+    };
   }, [surface, root, viewportWidth, viewportHeight, zoom]);
   return box ? <PageOverlay box={box} comparison={props.comparison} /> : null;
 }
@@ -225,7 +243,7 @@ function CompareToolbar({
         "flex items-center gap-2 text-xs",
         floating
           ? "absolute bottom-3 left-1/2 z-40 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border border-border bg-popover py-1 ps-2.5 pe-1 text-popover-foreground shadow-lg/5"
-          : "h-9 shrink-0 border-b border-border ps-3 pe-1.5",
+          : "h-9.5 shrink-0 border-b border-border ps-3 pe-1.5",
       )}
     >
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{comparison.title}</span>
@@ -246,21 +264,26 @@ function CompareToolbar({
         </Toggle>
       </ToggleGroup>
       {comparison.mode === "overlay" ? (
-        <input
-          aria-label={gt("Design opacity")}
-          className="settings-slider w-24 shrink-0"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={percent}
-          style={sliderStyle}
-          onChange={(event) =>
-            updateDesignComparison(compareKey, {
-              opacity: Number(event.currentTarget.value) / 100,
-            })
-          }
-        />
+        <>
+          <input
+            aria-label={gt("Design opacity")}
+            className="settings-slider w-24 shrink-0"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={percent}
+            style={sliderStyle}
+            onChange={(event) =>
+              updateDesignComparison(compareKey, {
+                opacity: Number(event.currentTarget.value) / 100,
+              })
+            }
+          />
+          <span aria-hidden className="w-8 shrink-0 text-end text-muted-foreground tabular-nums">
+            {percent}%
+          </span>
+        </>
       ) : null}
       <IconButton
         label={gt("Close comparison")}

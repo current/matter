@@ -89,7 +89,12 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
   ) => {
     event.preventDefault();
     if (readOnly) return;
-    const position = { x: event.clientX, y: event.clientY };
+    // A keyboard press has no pointer position: the menu opens under the button instead.
+    const anchor = event.currentTarget.getBoundingClientRect();
+    const position =
+      event.detail === 0 && event.type === "click"
+        ? { x: anchor.left, y: anchor.bottom }
+        : { x: event.clientX, y: event.clientY };
     void ensureLocalApi()
       .contextMenu.show<RowMenuAction>(
         [

@@ -163,7 +163,7 @@ export function PathSections({ model }: { model: InspectorModel }) {
           removeLabel={gt("Remove {name}", { name: gt("Path stroke") })}
           onRemove={() => commit({ stroke: "none" })}
         />
-        <InspectorRow columns={1}>
+        <InspectorRow>
           <InspectorNumberField
             label={<InspectorIcon icon={SquareIcon} />}
             ariaLabel={gt("Stroke width")}

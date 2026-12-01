@@ -85,8 +85,9 @@ const CatalogEntry = Schema.Struct({
   ),
 });
 type CatalogEntry = typeof CatalogEntry.Type;
+// Version 1 caches predate `axes`: still usable offline, but always refetched.
 const CatalogFile = Schema.Struct({
-  version: Schema.Literal(1),
+  version: Schema.Literals([1, 2]),
   fetchedAt: Schema.Finite,
   families: Schema.Array(CatalogEntry),
 });
@@ -379,7 +380,7 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
   const readCatalogFile = async () => {
     try {
       const file = decodeCatalogFile(JSON.parse(await NodeFSP.readFile(catalogPath, "utf8")));
-      return { fetchedAt: file.fetchedAt, entries: file.families };
+      return { fetchedAt: file.version === 2 ? file.fetchedAt : 0, entries: file.families };
     } catch {
       return null;
     }
@@ -401,7 +402,7 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
       memory = { fetchedAt: Date.now(), entries };
       await saveQuietly(
         catalogPath,
-        JSON.stringify({ version: 1, fetchedAt: memory.fetchedAt, families: entries }),
+        JSON.stringify({ version: 2, fetchedAt: memory.fetchedAt, families: entries }),
       );
       return entries;
     } catch {

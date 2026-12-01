@@ -231,6 +231,12 @@ describe("components in the editor", () => {
     const thumb = document.querySelector<HTMLElement>('[data-component-row="c1"] [inert]')!;
     expect(thumb.shadowRoot?.textContent).toContain("OK");
     expect(thumb.style.transform).toMatch(/scale\(/);
+    // The renderer's host clips to its own size, so it needs a height to show the main at all.
+    const host = thumb.getBoundingClientRect();
+    const main = thumb.shadowRoot!.querySelector("[data-matter-layer-id]")!.getBoundingClientRect();
+    expect(main.height).toBeGreaterThan(0);
+    expect(main.top).toBeGreaterThanOrEqual(host.top);
+    expect(main.bottom).toBeLessThanOrEqual(host.bottom);
     await row.click();
     await vi.waitFor(() =>
       expect(mounted.editor!.selection).toEqual([{ kind: "layer", frameId: "f1", layerId: "btn" }]),
