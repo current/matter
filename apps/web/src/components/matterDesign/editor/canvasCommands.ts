@@ -127,6 +127,8 @@ export type CanvasCommandOptions = {
   importImage: (input: CanvasImportImageInput) => Promise<unknown>;
   /** Copies referenced work assets before a cross-work paste. */
   copyAssets: (input: CanvasCopyAssetsInput) => Promise<CanvasCopyAssetsResult>;
+  /** Adds the Google Fonts families a paste names; resolves with the ones left on a fallback. */
+  addFonts?: ((families: readonly string[]) => Promise<string[]>) | undefined;
   /** Reports a command that failed outside an editor write (an unreadable image). */
   fail: (cause: unknown) => void;
   /** Saves the work's cover frame (its library thumbnail); null goes back to the first frame. */
@@ -1035,6 +1037,8 @@ export function makeCanvasCommands(
     createFrame,
     placeImage,
     importImageAsset,
+    addFonts: async (families: readonly string[]) =>
+      options.addFonts ? options.addFonts(families) : [],
     copyAssets: async (input: CanvasCopyAssetsInput, pageId: string) => {
       try {
         const copied = await options.copyAssets(input);

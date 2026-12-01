@@ -22,6 +22,8 @@ import { Option, Schema } from "effect";
 import { blobToBase64, rewriteDesignFontFamily } from "~/components/matterDesign/lib/designCanvas";
 import { randomUUID } from "~/lib/utils";
 import type { CanvasCommands } from "./canvasCommands";
+import { pasteFigma, readFigmaPaste } from "./figmaPaste";
+import type { FigmaPaste } from "../lib/figmaToHtml";
 import type { CanvasEditorApi } from "./CanvasEditorContext";
 import { placementOf, subtreeOf } from "./canvasHistory";
 import type { Point } from "./canvasMeasure";
@@ -281,6 +283,8 @@ export type ClipboardContent =
   | { kind: "html"; html: string }
   /** An SVG document's source, inserted as an inline SVG layer through the sanitizer. */
   | { kind: "svg"; svg: string }
+  /** Copied in Figma: its layers as canvas HTML. */
+  | { kind: "figma"; paste: FigmaPaste | "unreadable" }
   | { kind: "text"; text: string };
 
 /**
@@ -315,6 +319,8 @@ export function readPaste(
   data: Pick<DataTransfer, "files" | "getData"> | null,
 ): ClipboardContent | null {
   if (!data) return null;
+  const figma = readFigmaPaste(data.getData("text/html"));
+  if (figma) return { kind: "figma", paste: figma };
   const file = [...data.files].find((item) => IMAGE_TYPES.has(item.type));
   if (file) return { kind: "image", file };
   const text = data.getData("text/plain");
@@ -450,7 +456,10 @@ async function pasteFrames(
 }
 
 /** The HTML a paste inserts, with the first root placed at `position` when both are free. */
-function pasteHtml(content: Exclude<ClipboardContent, { kind: "image" }>, position?: Point) {
+function pasteHtml(
+  content: Exclude<ClipboardContent, { kind: "image" } | { kind: "figma" }>,
+  position?: Point,
+) {
   if (content.kind === "text") return textToHtml(content.text);
   if (content.kind === "html") return content.html;
   if (content.kind === "svg") return content.svg;
@@ -501,6 +510,10 @@ export async function pasteIntoCanvas(
 ): Promise<void> {
   if (editor.readOnly) return;
   if (content.kind === "image") return void (await commands.placeImage(content.file, null, center));
+  if (content.kind === "figma")
+    return pasteFigma(editor, commands, content.paste, center, (html) =>
+      pasteIntoCanvas(editor, commands, { kind: "html", html }, center, mode),
+    );
   const source = content.kind === "tree" ? content.tree.source : undefined;
   const assetsAlreadyHere =
     source?.workId === editor.work.id &&
