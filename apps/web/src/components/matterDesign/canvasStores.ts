@@ -10,7 +10,7 @@ export type CanvasSelectionItem =
 export const selectionKey = (item: CanvasSelectionItem) =>
   item.kind === "frame" ? `frame:${item.frameId}` : `layer:${item.frameId}:${item.layerId}`;
 
-export type CanvasTool = "move" | "hand" | "frame" | "rectangle" | "text" | "comment";
+export type CanvasTool = "move" | "hand" | "frame" | "rectangle" | "text" | "pen" | "comment";
 
 type PageSelection = { workId: string; pageId: string; items: readonly CanvasSelectionItem[] };
 export type CanvasPanelRequest = {
