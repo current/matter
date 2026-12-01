@@ -7,9 +7,9 @@ import type {
   CanvasWork,
   DesignFrame,
 } from "@t3tools/contracts";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: { changeComments: vi.fn() },
@@ -26,6 +26,7 @@ import { canvasTestCache, renderCanvas } from "./canvasEditorTestHarness";
 import { CanvasEditorProvider, useCanvasEditor } from "./CanvasEditorContext";
 import { CanvasFrameView } from "./CanvasFrameView";
 
+// oxlint-disable-next-line t3code/no-wall-clock-in-tests -- comment times render relative to the component's own Date.now(), so they must sit minutes before it
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const frame: DesignFrame = {
@@ -122,7 +123,7 @@ function Stage({ initialPending }: { initialPending: Pending | null }) {
   const editor = useCanvasEditor();
   const stage = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(initialPending);
-  const context = useMemo(() => ({ fonts: editor.fonts, assetUrl: () => null }), [editor.fonts]);
+  const context = { fonts: editor.fonts, assetUrl: () => null };
   const relative = (element: Element | null) => {
     if (!element || !stage.current) return null;
     const box = element.getBoundingClientRect();
@@ -201,19 +202,22 @@ const operations = (): Operation[] =>
   );
 
 describe("canvas comments", () => {
-  beforeEach(async () => {
+  const setup = async (): Promise<Disposable> => {
     await page.viewport(1100, 600);
     native.canvas.changeComments.mockReset().mockResolvedValue(workWith(comments));
     native.dialogs.confirm.mockReset();
     pendingDone.mockReset();
     askAgent.mockReset();
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    useCanvasEditorStore.setState({ commentsHidden: false });
-  });
+    return {
+      [Symbol.dispose]() {
+        vi.restoreAllMocks();
+        useCanvasEditorStore.setState({ commentsHidden: false });
+      },
+    };
+  };
 
   it("posts a new comment on its layer from the bubble", async () => {
+    using _canvas = await setup();
     await mount({ pending: { frameId: "frame1", layerId: "title", x: 10.4, y: 5.6 } });
     await page.getByPlaceholder("Add a comment").fill("Make this warmer");
     await page.getByRole("button", { name: "Post", exact: true }).click();
@@ -230,6 +234,7 @@ describe("canvas comments", () => {
   });
 
   it("asks the agent with Mod+Enter", async () => {
+    using _canvas = await setup();
     await mount({ pending: { frameId: "frame1", layerId: "title", x: 10, y: 5 } });
     const field = page.getByPlaceholder("Add a comment");
     await field.fill("Warmer cream background");
@@ -245,6 +250,7 @@ describe("canvas comments", () => {
   });
 
   it("drops a written comment on Escape only after the discard confirmation", async () => {
+    using _canvas = await setup();
     await mount({ pending: { frameId: "frame1", layerId: null, x: 10, y: 5 } });
     await page.getByPlaceholder("Add a comment").fill("Never mind");
     native.dialogs.confirm.mockResolvedValueOnce(false);
@@ -258,6 +264,7 @@ describe("canvas comments", () => {
   });
 
   it("drops an empty comment on a click on the canvas but keeps a written one", async () => {
+    using _canvas = await setup();
     await mount({ pending: { frameId: "frame1", layerId: null, x: 10, y: 5 } });
     const field = page.getByPlaceholder("Add a comment");
     await field.fill("Keep me");
@@ -269,6 +276,7 @@ describe("canvas comments", () => {
   });
 
   it("opens a card with the popover's fade and scale, from its pin's side", async () => {
+    using _canvas = await setup();
     await mount();
     const started: string[] = [];
     const record = (event: TransitionEvent) => {
@@ -293,6 +301,7 @@ describe("canvas comments", () => {
   });
 
   it("resolves a thread with an 8 second Undo", async () => {
+    using _canvas = await setup();
     const add = vi.spyOn(toastManager, "add");
     await mount();
     await pin("Headline feels too heavy").click();
@@ -318,6 +327,7 @@ describe("canvas comments", () => {
   });
 
   it("replies, and closes the thread on Escape or a click on the canvas", async () => {
+    using _canvas = await setup();
     await mount();
     await pin("Full-width, #1F6F4A fill, unread").click();
     const card = page.getByRole("dialog", { name: "Sign in" });
@@ -341,6 +351,7 @@ describe("canvas comments", () => {
   });
 
   it("deletes a thread only after confirmation", async () => {
+    using _canvas = await setup();
     await mount();
     await pin("Headline feels too heavy").click();
     const card = page.getByRole("dialog", { name: "Headline" });
@@ -361,6 +372,7 @@ describe("canvas comments", () => {
   });
 
   it("asks the agent about a thread from its menu", async () => {
+    using _canvas = await setup();
     await mount();
     await pin("Headline feels too heavy").click();
     await page
@@ -374,6 +386,7 @@ describe("canvas comments", () => {
   });
 
   it("lists open and resolved threads and opens or reopens them", async () => {
+    using _canvas = await setup();
     await mount();
     const list = page.getByRole("region", { name: "Comments" });
     await expect.element(list.getByText("Open · 2")).toBeVisible();
@@ -388,6 +401,7 @@ describe("canvas comments", () => {
   });
 
   it("edits a message in place and deletes the thread from its first message", async () => {
+    using _canvas = await setup();
     await mount();
     await pin("Headline feels too heavy").click();
     const card = page.getByRole("dialog", { name: "Headline" });
@@ -412,6 +426,7 @@ describe("canvas comments", () => {
   });
 
   it("searches, filters and hides resolved threads, and marks unread ones", async () => {
+    using _canvas = await setup();
     localStorage.removeItem("mattr:design-comments-show-resolved");
     await mount();
     const list = page.getByRole("region", { name: "Comments" });
@@ -441,6 +456,7 @@ describe("canvas comments", () => {
   });
 
   it("shrinks a closed pin with the canvas below 50% zoom, from its anchor corner", async () => {
+    using _canvas = await setup();
     await mount({
       threads: [thread("small", "Tiny frame note", { layerId: "title", x: 12, y: 4 })],
     });
@@ -464,6 +480,7 @@ describe("canvas comments", () => {
   });
 
   it("shows comments hidden with ⇧C again when a thread is opened from the list", async () => {
+    using _canvas = await setup();
     const add = vi.spyOn(toastManager, "add");
     useCanvasEditorStore.setState({ commentsHidden: true });
     await mount();
@@ -478,6 +495,7 @@ describe("canvas comments", () => {
   });
 
   it("keeps an archived work's threads readable without the actions the server refuses", async () => {
+    using _canvas = await setup();
     localStorage.removeItem("mattr:design-comments-show-resolved");
     await mount({ readOnly: true });
     await pin("Full-width, #1F6F4A fill, unread").click();
@@ -495,11 +513,13 @@ describe("canvas comments", () => {
   });
 
   it("places no new comment on an archived work", async () => {
+    using _canvas = await setup();
     await mount({ readOnly: true, pending: { frameId: "frame1", layerId: null, x: 10, y: 5 } });
     await expect.element(page.getByPlaceholder("Add a comment")).not.toBeInTheDocument();
   });
 
-  it("counts the open threads of every page beside the Comments tab", () => {
+  it("counts the open threads of every page beside the Comments tab", async () => {
+    using _canvas = await setup();
     const work = workWith(comments);
     const second = { ...work.pages[0]!, id: "page2", comments: [thread("p2", "Second page")] };
     expect(canvasCommentCount(work)).toBe(2);
@@ -507,6 +527,7 @@ describe("canvas comments", () => {
   });
 
   it("keeps a pin inside its layer and hides every pin with ⇧C", async () => {
+    using _canvas = await setup();
     await mount({
       threads: [thread("far", "Off the edge", { layerId: "title", x: 9999, y: 4 })],
     });

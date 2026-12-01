@@ -3,7 +3,7 @@ import "../../../../../../matter/design-editor.css";
 
 import type { CanvasChangedEvent, DesignFrame } from "@t3tools/contracts";
 import { designTextRuns } from "@t3tools/shared/matterDesign/designCanvasText";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const native = vi.hoisted(() => ({
@@ -125,19 +125,22 @@ function click(root: HTMLElement, target: Element, x: number, y: number, init = 
 }
 
 describe("rich text: styled ranges in a text block", () => {
-  beforeEach(async () => {
+  const setup = async (): Promise<Disposable> => {
     await page.viewport(1200, 900);
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
     native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
     native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("bolds a selected word as one span and one undo step; undo inside and after the edit", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -200,6 +203,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("toggles bold off a whole range and merges it back into plain text, no span left", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -223,6 +227,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("overlaps bold and italic ranges into three runs, saved as one edit", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -253,6 +258,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("styles the selected range from the inspector, which shows mixed values, in one step", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work(), { inspector: true });
     try {
@@ -313,6 +319,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("keeps the style while typing inside a range, and pastes plain text only", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -338,6 +345,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("keeps the caret and the spans of an open edit while an agent restyles a sibling", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer, host, cache: client } = await mountCanvas(work());
     try {
@@ -389,6 +397,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("never selects a span as a layer: clicks, Cmd-clicks and the layers panel see the block", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root, host, layer } = await mountCanvas(work(), { layers: true });
     try {
@@ -423,6 +432,7 @@ describe("rich text: styled ranges in a text block", () => {
   });
 
   it("bolds selected text layers without editing them, clearing their ranges, as one step", async () => {
+    using _canvas = await setup();
     const server = serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {

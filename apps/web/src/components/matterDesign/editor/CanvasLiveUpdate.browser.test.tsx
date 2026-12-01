@@ -7,8 +7,9 @@ import type {
   CanvasWork,
   DesignFrame,
 } from "@t3tools/contracts";
+import { useImperativeHandle } from "react";
 import { userEvent } from "vite-plus/test/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: { editLayers: vi.fn(), layout: vi.fn(), get: vi.fn(), getAsset: vi.fn() },
@@ -117,8 +118,12 @@ const remoteRestyle: CanvasChangedEvent = {
 };
 
 let editorApi: CanvasEditorApi | null = null;
+const captureEditor = (editor: CanvasEditorApi | null) => {
+  if (editor) editorApi = editor;
+};
 function Probe() {
-  editorApi = useCanvasEditor();
+  const editor = useCanvasEditor();
+  useImperativeHandle(captureEditor, () => editor, [editor]);
   return null;
 }
 
@@ -173,16 +178,21 @@ function pointer(target: Element, type: string, x: number, y: number, buttons = 
 }
 
 describe("remote single-layer updates", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     localStorage.clear();
     useCanvasEditorStore.getState().setSelection("work1", "page1", []);
     native.canvas.editLayers.mockReset();
     native.canvas.layout.mockReset();
     native.canvas.get.mockReset();
-  });
-  afterEach(() => vi.restoreAllMocks());
+    return {
+      [Symbol.dispose]() {
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("patches only the changed layer and keeps a text edit on another layer open", async () => {
+    using _canvas = setup();
     const { screen, shadow, layer } = await mount();
     try {
       const before = { a: layer("a"), b: layer("b"), c: layer("c"), d: layer("d") };
@@ -219,6 +229,7 @@ describe("remote single-layer updates", () => {
   });
 
   it("keeps an in-flight layer drag's preview while a sibling changes", async () => {
+    using _canvas = setup();
     const { screen, layer } = await mount();
     try {
       const before = { a: layer("a"), b: layer("b"), d: layer("d") };
@@ -302,12 +313,13 @@ function serveStyleEdits(client: CanvasCache) {
 }
 
 describe("back-to-back edits (B7)", () => {
-  beforeEach(() => {
+  const setup = () => {
     localStorage.clear();
     native.canvas.editLayers.mockReset();
-  });
+  };
 
   it("records the undo of a second edit against the document the first one saved", async () => {
+    setup();
     const { screen } = await mount();
     try {
       serveStyleEdits(client);

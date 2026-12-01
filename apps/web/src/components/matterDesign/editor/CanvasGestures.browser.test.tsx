@@ -2,7 +2,7 @@ import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
 import { userEvent } from "vite-plus/test/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -78,16 +78,19 @@ async function moveIn(target: Element, from: { x: number; y: number }, steps: [n
 }
 
 describe("canvas gestures render nothing while the pointer moves", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("pans by writing the camera to the DOM, and saves it once on release", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -125,6 +128,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("drags a layer with a live preview and saves it once on drop", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -166,6 +170,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("shows each tool's cursor: a crosshair to draw, a caret for Text, a pin for Comment", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     const cursorWith = async (tool: "move" | "frame" | "rectangle" | "text" | "comment") => {
@@ -188,6 +193,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("drags a frame and resizes it without rendering until release, the cursor held", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, host } = await mountCanvas(work());
     try {
@@ -240,6 +246,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("draws a marquee and its count without rendering, then selects on release", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -265,6 +272,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("zooms on the wheel without rendering, then commits once it settles", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -294,6 +302,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("Escape cancels a drag and puts the layer back", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -312,6 +321,7 @@ describe("canvas gestures render nothing while the pointer moves", () => {
   });
 
   it("reorders a flow layer inside its row by dragging it", async () => {
+    using _canvas = setup();
     const server = serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work());
     try {
@@ -339,12 +349,13 @@ describe("canvas gestures render nothing while the pointer moves", () => {
 });
 
 describe("canvas overlay placement", () => {
-  beforeEach(() => {
+  const setup = () => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
+  };
 
   it("places handles and the chip on the selection at any camera", async () => {
+    setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -380,12 +391,13 @@ describe("canvas overlay placement", () => {
 });
 
 describe("canvas keyboard", () => {
-  beforeEach(() => {
+  const setup = () => {
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
+  };
 
   it("walks the tree: Enter selects children, Tab cycles siblings, Esc goes up", async () => {
+    setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -413,6 +425,7 @@ describe("canvas keyboard", () => {
   });
 
   it("switches tools, zooms to 100% and ignores keys typed into fields", async () => {
+    setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
     try {
@@ -444,19 +457,23 @@ const hidden = (root: HTMLElement) => root.hasAttribute("data-canvas-dragging");
 const takesPointer = (root: HTMLElement) => getComputedStyle(toolbarOf(root)).pointerEvents;
 
 describe("floating toolbar", () => {
-  beforeEach(async () => {
+  const setup = async (): Promise<Disposable> => {
     // A camera animation the previous test started may still save when it ends.
+    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests, t3code/no-frame-waits-in-browser-tests -- that rAF animation runs on performance.now(), so only real time lets it finish
     await new Promise((resolve) => setTimeout(resolve, 300));
     flushCanvasCameras();
     resetCanvasStores();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => {
-    flushCanvasCameras();
-    vi.restoreAllMocks();
-  });
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+        vi.restoreAllMocks();
+      },
+    };
+  };
 
   it("names the zoom percentage in the app's tooltip, above the bar", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work(), { toolbar: true });
     try {
@@ -478,6 +495,7 @@ describe("floating toolbar", () => {
   });
 
   it("fades out while a layer drags, without a render, and comes back on release", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root, layer } = await mountCanvas(work(), { toolbar: true });
     try {
@@ -519,6 +537,7 @@ describe("floating toolbar", () => {
   });
 
   it("stays for a click and hides for a marquee, a pan, a resize and a draw", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work(), { toolbar: true });
     try {
@@ -576,6 +595,7 @@ describe("floating toolbar", () => {
   });
 
   it("takes presses only inside its own box, and leaves with Hide UI", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work(), { toolbar: true });
     try {
@@ -601,6 +621,7 @@ describe("floating toolbar", () => {
   });
 
   it("offers Undo and Redo only when there is something to undo or redo", async () => {
+    using _canvas = await setup();
     serveCanvas(native, work());
     // This work's history starts empty (another test may have left steps in it).
     const history = canvasHistoryFor("work1");

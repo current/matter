@@ -107,8 +107,10 @@ describe("canvas clipboard", () => {
     expect(readPaste(transfer({ "text/plain": "<div><svg></svg></div>" }))?.kind).toBe("html");
     expect(isSvgDocument("<svg><path d='M0 0'/>")).toBe(false);
     // No backtracking blow-up on a long run of comments that never reaches an <svg>.
+    // oxlint-disable-next-line t3code/no-wall-clock-in-tests -- a ReDoS guard: linear time is milliseconds, catastrophic backtracking is far past 1 s
     const started = performance.now();
     expect(isSvgDocument(`${"<!---->".repeat(20_000)}<div>`)).toBe(false);
+    // oxlint-disable-next-line t3code/no-wall-clock-in-tests -- the ReDoS guard's elapsed-time check
     expect(performance.now() - started).toBeLessThan(1000);
     // The canvas's own copy of an SVG layer still pastes as its embedded tree.
     const tree = canvasClipboardHtml({ frames: [], layers: [frame.layers] }, svg);

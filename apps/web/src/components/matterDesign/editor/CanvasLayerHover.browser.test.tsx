@@ -1,7 +1,7 @@
 import "../../../index.css";
 import "../../../../../../matter/design-editor.css";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -70,14 +70,19 @@ const rendersSince = (before: Map<string, number>) =>
   );
 
 describe("layers panel hover from the canvas", () => {
-  beforeEach(() => {
+  const setup = (): Disposable => {
     resetCanvasStores();
     rowRenders.clear();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
-  });
-  afterEach(() => flushCanvasCameras());
+    return {
+      [Symbol.dispose]() {
+        flushCanvasCameras();
+      },
+    };
+  };
 
   it("marks the hovered layer's row, rendering only the rows that change", async () => {
+    using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work(), { layers: true });
     try {
