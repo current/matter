@@ -71,6 +71,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<{ shadow: ShadowRoot; frame: DesignFrameRenderer } | null>(null);
   const registered = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches the frame renderer to the host's shadow root, a DOM tree React does not own
   useLayoutEffect(() => {
     const element = host.current!;
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
@@ -82,6 +83,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
     };
   }, [frame.id, onRegister]);
   const previousLayers = useRef(frame.layers);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- patches the shadow DOM by layer ID when the frame's content changes
   useLayoutEffect(() => {
     const current = renderer.current;
     if (!current) return;
@@ -93,6 +95,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
         const element = current.frame.element(node.id);
         return element ? [[node.id, element] as const] : [];
       });
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- layers and style are the content; the wrapper applies position and size
       if (gone.length) rememberRemovedLayers(frame, current.frame.root, gone);
       previousLayers.current = frame.layers;
     }
@@ -107,8 +110,6 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       layer: current.frame.element,
       restore: current.frame.restore,
     });
-    // Layers and style are the content; position and size are applied by the wrapper.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame.layers, frame.style, frame.id, context, editingLayerId, onRegister]);
   // The label is drawn at screen size: scaled back by the zoom, offsets converted to world units.
   // The viewport's live `--canvas-zoom` keeps it right while a pan or zoom has not settled yet,
@@ -126,7 +127,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       <div
         data-canvas-frame-label={frame.id}
         className={cn(
-          "group/frame-label absolute bottom-full flex origin-bottom-left cursor-default items-center pb-[3px] whitespace-nowrap select-none",
+          "group/frame-label absolute bottom-full flex origin-bottom-left cursor-default items-center pb-0.75 whitespace-nowrap select-none",
           labelHidden && !selected && !renaming && "hidden",
         )}
         style={{

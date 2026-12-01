@@ -6,7 +6,6 @@ import type { DesignFrame } from "@t3tools/contracts";
 import {
   memo,
   useEffect,
-  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -14,6 +13,7 @@ import {
 } from "react";
 import { msg, useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import {
   canvasActivityKey,
   FRAME_ACTIVITY_KEY,
@@ -46,8 +46,10 @@ const reducedMotion = () =>
 export function useFadePresence(active: boolean, ms = AGENT_FADE_MS) {
   const [mounted, setMounted] = useState(active);
   const [visible, setVisible] = useState(active);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the fade's frame and unmount timers
   useEffect(() => {
     if (active) {
+      // oxlint-disable-next-line react/set-state-in-effect -- mounts at opacity 0 so the fade-in has a frame to start from
       setMounted(true);
       // One frame at opacity 0 first, so the fade in runs.
       const id = requestAnimationFrame(() => setVisible(true));
@@ -91,7 +93,8 @@ function AgentOutline({
       style={{ ...boxStyle(frame), ...fadeStyle(visible) }}
     >
       <div
-        className="absolute -inset-px animate-[canvas-agent-pulse_1.6s_ease-in-out_3] border-[1.5px] border-(--canvas-agent) motion-reduce:animate-none"
+        data-canvas-agent-pulse=""
+        className="absolute -inset-px border-2 border-(--canvas-agent)"
         // The frame's corner radius, scaled to the screen like the frame itself.
         style={{ borderRadius: `calc(${radius} * var(--canvas-zoom))` }}
       />
@@ -111,7 +114,9 @@ export const CanvasAgentOutlines = memo(function CanvasAgentOutlines({
 }) {
   // Frames stay listed while their outline fades out.
   const [listed, setListed] = useState<ReadonlySet<string>>(agentFrames);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps an outline listed until its fade-out timer ends
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- lists a newly active frame at once so its outline fades in
     setListed((current) => {
       const missing = [...agentFrames].filter((id) => !current.has(id));
       return missing.length ? new Set([...current, ...missing]) : current;
@@ -163,7 +168,7 @@ export function CanvasAgentRain({
         <span
           key={`${column}:${row}`}
           className={cn(
-            "size-[2px] animate-[canvas-agent-rain_1.2s_ease-out_3] rounded-full motion-reduce:animate-none motion-reduce:opacity-60",
+            "size-0.5 rounded-full motion-reduce:opacity-60",
             muted ? "bg-muted-foreground" : "bg-(--canvas-agent)",
           )}
           // A column's two dots fall a beat apart; columns run leftward from the right edge.
@@ -178,7 +183,7 @@ export function CanvasAgentRain({
       style={fadeStyle(visible)}
     >
       <span
-        className="grid shrink-0 grid-flow-col gap-[2px]"
+        className="grid shrink-0 grid-flow-col gap-0.5"
         style={{
           gridTemplateRows: `repeat(${RAIN_ROWS}, 2px)`,
           direction: "rtl",
@@ -219,7 +224,6 @@ export function CanvasAgentPageIndicator({
     <span
       role="img"
       aria-label={label}
-      title={label}
       data-canvas-page-activity={scope}
       className={cn("flex w-3.5 shrink-0", className)}
     >
@@ -279,8 +283,6 @@ export function CanvasAgentIconSlot({
     </span>
   );
 }
-
-/* ---------------------------------------------------------------- reveals */
 
 /** Boxes of layers a frame update just removed (frame pixels), for the delete flash. */
 const removed = new Map<string, { rect: WorldRect; at: number }>();
@@ -346,14 +348,14 @@ export function CanvasAgentReveals({
   container: RefObject<HTMLElement | null>;
   viewport: RefObject<HTMLElement | null>;
 }) {
-  const latest = useRef(editor);
-  latest.current = editor;
+  const readEditor = useStableCallback(() => editor);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the activity store and draws reveal flashes outside React
   useEffect(() => {
     const seen = new Map<string, number>();
     const flash = (frameId: string, layerId: string, kind: CanvasAgentActivityKind) => {
       const host = container.current;
       const element = viewport.current;
-      const { elementFor, frame: frameOf, camera } = latest.current;
+      const { elementFor, frame: frameOf, camera } = readEditor();
       const frame = frameOf(frameId);
       if (!host || !element || !frame) return;
       const frameRect = { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
@@ -397,7 +399,7 @@ export function CanvasAgentReveals({
     };
     const run = (state: ReturnType<typeof useCanvasActivityStore.getState>) => {
       if (reducedMotion()) return;
-      const { work, page } = latest.current;
+      const { work, page } = readEditor();
       const frames = state.layers[canvasActivityKey(work.id, page.id)] ?? {};
       for (const [frameId, layers] of Object.entries(frames))
         for (const [layerId, entry] of Object.entries(layers)) {
@@ -412,13 +414,13 @@ export function CanvasAgentReveals({
     };
     // What was already there when the canvas opened does not flash.
     const initial = useCanvasActivityStore.getState();
-    const { work, page } = latest.current;
+    const { work, page } = readEditor();
     for (const [frameId, layers] of Object.entries(
       initial.layers[canvasActivityKey(work.id, page.id)] ?? {},
     ))
       for (const [layerId, entry] of Object.entries(layers))
         seen.set(`${frameId}/${layerId}`, entry.at);
     return useCanvasActivityStore.subscribe(run);
-  }, [container, viewport]);
+  }, [container, readEditor, viewport]);
   return null;
 }

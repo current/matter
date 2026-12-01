@@ -236,12 +236,8 @@ function guardInertControls(root: HTMLElement) {
 }
 
 /**
- * Writes one element layer's allowlisted attributes and sanitized inline style, replacing
- * whatever the element had. Every rendered element goes through here, live or exported.
- * `svg` is the layer ID of the inline SVG the element belongs to (null for HTML): its IDs and
- * `url(#id)` references are rendered in that SVG's own scope, and only the SVG itself carries
- * a layer ID, so the editor hits, selects and outlines the SVG as one layer. A styled range of
- * a rich text block (`range`) carries none either: the block is the layer.
+ * Writes one element layer's allowlisted attributes and sanitized inline style, replacing whatever
+ * the element had. Every rendered element goes through here, live or exported.
  */
 function writeElementLayer(
   element: DesignLayerElement,

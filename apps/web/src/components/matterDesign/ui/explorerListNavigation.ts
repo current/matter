@@ -36,7 +36,7 @@ function focusExplorerRow(row: HTMLElement): void {
 }
 
 /** Up/Down/Home/End move focus between rows; from a search box only Down enters the list. */
-function handleExplorerListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+export function handleExplorerListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
     return;
   }
@@ -67,8 +67,4 @@ function handleExplorerListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
   }
   event.preventDefault();
   focusExplorerRow(target);
-}
-
-export function useExplorerListNavigation() {
-  return handleExplorerListKeyDown;
 }

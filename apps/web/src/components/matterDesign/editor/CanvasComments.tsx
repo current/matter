@@ -35,7 +35,7 @@ import {
   CommentAvatar,
   CommentMeta,
   CommentPin,
-  useCommentUserInitial,
+  commentUserInitial,
 } from "./CommentPin";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -72,7 +72,7 @@ export function CanvasCommentLayer({
 }) {
   const editor = useCanvasEditor();
   const { page, activeCommentId, openComment } = editor;
-  const userInitial = useCommentUserInitial();
+  const userInitial = commentUserInitial();
   // ⇧C hides every comment on the canvas.
   const hidden = useCanvasEditorStore((state) => state.commentsHidden);
   // A pin stays inside its layer (a little in from the edges) when the layer shrinks.
@@ -91,6 +91,7 @@ export function CanvasCommentLayer({
   const pendingPoint = pending ? pinPoint(pending) : null;
   // Pins that land on the selection's size badge step aside (canvasPinPlacement).
   const layer = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- nudges pins off the selection badge, which lives in the viewport's DOM
   useLayoutEffect(() => {
     scheduleCommentPinClearance(
       layer.current?.closest<HTMLElement>("[data-canvas-viewport]") ?? null,
@@ -318,6 +319,7 @@ function useCommentDismiss(
 ) {
   const escape = useEffectEvent(onEscape);
   const outside = useEffectEvent(onOutsidePress);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for presses and Escape on the document to dismiss the card
   useEffect(() => {
     const within = (target: Element) =>
       ref.current?.contains(target) === true ||
@@ -366,6 +368,7 @@ function CommentSurface({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useCommentDismiss(ref, { onEscape, onOutsidePress });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a non-passive wheel listener so the card scrolls instead of zooming the canvas
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -377,6 +380,7 @@ function CommentSurface({
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands focus back to the canvas when the card unmounts
   useLayoutEffect(() => {
     const element = ref.current;
     const viewport = element?.closest<HTMLElement>("[data-canvas-viewport]") ?? null;
@@ -417,7 +421,7 @@ function CommentSurface({
 
 /** A one-line field that grows with its text, without a box of its own. */
 const COMMENT_FIELD_CLASS_NAME =
-  "min-w-0 flex-1 [&_textarea]:max-h-32 [&_textarea]:min-h-0 [&_textarea]:resize-none [&_textarea]:px-0 [&_textarea]:py-0.5 [&_textarea]:text-xs [&_textarea]:placeholder:text-muted-foreground";
+  "field-sizing-content max-h-32 min-w-0 flex-1 resize-none bg-transparent py-0.5 text-xs outline-none placeholder:text-muted-foreground";
 
 /** Enter sends, Mod+Enter sends and asks the agent, Shift+Enter breaks the line. */
 function onCommentFieldKeyDown(
@@ -444,7 +448,7 @@ function SendButton({
       tooltip={label}
       variant="default"
       size="icon-xs"
-      className="shrink-0 rounded-full before:rounded-full"
+      className="shrink-0"
       disabled={disabled}
       onClick={onClick}
     >
@@ -456,13 +460,7 @@ function SendButton({
 function AskAgentChip({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const gt = useGT();
   return (
-    <Button
-      variant="outline"
-      size="xs"
-      className="shrink-0 rounded-full before:rounded-full"
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <Button variant="outline" size="xs" className="shrink-0" disabled={disabled} onClick={onClick}>
       {gt("Ask agent")}
     </Button>
   );
@@ -519,8 +517,7 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
         if (!text.trim()) onDone();
       }}
     >
-      <Textarea
-        unstyled
+      <textarea
         autoFocus
         rows={1}
         value={text}
@@ -555,10 +552,10 @@ function CommentThreadCard({
   const open = thread.status === "open";
   // Opening a thread reads it.
   const unread = isCommentUnread(thread);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the thread read on the server when it opens with unread replies
   useEffect(() => {
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per opening, and again only when a new reply arrives
     if (unread && !editor.readOnly) void actions.markRead(thread);
-    // Once per opening, and again only when something new arrives.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread.id, unread]);
   const close = () =>
     void confirmDiscard(editing ? editing.text : reply, gt("Discard changes?")).then((discard) => {
@@ -676,38 +673,38 @@ function CommentThreadCard({
                 </span>
                 {/* Each message has Edit and Delete, for its author. */}
                 {message.author.kind === "user" && writable && editing?.id !== message.id && (
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <IconButton
-                          label={gt("Message actions")}
-                          tooltip={gt("Message actions")}
-                          className="opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
-                        >
-                          <MoreHorizontalIcon className="size-3" strokeWidth={2} />
-                        </IconButton>
-                      }
-                    >
-                      <MoreHorizontalIcon className="size-3" strokeWidth={2} />
-                    </MenuTrigger>
-                    <MenuPopup align="end">
-                      <MenuItem onClick={() => setEditing({ id: message.id, text: message.text })}>
-                        {gt("Edit")}
-                      </MenuItem>
-                      <MenuItem
-                        variant="destructive"
-                        onClick={() =>
-                          void (at === 0
-                            ? actions.remove(thread).then((removed) => {
-                                if (removed) onClose();
-                              })
-                            : actions.deleteMessage(thread, message.id))
+                  <span className="flex opacity-0 group-hover/message:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100">
+                    <Menu>
+                      <MenuTrigger
+                        render={
+                          <IconButton label={gt("Message actions")} tooltip={gt("Message actions")}>
+                            <MoreHorizontalIcon className="size-3" strokeWidth={2} />
+                          </IconButton>
                         }
                       >
-                        {gt("Delete")}
-                      </MenuItem>
-                    </MenuPopup>
-                  </Menu>
+                        <MoreHorizontalIcon className="size-3" strokeWidth={2} />
+                      </MenuTrigger>
+                      <MenuPopup align="end">
+                        <MenuItem
+                          onClick={() => setEditing({ id: message.id, text: message.text })}
+                        >
+                          {gt("Edit")}
+                        </MenuItem>
+                        <MenuItem
+                          variant="destructive"
+                          onClick={() =>
+                            void (at === 0
+                              ? actions.remove(thread).then((removed) => {
+                                  if (removed) onClose();
+                                })
+                              : actions.deleteMessage(thread, message.id))
+                          }
+                        >
+                          {gt("Delete")}
+                        </MenuItem>
+                      </MenuPopup>
+                    </Menu>
+                  </span>
                 )}
               </div>
               {editing?.id === message.id ? (
@@ -755,8 +752,7 @@ function CommentThreadCard({
       </ol>
       {writable && (
         <div className="flex items-center gap-1.5 border-t border-border py-2 ps-3 pe-2">
-          <Textarea
-            unstyled
+          <textarea
             rows={1}
             value={reply}
             placeholder={gt("Reply")}

@@ -4,8 +4,10 @@
 // held Ctrl), and first-open placement.
 
 import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { fitDesignCanvas, zoomDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { observeResize } from "~/lib/observeResize";
 import type { CanvasSelectionItem } from "../canvasStores";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
@@ -104,50 +106,46 @@ export function selectionWorldRects(
 export function useCanvasCameraCommands(element: () => HTMLElement | null) {
   const editor = useCanvasEditor();
   const { camera, setViewport } = editor;
-  const size = useCallback(() => {
+  const size = () => {
     const viewport = element();
     return { width: viewport?.clientWidth ?? 800, height: viewport?.clientHeight ?? 600 };
-  }, [element]);
-  return useMemo(() => {
-    const go = (target: DesignViewport) => animateCanvasCamera(camera, target, setViewport);
-    const zoomBy = (factor: number) => {
+  };
+  const go = (target: DesignViewport) => animateCanvasCamera(camera, target, setViewport);
+  const zoomBy = (factor: number) => {
+    const { width, height } = size();
+    go(zoomDesignCanvas(camera.get(), width / 2, height / 2, factor));
+  };
+  /** Fits `rects`, never past 200% (or `maxZoom`, when it is lower). */
+  const fit = (
+    rects: readonly Pick<DesignFrame, "x" | "y" | "width" | "height">[],
+    options: { maxZoom?: number } = {},
+  ) => {
+    const { width, height } = size();
+    const maxZoom = Math.min(FIT_MAX_ZOOM, options.maxZoom ?? FIT_MAX_ZOOM);
+    go(fitDesignCanvas(rects, width, height, { maxZoom }));
+  };
+  return {
+    /** Puts a world point in the middle of the canvas, at the zoom it has. */
+    centre: (point: { x: number; y: number }) => {
       const { width, height } = size();
-      go(zoomDesignCanvas(camera.get(), width / 2, height / 2, factor));
-    };
-    /** Fits `rects`, never past 200% (or `maxZoom`, when it is lower). */
-    const fit = (
-      rects: readonly Pick<DesignFrame, "x" | "y" | "width" | "height">[],
-      options: { maxZoom?: number } = {},
-    ) => {
-      const { width, height } = size();
-      const maxZoom = Math.min(FIT_MAX_ZOOM, options.maxZoom ?? FIT_MAX_ZOOM);
-      go(fitDesignCanvas(rects, width, height, { maxZoom }));
-    };
-    return {
-      /** Puts a world point in the middle of the canvas, at the zoom it has. */
-      centre: (point: { x: number; y: number }) => {
-        const { width, height } = size();
-        const { zoom } = camera.get();
-        go({ zoom, x: width / 2 - point.x * zoom, y: height / 2 - point.y * zoom });
-      },
-      zoomBy,
-      /** To an absolute zoom around the centre (the zoom field). */
-      zoomTo: (zoom: number) => zoomBy(zoom / camera.get().zoom),
-      actualSize: () => zoomBy(1 / camera.get().zoom),
-      /** ⇧1: every frame on the canvas (hidden frames are not on it). */
-      fitAll: () => fit(shownFrames(editor.page.frames)),
-      /** ⇧2: the selected frames and layers, else everything (hidden frames left out). */
-      fitSelection: () => {
-        const viewport = element();
-        const shown = editor.selection.filter(
-          (item) => editor.frame(item.frameId)?.hidden !== true,
-        );
-        const rects = viewport ? selectionWorldRects(editor, shown, viewport) : [];
-        fit(rects.length ? rects : shownFrames(editor.page.frames));
-      },
-      fit,
-    };
-  }, [camera, editor, element, setViewport, size]);
+      const { zoom } = camera.get();
+      go({ zoom, x: width / 2 - point.x * zoom, y: height / 2 - point.y * zoom });
+    },
+    zoomBy,
+    /** To an absolute zoom around the centre (the zoom field). */
+    zoomTo: (zoom: number) => zoomBy(zoom / camera.get().zoom),
+    actualSize: () => zoomBy(1 / camera.get().zoom),
+    /** ⇧1: every frame on the canvas (hidden frames are not on it). */
+    fitAll: () => fit(shownFrames(editor.page.frames)),
+    /** ⇧2: the selected frames and layers, else everything (hidden frames left out). */
+    fitSelection: () => {
+      const viewport = element();
+      const shown = editor.selection.filter((item) => editor.frame(item.frameId)?.hidden !== true);
+      const rects = viewport ? selectionWorldRects(editor, shown, viewport) : [];
+      fit(rects.length ? rects : shownFrames(editor.page.frames));
+    },
+    fit,
+  };
 }
 
 /**
@@ -169,12 +167,16 @@ export function useCanvasViewportCamera({
   const editor = useCanvasEditor();
   const { camera, cameraPlaced, setViewport } = editor;
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the live camera, which changes without a render, to the world transform and canvas variables
   useLayoutEffect(() => {
     const apply = (view: DesignViewport) => {
       const element = root.current;
       const content = world.current;
       if (!element || !content) return;
-      content.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+      content.style.setProperty(
+        "transform",
+        `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+      );
       element.style.setProperty("--canvas-x", `${view.x}px`);
       element.style.setProperty("--canvas-y", `${view.y}px`);
       element.style.setProperty("--canvas-zoom", String(view.zoom));
@@ -183,6 +185,7 @@ export function useCanvasViewportCamera({
     return camera.subscribe(apply);
   }, [camera, root, world]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native wheel listener (passive: false, to stop page zoom) and window Ctrl tracking that move the live camera
   useEffect(() => {
     const element = root.current!;
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -236,8 +239,7 @@ export function useCanvasViewportCamera({
   // A page this client has not placed yet: its frames are fitted on the first visit;
   // an empty page centres the origin at 100% and fits once its first frames arrive. It runs
   // before paint, so the default camera never flashes.
-  const pageFrames = editor.page.frames;
-  const savedFrames = useMemo(() => shownFrames(pageFrames), [pageFrames]);
+  const savedFrames = shownFrames(editor.page.frames);
   /** The first fit while the canvas may still be taking its size (see the settle effect). */
   const settling = useRef<{
     fitted: DesignViewport;
@@ -245,8 +247,8 @@ export function useCanvasViewportCamera({
     height: number;
     until: number;
   } | null>(null);
-  const framesRef = useRef(savedFrames);
-  framesRef.current = savedFrames;
+  const currentFrames = useStableCallback(() => savedFrames);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the viewport DOM before paint and waits on its resize to place the camera
   useLayoutEffect(() => {
     if (cameraPlaced) return;
     const element = root.current;
@@ -273,20 +275,20 @@ export function useCanvasViewportCamera({
       return true;
     };
     if (place()) return;
-    const observer = new ResizeObserver(() => {
-      if (place()) observer.disconnect();
+    const stop = observeResize(element, () => {
+      if (place()) stop();
     });
-    observer.observe(element);
-    return () => observer.disconnect();
+    return stop;
   }, [cameraPlaced, root, savedFrames, setViewport]);
 
   // The first fit can land while the canvas is still taking its size: a side pane that is
   // opening, or whose inspector appears once the pane is measured. Until the canvas has kept one
   // size for a moment, and unless the camera was moved meanwhile, each new size fits again.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- watches the viewport's DOM size to refit while it settles
   useEffect(() => {
     const element = root.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => {
+    return observeResize(element, () => {
       const state = settling.current;
       if (!state) return;
       const width = element.clientWidth;
@@ -296,8 +298,9 @@ export function useCanvasViewportCamera({
         settling.current = null;
         return;
       }
-      if (width < 40 || height < 40 || framesRef.current.length === 0) return;
-      const fitted = fitDesignCanvas(framesRef.current, width, height, { maxZoom: FIT_MAX_ZOOM });
+      const frames = currentFrames();
+      if (width < 40 || height < 40 || frames.length === 0) return;
+      const fitted = fitDesignCanvas(frames, width, height, { maxZoom: FIT_MAX_ZOOM });
       settling.current = {
         fitted,
         width,
@@ -306,7 +309,5 @@ export function useCanvasViewportCamera({
       };
       setViewport(fitted);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [camera, root, setViewport]);
+  }, [camera, currentFrames, root, setViewport]);
 }

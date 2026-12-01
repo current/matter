@@ -1,7 +1,6 @@
 import type { DesignFrame } from "@t3tools/contracts";
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -22,7 +21,7 @@ import {
 } from "../icons";
 import { cn } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
-import { EXPLORER_ROW_PROPS, useExplorerListNavigation } from "../ui/explorerListNavigation";
+import { EXPLORER_ROW_PROPS, handleExplorerListKeyDown } from "../ui/explorerListNavigation";
 import { IconButton } from "../ui/icon-button";
 import {
   setTreeRowDragImage,
@@ -99,13 +98,7 @@ const pickable = (row: Pick<Row, "locked" | "lockedByParent">) =>
 const indentOf = (depth: number) => treeRowIndent(depth, LAYER_INDENT);
 
 /**
- * The layers panel: frames and element layers in
- * paint order (front first), synced with the canvas. Shift selects a range, Cmd/Ctrl toggles,
- * double-click or ⌘R renames inline, double-clicking the icon centres the camera on it. Rows
- * drag to reorder or nest, several at once and across frames: the top or bottom 24% drops beside
- * a row, its middle inside it only while the pointer moves slowly, and sideways 15 px steps pick
- * the depth. Frames rename, reorder, hide and lock too. Locked rows cannot be selected; a lock
- * inherited from a parent shows a dot, and everything under a hidden layer is dimmed.
+ * The layers panel: frames and element layers in paint order (front first), synced with the canvas.
  */
 export function CanvasLayersPanel({ className }: { className?: string }) {
   const gt = useGT();
@@ -113,7 +106,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   const { page, selection, select, commands } = editor;
   const setPanelHover = useCanvasEditorStore((state) => state.setPanelHover);
   const panelRequest = useCanvasEditorStore((state) => state.panelRequest);
-  const selected = useMemo(() => new Set(selection.map(selectionKey)), [selection]);
+  const selected = new Set(selection.map(selectionKey));
   const agentFrames = useActiveAgentFrames(editor.work.id, editor.page.id);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -122,7 +115,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   const anchor = useRef<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const motion = useRef<{ x: number; y: number; time: number; speed: number } | null>(null);
-  const navigate = useExplorerListNavigation();
+  const navigate = handleExplorerListKeyDown;
 
   /** The canvas this panel belongs to, for centring the camera on a row. */
   const viewportOf = () => {
@@ -135,7 +128,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   const camera = useCanvasCameraCommands(viewportOf);
 
   // Selected layers open their ancestors so they are visible in the tree.
-  const forcedOpen = useMemo(() => {
+  const forcedOpen = (() => {
     const open = new Set<string>();
     for (const item of selection) {
       open.add(`frame:${item.frameId}`);
@@ -146,9 +139,9 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
         open.add(`layer:${item.frameId}:${id}`);
     }
     return open;
-  }, [editor, selection]);
+  })();
 
-  const rows = useMemo(() => {
+  const rows = (() => {
     const isOpen = (key: string) =>
       collapsed[key] === false || (collapsed[key] !== true && forcedOpen.has(key));
     const result: Row[] = [];
@@ -222,11 +215,12 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
         for (const id of frame.layers.roots.toReversed()) visit(frame, index, id, 1, key);
     }
     return result;
-  }, [collapsed, editor, forcedOpen, page.frames]);
+  })();
   const isOpen = (key: string) =>
     collapsed[key] === false || (collapsed[key] !== true && forcedOpen.has(key));
 
   // Reveal the canvas selection in the list.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the newly selected row into view
   useEffect(() => {
     const first = selection[0];
     if (!first) return;
@@ -237,13 +231,14 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
 
   // ⌥L collapses every row; ⌘R renames the selected row in place.
   const handledRequest = useRef(panelRequest?.nonce ?? 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs each panel request from the canvas store once, by nonce
   useEffect(() => {
     if (!panelRequest || panelRequest.nonce === handledRequest.current) return;
     handledRequest.current = panelRequest.nonce;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- collapseAll reads the page's frames, which are listed
     if (panelRequest.kind === "collapse") collapseAll();
+    // oxlint-disable-next-line react/set-state-in-effect -- the rename request comes from the canvas store, once per nonce
     else if (panelRequest.kind === "rename" && panelRequest.key) setRenaming(panelRequest.key);
-    // `collapseAll` reads the page's frames, which are a dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor.page.frames, panelRequest]);
 
   /** Closes every frame and layer row (⌥L, and the panel's own menu). */
@@ -430,6 +425,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
     const element = list.current;
     const box = event.currentTarget.getBoundingClientRect();
     // How fast the pointer moves: "inside" needs it slow.
+    // oxlint-disable-next-line react/purity -- read in the dragover handler, never during render
     const now = performance.now();
     const last = motion.current;
     const distance = last ? Math.hypot(event.clientX - last.x, event.clientY - last.y) : 0;
@@ -783,19 +779,20 @@ function LayerFlagButton({
   onClick: () => void;
   children: ReactNode;
 }) {
+  // Set flags stay visible; the others show while the row is hovered or focused.
   return (
-    <IconButton
-      label={label}
-      tooltip={<ShortcutTooltip label={label} shortcut={shortcut} />}
-      aria-pressed={active}
-      // Set flags stay visible; the others show while the row is hovered or focused.
-      className={active ? undefined : TREE_ROW_REVEAL_CLASS_NAME}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      {children}
-    </IconButton>
+    <span className={active ? "flex" : cn("flex", TREE_ROW_REVEAL_CLASS_NAME)}>
+      <IconButton
+        label={label}
+        tooltip={<ShortcutTooltip label={label} shortcut={shortcut} />}
+        aria-pressed={active}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick();
+        }}
+      >
+        {children}
+      </IconButton>
+    </span>
   );
 }

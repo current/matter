@@ -9,8 +9,16 @@ import {
 } from "@t3tools/contracts";
 import type { DesignLayerEdit } from "@t3tools/contracts";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import {
   selectionKey,
   useCanvasEditorStore,
@@ -88,7 +96,7 @@ const NEAR_SCAN_LIMIT = 1500;
 
 type Moving = { origin: Point; wrapper: HTMLElement | null };
 type Modifiers = { shift: boolean; alt: boolean };
-type Last = { point: Point; client: Point; modifiers: Modifiers };
+type Last = { point: Point; clientPoint: Point; modifiers: Modifiers };
 type Gesture =
   | { type: "pan"; pointer: number; x: number; y: number; view: DesignViewport }
   | {
@@ -200,6 +208,15 @@ const clampFrameSize = (result: WorldRect) => ({
   ),
 });
 
+/** Runs `task`, then clears the live geometry however it ends. */
+async function clearingLiveGeometry<A>(task: () => Promise<A>): Promise<A> {
+  try {
+    return await task();
+  } finally {
+    canvasLiveGeometry.clear();
+  }
+}
+
 /** Runs `task` once per animation frame with the latest arguments it was scheduled with. */
 function frameThrottle<A extends unknown[]>(task: (...args: A) => void) {
   let pending: A | null = null;
@@ -280,20 +297,8 @@ export function useCanvasGestures(input: {
   );
   const frameById = new Map(frames.map((frame) => [frame.id, frame]));
 
-  // Work that reads layout runs at most once per frame, with the newest pointer position.
-  const throttled = useRef<{
-    hover: ReturnType<typeof frameThrottle<[Point, string | null, boolean]>>;
-    marquee: ReturnType<typeof frameThrottle<[ScreenRect, boolean, Point]>>;
-    drop: ReturnType<typeof frameThrottle<[LayerItem, number, number]>>;
-    parent: ReturnType<typeof frameThrottle<[LayerItem, number, number, Point]>>;
-    resize: ReturnType<typeof frameThrottle<[]>>;
-  } | null>(null);
-  const latest = useRef({
-    editor,
-    frames,
-    countLabel: input.countLabel,
-    resolveHit: null as unknown as typeof resolveHit,
-  });
+  // The last committed render's inputs, for work that runs after a frame or an await.
+  const latest = useStableCallback(() => ({ editor, frames, countLabel: input.countLabel }));
 
   const localPoint = (event: { clientX: number; clientY: number }): Point => {
     const rect = root.current!.getBoundingClientRect();
@@ -311,7 +316,7 @@ export function useCanvasGestures(input: {
       element?.removeAttribute(CANVAS_GESTURE_ATTRIBUTE);
       element?.removeAttribute(CANVAS_DRAGGING_ATTRIBUTE);
     }
-    if (element) element.style.cursor = handle ? getComputedStyle(handle).cursor : "";
+    element?.style.setProperty("cursor", handle ? getComputedStyle(handle).cursor : "");
   };
   /** Marks the viewport once the gesture really drags (canvasGestureHidesChrome). */
   const markDragging = (event: { clientX: number; clientY: number; pointerId: number }) => {
@@ -341,7 +346,7 @@ export function useCanvasGestures(input: {
    * last (`orderHitStack`), and the layer a click acts on.
    */
   const stackAt = (frameId: string, clientX: number, clientY: number) => {
-    const current = latest.current.editor;
+    const current = latest().editor;
     const frameRoot = current.elementFor({ kind: "frame", frameId });
     const index = current.layers(frameId);
     const frame = current.frame(frameId);
@@ -376,7 +381,7 @@ export function useCanvasGestures(input: {
 
   /** What a press at a client point would select, and the layers under it. */
   const resolveHit = (clientX: number, clientY: number, deep: boolean) => {
-    const current = latest.current;
+    const current = latest();
     const element = root.current;
     if (!element) return null;
     const box = element.getBoundingClientRect();
@@ -414,7 +419,6 @@ export function useCanvasGestures(input: {
       item,
     };
   };
-  latest.current = { editor, frames, countLabel: input.countLabel, resolveHit };
 
   /** A layer's box as far as it is visible: clipped by clipping ancestors and its frame. */
   const visibleLayerRect = (
@@ -423,7 +427,7 @@ export function useCanvasGestures(input: {
     frameId: string,
     layerId: string,
   ): ScreenRect | null => {
-    const current = latest.current;
+    const current = latest();
     const node = current.editor.elementFor({ kind: "layer", frameId, layerId });
     const frameRoot = current.editor.elementFor({ kind: "frame", frameId });
     const frame = current.frames.find((item) => item.id === frameId);
@@ -458,7 +462,7 @@ export function useCanvasGestures(input: {
   };
 
   const marqueeItems = (rect: ScreenRect, deep: boolean) => {
-    const { editor: current, frames: shown } = latest.current;
+    const { editor: current, frames: shown } = latest();
     const origin = root.current!.getBoundingClientRect();
     const byId = new Map(shown.map((frame) => [frame.id, frame]));
     const clips = new Map<Element, boolean>();
@@ -475,76 +479,78 @@ export function useCanvasGestures(input: {
     });
   };
 
-  throttled.current ??= {
-    hover: frameThrottle((client, label, deep) => {
-      const next = label
-        ? ({ kind: "frame", frameId: label } as const)
-        : (latest.current.resolveHit(client.x, client.y, deep)?.item ?? null);
-      setHover((previous) =>
-        previous && next && selectionKey(previous) === selectionKey(next) ? previous : next,
-      );
-    }),
-    marquee: frameThrottle((rect, deep, pointer) => {
-      const moved = Math.hypot(rect.width, rect.height) >= MARQUEE_THRESHOLD;
-      const items = moved ? marqueeItems(rect, deep) : [];
-      const origin = root.current!.getBoundingClientRect();
-      const clips = new Map<Element, boolean>();
-      const boxes = items.flatMap((item) => {
-        if (item.kind === "layer") {
-          const box = visibleLayerRect(origin, clips, item.frameId, item.layerId);
-          return box ? [box] : [];
-        }
-        const frame = latest.current.frames.find((candidate) => candidate.id === item.frameId);
-        return frame ? [frameScreenRect(frame)] : [];
-      });
-      gestureLayer.current?.marquee(
-        moved ? rect : null,
-        boxes,
-        {
-          leading: deep ? (isMac ? "⌘" : "Ctrl") : undefined,
-          label: latest.current.countLabel(boxes.length),
-        },
-        pointer,
-      );
-    }),
-    drop: frameThrottle((item, clientX, clientY) => {
+  // Work that reads layout runs at most once per frame, with the newest pointer position.
+  const hoverTask = useStableCallback((client: Point, label: string | null, deep: boolean) => {
+    const next = label
+      ? ({ kind: "frame", frameId: label } as const)
+      : (resolveHit(client.x, client.y, deep)?.item ?? null);
+    setHover((previous) =>
+      previous && next && selectionKey(previous) === selectionKey(next) ? previous : next,
+    );
+  });
+  const marqueeTask = useStableCallback((rect: ScreenRect, deep: boolean, pointer: Point) => {
+    const moved = Math.hypot(rect.width, rect.height) >= MARQUEE_THRESHOLD;
+    const items = moved ? marqueeItems(rect, deep) : [];
+    const origin = root.current!.getBoundingClientRect();
+    const clips = new Map<Element, boolean>();
+    const boxes = items.flatMap((item) => {
+      if (item.kind === "layer") {
+        const box = visibleLayerRect(origin, clips, item.frameId, item.layerId);
+        return box ? [box] : [];
+      }
+      const frame = latest().frames.find((candidate) => candidate.id === item.frameId);
+      return frame ? [frameScreenRect(frame)] : [];
+    });
+    gestureLayer.current?.marquee(
+      moved ? rect : null,
+      boxes,
+      {
+        leading: deep ? (isMac ? "⌘" : "Ctrl") : undefined,
+        label: latest().countLabel(boxes.length),
+      },
+      pointer,
+    );
+  });
+  const dropTask = useStableCallback((item: LayerItem, clientX: number, clientY: number) => {
+    const current = gesture.current;
+    if (current?.type !== "press" || !current.dragging) return;
+    current.drop = resolveFlowDrop(latest().editor, root.current!, item, clientX, clientY);
+    gestureLayer.current?.drop(current.drop);
+  });
+  const parentTask = useStableCallback(
+    (item: LayerItem, clientX: number, clientY: number, pointer: Point) => {
       const current = gesture.current;
       if (current?.type !== "press" || !current.dragging) return;
-      current.drop = resolveFlowDrop(latest.current.editor, root.current!, item, clientX, clientY);
-      gestureLayer.current?.drop(current.drop);
-    }),
-    parent: frameThrottle((item, clientX, clientY, pointer) => {
-      const current = gesture.current;
-      if (current?.type !== "press" || !current.dragging) return;
-      current.reparent = resolveParentDrop(
-        latest.current.editor,
-        root.current!,
-        item,
-        clientX,
-        clientY,
-      );
+      current.reparent = resolveParentDrop(latest().editor, root.current!, item, clientX, clientY);
       gestureLayer.current?.container(
         current.reparent?.container ?? null,
         current.reparent?.label,
         pointer,
       );
-    }),
-    resize: frameThrottle(() => {
-      const current = gesture.current;
-      if (current?.type !== "resize" || !current.measured) return;
-      const element = latest.current.editor.elementFor(current.item);
-      const box = element ? elementBox(element, root.current!.getBoundingClientRect()) : null;
-      if (!box) return;
-      const now = screenToWorldRect(box, camera.get());
-      overlay.current?.preview({
-        keys: new Set([selectionKey(current.item)]),
-        dx: now.x - current.measured.x,
-        dy: now.y - current.measured.y,
-        dw: now.width - current.measured.width,
-        dh: now.height - current.measured.height,
-      });
-    }),
-  };
+    },
+  );
+  const resizeTask = useStableCallback(() => {
+    const current = gesture.current;
+    if (current?.type !== "resize" || !current.measured) return;
+    const element = latest().editor.elementFor(current.item);
+    const box = element ? elementBox(element, root.current!.getBoundingClientRect()) : null;
+    if (!box) return;
+    const now = screenToWorldRect(box, camera.get());
+    overlay.current?.preview({
+      keys: new Set([selectionKey(current.item)]),
+      dx: now.x - current.measured.x,
+      dy: now.y - current.measured.y,
+      dw: now.width - current.measured.width,
+      dh: now.height - current.measured.height,
+    });
+  });
+  const [throttled] = useState(() => ({
+    hover: frameThrottle(hoverTask),
+    marquee: frameThrottle(marqueeTask),
+    drop: frameThrottle(dropTask),
+    parent: frameThrottle(parentTask),
+    resize: frameThrottle(resizeTask),
+  }));
   const capture = (pointerId: number) => root.current?.setPointerCapture(pointerId);
   const release = (pointerId: number) => {
     if (root.current?.hasPointerCapture(pointerId)) root.current.releasePointerCapture(pointerId);
@@ -552,7 +558,7 @@ export function useCanvasGestures(input: {
 
   /** Puts everything a gesture previewed back as it was saved. */
   const revert = (current: Gesture) => {
-    const timers = throttled.current!;
+    const timers = throttled;
     timers.marquee.cancel();
     timers.drop.cancel();
     timers.parent.cancel();
@@ -591,6 +597,7 @@ export function useCanvasGestures(input: {
   };
 
   /** A gesture is torn down when the window loses focus: a pan keeps where it got to. */
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window blur listener ends a gesture whose release went to another window
   useEffect(() => {
     const blur = () => {
       const current = gesture.current;
@@ -606,16 +613,16 @@ export function useCanvasGestures(input: {
   });
 
   // Nothing scheduled outlives the canvas.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels pending animation frames on unmount
   useEffect(
     () => () => {
-      const timers = throttled.current;
-      timers?.hover.cancel();
-      timers?.marquee.cancel();
-      timers?.drop.cancel();
-      timers?.parent.cancel();
-      timers?.resize.cancel();
+      throttled.hover.cancel();
+      throttled.marquee.cancel();
+      throttled.drop.cancel();
+      throttled.parent.cancel();
+      throttled.resize.cancel();
     },
-    [],
+    [throttled],
   );
 
   /** A double-click: rename, edit text, or drill in. */
@@ -924,12 +931,13 @@ export function useCanvasGestures(input: {
   const movePress = (current: Extract<Gesture, { type: "press" }>, last: Last) => {
     current.last = last;
     if (current.flow) {
-      throttled.current!.drop.schedule(current.flow, last.client.x, last.client.y);
+      throttled.drop.schedule(current.flow, last.clientPoint.x, last.clientPoint.y);
       return;
     }
     const delta = worldDelta(current.world, last.point, last.modifiers.shift);
     const live: [string, LiveGeometry][] = [];
-    for (const [key, { item, origin, wrapper }] of current.moving) {
+    for (const [key, moving] of current.moving) {
+      const { item, origin, wrapper } = moving;
       const at = dragPosition(origin, delta, 1);
       live.push([key, at]);
       if (item.kind === "frame") place(wrapper, at);
@@ -938,9 +946,9 @@ export function useCanvasGestures(input: {
     canvasLiveGeometry.set(live);
     const only = current.moving.size === 1 ? [...current.moving.values()][0]!.item : null;
     if (only?.kind === "layer" && !last.modifiers.alt)
-      throttled.current!.parent.schedule(only, last.client.x, last.client.y, last.point);
+      throttled.parent.schedule(only, last.clientPoint.x, last.clientPoint.y, last.point);
     else if (current.reparent) {
-      throttled.current!.parent.cancel();
+      throttled.parent.cancel();
       current.reparent = null;
       gestureLayer.current?.container(null);
     }
@@ -949,6 +957,36 @@ export function useCanvasGestures(input: {
       dx: Math.round(delta.x),
       dy: Math.round(delta.y),
     });
+  };
+
+  const previewResize = (current: Extract<Gesture, { type: "resize" }>, result: ResizeResult) => {
+    const { item, origin } = current;
+    if (item.kind === "frame") {
+      const next = clampFrameSize(result);
+      place(current.wrapper, next);
+      canvasLiveGeometry.set([[selectionKey(item), next]]);
+      overlay.current?.preview({
+        keys: new Set([selectionKey(item)]),
+        dx: next.x - origin.x,
+        dy: next.y - origin.y,
+        dw: next.width - origin.width,
+        dh: next.height - origin.height,
+      });
+      return;
+    }
+    const patch = resizePatch(current, result);
+    canvasLiveGeometry.set([
+      [
+        selectionKey(item),
+        {
+          width: Math.round(result.width),
+          height: Math.round(result.height),
+          ...(current.free ? { x: Math.round(result.x), y: Math.round(result.y) } : {}),
+        },
+      ],
+    ]);
+    editor.previewStyles([item], patch, { quiet: true });
+    throttled.resize.schedule();
   };
 
   const moveResize = (current: Extract<Gesture, { type: "resize" }>, last: Last) => {
@@ -964,21 +1002,14 @@ export function useCanvasGestures(input: {
   };
 
   // A wheel pan or zoom during a drag moves the world under a still pointer: follow it.
-  const moves = useRef({ movePress, moveResize });
-  useEffect(() => {
-    moves.current = { movePress, moveResize };
+  const followCamera = useStableCallback(() => {
+    const current = gesture.current;
+    if (current?.type === "press" && current.dragging && current.last)
+      movePress(current, current.last);
+    if (current?.type === "resize" && current.last) moveResize(current, current.last);
   });
-  useEffect(
-    () =>
-      camera.subscribe(() => {
-        const current = gesture.current;
-        if (current?.type === "press" && current.dragging && current.last)
-          moves.current.movePress(current, current.last);
-        if (current?.type === "resize" && current.last)
-          moves.current.moveResize(current, current.last);
-      }),
-    [camera],
-  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the live camera, which pans and zooms without a render
+  useEffect(() => camera.subscribe(() => followCamera()), [camera, followCamera]);
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     moveGesture(event);
@@ -996,7 +1027,7 @@ export function useCanvasGestures(input: {
       // A locked frame's label is out of reach, as a press on it is.
       const label = labelled && !frameById.get(labelled)?.locked ? labelled : null;
       // The hit test waits for a frame.
-      throttled.current!.hover.schedule(
+      throttled.hover.schedule(
         { x: event.clientX, y: event.clientY },
         label,
         isMac ? event.metaKey : event.ctrlKey,
@@ -1007,7 +1038,7 @@ export function useCanvasGestures(input: {
     const point = localPoint(event);
     const last: Last = {
       point,
-      client: { x: event.clientX, y: event.clientY },
+      clientPoint: { x: event.clientX, y: event.clientY },
       modifiers: { shift: event.shiftKey, alt: event.altKey },
     };
     if (current.type === "pan") {
@@ -1035,7 +1066,7 @@ export function useCanvasGestures(input: {
           last: point,
         };
         setGestureAttribute("marquee");
-        throttled.current!.marquee.schedule(
+        throttled.marquee.schedule(
           rectFromPoints(current.x, current.y, point.x, point.y),
           true,
           point,
@@ -1076,7 +1107,7 @@ export function useCanvasGestures(input: {
       current.last = point;
       if (Math.hypot(point.x - current.x, point.y - current.y) >= MARQUEE_THRESHOLD)
         lastClick.current = null;
-      throttled.current!.marquee.schedule(
+      throttled.marquee.schedule(
         rectFromPoints(current.x, current.y, point.x, point.y),
         current.deep,
         point,
@@ -1096,36 +1127,6 @@ export function useCanvasGestures(input: {
     }
   };
 
-  const previewResize = (current: Extract<Gesture, { type: "resize" }>, result: ResizeResult) => {
-    const { item, origin } = current;
-    if (item.kind === "frame") {
-      const next = clampFrameSize(result);
-      place(current.wrapper, next);
-      canvasLiveGeometry.set([[selectionKey(item), next]]);
-      overlay.current?.preview({
-        keys: new Set([selectionKey(item)]),
-        dx: next.x - origin.x,
-        dy: next.y - origin.y,
-        dw: next.width - origin.width,
-        dh: next.height - origin.height,
-      });
-      return;
-    }
-    const patch = resizePatch(current, result);
-    canvasLiveGeometry.set([
-      [
-        selectionKey(item),
-        {
-          width: Math.round(result.width),
-          height: Math.round(result.height),
-          ...(current.free ? { x: Math.round(result.x), y: Math.round(result.y) } : {}),
-        },
-      ],
-    ]);
-    editor.previewStyles([item], patch, { quiet: true });
-    throttled.current!.resize.schedule();
-  };
-
   const finishGesture = async (event: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
     const current = gesture.current;
     if (!current || current.pointer !== event.pointerId) return;
@@ -1137,17 +1138,14 @@ export function useCanvasGestures(input: {
     const point = localPoint(event);
     const last: Last = {
       point,
-      client: { x: event.clientX, y: event.clientY },
+      clientPoint: { x: event.clientX, y: event.clientY },
       modifiers: { shift: event.shiftKey, alt: event.altKey },
     };
     if (current.type === "pan") return camera.commit();
     if (current.type === "comment") return input.onComment(current.pending);
-    try {
-      if (current.type === "press") return await finishPress(current, last);
-      if (current.type === "resize") return await finishResize(current, last);
-    } finally {
-      canvasLiveGeometry.clear();
-    }
+    if (current.type === "press") return clearingLiveGeometry(() => finishPress(current, last));
+    if (current.type === "resize") return clearingLiveGeometry(() => finishResize(current, last));
+    canvasLiveGeometry.clear();
     if (current.type === "spacing") {
       gestureLayer.current?.value(null);
       overlay.current?.settle();
@@ -1159,7 +1157,7 @@ export function useCanvasGestures(input: {
       return;
     }
     if (current.type === "marquee") {
-      throttled.current!.marquee.cancel();
+      throttled.marquee.cancel();
       gestureLayer.current?.marquee(null);
       if (input.spaceHeld()) {
         current.x += point.x - current.last.x;
@@ -1192,8 +1190,8 @@ export function useCanvasGestures(input: {
           editor,
           root.current!,
           current.flow,
-          current.last?.client.x ?? 0,
-          current.last?.client.y ?? 0,
+          current.last?.clientPoint.x ?? 0,
+          current.last?.clientPoint.y ?? 0,
         );
         const frame = editor.frame(current.flow.frameId);
         if (!drop || !frame) return;
@@ -1248,10 +1246,10 @@ export function useCanvasGestures(input: {
   };
 
   const finishPress = async (current: Extract<Gesture, { type: "press" }>, last: Last) => {
-    throttled.current!.parent.cancel();
+    throttled.parent.cancel();
     gestureLayer.current?.container(null);
     if (current.flow) {
-      throttled.current!.drop.cancel();
+      throttled.drop.cancel();
       gestureLayer.current?.drop(null);
       const dragged = editor.elementFor(current.flow);
       if (dragged) dragged.style.opacity = "";
@@ -1266,8 +1264,8 @@ export function useCanvasGestures(input: {
         editor,
         root.current!,
         current.flow,
-        last.client.x,
-        last.client.y,
+        last.clientPoint.x,
+        last.clientPoint.y,
       );
       if (!drop || isSameFlowPlace(editor, current.flow, drop)) return;
       await editor.run({
@@ -1317,7 +1315,13 @@ export function useCanvasGestures(input: {
     // One free layer dropped over another container moves into it, where it was dropped.
     const reparent =
       layers.length === 1
-        ? resolveParentDrop(editor, root.current!, layers[0]!.item, last.client.x, last.client.y)
+        ? resolveParentDrop(
+            editor,
+            root.current!,
+            layers[0]!.item,
+            last.clientPoint.x,
+            last.clientPoint.y,
+          )
         : null;
     const reparented = reparent ? reparentEdit(layers[0]!.item, reparent) : null;
     overlay.current?.settle();
@@ -1369,7 +1373,7 @@ export function useCanvasGestures(input: {
     });
 
   const finishResize = async (current: Extract<Gesture, { type: "resize" }>, last: Last) => {
-    throttled.current!.resize.cancel();
+    throttled.resize.cancel();
     const delta = rotateDelta(worldDelta(current.world, last.point, false), current.angle);
     const result = resizeGeometry(current.origin, current.handle, delta, 1, {
       alt: last.modifiers.alt,
@@ -1477,7 +1481,7 @@ export function useCanvasGestures(input: {
     onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => void finishGesture(event, false),
     onPointerCancel: (event: React.PointerEvent<HTMLDivElement>) => void finishGesture(event, true),
     onPointerLeave: () => {
-      throttled.current!.hover.cancel();
+      throttled.hover.cancel();
       setHover(null);
     },
     /** What a press at this point would select (the context menu's right-click). */

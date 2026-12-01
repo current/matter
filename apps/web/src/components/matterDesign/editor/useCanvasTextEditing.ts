@@ -1,12 +1,12 @@
-// ts`). One edit session saves exactly once, however many of those end it, typing and styling as
-// one step; a layer left empty is deleted in that same step. Focus moving to the inspector keeps
-// the edit open, so the inspector can style the selected range.
+// In-place text editing: a text block becomes `plaintext-only` editable, and one edit session saves
+// exactly once however it ends (Enter, Esc, blur, click away), typing and styling as one step. Focus
+// moving to the inspector keeps the edit open so the inspector can style the selected range.
 
 import type { CanvasWork, DesignFrame, DesignLayerEdit } from "@t3tools/contracts";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { isMacPlatform } from "~/lib/utils";
 import { selectionKey } from "../canvasStores";
-import { useCanvasEditor } from "./CanvasEditorContext";
+import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import { createTextEdit, type TextEdit, type TextFormat } from "./canvasTextEdit";
 import { canvasTextSession } from "./canvasTextSession";
 import {
@@ -177,112 +177,113 @@ function caretRangeAt(element: HTMLElement, x: number, y: number): Range | null 
   return range;
 }
 
+/** Ends `current`'s edit and saves what was typed, settling the session however it ends. */
+async function finishTextSession(
+  current: Session,
+  editor: CanvasEditorApi,
+  cancel: boolean,
+): Promise<void> {
+  const found = current.element ?? editor.elementFor(current.item);
+  // Only HTML layers hold editable text (an inline SVG is never text-only).
+  const element = found instanceof HTMLElement ? found : null;
+  editor.setEditingText(null);
+  try {
+    if (!element) return;
+    element.removeAttribute("contenteditable");
+    element.removeAttribute("data-matter-editing");
+    const index = editor.layers(current.item.frameId);
+    const plain = (typed: string, collapsesNewlines: boolean) =>
+      index ? textEditOperations(index, current.item.layerId, typed, { collapsesNewlines }) : null;
+    const whiteSpace = getComputedStyle(element).whiteSpace;
+    const operations =
+      cancel || !index
+        ? null
+        : current.edit
+          ? current.edit.operations(plain)
+          : plain(
+              element.innerText.replace(/\n$/, ""),
+              whiteSpace === "normal" || whiteSpace === "nowrap",
+            );
+    if (!operations) return editor.bumpDom();
+    const { frameId, layerId } = current.item;
+    if (current.created && operations[0]?.type === "delete") {
+      // Created and left empty: it goes again, and so does its undo step.
+      if (current.ownFrame)
+        await editor.run(
+          { kind: "layout", frames: [{ id: frameId, remove: true }] },
+          { record: false },
+        );
+      else
+        await editor.run(
+          { kind: "edit", frameId, operations: [{ type: "delete", nodeId: layerId }] },
+          { record: false },
+        );
+      editor.discardBatch();
+      editor.select([], { record: false });
+      return;
+    }
+    await editor.run({ kind: "edit", frameId, operations });
+    if (operations[0]?.type === "delete") editor.select([], { record: false });
+  } finally {
+    current.settle();
+  }
+}
+
 export function useCanvasTextEditing(): CanvasTextEditing {
   const { editingText, domVersion, commands } = useCanvasEditor();
   const session = useRef<Session | null>(null);
 
-  const commit = useCallback<CanvasTextEditing["commit"]>(
-    async ({ cancel = false } = {}) => {
-      const current = session.current;
-      if (!current || current.done) return;
-      current.done = true;
-      current.detach?.();
-      if (current.edit) canvasTextSession.clear(current.edit.session);
-      const editor = commands.editor();
-      const found = current.element ?? editor.elementFor(current.item);
-      // Only HTML layers hold editable text (an inline SVG is never text-only).
-      const element = found instanceof HTMLElement ? found : null;
-      editor.setEditingText(null);
-      try {
-        if (!element) return;
-        element.removeAttribute("contenteditable");
-        element.removeAttribute("data-matter-editing");
-        const index = editor.layers(current.item.frameId);
-        const plain = (typed: string, collapsesNewlines: boolean) =>
-          index
-            ? textEditOperations(index, current.item.layerId, typed, { collapsesNewlines })
-            : null;
-        const whiteSpace = getComputedStyle(element).whiteSpace;
-        const operations =
-          cancel || !index
-            ? null
-            : current.edit
-              ? current.edit.operations(plain)
-              : plain(
-                  element.innerText.replace(/\n$/, ""),
-                  whiteSpace === "normal" || whiteSpace === "nowrap",
-                );
-        if (!operations) return editor.bumpDom();
-        const { frameId, layerId } = current.item;
-        if (current.created && operations[0]?.type === "delete") {
-          // Created and left empty: it goes again, and so does its undo step.
-          if (current.ownFrame)
-            await editor.run(
-              { kind: "layout", frames: [{ id: frameId, remove: true }] },
-              { record: false },
-            );
-          else
-            await editor.run(
-              { kind: "edit", frameId, operations: [{ type: "delete", nodeId: layerId }] },
-              { record: false },
-            );
-          editor.discardBatch();
-          editor.select([], { record: false });
-          return;
-        }
-        await editor.run({ kind: "edit", frameId, operations });
-        if (operations[0]?.type === "delete") editor.select([], { record: false });
-      } finally {
-        current.settle();
-      }
-    },
-    [commands],
-  );
+  const commit: CanvasTextEditing["commit"] = async ({ cancel = false } = {}) => {
+    const current = session.current;
+    if (!current || current.done) return;
+    current.done = true;
+    current.detach?.();
+    if (current.edit) canvasTextSession.clear(current.edit.session);
+    await finishTextSession(current, commands.editor(), cancel);
+  };
 
-  const start = useCallback<CanvasTextEditing["start"]>(
-    (
+  const start: CanvasTextEditing["start"] = (
+    item,
+    {
+      work,
+      caret,
+      created = false,
+      ownFrame = false,
+    }: NonNullable<Parameters<CanvasTextEditing["start"]>[1]> = {},
+  ) => {
+    const editor = commands.editor();
+    if (editor.readOnly) return false;
+    const frame = work?.pages
+      .find((page) => page.id === editor.page.id)
+      ?.frames.find((candidate) => candidate.id === item.frameId);
+    const index = frame ? indexLayers(frame.layers) : editor.layers(item.frameId);
+    if (!index || !isTextOnly(index, item.layerId) || isLayerLocked(index, item.layerId))
+      return false;
+    if (session.current && !session.current.done) void commit();
+    let settle = () => {};
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    session.current = {
       item,
-      {
-        work,
-        caret,
-        created = false,
-        ownFrame = false,
-      }: NonNullable<Parameters<CanvasTextEditing["start"]>[1]> = {},
-    ) => {
-      const editor = commands.editor();
-      if (editor.readOnly) return false;
-      const frame = work?.pages
-        .find((page) => page.id === editor.page.id)
-        ?.frames.find((candidate) => candidate.id === item.frameId);
-      const index = frame ? indexLayers(frame.layers) : editor.layers(item.frameId);
-      if (!index || !isTextOnly(index, item.layerId) || isLayerLocked(index, item.layerId))
-        return false;
-      if (session.current && !session.current.done) void commit();
-      let settle = () => {};
-      const settled = new Promise<void>((resolve) => {
-        settle = resolve;
-      });
-      session.current = {
-        item,
-        element: null,
-        edit: null,
-        done: false,
-        detach: null,
-        caret: caret ?? null,
-        created,
-        ownFrame,
-        settled,
-        settle,
-      };
-      editor.select([item]);
-      editor.setEditingText(item);
-      return true;
-    },
-    [commands, commit],
-  );
+      element: null,
+      edit: null,
+      done: false,
+      detach: null,
+      caret: caret ?? null,
+      created,
+      ownFrame,
+      settled,
+      settle,
+    };
+    editor.select([item]);
+    editor.setEditingText(item);
+    return true;
+  };
 
   // Editing begins once the layer is rendered: for a layer just created, after the editor has
   // rendered the saved work.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- makes the layer's DOM node editable and wires its native key, input and focus listeners
   useEffect(() => {
     const current = session.current;
     if (!current || current.done || current.element) return;
@@ -389,9 +390,11 @@ export function useCanvasTextEditing(): CanvasTextEditing {
       document.removeEventListener("pointerdown", onOutsidePress);
       edit.release();
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A domVersion bump means new frame DOM rendered, so a just-created layer's element can be found.
   }, [commands, commit, domVersion, editingText, start]);
 
   // The editor ended editing on its own (a page switch): nothing is saved.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- detaches the DOM listeners of a session the editor ended without a commit
   useEffect(() => {
     const current = session.current;
     if (!current || current.done) return;
@@ -401,6 +404,7 @@ export function useCanvasTextEditing(): CanvasTextEditing {
     if (current.edit) canvasTextSession.clear(current.edit.session);
     current.settle();
   }, [editingText]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- detaches the open session's DOM listeners on unmount
   useEffect(
     () => () => {
       session.current?.detach?.();
@@ -410,16 +414,13 @@ export function useCanvasTextEditing(): CanvasTextEditing {
     [],
   );
 
-  return useMemo(
-    () => ({
-      start,
-      commit,
-      settled: () => session.current?.settled ?? Promise.resolve(),
-      owns: (path) => {
-        const element = session.current?.done === false ? session.current.element : null;
-        return element !== null && path.includes(element);
-      },
-    }),
-    [commit, start],
-  );
+  return {
+    start,
+    commit,
+    settled: () => session.current?.settled ?? Promise.resolve(),
+    owns: (path) => {
+      const element = session.current?.done === false ? session.current.element : null;
+      return element !== null && path.includes(element);
+    },
+  };
 }

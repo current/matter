@@ -1,8 +1,9 @@
 import type { DesignFrame } from "@t3tools/contracts";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { claimShortcuts } from "../lib/shortcutClaims";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { Empty, EmptyDescription, EmptyHeader } from "../../ui/empty";
 import {
@@ -65,13 +66,32 @@ const FILE_DROP_ATTRIBUTE = "data-canvas-file-drop";
 /** Whether a drag carries files (a text or layer drag does not). */
 const isFileDrag = (transfer: DataTransfer) => [...transfer.types].includes("Files");
 
+/** Drops each draft value the saved frames now hold, and drafts of frames that are gone. */
+function settleDrafts(
+  current: CanvasFrameDrafts,
+  saved: readonly DesignFrame[],
+): CanvasFrameDrafts {
+  let changed = false;
+  const next: Record<string, Partial<DesignFrame>> = {};
+  for (const [id, draft] of Object.entries(current)) {
+    const frame = saved.find((item) => item.id === id);
+    if (!frame) {
+      changed = true;
+      continue;
+    }
+    const pending = Object.entries(draft).filter(
+      ([key, value]) => frame[key as keyof DesignFrame] !== value,
+    );
+    if (pending.length !== Object.keys(draft).length) changed = true;
+    if (pending.length) next[id] = Object.fromEntries(pending);
+  }
+  return changed ? next : current;
+}
+
 /**
  * The canvas: frames on an infinite world under this client's camera, with selection chrome,
- * gestures, keyboard shortcuts, paste and drop and comments, and the floating toolbar over it
- * (see CanvasEditorSurface). It paints the page's canvas colour, or the canvas backdrop
- * (`--canvas-backdrop`, the app's background with the muted tint) when the page sets none.
- * Gestures and the camera write to the DOM while they run, so this tree renders when one starts
- * or settles, never per pointer move; the toolbar hides during a drag the same way.
+ * gestures, shortcuts, paste, drop and comments. Gestures and the camera write to the DOM while
+ * they run, so this tree renders when one starts or settles, never per pointer move.
  */
 export function CanvasViewport({
   className,
@@ -95,6 +115,7 @@ export function CanvasViewport({
   const root = useRef<HTMLDivElement>(null);
   // The editor gives the keyboard back to this element after a rename (focusCanvas).
   const { attachViewport } = editor;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the viewport DOM node to the editor, which focuses it outside render
   useLayoutEffect(() => {
     attachViewport(root.current);
     return () => attachViewport(null);
@@ -105,36 +126,37 @@ export function CanvasViewport({
   const gestureLayer = useRef<CanvasGestureLayer | null>(null);
   const overlay = useRef<CanvasOverlayHandle | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const spaceRef = useRef(false);
-  useLayoutEffect(() => {
-    spaceRef.current = spaceHeld;
-  }, [spaceHeld]);
+  const isSpaceHeld = useStableCallback(() => spaceHeld);
   // Holding ⌥ measures from the selection to the hovered layer (or its parent).
   const [altHeld, setAltHeld] = useState(false);
   const [hover, setHover] = useState<CanvasSelectionItem | null>(null);
   // The layers panel marks the hovered layer's row too (only that row and the last one render).
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the hover, which gestures set through updaters, into the editor store the layers panel reads
   useEffect(() => {
     useCanvasEditorStore.getState().setCanvasHover(hover);
   }, [hover]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears this canvas's hover from the editor store when it unmounts
   useEffect(() => () => useCanvasEditorStore.getState().setCanvasHover(null), []);
   const [drafts, setDrafts] = useState<CanvasFrameDrafts>({});
   const [pendingComment, setPendingComment] = useState<CanvasPendingComment | null>(null);
   // The comment being written, for code that runs outside a render (gestures, agent reveals).
-  const pendingRef = useRef(pendingComment);
-  useLayoutEffect(() => {
-    pendingRef.current = pendingComment;
-  });
+  const isWritingComment = useStableCallback(() => pendingComment !== null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const agentFrames = useActiveAgentFrames(work.id, page.id);
   // Same `${workId}/${pageId}` key as the activity store: which chat writes each active frame.
   const agentActivity = useCanvasActivityStore((state) => state.frames[`${work.id}/${page.id}`]);
   const assetUrl = useCanvasAssetUrls(work.id, work.assets);
-  const renderContext = useMemo(
-    () => ({ assetUrl, fonts: editor.fonts }),
-    [assetUrl, editor.fonts],
-  );
+  const renderContext = { assetUrl, fonts: editor.fonts };
+  const uiHidden = useCanvasEditorStore((state) => state.uiHidden);
 
+  // Drafts give way once the saved document catches up with them.
+  const [draftedFrames, setDraftedFrames] = useState(page.frames);
+  if (draftedFrames !== page.frames) {
+    setDraftedFrames(page.frames);
+    setDrafts((current) => settleDrafts(current, page.frames));
+  }
   // Hidden frames (the layers panel's eye) are not on the canvas at all.
+  // oxlint-disable-next-line t3code/no-manual-memo -- the compiler can't tell page.frames is an array, so the later frames.map in JSX ends its cache scope; the overlay and gesture effects need a stable array
   const frames = useMemo(
     () =>
       page.frames
@@ -142,29 +164,15 @@ export function CanvasViewport({
         .map((frame) => ({ ...frame, ...drafts[frame.id] })),
     [drafts, page.frames],
   );
-  const uiHidden = useCanvasEditorStore((state) => state.uiHidden);
-  const frameById = useMemo(() => new Map(frames.map((frame) => [frame.id, frame])), [frames]);
-  // Drafts give way once the saved document catches up with them.
-  useEffect(() => {
-    setDrafts((current) => {
-      let changed = false;
-      const next: Record<string, Partial<DesignFrame>> = {};
-      for (const [id, draft] of Object.entries(current)) {
-        const saved = page.frames.find((frame) => frame.id === id);
-        if (!saved) {
-          changed = true;
-          continue;
-        }
-        const pending = Object.entries(draft).filter(
-          ([key, value]) => saved[key as keyof DesignFrame] !== value,
-        );
-        if (pending.length !== Object.keys(draft).length) changed = true;
-        if (pending.length) next[id] = Object.fromEntries(pending);
-      }
-      return changed ? next : current;
-    });
-  }, [page.frames]);
+  const frameById = new Map(frames.map((frame) => [frame.id, frame]));
+  // Labels that would cover a neighbouring frame stay hidden (unless the frame is selected).
+  const blockedLabels = framesWithBlockedLabels(
+    frames,
+    editor.viewport.zoom,
+    CANVAS_FRAME_LABEL_HEIGHT,
+  );
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates the imperative gesture layer on its DOM node and clears it on unmount
   useLayoutEffect(() => {
     gestureLayer.current = live.current ? createCanvasGestureLayer(live.current) : null;
     return () => gestureLayer.current?.clear();
@@ -179,7 +187,7 @@ export function CanvasViewport({
     frames,
     tool,
     panning,
-    spaceHeld: () => spaceRef.current,
+    spaceHeld: isSpaceHeld,
     setDrafts,
     setHover,
     text,
@@ -191,7 +199,7 @@ export function CanvasViewport({
     // A comment attaches to a frame; a click beside every frame says where to click instead,
     // unless it only dismissed the comment being written.
     onCommentMissed: () => {
-      if (!pendingRef.current)
+      if (!isWritingComment())
         showCanvasToast(gt("Comments attach to a frame. Click inside one."), "info");
     },
     onRenameFrame: setRenaming,
@@ -201,20 +209,16 @@ export function CanvasViewport({
     countLabel: (count) =>
       gt("{count, plural, one {{count} selected} other {{count} selected}}", { count }),
   });
-  const gestureRef = useRef(gestures);
-  useLayoutEffect(() => {
-    gestureRef.current = gestures;
-  });
-  const wheelPaused = useCallback(() => gestureRef.current.panning(), []);
+  const gestureActive = useStableCallback(() => gestures.active());
+  const wheelPaused = useStableCallback(() => gestures.panning());
   useCanvasViewportCamera({ root, world, pausedWheel: wheelPaused });
-  const viewportElement = useCallback(() => root.current, []);
+  const viewportElement = useStableCallback(() => root.current);
   const zoom = useCanvasCameraCommands(viewportElement);
-  const exports = useMemo(() => makeCanvasExportActions(editor), [editor]);
-  // Choosing the Comment tool shows comments hidden with ⇧C.
+  const exports = makeCanvasExportActions(editor);
+  // Choosing the Comment tool shows comments hidden with ⇧C; ⇧C while it is on still hides them.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the tool lives in the editor store and changes from many places; this un-hides comments in that store
   useEffect(() => {
     if (tool === "comment") showHiddenCanvasComments();
-    // Only a change of tool counts; ⇧C while the tool is on still hides them.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
 
   /** The camera's centre, in world pixels: where pastes and inserted images land. */
@@ -240,8 +244,6 @@ export function CanvasViewport({
         }),
       );
   };
-
-  /* ---------------------------------------------------------------- keyboard */
 
   /** The last opacity digit, while a second one can still make an exact value. */
   const digits = useRef<{ digit: number; time: number } | null>(null);
@@ -425,28 +427,26 @@ export function CanvasViewport({
   // focus it claims the presses it handles itself (a live text edit's ⌘B / ⌘I / ⌘U and undo,
   // otherwise its own shortcuts), so ⌘B bolds instead of toggling the sidebar. Elsewhere the
   // app's shortcuts are untouched.
-  const claim = useRef({ editing: false, selection: 0, singleLayer: false, readOnly, spaceHeld });
-  useLayoutEffect(() => {
-    claim.current = {
-      editing: editingText !== null,
-      selection: selection.length,
-      singleLayer: selection.length === 1 && selection[0]!.kind === "layer",
-      readOnly,
-      spaceHeld,
-    };
-  });
+  const claimState = useStableCallback(() => ({
+    editing: editingText !== null,
+    selection: selection.length,
+    singleLayer: selection.length === 1 && selection[0]!.kind === "layer",
+    readOnly,
+    spaceHeld,
+  }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the canvas's claim with the app's window-level shortcut handler while mounted
   useEffect(
     () =>
       claimShortcuts((event) => {
         const element = root.current;
         const target = event.target;
         if (!element || !(target instanceof Node) || !element.contains(target)) return false;
-        const state = claim.current;
+        const state = claimState();
         if (state.editing) return isCanvasTextEditChord(event, isMac);
         if (!isCanvasKeyTarget(target, element)) return false;
         return matchCanvasShortcut(canvasKeyOf(event, isMac), state) !== null;
       }),
-    [],
+    [claimState],
   );
   // The canvas shows what an agent works on: a frame it starts writing off screen comes into view,
   // unless the user is mid-gesture, typing into a layer or writing a comment.
@@ -458,12 +458,13 @@ export function CanvasViewport({
     cameraPlaced: editor.cameraPlaced,
     camera,
     commands: zoom,
-    busy: () => gestureRef.current.active() || claim.current.editing || pendingRef.current !== null,
+    busy: () => gestureActive() || claimState().editing || isWritingComment(),
   });
   // An undo or redo shows what it changed: once its page shows, the camera brings it into view
   // when less than a quarter of it is on the canvas (the agent reveal's rule), never zooming in.
   const revealRequest = useCanvasEditorStore((state) => state.revealRequest);
   const revealed = useRef(revealRequest?.nonce ?? 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the DOM and moves the live camera when the editor store asks for a reveal
   useEffect(() => {
     const request = revealRequest;
     const element = root.current;
@@ -485,7 +486,8 @@ export function CanvasViewport({
     });
     if (mostlyOutOfView(rects, view, element.clientWidth, element.clientHeight))
       zoom.fit(rects, { maxZoom: view.zoom });
-  }, [camera, editor, frameById, page.id, revealRequest, work.id, zoom]);
+  }, [camera, editor, frameById, page.id, revealRequest, revealed, work.id, zoom]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keyup and blur listeners notice ⌥ released outside the canvas
   useEffect(() => {
     if (!altHeld) return;
     const release = (event: KeyboardEvent) => {
@@ -499,6 +501,7 @@ export function CanvasViewport({
       window.removeEventListener("blur", blur);
     };
   }, [altHeld]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keyup and blur listeners notice space released outside the canvas
   useEffect(() => {
     if (!spaceHeld) return;
     const release = (event: KeyboardEvent) => {
@@ -513,23 +516,19 @@ export function CanvasViewport({
     };
   }, [spaceHeld]);
 
-  /* ---------------------------------------------------------------- paste and drop */
-
-  const pasteRef = useRef(paste);
-  useLayoutEffect(() => {
-    pasteRef.current = paste;
-  });
+  const pasteNow = useStableCallback(paste);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- document paste listener; paste events go to the document, not the focused canvas
   useEffect(() => {
     const element = root.current!;
     const onPaste = (event: ClipboardEvent) => {
       if (editingText) return;
       if (document.activeElement !== element && !element.contains(document.activeElement)) return;
       event.preventDefault();
-      void pasteRef.current(event.clipboardData);
+      void pasteNow(event.clipboardData);
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, [editingText]);
+  }, [editingText, pasteNow]);
 
   /**
    * Files dragged over the canvas: an image on an editable work is taken (a copy, with the drop
@@ -620,42 +619,23 @@ export function CanvasViewport({
     );
   };
 
-  /* ---------------------------------------------------------------- render */
-
   // A frame is renamed in its label. A stable callback keeps the memoised frames still.
-  const editorRef = useRef(editor);
-  useLayoutEffect(() => {
-    editorRef.current = editor;
-  });
-  const renameFrame = useCallback((frameId: string, title: string | null) => {
+  const renameFrame = useStableCallback((frameId: string, title: string | null) => {
     setRenaming(null);
     const value = title?.trim().slice(0, 120);
-    const current = editorRef.current;
-    if (value && value !== current.frame(frameId)?.title)
-      void current.run({ kind: "layout", frames: [{ id: frameId, title: value }] });
-  }, []);
+    if (value && value !== editor.frame(frameId)?.title)
+      void editor.run({ kind: "layout", frames: [{ id: frameId, title: value }] });
+  });
   /** A rename ended with Enter or Escape: the canvas takes the keyboard back. */
-  const focusViewport = useCallback(() => root.current?.focus({ preventScroll: true }), []);
+  const focusViewport = useStableCallback(() => root.current?.focus({ preventScroll: true }));
 
-  // Labels that would cover a neighbouring frame stay hidden (unless the frame is selected).
-  const labelBlockKey = frames
-    .map((frame) => `${frame.id}:${frame.x},${frame.y},${frame.width},${frame.height}`)
-    .join("|");
-  const blockedLabels = useMemo(
-    () => framesWithBlockedLabels(frames, editor.viewport.zoom, CANVAS_FRAME_LABEL_HEIGHT),
-    // The key stands for the frames' boxes, which are all the result depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [labelBlockKey, editor.viewport.zoom],
-  );
   const selectedFrames = new Set(
     selection.filter((item) => item.kind === "frame").map((item) => item.frameId),
   );
   const hoveredFrame = hover?.kind === "frame" ? hover.frameId : null;
-  const agentFrameIds = [...agentFrames];
-  const agentKey = agentFrameIds.join(",");
-  // A stable set, so the memoised overlay re-renders only when the active frames change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const agentFrameSet = useMemo(() => new Set(agentFrameIds), [agentKey]);
+  const agentKey = [...agentFrames].join(",");
+  // Built from the key, so the memoised overlay re-renders only when the active frames change.
+  const agentFrameSet = new Set(agentKey ? agentKey.split(",") : []);
   const worldRect = (frameId: string, layerId: string) => {
     const element = editor.elementFor({ kind: "layer", frameId, layerId });
     const box =
@@ -671,9 +651,11 @@ export function CanvasViewport({
       aria-label={gt("Design canvas")}
       data-canvas-viewport=""
       data-canvas-page={page.id}
-      style={{ "--canvas-page-color": page.color } as React.CSSProperties}
+      style={
+        { "--canvas-page-color": page.color ?? "var(--canvas-backdrop)" } as React.CSSProperties
+      }
       className={cn(
-        "relative size-full touch-none overflow-hidden bg-[var(--canvas-page-color,var(--canvas-backdrop))] outline-none select-none",
+        "relative size-full touch-none overflow-hidden bg-(--canvas-page-color) outline-none select-none",
         panning
           ? "cursor-grab data-[canvas-gesture=pan]:cursor-grabbing"
           : tool === "move"
@@ -727,7 +709,7 @@ export function CanvasViewport({
       {page.frames.length === 0 && !readOnly && !uiHidden ? (
         <Empty data-canvas-empty-hint="" className="pointer-events-none absolute inset-0">
           <EmptyHeader>
-            <EmptyDescription className="text-xs">
+            <EmptyDescription>
               {gt("Press {key} to draw a frame, or ask the agent in the chat.", {
                 key: canvasShortcutLabelFor({ id: "tool", tool: "frame" }),
               })}

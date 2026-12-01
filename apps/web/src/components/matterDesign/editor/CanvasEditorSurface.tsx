@@ -5,11 +5,7 @@ import { CanvasViewport } from "./CanvasViewport";
 
 /**
  * The editor body from the side panel rightwards: the canvas, with the floating toolbar over it,
- * and the inspector column when there is room. The zoom menu sits in the header above (the app's
- * top bar on the canvas route, the pane header in the side pane); `zoomInHeader` off puts it in
- * the toolbar instead. `"slim"` is the narrower column the right-dock pane uses next to the chat;
- * it names the selection at its top, since the pane has no layers panel. The inspector sits on
- * the surrounding surface and meets the canvas at a 1px border.
+ * and the inspector column when there is room.
  */
 export function CanvasEditorSurface({
   inspector,

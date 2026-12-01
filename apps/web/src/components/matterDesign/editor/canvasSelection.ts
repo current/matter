@@ -1,4 +1,6 @@
 import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 import {
   DESIGN_LAYER_ATTRIBUTE,
   DESIGN_VOID_TAGS,
@@ -30,12 +32,9 @@ export type LayerIndex = {
 };
 
 /**
- * The frame's layers as the editor selects them. An inline SVG is one leaf layer (selected
- * as a unit): it is indexed without children and its inner nodes are left out, so
- * hit tests, the layers panel, marquees, drilling, Enter and Tab never reach them. A rich text
- * block follows the same rule: it is indexed with only its text, the spans' text included, and
- * its styled-range spans are left out, so it is one text layer everywhere. Copies, history,
- * exports and the text editor read the frame's full tree, so the SVG and the spans travel whole.
+ * The frame's layers as the editor selects them. An inline SVG is one leaf layer and a rich text
+ * block one text layer (its styled-range spans left out), so selection never reaches inside
+ * either. Copies, history, exports and the text editor read the full tree instead.
  */
 export function indexLayers(tree: DesignLayerTree): LayerIndex {
   const all = new Map(tree.nodes.map((node) => [node.id, node]));
@@ -173,12 +172,10 @@ export function preorderLayers(index: LayerIndex, roots: readonly string[]): str
 }
 
 /**
- * The hit stack: every layer at the point, ancestors
- * first and the deepest last. `exact` are the layers under the point itself, topmost painted
- * first; `near` are layers within the tolerance around it. A near layer counts only inside the
- * topmost exact one, so a thin line in a card is one click away while a neighbouring button a
- * few pixels off never wins over the button under the pointer. `target` is what a click acts
- * on: the deepest near layer inside the topmost one, else the topmost one.
+ * The hit stack at a point, ancestors first. `exact` layers are under the point (topmost first),
+ * `near` ones within the tolerance; a near layer counts only inside the topmost exact one, so a
+ * thin line is one click away but never beats the button under the pointer. `target` is the
+ * deepest near layer inside the topmost one, else the topmost one.
  */
 export function orderHitStack(
   index: LayerIndex,
@@ -255,13 +252,9 @@ function trimWrappers(
 }
 
 /**
- * The click rules. Without a
- * nested selection a click picks the frame's top-level layer under the pointer (full-bleed
- * wrappers skipped). With a nested selection it picks the hit
- * layer at the selection's depth, so siblings and cousins are one click away; a click inside a
- * selected layer keeps it. Cmd/Ctrl picks the deepest layer. A frame that has layers is not
- * selected by a click on its body (null: the click starts a marquee); its label or Cmd selects
- * it, a selected frame stays selected, and an empty frame selects normally.
+ * The click rules: the top-level layer under the pointer (full-bleed wrappers skipped), or the hit
+ * layer at a nested selection's depth; a selected layer keeps a click inside it; Cmd/Ctrl picks the
+ * deepest. A body click on an unselected frame with layers returns null (a marquee starts).
  */
 export function resolveClickSelection(input: {
   frame: Pick<DesignFrame, "id" | "width" | "height" | "layers">;
@@ -361,10 +354,11 @@ const clipText = (text: string) =>
  */
 export function layerLabel(index: LayerIndex, id: string): string {
   const node = index.nodes.get(id);
-  if (!node) return "Layer";
+  if (!node) return m(msg("Layer"));
   if (node.type === "element" && node.attributes["data-name"]?.trim())
     return node.attributes["data-name"].trim();
-  if (node.type === "text") return clipText(node.text.trim()) || "Text";
+  if (node.type === "text")
+    return clipText(node.text.trim()) || m(msg("Text", { $context: "a text layer" }));
   const texts = node.children.flatMap((child) => {
     const layer = index.nodes.get(child);
     return layer?.type === "text" ? [layer.text] : [];
@@ -377,7 +371,7 @@ export function layerLabel(index: LayerIndex, id: string): string {
         .join(" ")
         .trim();
   if (text && isTextOnly(index, id)) return clipText(text);
-  if (node.tag === "img") return node.attributes.alt?.trim() || "Image";
+  if (node.tag === "img") return node.attributes.alt?.trim() || m(msg("Image"));
   if (node.tag === "svg") {
     const name = node.attributes["aria-label"]?.trim();
     return name ? `SVG · ${name.slice(0, 32)}` : "SVG";
@@ -441,13 +435,10 @@ export function frameAtPoint<F extends Pick<DesignFrame, "x" | "y" | "width" | "
 export const MARQUEE_THRESHOLD = 5;
 
 /**
- * What a marquee selects. Without Cmd, a marquee that fully
- * contains a frame selects only the frames it touches. Otherwise fully covered frames are
- * selected, and a partly covered frame contributes the layers the box touches: its top-level
- * layers, or with Cmd the deepest ones, recursing into every container it does not fully
- * contain (a container whose children it misses is picked itself). Touching is enough; boxes
- * are what is visible after clipping (`layerRect`). Hidden and locked layers are skipped with
- * everything inside them.
+ * What a marquee selects: with a frame fully inside (and no Cmd), only the frames it touches.
+ * Otherwise covered frames, plus the touched top-level layers of partly covered ones (with Cmd the
+ * deepest, recursing into containers it does not fully contain). Boxes are clipped (`layerRect`);
+ * hidden and locked layers are skipped with everything inside them.
  */
 export function marqueeSelection(input: {
   frames: readonly Pick<DesignFrame, "id" | "layers">[];

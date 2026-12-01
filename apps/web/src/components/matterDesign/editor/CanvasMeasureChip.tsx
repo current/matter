@@ -12,11 +12,11 @@ const chipClassName = (variant: ChipVariant, className?: string) =>
   cn(
     "pointer-events-none absolute flex items-center whitespace-nowrap tabular-nums",
     variant === "label"
-      ? "h-4 gap-1.5 rounded-[calc(var(--radius-sm)/2)] bg-(--canvas-chip) px-[5px] text-2xs leading-none text-(--canvas-chip-foreground)"
+      ? "h-4 gap-1.5 rounded-xs bg-(--canvas-chip) px-1.25 text-2xs leading-none text-(--canvas-chip-foreground)"
       : variant === "badge"
         ? // The selection-blue W × H badge under the selection.
-          "h-4 gap-1.5 rounded-[calc(var(--radius-sm)/2)] bg-(--canvas-accent) px-[5px] text-2xs leading-none text-white"
-        : "h-[13px] rounded-[calc(var(--radius-sm)/2)] bg-(--canvas-measure) px-[3px] text-3xs leading-none text-white",
+          "h-4 gap-1.5 rounded-xs bg-(--canvas-accent) px-1.25 text-2xs leading-none text-white"
+        : "h-[13px] rounded-xs bg-(--canvas-measure) px-0.75 text-3xs leading-none text-white",
     className,
   );
 const MUTED_CLASS_NAME = "text-(--canvas-chip-muted)";

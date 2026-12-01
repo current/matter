@@ -270,6 +270,7 @@ const zoomMenuItem = (command: ZoomCommand) => (
 /** The zoom percentage, following a wheel zoom before it is committed. */
 function ZoomPercent({ camera, zoom }: { camera: CanvasLiveCamera; zoom: number }) {
   const text = useRef<HTMLSpanElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the live camera, which changes outside React during a gesture
   useLayoutEffect(
     () =>
       camera.subscribe((view) => {
@@ -277,7 +278,11 @@ function ZoomPercent({ camera, zoom }: { camera: CanvasLiveCamera; zoom: number 
       }),
     [camera],
   );
-  return <span ref={text}>{formatZoomPercent(zoom)}</span>;
+  return (
+    <span ref={text} className="tabular-nums">
+      {formatZoomPercent(zoom)}
+    </span>
+  );
 }
 
 /**
@@ -343,17 +348,13 @@ export function CanvasZoomMenu({
             <MenuTrigger
               render={
                 variant === "topbar" ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className={cn("gap-1 tabular-nums", className)}
-                  />
+                  <Button variant="ghost" size="xs" className={className} />
                 ) : (
                   <Button
                     variant="ghost"
                     size={variant === "default" ? "sm" : "xs"}
                     data-canvas-ui=""
-                    className={cn("tabular-nums", variant === "default" && "px-2", className)}
+                    className={className}
                   />
                 )
               }
