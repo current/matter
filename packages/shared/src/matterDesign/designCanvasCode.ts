@@ -10,6 +10,12 @@ import {
 } from "@t3tools/contracts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
 import {
+  DESIGN_SHADER_TAG,
+  type DesignShaderParamValue,
+  designShaderComponentName,
+  readDesignShaderLayer,
+} from "./designCanvasShaders.ts";
+import {
   DESIGN_SVG_TAGS,
   DESIGN_SVG_TEXT_TAGS,
   scopeDesignSvgAttribute,
@@ -585,7 +591,7 @@ function tailwind(styles: Styles): { classes: string[]; inline: Styles } {
 
 const VOID_TAGS = new Set("img input br hr meta link source area col embed track wbr".split(" "));
 const BLOCK_TAGS = new Set(
-  "div p h1 h2 h3 h4 h5 h6 main section article header footer nav aside ul ol li dl dt dd table thead tbody tfoot tr th td caption pre blockquote figure figcaption details summary hr form".split(
+  `div p h1 h2 h3 h4 h5 h6 main section article header footer nav aside ul ol li dl dt dd table thead tbody tfoot tr th td caption pre blockquote figure figcaption details summary hr form ${DESIGN_SHADER_TAG}`.split(
     " ",
   ),
 );
@@ -642,6 +648,17 @@ const REACT_SVG_NAMES = new Set(
     " ",
   ),
 );
+/** A shader layer is the package's React component; these attributes become its props. */
+const SHADER_PACKAGE = "@paper-design/shaders-react";
+const SHADER_ATTRIBUTE = /^(?:type|params|speed|frame)$/;
+
+function shaderProp(name: string, value: DesignShaderParamValue): string {
+  if (typeof value === "string") return `${name}=${jsxAttributeValue(value)}`;
+  if (typeof value === "object")
+    return `${name}={[${value.map((item) => jsString(item, "'")).join(", ")}]}`;
+  return `${name}={${String(value)}}`;
+}
+
 const camelCase = (name: string) =>
   name.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
 
@@ -806,6 +823,7 @@ export function canvasNodeToReact(input: {
     attributes: Readonly<Record<string, string>>,
     styles: Styles,
     svg: ((id: string) => string) | null = null,
+    props: readonly string[] = [],
   ): string => {
     if (!styles.has("box-sizing")) styles.set("box-sizing", "border-box");
     const { classes, inline } =
@@ -819,6 +837,7 @@ export function canvasNodeToReact(input: {
       tag,
       ...(className.length > 0 ? [`className=${jsxAttributeValue(className.join(" "))}`] : []),
       ...jsxAttributes(tag, attributes, svg),
+      ...props,
       ...(inline.size > 0 ? [`style=${styleObject(inline)}`] : []),
     ];
     return `<${parts.join(" ")}`;
@@ -829,8 +848,9 @@ export function canvasNodeToReact(input: {
     styles: Styles,
     body: readonly string[],
     svg: ((id: string) => string) | null = null,
+    props: readonly string[] = [],
   ): string[] => {
-    const open = opening(tag, attributes, styles, svg);
+    const open = opening(tag, attributes, styles, svg, props);
     if (body.length === 0) return [`${open} />`];
     return [`${open}>`, ...body.map((line) => `  ${line}`), `</${tag}>`];
   };
@@ -937,6 +957,25 @@ export function canvasNodeToReact(input: {
   };
 
   const scopes = new Map<string, (id: string) => string>();
+  const shaderComponents = new Set<string>();
+
+  /** Only what the layer stores: the component's own defaults match the canvas's. */
+  const shaderLayer = (node: ElementLayer, styles: Styles): string[] => {
+    const shader = readDesignShaderLayer(node.attributes);
+    if (!shader) return [];
+    const component = designShaderComponentName(shader.type);
+    shaderComponents.add(component);
+    exported.push(node);
+    const props = [
+      ...Object.entries(shader.params).map(([name, value]) => shaderProp(name, value)),
+      ...(node.attributes.speed === undefined ? [] : [`speed={${shader.speed}}`]),
+      ...(node.attributes.frame === undefined ? [] : [`frame={${shader.frame}}`]),
+    ];
+    const attributes = Object.fromEntries(
+      Object.entries(node.attributes).filter(([name]) => !SHADER_ATTRIBUTE.test(name)),
+    );
+    return element(component, attributes, styles, [], null, props);
+  };
 
   const layer = (
     node: ElementLayer,
@@ -945,6 +984,7 @@ export function canvasNodeToReact(input: {
     depth: number,
     svg: string | null = null,
   ): string[] => {
+    if (node.tag === DESIGN_SHADER_TAG) return shaderLayer(node, styles);
     // An inline SVG's IDs are scoped to it, as on the canvas; its descendants share its scope.
     const scope = svg ?? (node.tag === "svg" ? node.id : null);
     const context = {
@@ -1046,8 +1086,13 @@ export function canvasNodeToReact(input: {
         designKeyframesUsedBy(layerId === null ? frame : {}, exported).has(rule.name),
       )
     : [];
+  const imports =
+    shaderComponents.size > 0
+      ? [`import { ${[...shaderComponents].sort().join(", ")} } from "${SHADER_PACKAGE}";`, ""]
+      : [];
   return [
     ...header,
+    ...imports,
     ...tokenComment(input.tokens, input.tokenModes, frame, lines),
     ...motionComment(designKeyframesCss(keyframes), lines ? hoverRules : []),
     "export default function () {",

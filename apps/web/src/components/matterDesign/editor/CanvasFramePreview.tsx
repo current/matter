@@ -28,7 +28,8 @@ export const CanvasFramePreview = memo(function CanvasFramePreview({
   useLayoutEffect(() => {
     const element = host.current!;
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
-    renderDesignFrame(shadow, frame, context);
+    const renderer = renderDesignFrame(shadow, frame, context);
+    return renderer.dispose;
   }, [context, frame]);
   return <div ref={host} inert style={{ width: frame.width, height: frame.height }} />;
 });

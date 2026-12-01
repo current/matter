@@ -12,17 +12,27 @@ import {
   DESIGN_SVG_TEXT_TAGS,
   designSvgAttributeProblem,
 } from "./designCanvasSvg.ts";
+import {
+  DESIGN_SHADER_ATTRIBUTES,
+  DESIGN_SHADER_TAG,
+  designShaderParamsProblem,
+  isDesignShaderAttributeAllowed,
+} from "./designCanvasShaders.ts";
 
 /** The family a font asset is known by in designs: its catalog name or a work-local name. */
 export const designFontFamily = (asset: CanvasAsset) => asset.font?.family ?? `Canvas-${asset.id}`;
 
 export const DESIGN_LAYER_ATTRIBUTE = "data-matter-layer-id";
 export const DESIGN_HTML_TAGS = new Set(
-  "div span p h1 h2 h3 h4 h5 h6 main section article header footer nav aside ul ol li dl dt dd table thead tbody tfoot tr th td caption colgroup col br hr pre code blockquote strong em b i u s small sub sup mark label button input textarea select option optgroup progress meter details summary figure figcaption img a".split(
+  `div span p h1 h2 h3 h4 h5 h6 main section article header footer nav aside ul ol li dl dt dd table thead tbody tfoot tr th td caption colgroup col br hr pre code blockquote strong em b i u s small sub sup mark label button input textarea select option optgroup progress meter details summary figure figcaption img a ${DESIGN_SHADER_TAG}`.split(
     " ",
   ),
 );
 export const DESIGN_VOID_TAGS = new Set(["br", "hr", "col", "img", "input"]);
+/** What a shader layer keeps besides its shader attributes: identity, style and labels. */
+const SHADER_COMMON_ATTRIBUTES = new Set(
+  "id class style title role aria-label aria-hidden aria-labelledby aria-describedby".split(" "),
+);
 const ATTRIBUTES = new Set(
   "id class style title role aria-label aria-hidden aria-labelledby aria-describedby alt width height colspan rowspan type value placeholder checked disabled selected min max step open for name".split(
     " ",
@@ -36,6 +46,10 @@ const ATTRIBUTES = new Set(
 export function isDesignAttributeAllowed(tag: string, name: string, value: string): boolean {
   if (name === DESIGN_LAYER_ATTRIBUTE) return false;
   if (DESIGN_SVG_TAGS.has(tag)) return designSvgAttributeProblem(tag, name, value) === null;
+  if (tag === DESIGN_SHADER_TAG)
+    return DESIGN_SHADER_ATTRIBUTES.has(name)
+      ? isDesignShaderAttributeAllowed(name, value)
+      : SHADER_COMMON_ATTRIBUTES.has(name) || /^data-[a-z0-9_.:-]+$/.test(name);
   return (
     ATTRIBUTES.has(name) ||
     /^data-[a-z0-9_.:-]+$/.test(name) ||
@@ -130,6 +144,11 @@ export function validateDesignLayers(
       );
     if (DESIGN_VOID_TAGS.has(node.tag) && node.children.length > 0)
       throw new Error("This element cannot contain children.");
+    if (node.tag === DESIGN_SHADER_TAG) {
+      if (node.children.length > 0) throw new Error("A shader layer cannot contain children.");
+      const problem = designShaderParamsProblem(node.attributes.type ?? "", node.attributes.params);
+      if (problem) throw new Error(problem);
+    }
     for (const [name, value] of Object.entries(node.attributes))
       if (!isDesignAttributeAllowed(node.tag, name, value))
         throw new Error(

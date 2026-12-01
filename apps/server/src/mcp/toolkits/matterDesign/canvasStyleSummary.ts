@@ -1,4 +1,8 @@
 import type { DesignFrame } from "@t3tools/contracts";
+import {
+  DESIGN_SHADER_TAG,
+  readDesignShaderLayer,
+} from "@t3tools/shared/matterDesign/designCanvasShaders";
 
 import { parseDeclarations } from "../../../matter/design/designCanvasInline.ts";
 
@@ -50,17 +54,21 @@ const top = (tally: Tally, limit: number) =>
 
 const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\([^()]*\)/gi;
 const LENGTH = /^-?\d*\.?\d+px$/;
+/** A shader's colours, written by `designFrameStyles` as one declaration of its own. */
+const SHADER_COLORS = "--matter-shader-colors";
 
 const colorRole = (property: string) =>
-  property === "color"
-    ? "text"
-    : property === "background" || property === "background-color"
-      ? "fill"
-      : property.startsWith("border") || property.startsWith("outline")
-        ? "line"
-        : property === "box-shadow"
-          ? "shadow"
-          : undefined;
+  property === SHADER_COLORS
+    ? "shader"
+    : property === "color"
+      ? "text"
+      : property === "background" || property === "background-color"
+        ? "fill"
+        : property.startsWith("border") || property.startsWith("outline")
+          ? "line"
+          : property === "box-shadow"
+            ? "shadow"
+            : undefined;
 
 /**
  * The fonts, colours, type sizes, radii and spacing a set of inline styles uses, most used
@@ -123,6 +131,17 @@ export const designFrameStyles = (frame: Pick<DesignFrame, "style" | "layers">) 
     if (node?.type !== "element") return;
     const style = node.attributes.style;
     if (style) styles.push(style);
+    if (node.tag === DESIGN_SHADER_TAG) {
+      const params = readDesignShaderLayer(node.attributes)?.params ?? {};
+      const colors = Object.values(params).flatMap((value) =>
+        Array.isArray(value)
+          ? value
+          : typeof value === "string" && value.startsWith("#")
+            ? [value]
+            : [],
+      );
+      if (colors.length > 0) styles.push(`${SHADER_COLORS}:${colors.join(" ")}`);
+    }
     if (node.tag !== "svg") for (const child of node.children) visit(child);
   };
   for (const root of frame.layers.roots) visit(root);

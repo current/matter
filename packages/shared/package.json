@@ -723,6 +723,10 @@
       "types": "./src/matterDesign/designCanvasPages.ts",
       "import": "./src/matterDesign/designCanvasPages.ts"
     },
+    "./matterDesign/designCanvasShaders": {
+      "types": "./src/matterDesign/designCanvasShaders.ts",
+      "import": "./src/matterDesign/designCanvasShaders.ts"
+    },
     "./matterDesign/designCanvasSvg": {
       "types": "./src/matterDesign/designCanvasSvg.ts",
       "import": "./src/matterDesign/designCanvasSvg.ts"

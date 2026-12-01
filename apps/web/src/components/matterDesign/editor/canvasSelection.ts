@@ -2,6 +2,10 @@ import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import {
+  designShaderLabel,
+  isDesignShaderType,
+} from "@t3tools/shared/matterDesign/designCanvasShaders";
+import {
   DESIGN_VOID_TAGS,
   isDesignSvgLayer,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
@@ -355,6 +359,10 @@ export function layerLabel(index: LayerIndex, id: string): string {
         .trim();
   if (text && isTextOnly(index, id)) return clipText(text);
   if (node.tag === "img") return node.attributes.alt?.trim() || m(msg("Image"));
+  if (node.tag === "matter-shader")
+    return isDesignShaderType(node.attributes.type)
+      ? designShaderLabel(node.attributes.type)
+      : m(msg("Shader"));
   if (node.tag === "svg") {
     const name = node.attributes["aria-label"]?.trim();
     return name ? `SVG · ${name.slice(0, 32)}` : "SVG";

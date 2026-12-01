@@ -331,21 +331,25 @@ export function serveCanvas(
         const { tokenMode: _mode, ...unmoded } = frame;
         frames.push(
           patch
-            ? Object.assign({}, layoutGridPatched(patch.tokenMode === null ? unmoded : frame, patch.layoutGrid), {
-                x: patch.x ?? frame.x,
-                y: patch.y ?? frame.y,
-                width: patch.width ?? frame.width,
-                height: patch.height ?? frame.height,
-                title: patch.title ?? frame.title,
-                ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
-                ...(patch.locked !== undefined ? { locked: patch.locked } : {}),
-                ...(patch.tokenMode ? { tokenMode: patch.tokenMode } : {}),
-                // Like the store: a new mode changes what the frame renders.
-                ...(patch.tokenMode !== undefined &&
-                (patch.tokenMode ?? undefined) !== frame.tokenMode
-                  ? { revision: frame.revision + 1 }
-                  : {}),
-              })
+            ? Object.assign(
+                {},
+                layoutGridPatched(patch.tokenMode === null ? unmoded : frame, patch.layoutGrid),
+                {
+                  x: patch.x ?? frame.x,
+                  y: patch.y ?? frame.y,
+                  width: patch.width ?? frame.width,
+                  height: patch.height ?? frame.height,
+                  title: patch.title ?? frame.title,
+                  ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
+                  ...(patch.locked !== undefined ? { locked: patch.locked } : {}),
+                  ...(patch.tokenMode ? { tokenMode: patch.tokenMode } : {}),
+                  // Like the store: a new mode changes what the frame renders.
+                  ...(patch.tokenMode !== undefined &&
+                  (patch.tokenMode ?? undefined) !== frame.tokenMode
+                    ? { revision: frame.revision + 1 }
+                    : {}),
+                },
+              )
             : frame,
         );
       }

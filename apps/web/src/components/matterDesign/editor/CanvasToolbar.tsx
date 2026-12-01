@@ -21,6 +21,7 @@ import {
   ImageIcon,
   RedoIcon,
   RectangleIcon,
+  ShaderIcon,
   TextToolIcon,
   UndoIcon,
   VectorIcon,
@@ -212,13 +213,14 @@ export function CanvasFloatingToolbar({
       <Icon />
     </ToolTooltip>
   );
-  const insertImage = (selected: File) => {
+  const viewportCenter = () => {
     const element = viewportElement();
-    const center = element
+    return element
       ? screenToWorld(editor.camera.get(), element.clientWidth / 2, element.clientHeight / 2)
       : { x: 0, y: 0 };
-    void editor.commands.placeImage(selected, null, center);
   };
+  const insertImage = (selected: File) =>
+    void editor.commands.placeImage(selected, null, viewportCenter());
   return (
     <div className="pointer-events-none absolute inset-x-2 bottom-3 z-20 flex justify-center">
       <div
@@ -238,6 +240,16 @@ export function CanvasFloatingToolbar({
           onClick={() => file.current?.click()}
         >
           <ImageIcon />
+        </ActionButton>
+        <ActionButton
+          label={gt("Insert shader")}
+          disabled={editor.readOnly}
+          onClick={() => {
+            void editor.commands.insertShader(viewportCenter());
+            refocus();
+          }}
+        >
+          <ShaderIcon />
         </ActionButton>
         {TOOLBAR_SEPARATOR}
         {renderTool(COMMENT_TOOL)}

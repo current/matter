@@ -39,6 +39,15 @@ import {
   mergeDesignKeyframes,
 } from "@t3tools/shared/matterDesign/designCanvasMotion";
 import {
+  DESIGN_SHADER_FRAME,
+  DESIGN_SHADER_SPEED,
+  DESIGN_SHADER_TAG,
+  DESIGN_SHADER_TYPES,
+  isDesignShaderType,
+  normalizeDesignShaderParams,
+  serializeDesignShaderParams,
+} from "@t3tools/shared/matterDesign/designCanvasShaders";
+import {
   inlineDesignStyles,
   parseDesignKeyframes,
   parseDeclarations,
@@ -200,6 +209,7 @@ function importNotes() {
     identity: new Set<string>(),
     attributes: new Set<string>(),
     controls: new Set<string>(),
+    shaders: new Set<string>(),
   };
   const attribute = (tag: string, name: string) => {
     const item = `${name} on <${tag}>`;
@@ -227,6 +237,7 @@ function importNotes() {
         `Dropped attributes canvas layers do not keep: ${listOf(kinds.attributes)}`,
       kinds.controls.size &&
         `Drew form controls as static layers in the design's colors: ${listOf(kinds.controls)}`,
+      ...kinds.shaders,
     ].filter((line): line is string => typeof line === "string");
   return { kinds, attribute, lines };
 }
@@ -299,6 +310,48 @@ function countSubtree(node: DefaultTreeAdapterTypes.ChildNode, limit: number): n
 const attributeOf = (node: DefaultTreeAdapterTypes.Element, name: string) =>
   node.attrs.find((attr) => !attr.namespace && attr.name === name)?.value;
 const styleOf = (node: DefaultTreeAdapterTypes.Element) => attributeOf(node, "style") ?? "";
+
+/**
+ * A shader attribute as stored: `params` normalized against the shader's catalog (unknown params
+ * dropped, numbers clamped), `speed` and `frame` clamped. Each change is reported; null when
+ * nothing usable is left.
+ */
+function normalizeDesignShaderAttribute(
+  type: string,
+  name: "params" | "speed" | "frame",
+  value: string,
+  report: (message: string) => void,
+): string | null {
+  if (name !== "params") {
+    const range = name === "speed" ? DESIGN_SHADER_SPEED : DESIGN_SHADER_FRAME;
+    const number = Number(value);
+    if (value.trim() === "" || !Number.isFinite(number)) {
+      report(
+        `Dropped shader ${name} "${value}": expected a number from ${range.min} to ${range.max}`,
+      );
+      return null;
+    }
+    const clamped = Math.round(Math.min(range.max, Math.max(range.min, number)) * 10_000) / 10_000;
+    if (clamped !== number)
+      report(`Clamped shader ${name} to ${clamped} (${range.min} to ${range.max})`);
+    return String(clamped);
+  }
+  if (!isDesignShaderType(type)) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    report(`Dropped shader params: not valid JSON (write params='{"colors":["#ff5500"]}')`);
+    return null;
+  }
+  const normalized = normalizeDesignShaderParams(type, parsed);
+  for (const line of normalized.dropped) report(line);
+  return Object.keys(normalized.params).length > 0
+    ? serializeDesignShaderParams(normalized.params)
+    : null;
+}
+
+const SHADER_TYPE_LIST = DESIGN_SHADER_TYPES.join(", ");
 
 /** A parsed child as its parent's whitespace rule sees it. */
 type ChildKind = "blank" | "inline" | "block" | "none";
@@ -528,6 +581,32 @@ export function importDesignLayers(
       nodes.push(...copied.nodes);
       checkLimits(depth);
       return [...copied.roots];
+    }
+    if (node.tagName === DESIGN_SHADER_TAG) {
+      // A shader holds nothing: what the parser put inside it (`<matter-shader … />` does not
+      // close it) follows it instead, as it would after a void element.
+      const after = copyChildren(node, depth, context);
+      const type = attributeOf(node, "type") ?? "";
+      if (!isDesignShaderType(type)) {
+        notes.kinds.removed.add(
+          `<${DESIGN_SHADER_TAG}${type ? ` type="${type}"` : ""}> (${type ? "unknown" : "missing"} shader type; use one of: ${SHADER_TYPE_LIST})`,
+        );
+        return after;
+      }
+      const id = makeId();
+      const attributes: Record<string, string> = {};
+      const report = (message: string) => notes.kinds.shaders.add(message);
+      for (const attr of node.attrs) {
+        const name = attr.name;
+        if (!attr.namespace && (name === "params" || name === "speed" || name === "frame")) {
+          const value = normalizeDesignShaderAttribute(type, name, attr.value, report);
+          if (value !== null) attributes[name] = value;
+        } else if (!attr.namespace && isDesignAttributeAllowed(DESIGN_SHADER_TAG, name, attr.value))
+          attributes[name] = attr.value;
+        else notes.attribute(DESIGN_SHADER_TAG, attr.prefix ? `${attr.prefix}:${name}` : name);
+      }
+      nodes.push({ id, type: "element", tag: DESIGN_SHADER_TAG, attributes, children: [] });
+      return [id, ...after];
     }
     if (node.tagName === "style") {
       // Stylesheets are not layers: the caller inlines them into element styles.
@@ -1051,11 +1130,34 @@ function applyDesignLayerOperations(
           if (Object.keys(operation.attributes).length > 100)
             throw new Error("At most 100 attributes per operation.");
           const resolved: Record<string, string | null> = {};
-          for (const [key, value] of Object.entries(operation.attributes)) {
+          const shaderType = operation.attributes.type ?? node.attributes.type ?? "";
+          const entries = Object.entries(operation.attributes);
+          // An agent's new type re-checks the params it keeps, so a swap is not refused for them.
+          if (
+            options.agent &&
+            node.tag === DESIGN_SHADER_TAG &&
+            operation.attributes.type &&
+            !Object.hasOwn(operation.attributes, "params") &&
+            node.attributes.params !== undefined
+          )
+            entries.push(["params", node.attributes.params]);
+          for (const [key, written] of entries) {
+            // Agents get the import's leniency for shader values: clamped and reported.
+            const value =
+              options.agent &&
+              written !== null &&
+              node.tag === DESIGN_SHADER_TAG &&
+              (key === "params" || key === "speed" || key === "frame")
+                ? normalizeDesignShaderAttribute(shaderType, key, written, (message) =>
+                    dropped.push(`${message} (operations[${index}])`),
+                  )
+                : written;
             if (
               !(value === null && key === "src" && node.tag === "img") &&
               // Removing an SVG attribute is always safe; its value rules apply to new values.
               !(value === null && DESIGN_SVG_TAGS.has(node.tag)) &&
+              // Without params, speed or frame a shader draws its defaults; it always needs a type.
+              !(value === null && node.tag === DESIGN_SHADER_TAG && key !== "type") &&
               !isDesignAttributeAllowed(node.tag, key, value ?? "")
             )
               throw new Error(

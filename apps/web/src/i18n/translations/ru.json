@@ -3704,10 +3704,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "на компьютере, который открыл эту страницу"
-      ]
+      "c": [" ", "на компьютере, который открыл эту страницу"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3719,10 +3716,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· этот доступ получит любой, кто это запустит"
-      ]
+      "c": [" ", "· этот доступ получит любой, кто это запустит"]
     }
   ],
   "c54cc9c75db9dc58": "Подтверждайте только тот вход, который вы только что начали.",
@@ -14201,6 +14195,7 @@
   "6274187e97cf331c": "Rectangle",
   "f40b56bc5221377a": "Canvas tools",
   "b034a71af6934482": "Insert image",
+  "124a5df2a9b25338": "Insert shader",
   "e159b47bd61786e0": "Redo",
   "9cd1a839d7fadda0": "Zoom to 100%",
   "9fe89dc773e2a0fb": "Zoom to fit",
@@ -14261,6 +14256,7 @@
   "8b5d3987179992bd": "Layer",
   "afd95de1dc233b3b": "Text",
   "169c47b517da71bc": "Image",
+  "13dd3edf0b96d93d": "Shader",
   "6d7611d4756ce8dc": "Clipboard access denied. Allow clipboard permissions and try again.",
   "0d6d7c69face23bf": "Copied as PNG",
   "5cd3f66f0be37c55": "Copy as PNG failed",
@@ -14503,6 +14499,17 @@
   "b8f113fa49582575": "Selection colors",
   "569b5a68de3bb090": "Selection color {number}",
   "bcd3f9c9f39e326a": "{count, plural, one {Show {count} color} other {Show all {count} colors}}",
+  "d7220348ab3d35b5": "Shader type",
+  "8e20036a8a6324b3": "Needs an image",
+  "8da4605326464f0c": "{name} {index}",
+  "872fb49973c1ab28": "Remove color",
+  "55c7fbb6f61063bc": "None",
+  "c570212b22fc863a": "Type",
+  "c10f66d628754b10": "Speed",
+  "338f070b521c028b": "Frame",
+  "640e47cb4b27c93f": "Still frame",
+  "4e9673454636a7bf": "ms",
+  "26895a1c2b5d4982": "Sizing",
   "cb4ef19f8bc901df": "Normal",
   "0a742c9a1116c679": "Darken",
   "631b07101e31cab1": "Multiply",

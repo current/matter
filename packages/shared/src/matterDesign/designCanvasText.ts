@@ -20,7 +20,16 @@ export const DESIGN_TEXT_TAGS: ReadonlySet<string> = new Set(
   ),
 );
 /** Elements that never hold editable text, whatever their children. */
-const NOT_TEXT_TAGS = new Set(["img", "input", "br", "hr", "select", "textarea", "svg"]);
+const NOT_TEXT_TAGS = new Set([
+  "img",
+  "input",
+  "br",
+  "hr",
+  "select",
+  "textarea",
+  "svg",
+  "matter-shader",
+]);
 /** Text blocks whose content the HTML parser keeps as text only: no styled ranges inside. */
 const PLAIN_ONLY_TAGS = new Set(["option", "optgroup"]);
 
