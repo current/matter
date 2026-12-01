@@ -11,7 +11,7 @@ import {
   makeDesignToolOperations,
   type DesignToolOperations,
 } from "../../mcp/toolkits/matterDesign/canvasLibraryTools.ts";
-import { MATTER_DESIGN_PRIMER } from "../../mcp/toolkits/matterDesign/guide.ts";
+import { matterDesignPrimer } from "../../mcp/toolkits/matterDesign/guide.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { makeCanvasFontService } from "./canvasFonts.ts";
@@ -64,8 +64,10 @@ const make = Effect.gen(function* () {
   yield* Effect.acquireRelease(
     Effect.sync(() => {
       registerMatterDesignTurnContext(stateDir);
+      // Sessions don't pass a thread id here; each session start takes the next example order.
+      let sessions = 0;
       setAddonRuntimeInstructions(MATTER_DESIGN_ADDON_ID, () =>
-        isDesignCanvasEnabled() ? MATTER_DESIGN_PRIMER : "",
+        isDesignCanvasEnabled() ? matterDesignPrimer(String(sessions++)) : "",
       );
     }),
     () =>

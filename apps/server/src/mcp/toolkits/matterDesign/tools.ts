@@ -23,7 +23,7 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
-import { DEVICE_SIZES_TEXT, GUIDE_FIRST } from "./guide.ts";
+import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 
 // Matter fork: listed only while the matter-design add-on is on (see McpHttpServer).
 
@@ -59,9 +59,9 @@ const FrameInput = Schema.Struct({ ...CanvasPageInput.fields, frameId: DesignFra
 const GuideTool = Tool.make("design_guide", {
   ...shared,
   description:
-    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from the brief before the first write and the mandatory screenshot review to design quality and the HTML the canvas accepts. On a new design, write the brief (moods, palette hexes with roles, type, direction) as chat text in the same response, before this call. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame.',
+    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from where the look comes from and the brief before the first write to the mandatory screenshot review, craft, taste defaults and the HTML the canvas accepts. On a new design on an empty canvas, write the brief (source, palette hexes with roles, type, direction) as chat text in the same response, before this call. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame. Optional style registers, loaded only when the user\'s direction or the brief calls for one, never by default: topic "tactile" (layered, quiet, hardware-like product UI).',
   parameters: Schema.Struct({
-    topic: Schema.optional(Schema.Literals(["guide", "mobile-status-bar"])),
+    topic: Schema.optional(Schema.Literals(MATTER_DESIGN_GUIDE_TOPICS)),
   }),
   success: TextResult,
   toModelOutput: asText,
@@ -107,7 +107,7 @@ const OpenCanvasTool = Tool.make("design_open_canvas", {
 
 const ReadCanvasTool = Tool.make("design_read_canvas", {
   ...shared,
-  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, plus the work's pages and assets with font weights. ${GUIDE_FIRST}`,
+  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, the work's pages and assets with font weights, and styleSummary: the fonts, colours, type sizes, radii and spacing the work's frames use, most used first, to match when adding to it. ${GUIDE_FIRST}`,
   parameters: CanvasPageInput,
   success: Result,
 })
@@ -162,7 +162,7 @@ const UpdatePagesTool = Tool.make("design_update_pages", {
 
 const PutFrameTool = Tool.make("design_put_frame", {
   ...shared,
-  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults (product UI: background #FFFFFF); then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults (background: the brief's ground, #FFFFFF by default for product UI); then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({ ...CanvasPutFrameInput.fields, verdict: Verdict }),
   success: Result,
 })

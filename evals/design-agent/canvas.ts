@@ -8,7 +8,8 @@ import {
   searchDesignIcons,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import { CANVAS_SCREENSHOT_REVIEW } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
-import { attribute, htmlTags } from "./grade.ts";
+import type { Seed } from "./direction.ts";
+import { attribute, htmlTags, parseDeclarations } from "./grade.ts";
 
 /** A tool result as the Messages API takes it. */
 export type ToolResult = {
@@ -31,6 +32,9 @@ type Layer = {
   readonly parentId: string | null;
   readonly tag: string;
   readonly name: string | undefined;
+  readonly style: string | undefined;
+  /** The text right inside the element, for tree previews. */
+  readonly text: string | undefined;
 };
 type Frame = {
   readonly id: string;
@@ -38,7 +42,10 @@ type Frame = {
   width: number;
   height: number;
   revision: number;
+  style: string;
   layers: Array<Layer>;
+  /** Every HTML written into it, in order (the seed's source first). */
+  sources: Array<string>;
 };
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -63,11 +70,17 @@ export const makeFakeCanvas = (options: {
   readonly placeholderPng: string;
   /** The real bundled icon sets, so design_icons answers as the server does. */
   readonly iconSets?: DesignIconSets;
+  /** A frame already on the canvas, which this chat is linked to. */
+  readonly seed?: Seed;
+  /** What design_read_canvas adds about the styles in use, as the server summarizes them. */
+  readonly styleSummary?: (
+    frames: ReadonlyArray<{ readonly style: string; readonly html: ReadonlyArray<string> }>,
+  ) => unknown;
 }) => {
   const workId = "work_1";
   const pageId = "page_1";
-  let created = false;
-  let title = "Untitled";
+  let created = options.seed !== undefined;
+  let title = options.seed === undefined ? "Untitled" : "Household settings";
   const frames: Array<Frame> = [];
   let nextLayer = 1;
   let nextFrame = 1;
@@ -103,11 +116,14 @@ export const makeFakeCanvas = (options: {
       if (tag.name === "style") continue;
       const id = `n${nextLayer++}`;
       const parent = stack.at(-1) ?? null;
+      const next = html.slice(tag.end).split("<")[0]!.trim();
       frame.layers.push({
         id,
         parentId: parent,
         tag: tag.name,
-        name: attribute(tag.attributes, "layer-name"),
+        name: attribute(tag.attributes, "layer-name") ?? attribute(tag.attributes, "data-name"),
+        style: attribute(tag.attributes, "style"),
+        text: tag.empty || next === "" ? undefined : next.slice(0, 40),
       });
       if (parent === parentId) roots.push(id);
       if (tag.name === "svg" && !tag.empty) svgDepth = 1;
@@ -123,18 +139,52 @@ export const makeFakeCanvas = (options: {
     frame.layers = frame.layers.filter((layer) => !doomed.has(layer.id));
   };
 
+  if (options.seed !== undefined) {
+    const seed: Frame = {
+      id: "frame_account",
+      title: options.seed.title,
+      width: options.seed.width,
+      height: options.seed.height,
+      revision: 1,
+      style: options.seed.style,
+      layers: [],
+      sources: [options.seed.html],
+    };
+    addLayers(seed, options.seed.html, null);
+    frames.push(seed);
+  }
+
   const frameSummary = (frame: Frame) => ({
     id: frame.id,
     title: frame.title,
     width: frame.width,
     height: frame.height,
     revision: frame.revision,
-    layerCount: frame.layers.length,
+    style: frame.style,
+    layers: frame.layers.length,
+    rootNodeIds: frame.layers.filter((layer) => layer.parentId === null).map((layer) => layer.id),
   });
+  const assets = () =>
+    (options.seed?.fonts ?? []).flatMap((font) =>
+      font.weights.map((weight, index) => ({
+        id: `font_${font.family.replace(/\W/g, "")}_${index}`,
+        fontFamily: font.family,
+        weight,
+        style: "normal",
+      })),
+    );
   const canvasState = () => ({
     workId,
     title,
     pages: [{ id: pageId, name: "Page 1", frames: frames.map(frameSummary) }],
+    assets: assets(),
+    ...(options.styleSummary === undefined
+      ? {}
+      : {
+          styleSummary: options.styleSummary(
+            frames.map((frame) => ({ style: frame.style, html: frame.sources })),
+          ),
+        }),
   });
   const layerTree = (frame: Frame) => ({
     frameId: frame.id,
@@ -144,6 +194,7 @@ export const makeFakeCanvas = (options: {
       parentId: layer.parentId,
       tag: layer.tag,
       ...(layer.name === undefined ? {} : { name: layer.name }),
+      ...(layer.text === undefined ? {} : { text: layer.text }),
     })),
   });
   const targetFrame = (input: Readonly<Record<string, unknown>>) =>
@@ -175,9 +226,13 @@ export const makeFakeCanvas = (options: {
       width: 0,
       height: 0,
       revision: 0,
+      style: "",
       layers: [],
+      sources: [],
     };
     frame.title = typeof spec.title === "string" ? spec.title : frame.title;
+    frame.style = typeof spec.style === "string" ? spec.style : frame.style;
+    frame.sources = [html];
     frame.width = numberOr(spec.width, frame.width);
     frame.height = numberOr(spec.height, frame.height);
     frame.layers = [];
@@ -217,6 +272,8 @@ export const makeFakeCanvas = (options: {
     }
     const createdNodeIds: Array<string> = [];
     for (const operation of operations) {
+      if (isRecord(operation) && typeof operation.html === "string")
+        frame.sources.push(operation.html);
       if (!isRecord(operation) || typeof operation.html !== "string") {
         if (
           isRecord(operation) &&
@@ -289,7 +346,29 @@ export const makeFakeCanvas = (options: {
       case "design_read_selection": {
         const frame = targetFrame(input);
         if (tool === "design_read_selection") return text({ selection: [] });
-        return frame === undefined ? text("No frames on this page yet.") : text(layerTree(frame));
+        if (frame === undefined) return text("No frames on this page yet.");
+        // The real tools return computed styles and code; the source HTML carries the same values.
+        if (tool === "design_read_code" || input.format === "html")
+          return text({ text: `<div style="${frame.style}">${frame.sources.join("")}</div>` });
+        if (tool === "design_read_styles") {
+          const ids = Array.isArray(input.layerIds) ? input.layerIds : [];
+          return text({
+            frameId: frame.id,
+            layers: frame.layers
+              .filter((layer) => ids.includes(layer.id))
+              .map((layer) => ({
+                id: layer.id,
+                tag: layer.tag,
+                styles: Object.fromEntries(
+                  parseDeclarations(layer.style ?? "").map((entry) => [
+                    entry.property,
+                    entry.value,
+                  ]),
+                ),
+              })),
+          });
+        }
+        return text(layerTree(frame));
       }
       case "design_find_layers": {
         const query = String(input.query ?? input.name ?? "").toLowerCase();

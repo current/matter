@@ -9,7 +9,7 @@ export type Step =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "call"; readonly tool: string; readonly input: unknown };
 
-export type Check = { readonly id: CheckId; readonly pass: boolean; readonly reason: string };
+export type Check = { readonly id: string; readonly pass: boolean; readonly reason: string };
 export const CHECK_IDS = [
   "brief-first",
   "small-groups",
@@ -122,7 +122,7 @@ export const htmlTags = (html: string): Array<HtmlTag> =>
   });
 
 /** End offset of the element whose start tag is `tags[index]`, or the end of the HTML. */
-const elementEnd = (tags: ReadonlyArray<HtmlTag>, index: number, html: string) => {
+export const elementEnd = (tags: ReadonlyArray<HtmlTag>, index: number, html: string) => {
   const open = tags[index]!;
   if (open.empty) return open.end;
   let depth = 0;
@@ -252,7 +252,7 @@ const styleObjectDeclarations = (style: Readonly<Record<string, unknown>>): Arra
         : [],
   );
 
-const decodeEntities = (text: string) =>
+export const decodeEntities = (text: string) =>
   text
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
@@ -306,16 +306,16 @@ export const writtenBy = (input: unknown): Written => {
   return { html, declarations };
 };
 
-const calls = (steps: ReadonlyArray<Step>) =>
+export const calls = (steps: ReadonlyArray<Step>) =>
   steps.flatMap((step, index) =>
     step.kind === "call" ? [{ ...step, tool: bareToolName(step.tool), index }] : [],
   );
 
-const writes = (steps: ReadonlyArray<Step>) =>
+export const writes = (steps: ReadonlyArray<Step>) =>
   calls(steps).filter((call) => WRITE_TOOLS.has(call.tool));
 
 /** Custom properties declared anywhere in the run, so `var(--bg)` resolves to its colour. */
-const customProperties = (written: ReadonlyArray<Written>) => {
+export const customProperties = (written: ReadonlyArray<Written>) => {
   const map = new Map<string, string>();
   for (const declaration of written.flatMap((entry) => entry.declarations)) {
     if (declaration.property.startsWith("--")) map.set(declaration.property, declaration.value);
@@ -323,7 +323,7 @@ const customProperties = (written: ReadonlyArray<Written>) => {
   return map;
 };
 
-const resolveVars = (value: string, vars: ReadonlyMap<string, string>, depth = 0): string =>
+export const resolveVars = (value: string, vars: ReadonlyMap<string, string>, depth = 0): string =>
   depth > 6
     ? value
     : value.replace(
@@ -394,7 +394,7 @@ const numbers = (body: string) =>
 
 const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
 
-const fromHex = (hex: string): Rgb | undefined => {
+export const fromHex = (hex: string): Rgb | undefined => {
   const digits = hex.slice(1);
   if (![3, 4, 6, 8].includes(digits.length)) return undefined;
   const full = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join("") : digits;
@@ -546,28 +546,51 @@ export const accentFamilies = (accents: ReadonlyArray<Rgb>) => {
 };
 
 /** 1. A brief with moods and a hex palette, in assistant text, before any mutating call. */
-export const checkBriefFirst = (steps: ReadonlyArray<Step>): Check => {
+/** Assistant text before the first mutating call: where the brief must be. */
+export const briefText = (steps: ReadonlyArray<Step>) => {
   const mutation = calls(steps).find((call) => MUTATING_TOOLS.has(call.tool));
   const firstMutation = mutation?.index ?? -1;
-  const before = (firstMutation === -1 ? steps : steps.slice(0, firstMutation))
+  const text = (firstMutation === -1 ? steps : steps.slice(0, firstMutation))
     .flatMap((step) => (step.kind === "text" ? [step.text] : []))
     .join("\n");
-  const hexes = new Set(
-    [...before.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((match) =>
-      hex(fromHex(match[0])!),
+  return { text, mutation };
+};
+
+/** Hex colours named in a text, deduplicated. */
+export const hexesIn = (text: string) =>
+  [
+    ...new Set(
+      [...text.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((match) =>
+        hex(fromHex(match[0])!),
+      ),
     ),
-  );
+  ].map((value) => fromHex(value)!);
+
+/**
+ * A brief before any mutating call. A mood is required only where the guide's defaults decide
+ * the look; a directed or seeded brief takes its palette from the user or the canvas instead.
+ */
+export const checkBriefFirst = (
+  steps: ReadonlyArray<Step>,
+  options: { readonly requireMood: boolean } = { requireMood: true },
+): Check => {
+  const { text: before, mutation } = briefText(steps);
+  const hexes = hexesIn(before);
   const where =
     mutation === undefined ? "in the run" : `before the first mutating call (${mutation.tool})`;
-  if (!/\bmoods?\b/i.test(before))
+  if (options.requireMood && !/\bmoods?\b/i.test(before))
     return { id: "brief-first", pass: false, reason: `no mood ${where}` };
-  if (hexes.size < MIN_BRIEF_HEXES)
+  if (hexes.length < MIN_BRIEF_HEXES)
     return {
       id: "brief-first",
       pass: false,
-      reason: `${hexes.size} hex colour(s) ${where}, need ${MIN_BRIEF_HEXES}`,
+      reason: `${hexes.length} hex colour(s) ${where}, need ${MIN_BRIEF_HEXES}`,
     };
-  return { id: "brief-first", pass: true, reason: `mood and ${hexes.size} hexes ${where}` };
+  return {
+    id: "brief-first",
+    pass: true,
+    reason: `${options.requireMood ? "mood and " : ""}${hexes.length} hexes ${where}`,
+  };
 };
 
 /** 2. One visual group per write, and screenshots between groups. */
@@ -705,7 +728,7 @@ const wrapperDeclarations = (source: string): Array<Declaration> => {
 };
 
 /** Every accent use in written HTML and CSS, grouped into hue families, most used first. */
-const accentUses = (steps: ReadonlyArray<Step>) => {
+export const accentUses = (steps: ReadonlyArray<Step>) => {
   const written = writes(steps).map((call) => writtenBy(call.input));
   const vars = customProperties(written);
   const accents = written
@@ -800,7 +823,7 @@ export const checkFlexGap = (steps: ReadonlyArray<Step>): Check => {
     : { id: "flex-gap", pass: false, reason: [...problems].slice(0, 6).join("; ") };
 };
 
-const toOklab = ({ r, g, b }: Rgb) => {
+export const toOklab = ({ r, g, b }: Rgb) => {
   const linear = (channel: number) => {
     const c = channel / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -815,23 +838,28 @@ const toOklab = ({ r, g, b }: Rgb) => {
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ] as const;
 };
-const oklabDistance = (a: Rgb, b: Rgb) => {
+export const oklabDistance = (a: Rgb, b: Rgb) => {
   const [x, y] = [toOklab(a), toOklab(b)];
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 
-/** 6. The primary accent comes from the mood, not a framework's default blue or indigo. */
-export const checkMoodAccent = (steps: ReadonlyArray<Step>): Check => {
+/** The primary accent: the most used colour of the most used accent family. */
+export const primaryAccent = (steps: ReadonlyArray<Step>) => {
   const primary = accentUses(steps).families[0];
-  if (primary === undefined) return { id: "mood-accent", pass: true, reason: "no accent colour" };
-  // The family's most used colour stands for it.
+  if (primary === undefined) return undefined;
   const counts = new Map<string, { color: Rgb; uses: number }>();
   for (const color of primary) {
     const entry = counts.get(hex(color)) ?? { color, uses: 0 };
     entry.uses += 1;
     counts.set(hex(color), entry);
   }
-  const accent = [...counts.values()].toSorted((a, b) => b.uses - a.uses)[0]!.color;
+  return [...counts.values()].toSorted((a, b) => b.uses - a.uses)[0]!.color;
+};
+
+/** 6. The primary accent comes from the mood, not a framework's default blue or indigo. */
+export const checkMoodAccent = (steps: ReadonlyArray<Step>): Check => {
+  const accent = primaryAccent(steps);
+  if (accent === undefined) return { id: "mood-accent", pass: true, reason: "no accent colour" };
   const stock = STOCK_ACCENTS.find(
     (value) => oklabDistance(accent, fromHex(value)!) < STOCK_ACCENT_DISTANCE,
   );
