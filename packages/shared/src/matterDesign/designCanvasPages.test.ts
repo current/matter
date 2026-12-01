@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { canvasPageList, canvasPageListParts, moveCanvasPageListItem } from "./designCanvasPages.ts";
+import {
+  canvasPageList,
+  canvasPageListParts,
+  moveCanvasPageListItem,
+} from "./designCanvasPages.ts";
 
 const pages = [{ id: "a" }, { id: "b" }, { id: "c" }];
 const ids = (items: ReturnType<typeof canvasPageList>) =>
