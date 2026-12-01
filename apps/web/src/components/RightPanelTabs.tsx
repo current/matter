@@ -125,6 +125,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { MatterDesignTabIcon } from "~/components/matterDesign/canvasPaneOpen";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
