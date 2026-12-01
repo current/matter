@@ -243,6 +243,10 @@
       "types": "./src/matter/whisper.ts",
       "default": "./src/matter/whisper.ts"
     },
+    "./matter/subagent-rows": {
+      "types": "./src/matter/subagentRows.ts",
+      "default": "./src/matter/subagentRows.ts"
+    },
     "./matter/stream-animation": {
       "types": "./src/matter/streamAnimation.ts",
       "default": "./src/matter/streamAnimation.ts"
