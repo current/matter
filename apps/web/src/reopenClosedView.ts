@@ -163,6 +163,9 @@ export async function reopenClosedView(
     case "linked-thread":
       panels.openLinkedThread(ref, surface);
       break;
+    case "design":
+      openCanvasPane(ref, surface.workId, surface.pageId);
+      break;
     default:
       panels.open(ref, surface.kind);
   }
