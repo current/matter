@@ -37,6 +37,7 @@ import {
   type CanvasLiveCamera,
 } from "./canvasCamera";
 import { makeCanvasCommands, type CanvasCommands } from "./canvasCommands";
+import { addCanvasFonts } from "./figmaPaste";
 import {
   canvasHistoryFor,
   canvasHistoryTargets,
@@ -527,6 +528,7 @@ export function CanvasEditorProvider({
   const commands = makeCanvasCommands(getEditor, {
     frameTitle: (number) => gt("Frame {number}", { number }),
     importImage: (input) => runCanvasWrite(cache, input.workId, () => cache.api.importImage(input)),
+    addFonts: (families) => addCanvasFonts(cache, getEditor().work, families),
     copyAssets: (input) =>
       runCanvasWrite(
         cache,
