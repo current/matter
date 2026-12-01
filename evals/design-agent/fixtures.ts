@@ -120,6 +120,6 @@ export const passingRun: ReadonlyArray<Step> = [
   },
   { kind: "call", tool: "design_screenshot", input: { ...ids, frameId: "frame_1" } },
   { kind: "text", text: "Verdict: clear hierarchy, aligned lanes, one accent. Done." },
-  { kind: "call", tool: "design_finish", input: { ...ids } },
+  { kind: "call", tool: "design_finish", input: {} },
   { kind: "text", text: "The settings page is on the canvas." },
 ];

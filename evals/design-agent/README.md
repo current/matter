@@ -2,7 +2,7 @@
 
 Checks that an agent designing on Matter Design follows the design-agent spec pack's "Verifying it" list. Run it when Matter Design's primer (`MATTER_DESIGN_PRIMER`), guide topics (`MATTER_DESIGN_GUIDE_TOPICS`) or `design_*` tool descriptions and schemas change.
 
-The model gets a neutral coding-agent preamble plus Matter's runtime instructions with the Matter Design primer appended (as the add-on appends it), every `design_*` tool with its real name, description and advertised JSON schema, and one prompt on a fresh canvas. A fake canvas (`canvas.ts`) answers the calls: inputs are checked against the tools' real schemas, `design_guide` returns the real guide text, writes return ids and revisions, and `design_screenshot` returns a blank placeholder PNG with a line saying rendering is unavailable. Nothing renders, so the grader judges what the agent wrote and in what order, not how it looks.
+The model gets a neutral coding-agent preamble plus Matter's runtime instructions with the Matter Design primer appended (as the add-on appends it), every `design_*` tool with its real name, description and advertised JSON schema, and one prompt on a fresh canvas. A fake canvas (`canvas.ts`) answers the calls: inputs are checked against the tools' real schemas, `design_guide` returns the real guide text, writes return ids and revisions, and `design_screenshot` returns a blank placeholder PNG with a line saying rendering is unavailable, then the server's review line. Write results carry the server's own notices and the one-group refusal (`designReview.ts`), so the agent is steered as it is in Matter. Nothing renders, so the grader judges what the agent wrote and in what order, not how it looks.
 
 ## Run
 

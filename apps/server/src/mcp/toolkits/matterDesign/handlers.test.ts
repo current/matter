@@ -7,15 +7,21 @@ import { expect } from "vite-plus/test";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as MatterDesignHandlers from "./handlers.ts";
 
-it.effect.each([
-  ["design tools", MatterDesignHandlers.layer],
-  ["design screenshot", MatterDesignHandlers.layerScreenshot],
-] as const)("builds the %s handlers, so the server starts", ([, handlers]) =>
+// One test per layer: a tuple of both widens them to a union that HandlersLayer.layer rejects.
+it.effect("builds the design tools handlers, so the server starts", () =>
   Effect.gen(function* () {
-    const built = yield* Layer.build(McpToolAccess.HandlersLayer.layer(handlers)).pipe(
-      Effect.scoped,
-      Effect.exit,
-    );
+    const built = yield* Layer.build(
+      McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layer),
+    ).pipe(Effect.scoped, Effect.exit);
+    expect(Exit.isSuccess(built)).toBe(true);
+  }),
+);
+
+it.effect("builds the design screenshot handlers, so the server starts", () =>
+  Effect.gen(function* () {
+    const built = yield* Layer.build(
+      McpToolAccess.HandlersLayer.layer(MatterDesignHandlers.layerScreenshot),
+    ).pipe(Effect.scoped, Effect.exit);
     expect(Exit.isSuccess(built)).toBe(true);
   }),
 );

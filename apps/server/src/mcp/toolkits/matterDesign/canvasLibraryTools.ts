@@ -41,17 +41,12 @@ import {
   formatDesignLayerTree,
   planDesignLayerTree,
 } from "../../../matter/design/designCanvasRead.ts";
-import {
-  CANVAS_SCREENSHOT_REVIEW,
-  CANVAS_VERDICT_MISSING,
-  MATTER_DESIGN_GUIDE_TOPICS,
-} from "./guide.ts";
+import { groupLimitError, makeDesignReviewTracker } from "./designReview.ts";
+import { CANVAS_SCREENSHOT_REVIEW, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 
 /** How long a frame shows "agent working" after the agent's latest read or write. */
 const ACTIVITY_TTL_MS = 40_000;
 const FIND_DEFAULT_LIMIT = 30;
-/** Chats kept waiting for a verdict; the oldest are forgotten past this many. */
-const VERDICT_CHATS_MAX = 1000;
 /** A copy's text layers with their text, so the agent can retext the copy straight away. */
 const TEXT_LAYERS_PER_COPY = 20;
 
@@ -272,19 +267,22 @@ export function makeDesignToolOperations(input: {
   readonly fonts: ReturnType<typeof makeCanvasFontService>;
 }) {
   const { store, fonts } = input;
-  /** Chats whose latest screenshot came after their latest write (in memory). */
-  const awaitingVerdict = new Set<string>();
-  const screenshotTaken = (threadId: string) => {
-    awaitingVerdict.delete(threadId);
-    awaitingVerdict.add(threadId);
-    if (awaitingVerdict.size > VERDICT_CHATS_MAX)
-      awaitingVerdict.delete(awaitingVerdict.values().next().value!);
+  const review = makeDesignReviewTracker();
+  /** Counts a write call; throws its refusal while a screenshot is due. */
+  const writeCalled = (call: DesignCall) => {
+    const refusal =
+      call.threadId === undefined
+        ? undefined
+        : review.writeCalled(call.threadId, hasCanvasRenderClient());
+    if (refusal !== undefined) throw new Error(refusal);
   };
-  /** A successful write settles the review: the notice when it carried no verdict. */
-  const verdictNotice = (call: DesignCall, verdict: string | undefined) =>
-    call.threadId !== undefined && awaitingVerdict.delete(call.threadId) && !verdict?.trim()
-      ? { notice: CANVAS_VERDICT_MISSING }
-      : {};
+  /** A successful write settles the review: what its result says first and last. */
+  const reviewOf = (
+    call: DesignCall,
+    verdict: string | undefined,
+    htmls: string[],
+  ): { notice?: string; next?: string } =>
+    call.threadId === undefined ? {} : review.writeLanded(call.threadId, verdict, htmls);
   const caller = (call: DesignCall): CanvasTurnCaller | undefined =>
     call.threadId !== undefined && call.runId !== null
       ? { threadId: call.threadId, turnId: call.runId }
@@ -408,6 +406,7 @@ export function makeDesignToolOperations(input: {
     },
 
     async putFrame({ verdict, ...args }: CanvasPutFrameInput & Verdict, call: DesignCall) {
+      writeCalled(call);
       const result = await store.putFrame(args, call.authorize, caller(call));
       record(call, [
         {
@@ -417,8 +416,10 @@ export function makeDesignToolOperations(input: {
           frames: { [result.frame.id]: [] },
         },
       ]);
+      const { notice, next } = reviewOf(call, verdict, [args.frame.html]);
+      // The notice leads and the next step closes: the two places an agent reads most closely.
       return {
-        ...verdictNotice(call, verdict),
+        ...(notice === undefined ? {} : { notice }),
         workId: result.work.id,
         pageId: args.pageId,
         frameId: result.frame.id,
@@ -427,6 +428,7 @@ export function makeDesignToolOperations(input: {
         y: result.frame.y,
         rootNodeIds: result.frame.layers.roots,
         dropped: result.dropped,
+        ...(next === undefined ? {} : { next }),
       };
     },
 
@@ -506,6 +508,9 @@ export function makeDesignToolOperations(input: {
     },
 
     async editLayers({ verdict, ...args }: CanvasEditLayersInput & Verdict, call: DesignCall) {
+      writeCalled(call);
+      const refusal = groupLimitError(args.edit.operations);
+      if (refusal !== undefined) throw new Error(refusal);
       const result = await store.editLayers(args, call.authorize, caller(call), { agent: true });
       record(
         call,
@@ -516,8 +521,13 @@ export function makeDesignToolOperations(input: {
         })),
       );
       const layers = new Map(result.frame.layers.nodes.map((node) => [node.id, node]));
+      const { notice, next } = reviewOf(
+        call,
+        verdict,
+        args.edit.operations.flatMap((operation) => ("html" in operation ? [operation.html] : [])),
+      );
       return {
-        ...verdictNotice(call, verdict),
+        ...(notice === undefined ? {} : { notice }),
         workId: result.work.id,
         pageId: args.pageId,
         frameId: result.frame.id,
@@ -540,6 +550,7 @@ export function makeDesignToolOperations(input: {
             }
           : {}),
         dropped: result.dropped,
+        ...(next === undefined ? {} : { next }),
       };
     },
 
@@ -602,7 +613,7 @@ export function makeDesignToolOperations(input: {
         },
         call.signal,
       );
-      if (call.threadId !== undefined) screenshotTaken(call.threadId);
+      if (call.threadId !== undefined) review.screenshotTaken(call.threadId);
       return {
         frameId: args.frameId ?? null,
         layerId: args.layerId ?? null,
@@ -778,7 +789,7 @@ export function makeDesignToolOperations(input: {
 
     /** Ends the caller's design session: its activity indicators clear on every canvas. */
     finish(call: DesignCall) {
-      if (call.threadId !== undefined) awaitingVerdict.delete(call.threadId);
+      if (call.threadId !== undefined) review.sessionEnded(call.threadId);
       const cleared = call.threadId === undefined ? 0 : store.endAgentActivity(call.threadId);
       return { finished: true, clearedPages: cleared };
     },
