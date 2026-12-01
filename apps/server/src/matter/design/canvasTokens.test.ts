@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Temp state dirs for the store round-trip.
+import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -6,8 +7,11 @@ import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
+import { designWorkTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
+
 import {
   applyCanvasTokenOperations,
+  canvasTokenLibrarySource,
   canvasTokensHash,
   dropUndeclaredVariables,
 } from "./canvasTokens.ts";
@@ -66,7 +70,7 @@ describe("token batches", () => {
         name: "--brand",
         kind: "color",
         value: "#0a7",
-        dark: "#5fd",
+        modes: { dark: "#5fd" },
         description: "Primary action",
       },
       // rem becomes px, as in layer styles: frames render inside Matter's own document.
@@ -120,6 +124,163 @@ describe("token batches", () => {
     ]).toThrow(/loop/);
     refuse([{ type: "set", name: "--a" }]).toThrow(/give it a value/);
     refuse([{ type: "rename", name: "--a", to: "--b" }]).toThrow(/No token/);
+  });
+
+  it("adds, renames, deletes and reorders modes, keeping every mode's look", () => {
+    const start = applyCanvasTokenOperations(work([frame("", {})]), {
+      operations: [
+        { type: "add_mode", mode: "high-contrast" },
+        {
+          type: "set",
+          name: "--ink",
+          value: "#222",
+          modes: { dark: "#eee", "high-contrast": "#000" },
+        },
+        { type: "set", name: "--gap", value: "8px" },
+      ],
+      theme: "high-contrast",
+      frameModes: [{ frameId: "f", mode: "dark" }],
+    });
+    expect(start.tokenModes?.map((mode) => `${mode.id}:${mode.name}`)).toEqual([
+      "light:Light",
+      "dark:Dark",
+      "high-contrast:High contrast",
+    ]);
+    expect(start.tokenTheme).toBe("high-contrast");
+    expect(start.pages[0]!.frames[0]!.tokenMode).toBe("dark");
+    expect(start.pages[0]!.frames[0]!.revision).toBe(2);
+
+    const swapped = applyCanvasTokenOperations(start, {
+      operations: [{ type: "default_mode", mode: "dark" }],
+    });
+    expect(swapped.tokenModes?.map((mode) => mode.id)).toEqual(["dark", "light", "high-contrast"]);
+    expect(swapped.tokens).toEqual([
+      {
+        name: "--ink",
+        kind: "color",
+        value: "#eee",
+        modes: { light: "#222", "high-contrast": "#000" },
+      },
+      { name: "--gap", kind: "spacing", value: "8px" },
+    ]);
+
+    const trimmed = applyCanvasTokenOperations(swapped, {
+      operations: [
+        { type: "rename_mode", mode: "light", label: "Day" },
+        { type: "delete_mode", mode: "high-contrast" },
+      ],
+    });
+    expect(trimmed.tokenModes).toEqual([
+      { id: "dark", name: "Dark" },
+      { id: "light", name: "Day" },
+    ]);
+    expect(trimmed.tokens?.[0]!.modes).toEqual({ light: "#222" });
+    // The work rendered in the deleted mode: it goes back to the default.
+    expect(trimmed.tokenTheme).toBeUndefined();
+
+    const refuse = (operations: Parameters<typeof applyCanvasTokenOperations>[1]["operations"]) =>
+      expect(() => applyCanvasTokenOperations(trimmed, { operations }));
+    refuse([{ type: "delete_mode", mode: "dark" }]).toThrow(/default mode/);
+    refuse([{ type: "set", name: "--ink", modes: { sepia: "#753" } }]).toThrow(
+      /No token mode sepia/,
+    );
+    refuse([{ type: "set", name: "--ink", modes: { dark: "#000" } }]).toThrow(/default mode/);
+    refuse([{ type: "add_mode", mode: "light" }]).toThrow(/already/);
+    expect(() =>
+      applyCanvasTokenOperations(trimmed, {
+        operations: [],
+        frameModes: [{ frameId: "x", mode: null }],
+      }),
+    ).toThrow(/No frame x/);
+  });
+
+  it("keeps a work on the two default modes storing none, as before modes", () => {
+    const next = applyCanvasTokenOperations(work(), {
+      operations: [{ type: "set", name: "--ink", value: "#111", dark: "#eee" }],
+    });
+    expect(next.tokenModes).toBeUndefined();
+    expect(next.tokens?.[0]!.modes).toEqual({ dark: "#eee" });
+  });
+
+  it("links another work's tokens read-only and takes its updates when asked", () => {
+    const source = applyCanvasTokenOperations(
+      { ...work(), id: "lib", title: "Brand kit" },
+      {
+        operations: [
+          { type: "add_mode", mode: "brand-b", label: "Brand B" },
+          { type: "set", name: "--brand", value: "#0a7", modes: { "brand-b": "#a07" } },
+          { type: "set", name: "--paper", value: "#fff", dark: "#111" },
+        ],
+      },
+    );
+    const sources = new Map([["lib", source]]);
+    const at = () => "2026-12-01T00:00:00.000Z";
+    const linked = applyCanvasTokenOperations(
+      work(),
+      {
+        operations: [
+          { type: "link_library", workId: "lib" },
+          // The work's own token aliases the library's, and its own --paper wins.
+          { type: "set", name: "--button", value: "var(--brand)" },
+          { type: "set", name: "--paper", value: "#fafafa" },
+        ],
+      },
+      sources,
+      at,
+    );
+    const library = linked.tokenLibraries![0]!;
+    expect(library).toMatchObject({
+      workId: "lib",
+      title: "Brand kit",
+      hash: canvasTokenLibrarySource(source)!.hash,
+      linkedAt: at(),
+    });
+    expect(library.tokens.map((token) => token.name)).toEqual(["--brand", "--paper"]);
+    expect(linked.tokenModes?.map((mode) => mode.id)).toEqual(["light", "dark", "brand-b"]);
+    expect(designWorkTokens(linked).map((token) => `${token.name}=${token.value}`)).toEqual([
+      "--brand=#0a7",
+      "--paper=#fafafa",
+      "--button=var(--brand)",
+    ]);
+    expect(canvasTokensHash(linked)).not.toBe(canvasTokensHash({ ...linked, tokenLibraries: [] }));
+
+    // The source changes: its hash moves on and an update takes the new tokens.
+    const changed = applyCanvasTokenOperations(source, {
+      operations: [{ type: "set", name: "--brand", value: "#0b8" }],
+    });
+    expect(canvasTokenLibrarySource(changed)!.hash).not.toBe(library.hash);
+    const updated = applyCanvasTokenOperations(
+      linked,
+      { operations: [{ type: "update_library", workId: "lib" }] },
+      new Map([["lib", changed]]),
+      at,
+    );
+    expect(updated.tokenLibraries![0]!.hash).toBe(canvasTokenLibrarySource(changed)!.hash);
+    expect(updated.tokenLibraries![0]!.tokens[0]!.value).toBe("#0b8");
+
+    // Unlinking a library the work's own tokens still alias is refused.
+    expect(() =>
+      applyCanvasTokenOperations(updated, {
+        operations: [{ type: "unlink_library", workId: "lib" }],
+      }),
+    ).toThrow(/--button aliases --brand/);
+    const unlinked = applyCanvasTokenOperations(updated, {
+      operations: [
+        { type: "delete", name: "--button" },
+        { type: "unlink_library", workId: "lib" },
+      ],
+    });
+    expect(unlinked.tokenLibraries).toBeUndefined();
+    expect(() =>
+      applyCanvasTokenOperations(work(), { operations: [{ type: "link_library", workId: "w" }] }),
+    ).toThrow(/own tokens/);
+    expect(() =>
+      applyCanvasTokenOperations(
+        { ...source, tokenLibraries: [] },
+        { operations: [{ type: "link_library", workId: "w" }] },
+        new Map([["w", linked]]),
+      ),
+    ).toThrow(/link one way/);
   });
 
   it("hashes tokens and theme", () => {
@@ -210,6 +371,84 @@ describe("store", () => {
     expect(works[0]!.preview!.style).toBe("--brand:#5fd");
   });
 
+  it("reads a work stored with light/dark tokens unchanged", async () => {
+    const { directory } = await setup();
+    const key = NodeCrypto.createHash("sha256").update("w").digest("hex");
+    const file = (await NodeFSP.readdir(directory, { recursive: true })).find((name) =>
+      name.endsWith(`${key}.json`),
+    );
+    const path = NodePath.join(directory, file!);
+    const stored = JSON.parse(await NodeFSP.readFile(path, "utf8"));
+    await NodeFSP.writeFile(
+      path,
+      JSON.stringify({
+        ...stored,
+        tokens: [{ name: "--ink", kind: "color", value: "#111", dark: "#eee" }],
+        tokenTheme: "dark",
+      }),
+    );
+    const saved = await makeCanvasLibraryStore(directory).get("w");
+    expect(saved.tokens).toEqual([
+      { name: "--ink", kind: "color", value: "#111", modes: { dark: "#eee" } },
+    ]);
+    expect(saved.tokenTheme).toBe("dark");
+    expect(saved.tokenModes).toBeUndefined();
+  });
+
+  it("links a library through the store and reports its hash in the source's summary", async () => {
+    const { store } = await setup();
+    await store.create({ id: "lib", title: "Kit" });
+    await store.setTokens({
+      workId: "lib",
+      operations: [{ type: "set", name: "--brand", value: "#0a7" }],
+    });
+    const offered = (await store.list()).works.find((summary) => summary.id === "lib")!;
+    expect(offered.tokenLibrary?.count).toBe(1);
+    const linked = await store.setTokens({
+      workId: "w",
+      operations: [{ type: "link_library", workId: "lib" }],
+    });
+    expect(linked.tokenLibraries?.[0]?.hash).toBe(offered.tokenLibrary!.hash);
+    // An agent may now write var(--brand): the library declares it.
+    const put = await store.putFrame({
+      workId: "w",
+      pageId: "page-main",
+      frame: {
+        id: "f",
+        title: "F",
+        html: '<p style="color:var(--brand)">Hi</p>',
+        width: 100,
+        height: 100,
+        expectedRevision: 0,
+      },
+    });
+    expect(put.dropped).toEqual([]);
+    await store.setTokens({
+      workId: "lib",
+      operations: [{ type: "set", name: "--brand", value: "#0b8" }],
+    });
+    const changed = (await store.list()).works.find((summary) => summary.id === "lib")!;
+    expect(changed.tokenLibrary!.hash).not.toBe(linked.tokenLibraries![0]!.hash);
+    // The page and a frame pick their own modes from the editor.
+    await store.changePages({
+      workId: "w",
+      operation: { type: "set_token_mode", id: "page-main", mode: "dark" },
+    });
+    await expect(
+      store.changePages({
+        workId: "w",
+        operation: { type: "set_token_mode", id: "page-main", mode: "sepia" },
+      }),
+    ).rejects.toThrow(/No token mode sepia/);
+    const laid = await store.layout({
+      workId: "w",
+      pageId: "page-main",
+      frames: [{ id: "f", tokenMode: "light" }],
+    });
+    expect(laid.pages[0]!.tokenMode).toBe("dark");
+    expect(laid.pages[0]!.frames[0]!.tokenMode).toBe("light");
+  });
+
   it("still reads a work stored before tokens existed", async () => {
     const { store } = await setup();
     const saved = await store.get("w");
@@ -271,7 +510,7 @@ describe("store", () => {
 
 describe("finding layers by style value", () => {
   const tokens = [
-    { name: "--ink", kind: "color" as const, value: "#1a1a1a", dark: "#eeeeee" },
+    { name: "--ink", kind: "color" as const, value: "#1a1a1a", modes: { dark: "#eeeeee" } },
     { name: "--text", kind: "color" as const, value: "var(--ink)" },
   ];
   const frames = [

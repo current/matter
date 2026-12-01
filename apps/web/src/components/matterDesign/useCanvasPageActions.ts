@@ -76,6 +76,9 @@ export function useCanvasPageActions(
     setIcon: (id: string, icon: CanvasPageIcon | null) => attempt({ type: "set_icon", id, icon }),
     /** The page's canvas colour (`#rrggbb` or `#rrggbbaa`); null goes back to the theme's. */
     setColor: (id: string, color: string | null) => attempt({ type: "set_color", id, color }),
+    /** The token mode the page's frames render in; null follows the work's. */
+    setTokenMode: (id: string, mode: string | null) =>
+      attempt({ type: "set_token_mode", id, mode }),
     /** A divider right below the page or divider `id` (Add divider, Duplicate divider). */
     addDividerBelow: (id: string) =>
       attempt({ type: "add_divider", id: randomUUID(), beforeId: after(id) }),

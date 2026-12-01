@@ -200,7 +200,7 @@ describe("project token scan and import", () => {
     expect(names.some((name) => /from-|not-a-style/.test(name))).toBe(false);
     expect(work.tokens?.find((token) => token.name === "--background")).toMatchObject({
       value: "0 0% 100%",
-      dark: "222.2 84% 4.9%",
+      modes: { dark: "222.2 84% 4.9%" },
     });
     expect(report.sources.map((source) => `${source.path} ${source.format}`).toSorted()).toEqual([
       "design-tokens.json dtcg",
@@ -208,6 +208,35 @@ describe("project token scan and import", () => {
       "src/styles/theme.css css",
       "src/styles/theme.css tailwind-v4",
       "tailwind.config.ts tailwind-v3",
+    ]);
+  });
+
+  it("imports any [data-theme] or [data-mode] as a token mode", async () => {
+    expect(
+      parseCssTokens(
+        ':root { --ink: #222; } [data-mode="high-contrast"] { --ink: #000; } [data-theme=Brand_B] { --ink: #a07; } .card { --ink: red; }',
+      ),
+    ).toEqual([
+      { name: "--ink", value: "#222", theme: "light", format: "css" },
+      { name: "--ink", value: "#000", theme: "high-contrast", format: "css" },
+      { name: "--ink", value: "#a07", theme: "brand-b", format: "css" },
+    ]);
+    const root = await folder({
+      "src/app/globals.css":
+        ':root { --ink: #222; } .dark { --ink: #eee; } [data-mode="high-contrast"] { --ink: #000; }',
+    });
+    const directory = await folder({});
+    const store = makeCanvasLibraryStore(directory);
+    await store.create({ id: "w", title: "W" });
+    const { work } = await importProjectTokens({ store, workId: "w", root });
+    expect(work.tokenModes?.map((mode) => mode.id)).toEqual(["light", "dark", "high-contrast"]);
+    expect(work.tokens).toEqual([
+      {
+        name: "--ink",
+        kind: "color",
+        value: "#222",
+        modes: { dark: "#eee", "high-contrast": "#000" },
+      },
     ]);
   });
 

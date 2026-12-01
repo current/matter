@@ -11,6 +11,8 @@ import {
 } from "@t3tools/contracts";
 import {
   designTokenCycles,
+  designTokenModes,
+  designWorkTokens,
   designVariableReferences,
   inferDesignTokenKind,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
@@ -159,7 +161,7 @@ export type ProjectTokenScan = {
   tokens: Array<{
     name: string;
     value: string;
-    dark?: string;
+    modes: Record<string, string>;
     kind?: CanvasTokenKind;
     description?: string;
   }>;
@@ -223,13 +225,14 @@ async function scanProjectTokens(root: string, signal?: AbortSignal): Promise<Pr
     const counts = new Map<CanvasProjectTokenFormat, number>();
     for (const token of parsed) {
       const entry = byName.get(token.name);
-      if (token.theme === "dark") {
-        if (entry && entry.dark === undefined) entry.dark = token.value;
-        else if (!entry) continue;
+      if (token.theme !== "light") {
+        if (entry && entry.modes[token.theme] === undefined) entry.modes[token.theme] = token.value;
+        else continue;
       } else if (!entry) {
         byName.set(token.name, {
           name: token.name,
           value: token.value,
+          modes: {},
           ...(token.kind ? { kind: token.kind } : {}),
           ...(token.description ? { description: token.description } : {}),
         });
@@ -258,6 +261,7 @@ export async function importProjectTokens(input: {
   signal?: AbortSignal | undefined;
 }): Promise<{ work: CanvasWork; report: CanvasProjectTokenReport }> {
   const current = await input.store.get(input.workId);
+  const defaultMode = designTokenModes(current)[0]!.id;
   const scan = await scanProjectTokens(input.root, input.signal);
   const skipped: CanvasProjectTokenReport["skipped"][number][] = [];
   const skip = (name: string, reason: string) => {
@@ -266,14 +270,17 @@ export async function importProjectTokens(input: {
   const candidates = scan.tokens.flatMap((token) => {
     try {
       const value = sanitizeCanvasTokenValue(token.name, token.value);
-      const dark =
-        token.dark === undefined ? undefined : sanitizeCanvasTokenValue(token.name, token.dark);
+      const modes = Object.fromEntries(
+        Object.entries(token.modes)
+          .filter(([mode]) => mode !== defaultMode)
+          .map(([mode, item]) => [mode, sanitizeCanvasTokenValue(token.name, item)]),
+      );
       const channels = HSL_CHANNELS.test(value);
       return [
         {
           ...token,
           value,
-          ...(dark === undefined ? {} : { dark }),
+          modes,
           kind: channels
             ? ("other" as const)
             : (token.kind ?? inferDesignTokenKind(token.name, value)),
@@ -288,15 +295,14 @@ export async function importProjectTokens(input: {
     }
   });
   // Keep only tokens whose aliases resolve, repeating until nothing more drops out.
-  const existing = new Set((current.tokens ?? []).map((token) => token.name));
+  const existing = new Set(designWorkTokens(current).map((token) => token.name));
   let kept = candidates;
   for (let changed = true; changed;) {
     const names = new Set([...existing, ...kept.map((token) => token.name)]);
     const next = kept.filter((token) => {
-      const missing = [
-        ...designVariableReferences(token.value),
-        ...designVariableReferences(token.dark ?? ""),
-      ].find((name) => !names.has(name));
+      const missing = [token.value, ...Object.values(token.modes)]
+        .flatMap(designVariableReferences)
+        .find((name) => !names.has(name));
       if (missing) skip(token.name, `aliases ${missing}, which the project does not define here`);
       return !missing;
     });
@@ -308,7 +314,7 @@ export async function importProjectTokens(input: {
   kept = kept.filter((token) => !looped.has(token.name));
   const room =
     CANVAS_MAX_TOKENS -
-    [...existing].filter((name) => !kept.some((token) => token.name === name)).length;
+    (current.tokens ?? []).filter((own) => !kept.some((token) => token.name === own.name)).length;
   if (kept.length > room) {
     for (const token of kept.slice(room))
       skip(token.name, `a work holds at most ${CANVAS_MAX_TOKENS} tokens`);
@@ -320,10 +326,12 @@ export async function importProjectTokens(input: {
   let unchanged = 0;
   const operations: CanvasTokenOperation[] = kept.flatMap((token): CanvasTokenOperation[] => {
     const previous = before.get(token.name);
+    // Modes the project leaves out keep their values here: the work may have its own modes.
+    const modes = token.modes;
     if (
       previous &&
       previous.value === token.value &&
-      previous.dark === token.dark &&
+      Object.entries(token.modes).every(([mode, item]) => previous.modes?.[mode] === item) &&
       (token.description === undefined || previous.description === token.description)
     ) {
       unchanged++;
@@ -335,7 +343,7 @@ export async function importProjectTokens(input: {
         type: "set",
         name: token.name,
         value: token.value,
-        dark: token.dark ?? null,
+        ...(Object.keys(modes).length > 0 ? { modes } : {}),
         ...(previous ? {} : { kind: token.kind }),
         ...(token.description === undefined ? {} : { description: token.description }),
       },
@@ -347,9 +355,22 @@ export async function importProjectTokens(input: {
     scan.tokens.length === 0
       ? `No design system found in this project${scan.checked.length > 0 ? ` (checked ${scan.checked.slice(0, 8).join(", ")}${scan.checked.length > 8 ? ", …" : ""})` : ": no globals.css, Tailwind config or token files"}${scan.stopped ? `; ${scan.stopped}` : ""}. Nothing was imported.`
       : `Imported ${found} token${found === 1 ? "" : "s"} from ${where}: ${created.length} new, ${updated.length} updated, ${unchanged} unchanged${skipped.length > 0 ? `, ${skipped.length} skipped` : ""}${scan.stopped ? `; ${scan.stopped}` : ""}.`;
+  const known = new Set(designTokenModes(current).map((mode) => mode.id));
+  const newModes = [
+    ...new Set(
+      kept.flatMap((token) => Object.keys(token.modes)).filter((mode) => !known.has(mode)),
+    ),
+  ];
+  const modeOperations: CanvasTokenOperation[] = newModes.map((mode) => ({
+    type: "add_mode",
+    mode,
+  }));
   const work =
     operations.length > 0
-      ? await input.store.setTokens({ workId: input.workId, operations }, input.authorize)
+      ? await input.store.setTokens(
+          { workId: input.workId, operations: [...modeOperations, ...operations] },
+          input.authorize,
+        )
       : current;
   return {
     work,

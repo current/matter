@@ -6,7 +6,7 @@ import { StarIcon } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import {
   Combobox,
   ComboboxEmpty,
@@ -23,6 +23,7 @@ import { runCanvasWrite, useCanvasCache, useCanvasQuery } from "../canvasWorkCac
 import { designFontFamily, designFontMap } from "../lib/designCanvas";
 import { SegmentedPicker } from "../ui/SegmentedPicker";
 import { fontFamilyValue, isMixed, searchFamilies, type MaybeMixed } from "./inspectorValues";
+import { loadedLocalFontFamilies, loadLocalFonts, localFontsSupported } from "./localFonts";
 
 /** Catalog results shown per search; typing narrows the rest. */
 const CATALOG_LIMIT = 60;
@@ -83,6 +84,7 @@ export function FontPicker({
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"fonts" | "favorites">("fonts");
+  const [localFamilies, setLocalFamilies] = useState(loadedLocalFontFamilies);
   const [favorites, setFavorites] = useLocalStorage<readonly string[], readonly string[]>(
     FAVORITES_STORAGE_KEY,
     [],
@@ -124,6 +126,15 @@ export function FontPicker({
     query,
     CATALOG_LIMIT,
   );
+  // A family Google Fonts also has is offered there: installed into the canvas, it renders the
+  // same on every device, where a computer's own copy would not.
+  const computerMatches = searchFamilies(
+    localFamilies
+      .filter((family) => !local.has(family.toLowerCase()) && !byName.has(family.toLowerCase()))
+      .map((family) => ({ family })),
+    query,
+    CATALOG_LIMIT,
+  );
   const favoriteMatches = searchFamilies(
     favorites.map((family) => byName.get(family.toLowerCase()) ?? { family, category: "" }),
     query,
@@ -131,9 +142,12 @@ export function FontPicker({
   );
   // A typed name no list holds may still be a font installed on this machine.
   const typed = query.trim();
-  const listed = [...installedMatches, ...systemMatches, ...catalogMatches].some(
-    (item) => item.family.toLowerCase() === typed.toLowerCase(),
-  );
+  const listed = [
+    ...installedMatches,
+    ...systemMatches,
+    ...computerMatches,
+    ...catalogMatches,
+  ].some((item) => item.family.toLowerCase() === typed.toLowerCase());
   const custom = typed !== "" && !listed ? typed : null;
   const showFavorites = tab === "favorites";
   const items = showFavorites
@@ -141,6 +155,7 @@ export function FontPicker({
     : [
         ...installedMatches.map((item) => item.family),
         ...systemMatches.map((item) => item.family),
+        ...computerMatches.map((item) => item.family),
         ...catalogMatches.map((item) => item.family),
         ...(custom === null ? [] : [custom]),
       ];
@@ -225,7 +240,8 @@ export function FontPicker({
 
   const busy = adding !== null;
   const systemOffset = installedMatches.length;
-  const catalogOffset = systemOffset + systemMatches.length;
+  const computerOffset = systemOffset + systemMatches.length;
+  const catalogOffset = computerOffset + computerMatches.length;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Combobox
@@ -236,6 +252,9 @@ export function FontPicker({
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
+          // Asked on open, from the user's click: the first read may show a permission prompt.
+          if (next && localFontsSupported())
+            void loadLocalFonts().then(() => setLocalFamilies(loadedLocalFontFamilies()));
           if (!next) {
             setQuery("");
             setTab("fonts");
@@ -299,6 +318,11 @@ export function FontPicker({
                   gt("System"),
                   systemMatches.map((item) => item.family),
                   systemOffset,
+                )}
+                {group(
+                  isMacPlatform(navigator.platform) ? gt("On this Mac") : gt("On this computer"),
+                  computerMatches.map((item) => item.family),
+                  computerOffset,
                 )}
                 {catalogMatches.length > 0 ? (
                   <ComboboxPrimitive.Group>
