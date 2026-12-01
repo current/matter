@@ -21,7 +21,7 @@ import {
 
 export const RECAP_TRANSCRIPT_CHAR_LIMIT = 24_000;
 const RECAP_FIRST_USER_CHAR_LIMIT = 3_000;
-const RECAP_LATEST_MESSAGE_CHAR_LIMIT = 5_000;
+const RECAP_LATEST_MESSAGE_CHAR_LIMIT = 9_000;
 const RECAP_OLDER_MESSAGE_CHAR_LIMIT = 1_200;
 
 /** The conversation's messages, without server-written turns or a reply still streaming. */
@@ -103,11 +103,13 @@ const RECAP_OUTPUT_JSON_SCHEMA = {
 
 const RECAP_SYSTEM_PROMPT = `You write a short recap of a conversation between a person and their coding agent, so they can pick the work back up days later or hand it to someone else.
 
-Answer with four fields:
-- goal: one sentence on what the person is trying to get done.
-- done: up to ${MATTER_RECAP_DONE_MAX_ITEMS} short points on what has been decided or finished, most important first. Name concrete things (features, files, commands, pull requests) when the conversation does.
-- state: one or two sentences on where it stands now, including anything left open, blocked or waiting on the person.
-- next: the obvious next step in one sentence, or null when nothing is left or the next step is unclear.
+Answer with four fields, and keep the whole recap short enough to read in twenty seconds:
+- goal: one sentence, under 25 words, on what the person is trying to get done.
+- done: at most ${MATTER_RECAP_DONE_MAX_ITEMS} points on what has been decided or finished, most important first, each under 20 words. Name concrete things (features, files, pull requests) when the conversation does; leave out numbers and paths that don't matter for picking the work back up.
+- state: one or two sentences, under 40 words, on where it stands now, including anything left open, blocked or waiting on the person.
+- next: the obvious next step in one sentence under 25 words, or null when nothing is left or the next step is unclear.
+
+The transcript was shortened to fit: "[…]" marks text left out of a long message, and a bracketed note marks skipped exchanges. Work from what is there and never mention that anything was left out.
 
 Write plainly, in the conversation's language. No preamble, no markdown headings, no praise. Never invent facts the conversation doesn't state.
 
@@ -125,13 +127,15 @@ ${fenced}
 Write the recap.`;
 }
 
+const RECAP_JSON_SCHEMA = JSON.stringify(RECAP_OUTPUT_JSON_SCHEMA);
+
 /** The recapper's one-shot call for this transcript. */
 export function recapTask(transcript: string): MatterOneShotTask {
   const prompt = buildRecapPrompt(transcript);
   return {
     systemPrompt: `${RECAP_SYSTEM_PROMPT}\n\nAnswer with JSON only: {"goal": "…", "done": ["…"], "state": "…", "next": "…" or null}.`,
     prompt,
-    jsonSchema: RECAP_OUTPUT_JSON_SCHEMA,
+    jsonSchema: RECAP_JSON_SCHEMA,
     codexPrompt: `${RECAP_SYSTEM_PROMPT}\n\nPut the recap in the transcription field as one JSON string: {"goal": "…", "done": ["…"], "state": "…", "next": "…" or null}.\n\n${prompt}`,
   };
 }

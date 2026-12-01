@@ -28,7 +28,8 @@ import { predictionRoutes, type PredictionRoute } from "./predictionPolicy.ts";
 export interface MatterOneShotTask {
   readonly systemPrompt: string;
   readonly prompt: string;
-  readonly jsonSchema: object;
+  /** The answer's JSON schema, already serialized. */
+  readonly jsonSchema: string;
   /** Codex's text generation has no system prompt or schema, so it reads this instead. */
   readonly codexPrompt: string;
 }
@@ -173,7 +174,7 @@ const make = Effect.gen(function* () {
           "--output-format",
           "json",
           "--json-schema",
-          JSON.stringify(task.jsonSchema),
+          task.jsonSchema,
           "--model",
           route.model,
           "--effort",

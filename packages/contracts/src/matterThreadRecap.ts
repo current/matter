@@ -9,7 +9,7 @@ import { ThreadId } from "./baseSchemas.ts";
 
 export const MATTER_RECAP_GOAL_MAX_LENGTH = 300;
 export const MATTER_RECAP_POINT_MAX_LENGTH = 240;
-export const MATTER_RECAP_DONE_MAX_ITEMS = 6;
+export const MATTER_RECAP_DONE_MAX_ITEMS = 5;
 export const MATTER_RECAP_STATE_MAX_LENGTH = 480;
 
 export const MatterThreadRecapContent = Schema.Struct({
