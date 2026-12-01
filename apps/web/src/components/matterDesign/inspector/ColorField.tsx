@@ -1,7 +1,10 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { useGT } from "gt-react";
 import { PipetteIcon, SwatchBookIcon, Unlink2Icon, XIcon } from "lucide-react";
-import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import {
+  designWorkTokens,
+  resolveDesignToken,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -136,7 +139,9 @@ export function ColorField({
   const colorTokens = tokens ? colorTokensOf(work) : [];
   const mixed = isMixed(value);
   const bound = value === null || isMixed(value) ? null : tokenReference(value);
-  const boundValue = bound ? resolveDesignToken(work.tokens, bound, work.tokenTheme) : null;
+  const boundValue = bound
+    ? resolveDesignToken(designWorkTokens(work), bound, work.tokenTheme)
+    : null;
   const color =
     value === null || isMixed(value) ? null : resolveCssColor(bound ? (boundValue ?? "") : value);
   const [open, setOpen] = useState(false);

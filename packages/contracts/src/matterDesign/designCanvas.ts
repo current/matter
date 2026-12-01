@@ -25,6 +25,12 @@ export const DesignFrameWidth = Schema.Int.check(
 export const DesignFrameHeight = Schema.Int.check(
   Schema.isBetween({ minimum: DESIGN_FRAME_MIN_SIZE, maximum: DESIGN_FRAME_MAX_HEIGHT }),
 );
+/**
+ * A design-token mode's id (`light`, `dark`, `high-contrast`): the `data-mode` value exported
+ * CSS switches on, so it stays a lowercase slug.
+ */
+export const CanvasTokenModeId = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,31}$/));
+export type CanvasTokenModeId = typeof CanvasTokenModeId.Type;
 /** "hug": the height follows the content, as an open window measures it; "fixed" keeps it. */
 export const DesignFrameHeightMode = Schema.Literals(["fixed", "hug"]);
 export type DesignFrameHeightMode = typeof DesignFrameHeightMode.Type;
@@ -99,6 +105,8 @@ export const DesignFrame = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Not selectable or editable on the canvas (the frame's lock). Absent means unlocked. */
   locked: Schema.optional(Schema.Boolean),
+  /** The token mode this frame renders in; absent follows its page, then the work. */
+  tokenMode: Schema.optional(CanvasTokenModeId),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**

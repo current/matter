@@ -1,4 +1,4 @@
-import type { CanvasToken, CanvasTokenTheme, DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasToken, DesignFrame, DesignLayer } from "@t3tools/contracts";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designTextBlockKind,
@@ -223,7 +223,7 @@ export type DesignLayerQuery = {
   property?: string | undefined;
   /** Resolves `var()` in layer styles before values compare. */
   tokens?: readonly CanvasToken[] | undefined;
-  theme?: CanvasTokenTheme | undefined;
+  theme?: string | undefined;
 };
 
 /** SVG paint attributes count as styles, so a colour search finds icons too. */

@@ -2,6 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeZlib from "node:zlib";
 import { CanvasAssetUpload } from "@t3tools/contracts";
 import { FontHttpError, type FontHttpRequest } from "./canvasFontHttp.ts";
 import { Schema } from "effect";
@@ -118,6 +119,39 @@ function woff2(size = 64) {
   bytes.writeUInt32BE(size, 8);
   bytes.writeUInt32BE(size * 2, 16);
   return bytes;
+}
+
+/** A minimal WOFF2 holding a GSUB feature list (ss01, tnum) and one `fvar` axis (wdth 75..125). */
+function woff2WithTables() {
+  const gsub = Buffer.alloc(24);
+  gsub.writeUInt16BE(1, 0);
+  gsub.writeUInt16BE(10, 6);
+  gsub.writeUInt16BE(2, 10);
+  gsub.write("ss01", 12, "latin1");
+  gsub.write("tnum", 18, "latin1");
+  const fvar = Buffer.alloc(36);
+  fvar.writeUInt16BE(1, 0);
+  fvar.writeUInt16BE(16, 4);
+  fvar.writeUInt16BE(2, 6);
+  fvar.writeUInt16BE(1, 8);
+  fvar.writeUInt16BE(20, 10);
+  fvar.write("wdth", 16, "latin1");
+  fvar.writeInt32BE(75 * 65536, 20);
+  fvar.writeInt32BE(100 * 65536, 24);
+  fvar.writeInt32BE(125 * 65536, 28);
+  fvar.writeUInt16BE(256, 34);
+  // Directory entries: the known-table index (GSUB 28, fvar 47), then the length in one byte.
+  const directory = Buffer.from([28, gsub.length, 47, fvar.length]);
+  const compressed = NodeZlib.brotliCompressSync(Buffer.concat([gsub, fvar]));
+  const header = Buffer.alloc(48);
+  header.write("wOF2", 0, "latin1");
+  header.writeUInt32BE(0x00010000, 4);
+  header.writeUInt16BE(2, 12);
+  header.writeUInt32BE(12 + 2 * 16 + gsub.length + fvar.length, 16);
+  header.writeUInt32BE(compressed.length, 20);
+  const file = Buffer.concat([header, directory, compressed]);
+  file.writeUInt32BE(file.length, 8);
+  return file;
 }
 
 const decodeAssetUpload = Schema.decodeUnknownSync(CanvasAssetUpload);
@@ -262,6 +296,75 @@ it("installs a variable family's Latin faces as valid work assets", async () => 
     "font_sofia-sans-extra-condensed_100-900_normal_latin",
   ]);
   for (const asset of sofia) expect(decodeAssetUpload(asset)).toEqual(asset);
+});
+
+it("installs a variable family's other axes, and only its weights when they are too large", async () => {
+  const metadata = JSON.stringify({
+    familyMetadataList: [
+      {
+        ...metadataFamily("Roboto Flex", ["400"], { popularity: 1, subsets: ["latin"] }),
+        axes: [
+          { tag: "GRAD", min: -200, max: 150 },
+          { tag: "wght", min: 100, max: 1000 },
+          { tag: "opsz", min: 8, max: 144 },
+          { tag: "wdth", min: 25, max: 151 },
+          { tag: "XOPQ", min: 27, max: 175 },
+          { tag: "slnt", min: -10, max: 0 },
+          { tag: "bad!", min: 0, max: 1 },
+          { tag: "YTAS", min: 649, max: 649 },
+        ],
+      },
+    ],
+  });
+  const respond =
+    (fullTooLarge: boolean) =>
+    (url: URL): Reply => {
+      if (url.origin === "https://fonts.google.com") return { body: metadata };
+      if (url.origin === CSS_ORIGIN) {
+        const css = stylesheet("Roboto Flex", subsets("normal", "100 900", ["latin"]));
+        const full = url.searchParams.get("family")!.includes("GRAD");
+        return { body: full ? css.replace("/v1/", "/full/") : css };
+      }
+      return fullTooLarge && url.pathname.includes("/full/")
+        ? new FontHttpError("response-too-large", "The response is too large.")
+        : { body: woff2() };
+    };
+  const allAxes = `${CSS_ORIGIN}/css2?family=Roboto+Flex:opsz,slnt,wdth,wght,GRAD,XOPQ@8..144,-10..0,25..151,100..900,-200..150,27..175&display=swap`;
+
+  const google = fakeHttp(respond(false));
+  const service = makeCanvasFontService({ stateDir: await tempDir(), http: google.http });
+  const [asset] = await service.download("Roboto Flex");
+  expect(google.urls(CSS_ORIGIN)).toEqual([allAxes]);
+  expect(google.urls(FILE_ORIGIN)[0]).toContain("/full/");
+  expect(asset).toMatchObject({ id: "font_roboto-flex_100-900_normal_latin" });
+
+  const large = fakeHttp(respond(true));
+  const fallback = makeCanvasFontService({ stateDir: await tempDir(), http: large.http });
+  const [weightsOnly] = await fallback.download("Roboto Flex");
+  expect(large.urls(CSS_ORIGIN)).toEqual([
+    allAxes,
+    `${CSS_ORIGIN}/css2?family=Roboto+Flex:wght@100..900&display=swap`,
+  ]);
+  expect(weightsOnly).toMatchObject({ id: "font_roboto-flex_100-900_normal_latin" });
+});
+
+it("records each file's OpenType features and variation axes", async () => {
+  const google = fakeHttp(googleFonts({ file: () => ({ body: woff2WithTables() }) }));
+  const service = makeCanvasFontService({ stateDir: await tempDir(), http: google.http });
+  const assets = await service.download("Inter");
+  for (const asset of assets) {
+    expect(asset.font).toMatchObject({
+      features: ["ss01", "tnum"],
+      axes: [{ tag: "wdth", min: 75, default: 100, max: 125 }],
+    });
+    expect(decodeAssetUpload(asset)).toEqual(asset);
+  }
+  // A file whose tables can't be read just has no record of them.
+  const plain = await makeCanvasFontService({
+    stateDir: await tempDir(),
+    http: fakeHttp(googleFonts()).http,
+  }).download("Inter");
+  expect(plain[0]!.font).not.toHaveProperty("features");
 });
 
 it("requests each listed weight of a static family", async () => {

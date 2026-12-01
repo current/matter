@@ -3,17 +3,19 @@ import {
   CanvasTokenName,
   type CanvasToken,
   type CanvasTokenKind,
-  type CanvasTokenTheme,
+  type CanvasTokenMode,
 } from "@t3tools/contracts";
 import {
+  designTokenModes,
   designTokenValue,
+  designWorkTokens,
   inferDesignTokenKind,
   resolveDesignToken,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { Schema } from "effect";
 import { msg, useGT, useMessages } from "gt-react";
-import { DownloadIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { DownloadIcon, LayersIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
@@ -22,16 +24,12 @@ import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import { DisclosureChevron } from "../ui/DisclosureRegion";
 import { IconButton } from "../ui/icon-button";
 import { SearchInput } from "../ui/search-input";
-import { SegmentedPicker } from "../ui/SegmentedPicker";
 import { ColorSwatch } from "./ColorSwatch";
-import {
-  INSPECTOR_FIELD_CLASS_NAME,
-  INSPECTOR_INPUT_CLASS_NAME,
-  InspectorRow,
-  InspectorSection,
-  InspectorSelect,
-} from "./InspectorControls";
+import { InspectorSection, InspectorSelect } from "./InspectorControls";
 import { matchesTokenQuery, tokenNameOf, tokensByKind, useTokenActions } from "./inspectorTokens";
+import { FormRow, TokenTextField } from "./TokenFields";
+import { LinkLibraryMenu, TokenLibrariesGroup, useTokenLibrarySources } from "./TokenLibraries";
+import { activeTokenMode, TokenModeSwitcher } from "./TokenModes";
 import { resolveCssColor } from "./useInspectorModel";
 
 /** More tokens than this get a search field. */
@@ -69,94 +67,6 @@ function useNameProblem() {
     if (name !== current && names.includes(name)) return gt("A token with this name exists.");
     return null;
   };
-}
-
-/** A one-line text field: Enter or blur commits a change, Escape puts the saved text back. */
-function TokenTextField({
-  ariaLabel,
-  value,
-  placeholder,
-  disabled = false,
-  autoFocus = false,
-  onCommit,
-  onDraft,
-}: {
-  ariaLabel: string;
-  value: string;
-  placeholder?: string;
-  disabled?: boolean;
-  autoFocus?: boolean;
-  /** Absent for a form field that only reports its text through `onDraft`. */
-  onCommit?: (text: string) => void;
-  onDraft?: (text: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const discardOnBlur = useRef(false);
-  const commit = () => {
-    if (draft === null || !onCommit) return;
-    setDraft(null);
-    if (draft !== value) onCommit(draft);
-  };
-  return (
-    <div className={INSPECTOR_FIELD_CLASS_NAME} data-disabled={disabled ? "" : undefined}>
-      <input
-        aria-label={ariaLabel}
-        className={INSPECTOR_INPUT_CLASS_NAME}
-        disabled={disabled}
-        spellCheck={false}
-        autoComplete="off"
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        value={onCommit ? (draft ?? value) : value}
-        onChange={(event) => {
-          if (onCommit) setDraft(event.currentTarget.value);
-          onDraft?.(event.currentTarget.value);
-        }}
-        onBlur={() => {
-          if (discardOnBlur.current) {
-            discardOnBlur.current = false;
-            setDraft(null);
-          } else commit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && onCommit) {
-            event.preventDefault();
-            commit();
-          } else if (event.key === "Escape" && onCommit && draft !== null) {
-            event.stopPropagation();
-            setDraft(null);
-            discardOnBlur.current = true;
-            event.currentTarget.blur();
-          }
-        }}
-      />
-    </div>
-  );
-}
-
-/** A colour token's swatch; with a dark value the lower right half shows it. */
-function TokenSwatch({ light, dark }: { light: string | null; dark: string | null }) {
-  return (
-    <span aria-hidden className="relative block size-4 shrink-0">
-      <ColorSwatch color={light ? resolveCssColor(light) : null} />
-      {dark !== null ? (
-        <span
-          className="absolute inset-0"
-          style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
-        >
-          <ColorSwatch color={resolveCssColor(dark)} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function FormRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <InspectorRow label={label} columns={1}>
-      {children}
-    </InspectorRow>
-  );
 }
 
 /** The add form: name, value and kind (inferred until one is picked). */
@@ -277,8 +187,10 @@ function AddTokenPopover({
 /** One token: its row, and a popover that edits its name, kind, values and removes it. */
 function TokenRow({
   token,
-  theme,
+  mode,
+  modes,
   tokens,
+  rendered,
   disabled,
   open,
   onOpenChange,
@@ -286,8 +198,13 @@ function TokenRow({
   apply,
 }: {
   token: CanvasToken;
-  theme: CanvasTokenTheme;
+  /** The mode the row shows. */
+  mode: string;
+  modes: readonly CanvasTokenMode[];
+  /** The work's own tokens. */
   tokens: readonly CanvasToken[];
+  /** Every token the work renders with, its libraries' included, for resolving aliases. */
+  rendered: readonly CanvasToken[];
   disabled: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -299,8 +216,8 @@ function TokenRow({
   const [problem, setProblem] = useState<string | null>(null);
   const nameProblem = useNameProblem();
   const color = token.kind === "color";
-  const shown = designTokenValue(token, theme);
-  const resolve = (which: CanvasTokenTheme) => resolveDesignToken(tokens, token.name, which);
+  const resolved = color ? resolveDesignToken(rendered, token.name, mode) : null;
+  const varies = Object.keys(token.modes ?? {}).length > 0;
   return (
     <li className="list-none">
       <Popover
@@ -324,17 +241,16 @@ function TokenRow({
           }
         >
           {color ? (
-            <TokenSwatch
-              light={resolve("light")}
-              dark={token.dark !== undefined ? resolve("dark") : null}
-            />
+            <span aria-hidden className="block size-4 shrink-0">
+              <ColorSwatch color={resolved ? resolveCssColor(resolved) : null} />
+            </span>
           ) : null}
           <span className="min-w-0 flex-1 truncate">{token.name}</span>
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
-            {shown}
+            {designTokenValue(token, mode)}
           </span>
           <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
-            {token.dark !== undefined ? <MoonIcon aria-hidden className="size-3" /> : null}
+            {varies ? <LayersIcon aria-hidden className="size-3" /> : null}
           </span>
         </PopoverTrigger>
         <PopoverPopup side="left" align="start" sideOffset={12}>
@@ -367,26 +283,37 @@ function TokenRow({
                 onChange={(kind) => void apply([{ type: "set", name: token.name, kind }])}
               />
             </FormRow>
-            <FormRow label={gt("Light")}>
-              <TokenTextField
-                ariaLabel={gt("Token value")}
-                value={token.value}
-                onCommit={(text) => {
-                  if (text.trim())
-                    void apply([{ type: "set", name: token.name, value: text.trim() }]);
-                }}
-              />
-            </FormRow>
-            <FormRow label={gt("Dark")}>
-              <TokenTextField
-                ariaLabel={gt("Token dark value")}
-                placeholder={gt("Same as light")}
-                value={token.dark ?? ""}
-                onCommit={(text) =>
-                  void apply([{ type: "set", name: token.name, dark: text.trim() || null }])
-                }
-              />
-            </FormRow>
+            {modes.map((item, index) =>
+              index === 0 ? (
+                <FormRow key={item.id} label={item.name}>
+                  <TokenTextField
+                    ariaLabel={gt("Token value")}
+                    value={token.value}
+                    onCommit={(text) => {
+                      if (text.trim())
+                        void apply([{ type: "set", name: token.name, value: text.trim() }]);
+                    }}
+                  />
+                </FormRow>
+              ) : (
+                <FormRow key={item.id} label={item.name}>
+                  <TokenTextField
+                    ariaLabel={gt("Token value in {mode}", { mode: item.name })}
+                    placeholder={token.value}
+                    value={token.modes?.[item.id] ?? ""}
+                    onCommit={(text) =>
+                      void apply([
+                        {
+                          type: "set",
+                          name: token.name,
+                          modes: { [item.id]: text.trim() || null },
+                        },
+                      ])
+                    }
+                  />
+                </FormRow>
+              ),
+            )}
             {problem ? (
               <p role="alert" className="text-2xs text-destructive-foreground">
                 {problem}
@@ -414,7 +341,8 @@ function TokenRow({
 
 /**
  * The work's design tokens, shown with nothing selected: grouped by kind, each row opening its
- * editor, with the theme frames render them in and an import from the linked project.
+ * editor, with the mode frames render them in, an import from the linked project and the other
+ * works' tokens linked in as libraries.
  */
 export function TokensSection() {
   const gt = useGT();
@@ -422,8 +350,13 @@ export function TokensSection() {
   const { work, readOnly } = useCanvasEditor();
   const actions = useTokenActions(work);
   const tokens = work.tokens ?? [];
-  const theme = work.tokenTheme ?? "light";
+  const libraries = work.tokenLibraries ?? [];
+  const rendered = designWorkTokens(work);
+  const modes = designTokenModes(work);
+  const mode = activeTokenMode(work);
   const [query, setQuery] = useState("");
+  const [linking, setLinking] = useState(false);
+  const { sources, loading } = useTokenLibrarySources(linking || libraries.length > 0);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -452,14 +385,24 @@ export function TokensSection() {
         <DownloadIcon />
       </IconButton>
     ) : null;
+  const libraryTokenCount = libraries.reduce((total, library) => total + library.tokens.length, 0);
   return (
     <InspectorSection
       title={gt("Tokens")}
-      empty={tokens.length === 0}
+      empty={tokens.length === 0 && libraries.length === 0}
       disabled={readOnly}
       headerMenu={
         <>
           {importButton}
+          {readOnly ? null : (
+            <LinkLibraryMenu
+              work={work}
+              sources={sources}
+              loading={loading}
+              onOpenChange={setLinking}
+              apply={actions.apply}
+            />
+          )}
           {readOnly ? null : (
             <AddTokenPopover
               open={adding}
@@ -471,19 +414,13 @@ export function TokensSection() {
         </>
       }
     >
-      <SegmentedPicker<CanvasTokenTheme>
-        ariaLabel={gt("Token theme")}
-        value={theme}
-        disabled={readOnly}
-        options={[
-          { value: "light", label: gt("Light"), icon: <SunIcon className="size-3.5" /> },
-          { value: "dark", label: gt("Dark"), icon: <MoonIcon className="size-3.5" /> },
-        ]}
-        onValueChange={(next) => {
-          if (next !== theme) void actions.setTheme(next);
-        }}
+      <TokenModeSwitcher
+        work={work}
+        readOnly={readOnly}
+        apply={actions.apply}
+        setMode={(next) => void actions.setTheme(next)}
       />
-      {tokens.length > SEARCH_THRESHOLD ? (
+      {tokens.length + libraryTokenCount > SEARCH_THRESHOLD ? (
         <SearchInput
           size="sm"
           value={query}
@@ -492,7 +429,7 @@ export function TokensSection() {
           onChange={(event) => setQuery(event.target.value)}
         />
       ) : null}
-      {groups.length === 0 ? (
+      {groups.length === 0 && tokens.length > 0 ? (
         <p className="py-1 text-xs text-muted-foreground">{gt("No tokens match.")}</p>
       ) : null}
       {groups.map((group) => {
@@ -516,8 +453,10 @@ export function TokensSection() {
                   <TokenRow
                     key={token.name}
                     token={token}
-                    theme={theme}
+                    mode={mode}
+                    modes={modes}
                     tokens={tokens}
+                    rendered={rendered}
                     disabled={readOnly}
                     open={editing === token.name}
                     onOpenChange={(next) =>
@@ -538,6 +477,14 @@ export function TokensSection() {
           </div>
         );
       })}
+      <TokenLibrariesGroup
+        work={work}
+        mode={mode}
+        query={query}
+        readOnly={readOnly}
+        sources={sources}
+        apply={actions.apply}
+      />
     </InspectorSection>
   );
 }

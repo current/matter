@@ -2,22 +2,27 @@
 // editor's RPCs the way the real store does, a mounted editor, and real pointer and key events.
 // Test-only; nothing in the app imports it.
 
-import type {
-  CanvasCommentThread,
-  CanvasEditLayersInput,
-  CanvasExportEntry,
-  CanvasPage,
-  CanvasPageLayoutInput,
-  CanvasRestoreFramesInput,
-  CanvasSetTokensInput,
-  CanvasToken,
-  CanvasWork,
-  DesignFrame,
-  DesignLayer,
-  DesignLayerAppliedEdit,
-  DesignLayerTree,
+import {
+  CANVAS_DEFAULT_TOKEN_MODES,
+  type CanvasCommentThread,
+  type CanvasEditLayersInput,
+  type CanvasExportEntry,
+  type CanvasPage,
+  type CanvasPageChangeInput,
+  type CanvasPageLayoutInput,
+  type CanvasRestoreFramesInput,
+  type CanvasSetTokensInput,
+  type CanvasToken,
+  type CanvasTokenLibrary,
+  type CanvasWork,
+  type CanvasWorkSummary,
+  type DesignFrame,
+  type DesignLayer,
+  type DesignLayerAppliedEdit,
+  type DesignLayerTree,
 } from "@t3tools/contracts";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { designTokenModes } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { Profiler, useImperativeHandle, useState, type ReactNode } from "react";
 import { afterEach, vi } from "vite-plus/test";
 import { ensureLocalApi } from "~/localApi";
@@ -185,13 +190,49 @@ function importHtml(html: string, nextId: () => string): DesignLayerTree {
   return { roots, nodes };
 }
 
+/** A stand-in for the store's token library hash: changes whenever the tokens or modes do. */
+function tokenLibraryHashOf(work: Pick<CanvasWork, "tokens" | "tokenModes">): string {
+  let hash = 0;
+  for (const char of JSON.stringify([work.tokens ?? [], designTokenModes(work)]))
+    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return (hash >>> 0).toString(16);
+}
+
+const summaryOf = (work: CanvasWork): CanvasWorkSummary => ({
+  kind: "work",
+  id: work.id,
+  title: work.title,
+  folderId: work.folderId,
+  projectId: work.projectId,
+  createdAt: work.createdAt,
+  updatedAt: work.updatedAt,
+  archivedAt: work.archivedAt,
+  pageCount: work.pages.length,
+  frameCount: work.pages.reduce((total, page) => total + page.frames.length, 0),
+  preview: null,
+  ...(work.tokens?.length
+    ? { tokenLibrary: { count: work.tokens.length, hash: tokenLibraryHashOf(work) } }
+    : {}),
+});
+
+const withTokenModes = (token: CanvasToken, values: Record<string, string>): CanvasToken => {
+  const { modes: _modes, ...rest } = token;
+  return Object.keys(values).length > 0 ? { ...rest, modes: values } : rest;
+};
+
 /**
  * The canvas store's behaviour for the editor's RPCs, in memory: layer edits (set_styles merged
  * into the style attribute, insert_html imported with new IDs), layout patches, frame restores
- * and the comment and export-row cleanup that frame removal does.
+ * and the comment and export-row cleanup that frame removal does. `others` are the library's
+ * other works: `list` lists them and token libraries link from them.
  */
-export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
+export function serveCanvas(
+  native: CanvasNativeMock,
+  initial: CanvasWork,
+  others: readonly CanvasWork[] = [],
+) {
   let saved = initial;
+  const otherWorks = new Map(others.map((work) => [work.id, work]));
   let second = 2;
   let id = 0;
   const nextId = () => `n${++id}`;
@@ -272,9 +313,10 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
       for (const frame of ordered) {
         if (removed.has(frame.id)) continue;
         const patch = patches.get(frame.id);
+        const { tokenMode: _mode, ...unmoded } = frame;
         frames.push(
           patch
-            ? Object.assign({}, frame, {
+            ? Object.assign({}, patch.tokenMode === null ? unmoded : frame, {
                 x: patch.x ?? frame.x,
                 y: patch.y ?? frame.y,
                 width: patch.width ?? frame.width,
@@ -282,6 +324,12 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
                 title: patch.title ?? frame.title,
                 ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
                 ...(patch.locked !== undefined ? { locked: patch.locked } : {}),
+                ...(patch.tokenMode ? { tokenMode: patch.tokenMode } : {}),
+                // Like the store: a new mode changes what the frame renders.
+                ...(patch.tokenMode !== undefined &&
+                (patch.tokenMode ?? undefined) !== frame.tokenMode
+                  ? { revision: frame.revision + 1 }
+                  : {}),
               })
             : frame,
         );
@@ -329,65 +377,169 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
   // Optional: only tests that mock `setTokens` get the token store.
   native.canvas.setTokens?.mockImplementation(async (input: CanvasSetTokensInput) => {
     let tokens: CanvasToken[] = [...(saved.tokens ?? [])];
+    let modes = [...designTokenModes(saved)];
+    const libraries = new Map((saved.tokenLibraries ?? []).map((item) => [item.workId, item]));
+    let theme = saved.tokenTheme;
     let rename: { from: string; to: string } | null = null;
+    const link = (workId: string): CanvasTokenLibrary => {
+      const source = otherWorks.get(workId);
+      if (!source?.tokens?.length) throw new Error(`No work ${workId} with tokens to link.`);
+      for (const mode of designTokenModes(source))
+        if (!modes.some((item) => item.id === mode.id)) modes.push(mode);
+      return {
+        workId,
+        title: source.title,
+        hash: tokenLibraryHashOf(source),
+        linkedAt: at(second),
+        modes: [...designTokenModes(source)],
+        tokens: [...source.tokens],
+      };
+    };
     for (const operation of input.operations) {
-      if (operation.type === "delete") {
-        tokens = tokens.filter((token) => token.name !== operation.name);
-      } else if (operation.type === "rename") {
-        rename = { from: operation.name, to: operation.to };
-        tokens = tokens.map((token) =>
-          token.name === operation.name ? { ...token, name: operation.to } : token,
-        );
-      } else {
-        const existing = tokens.find((token) => token.name === operation.name);
-        if (!existing && operation.value === undefined)
-          throw new Error("A new token needs a value.");
-        const dark = operation.dark === null ? undefined : (operation.dark ?? existing?.dark);
-        const next: CanvasToken = {
-          name: operation.name,
-          kind: operation.kind ?? existing?.kind ?? "other",
-          value: operation.value ?? existing!.value,
-          ...(dark !== undefined ? { dark } : {}),
-        };
-        tokens = existing
-          ? tokens.map((token) => (token === existing ? next : token))
-          : [...tokens, next];
+      switch (operation.type) {
+        case "add_mode":
+          modes.push({ id: operation.mode, name: operation.label ?? operation.mode });
+          break;
+        case "rename_mode":
+          modes = modes.map((mode) =>
+            mode.id === operation.mode ? { ...mode, name: operation.label } : mode,
+          );
+          break;
+        case "delete_mode":
+          if (modes[0]!.id === operation.mode) throw new Error("The default mode stays.");
+          modes = modes.filter((mode) => mode.id !== operation.mode);
+          tokens = tokens.map((token) => {
+            const { [operation.mode]: _gone, ...rest } = token.modes ?? {};
+            return withTokenModes(token, rest);
+          });
+          if (theme === operation.mode) theme = undefined;
+          break;
+        case "default_mode": {
+          const previous = modes[0]!.id;
+          if (previous === operation.mode) break;
+          tokens = tokens.map((token) => {
+            const value = token.modes?.[operation.mode] ?? token.value;
+            const { [operation.mode]: _promoted, ...rest } = token.modes ?? {};
+            return withTokenModes(
+              { ...token, value },
+              value === token.value ? rest : { ...rest, [previous]: token.value },
+            );
+          });
+          modes = [
+            ...modes.filter((mode) => mode.id === operation.mode),
+            ...modes.filter((mode) => mode.id !== operation.mode),
+          ];
+          break;
+        }
+        case "link_library":
+        case "update_library":
+          libraries.set(operation.workId, link(operation.workId));
+          break;
+        case "unlink_library":
+          libraries.delete(operation.workId);
+          break;
+        case "delete":
+          tokens = tokens.filter((token) => token.name !== operation.name);
+          break;
+        case "rename":
+          rename = { from: operation.name, to: operation.to };
+          tokens = tokens.map((token) =>
+            token.name === operation.name ? { ...token, name: operation.to } : token,
+          );
+          break;
+        case "set": {
+          const existing = tokens.find((token) => token.name === operation.name);
+          if (!existing && operation.value === undefined)
+            throw new Error("A new token needs a value.");
+          const values: Record<string, string> = { ...existing?.modes };
+          const changes = {
+            ...(operation.dark === undefined ? {} : { dark: operation.dark }),
+            ...operation.modes,
+          };
+          for (const [mode, value] of Object.entries(changes))
+            if (value === null) delete values[mode];
+            else values[mode] = value;
+          const next = withTokenModes(
+            {
+              name: operation.name,
+              kind: operation.kind ?? existing?.kind ?? "other",
+              value: operation.value ?? existing!.value,
+            },
+            values,
+          );
+          tokens = existing
+            ? tokens.map((token) => (token === existing ? next : token))
+            : [...tokens, next];
+          break;
+        }
       }
     }
-    const pages = rename
-      ? saved.pages.map((page) => ({
-          ...page,
-          frames: page.frames.map((frame) => ({
-            ...frame,
-            layers: {
-              ...frame.layers,
-              nodes: frame.layers.nodes.map((node) =>
-                node.type === "element" && node.attributes.style
-                  ? {
-                      ...node,
-                      attributes: {
-                        ...node.attributes,
-                        style: node.attributes.style.replaceAll(
-                          `var(${rename.from})`,
-                          `var(${rename.to})`,
-                        ),
-                      },
-                    }
-                  : node,
-              ),
-            },
-          })),
-        }))
-      : saved.pages;
+    if (input.theme !== undefined) theme = input.theme;
+    const frameModes = new Map((input.frameModes ?? []).map((item) => [item.frameId, item.mode]));
+    const pages = saved.pages.map((page) => ({
+      ...page,
+      frames: page.frames.map((frame) => {
+        let next = frame;
+        if (frameModes.has(frame.id)) {
+          const { tokenMode: _mode, ...rest } = frame;
+          const mode = frameModes.get(frame.id);
+          next = mode ? { ...rest, tokenMode: mode } : rest;
+        }
+        if (!rename) return next;
+        const { from, to } = rename;
+        return {
+          ...next,
+          layers: {
+            ...next.layers,
+            nodes: next.layers.nodes.map((node) =>
+              node.type === "element" && node.attributes.style
+                ? {
+                    ...node,
+                    attributes: {
+                      ...node.attributes,
+                      style: node.attributes.style.replaceAll(`var(${from})`, `var(${to})`),
+                    },
+                  }
+                : node,
+            ),
+          },
+        };
+      }),
+    }));
+    const {
+      tokens: _tokens,
+      tokenModes: _modes,
+      tokenTheme: _theme,
+      tokenLibraries: _libraries,
+      ...rest
+    } = saved;
+    const defaultModes = JSON.stringify(modes) === JSON.stringify(CANVAS_DEFAULT_TOKEN_MODES);
     saved = {
-      ...saved,
+      ...rest,
       updatedAt: at(second++),
       pages,
       tokens,
-      ...(input.theme ? { tokenTheme: input.theme } : {}),
+      ...(saved.tokenModes !== undefined || !defaultModes ? { tokenModes: modes } : {}),
+      ...(theme !== undefined && theme !== modes[0]!.id ? { tokenTheme: theme } : {}),
+      ...(libraries.size > 0 ? { tokenLibraries: [...libraries.values()] } : {}),
     };
     return saved;
   });
+  // Optional, like `setTokens`: the page token mode is the only page change tests need.
+  native.canvas.changePages?.mockImplementation(async (input: CanvasPageChangeInput) => {
+    const { operation } = input;
+    if (operation.type !== "set_token_mode")
+      throw new Error(`${operation.type} is not served by the editor harness.`);
+    return commit(operation.id, ({ tokenMode: _mode, ...page }) =>
+      operation.mode === null ? page : { ...page, tokenMode: operation.mode },
+    );
+  });
+  native.canvas.list?.mockImplementation(async () => ({
+    works: [saved, ...otherWorks.values()].map(summaryOf),
+    folders: [],
+    unavailableIds: [],
+    total: otherWorks.size + 1,
+  }));
   native.canvas.get!.mockImplementation(async () => saved);
   return {
     get work() {
@@ -395,6 +547,10 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
     },
     frame: (frameId: string, pageId = "page1") =>
       saved.pages.find((page) => page.id === pageId)!.frames.find((item) => item.id === frameId)!,
+    /** Replaces one of the other works (a token library's source changing elsewhere). */
+    setOther(work: CanvasWork) {
+      otherWorks.set(work.id, work);
+    },
     /** Makes the n-th call (1-based, counted from now on) of a method fail. */
     failCall(method: keyof typeof calls, ...nth: number[]) {
       failures[method] = nth.map((value) => calls[method] + value);
