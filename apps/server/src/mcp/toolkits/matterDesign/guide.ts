@@ -136,16 +136,16 @@ const MATTER_DESIGN_REGISTERS = ["tactile"] as const;
  * shows as examples.
  */
 export const matterDesignPrimer = (seed: string) => `<matter_design>
-Matter Design: design_* tools draw web and mobile interfaces as HTML frames beside this chat.
+Matter Design: design_* tools draw web and app interfaces as HTML frames beside this chat.
 - You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read the frames, then a brief that reuses their fonts, colours and radii.
 - The look comes from, highest first: 1 the user's words; 2 references, brand, or a design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, which apply only when nothing above decides.
-- Brief: source, palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 3).join("; ")}), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write; once tools start it gets skipped.
-- Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage, olive or terracotta, a soft serif display, pebbles and leaves, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
-- Content: what a real page of its type has; numbers, dates and names agree. Real companies get their mark from design_icons, never initials in a tile.
-- Fonts: a Google Fonts family named in font-family loads on that write; one under fonts.fallback did not. Sizes in px, letter-spacing in em.
+- Brief: source; concept (one idea from the product's world that every frame carries; the user tries its core moment, not forms); palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 2).join("; ")}, …), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write; once tools start it gets skipped.
+- Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
+- Content: what a real page of its type has; numbers, dates and names agree. Real companies' marks come from design_icons.
+- Fonts: a Google Fonts family in font-family loads on that write (fonts.fallback lists misses). Sizes px, letter-spacing em.
 - Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
-- Review: design_screenshot after each section and every 3 writes (a fourth is refused); send a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
-- Leave a frame's height out unless it is a fixed screen: it then hugs its content.
+- Review: design_screenshot after each section and every 3 writes (a fourth is refused); a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
+- Leave out a frame's height (not a fixed screen's): it hugs its content.
 - When done creating or editing, you MUST call design_finish.
 </matter_design>`;
 
@@ -155,6 +155,7 @@ const GUIDE_NEXT_STEP = `## Next
 New design, including a new frame beside existing ones: check the brief you posted against this guide (its source, the ground, pairings to avoid) and post any change in a line. No brief posted yet? Post it now as chat text, before any write (on a canvas with frames, after reading them, with Source: the canvas and their hexes as the palette):
 
 **Source:** what decided the look: your words, a reference, brand or skill you named, the canvas, the project's design system, or this guide's defaults
+**Concept:** the one idea every frame carries (see Concept), the two or three you dropped, and how it shows in each frame
 **Mood candidates:** … (only when the defaults decide)
 **Mood chosen:** … (and why it is not your first instinct; only when the defaults decide)
 **Palette:** ground, surface, ink, muted ink, accent: each hex with where it comes from (the user's value, the canvas, or an object in the mood's scene). Product UI defaults to a #FFFFFF ground.
@@ -301,7 +302,7 @@ Prompts, not inventories: consider which of these the page needs, and lay them o
 - Settings: consider section navigation (account or profile, security, notifications, billing or plan, connections, data and privacy), the open section's current values in every control, how changes save, and destructive actions set apart.
 - Dashboard: consider the date range and what it is compared with, headline metrics with deltas against that period, one main trend, a breakdown, the funnel or flow where the business has one, and the people or things behind the numbers (customers, products, orders) with their own images or marks.
 - Pricing: consider the billing period switch, plans with what each includes and one marked as the pick, a feature comparison under the plans (flex rows), FAQ, and a footer.
-- Onboarding: consider where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, and one idea and one primary action per screen; a screen can be all idea (one image and a line) and the flow asks for at most a choice or two. Sign-up and other forms: real inputs with labels, values and states.
+- Onboarding: consider where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, and one idea and one primary action per screen; a screen can be all idea (one image and a line), one screen lets the person try the product's core moment, and the flow asks for at most a choice or two. Sign-up and other forms: real inputs with labels, values and states.
 - Landing page or hero: consider navigation with the product's mark and a sign-in, a headline that says what it does, a primary and a secondary action, and the product shown working: a real screen, object or result.
 - Lists, tables and inboxes: consider search or filters, column labels, status, row actions, and a count or paging.
 - Mobile screens: consider the status bar, the platform's navigation (tab bar or back), and the primary action within thumb reach.
@@ -314,13 +315,22 @@ Optional registers are design_guide topics that load only when the user's direct
 Unless the prompt already specifies a design system in great detail, send the design brief to the user as a chat message in your first response, before any tool call (design_guide comes right after it). Once tool calls start, a brief tends to stay in your thinking, which the user never sees. The brief is part of the deliverable, not scratch work: it is the first thing the user reviews. If this guide changes it, post the change before any write. On a canvas that already has frames, read it first, then post the brief.
 
 - Source: what decided the look (the user's words, a reference, brand or skill they named, the canvas, the project's design system, or this guide's defaults).
+- Concept: the idea the design is built around (see Concept), always, whatever decided the look: a brand or a canvas sets the look, not the idea.
 - Mood candidates: 3–5 moods that could plausibly fit, only when the defaults decide (omit it when anything above does).
 - Mood chosen: the one you commit to, plus one sentence on why it isn't your first instinct (only with mood candidates).
 - Palette: 5–6 hex values with roles (ground, surface, ink, muted ink, accent, optional second accent), each with where it comes from: the user's or brand's value, the canvas, or an object in the mood's scene. When the defaults decide, product UI sits on #FFFFFF; check the ground × accent pair against the pairings to avoid before you write.
 - Type: font families, weights and a px size scale with line heights, and one clause on why this face.
 - Direction: one sentence describing the final visual direction.
 
-Progress messages collapse at the end of the turn: repeat the source, palette and type in your final reply.
+Progress messages collapse at the end of the turn: repeat the source, concept, palette and type in your final reply.
+
+## Concept
+
+A design that is tidy but could belong to any product in its category has no concept. Decide the idea before the look; it is what users remember and what separates a designed product from an assembled one.
+- Find it in the product's own world: the object, place or ritual the product stands in for, or the moment where it pays off for the person (the first payment split, the song recognised, the plant watered on time). Sketch two or three and drop the one any competitor would ship. Name it in the brief in a few words.
+- Let the person try that moment rather than read about it or configure it: a flow that does the first real step with them, a hero that shows the result happening, an empty state that starts the work. A run of forms asking for preferences is setup, not a concept; ask for a choice only where the product cannot work without it, and make that choice feel like part of the idea.
+- Carry it through every frame: one motif or object that changes from screen to screen (fills, grows, moves, turns, gets used), headlines written in its language, options named in it with the plain meaning beside them (a name and a time, a name and a size), and quiet chrome so the idea holds the screen.
+- Keep it honest: the idea serves understanding. A label the person must act on stays plain, and screens whose job is clarity (settings, tables, dashboards) carry the concept in one place (the headline metric, the empty state, the one image), not in every label.
 
 ## Workflow
 
