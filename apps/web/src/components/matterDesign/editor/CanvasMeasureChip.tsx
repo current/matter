@@ -2,7 +2,7 @@
 // line (hover, selection, marquee count, drag and measure overlays). Gesture overlays that draw
 // without React fill the same markup with fillMeasureChip.
 
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { CANVAS_SIZE_BADGE_ATTRIBUTE } from "./canvasPinPlacement";
 
@@ -21,6 +21,7 @@ const chipClassName = (variant: ChipVariant, className?: string) =>
   );
 const MUTED_CLASS_NAME = "text-(--canvas-chip-muted)";
 const LABEL_CLASS_NAME = "max-w-60 truncate";
+const BADGE_MUTED_CLASS_NAME = "opacity-70";
 
 /** Marks a chip's value spans, which a gesture may rewrite while it previews. */
 export const CHIP_META_ATTRIBUTE = "data-canvas-chip-meta";
@@ -35,10 +36,13 @@ export function CanvasMeasureChip({
   leading,
   label,
   meta = [],
+  mutedMeta,
   variant = "label",
   className,
   style,
 }: MeasureChipContent & {
+  /** On the badge, which `meta` entries are drawn muted (a size's sizing mode). */
+  mutedMeta?: readonly boolean[];
   /** `distance` is the smaller grey chip on a measure line. */
   variant?: ChipVariant;
   className?: string;
@@ -52,15 +56,29 @@ export function CanvasMeasureChip({
     >
       {leading ? <span className={MUTED_CLASS_NAME}>{leading}</span> : null}
       {label ? <span className={LABEL_CLASS_NAME}>{label}</span> : null}
-      {meta.map((value, index) => (
-        <span
-          key={value}
-          {...{ [CHIP_META_ATTRIBUTE]: index }}
-          className={variant === "badge" ? undefined : MUTED_CLASS_NAME}
-        >
-          {value}
+      {variant === "badge" ? (
+        // One inline run, so the spaces between its parts render (a flex row drops them).
+        <span>
+          {meta.map((value, index) => (
+            // Both sizes can show the same mode, so a part is keyed by its repeat as well.
+            <Fragment key={`${value}:${meta.slice(0, index).filter((v) => v === value).length}`}>
+              {index > 0 ? " " : null}
+              <span
+                {...{ [CHIP_META_ATTRIBUTE]: index }}
+                className={mutedMeta?.[index] ? BADGE_MUTED_CLASS_NAME : undefined}
+              >
+                {value}
+              </span>
+            </Fragment>
+          ))}
         </span>
-      ))}
+      ) : (
+        meta.map((value, index) => (
+          <span key={value} {...{ [CHIP_META_ATTRIBUTE]: index }} className={MUTED_CLASS_NAME}>
+            {value}
+          </span>
+        ))
+      )}
     </div>
   );
 }
