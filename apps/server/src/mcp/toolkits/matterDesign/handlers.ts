@@ -10,7 +10,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
 import { loadDesignIconSets, searchDesignIcons } from "./designIcons.ts";
-import { MatterDesignScreenshotToolkit, MatterDesignToolkit } from "./tools.ts";
+import { MatterDesignImageToolkit, MatterDesignToolkit } from "./tools.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
 
@@ -101,6 +101,10 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   design_read_selection: McpToolAccess.readsAsCaller(() =>
     json((tools, call) => tools.readSelection(call)),
   ),
+  design_font_info: McpToolAccess.reads((args) => json((tools) => tools.fontInfo(args))),
+  design_export: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.exportFiles(args, call)),
+  ),
   design_list_comments: McpToolAccess.reads((args) => json((tools) => tools.listComments(args))),
   design_icons: McpToolAccess.reads((args) =>
     run(async () => ({ text: searchDesignIcons(await loadDesignIconSets(), args) })),
@@ -153,9 +157,12 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   ),
 });
 
-export const layerScreenshot = McpToolAccess.toLayer(MatterDesignScreenshotToolkit, {
+export const layerImages = McpToolAccess.toLayer(MatterDesignImageToolkit, {
   design_screenshot: McpToolAccess.reads((args) =>
     run((tools, call) => tools.screenshot(args, call)),
+  ),
+  design_read_image: McpToolAccess.reads((args) =>
+    run((tools, call) => tools.readImage(args, call)),
   ),
 });
 

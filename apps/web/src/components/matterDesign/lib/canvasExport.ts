@@ -280,15 +280,15 @@ function createCanvas(width: number, height: number, colorSpace: PredefinedColor
   return { canvas, context };
 }
 
-/** The SVG view box crops to the target, so the browser rasterizes it at the output size. */
-async function drawTarget(
-  context: CanvasRenderingContext2D,
+/** The target as a self-contained SVG whose view box crops to its rectangle. */
+function targetSvg(
   target: CanvasExportTarget,
   assets: readonly LoadedCanvasAsset[],
-  box: { x: number; y: number; width: number; height: number },
+  width: number,
+  height: number,
 ) {
   const { rect, frame } = target;
-  const svg = createSvg(Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height)));
+  const svg = createSvg(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
   svg.setAttribute("viewBox", `${rect.x} ${rect.y} ${rect.width} ${rect.height}`);
   svg.setAttribute("preserveAspectRatio", "none");
   addForeignObject(
@@ -296,7 +296,17 @@ async function drawTarget(
     { x: 0, y: 0, width: frame.width, height: frame.height },
     buildDesignFrameExport(frame, assets, target.layerId ?? undefined),
   );
-  const image = await decodeSvg(svg);
+  return svg;
+}
+
+/** The SVG view box crops to the target, so the browser rasterizes it at the output size. */
+async function drawTarget(
+  context: CanvasRenderingContext2D,
+  target: CanvasExportTarget,
+  assets: readonly LoadedCanvasAsset[],
+  box: { x: number; y: number; width: number; height: number },
+) {
+  const image = await decodeSvg(targetSvg(target, assets, box.width, box.height));
   try {
     context.drawImage(image, box.x, box.y, box.width, box.height);
   } finally {
@@ -646,6 +656,69 @@ function frameContentHeight(root: HTMLElement): number {
 type RenderRequest = Extract<CanvasStreamEvent, { type: "render" }>;
 
 /**
+ * An agent's export: full-size files through the same exporter as the user's export rows. A
+ * layer is cropped to its laid-out box; a PDF gets one lossless page per target, in order.
+ */
+async function answerCanvasExport(
+  request: NonNullable<RenderRequest["export"]>,
+  page: CanvasPage,
+  assets: readonly LoadedCanvasAsset[],
+): Promise<CanvasSubmitRenderInput["result"]> {
+  const targets: CanvasExportTarget[] = [];
+  for (const { frameId, layerId } of request.targets) {
+    const frame = page.frames.find((item) => item.id === frameId);
+    if (!frame) throw new Error(`frame ${frameId} not found`);
+    if (layerId === undefined) {
+      targets.push({
+        frame,
+        layerId: null,
+        rect: { x: 0, y: 0, width: frame.width, height: frame.height },
+      });
+      continue;
+    }
+    const [box] = (await measureCanvasFrameLayers(frame, assets, [layerId])).layers;
+    if (!box || box.width < 1 || box.height < 1)
+      throw new Error(`layer ${layerId} is hidden or empty`);
+    targets.push({
+      frame,
+      layerId,
+      rect: { x: box.x, y: box.y, width: box.width, height: box.height },
+    });
+  }
+  const [first] = targets;
+  if (!first) throw new Error("nothing to export");
+  if (request.format === "pdf") {
+    const blob = await exportCanvasTargetsPdf(targets, assets, "high", request.title ?? "Export");
+    return {
+      file: await blobToBase64(blob),
+      mimeType: "application/pdf",
+      width: Math.round(first.rect.width),
+      height: Math.round(first.rect.height),
+      pages: targets.length,
+    };
+  }
+  if (request.format === "svg") {
+    const svg = targetSvg(first, assets, first.rect.width, first.rect.height);
+    const source = new XMLSerializer().serializeToString(svg);
+    return {
+      file: await blobToBase64(new Blob([source], { type: "image/svg+xml" })),
+      mimeType: "image/svg+xml",
+      width: Math.round(first.rect.width),
+      height: Math.round(first.rect.height),
+    };
+  }
+  const blob = await exportCanvasTarget(first, assets, `${request.scale}x`, request.format);
+  const bitmap = await createImageBitmap(blob);
+  const size = { width: bitmap.width, height: bitmap.height };
+  bitmap.close();
+  return {
+    file: await blobToBase64(blob),
+    mimeType: IMAGE_TYPES[request.format] as "image/png" | "image/jpeg" | "image/webp",
+    ...size,
+  };
+}
+
+/**
  * What a window answers to an agent's render request: layer boxes for `measure`, the frame
  * cropped to one layer's box for `layerId`, else the frame or the whole page. `scale` sets
  * pixels per design pixel (frames default to up to 2); `maxSide` always caps the image.
@@ -656,6 +729,7 @@ export async function answerCanvasRenderRequest(
   assets: readonly LoadedCanvasAsset[],
 ): Promise<CanvasSubmitRenderInput["result"]> {
   const frame = event.frameId ? page.frames.find((item) => item.id === event.frameId) : null;
+  if (event.export) return answerCanvasExport(event.export, page, assets);
   if (event.frameId && !frame) throw new Error("frame not found");
   if (event.measure) {
     if (!frame) throw new Error("measuring needs a frame");
