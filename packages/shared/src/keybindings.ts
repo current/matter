@@ -9,6 +9,7 @@ import {
   type ResolvedKeybindingsConfig,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
+import { MATTER_DEFAULT_KEYBINDINGS } from "./matterKeybindings.ts";
 
 export {
   EVENT_CODE_SHORTCUT_KEYS,
@@ -154,6 +155,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+2", command: "usage.period.week", when: "usagePageOpen" },
   { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
   { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+  ...MATTER_DEFAULT_KEYBINDINGS,
 ];
 
 function normalizeKeyToken(token: string): string {

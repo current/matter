@@ -95,6 +95,7 @@ import {
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
+import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { openThreadFind } from "./chat/threadFindStore";
 import { openMatterThreadRecap } from "./chat/MatterThreadRecap.matter";
@@ -1882,6 +1883,8 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  actionItems.push(matterAttentionPaletteItem());
 
   actionItems.push({
     kind: "action",
