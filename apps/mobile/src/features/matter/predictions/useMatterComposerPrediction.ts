@@ -63,7 +63,8 @@ export function useMatterComposerPrediction(input: {
       isDraft: props.isDraft === true,
       hidden: props.hidden,
       canOperateThread: props.canOperateThread,
-      busy: props.activeThreadBusy,
+      // A turn waiting on background work has ended; the user can answer it now.
+      busy: props.activeThreadBusy && thread.runtime?.status !== "waiting",
       locked: input.locked,
       sendBlocked: props.sendBlockedReason != null,
       redirectsApproval: props.redirectsApproval,
