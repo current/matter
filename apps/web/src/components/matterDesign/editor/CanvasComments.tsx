@@ -494,9 +494,8 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
       onDone();
     } catch (cause) {
       fail(cause);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const empty = !text.trim();
   return (
@@ -575,8 +574,7 @@ function CommentThreadCard({
   const send = async (withAgent: boolean) => {
     const text = reply.trim();
     if (busy || (withAgent ? !canAsk : !text)) return;
-    setBusy(true);
-    try {
+    const post = async () => {
       if (text) {
         const saved = await actions.run({
           type: "reply",
@@ -588,9 +586,9 @@ function CommentThreadCard({
         setReply("");
       }
       if (withAgent) ask(text || undefined);
-    } finally {
-      setBusy(false);
-    }
+    };
+    setBusy(true);
+    await post().finally(() => setBusy(false));
   };
   const mac = isMacPlatform(navigator.platform);
   return (

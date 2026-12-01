@@ -229,20 +229,8 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [selection]);
 
-  // ⌥L collapses every row; ⌘R renames the selected row in place.
-  const handledRequest = useRef(panelRequest?.nonce ?? 0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs each panel request from the canvas store once, by nonce
-  useEffect(() => {
-    if (!panelRequest || panelRequest.nonce === handledRequest.current) return;
-    handledRequest.current = panelRequest.nonce;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- collapseAll reads the page's frames, which are listed
-    if (panelRequest.kind === "collapse") collapseAll();
-    // oxlint-disable-next-line react/set-state-in-effect -- the rename request comes from the canvas store, once per nonce
-    else if (panelRequest.kind === "rename" && panelRequest.key) setRenaming(panelRequest.key);
-  }, [editor.page.frames, panelRequest]);
-
   /** Closes every frame and layer row (⌥L, and the panel's own menu). */
-  function collapseAll() {
+  const collapseAll = () => {
     const all: Record<string, boolean> = {};
     for (const frame of editor.page.frames) {
       all[`frame:${frame.id}`] = true;
@@ -250,7 +238,18 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
         if (node.type === "element") all[`layer:${frame.id}:${node.id}`] = true;
     }
     setCollapsed(all);
-  }
+  };
+
+  // ⌥L collapses every row; ⌘R renames the selected row in place.
+  const handledRequest = useRef(panelRequest?.nonce ?? 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs each panel request from the canvas store once, by nonce
+  useEffect(() => {
+    if (!panelRequest || panelRequest.nonce === handledRequest.current) return;
+    handledRequest.current = panelRequest.nonce;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies, react/set-state-in-effect -- collapseAll reads the listed frames; the request comes from the canvas store, once per nonce
+    if (panelRequest.kind === "collapse") collapseAll();
+    else if (panelRequest.kind === "rename" && panelRequest.key) setRenaming(panelRequest.key);
+  }, [editor.page.frames, panelRequest]);
 
   /** The row's key and the keys of every element layer under it, open rows or not. */
   const subtreeKeys = (row: Row): string[] => {
@@ -468,7 +467,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
   let selectedDepth: number | null = null;
   for (const row of rows) {
     if (selectedDepth !== null && row.depth <= selectedDepth) selectedDepth = null;
-    if (selected.has(row.key)) selectedDepth ??= row.depth;
+    if (selected.has(row.key)) selectedDepth = selectedDepth ?? row.depth;
     else if (selectedDepth !== null) tinted.add(row.key);
   }
   // Consecutive filled rows (selected or tinted) read as one block: square corners between them.
