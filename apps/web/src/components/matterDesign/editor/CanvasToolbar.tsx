@@ -14,6 +14,7 @@ import {
   RectangleIcon,
   TextToolIcon,
   UndoIcon,
+  VectorIcon,
 } from "../icons";
 import { cn } from "~/lib/utils";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
@@ -61,6 +62,7 @@ const CREATE_TOOLS = [
   tool("frame", "f", FrameToolIcon, msg("Frame")),
   tool("rectangle", "r", RectangleIcon, msg("Rectangle")),
   tool("text", "t", TextToolIcon, msg("Text")),
+  tool("pen", "p", VectorIcon, msg("Pen")),
 ];
 const COMMENT_TOOL = tool("comment", "c", CommentIcon, msg("Comment"));
 
@@ -132,7 +134,7 @@ function ActionButton({
 }
 
 /**
- * The floating toolbar, bottom-centre over the canvas: V/H, F/R/T with image insert, C, undo and
+ * The floating toolbar, bottom-centre over the canvas: V/H, F/R/T/P with image insert, C, undo and
  * redo, and `trailing` (the zoom menu where no header shows it). Same tools, shortcuts and
  * tooltips as the canvas's keys. Only the bar itself takes pointer events; a narrow pane scrolls
  * it sideways rather than letting it cover more of the canvas.

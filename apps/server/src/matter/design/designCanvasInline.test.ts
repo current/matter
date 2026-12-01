@@ -1038,6 +1038,99 @@ describe("inline SVG subset", () => {
   });
 });
 
+describe("pen tool paths", () => {
+  // What the editor's pen tool writes (canvasPenTool.ts): a drawn path, then the edit that saves
+  // a reshaped one (refitting its SVG) and the inspector's paint attributes. Editor edits are
+  // strict, so any part the sanitizer refused would throw.
+  const DRAWN =
+    '<svg viewBox="0 0 100 60" style="position:absolute;left:40.5px;top:30px;width:100px;height:60px;overflow:visible">' +
+    '<path d="M0 0 C33.33 -10 66.67 -10 100 0 L0 60 Z" fill="none" stroke="#000000" stroke-width="1"></path></svg>';
+  const frameWithPath = () => {
+    const base = putDesignFrame([], putInput({ html: "", css: "" })).frame;
+    const { frame } = editDesignFrame(base, {
+      frameId: "home",
+      mutationId: "pen-1",
+      operations: [{ type: "insert_html", parentId: null, html: DRAWN }],
+    });
+    const find = (tag: string) =>
+      frame.layers.nodes.find(
+        (node): node is Element => node.type === "element" && node.tag === tag,
+      )!;
+    return { frame, svg: find("svg"), path: find("path") };
+  };
+
+  it("stores a drawn path as written", () => {
+    const { svg, path } = frameWithPath();
+    expect(svg.attributes).toEqual({
+      viewBox: "0 0 100 60",
+      style: "position:absolute;left:40.5px;top:30px;width:100px;height:60px;overflow:visible",
+    });
+    expect(path.attributes).toEqual({
+      d: "M0 0 C33.33 -10 66.67 -10 100 0 L0 60 Z",
+      fill: "none",
+      stroke: "#000000",
+      "stroke-width": "1",
+    });
+  });
+
+  it("takes a reshaped path, its refitted box and the inspector's paint", () => {
+    const { frame, svg, path } = frameWithPath();
+    const { frame: edited } = editDesignFrame(frame, {
+      frameId: "home",
+      mutationId: "pen-2",
+      operations: [
+        { type: "set_attributes", nodeId: path.id, attributes: { d: "M0 0 L120.25 0 L0 80 Z" } },
+        { type: "set_attributes", nodeId: svg.id, attributes: { viewBox: "0 0 120.25 80" } },
+        {
+          type: "set_styles",
+          nodeId: svg.id,
+          styles: { left: "20.5px", top: "-4.75px", width: "120.25px", height: "80px" },
+        },
+        {
+          type: "set_attributes",
+          nodeId: path.id,
+          attributes: {
+            fill: "#d9d9d9",
+            stroke: "none",
+            "stroke-width": "2.5",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "bevel",
+          },
+        },
+      ],
+    });
+    const node = (id: string) => edited.layers.nodes.find((item) => item.id === id) as Element;
+    expect(node(svg.id).attributes.viewBox).toBe("0 0 120.25 80");
+    expect(node(svg.id).attributes.style).toBe(
+      "position:absolute;overflow:visible;left:20.5px;top:-4.75px;width:120.25px;height:80px",
+    );
+    expect(node(path.id).attributes).toEqual({
+      d: "M0 0 L120.25 0 L0 80 Z",
+      fill: "#d9d9d9",
+      stroke: "none",
+      "stroke-width": "2.5",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "bevel",
+    });
+  });
+
+  it("still refuses path data and paint the subset does not allow", () => {
+    const { frame, path } = frameWithPath();
+    for (const attributes of [
+      { d: "M0 0 L10 10 url(x)" },
+      { fill: "var(--accent)" },
+      { "stroke-linecap": "pointy" },
+    ])
+      expect(() =>
+        editDesignFrame(frame, {
+          frameId: "home",
+          mutationId: "pen-3",
+          operations: [{ type: "set_attributes", nodeId: path.id, attributes }],
+        }),
+      ).toThrow("Unsupported SVG attribute");
+  });
+});
+
 describe("inline SVG import cost", () => {
   it("strips entity DOCTYPEs in one pass, even many unterminated ones", () => {
     const hostile = "<!DOCTYPE x [".repeat(15_000);

@@ -104,6 +104,7 @@ const TOOL_KEYS: Readonly<Record<string, CanvasTool>> = {
   a: "frame",
   r: "rectangle",
   t: "text",
+  p: "pen",
   c: "comment",
   y: "comment",
 };
@@ -454,6 +455,7 @@ export const CANVAS_SHORTCUT_GUIDE: readonly CanvasShortcutGuideEntry[] = [
     selection: 0,
   }),
   entry({ id: "tool", tool: "text" }, msg("Text"), press("t"), { selection: 0 }),
+  entry({ id: "tool", tool: "pen" }, msg("Pen"), press("p"), { selection: 0 }),
   entry({ id: "tool", tool: "comment" }, msg("Comment"), press("c"), {
     selection: 0,
   }),

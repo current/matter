@@ -21,6 +21,8 @@ import { CanvasCommentLayer } from "./CanvasComments";
 import { useCanvasEditor } from "./CanvasEditorContext";
 import { CANVAS_FRAME_LABEL_HEIGHT, CanvasFrameView } from "./CanvasFrameView";
 import { CanvasOverlay, type CanvasOverlayHandle } from "./CanvasOverlay";
+import { CanvasPenLayer } from "./CanvasPenLayer";
+import { startCanvasPathEdit } from "./canvasPathEdit";
 import { CanvasFloatingToolbar, CanvasZoomMenu } from "./CanvasToolbar";
 import {
   pasteIntoCanvas,
@@ -379,7 +381,8 @@ export function CanvasViewport({
       case "enter": {
         const item = selection[0];
         if (!item || readOnly) return;
-        if (item.kind === "layer" && text.start(item)) return;
+        if (item.kind === "layer" && (text.start(item) || startCanvasPathEdit(editor, item)))
+          return;
         return commands.selectChildren();
       }
       case "cycle-sibling":
@@ -738,6 +741,7 @@ export function CanvasViewport({
         className="pointer-events-none absolute inset-0"
         aria-hidden
       />
+      <CanvasPenLayer root={root} frames={frames} panning={panning} />
       {uiHidden ? null : toolbar ? (
         <CanvasFloatingToolbar
           viewportElement={viewportElement}
