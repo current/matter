@@ -1697,6 +1697,8 @@
   "50f8f8137cb9d3a4": "Offload heavy work to Claude Cloud VMs on your Claude subscription, send follow-ups, and pull sessions back into local worktree threads.",
   "4286e85ae7df55cc": "Check accounts",
   "4fad94b2b5ffd0d7": "Needs a claude.ai login",
+  "a4e8a13adb140468": "Matter Design",
+  "338f81419d628970": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
   "90a258fff61fd77e": "Av",
   "024b1791e74e4875": "Needs setup",
   "fe96699afa11be9b": "App not running",
@@ -2054,6 +2056,7 @@
   "6050f22f63e2bcb5": "Öppna arbetsflöden",
   "a0cc19e60dd99851": "Öppna användning",
   "d3391f7c2058691c": "Open tasks",
+  "955acafb27183286": "Open Matter Design",
   "46694969044eee98": "Fokusera nästa område i arbetsytan",
   "0a1011328ba42eef": "Fokusera föregående område i arbetsytan",
   "f11fc8a811fe38b1": "Open Voice Mode",
@@ -3651,7 +3654,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "på datorn som öppnade den här sidan"]
+      "c": [
+        " ",
+        "på datorn som öppnade den här sidan"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3663,7 +3669,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· den som kör den får den här åtkomsten"]
+      "c": [
+        " ",
+        "· den som kör den får den här åtkomsten"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -6860,6 +6869,8 @@
   "c9cae7bac5f42342": "Läs in fler",
   "54f59582f641cbaf": "Ärenden",
   "01e7836447bcad93": "Ärenden tilldelade till mig",
+  "fa878724d26480b0": "Design",
+  "2ec0b96efe5f7daa": "Open in Matter Design",
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Åtkomst",
   "a6615c82020deb59": "Anslut",

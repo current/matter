@@ -1697,6 +1697,8 @@
   "50f8f8137cb9d3a4": "Offload heavy work to Claude Cloud VMs on your Claude subscription, send follow-ups, and pull sessions back into local worktree threads.",
   "4286e85ae7df55cc": "Check accounts",
   "4fad94b2b5ffd0d7": "Needs a claude.ai login",
+  "a4e8a13adb140468": "Matter Design",
+  "338f81419d628970": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
   "90a258fff61fd77e": "オフ",
   "024b1791e74e4875": "Needs setup",
   "fe96699afa11be9b": "App not running",
@@ -2053,6 +2055,7 @@
   "6050f22f63e2bcb5": "ワークフローを開く",
   "a0cc19e60dd99851": "使用量を開く",
   "d3391f7c2058691c": "Open tasks",
+  "955acafb27183286": "Open Matter Design",
   "46694969044eee98": "次のワークスペース領域にフォーカス",
   "0a1011328ba42eef": "前のワークスペース領域にフォーカス",
   "f11fc8a811fe38b1": "Open Voice Mode",
@@ -3649,7 +3652,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "(このページを開いたコンピューター上)"]
+      "c": [
+        " ",
+        "(このページを開いたコンピューター上)"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3661,7 +3667,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· 実行した人にこのアクセス権が付与されます"]
+      "c": [
+        " ",
+        "· 実行した人にこのアクセス権が付与されます"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "自分で開始したばかりのサインインだけを承認してください。",
@@ -6841,6 +6850,8 @@
   "c9cae7bac5f42342": "さらに読み込む",
   "54f59582f641cbaf": "Issue",
   "01e7836447bcad93": "自分に割り当てられた Issue",
+  "fa878724d26480b0": "Design",
+  "2ec0b96efe5f7daa": "Open in Matter Design",
   "3a883fbaed8d7561": "アプリ",
   "3cc7159b902f36ec": "アクセス",
   "a6615c82020deb59": "接続",
