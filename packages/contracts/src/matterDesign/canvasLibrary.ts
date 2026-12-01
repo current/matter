@@ -74,6 +74,9 @@ export const CanvasCommentThread = Schema.Struct({
    * (unread state is per thread). Absent: every reply by someone else is unread.
    */
   readAt: Schema.optional(Schema.String),
+  /** The linked chat the user last asked about this thread, and when. */
+  askedThreadId: Schema.optional(ThreadId),
+  askedAt: Schema.optional(Schema.String),
 });
 export type CanvasCommentThread = typeof CanvasCommentThread.Type;
 
@@ -550,13 +553,18 @@ export const CanvasCommentChangeInput = Schema.Struct({
       x: Coordinate,
       y: Coordinate,
       text: CommentText,
+      /** Also sends the comment to this chat, which the work is then linked to. */
+      askChat: Schema.optional(ThreadId),
     }),
     Schema.Struct({
       type: Schema.Literal("reply"),
       threadId: CanvasId,
       messageId: CanvasId,
       text: CommentText,
+      askChat: Schema.optional(ThreadId),
     }),
+    /** Sends the thread as it stands to a chat, writing no message. */
+    Schema.Struct({ type: Schema.Literal("ask_agent"), threadId: CanvasId, askChat: ThreadId }),
     Schema.Struct({
       type: Schema.Literal("set_status"),
       threadId: CanvasId,

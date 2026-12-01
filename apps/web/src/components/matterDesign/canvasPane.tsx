@@ -1,8 +1,7 @@
-import type { CanvasWork, ScopedThreadRef } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 
-import { useComposerDraftStore } from "~/composerDraftStore";
 import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { useDebouncedValue } from "~/state/queries";
@@ -22,13 +21,6 @@ import {
 import { CanvasPageMenu } from "./CanvasPageMenu";
 import type { CanvasLibraryConnection } from "./useCanvasLibrary";
 import { RenameDialog } from "./ui/RenameDialog";
-
-/** Seeds a chat's composer with a canvas request (after any draft); the user sends it. */
-export function askInChat(threadRef: ScopedThreadRef, prompt: string) {
-  const store = useComposerDraftStore.getState();
-  const current = store.getComposerDraft(threadRef)?.prompt?.trim();
-  store.setPrompt(threadRef, current ? `${current}\n\n${prompt}` : prompt);
-}
 
 /** The archive of a work or folder offers Undo; a failed restore is reported. */
 export function showCanvasArchiveUndo(
