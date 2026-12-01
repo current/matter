@@ -107,6 +107,16 @@ export const frameOf = (
   ...overrides,
 });
 
+/** A layout patch's grid on `frame`: undefined keeps it, null removes it. */
+const layoutGridPatched = (
+  frame: DesignFrame,
+  grid: DesignFrame["layoutGrid"] | null | undefined,
+): DesignFrame => {
+  if (grid === undefined) return frame;
+  const { layoutGrid: _previous, ...rest } = frame;
+  return grid ? { ...rest, layoutGrid: grid } : rest;
+};
+
 export const workOf = (frames: DesignFrame[], page: Partial<CanvasPage> = {}): CanvasWork => ({
   version: 3,
   kind: "work",
@@ -274,7 +284,7 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
         const patch = patches.get(frame.id);
         frames.push(
           patch
-            ? Object.assign({}, frame, {
+            ? Object.assign({}, layoutGridPatched(frame, patch.layoutGrid), {
                 x: patch.x ?? frame.x,
                 y: patch.y ?? frame.y,
                 width: patch.width ?? frame.width,

@@ -47,6 +47,12 @@ import {
   type SpacingHandle,
 } from "./canvasGestures";
 import { placementOf } from "./canvasHistory";
+import {
+  LAYOUT_GRID_SNAP_DISTANCE,
+  layoutGridEdges,
+  snapMove,
+  snapResize,
+} from "./canvasLayoutGrid";
 import { canvasLiveGeometry, type LiveGeometry } from "./canvasLiveGeometry";
 import {
   CANVAS_CLICK_DRAW_SIZE,
@@ -95,6 +101,8 @@ const TEXT_STYLE = "margin:0;font-size:16px;line-height:1.4;color:#111111";
 const NEAR_SCAN_LIMIT = 1500;
 
 type Moving = { origin: Point; wrapper: HTMLElement | null };
+/** A layer's frame-relative box when its gesture began, and its frame's layout grid lines. */
+type GridSnap = { edges: { x: number[]; y: number[] }; box: WorldRect };
 type Modifiers = { shift: boolean; alt: boolean };
 type Last = { point: Point; clientPoint: Point; modifiers: Modifiers };
 type Gesture =
@@ -123,6 +131,8 @@ type Gesture =
       drop: FlowDrop | null;
       /** One free layer dragged over another container moves into it on release. */
       reparent: ParentDrop | null;
+      /** One free layer moving inside a frame with a shown layout grid snaps to it. */
+      snap: GridSnap | null;
     }
   | {
       type: "resize";
@@ -142,6 +152,7 @@ type Gesture =
       free: boolean;
       wrapper: HTMLElement | null;
       result: ResizeResult | null;
+      snap: GridSnap | null;
     }
   | {
       type: "spacing";
@@ -749,6 +760,9 @@ export function useCanvasGestures(input: {
         }
         lastHandlePress.current = click;
         const box = node ? elementBox(node, element.getBoundingClientRect()) : null;
+        const measured = box ? screenToWorldRect(box, camera.get()) : null;
+        const angle = node ? layerAngle(node) : 0;
+        const edges = frame && item.kind === "layer" && !angle ? layoutGridEdges(frame) : null;
         capture(event.pointerId);
         gesture.current = {
           type: "resize",
@@ -758,11 +772,15 @@ export function useCanvasGestures(input: {
           item,
           handle: handle.dataset.canvasHandle as ResizeHandle,
           origin,
-          measured: box ? screenToWorldRect(box, camera.get()) : null,
-          angle: node ? layerAngle(node) : 0,
+          measured,
+          angle,
           free: node ? isFreePositioned(node) : false,
           wrapper: item.kind === "frame" ? frameWrapper(editor, item.frameId) : null,
           result: null,
+          snap:
+            edges && measured && frame
+              ? { edges, box: { ...measured, x: measured.x - frame.x, y: measured.y - frame.y } }
+              : null,
         };
         setGestureAttribute("resize", handle);
         return;
@@ -898,6 +916,7 @@ export function useCanvasGestures(input: {
         moving.set(selectionKey(item), { item, origin: positionedOffset(node), wrapper: null });
       else if (next.length === 1 && node) flow = item;
     }
+    const only = moving.size === 1 ? [...moving.values()][0]!.item : null;
     const boxes = new Set(moving.keys());
     for (const item of next) if (movingFrames.has(item.frameId)) boxes.add(selectionKey(item));
     capture(event.pointerId);
@@ -916,8 +935,69 @@ export function useCanvasGestures(input: {
       flow,
       drop: null,
       reparent: null,
+      snap: only?.kind === "layer" ? gridSnapAt(element, only) : null,
     };
     setGestureAttribute("press");
+  };
+
+  /** A layer's frame-relative box now, when its frame shows a layout grid and it is unrotated. */
+  const gridSnapAt = (viewport: HTMLElement, item: LayerItem): GridSnap | null => {
+    const frame = frameById.get(item.frameId);
+    const node = editor.elementFor(item);
+    const edges = frame ? layoutGridEdges(frame) : null;
+    if (!frame || !node || !edges || layerAngle(node)) return null;
+    const box = elementBox(node, viewport.getBoundingClientRect());
+    if (!box) return null;
+    const rect = screenToWorldRect(box, camera.get());
+    return { edges, box: { ...rect, x: rect.x - frame.x, y: rect.y - frame.y } };
+  };
+
+  /** A press's world delta, its one free layer pulled onto nearby layout grid lines. */
+  const pressDelta = (current: Extract<Gesture, { type: "press" }>, last: Last): Point => {
+    const delta = worldDelta(current.world, last.point, last.modifiers.shift);
+    const snap = current.snap;
+    if (!snap) return delta;
+    const shift = snapMove(
+      { ...snap.box, x: snap.box.x + delta.x, y: snap.box.y + delta.y },
+      snap.edges,
+      LAYOUT_GRID_SNAP_DISTANCE / camera.get().zoom,
+    );
+    // Shift keeps the move on one axis: the other stays put.
+    const locked = last.modifiers.shift;
+    return {
+      x: delta.x + (locked && delta.x === 0 ? 0 : shift.x),
+      y: delta.y + (locked && delta.y === 0 ? 0 : shift.y),
+    };
+  };
+
+  /**
+   * A resize's result, the edges its handle drags pulled onto nearby layout grid lines (not
+   * from the centre or with a kept ratio, and only the far edges of a layer in flow).
+   */
+  const resizeResult = (current: Extract<Gesture, { type: "resize" }>, last: Last) => {
+    const delta = rotateDelta(worldDelta(current.world, last.point, false), current.angle);
+    const result = resizeGeometry(current.origin, current.handle, delta, 1, {
+      alt: last.modifiers.alt,
+      shift: last.modifiers.shift,
+      minSize: DESIGN_FRAME_MIN_SIZE,
+    });
+    const { snap, origin, handle } = current;
+    if (!snap || last.modifiers.alt || last.modifiers.shift) return result;
+    if (!current.free && /[nw]/.test(handle)) return result;
+    const offset = { x: snap.box.x - origin.x, y: snap.box.y - origin.y };
+    const snapped = snapResize(
+      { ...result, x: result.x + offset.x, y: result.y + offset.y },
+      handle,
+      snap.edges,
+      LAYOUT_GRID_SNAP_DISTANCE / camera.get().zoom,
+    );
+    return {
+      x: snapped.x - offset.x,
+      y: snapped.y - offset.y,
+      width: snapped.width,
+      height: snapped.height,
+      changed: { width: snapped.width !== origin.width, height: snapped.height !== origin.height },
+    };
   };
 
   /** A world delta since the press, kept to one axis with Shift. */
@@ -934,7 +1014,7 @@ export function useCanvasGestures(input: {
       throttled.drop.schedule(current.flow, last.clientPoint.x, last.clientPoint.y);
       return;
     }
-    const delta = worldDelta(current.world, last.point, last.modifiers.shift);
+    const delta = pressDelta(current, last);
     const live: [string, LiveGeometry][] = [];
     for (const [key, moving] of current.moving) {
       const { item, origin, wrapper } = moving;
@@ -991,12 +1071,7 @@ export function useCanvasGestures(input: {
 
   const moveResize = (current: Extract<Gesture, { type: "resize" }>, last: Last) => {
     current.last = last;
-    const delta = rotateDelta(worldDelta(current.world, last.point, false), current.angle);
-    const result = resizeGeometry(current.origin, current.handle, delta, 1, {
-      alt: last.modifiers.alt,
-      shift: last.modifiers.shift,
-      minSize: DESIGN_FRAME_MIN_SIZE,
-    });
+    const result = resizeResult(current, last);
     current.result = result;
     previewResize(current, result);
   };
@@ -1287,7 +1362,7 @@ export function useCanvasGestures(input: {
       else if (current.collapse) select([current.pressed]);
       return;
     }
-    const delta = worldDelta(current.world, last.point, last.modifiers.shift);
+    const delta = pressDelta(current, last);
     if (last.modifiers.alt) {
       // The originals go back where they were; the copies take the dropped positions.
       for (const { item, origin, wrapper } of current.moving.values())
@@ -1374,12 +1449,7 @@ export function useCanvasGestures(input: {
 
   const finishResize = async (current: Extract<Gesture, { type: "resize" }>, last: Last) => {
     throttled.resize.cancel();
-    const delta = rotateDelta(worldDelta(current.world, last.point, false), current.angle);
-    const result = resizeGeometry(current.origin, current.handle, delta, 1, {
-      alt: last.modifiers.alt,
-      shift: last.modifiers.shift,
-      minSize: DESIGN_FRAME_MIN_SIZE,
-    });
+    const result = resizeResult(current, last);
     const { item } = current;
     if (item.kind === "frame") {
       const next = clampFrameSize(result);

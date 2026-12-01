@@ -5,6 +5,7 @@ import {
   DesignFrame,
   DesignFrameHeight,
   DesignFrameHeightMode,
+  DesignLayoutGrid,
   DesignFrameId,
   DesignFramePutInput,
   DesignFrameStyle,
@@ -444,6 +445,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Locks or unlocks the frame on the canvas (layers panel lock). */
   locked: Schema.optional(Schema.Boolean),
+  /** Replaces the frame's layout grid; null removes it. */
+  layoutGrid: Schema.optional(Schema.NullOr(DesignLayoutGrid)),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({
