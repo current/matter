@@ -261,15 +261,21 @@ function LayersPanelBody({ className }: { className?: string | undefined }) {
   const isOpen = (key: string) =>
     collapsed[key] === false || (collapsed[key] !== true && forcedOpen.has(key));
 
-  // Reveal the canvas selection in the list.
+  // Reveal the canvas selection in the list, once per selection change and in the next frame:
+  // finding the row's place forces a style pass over every frame's layers, which the frame
+  // runs anyway.
+  const selectedKeys = selection.map(selectionKey).join("\n");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the newly selected row into view
   useEffect(() => {
-    const first = selection[0];
+    const first = selectedKeys.split("\n")[0];
     if (!first) return;
-    list.current
-      ?.querySelector(`[data-layer-row="${CSS.escape(selectionKey(first))}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [selection]);
+    const id = requestAnimationFrame(() =>
+      list.current
+        ?.querySelector(`[data-layer-row="${CSS.escape(first)}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [selectedKeys]);
 
   /** Closes every frame and layer row (⌥L, and the panel's own menu). */
   const collapseAll = () => {
