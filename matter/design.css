@@ -20,8 +20,14 @@
       2 22,
     crosshair;
 }
-/* Dark backgrounds sit near black: a deeper tint lifts the canvas so it doesn't read as a hole
-   beside the panels. */
+/* Dark: the root background is near black and Matter's page card is #141414, so the canvas sits
+   a clear step below the panels (about #0c0c0c) instead of matching them. */
 :root.dark {
-  --canvas-backdrop: color-mix(in srgb, var(--background) 93%, var(--foreground));
+  --canvas-backdrop: color-mix(in srgb, var(--background) 95%, var(--foreground));
+}
+
+/* A design's tab in the right panel names the canvas, so it gets more room than upstream's
+   144px tab before it truncates; the tab strip scrolls when tabs outgrow it. */
+[data-right-panel-tab-list] [data-active-tab]:has([data-matter-design-tab-icon]) {
+  max-width: 16rem;
 }

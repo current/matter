@@ -498,7 +498,7 @@ describe("handles and outlines", () => {
     }
   });
 
-  it("shows the flex padding and gap handles, in white, only with the pointer on the selection", async () => {
+  it("shows each flex padding and gap handle, in white, only with the pointer near it on the selection", async () => {
     using _canvas = setup();
     serveCanvas(native, work());
     const { screen, root } = await mountCanvas(work());
@@ -507,39 +507,43 @@ describe("handles and outlines", () => {
       pointer(root, "pointermove", point.x, point.y, { buttons: 0 });
       await nextFrame();
     };
-    const visibility = () =>
-      new Set(
-        [...root.querySelectorAll<HTMLElement>("[data-canvas-spacing]")].map(
-          (handle) => getComputedStyle(handle).visibility,
-        ),
-      );
+    const shown = () =>
+      [...root.querySelectorAll<HTMLElement>("[data-canvas-spacing]")]
+        .filter((handle) => getComputedStyle(handle).visibility === "visible")
+        .map((handle) => handle.dataset.canvasSpacing);
     try {
       select([{ kind: "layer", frameId: "f1", layerId: "card" }]);
       await vi.waitFor(() =>
         expect(root.querySelectorAll("[data-canvas-spacing]")).toHaveLength(5),
       );
-      expect(visibility()).toEqual(new Set(["hidden"]));
-      // The resize corners stay; only the spacing handles wait.
+      expect(shown()).toEqual([]);
+      // The resize corners stay; the spacing handles are no bigger than them.
       const corner = root.querySelector<HTMLElement>('[data-canvas-handle="se"]')!;
       expect(getComputedStyle(corner).visibility).toBe("visible");
-      // The card's own padding, then one of its buttons: both are on the selection.
-      await move(200, 100);
-      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["visible"])));
       const gap = root.querySelector<HTMLElement>('[data-canvas-spacing="gap"]')!;
+      expect(gap.offsetWidth).toBeLessThanOrEqual(corner.offsetWidth);
+      // In the gap between the buttons: only the gap handle.
+      await move(95, 70);
+      await vi.waitFor(() => expect(shown()).toEqual(["gap"]));
       expect(getComputedStyle(gap).backgroundColor).toBe("rgb(255, 255, 255)");
+      // In the left padding band: only its handle.
+      await move(27, 70);
+      await vi.waitFor(() => expect(shown()).toEqual(["padding-left"]));
+      // On a button, away from every edge and gap: none cover the content.
       await move(60, 50);
-      await nextFrame();
-      expect(visibility()).toEqual(new Set(["visible"]));
+      await vi.waitFor(() => expect(shown()).toEqual([]));
       // Another layer, then off the canvas.
+      await move(95, 70);
+      await vi.waitFor(() => expect(shown()).toEqual(["gap"]));
       await move(270, 40);
-      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["hidden"])));
-      await move(200, 100);
-      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["visible"])));
+      await vi.waitFor(() => expect(shown()).toEqual([]));
+      await move(95, 70);
+      await vi.waitFor(() => expect(shown()).toEqual(["gap"]));
       // React derives onPointerLeave from a pointerout to outside the viewport.
       root.dispatchEvent(
         new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
       );
-      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["hidden"])));
+      await vi.waitFor(() => expect(shown()).toEqual([]));
     } finally {
       await screen.unmount();
     }

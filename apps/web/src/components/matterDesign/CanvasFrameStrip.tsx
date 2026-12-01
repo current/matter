@@ -1,7 +1,9 @@
 import type { DesignFrame } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { PaletteIcon } from "lucide-react";
+import { useState } from "react";
 
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { CanvasFramePreview } from "./editor/CanvasFramePreview";
 import type { DesignRenderContext } from "./lib/designCanvas";
@@ -12,8 +14,10 @@ const CANVAS_SURFACE_CLASS_NAME = "bg-(--canvas-backdrop)";
 /** The strip's 128px less its 12px top padding: what shows of each frame before the crop. */
 const THUMB_HEIGHT = 116;
 const FRAME_GAP = 18;
-/** A 300px card less the strip's 16px side padding. */
-const INNER_WIDTH = 268;
+/** The strip's 16px side padding. */
+const SIDE_PADDING = 16;
+/** A 300px card's strip, until the strip measures itself (a slim design rail is narrower). */
+const DEFAULT_STRIP_WIDTH = 300;
 const MAX_FRAMES = 4;
 /** Past MAX_FRAMES the last place shows "+N" for the rest, in a tile this wide. */
 const MORE_TILE_WIDTH = 36;
@@ -27,6 +31,7 @@ const MAX_FITTED_ASPECT = 2.2;
  */
 function canvasFrameStripScale(
   frames: readonly Pick<DesignFrame, "width" | "height">[],
+  innerWidth: number,
   reserved = 0,
 ) {
   if (frames.length === 0) return 1;
@@ -36,13 +41,13 @@ function canvasFrameStripScale(
   );
   return Math.min(
     (2 * THUMB_HEIGHT) / tallest,
-    (INNER_WIDTH - reserved - FRAME_GAP * (frames.length - 1)) / totalWidth,
+    (innerWidth - reserved - FRAME_GAP * (frames.length - 1)) / totalWidth,
   );
 }
 
 /**
- * Frames in miniature on the canvas backdrop, top-aligned and cropped at the strip's soft bottom
- * edge. With `onOpenFrame`, each frame is a button named after it.
+ * Frames in miniature on the canvas backdrop, top-aligned and cropped at the strip's bottom edge,
+ * which fades into the surface it sits on. With `onOpenFrame`, each frame is a button named after it.
  */
 export function CanvasFrameStrip({
   frames,
@@ -61,14 +66,26 @@ export function CanvasFrameStrip({
 }) {
   const more = frames.length > MAX_FRAMES ? frames.length - (MAX_FRAMES - 1) : 0;
   const shown = frames.slice(0, more ? MAX_FRAMES - 1 : MAX_FRAMES);
-  const scale = canvasFrameStripScale(shown, more ? MORE_TILE_WIDTH + FRAME_GAP : 0);
+  const [stripWidth, setStripWidth] = useState(DEFAULT_STRIP_WIDTH);
+  const measure = (element: HTMLDivElement | null) =>
+    element
+      ? observeResize(element, ([entry]) => {
+          if (entry) setStripWidth(entry.borderBoxSize[0]?.inlineSize ?? DEFAULT_STRIP_WIDTH);
+        })
+      : undefined;
+  const scale = canvasFrameStripScale(
+    shown,
+    stripWidth - 2 * SIDE_PADDING,
+    more ? MORE_TILE_WIDTH + FRAME_GAP : 0,
+  );
   const firstMore = frames[shown.length];
   return (
     <div
+      ref={measure}
       data-canvas-frame-strip=""
       className={cn(
         "relative flex h-32 shrink-0 items-start justify-center-safe gap-4.5 overflow-clip px-4 pt-3",
-        "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-8 after:bg-linear-to-t after:from-(--canvas-backdrop) after:to-transparent",
+        "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]",
         CANVAS_SURFACE_CLASS_NAME,
         className,
       )}
