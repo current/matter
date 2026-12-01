@@ -4,7 +4,6 @@ import { Columns2Icon, LayersIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useState,
-  type CSSProperties,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -22,6 +21,7 @@ import {
   useDesignCompareStore,
   type DesignComparison,
 } from "../matterDesign/compare/designCompareStore";
+import { COMPACT_SLIDER_CLASS_NAME, compactSliderFill } from "../matterDesign/ui/compactSlider";
 import { IconButton } from "../matterDesign/ui/icon-button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 
@@ -279,21 +279,6 @@ function ServerPageBox(props: {
   return props.children(box);
 }
 
-/**
- * The settings slider at toolbar size: a thin track and a small white knob, as macOS draws one,
- * instead of the settings page's ringed thumb.
- */
-const COMPACT_SLIDER_CLASS_NAME = cn(
-  "settings-slider h-5",
-  "[&::-webkit-slider-runnable-track]:h-1 [&::-moz-range-track]:h-1 [&::-moz-range-progress]:h-1",
-  "[&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-white",
-  "[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white",
-  "[&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:ring-1 [&::-webkit-slider-thumb]:ring-black/16",
-  "[&::-moz-range-thumb]:shadow-sm [&::-moz-range-thumb]:ring-1 [&::-moz-range-thumb]:ring-black/16",
-  "focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ring focus-visible:[&::-webkit-slider-thumb]:ring-inset",
-  "focus-visible:[&::-moz-range-thumb]:ring-2 focus-visible:[&::-moz-range-thumb]:ring-ring focus-visible:[&::-moz-range-thumb]:ring-inset",
-);
-
 function CompareToolbar({
   compareKey,
   comparison,
@@ -305,11 +290,7 @@ function CompareToolbar({
 }) {
   const gt = useGT();
   const percent = Math.round(comparison.opacity * 100);
-  // The fill ends under the thumb's centre, which travels the track less one thumb width.
-  const sliderStyle = {
-    "--settings-slider-progress": `${percent}%`,
-    "--settings-slider-fill-offset": `${0.375 - 0.75 * comparison.opacity}rem`,
-  } as CSSProperties;
+  const sliderStyle = compactSliderFill(comparison.opacity);
   return (
     <div
       data-design-compare-toolbar=""
