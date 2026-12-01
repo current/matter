@@ -255,6 +255,7 @@ export function shortWindowLabel(window: ServerProviderUsageWindow): string {
 
 export interface MatterUsageMeter {
   readonly key: string;
+  readonly instanceId: string;
   readonly driver: ProviderDriverKind;
   readonly providerName: string;
   readonly accountName: string;
@@ -292,6 +293,7 @@ export function pickUsageMeters(
     if (window === null) continue;
     const meter: MatterUsageMeter = {
       key: `${provider.instanceId}:${window.id}`,
+      instanceId: provider.instanceId,
       driver: provider.driver,
       providerName: SHORT_PROVIDER_NAME[provider.driver] ?? provider.displayName ?? provider.driver,
       accountName: provider.displayName ?? provider.instanceId,

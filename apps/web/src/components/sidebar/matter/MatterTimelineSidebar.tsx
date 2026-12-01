@@ -1,11 +1,13 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*` and `mfs-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css and matter/sidebar.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
+import type { ServerProvider } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
 import {
+  Fragment,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -108,6 +110,7 @@ import type {
   MatterSidebarProject,
   MatterThreadMenuAction,
 } from "./useMatterSidebarModel";
+import { MatterUsagePopover } from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
@@ -775,13 +778,15 @@ function meterTip(meter: MatterUsageMeter, nowMs: number, gt: GT, spoken = false
   return soon === null ? head : `${head} · ${gt("Resets in {duration}", { duration: soon })}`;
 }
 
-/** Every provider's tightest limit in one row: its logo, percent and bar. */
+/** Every provider's tightest limit in one row; each opens its provider's limits. */
 function TimelineMeters({
   meters,
+  providers,
   nowMs,
   onOpen,
 }: {
   meters: ReadonlyArray<MatterUsageMeter>;
+  providers: ReadonlyArray<ServerProvider>;
   nowMs: number;
   onOpen: () => void;
 }) {
@@ -794,14 +799,28 @@ function TimelineMeters({
       aria-label={gt("Usage limits")}
       style={{ "--mlf-meters": Math.min(meters.length, 4) } as CSSProperties}
     >
-      {meters.map((meter) => (
-        <MatterTip key={meter.key} label={meterTip(meter, nowMs, gt)} side="top">
+      {meters.map((meter) => {
+        // Every enabled account of this provider with limits, this meter's own first.
+        const accounts = providers
+          .filter(
+            (entry) =>
+              entry.enabled &&
+              entry.driver === meter.driver &&
+              (entry.usageLimits?.windows.length ?? 0) > 0 &&
+              entry.usageLimits?.unavailable === undefined,
+          )
+          .toSorted(
+            (left, right) =>
+              Number(right.instanceId === meter.instanceId) -
+              Number(left.instanceId === meter.instanceId),
+          );
+        const button = (
           <button
             type="button"
             className="mts-m"
+            onClick={accounts.length === 0 ? onOpen : undefined}
             data-tone={usageMeterTone(meter.usedPercent)}
             aria-label={meterTip(meter, nowMs, gt, true)}
-            onClick={onOpen}
           >
             <span className="mts-mh">
               <span
@@ -816,8 +835,19 @@ function TimelineMeters({
               <i style={{ width: `${meter.usedPercent}%` }} />
             </span>
           </button>
-        </MatterTip>
-      ))}
+        );
+        return accounts.length === 0 ? (
+          <Fragment key={meter.key}>{button}</Fragment>
+        ) : (
+          <MatterUsagePopover
+            key={meter.key}
+            providers={accounts}
+            nowMs={nowMs}
+            onOpenUsage={onOpen}
+            trigger={button}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -1381,6 +1411,7 @@ export function MatterTimelineSidebar({
       </div>
       <TimelineMeters
         meters={meters}
+        providers={primaryId === null ? [] : (providers.get(primaryId) ?? [])}
         nowMs={nowMs}
         onOpen={() => go(() => void navigate({ to: "/usage" }))}
       />
