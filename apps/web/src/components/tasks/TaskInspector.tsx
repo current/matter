@@ -42,6 +42,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
 } from "../ui/menu";
+import { MatterSegmented } from "../matter/kit/MatterSegmented";
 import { Popover, PopoverPopup } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { localIsoDate, taskPrompt } from "./matterTasks.logic";
@@ -299,21 +300,18 @@ function TaskSchedulePicker({
             ) : null}
           </div>
           <span className="mtk-popover-label">{gt("Priority")}</span>
-          <div className="mk-seg" role="radiogroup" aria-label={gt("Priority")}>
-            {(["none", "low", "medium", "high"] as const).map((priority) => (
-              <button
-                key={priority}
-                type="button"
-                role="radio"
-                aria-checked={task.priority === priority}
-                onClick={() => onChange({ priority })}
-              >
-                {priority === "none"
+          <MatterSegmented
+            label={gt("Priority")}
+            value={task.priority}
+            options={(["none", "low", "medium", "high"] as const).map((priority) => ({
+              value: priority,
+              label:
+                priority === "none"
                   ? gt("None", { $context: "no task priority" })
-                  : priorityLabel(priority)}
-              </button>
-            ))}
-          </div>
+                  : priorityLabel(priority),
+            }))}
+            onChange={(priority) => onChange({ priority })}
+          />
         </div>
       </PopoverPopup>
     </Popover>
@@ -597,42 +595,32 @@ function TaskAgentSection({
       </div>
       {moreOpen ? (
         <div className="mtk-agent-more">
-          <div className="mk-seg" role="radiogroup" aria-label={gt("Workspace")}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={task.workspaceMode === "local"}
-              onClick={() => onChange({ workspaceMode: "local" })}
-            >
-              {gt("Local")}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={task.workspaceMode === "worktree"}
-              onClick={() => onChange({ workspaceMode: "worktree" })}
-            >
-              {gt("Worktree")}
-            </button>
-          </div>
-          <div className="mk-seg" role="radiogroup" aria-label={gt("Mode")}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={task.interactionMode === "default"}
-              onClick={() => onChange({ interactionMode: "default" })}
-            >
-              {gt("Default", { $context: "agent interaction mode that just does the work" })}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={task.interactionMode === "plan"}
-              onClick={() => onChange({ interactionMode: "plan" })}
-            >
-              {gt("Plan", { $context: "agent interaction mode that plans first" })}
-            </button>
-          </div>
+          <MatterSegmented
+            label={gt("Workspace")}
+            value={task.workspaceMode}
+            options={[
+              { value: "local", label: gt("Local") },
+              { value: "worktree", label: gt("Worktree") },
+            ]}
+            onChange={(workspaceMode) => onChange({ workspaceMode })}
+          />
+          <MatterSegmented
+            label={gt("Mode")}
+            value={task.interactionMode}
+            options={[
+              {
+                value: "default",
+                label: gt("Default", {
+                  $context: "agent interaction mode that just does the work",
+                }),
+              },
+              {
+                value: "plan",
+                label: gt("Plan", { $context: "agent interaction mode that plans first" }),
+              },
+            ]}
+            onChange={(interactionMode) => onChange({ interactionMode })}
+          />
         </div>
       ) : null}
       <div className="mtk-agent-foot">

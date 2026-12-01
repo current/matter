@@ -44,7 +44,7 @@ export function ThreadHoverCard({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
+    <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2" data-slot="thread-hover-card">
       <div className="min-w-0 truncate text-xs leading-tight font-medium text-foreground">
         {title}
       </div>
