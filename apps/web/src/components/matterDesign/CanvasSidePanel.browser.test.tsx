@@ -97,14 +97,14 @@ describe("design side panel", () => {
         <Layout />
       </CanvasCacheProvider>,
     );
-    // Every tab takes the inspector's 280 px, so switching moves no edge.
-    expect(panel().getBoundingClientRect().width).toBe(280);
+    // Every tab takes the same 360 px, so switching moves no edge.
+    expect(panel().getBoundingClientRect().width).toBe(360);
     await vi.waitFor(() =>
       expect(document.querySelector('[data-canvas-frame-id="f1"]')).toBeTruthy(),
     );
     const before = frameLeft();
     await page.getByRole("tab", { name: "Layers" }).click();
-    expect(panel().getBoundingClientRect().width).toBe(280);
+    expect(panel().getBoundingClientRect().width).toBe(360);
     expect(frameLeft()).toBeCloseTo(before, 0);
 
     // Dragging the edge resizes the panel for every tab, frames still in place; it is remembered.
@@ -126,12 +126,12 @@ describe("design side panel", () => {
     fire("pointerdown", x);
     for (const step of [20, 40, 60]) fire("pointermove", x + step);
     fire("pointerup", x + 60);
-    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(340));
+    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(420));
     expect(frameLeft()).toBeCloseTo(before, 0);
-    expect(localStorage.getItem("mattr:design:left-width:v1")).toBe("340");
+    expect(localStorage.getItem("mattr:design:left-width:v1")).toBe("420");
 
     await page.getByRole("tab", { name: /^Chat/ }).click();
-    expect(panel().getBoundingClientRect().width).toBe(340);
+    expect(panel().getBoundingClientRect().width).toBe(420);
     expect(frameLeft()).toBeCloseTo(before, 0);
   });
 

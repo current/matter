@@ -135,15 +135,22 @@ export function CanvasTurnCard({
         frameLabel={(frame) => gt("Open {title}", { title: frame.title })}
       />
       <div data-matter-design-turn-card-footer="">
-        <div className="flex min-w-0 flex-1 flex-col gap-px">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-xs leading-tight font-medium text-foreground">
-              {activity?.workTitle ?? workTitle}
-            </span>
-            <CanvasAgentIndicator active={live && working} scope="work" />
+        <span
+          data-matter-design-turn-card-title=""
+          className="flex min-w-0 items-center gap-1.5"
+        >
+          <span className="truncate text-xs leading-tight font-medium text-foreground">
+            {activity?.workTitle ?? workTitle}
           </span>
-          <span className="truncate text-2xs leading-tight text-muted-foreground">{summary}</span>
-        </div>
+          <CanvasAgentIndicator active={live && working} scope="work" />
+        </span>
+        <span
+          data-matter-design-turn-card-summary=""
+          className="truncate text-2xs leading-tight text-muted-foreground"
+        >
+          {summary}
+        </span>
+        <div data-matter-design-turn-card-actions="" className="flex items-center gap-1">
         {activity?.restorable && !activity.restoredAt && (
           <Popover open={confirmOpen} onOpenChange={setConfirmOpen}>
             <SharedTooltipTrigger
@@ -175,9 +182,10 @@ export function CanvasTurnCard({
             </PopoverPopup>
           </Popover>
         )}
-        <Button size="xs" variant="outline" onClick={open}>
-          {gt("Open", { $context: "button, opens the design beside the chat" })}
-        </Button>
+          <Button size="xs" variant="outline" onClick={open}>
+            {gt("Open", { $context: "button, opens the design beside the chat" })}
+          </Button>
+        </div>
       </div>
     </div>
   );

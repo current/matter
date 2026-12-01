@@ -640,6 +640,8 @@
   "5263dcc0e04bba04": "{count, plural, one {Took a screenshot} other {Took # screenshots}}",
   "879bb4927b94e27b": "{status, select, inProgress {Finishing the design} failed {Failed to finish the design} other {Finished the design}}",
   "b506cfe4ea25077f": "Finished the design",
+  "f5e8b45003c7821f": "{label} ×{count}",
+  "98515f1201b25dcc": "+{count} more",
   "3c4391a7f6421455": "{host} no confirmó el mensaje en 60 segundos.",
   "204ac030de627c0a": "URL de Git",
   "68b989c06486c4e0": "URL",
@@ -3701,7 +3703,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "en el ordenador que abrió esta página"]
+      "c": [
+        " ",
+        "en el ordenador que abrió esta página"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3713,7 +3718,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quien lo ejecute obtiene este acceso"]
+      "c": [
+        " ",
+        "· quien lo ejecute obtiene este acceso"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -6921,7 +6929,7 @@
   "97d2e1631d097cf6": "Matter Design is off. Turn it on in Settings → Add-ons.",
   "1705aed52f8d1500": "Open Add-ons",
   "5f5dc5c1705ab99b": "{count, plural, one {{count} more frame} other {{count} more frames}}",
-  "a3de53b227cb7bd3": "Files",
+  "18ba2ad012c3ca68": "Folders",
   "ca2ffd6645cb7315": "Archive",
   "96819d5882c5c2df": "Could not archive {title}",
   "a1595ebdd0e36f69": "Folder archived",
@@ -6933,6 +6941,7 @@
   "3dc3a1fff17823cb": "Could not duplicate {title}",
   "e2e51f35839e21b2": "{title} (copy)",
   "871158f9c4d8779f": "Move to",
+  "ce20c64d58b5ccf5": "No folder",
   "cec602d2e968d271": "Associated project",
   "d1bd1e4daf09f582": "Could not change the associated project of {title}",
   "ed70f42b8a19fd3d": "Could not restore {title}",
@@ -6973,8 +6982,7 @@
   "14118e8c072517d5": "Resize the pages list",
   "3070a60b00ad489a": "Nombre",
   "b3fbf2697a7fce67": "{name} + {count} more",
-  "e70d7493eb8b3a2b": "Design frame · {design}",
-  "061c6ae73664a96b": "Selected on the design · {frame}",
+  "355f9d59a98286c5": "{selection} · {frame}",
   "33d34b233c69ecd8": "Don't send this selection",
   "9e8a30593cf1dc7d": "Needs input",
   "049cb7b4f7d8b511": "Unread reply",
@@ -7002,7 +7010,6 @@
   "b39c783b9529fe8d": "Current page as PNG",
   "1f252ac3c544316c": "All pages as PDF",
   "67033478334581c5": "Export editable canvas",
-  "437eb3c99a39baf0": "All canvases",
   "5626c7217de4391e": [
     "Matter Design is off. Turn it on in",
     " ",

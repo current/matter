@@ -63,7 +63,13 @@ describe("Matter Design tool rows", () => {
       entry("5", "mcp__t3-code__design_screenshot"),
       entry("6", "mcp__t3-code__design_screenshot"),
     ]);
-    expect(summary).toBe("Edited layers 3 times, took 2 screenshots, and performed 1 other action");
+    expect(summary).toBe("Edited layers ×3 · Took a screenshot ×2 · +1 more");
     expect(summary).not.toContain("integration");
+  });
+
+  it("names a lone design call without a count", () => {
+    expect(summarizeToolGroup([entry("1", "mcp__t3-code__design_finish")]).summary).toBe(
+      "Finished the design",
+    );
   });
 });

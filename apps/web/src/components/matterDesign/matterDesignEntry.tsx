@@ -27,20 +27,26 @@ export function useOpenMatterDesign() {
   return () => void navigate({ to: MATTER_DESIGN_PATH });
 }
 
-/** Timeline's 1.5px outline glyph for Matter Design: an artboard with crop marks. */
+/**
+ * Timeline's 1.5px outline glyph for Matter Design: a palette, as every other entry point draws
+ * it (the artboard glyph belongs to the canvas's Frame tool).
+ */
 export const DesignGlyph = (props: ComponentProps<"svg">) => (
   <svg
-    viewBox="0 0 16 16"
+    viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth={1.5}
+    strokeWidth={2.25}
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden
     {...props}
   >
-    <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1" />
-    <path d="M4.25 1.75v1M11.75 1.75v1M4.25 13.25v1M11.75 13.25v1M1.75 4.25h1M1.75 11.75h1M13.25 4.25h1M13.25 11.75h1" />
+    <path d="M12 21.5a.9.9 0 0 1 0-19c5.2 0 9.5 3.8 9.5 8.6a4.75 4.75 0 0 1-4.75 4.75h-2.1a1.65 1.65 0 0 0-1.3 2.65l.3.4a1.65 1.65 0 0 1-1.3 2.6z" />
+    <circle cx="13.5" cy="6.75" r=".6" fill="currentColor" />
+    <circle cx="17.25" cy="10.5" r=".6" fill="currentColor" />
+    <circle cx="6.75" cy="12.25" r=".6" fill="currentColor" />
+    <circle cx="8.5" cy="7.75" r=".6" fill="currentColor" />
   </svg>
 );
 
