@@ -21,6 +21,9 @@ export function pageColorOf(css: string): string | null {
   return rgba ? toCssColor(rgba).toLowerCase() : null;
 }
 
+/** The last colour `themeCanvasColor` read, so a mounting Page section need not probe again. */
+let lastThemeCanvasColor: string | null = null;
+
 /** The theme's canvas colour where the page sets none: the canvas backdrop, as a hex colour. */
 export function themeCanvasColor(): string {
   if (typeof document === "undefined") return "#f2f2f2";
@@ -30,7 +33,8 @@ export function themeCanvasColor(): string {
   document.body.append(probe);
   const color = pageColorOf(getComputedStyle(probe).backgroundColor);
   probe.remove();
-  return color ?? "#f2f2f2";
+  lastThemeCanvasColor = color ?? "#f2f2f2";
+  return lastThemeCanvasColor;
 }
 
 /** The canvas element of this editor, for a live preview of the colour being picked. */
@@ -43,7 +47,9 @@ export function PageSection() {
   const editor = useCanvasEditor();
   const { page, work } = editor;
   const { theme, resolvedTheme } = useTheme();
-  const [themeColor, setThemeColor] = useState(themeCanvasColor);
+  // The probe forces a style pass over the whole document (every frame's layers): a remount
+  // starts from the last reading, and the frame below reads it again.
+  const [themeColor, setThemeColor] = useState(() => lastThemeCanvasColor ?? themeCanvasColor());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the theme's canvas colour from the live styles a frame after a theme switch has applied them
   useEffect(() => {
     const id = requestAnimationFrame(() => setThemeColor(themeCanvasColor()));

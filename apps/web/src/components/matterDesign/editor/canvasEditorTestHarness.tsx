@@ -605,6 +605,18 @@ function Probe() {
   return null;
 }
 
+let showOutsideAct: ((node: ReactNode) => void) | null = null;
+const captureShow = (show: ((node: ReactNode) => void) | null) => {
+  if (show) showOutsideAct = show;
+};
+
+/** Shows what `showOutsideAct` is given: a state update from outside act(), as the app renders. */
+function OutsideAct() {
+  const [node, setNode] = useState<ReactNode>(null);
+  useImperativeHandle(captureShow, () => setNode, []);
+  return node;
+}
+
 function Window({
   readOnly,
   layers,
@@ -683,6 +695,7 @@ export async function mountCanvas(
     pages = false,
     size,
     children,
+    act = true,
   }: {
     readOnly?: boolean;
     layers?: boolean;
@@ -693,10 +706,15 @@ export async function mountCanvas(
     size?: { width: number; height: number };
     /** More editor UI, mounted inside the editor beside the viewport (a side panel). */
     children?: ReactNode;
+    /**
+     * `false` mounts the editor outside `act()`, as the app does (benchmarks): deferred renders
+     * then run in React's own tasks instead of being flushed with the mount.
+     */
+    act?: boolean;
   } = {},
 ) {
   const cache = canvasTestCache(work);
-  const screen = await render(
+  const tree = (
     <CanvasCacheProvider cache={cache}>
       <TooltipProvider>
         <Window
@@ -710,10 +728,15 @@ export async function mountCanvas(
           {children}
         </Window>
       </TooltipProvider>
-    </CanvasCacheProvider>,
-    { router: false },
+    </CanvasCacheProvider>
   );
+  const screen = await render(act ? tree : <OutsideAct />, { router: false });
   openScreens.add(screen);
+  if (!act) {
+    showOutsideAct!(tree);
+    while (!document.querySelector("[data-canvas-viewport]"))
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
   const root = document.querySelector<HTMLElement>("[data-canvas-viewport]")!;
   const layer = (layerId: string, frameId = "f1") =>
     host(frameId).shadowRoot?.querySelector<HTMLElement>(`[data-matter-layer-id="${layerId}"]`) ??
