@@ -160,7 +160,9 @@ describe("design turn card", () => {
     expect(box("summary").right).toBeLessThanOrEqual(box("actions").left);
 
     await screen.rerender(<div style={{ width: 230 }}>{card(false)}</div>);
-    await vi.waitFor(() => expect(box("summary").top).toBeGreaterThanOrEqual(box("actions").bottom));
+    await vi.waitFor(() =>
+      expect(box("summary").top).toBeGreaterThanOrEqual(box("actions").bottom),
+    );
     expect(box("title").top).toBeLessThan(box("actions").bottom);
     // The title keeps room for more than a few letters.
     expect(box("title").width).toBeGreaterThan(100);

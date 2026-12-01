@@ -135,10 +135,7 @@ export function CanvasTurnCard({
         frameLabel={(frame) => gt("Open {title}", { title: frame.title })}
       />
       <div data-matter-design-turn-card-footer="">
-        <span
-          data-matter-design-turn-card-title=""
-          className="flex min-w-0 items-center gap-1.5"
-        >
+        <span data-matter-design-turn-card-title="" className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs leading-tight font-medium text-foreground">
             {activity?.workTitle ?? workTitle}
           </span>
@@ -151,37 +148,37 @@ export function CanvasTurnCard({
           {summary}
         </span>
         <div data-matter-design-turn-card-actions="" className="flex items-center gap-1">
-        {activity?.restorable && !activity.restoredAt && (
-          <Popover open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <SharedTooltipTrigger
-              label={restoreLabel}
-              render={
-                <PopoverTrigger
-                  disabled={restoring}
-                  render={<Button variant="ghost" size="icon-xs" aria-label={restoreLabel} />}
-                />
-              }
-            >
-              {restoring ? <Spinner size="sm" /> : <RotateCcwIcon />}
-            </SharedTooltipTrigger>
-            <PopoverPopup side="top" align="end" className="w-60">
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-col gap-1">
-                  <PopoverTitle>{gt("Restore previous version?")}</PopoverTitle>
-                  <p className="text-xs leading-snug text-muted-foreground">{restoreDetail}</p>
+          {activity?.restorable && !activity.restoredAt && (
+            <Popover open={confirmOpen} onOpenChange={setConfirmOpen}>
+              <SharedTooltipTrigger
+                label={restoreLabel}
+                render={
+                  <PopoverTrigger
+                    disabled={restoring}
+                    render={<Button variant="ghost" size="icon-xs" aria-label={restoreLabel} />}
+                  />
+                }
+              >
+                {restoring ? <Spinner size="sm" /> : <RotateCcwIcon />}
+              </SharedTooltipTrigger>
+              <PopoverPopup side="top" align="end" className="w-60">
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1">
+                    <PopoverTitle>{gt("Restore previous version?")}</PopoverTitle>
+                    <p className="text-xs leading-snug text-muted-foreground">{restoreDetail}</p>
+                  </div>
+                  <div className="flex justify-end gap-1">
+                    <Button size="xs" variant="ghost" onClick={() => setConfirmOpen(false)}>
+                      {gt("Cancel")}
+                    </Button>
+                    <Button size="xs" disabled={restoring} onClick={() => void restore()}>
+                      {gt("Restore", { $context: "button, puts the frames back" })}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex justify-end gap-1">
-                  <Button size="xs" variant="ghost" onClick={() => setConfirmOpen(false)}>
-                    {gt("Cancel")}
-                  </Button>
-                  <Button size="xs" disabled={restoring} onClick={() => void restore()}>
-                    {gt("Restore", { $context: "button, puts the frames back" })}
-                  </Button>
-                </div>
-              </div>
-            </PopoverPopup>
-          </Popover>
-        )}
+              </PopoverPopup>
+            </Popover>
+          )}
           <Button size="xs" variant="outline" onClick={open}>
             {gt("Open", { $context: "button, opens the design beside the chat" })}
           </Button>
