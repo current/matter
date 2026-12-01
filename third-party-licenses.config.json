@@ -3,6 +3,18 @@
     {
       "bundles": ["desktop", "web"],
       "license": "MIT",
+      "name": "tactile-design (adapted as Matter Design's tactile style register)",
+      "sourceUrl": "https://github.com/kosta4a/tactile-design",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 the tactile-design authors"]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
       "name": "Synara Design (ported as Matter Design)",
       "sourceUrl": "https://github.com/Emanuele-web04/synara",
       "generatedNotices": [

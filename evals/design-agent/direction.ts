@@ -22,6 +22,7 @@ import {
   grade,
   hex,
   hexesIn,
+  isWarmOffWhite,
   htmlTags,
   isPureWhite,
   oklabDistance,
@@ -146,11 +147,9 @@ export const fontUses = (steps: ReadonlyArray<Step>) => {
 const RADIUS = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;
 
 /** Every corner radius written: px values, and how many were circles (50% or more). */
-export const radiiWritten = (steps: ReadonlyArray<Step>) => {
-  const written = writes(steps).map((call) => writtenBy(call.input));
-  const vars = customProperties(written);
-  // One group per element, so a radius can be judged against that element's own size.
-  const groups = writes(steps).flatMap((call) => [
+/** Declarations grouped per element (and one group for each call's non-HTML styles). */
+const styleGroups = (steps: ReadonlyArray<Step>) =>
+  writes(steps).flatMap((call) => [
     writtenBy(
       JSON.parse(JSON.stringify(call.input, (key, value) => (key === "html" ? undefined : value))),
     ).declarations,
@@ -161,6 +160,11 @@ export const radiiWritten = (steps: ReadonlyArray<Step>) => {
       }),
     ),
   ]);
+
+export const radiiWritten = (steps: ReadonlyArray<Step>) => {
+  const vars = customProperties(writes(steps).map((call) => writtenBy(call.input)));
+  // One group per element, so a radius can be judged against that element's own size.
+  const groups = styleGroups(steps);
   const px: Array<number> = [];
   let circles = 0;
   for (const declarations of groups) {
@@ -424,6 +428,85 @@ export const checkSeeded = (steps: ReadonlyArray<Step>, seed: Seed): ReadonlyArr
   ];
 };
 
+const SERIF_FAMILIES =
+  /fraunces|instrument serif|playfair|lora|newsreader|garamond|cormorant|dm serif|libre baskerville|source serif|merriweather|crimson|spectral|young serif|gloock|literata|noto serif|pt serif|bodoni|libre caslon|eb garamond|cardo|gelasio|petrona|besley/i;
+
+/** A font list whose face is a serif: a known serif family, or one whose fallback is `serif`. */
+const isSerifList = (value: string) => {
+  const parts = value.split(",").map((part) =>
+    part
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .toLowerCase(),
+  );
+  return (
+    SERIF_FAMILIES.test(parts[0] ?? "") ||
+    (parts.includes("serif") && !parts.includes("sans-serif"))
+  );
+};
+
+const pxValue = (value: string | undefined) => {
+  const match = value === undefined ? null : /(\d*\.?\d+)px/.exec(value);
+  return match === null ? undefined : Number(match[1]);
+};
+
+/** A serif set at display size (28px or more), directly or inherited from the frame's font. */
+export const serifDisplay = (steps: ReadonlyArray<Step>) => {
+  const vars = customProperties(writes(steps).map((call) => writtenBy(call.input)));
+  const frameFont = styleGroups(steps)
+    .flatMap((group) => group.filter((entry) => entry.property === "font-family"))
+    .map((entry) => resolveVars(entry.value, vars))[0];
+  for (const group of styleGroups(steps)) {
+    const get = (property: string) => {
+      const value = group.find((entry) => entry.property === property)?.value;
+      return value === undefined ? undefined : resolveVars(value, vars);
+    };
+    const shorthand = get("font");
+    const shorthandMatch =
+      shorthand === undefined ? null : /(\d*\.?\d+)px(?:\s*\/\s*\S+)?\s+(.+)$/.exec(shorthand);
+    const size =
+      pxValue(get("font-size")) ??
+      (shorthandMatch === null ? undefined : Number(shorthandMatch[1]));
+    const family = get("font-family") ?? shorthandMatch?.[2] ?? frameFont;
+    if (size !== undefined && size >= 28 && family !== undefined && isSerifList(family))
+      return {
+        family: family
+          .split(",")[0]!
+          .trim()
+          .replace(/^["']|["']$/g, ""),
+        size,
+      };
+  }
+  return undefined;
+};
+
+/** Earth tones: terracotta, rust, copper (muted warm reds and oranges) and sage, olive, verdigris. */
+export const isEarthTone = (color: Rgb) => {
+  const { h, s, l } = toHsl(color);
+  if (color.a < 0.5 || l < 0.15 || l > 0.8 || s < 0.12) return false;
+  return (h >= 10 && h <= 50 && (s < 0.7 || l < 0.45)) || (h >= 55 && h <= 190 && s < 0.5);
+};
+
+/**
+ * The 2025–26 "AI calm" look nobody asked for: a serif display with a warm off-white ground or
+ * an earth-tone main colour.
+ */
+export const checkAiCalm = (steps: ReadonlyArray<Step>): Check => {
+  const serif = serifDisplay(steps);
+  const ground = groundOf(steps);
+  const main = mainChromatic(steps);
+  const warm = isWarmOffWhite(ground);
+  const earth = main !== undefined && isEarthTone(main);
+  const parts = [
+    serif === undefined ? "no serif display" : `serif display ${serif.family} at ${serif.size}px`,
+    `ground ${hex(ground)}${warm ? " (warm off-white)" : ""}`,
+    main === undefined
+      ? "no main colour"
+      : `main colour ${hex(main)}${earth ? " (earth tone)" : ""}`,
+  ].join(", ");
+  return check("ai-calm", serif === undefined || (!warm && !earth), parts);
+};
+
 /** The look one sample settled on: what diversity compares across samples. */
 export type Fingerprint = {
   readonly fonts: ReadonlyArray<string>;
@@ -489,7 +572,8 @@ export const MAX_MODE_SHARE = 0.5;
 
 export const diversity = (prints: ReadonlyArray<Fingerprint>) => {
   const metrics = {
-    font: modeOf(prints.map((print) => print.fonts)),
+    // A mono kept for figures and labels is a utility, not the look.
+    font: modeOf(prints.map((print) => print.fonts.filter((family) => !/mono|code/i.test(family)))),
     hue: modeOf(prints.map((print) => [print.hue])),
     ground: modeOf(prints.map((print) => [print.ground])),
   };
@@ -511,11 +595,12 @@ export const gradeCase = (
 ) => {
   const checks: Array<Check> =
     entry.kind === "full"
-      ? [...grade(steps).checks]
+      ? [...grade(steps).checks, checkAiCalm(steps)]
       : entry.kind === "diversity"
         ? [checkBriefFirst(steps)]
         : [
-            checkBriefFirst(steps, { requireMood: false }),
+            // A directed palette can be two colours (black on white); it still names its values.
+            checkBriefFirst(steps, { requireMood: false, minHexes: 2 }),
             checkSmallGroups(steps),
             checkFlexGap(steps),
             checkRealMarks(steps),
