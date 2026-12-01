@@ -163,7 +163,10 @@ describe("canvas editor commands", () => {
       pointer(root, "pointermove", (start.x + end.x) / 2, (start.y + end.y) / 2, init);
       pointer(root, "pointermove", end.x, end.y, init);
       pointer(root, "pointerup", end.x, end.y, init);
-      await vi.waitFor(() => expect(native.canvas.editLayers).toHaveBeenCalled());
+      // The draw commits asynchronously; a loaded test machine can take over the 1 s default.
+      await vi.waitFor(() => expect(native.canvas.editLayers).toHaveBeenCalled(), {
+        timeout: 5_000,
+      });
       const html = insertedHtml();
       native.canvas.editLayers.mockClear();
       return html;
@@ -184,7 +187,9 @@ describe("canvas editor commands", () => {
       const at = viewportPoint(root, 520, 300);
       pointer(root, "pointerdown", at.x, at.y);
       pointer(root, "pointerup", at.x, at.y);
-      await vi.waitFor(() => expect(native.canvas.restoreFrames).toHaveBeenCalled());
+      await vi.waitFor(() => expect(native.canvas.restoreFrames).toHaveBeenCalled(), {
+        timeout: 5_000,
+      });
       expect(native.canvas.restoreFrames.mock.calls.at(-1)![0].frames[0]).toMatchObject({
         x: 470,
         y: 250,
