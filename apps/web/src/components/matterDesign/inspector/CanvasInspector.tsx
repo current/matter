@@ -10,6 +10,7 @@ import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
 import { LivePageSection } from "../compare/LivePageSection";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
 import { ExportSection } from "./ExportSection";
+import { CanvasHandoffSection } from "../handoff/CanvasHandoffDialog";
 import { FillSection } from "./FillSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
@@ -139,6 +140,7 @@ export function CanvasInspector({
           <SelectionColorsSection model={model} />
           <ExportSection model={model} />
           <LivePageSection model={model} />
+          <CanvasHandoffSection model={model} />
         </div>
       </ScrollArea>
     </div>

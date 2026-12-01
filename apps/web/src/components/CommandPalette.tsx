@@ -300,6 +300,7 @@ import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { matterDesignPaletteItem, useMatterDesignEnabled } from "./matterDesign/matterDesignEntry";
 import { designComparePaletteItem } from "./matterDesign/compare/designComparePalette";
 import { useDesignCompareStore } from "./matterDesign/compare/designCompareStore";
+import { useCanvasHandoffPaletteItem } from "./matterDesign/handoff/canvasHandoffPalette";
 import {
   isPickableProjectMember,
   pickableProjectGroups,
@@ -463,6 +464,7 @@ function OpenCommandPaletteDialog(props: {
   const navigate = useNavigate();
   const matterDesignEnabled = useMatterDesignEnabled();
   const designCompare = useDesignCompareStore((state) => state.candidate);
+  const canvasHandoffItem = useCanvasHandoffPaletteItem();
   const pathname = useLocation({ select: (location) => location.pathname });
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
@@ -1900,6 +1902,7 @@ function OpenCommandPaletteDialog(props: {
   if (matterDesignEnabled) actionItems.push(matterDesignPaletteItem(gt, navigate));
   if (matterDesignEnabled && designCompare)
     actionItems.push(designComparePaletteItem(gt, designCompare));
+  if (matterDesignEnabled && canvasHandoffItem) actionItems.push(canvasHandoffItem);
 
   for (const direction of [1, -1] as const) {
     const title =
