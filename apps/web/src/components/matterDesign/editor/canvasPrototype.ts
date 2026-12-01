@@ -195,15 +195,19 @@ const clampInside = (value: number, start: number, length: number) =>
     ? start + length / 2
     : Math.min(start + length - EDGE_INSET, Math.max(start + EDGE_INSET, value));
 
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 /**
- * The connection from a linked layer's box to its target frame: it leaves the side of the layer
- * that faces the frame and ends on the facing edge, as near the layer as that edge allows. A
- * target that overlaps the layer (its own frame) gets a loop out to its right edge.
+ * The connection from a linked layer to its target frame: it leaves its own frame's facing edge,
+ * level with the layer (never across the frame's content), and ends on the target's facing edge
+ * as near the layer as it allows. A target overlapping its own frame loops out to the right.
  */
-export function prototypeArrow(source: Rect, target: Rect): PrototypeArrow {
+export function prototypeArrow(source: Rect, target: Rect, sourceFrame?: Rect): PrototypeArrow {
   const center = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
-  const right = source.x + source.width;
-  const bottom = source.y + source.height;
+  const from = sourceFrame && !overlaps(sourceFrame, target) ? sourceFrame : source;
+  const right = from.x + from.width;
+  const bottom = from.y + from.height;
   const targetRight = target.x + target.width;
   const targetBottom = target.y + target.height;
   const y = clampInside(center.y, target.y, target.height);
@@ -212,14 +216,14 @@ export function prototypeArrow(source: Rect, target: Rect): PrototypeArrow {
   let end: Point;
   let angle: number;
   if (target.x >= right) [start, end, angle] = [{ x: right, y: center.y }, { x: target.x, y }, 0];
-  else if (targetRight <= source.x)
-    [start, end, angle] = [{ x: source.x, y: center.y }, { x: targetRight, y }, 180];
+  else if (targetRight <= from.x)
+    [start, end, angle] = [{ x: from.x, y: center.y }, { x: targetRight, y }, 180];
   else if (target.y >= bottom)
     [start, end, angle] = [{ x: center.x, y: bottom }, { x, y: target.y }, 90];
-  else if (targetBottom <= source.y)
-    [start, end, angle] = [{ x: center.x, y: source.y }, { x, y: targetBottom }, -90];
+  else if (targetBottom <= from.y)
+    [start, end, angle] = [{ x: center.x, y: from.y }, { x, y: targetBottom }, -90];
   else {
-    start = { x: right, y: center.y };
+    start = { x: source.x + source.width, y: center.y };
     end = { x: targetRight, y };
     const bend = Math.max(MIN_BEND, Math.abs(end.x - start.x) / 2);
     const out = Math.max(start.x, end.x) + bend;

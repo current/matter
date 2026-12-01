@@ -133,6 +133,8 @@ export function CanvasViewport({
   const world = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const reveals = useRef<HTMLDivElement>(null);
+  /** Beneath the frames: prototype link curves pass behind frame content. */
+  const [arrowUnderlay, setArrowUnderlay] = useState<HTMLDivElement | null>(null);
   const gestureLayer = useRef<CanvasGestureLayer | null>(null);
   const overlay = useRef<CanvasOverlayHandle | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -371,10 +373,8 @@ export function CanvasViewport({
         );
       }
       case "toggle-layout-grid":
-        return void toggleSelectionLayoutGrids(editor).then((shown) => {
-          if (shown !== null)
-            showCanvasToast(shown ? gt("Layout grid shown") : gt("Layout grid hidden"));
-        });
+        // The grid appearing or going is its own feedback; a toast would cover the inspector.
+        return void toggleSelectionLayoutGrids(editor);
       case "ungroup":
         return void commands.ungroup();
       case "toggle-hidden":
@@ -719,6 +719,7 @@ export function CanvasViewport({
       onDrop={onDrop}
       onContextMenu={onContextMenu}
     >
+      <div ref={setArrowUnderlay} className="pointer-events-none absolute inset-0" aria-hidden />
       {/* The camera transform is written by useCanvasViewportCamera, outside React. */}
       <div ref={world} className="absolute top-0 left-0 origin-top-left">
         {frames.map((frame) => (
@@ -765,7 +766,7 @@ export function CanvasViewport({
         altHeld={altHeld}
         agentFrames={agentFrameSet}
       />
-      <CanvasPrototypeArrows root={root} frames={frames} />
+      <CanvasPrototypeArrows root={root} underlay={arrowUnderlay} frames={frames} />
       <CanvasPresentHost />
       <div
         ref={live}

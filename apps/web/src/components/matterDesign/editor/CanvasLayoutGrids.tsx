@@ -15,7 +15,10 @@ const Z = "var(--canvas-zoom)";
 const length = (value: number) => `calc(${value}px * ${Z})`;
 const PIXEL_LINE = "color-mix(in srgb, var(--muted-foreground) 25%, transparent)";
 
-/** A frame's grid box; `data-canvas-box` lets a frame drag's preview carry it along. */
+/**
+ * A frame's grid box; `data-canvas-box` lets a frame drag's preview carry it along. Bands are
+ * faint so a column and a row crossing stay near a tenth of the content's contrast.
+ */
 function FrameLayoutGrid({ frame }: { frame: DesignFrame }) {
   const { columns, rows } = layoutGridBands(frame.layoutGrid!, frame);
   return (
@@ -33,14 +36,14 @@ function FrameLayoutGrid({ frame }: { frame: DesignFrame }) {
       {columns.map((band) => (
         <div
           key={`c${band.start}`}
-          className="absolute inset-y-0 bg-destructive/10"
+          className="absolute inset-y-0 bg-destructive/6"
           style={{ left: length(band.start), width: length(band.size) }}
         />
       ))}
       {rows.map((band) => (
         <div
           key={`r${band.start}`}
-          className="absolute inset-x-0 bg-destructive/10"
+          className="absolute inset-x-0 bg-destructive/6"
           style={{ top: length(band.start), height: length(band.size) }}
         />
       ))}

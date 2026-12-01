@@ -371,6 +371,21 @@ export const CanvasOverlay = memo(function CanvasOverlay({
 
   const hoverTarget = panelHover ?? hover;
   const hoverIndex = hoverTarget?.kind === "layer" ? editor.layers(hoverTarget.frameId) : undefined;
+  // The innermost label wins: a hovered ancestor of the selection would stack its label on the
+  // selection's own (a component's name, the badge) and over the content between them.
+  const hoverHoldsSelection =
+    hoverTarget?.kind === "layer" &&
+    singleItem?.kind === "layer" &&
+    singleItem.frameId === hoverTarget.frameId &&
+    hoverIndex !== undefined &&
+    layerChain(hoverIndex, singleItem.layerId).includes(hoverTarget.layerId);
+  // One label at a time: another layer's hover label hides the selected component's name.
+  const hoverChipShown =
+    !editingText &&
+    geometry.hover !== null &&
+    hoverIndex !== undefined &&
+    hoverTarget?.kind === "layer" &&
+    !hoverHoldsSelection;
   // Measured at the zoom it is drawn with, so lines shorter than half a screen pixel drop out.
   const zoom = viewport.zoom;
   const measureTarget =
@@ -459,7 +474,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   return (
     <div ref={container} className="pointer-events-none absolute inset-0" aria-hidden>
       <CanvasLayoutGrids frames={frames} />
-      <CanvasComponentChrome root={root} />
+      <CanvasComponentChrome root={root} labelHidden={hoverChipShown} />
       <CanvasAgentOutlines
         frames={frames}
         agentFrames={agentFrames}
@@ -542,7 +557,11 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           >
             <div
               data-canvas-selection-outline=""
-              className="absolute border border-(--canvas-accent)"
+              // While its path is edited, the layer's box steps back behind the path's own outline.
+              className={cn(
+                "absolute border border-(--canvas-accent)",
+                pathEditing && "border-dashed opacity-50",
+              )}
               style={{ left: SEL.l, top: SEL.t, width: SEL.w, height: SEL.h }}
             />
             {showHandles && (
@@ -686,7 +705,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           />
         </Fragment>
       ))}
-      {!editingText && geometry.hover && hoverIndex && hoverTarget?.kind === "layer" && (
+      {hoverChipShown && hoverIndex && hoverTarget?.kind === "layer" && geometry.hover && (
         <CanvasMeasureChip
           label={layerLabel(hoverIndex, hoverTarget.layerId)}
           meta={[designSize(geometry.hover)]}

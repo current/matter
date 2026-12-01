@@ -7,16 +7,9 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactNode,
 } from "react";
-import {
-  MousePointerClickIcon,
-  PauseIcon,
-  PlayIcon,
-  PresentationIcon,
-  SquareIcon,
-} from "lucide-react";
+import { MousePointerClickIcon, PauseIcon, PlayIcon, PresentationIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -50,6 +43,7 @@ import {
   MenuPopup,
 } from "../../ui/menu";
 import { Toggle } from "../../ui/toggle";
+import { COMPACT_SLIDER_CLASS_NAME, compactSliderFill } from "../ui/compactSlider";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useCanvasEditorStore, type CanvasTool } from "../canvasStores";
 import {
@@ -342,12 +336,17 @@ const timelineLabel = (time: number, length: number) =>
 const shownTime = (playback: CanvasMotionPlayback, time: number) =>
   playback.loops && playback.length > 0 ? time % playback.length : Math.min(time, playback.length);
 
-/** The range input's value and fill (the app's settings slider) at `fraction` of the timeline. */
-const timelineStyle = (fraction: number) =>
-  ({
-    "--settings-slider-progress": `${fraction * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - fraction}rem`,
-  }) as CSSProperties;
+/** The range input's fill at `fraction` of the timeline. */
+const timelineStyle = compactSliderFill;
+
+/** Stop, drawn a size under Play and Pause so the filled square doesn't outweigh them. */
+function StopGlyph() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" fill="currentColor">
+      <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.5" />
+    </svg>
+  );
+}
 
 /**
  * Motion on the page: Play / Pause, a timeline to scrub, Stop (back to the still design) and the
@@ -476,7 +475,10 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
             disabled={reduced}
             aria-label={gt("Motion timeline")}
             aria-valuetext={playback ? timelineLabel(time, playback.length) : undefined}
-            className="settings-slider mx-1 w-24 min-w-0 disabled:cursor-default disabled:opacity-64"
+            className={cn(
+              COMPACT_SLIDER_CLASS_NAME,
+              "mx-1 w-24 min-w-0 disabled:cursor-default disabled:opacity-64",
+            )}
             style={timelineStyle(fraction)}
             onChange={(event) => scrub(Number(event.currentTarget.value))}
           />
@@ -496,7 +498,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
               refocus();
             }}
           >
-            <SquareIcon />
+            <StopGlyph />
           </ActionButton>
         </span>
       ) : null}
@@ -608,7 +610,8 @@ export function CanvasZoomMenu({
   const zoomLabel = gt("Zoom level");
   return (
     <Menu open={open} onOpenChange={setOpen}>
-      {/* The app's tooltip names the percentage: below a header, above the canvas's own bar. */}
+      {/* The app's tooltip names the percentage: beside a header's (below, it would cover the
+          inspector's tabs), above the canvas's own bar. */}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -631,7 +634,11 @@ export function CanvasZoomMenu({
             </MenuTrigger>
           }
         />
-        <TooltipPopup side={variant === "default" ? "top" : "bottom"}>{zoomLabel}</TooltipPopup>
+        <TooltipPopup
+          side={variant === "default" ? "top" : variant === "topbar" ? "left" : "bottom"}
+        >
+          {zoomLabel}
+        </TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" className="w-60">
         <CanvasZoomField

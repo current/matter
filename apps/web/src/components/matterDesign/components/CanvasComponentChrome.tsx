@@ -167,7 +167,14 @@ async function dropComponentInstance(
   if (saved) editor.select([{ kind: "layer", frameId: target.frameId, layerId: layers.roots[0]! }]);
 }
 
-export function CanvasComponentChrome({ root }: { root: RefObject<HTMLElement | null> }) {
+export function CanvasComponentChrome({
+  root,
+  labelHidden = false,
+}: {
+  root: RefObject<HTMLElement | null>;
+  /** Another layer's hover label shows: the ring stays, the name steps aside for it. */
+  labelHidden?: boolean;
+}) {
   const editor = useCanvasEditor();
   const { selection, domVersion, page, camera, elementFor } = editor;
   const marked = markedOf(editor);
@@ -243,6 +250,7 @@ export function CanvasComponentChrome({ root }: { root: RefObject<HTMLElement | 
         className={cn(
           "absolute flex h-4 max-w-60 items-center gap-1 rounded-sm bg-(--canvas-accent) px-1 text-2xs leading-none whitespace-nowrap text-(--canvas-accent-foreground)",
           HIDDEN_IN_GESTURE,
+          labelHidden && "hidden",
         )}
         style={{
           left: `calc(${X} + ${rect.x}px * ${Z} - 2px)`,

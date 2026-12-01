@@ -7,7 +7,7 @@ export {
   MessageCircleIcon as CommentIcon,
   MousePointer2Icon as CursorIcon,
   FrameIcon as FrameToolIcon,
-  ListFilterIcon as FunnelIcon,
+  SlidersHorizontalIcon as FunnelIcon,
   DropletsIcon as ShaderIcon,
   HandIcon,
   EyeOffIcon as HiddenIcon,

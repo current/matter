@@ -55,3 +55,61 @@
 :root:has([data-canvas-spacing-controls]:focus-within) [data-canvas-spacing] {
   visibility: visible;
 }
+
+/* The settings slider at toolbar size (ui/compactSlider.ts): a thin track and a small white
+   knob, as macOS draws one. The motion timeline and the compare bar share it. Vendor
+   pseudo-elements get rules of their own: a browser drops a rule with one it doesn't know. */
+.settings-slider.matter-compact-slider {
+  height: 1.25rem;
+}
+.matter-compact-slider::-webkit-slider-runnable-track {
+  height: 0.25rem;
+}
+.matter-compact-slider::-moz-range-track {
+  height: 0.25rem;
+}
+.matter-compact-slider::-moz-range-progress {
+  height: 0.25rem;
+}
+.matter-compact-slider::-webkit-slider-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: -0.25rem;
+  border: 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 28%),
+    0 1px 2px rgb(0 0 0 / 24%);
+}
+.matter-compact-slider::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 28%),
+    0 1px 2px rgb(0 0 0 / 24%);
+}
+.matter-compact-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.matter-compact-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* A comment's send, drawn as the chat composer's (matter/composer.css): a signal-red circle with
+   a white arrow, a quiet gray one while there is nothing to send. */
+[data-canvas-comment-send] {
+  background-color: #e5484d;
+  color: #fff;
+}
+[data-canvas-comment-send]:enabled:hover {
+  background-color: #d93d42;
+}
+[data-canvas-comment-send]:disabled {
+  background-color: #c9cacf;
+}
+.dark [data-canvas-comment-send]:disabled {
+  background-color: #2a2a2a;
+  color: #8a8a8a;
+}

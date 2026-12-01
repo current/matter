@@ -53,10 +53,16 @@ const NUDGE = 1;
 const NUDGE_SHIFT = 8;
 
 const LAYER_CLASS_NAME = "absolute inset-0 select-none";
-const OUTLINE_CLASS_NAME = "stroke-(--canvas-accent)";
-/** The selection overlay's 7×7 white handle in the accent; filled when selected. */
-const ANCHOR_CLASS_NAME = "fill-white stroke-(--canvas-accent)";
-const ANCHOR_SELECTED_CLASS_NAME = "fill-(--canvas-accent) stroke-(--canvas-accent)";
+/** 1.5px, so the accent covers a thin path's own stroke rather than blending into a darker line. */
+const OUTLINE_CLASS_NAME = "stroke-(--canvas-accent) [stroke-width:1.5]";
+/** White in the accent, a step larger than the selection handle; filled when selected. */
+const ANCHOR_CLASS_NAME = "fill-white stroke-(--canvas-accent) [stroke-width:1.25]";
+const ANCHOR_SELECTED_CLASS_NAME =
+  "fill-(--canvas-accent) stroke-(--canvas-accent) [stroke-width:1.25]";
+/** Half an anchor square's side, in screen pixels (the first anchor of a closing path is larger). */
+const ANCHOR_HALF = 4.5;
+const ANCHOR_HALF_LARGE = 5.5;
+const HANDLE_RADIUS = 3.5;
 
 const distance = (a: PenPoint, b: PenPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const mirror = (anchor: PenPoint, point: PenPoint) => ({
@@ -102,7 +108,7 @@ const dot = ({ x, y }: PenPoint, radius: number) =>
 type AnchorMark = { at: PenPoint; selected: boolean; large?: boolean };
 
 /**
- * Anchors (7×7 squares, filled when selected) and handles (lines to 7px dots), in screen pixels.
+ * Anchors (9×9 squares, filled when selected) and handles (lines to 7px dots), in screen pixels.
  * Each kind is one path, however many points there are.
  */
 function PenMarks({
@@ -118,18 +124,18 @@ function PenMarks({
   const squares = (selected: boolean) =>
     anchors
       .filter((mark) => mark.selected === selected)
-      .map((mark) => square(mark.at, mark.large ? 4 : 3))
+      .map((mark) => square(mark.at, mark.large ? ANCHOR_HALF_LARGE : ANCHOR_HALF))
       .join("");
   return (
     <>
       <path
         d={knobs.map(({ from, at }) => `M${from.x} ${from.y}L${at.x} ${at.y}`).join("")}
         fill="none"
-        className={OUTLINE_CLASS_NAME}
+        className="stroke-(--canvas-accent)"
       />
       <path
         data-canvas-pen-handles={knobs.length}
-        d={knobs.map(({ at }) => dot(at, 3)).join("")}
+        d={knobs.map(({ at }) => dot(at, HANDLE_RADIUS)).join("")}
         className={ANCHOR_CLASS_NAME}
       />
       <path
