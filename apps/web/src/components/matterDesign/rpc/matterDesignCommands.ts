@@ -12,9 +12,8 @@ import * as Stream from "effect/Stream";
 import { connectionAtomRuntime } from "../../../connection/runtime";
 
 const M = MATTER_DESIGN_WS_METHODS;
-const command = <TTag extends Exclude<(typeof M)[keyof typeof M], typeof M.subscribe>>(
-  tag: TTag,
-) => createEnvironmentRpcCommand(connectionAtomRuntime, { label: `matter-design:${tag}`, tag });
+const command = <TTag extends Exclude<(typeof M)[keyof typeof M], typeof M.subscribe>>(tag: TTag) =>
+  createEnvironmentRpcCommand(connectionAtomRuntime, { label: `matter-design:${tag}`, tag });
 
 /** One command per Matter Design RPC; reads go through commands too so every call is scoped. */
 export const matterDesignCommands = {

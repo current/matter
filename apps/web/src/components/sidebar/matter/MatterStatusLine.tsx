@@ -30,6 +30,7 @@ import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "../SidebarUpdatePill";
 import { hostDotTone, shortHostLabel } from "./matterBots.logic";
 import { MatterTip } from "./MatterSidebarParts";
+import { MatterDesignMenuItem } from "../../matterDesign/matterDesignEntry";
 
 const quietButton =
   "inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground outline-hidden ring-ring transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset aria-[current=page]:bg-sidebar-row-active aria-[current=page]:text-sidebar-foreground [&_svg]:size-3.5 [&_svg]:shrink-0";
@@ -149,6 +150,7 @@ export function MatterStatusLine() {
                 <ListChecksIcon />
                 {gt("Tasks")}
               </MenuItem>
+              <MatterDesignMenuItem go={go} />
               <MenuItem onClick={openUsage}>
                 <ChartNoAxesColumnIcon />
                 {gt("Usage")}

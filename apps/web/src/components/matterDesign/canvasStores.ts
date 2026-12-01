@@ -319,6 +319,7 @@ export function useActiveAgentFrames(workId: string, pageId: string | undefined)
           .filter((expiresAt) => expiresAt > now),
       )
     : Infinity;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer re-renders when the next agent badge expires.
   useEffect(() => {
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()) + 50);
@@ -346,6 +347,7 @@ export function useActiveAgentPages(workId: string): ReadonlySet<string> {
       .filter((expiresAt) => expiresAt > now),
   );
   const next = expiries.length ? Math.min(...expiries) : Infinity;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer re-renders when the next agent outline expires.
   useEffect(() => {
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()) + 50);
