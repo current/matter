@@ -110,7 +110,7 @@ import type {
   MatterSidebarProject,
   MatterThreadMenuAction,
 } from "./useMatterSidebarModel";
-import { MatterUsagePopover } from "./MatterUsagePopover.matter";
+import { MatterUsagePopover, usageAccountsFor } from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
@@ -800,20 +800,7 @@ function TimelineMeters({
       style={{ "--mlf-meters": Math.min(meters.length, 4) } as CSSProperties}
     >
       {meters.map((meter) => {
-        // Every enabled account of this provider with limits, this meter's own first.
-        const accounts = providers
-          .filter(
-            (entry) =>
-              entry.enabled &&
-              entry.driver === meter.driver &&
-              (entry.usageLimits?.windows.length ?? 0) > 0 &&
-              entry.usageLimits?.unavailable === undefined,
-          )
-          .toSorted(
-            (left, right) =>
-              Number(right.instanceId === meter.instanceId) -
-              Number(left.instanceId === meter.instanceId),
-          );
+        const accounts = usageAccountsFor(providers, meter);
         const button = (
           <button
             type="button"

@@ -1,0 +1,236 @@
+/* Status bar (components/matter/statusbar/MatterStatusBar.tsx): a thin row of window frame under
+   the page card, like an IDE's. It has no surface of its own, so the shell's color, material and
+   grain carry through. The card gives up the bar's height through its bottom margin, and the bar
+   follows the card's edges by anchor positioning, so it tracks the sidebar's slide and resize
+   drag without script. Desktop widths only; the mobile sheet keeps upstream's layout. */
+.msb {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  [data-slot="sidebar-wrapper"]:has(> .msb) {
+    --matter-statusbar-height: 28px;
+  }
+
+  [data-slot="sidebar-wrapper"]:has(> .msb) > [data-slot="sidebar-inset"] {
+    anchor-name: --matter-page;
+    margin-bottom: var(--matter-statusbar-height);
+  }
+
+  .msb {
+    --msb-ink: var(--contrast-sidebar-foreground, var(--sidebar-foreground));
+    --msb-muted: var(--contrast-sidebar-muted-foreground, var(--sidebar-muted-foreground));
+    --msb-hover: color-mix(in srgb, var(--sidebar-foreground) 6%, transparent);
+    --msb-press: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
+    --msb-track: color-mix(in srgb, var(--sidebar-foreground) 12%, transparent);
+    --msb-needs: #d97706;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    left: anchor(--matter-page left);
+    right: anchor(--matter-page right);
+    z-index: 30;
+    display: flex;
+    height: var(--matter-statusbar-height);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    /* Sits 1px high so the row reads centred between the card and the window's bottom rim. */
+    padding: 0 8px 1px 2px;
+    color: var(--msb-muted);
+    font-size: 11.5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    /* Frame, so its empty stretches drag the window like the top row; controls opt out. */
+    -webkit-app-region: drag;
+  }
+
+  .dark .msb {
+    --msb-needs: #f59e0b;
+  }
+
+  /* The sidebar ends above the bar, which takes over its Settings row. */
+  [data-slot="sidebar-wrapper"]:has(> .msb)
+    [data-slot="sidebar"][data-side="left"]
+    > [data-slot="sidebar-container"] {
+    height: calc(100svh - var(--matter-statusbar-height));
+  }
+
+  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot:not(:has(.mlf-foot-update > *)) {
+    display: none;
+  }
+
+  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot :is(.mts-set, .mts-help) {
+    display: none;
+  }
+
+  .msb-lead .msb-i {
+    gap: 9px;
+  }
+
+  .msb.msb-lead {
+    left: 0;
+    right: anchor(--matter-page left);
+    justify-content: flex-start;
+    gap: 2px;
+    padding-inline: 10px 4px;
+    overflow: hidden;
+  }
+}
+
+.msb-side {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.msb-end {
+  justify-content: flex-end;
+}
+
+.msb-i {
+  display: inline-flex;
+  height: 20px;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 5px;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+.msb-i:hover,
+.msb-i[data-popup-open] {
+  background: var(--msb-hover);
+  color: var(--msb-ink);
+}
+
+.msb-i:active {
+  background: var(--msb-press);
+}
+
+.msb-i:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--ring);
+}
+
+.msb-i[aria-pressed="true"] {
+  color: var(--msb-ink);
+}
+
+.msb-i > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.msb-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msb-side .msb-i .msb-t {
+  max-width: 180px;
+}
+
+.msb-q {
+  color: color-mix(in srgb, var(--msb-muted, var(--muted-foreground)) 72%, transparent);
+}
+
+[data-tone="needs"] {
+  color: var(--msb-needs, #d97706);
+}
+
+.msb-t[data-tone="warn"] {
+  color: var(--msb-needs, #d97706);
+}
+
+.msb-t[data-tone="critical"] {
+  color: var(--destructive);
+}
+
+.msb-mark {
+  display: inline-grid;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  place-items: center;
+}
+
+.msb-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.msb-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--success);
+}
+
+.msb-dot[data-tone="error"] {
+  background: var(--destructive);
+}
+
+.msb-dot[data-tone="connecting"] {
+  background: var(--warning);
+}
+
+.msb-dot[data-tone="update"] {
+  background: var(--info);
+}
+
+.msb-tr {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 3px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--msb-track, color-mix(in srgb, currentColor 14%, transparent));
+}
+
+.msb-tr > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.msb-tr[data-tone="warn"] > i {
+  background: var(--msb-needs, #d97706);
+  opacity: 1;
+}
+
+.msb-tr[data-tone="critical"] > i {
+  background: var(--destructive);
+  opacity: 1;
+}
+
+/* Popovers opened from the bar. */
+.msb-pop {
+  display: flex;
+  max-width: 340px;
+  flex-direction: column;
+}
+
+.msb-pop-pad {
+  min-width: 240px;
+  padding: 10px 12px;
+}
+
+/* With the bar on, usage lives there, not in the sidebar footer as well. */
+[data-slot="sidebar-wrapper"]:has(> .msb) [data-slot="sidebar"] :is(.mfs-mg, .mlf-use-row) {
+  display: none;
+}

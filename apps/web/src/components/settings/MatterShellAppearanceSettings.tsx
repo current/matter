@@ -21,6 +21,10 @@ import {
   DEFAULT_MATTER_THREAD_RIBBON,
   useMatterThreadRibbonSetting,
 } from "../chat/matterThreadRibbon.logic";
+import {
+  DEFAULT_MATTER_STATUS_BAR,
+  useMatterStatusBarSetting,
+} from "../matter/statusbar/matterStatusBarStore";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
 import {
   AppearanceSlider,
@@ -66,6 +70,7 @@ export function MatterShellAppearanceSettings() {
   const updateSettings = useUpdateScopedSettings();
   const [gooeySend, setGooeySend] = useMatterGooeySendSetting();
   const [threadRibbon, setThreadRibbon] = useMatterThreadRibbonSetting();
+  const [statusBar, setStatusBar] = useMatterStatusBarSetting();
   const material = settings.shellMaterial;
   // Blur amount and glass style drive macOS-only native calls; Windows maps materials to
   // acrylic and mica, which have no such knobs.
@@ -334,6 +339,29 @@ export function MatterShellAppearanceSettings() {
             checked={threadRibbon}
             onCheckedChange={(checked) => setThreadRibbon(Boolean(checked))}
             aria-label={gt("Thread ribbon")}
+          />
+        }
+      />
+      <SettingsRow
+        id="matter-status-bar"
+        title={gt("Status bar")}
+        description={gt(
+          "Show a bar under the page with the chat's branch, context and usage, and Settings. It replaces the sidebar's footer.",
+        )}
+        devicePreference
+        resetAction={
+          statusBar !== DEFAULT_MATTER_STATUS_BAR ? (
+            <SettingResetButton
+              ariaLabel={gt("Reset status bar to default")}
+              onClick={() => setStatusBar(DEFAULT_MATTER_STATUS_BAR)}
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={statusBar}
+            onCheckedChange={(checked) => setStatusBar(Boolean(checked))}
+            aria-label={gt("Status bar")}
           />
         }
       />
