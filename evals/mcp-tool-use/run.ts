@@ -52,7 +52,10 @@ import { projectComposerContextForProvider } from "@t3tools/shared/composerConte
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
-import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  PULL_REQUEST_LINKING_INSTRUCTIONS,
+  setAddonRuntimeInstructions,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import { withInlineContext } from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
@@ -70,6 +73,13 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
+import { matterDesignPrimer } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
+import {
+  MatterDesignImageToolkit,
+  MatterDesignToolkit,
+} from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
+import { MATTER_DESIGN_ADDON_ID } from "../../apps/server/src/matter/design/designCanvasAccess.ts";
+import { setMatterTasksInstructions } from "../../apps/server/src/matter/tasks/matterTasksInstructions.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
@@ -356,6 +366,8 @@ export const McpToolUseCase = Schema.Struct({
     linkedEnvironments: Schema.optional(Schema.Boolean),
     /** false: the project is on no forge T3 reads, so T3 hides its forge tools. */
     forge: Schema.optional(Schema.Boolean),
+    /** The Matter Design add-on is on: T3 lists the design_* tools and appends their primer. */
+    matterDesign: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -516,20 +528,42 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   MessageToolkit,
   MatterTasksToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
+// Matter Design's tools, listed only while its add-on is on (`setup.matterDesign`).
+const designSourceTools: ReadonlyArray<Tool.Any> = [
+  ...new Map(
+    [MatterDesignToolkit, MatterDesignImageToolkit]
+      .flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools))
+      .map((tool) => [tool.name, tool]),
+  ).values(),
+];
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
-  t3SourceTools.map((tool) => [
+  [...t3SourceTools, ...designSourceTools].map((tool) => [
     tool.name,
     Schema.decodeUnknownOption(
       Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
     ),
   ]),
 );
-const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map((tool) => ({
+const toApiTool = (tool: Tool.Any): ApiTool => ({
   name: `${T3_PREFIX}${tool.name}`,
   description: Tool.getDescription(tool) ?? "",
   input_schema: advertisedJsonSchema(tool),
-}));
+});
+const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map(toApiTool);
+const designTools: ReadonlyArray<ApiTool> = designSourceTools.map(toApiTool);
+// Matter's Tasks board is always on, so every session gets its note, as MatterTasksService adds it.
+setMatterTasksInstructions(true);
+/** Matter appends the add-on's primer to a session's runtime instructions while it is on. */
+const withMatterDesign = <A>(on: boolean | undefined, build: () => A): A => {
+  if (on !== true) return build();
+  setAddonRuntimeInstructions(MATTER_DESIGN_ADDON_ID, () => matterDesignPrimer("mcp-tool-use"));
+  try {
+    return build();
+  } finally {
+    setAddonRuntimeInstructions(MATTER_DESIGN_ADDON_ID, null);
+  }
+};
 // T3 gates these on the `preview` capability, which agent browser access decides.
 const PREVIEW_TOOLS = new Set(
   [PreviewToolkit, PreviewControlsToolkit].flatMap((toolkit) =>
@@ -594,8 +628,9 @@ const visibleT3Tools = (options: {
   readonly forge?: boolean;
   readonly agentFeedback?: Contracts.AgentFeedbackMode;
   readonly arm?: Arm;
+  readonly design?: boolean;
 }) =>
-  t3Tools.filter(
+  [...t3Tools, ...(options.design === true ? designTools : [])].filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
       (options.links === true || !hiddenWhileLinksOff.has(tool.name)) &&
@@ -732,6 +767,8 @@ export const buildBase = (
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
     readonly arm?: Arm;
+    /** The Matter Design add-on is on: its tools are listed and its primer appended. */
+    readonly design?: boolean;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -758,7 +795,9 @@ export const buildBase = (
   const append = options.nativeSubagent
     ? ""
     : forArm(
-        t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
+        withMatterDesign(options.design, () =>
+          t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
+        ),
         options.arm,
       );
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
@@ -833,6 +872,8 @@ const buildCodexBase = (
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
     readonly arm?: Arm;
+    /** The Matter Design add-on is on: its tools are listed and its primer appended. */
+    readonly design?: boolean;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -866,13 +907,15 @@ const buildCodexBase = (
     if (item.role === "assistant") return [];
     return [JSON.parse(clean(JSON.stringify(item))) as Block];
   });
-  const context = buildCodexAdditionalContext(
-    {
-      model: options.model,
-      reasoningEffort: effort,
-      agentFeedback: options.agentFeedback ?? "off",
-    },
-    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+  const context = withMatterDesign(options.design, () =>
+    buildCodexAdditionalContext(
+      {
+        model: options.model,
+        reasoningEffort: effort,
+        agentFeedback: options.agentFeedback ?? "off",
+      },
+      { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+    ),
   );
   input.push(
     ...Object.entries(context).map(([key, entry]) =>
@@ -3332,6 +3375,7 @@ const main = Effect.gen(function* () {
     links: boolean,
     forge: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = "off",
+    design = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3347,6 +3391,7 @@ const main = Effect.gen(function* () {
               browserAccess,
               agentFeedback,
               arm: flags.arm,
+              design,
             }),
           ),
         )
@@ -3363,6 +3408,7 @@ const main = Effect.gen(function* () {
               browserAccess,
               agentFeedback,
               arm: flags.arm,
+              design,
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3373,14 +3419,15 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}`;
   const base = yield* buildFor("top", true, true, false, true);
-  const bases = new Map<string, Base>([["top:true:true:false:true:off", base]]);
+  const bases = new Map<string, Base>([["top:true:true:false:true:off:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", device, browser, links, forge, feedback] = key.split(":") as [
+    const [role = "top", device, browser, links, forge, feedback, design] = key.split(":") as [
       McpToolUseCase["setup"]["role"],
+      string,
       string,
       string,
       string,
@@ -3396,6 +3443,7 @@ const main = Effect.gen(function* () {
         links === "true",
         forge === "true",
         feedback as Contracts.AgentFeedbackMode,
+        design === "true",
       ),
     );
   }

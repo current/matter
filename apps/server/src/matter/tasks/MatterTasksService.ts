@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../../config.ts";
+import { setMatterTasksInstructions } from "./matterTasksInstructions.ts";
 
 export const TASKS_FILENAME = "mattr-tasks.json";
 
@@ -256,6 +257,11 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+
+  yield* Effect.acquireRelease(
+    Effect.sync(() => setMatterTasksInstructions(true)),
+    () => Effect.sync(() => setMatterTasksInstructions(false)),
+  );
 
   return MatterTasksService.of({ list, create, update, remove, reorder });
 });

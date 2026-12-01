@@ -1772,9 +1772,7 @@ describe("tool surface and guide", () => {
       ).toBe(true);
       expect(at).toEqual(at.toSorted((x, y) => x - y));
     }
-    expect(PRIMERS[0]).toContain(
-      "5 the guide's defaults, which apply only when nothing above decides",
-    );
+    expect(PRIMERS[0]).toContain("5 the guide's defaults, only when nothing above decides");
     expect(MATTER_DESIGN_GUIDE).toContain("4. The project's own design system");
     expect(MATTER_DESIGN_GUIDE).toContain("**Source:**");
     expect(MATTER_DESIGN_GUIDE).toContain("drop the mood candidates");
@@ -1815,7 +1813,7 @@ describe("tool surface and guide", () => {
     expect(TACTILE_REGISTER).toContain("github.com/kosta4a/tactile-design");
     expect(TACTILE_REGISTER).toContain("MIT");
     expect(matterDesignGuideTopic("guide", "x")).not.toContain("## Surfaces and layering");
-    expect(PRIMERS[0]).toContain("Style registers (tactile) load only on request");
+    expect(PRIMERS[0]).toContain("Registers (tactile) only on request");
   });
 
   it("ends a run's activity even after its badges expired", async () => {
