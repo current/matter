@@ -52,6 +52,7 @@ import {
   requestCanvasExport,
   requestCanvasMeasure,
   requestCanvasRender,
+  requestCanvasVideo,
 } from "../../../matter/design/canvasRenderRequests.ts";
 import type { CanvasTurnCaller } from "../../../matter/design/canvasTurnHistory.ts";
 import {
@@ -85,6 +86,8 @@ const EXPORT_EXTENSIONS = {
   webp: ".webp",
   svg: ".svg",
   pdf: ".pdf",
+  mp4: ".mp4",
+  webm: ".webm",
   code: ".tsx",
 } as const;
 type AgentExportFormat = keyof typeof EXPORT_EXTENSIONS;
@@ -1136,6 +1139,8 @@ export function makeDesignToolOperations(input: {
         directory?: string | undefined;
         fileName?: string | undefined;
         overwrite?: boolean | undefined;
+        durationMs?: number | undefined;
+        fps?: 24 | 30 | 60 | undefined;
       },
       call: DesignCall,
     ) {
@@ -1172,7 +1177,7 @@ export function makeDesignToolOperations(input: {
       );
       const scale = args.scale ?? 1;
       const suffix =
-        scale > 1 && args.format !== "svg" && args.format !== "pdf" && args.format !== "code"
+        scale > 1 && (args.format === "png" || args.format === "jpg" || args.format === "webp")
           ? `@${scale}x`
           : "";
       const named = (label: string) =>
@@ -1203,7 +1208,7 @@ export function makeDesignToolOperations(input: {
             "Exports render in an open Matter window and none is open. Ask the user to open Matter with the design canvas, then retry.",
           );
         const render = (
-          format: Exclude<AgentExportFormat, "code">,
+          format: Exclude<AgentExportFormat, "code" | "mp4" | "webm">,
           group: ReadonlyArray<(typeof targets)[number]>,
         ) =>
           requestCanvasExport(
@@ -1227,7 +1232,41 @@ export function makeDesignToolOperations(input: {
           height: file.height,
           ...(file.pages === undefined ? {} : { pages: file.pages }),
         });
-        if (args.format === "pdf") {
+        if (args.format === "mp4" || args.format === "webm") {
+          rendered = [];
+          for (const target of targets) {
+            const video = await requestCanvasVideo(
+              store.publish,
+              {
+                workId: args.workId,
+                pageId: args.pageId,
+                frameId: target.frame.id,
+                ...(target.layerId === undefined ? {} : { layerId: target.layerId }),
+                maxSide: 3840,
+                scale: scale === 1 ? 1 : 2,
+                video: {
+                  format: args.format,
+                  ...(args.durationMs === undefined ? {} : { durationMs: args.durationMs }),
+                  ...(args.fps === undefined ? {} : { fps: args.fps }),
+                },
+              },
+              call.signal,
+            );
+            rendered.push({
+              name: named(target.label),
+              bytes: Buffer.from(video.data, "base64"),
+              details: {
+                frameId: target.frame.id,
+                layerId: target.layerId ?? null,
+                mimeType: video.mimeType,
+                width: video.width,
+                height: video.height,
+                durationMs: video.durationMs,
+                frames: video.frames,
+              },
+            });
+          }
+        } else if (args.format === "pdf") {
           const file = await render("pdf", targets);
           rendered = [
             {

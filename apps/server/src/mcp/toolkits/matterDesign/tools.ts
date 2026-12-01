@@ -248,13 +248,17 @@ const ReadCodeTool = Tool.make("design_read_code", {
 
 const ExportTool = Tool.make("design_export", {
   ...shared,
-  description: `Save frames or layers as files in this chat's workspace (directory, default "design-exports"; never outside the workspace), when the user wants files to ship or share: png, jpg or webp at scale 1, 2 or 3, svg (the HTML inside a foreignObject, fonts and images embedded), pdf (one page per target, in the order given, in one file) or code (design_read_code's React component as .tsx). Files are named after each frame or layer unless fileName names the one file; an existing file is replaced only with overwrite: true. Returns each file's path and size. Images, svg and pdf need an open Matter window. ${GUIDE_FIRST}`,
+  description: `Save frames or layers as files in this chat's workspace (directory, default "design-exports"; never outside the workspace), when the user wants files to ship or share: png, jpg or webp at scale 1, 2 or 3, svg (the HTML inside a foreignObject, fonts and images embedded), pdf (one page per target, in the order given, in one file), mp4 or webm (a video of the frame's motion, durationMs and fps optional; scale 1 or 2) or code (design_read_code's React component as .tsx). Files are named after each frame or layer unless fileName names the one file; an existing file is replaced only with overwrite: true. Returns each file's path and size. Images, svg, pdf and video need an open Matter window. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     targets: Schema.Array(
       Schema.Struct({ frameId: DesignFrameId, layerId: Schema.optional(DesignLayerId) }),
     ).check(Schema.isMinLength(1), Schema.isMaxLength(DESIGN_CANVAS_MAX_FRAMES)),
-    format: Schema.Literals(["png", "jpg", "webp", "svg", "pdf", "code"]),
+    format: Schema.Literals(["png", "jpg", "webp", "svg", "pdf", "mp4", "webm", "code"]),
+    durationMs: Schema.optional(
+      Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 60_000 })),
+    ),
+    fps: Schema.optional(Schema.Literals([24, 30, 60])),
     scale: Schema.optional(Schema.Literals([1, 2, 3])),
     codeFormat: Schema.optional(Schema.Literals(["inline", "tailwind"])),
     directory: Schema.optional(

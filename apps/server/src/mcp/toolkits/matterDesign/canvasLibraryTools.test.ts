@@ -2260,6 +2260,41 @@ describe("exports, font info and stored images", () => {
     ).toBe("%PDF-1.7");
   });
 
+  it("exports a frame's motion as a video file", async () => {
+    const { directory, invoke, store } = await exported();
+    const requests = openWindow(store, (event) =>
+      event.video
+        ? {
+            video: Buffer.from("mp4!").toString("base64"),
+            mimeType: "video/mp4",
+            width: 390,
+            height: 844,
+            durationMs: 2000,
+            frames: 60,
+          }
+        : { error: "unexpected" },
+    );
+    const result = jsonOf(
+      await invoke("design_export", {
+        ...page,
+        targets: [{ frameId: "home" }],
+        format: "mp4",
+        durationMs: 2000,
+        fps: 30,
+      }),
+    );
+    expect(result.files).toEqual([
+      expect.objectContaining({ relativePath: "design-exports/home.mp4", frames: 60 }),
+    ]);
+    expect(requests[0]).toMatchObject({
+      frameId: "home",
+      video: { format: "mp4", durationMs: 2000, fps: 30 },
+    });
+    expect(
+      await NodeFSP.readFile(NodePath.join(directory, "design-exports", "home.mp4"), "utf8"),
+    ).toBe("mp4!");
+  });
+
   it("refuses an old window's screenshot as an export", async () => {
     const { invoke, store } = await exported();
     openWindow(store, () => ({ png: pngBase64(4, 4), width: 4, height: 4 }));
