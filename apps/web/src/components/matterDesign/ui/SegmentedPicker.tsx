@@ -30,6 +30,7 @@ export function SegmentedPicker<T extends string>({
   ariaLabel,
   disabled = false,
   iconOnly = false,
+  variant = "track",
   className,
 }: {
   /** `null` selects nothing (a mixed value); the first option then takes the tab stop. */
@@ -40,6 +41,8 @@ export function SegmentedPicker<T extends string>({
   disabled?: boolean;
   /** Show only each option's icon; its label names it and shows as a tooltip. */
   iconOnly?: boolean;
+  /** `tabs`: the trackless pills of the design rail's and Settings' tabs, each as wide as its label. */
+  variant?: "track" | "tabs";
   className?: string;
 }) {
   const nodes = useRef(new Map<T, HTMLButtonElement>());
@@ -61,8 +64,17 @@ export function SegmentedPicker<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("grid h-6 w-full gap-0.5 rounded-md bg-input/40 p-0.5", className)}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className={cn(
+        variant === "tabs"
+          ? "flex w-fit items-center gap-0.5"
+          : "grid h-6 w-full gap-0.5 rounded-md bg-input/40 p-0.5",
+        className,
+      )}
+      style={
+        variant === "tabs"
+          ? undefined
+          : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }
+      }
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -80,10 +92,20 @@ export function SegmentedPicker<T extends string>({
             tabIndex={option.value === tabStop ? 0 : -1}
             disabled={disabled || option.disabled}
             className={cn(
-              "flex h-5 min-w-0 cursor-default items-center justify-center gap-1 rounded-sm px-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 [&_svg]:shrink-0",
-              active
-                ? "bg-background text-foreground shadow-xs/10 dark:bg-input/72"
-                : "text-muted-foreground hover:bg-background/55 hover:text-foreground dark:hover:bg-input/32",
+              "flex min-w-0 cursor-default items-center justify-center gap-1 outline-none transition-colors focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 [&_svg]:shrink-0",
+              variant === "tabs"
+                ? cn(
+                    "h-7 rounded-md px-2.5 text-sm focus-visible:ring-2",
+                    active
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )
+                : cn(
+                    "h-5 rounded-sm px-1.5 text-xs font-medium focus-visible:ring-1",
+                    active
+                      ? "bg-background text-foreground shadow-xs/10 dark:bg-input/72"
+                      : "text-muted-foreground hover:bg-background/55 hover:text-foreground dark:hover:bg-input/32",
+                  ),
             )}
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, option.value)}

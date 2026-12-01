@@ -297,8 +297,8 @@ export function CanvasZoomMenu({
 }: {
   viewportElement: () => HTMLElement | null;
   /**
-   * `topbar`: a control of the app's top bar. `header`: the quiet percentage of a pane title bar
-   * (no chevron, 24px tall). `default`: inside the canvas (toolbar or corner).
+   * `topbar`: a control of the app's top bar. `header`: a pane title bar's (24px tall).
+   * `default`: inside the canvas (toolbar or corner).
    */
   variant?: "default" | "header" | "topbar";
   className?: string;
@@ -360,9 +360,7 @@ export function CanvasZoomMenu({
               }
             >
               <ZoomPercent camera={camera} zoom={viewport.zoom} />
-              {variant !== "header" && (
-                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
-              )}
+              <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
             </MenuTrigger>
           }
         />

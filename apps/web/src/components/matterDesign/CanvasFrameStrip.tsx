@@ -9,7 +9,8 @@ import type { DesignRenderContext } from "./lib/designCanvas";
 /** The canvas backdrop, so frames shown outside the editor sit on the same ground. */
 const CANVAS_SURFACE_CLASS_NAME = "bg-(--canvas-backdrop)";
 
-const THUMB_HEIGHT = 112;
+/** The strip's 128px less its 12px top padding: what shows of each frame before the crop. */
+const THUMB_HEIGHT = 116;
 const FRAME_GAP = 18;
 /** A 300px card less the strip's 16px side padding. */
 const INNER_WIDTH = 268;
@@ -20,8 +21,9 @@ const MORE_TILE_WIDTH = 36;
 const MAX_FITTED_ASPECT = 2.2;
 
 /**
- * One scale for every frame, so their relative sizes read as they do on the canvas; `reserved`
- * px of the strip's width are taken by something else (the "+N" tile and its gap).
+ * One scale for every frame, so their relative sizes read as they do on the canvas. Frames fill
+ * the strip's width and are cropped from the top, but the tallest still shows at least its top
+ * half. `reserved` px of the width are taken by something else (the "+N" tile and its gap).
  */
 function canvasFrameStripScale(
   frames: readonly Pick<DesignFrame, "width" | "height">[],
@@ -33,14 +35,14 @@ function canvasFrameStripScale(
     ...frames.map((frame) => Math.min(frame.height, frame.width * MAX_FITTED_ASPECT)),
   );
   return Math.min(
-    THUMB_HEIGHT / tallest,
+    (2 * THUMB_HEIGHT) / tallest,
     (INNER_WIDTH - reserved - FRAME_GAP * (frames.length - 1)) / totalWidth,
   );
 }
 
 /**
- * Frames in miniature on the canvas backdrop with their names above, the way they sit on the
- * canvas. With `onOpenFrame`, each frame is a button.
+ * Frames in miniature on the canvas backdrop, top-aligned and cropped at the strip's soft bottom
+ * edge. With `onOpenFrame`, each frame is a button named after it.
  */
 export function CanvasFrameStrip({
   frames,
@@ -65,14 +67,14 @@ export function CanvasFrameStrip({
     <div
       data-canvas-frame-strip=""
       className={cn(
-        // Tiles share a title row (subgrid), so one wrapped title lowers every thumbnail alike.
-        "grid h-32 shrink-0 auto-cols-max grid-flow-col grid-rows-[auto_1fr] content-start justify-center-safe gap-x-4.5 gap-y-1 overflow-clip px-4 pt-3",
+        "relative flex h-32 shrink-0 items-start justify-center-safe gap-4.5 overflow-clip px-4 pt-3",
+        "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-8 after:bg-linear-to-t after:from-(--canvas-backdrop) after:to-transparent",
         CANVAS_SURFACE_CLASS_NAME,
         className,
       )}
     >
       {shown.length === 0 ? (
-        <PaletteIcon className="row-span-2 m-auto size-6 text-muted-foreground/50" aria-hidden />
+        <PaletteIcon className="m-auto size-6 text-muted-foreground/50" aria-hidden />
       ) : (
         shown.map((frame) => (
           <StripFrame
@@ -115,20 +117,17 @@ function MoreFramesTile({
     count,
   });
   const content = (
-    <>
-      <span aria-hidden />
-      <span
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-sm text-xs text-muted-foreground tabular-nums group-hover/frame:font-semibold group-hover/frame:text-foreground",
-          TILE_RING,
-        )}
-        style={{ width: MORE_TILE_WIDTH, height }}
-      >
-        +{count}
-      </span>
-    </>
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-sm text-xs text-muted-foreground tabular-nums group-hover/frame:font-semibold group-hover/frame:text-foreground",
+        TILE_RING,
+      )}
+      style={{ width: MORE_TILE_WIDTH, height }}
+    >
+      +{count}
+    </span>
   );
-  const shell = "group/frame row-span-2 grid grid-rows-subgrid text-start";
+  const shell = "group/frame block shrink-0 text-start";
   return onOpen ? (
     <button
       type="button"
@@ -162,27 +161,16 @@ function StripFrame({
   const preview = { ...frame, style: frame.style ?? "" };
   const width = frame.width * scale;
   const content = (
-    <>
-      {/* The hidden semibold copy reserves the hover weight's room, so labels never shift. */}
-      <span className="grid max-w-32 self-end text-2xs leading-tight wrap-break-word">
-        <span className="invisible col-start-1 row-start-1 line-clamp-2 font-semibold" aria-hidden>
-          {frame.title}
-        </span>
-        <span className="col-start-1 row-start-1 line-clamp-2 text-muted-foreground group-hover/frame:font-semibold group-hover/frame:text-foreground group-focus-visible/frame:font-semibold group-focus-visible/frame:text-foreground">
-          {frame.title}
-        </span>
+    <span
+      className={cn("block overflow-hidden rounded-sm", TILE_RING)}
+      style={{ width, height: frame.height * scale }}
+    >
+      <span className="block origin-top-left" style={{ transform: `scale(${scale})` }}>
+        <CanvasFramePreview frame={preview} {...(context ? { context } : {})} />
       </span>
-      <span
-        className={cn("block shrink-0 overflow-hidden rounded-sm", TILE_RING)}
-        style={{ width, height: frame.height * scale }}
-      >
-        <span className="block origin-top-left" style={{ transform: `scale(${scale})` }}>
-          <CanvasFramePreview frame={preview} {...(context ? { context } : {})} />
-        </span>
-      </span>
-    </>
+    </span>
   );
-  const shell = "group/frame row-span-2 grid grid-rows-subgrid text-start";
+  const shell = "group/frame block shrink-0 text-start";
   return onOpen ? (
     <button
       type="button"

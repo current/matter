@@ -118,6 +118,8 @@ describe("design frame strip", () => {
     const thumb = strip.querySelector("button span.rounded-sm")!.getBoundingClientRect();
     const tile = more.querySelector("span.rounded-sm")!.getBoundingClientRect();
     expect(strip.querySelector("button")!.getAttribute("aria-label")).toBe(many[0]!.title);
+    // The frames carry no inner labels: the card's title names the canvas.
+    expect(strip.textContent).not.toContain("Longer localized");
     expect(Math.round(tile.height)).toBe(Math.round(thumb.height));
     expect(tile.top).toBeCloseTo(thumb.top, 0);
     expect(tile.right).toBeLessThanOrEqual(strip.getBoundingClientRect().right);
@@ -131,6 +133,21 @@ describe("design frame strip", () => {
       />,
     );
     expect(screen.container.querySelector("[data-canvas-strip-more]")).toBeNull();
+  });
+
+  it("fills the strip's width and crops a desktop frame from the top", async () => {
+    const tall = { ...frame, width: 1440, height: 1178 };
+    await using screen = await render(
+      <div className="w-[300px]">
+        <CanvasFrameStrip frames={[tall]} />
+      </div>,
+    );
+    const strip = screen.container.querySelector<HTMLElement>("[data-canvas-frame-strip]")!;
+    const box = strip.getBoundingClientRect();
+    const thumb = strip.querySelector("span.rounded-sm")!.getBoundingClientRect();
+    expect(thumb.top - box.top).toBeCloseTo(12, 0);
+    expect(thumb.width).toBeCloseTo(268, 0);
+    expect(thumb.bottom).toBeGreaterThan(box.bottom);
   });
 
   it("draws a turn card's thumbnails with the work's fonts and images", async () => {
@@ -164,7 +181,7 @@ describe("design frame strip", () => {
 });
 
 describe("design selection chip", () => {
-  it("draws the selection with the work's fonts and keeps the server's copy until the last composer goes", async () => {
+  it("shows the selection on one line and keeps the server's copy until the last composer goes", async () => {
     const { api, cache } = setup();
     storeCanvasWork(cache, work);
     const threadId = ThreadId.make("chat1");
@@ -184,13 +201,15 @@ describe("design selection chip", () => {
       </CanvasCacheProvider>
     );
     await using screen = await render(chip());
-    await expect.element(screen.getByText("Pricing card")).toBeVisible();
-    await expect.element(screen.getByText("Design frame · Work")).toBeVisible();
-    await vi.waitFor(() =>
-      expect(getComputedStyle(preview(screen.container).querySelector("h2")!).fontFamily).toContain(
-        "MatterCanvas ",
-      ),
-    );
+    await expect.element(screen.getByText("Pricing card", { exact: true })).toBeVisible();
+    const chipBox = screen.container
+      .querySelector("[data-matter-design-selection-chip]")!
+      .getBoundingClientRect();
+    expect(chipBox.height).toBe(28);
+    // No thumbnail: nothing letterboxes a frame inside the composer.
+    expect(
+      screen.container.querySelector("[data-matter-design-selection-chip] [inert]"),
+    ).toBeNull();
     const clear = { threadId, workId: "work1", pageId: "page1", items: [] };
     await vi.waitFor(() =>
       expect(api.setChatSelection).toHaveBeenCalledWith({

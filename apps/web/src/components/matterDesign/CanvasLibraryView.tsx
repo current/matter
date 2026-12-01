@@ -92,27 +92,40 @@ const pointAnchor = (x: number, y: number): MenuAnchor => ({
   getBoundingClientRect: () => DOMRect.fromRect({ x, y, width: 0, height: 0 }),
 });
 
-/** The work's cover (or first) frame, scaled into its well with the fonts and images it uses. */
+/**
+ * The canvas's cover (or first) frame with the fonts and images it uses, filling its well from
+ * the top: narrow and tall frames show their first screen rather than sitting between bars.
+ */
 function CanvasPreview({ work, height }: { work: CanvasWorkSummary; height: number }) {
   const context = useCanvasPreviewContext(work.id, work.previewAssets);
-  const [width, setWidth] = useState(0);
+  const [well, setWell] = useState({ width: 0, height: 0 });
   const observe = (element: HTMLDivElement | null) => {
     if (!element) return;
     return observeResize(element, (entries) => {
       const entry = entries.at(-1);
-      if (entry) setWidth(entry.contentRect.width);
+      if (entry) setWell({ width: entry.contentRect.width, height: entry.contentRect.height });
     });
   };
   const preview = work.preview;
-  const scale = preview ? Math.min(width / preview.width, height / preview.height) : 1;
+  const width = well.width;
+  const scale = preview
+    ? Math.max(width / preview.width, (well.height || height) / preview.height)
+    : 1;
   return (
     <div
       ref={observe}
-      className={cn("relative flex size-full items-center justify-center overflow-hidden", SURFACE)}
+      className={cn(
+        "relative flex size-full justify-center overflow-hidden",
+        preview && width > 0 ? "items-start" : "items-center",
+        SURFACE,
+      )}
       aria-hidden="true"
     >
       {preview && width > 0 ? (
-        <div style={{ width: preview.width * scale, height: preview.height * scale }}>
+        <div
+          className="shrink-0"
+          style={{ width: preview.width * scale, height: preview.height * scale }}
+        >
           <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>
             <CanvasFramePreview frame={preview} context={context} />
           </div>
@@ -280,7 +293,7 @@ export default function CanvasLibraryView() {
       ? []
       : folders.filter((folder) => folder.folderId === folderId || (archived && folderId === null));
   const writable = !archived && connection.supported && !connection.disconnected;
-  const filesLabel = gt("Files", { $context: "root of the design canvas library" });
+  const filesLabel = gt("Folders", { $context: "root of the design canvas library, its folders" });
   const archiveLabel = gt("Archive", { $context: "section of archived design canvases" });
 
   const goTo = (next: Section | null, folder: string | null = null) => {
@@ -393,7 +406,7 @@ export default function CanvasLibraryView() {
                   onClick={() => update(resource, moveFailed, { folderId: null })}
                 >
                   <PaletteIcon className="size-3.5 opacity-70" />
-                  {filesLabel}
+                  {gt("No folder")}
                 </MenuItem>
                 {destinations.length > 0 && <MenuSeparator />}
                 {destinations.map(({ folder, depth }) => (
@@ -552,14 +565,15 @@ export default function CanvasLibraryView() {
       }
     >
       <div
-        className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both text-foreground"
+        className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable text-foreground"
         data-canvas-library=""
       >
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 pt-6 pb-16 sm:px-8">
+        {/* Starts at the header's gutter, so the title, tabs and grid share one left edge. */}
+        <div className="flex w-full flex-col gap-5 px-(--workspace-gutter-start) pt-6 pb-16">
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedPicker<Section>
+              variant="tabs"
               ariaLabel={gt("Library sections")}
-              className="w-fit [&>button]:px-3"
               value={section}
               disabled={!connection.supported}
               onValueChange={(next) => goTo(next)}

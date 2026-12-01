@@ -149,4 +149,22 @@ describe("design turn card", () => {
     );
     useRightPanelStore.getState().removeThread(threadRef);
   });
+
+  it("keeps the title beside Open and moves the summary below in a narrow card", async () => {
+    const card = setup({ turnActivity: async () => ({ activities: [activity(null)] }) });
+    const box = (selector: string) =>
+      document.querySelector(`[data-matter-design-turn-card-${selector}]`)!.getBoundingClientRect();
+    await using screen = await render(<div style={{ width: 300 }}>{card(false)}</div>);
+    await expect.element(screen.getByText("Updated 1 frame · Page 1")).toBeVisible();
+    // Wide: the summary sits under the title, beside the actions.
+    expect(box("summary").right).toBeLessThanOrEqual(box("actions").left);
+
+    await screen.rerender(<div style={{ width: 230 }}>{card(false)}</div>);
+    await vi.waitFor(() =>
+      expect(box("summary").top).toBeGreaterThanOrEqual(box("actions").bottom),
+    );
+    expect(box("title").top).toBeLessThan(box("actions").bottom);
+    // The title keeps room for more than a few letters.
+    expect(box("title").width).toBeGreaterThan(100);
+  });
 });

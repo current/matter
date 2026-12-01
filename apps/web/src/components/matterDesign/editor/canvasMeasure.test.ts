@@ -3,6 +3,7 @@ import {
   drawnRect,
   framesWithBlockedLabels,
   measureDistances,
+  sizeBadgeParts,
   sizeBadgeText,
 } from "./canvasMeasure";
 
@@ -104,17 +105,27 @@ describe("drawnRect", () => {
   });
 });
 
-describe("sizeBadgeText", () => {
+describe("size badge", () => {
   const names = { fit: "Fit", fill: "Fill", relative: "Relative" };
+  const text = (parts: ReturnType<typeof sizeBadgeParts>) =>
+    parts.map((part) => (part.muted ? `(${part.text})` : part.text)).join(" ");
 
-  it("names a size's mode only when it is not fixed", () => {
+  it("shows only the numbers for fixed sizes", () => {
     expect(sizeBadgeText({ width: 320.4, height: 48 })).toBe("320 × 48");
-    expect(sizeBadgeText({ width: 320, height: 48 }, { width: "fit", height: "fill" }, names)).toBe(
-      "Fit 320 × Fill 48",
+    expect(text(sizeBadgeParts({ width: 1192, height: 1178 }, null, names))).toBe("1192 × 1178");
+    const fixed = { width: "fixed", height: "fixed" } as const;
+    expect(text(sizeBadgeParts({ width: 1192, height: 1178 }, fixed, names))).toBe("1192 × 1178");
+  });
+
+  it("follows a size with its muted mode only when it is not fixed", () => {
+    const fillFit = { width: "fill", height: "fit" } as const;
+    expect(text(sizeBadgeParts({ width: 1192, height: 1178 }, fillFit, names))).toBe(
+      "1192 (Fill) × 1178 (Fit)",
     );
-    expect(
-      sizeBadgeText({ width: 320, height: 48 }, { width: "fixed", height: "relative" }, names),
-    ).toBe("320 × Relative 48");
+    const relative = { width: "fixed", height: "relative" } as const;
+    expect(text(sizeBadgeParts({ width: 320, height: 48 }, relative, names))).toBe(
+      "320 × 48 (Relative)",
+    );
   });
 });
 

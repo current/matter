@@ -14,9 +14,9 @@ import { ShortcutTooltip } from "./editor/ShortcutTooltip";
 export type CanvasSideTab = "chat" | "layers" | "comments";
 export const CANVAS_SIDE_TABS: readonly CanvasSideTab[] = ["chat", "layers", "comments"];
 
-/** One width for every tab, the inspector's (`w-70`), so switching tabs moves no edge. */
-const DEFAULT_WIDTH = 280;
-const MIN_WIDTH = 200;
+/** One width for every tab, so switching tabs moves no edge; wide enough for the chat's composer. */
+const DEFAULT_WIDTH = 360;
+const MIN_WIDTH = 280;
 const MAX_WIDTH = 560;
 const KEYBOARD_STEP = 16;
 const WIDTH_KEY = "mattr:design:left-width:v1";
