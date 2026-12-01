@@ -246,6 +246,10 @@ describe("TasksPage", () => {
     for (const column of ["To Do", "In Progress", "In Review", "Done"]) {
       await expect.element(page.getByRole("region", { name: column })).toBeVisible();
     }
+    // Only shown while a task waits on the user.
+    await expect
+      .element(page.getByRole("region", { name: "Awaiting you" }))
+      .not.toBeInTheDocument();
     const card = page.getByRole("button", { name: "Ship tasks" });
     await userEvent.click(card);
     await expect.element(page.getByRole("complementary", { name: "Task details" })).toBeVisible();

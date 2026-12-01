@@ -715,7 +715,9 @@
   min-height: 0;
   min-width: 0;
   flex: 1;
-  grid-template-columns: repeat(5, minmax(232px, 1fr));
+  /* Auto columns: Awaiting you exists only while a task waits on the user. */
+  grid-auto-columns: minmax(232px, 1fr);
+  grid-auto-flow: column;
   align-items: start;
   gap: 12px;
   overflow: auto;
