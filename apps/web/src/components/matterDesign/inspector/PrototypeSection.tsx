@@ -8,10 +8,7 @@ import {
   type DesignLinkTransition,
   type DesignLinkTransitionType,
 } from "@t3tools/shared/matterDesign/designCanvasPrototype";
-import {
-  DESIGN_INSTANCE_OF_ATTRIBUTE,
-  designComponentLabel,
-} from "@t3tools/shared/matterDesign/designCanvasComponents";
+import { DESIGN_INSTANCE_OF_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { useGT } from "gt-react";
 import {
   ArrowDownIcon,
@@ -42,6 +39,7 @@ import {
   InspectorSelect,
   InspectorToggleGroup,
 } from "./InspectorControls";
+import { componentLabel } from "../components/canvasComponents";
 
 /** The open inspector tab; the choice is remembered on this device. */
 export function useCanvasInspectorTab(): CanvasInspectorTab {
@@ -255,7 +253,7 @@ export function PrototypeSection() {
               <span className="min-w-0 truncate">
                 {gt("Via {layer}", {
                   layer: inheritedComponent
-                    ? designComponentLabel(inheritedComponent)
+                    ? componentLabel(inheritedComponent)
                     : layerLabel(onlyIndex, inheritedId),
                 })}
               </span>

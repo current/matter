@@ -5,7 +5,6 @@
 import type { DesignLayerEdit } from "@t3tools/contracts";
 import {
   DESIGN_INSTANCE_OF_ATTRIBUTE,
-  designComponentLabel,
   designComponentWouldCycle,
   designInstanceRootOf,
   designMainHolding,
@@ -20,6 +19,7 @@ import { useCanvasEditor, type CanvasEditorApi } from "../editor/CanvasEditorCon
 import { elementBox, screenToWorldRect, type WorldRect } from "../editor/canvasMeasure";
 import { frameAtPoint, isLayerLocked, isTextOnly } from "../editor/canvasSelection";
 import {
+  componentLabel,
   COMPONENT_DRAG_TYPE,
   componentRoleOf,
   freshInstance,
@@ -56,13 +56,13 @@ function markedOf(editor: CanvasEditorApi): Marked | null {
           kind: "instance",
           frameId: frame.id,
           layerId: role.nearestId,
-          label: designComponentLabel(component),
+          label: componentLabel(component),
         }
       : null;
   }
   const main = designMainHolding(editor.work, editor.page.id, frame, only.layerId);
   return main
-    ? { kind: "main", frameId: frame.id, layerId: main.layerId, label: designComponentLabel(main) }
+    ? { kind: "main", frameId: frame.id, layerId: main.layerId, label: componentLabel(main) }
     : null;
 }
 
