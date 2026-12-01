@@ -28,7 +28,7 @@ const PLAIN_ONLY_TAGS = new Set(["option", "optgroup"]);
  * What a styled range may declare: font, size, weight, colour, letter spacing, line height,
  * case, decoration and text stroke, and no backgrounds; anything else belongs to the block.
  */
-export const DESIGN_TEXT_RANGE_PROPERTIES: ReadonlySet<string> = new Set([
+const DESIGN_TEXT_RANGE_PROPERTIES: ReadonlySet<string> = new Set([
   "color",
   "font",
   "font-family",
@@ -68,7 +68,7 @@ export const isDesignTextRangeProperty = (property: string) =>
   DESIGN_TEXT_RANGE_PROPERTIES.has(designStyleKey(property));
 
 /** Whether an inline style declares only what a styled range may carry. */
-export function isDesignTextRangeStyle(style: string | undefined): boolean {
+function isDesignTextRangeStyle(style: string | undefined): boolean {
   for (const property of declaredStyles(style ?? "").keys())
     if (!DESIGN_TEXT_RANGE_PROPERTIES.has(property)) return false;
   return true;
@@ -87,7 +87,7 @@ const textOf = (nodes: Nodes, node: ElementLayer) =>
  * text inside. Any other span (a class, a layer name, padding, a nested element) is a layer of
  * its own, as before.
  */
-export function isDesignTextRangeSpan(nodes: Nodes, id: string): boolean {
+function isDesignTextRangeSpan(nodes: Nodes, id: string): boolean {
   const node = nodes.get(id);
   return (
     node?.type === "element" &&
@@ -125,9 +125,6 @@ export function designTextBlockKind(nodes: Nodes, id: string): "plain" | "rich" 
   const display = declaredStyles(node.attributes.style ?? "").get("display") ?? "";
   return /\b(?:flex|grid)\b/i.test(display) ? null : "rich";
 }
-
-export const isDesignTextBlock = (nodes: Nodes, id: string) =>
-  designTextBlockKind(nodes, id) !== null;
 
 /** Whether styled ranges may be written into this text block (the parser keeps them). */
 export function canHoldDesignTextRanges(nodes: Nodes, id: string): boolean {

@@ -442,10 +442,10 @@ describe("canvas comments", () => {
       )
       .toBeVisible();
     await expect.element(pin("Headline feels too heavy")).toBeVisible();
-    await list.getByRole("textbox", { name: "Search comments" }).fill("logo");
+    await list.getByRole("searchbox", { name: "Search comments" }).fill("logo");
     await expect.element(list.getByText("Add the logo")).toBeVisible();
     await expect.element(list.getByText("Headline feels too heavy")).not.toBeInTheDocument();
-    await list.getByRole("textbox", { name: "Search comments" }).fill("");
+    await list.getByRole("searchbox", { name: "Search comments" }).fill("");
     await list.getByRole("button", { name: "Sort and filter" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Show resolved" }).click();
     await expect.element(list.getByText("Add the logo")).not.toBeInTheDocument();

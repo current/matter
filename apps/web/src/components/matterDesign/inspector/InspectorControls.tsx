@@ -287,7 +287,11 @@ export function InspectorActionRow({
   return (
     <Button variant="secondary" size="xs" disabled={disabled} className="w-full" onClick={onClick}>
       <span className="truncate">{label}</span>
-      {hint ? <span className="shrink-0 font-normal text-muted-foreground">{hint}</span> : null}
+      {hint ? (
+        <span aria-hidden="true" className="shrink-0 font-normal text-muted-foreground">
+          {hint}
+        </span>
+      ) : null}
     </Button>
   );
 }

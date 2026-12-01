@@ -55,7 +55,7 @@ export function useCanvasFontCatalog(enabled = true) {
 }
 
 /** Families whose files are already stored in the work. */
-export function installedFontFamilies(work: CanvasWork): string[] {
+function installedFontFamilies(work: CanvasWork): string[] {
   const families = new Set<string>();
   for (const asset of work.assets ?? [])
     if (asset.mimeType === "font/woff2") families.add(designFontFamily(asset));

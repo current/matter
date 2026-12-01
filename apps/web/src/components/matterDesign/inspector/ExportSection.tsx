@@ -53,7 +53,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
   const items = model.targets.map((target) => target.item);
   const lists = items.map((item) => exportEntriesOf(editor, item));
   const state = exportRowsState(lists);
-  const actions = makeCanvasExportActions(editor, gt);
+  const actions = makeCanvasExportActions(editor);
   const [pending, setPending] = useState<"files" | "pdf" | null>(null);
   const avif = useAvifSupport();
 

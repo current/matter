@@ -28,7 +28,7 @@ export const CANVAS_DEFAULT_VIEWPORT: DesignViewport = { x: 64, y: 80, zoom: 0.5
 export const CANVAS_MAX_PAGES = 32;
 export const CANVAS_MAX_COMMENT_THREADS = 200;
 export const CANVAS_MAX_COMMENT_MESSAGES = 50;
-export const CANVAS_MAX_COMMENT_LENGTH = 4000;
+const CANVAS_MAX_COMMENT_LENGTH = 4000;
 const Title = TrimmedNonEmptyString.check(Schema.isMaxLength(120));
 const Coordinate = Schema.Finite.check(
   Schema.isBetween({ minimum: -1_000_000, maximum: 1_000_000 }),
@@ -517,8 +517,6 @@ export const CanvasAddFontInput = Schema.Struct({
 });
 export type CanvasAddFontInput = typeof CanvasAddFontInput.Type;
 
-/** Thread activity kind for the per-turn chat card; its payload is CanvasTurnActivityPayload. */
-export const CANVAS_TURN_ACTIVITY_KIND = "canvas.turn";
 export const CanvasTurnActivityPayload = Schema.Struct({
   workId: CanvasId,
   workTitle: Schema.String,
@@ -593,7 +591,7 @@ export type CanvasAgentActivityKind = typeof CanvasAgentActivityKind.Type;
 /** Layer IDs an activity event lists per frame; more are left out. */
 export const CANVAS_ACTIVITY_MAX_LAYERS = 200;
 /** At most this many layers per measure request, and styles for at most this many. */
-export const CANVAS_MEASURE_MAX_LAYERS = 3000;
+const CANVAS_MEASURE_MAX_LAYERS = 3000;
 export const CANVAS_MEASURE_MAX_STYLED_LAYERS = 20;
 
 /** Invalidations, optionally with a delta: one notification also covers dropped predecessors. */

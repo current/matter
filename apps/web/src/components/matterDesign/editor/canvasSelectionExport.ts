@@ -144,7 +144,7 @@ async function exportNodeFiles(
 }
 
 /** "Export combined PDF": one page per node, in reading order. */
-export async function exportCombinedPdf(
+async function exportCombinedPdf(
   editor: CanvasEditorApi,
   items: readonly CanvasSelectionItem[],
 ): Promise<number> {

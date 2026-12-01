@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design.css";
 
 import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -20,6 +21,7 @@ import { useCanvasEditorStore, type CanvasSelectionItem } from "../canvasStores"
 import { CanvasEditorProvider, useCanvasEditor } from "../editor/CanvasEditorContext";
 import { CanvasFrameView } from "../editor/CanvasFrameView";
 import { CanvasInspector } from "./CanvasInspector";
+import type { MatterDesignRpcApi } from "../rpc/matterDesignRpcApi";
 import { pageColorOf, themeCanvasColor } from "./PageSection";
 
 const frame: DesignFrame = {
@@ -125,7 +127,7 @@ async function setup(items: CanvasSelectionItem[] = []) {
 
 const mount = (readOnly = false) =>
   render(
-    <CanvasCacheProvider cache={createCanvasCache(api)}>
+    <CanvasCacheProvider cache={createCanvasCache(api as unknown as MatterDesignRpcApi)}>
       <CanvasEditorProvider work={work} pageId="page1" readOnly={readOnly}>
         <div className="flex w-180">
           <Frames />

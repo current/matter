@@ -315,7 +315,7 @@ const isFlex = (display: string) => display === "flex" || display === "inline-fl
 const isGrid = (display: string) => display === "grid" || display === "inline-grid";
 
 /** True when the parent is a flex container whose main axis is `axis`. */
-export function isFlexMainAxis(axis: SizingAxis, parent: SizingContext["parent"]): boolean {
+function isFlexMainAxis(axis: SizingAxis, parent: SizingContext["parent"]): boolean {
   if (!parent || !isFlex(parent.display)) return false;
   const row = !parent.direction.startsWith("column");
   return axis === "width" ? row : !row;
@@ -623,7 +623,7 @@ export function primaryFontFamily(value: string | undefined): string {
 }
 
 /** Generic fallback for a catalog category ("sans-serif", "serif", "display", …). */
-export function fontFallback(category: string | undefined): string {
+function fontFallback(category: string | undefined): string {
   switch (category?.toLowerCase()) {
     case "serif":
       return "serif";
@@ -818,8 +818,6 @@ const PIN_PROPERTIES = {
   y: { start: "top", end: "bottom", size: "height" },
 } as const;
 
-export const pinProperties = (axis: PinAxis) => PIN_PROPERTIES[axis];
-
 const isSetInset = (value: string | undefined) =>
   value !== undefined && value.trim() !== "" && value.trim() !== "auto";
 
@@ -833,7 +831,7 @@ export function readPin(input: { start?: string; end?: string; size?: string }):
 }
 
 /** `left: calc(50% + 12px)`: the start edge kept at a distance from the container's centre. */
-export function centeredInset(delta: number): string {
+function centeredInset(delta: number): string {
   const amount = Number(formatNumber(Math.abs(delta)));
   if (amount === 0) return "50%";
   return `calc(50% ${delta < 0 ? "-" : "+"} ${amount}px)`;
@@ -1329,9 +1327,6 @@ export function formatTextShadow(shadows: readonly Shadow[]): string | null {
     .join(", ");
 }
 
-export const sameShadows = (a: readonly Shadow[], b: readonly Shadow[]) =>
-  formatBoxShadow(a) === formatBoxShadow(b);
-
 export const FILTER_TYPES = [
   "blur",
   "brightness",
@@ -1365,7 +1360,7 @@ export const FILTER_UNITS: Readonly<Record<FilterType, string>> = {
 /**
  * A new filter's amount: blur 4px, the others a visible change for each type.
  */
-export const FILTER_DEFAULTS: Readonly<Record<FilterType, number>> = {
+const FILTER_DEFAULTS: Readonly<Record<FilterType, number>> = {
   blur: 4,
   brightness: 120,
   contrast: 120,
@@ -1428,7 +1423,7 @@ export function parseFilterList(value: string | undefined): FilterEntry[] {
   return entries;
 }
 
-export function formatFilterEntry(entry: FilterEntry): string {
+function formatFilterEntry(entry: FilterEntry): string {
   switch (entry.kind) {
     case "filter":
       return `${entry.type}(${formatNumber(entry.amount, 3)}${entry.unit})`;

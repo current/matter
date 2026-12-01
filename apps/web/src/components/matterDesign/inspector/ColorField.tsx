@@ -41,7 +41,7 @@ const eyeDropper = (): EyeDropperConstructor | null =>
     ? ((window as unknown as { EyeDropper: EyeDropperConstructor }).EyeDropper ?? null)
     : null;
 
-export function ColorSwatch({
+function ColorSwatch({
   color,
   mixed = false,
   className,

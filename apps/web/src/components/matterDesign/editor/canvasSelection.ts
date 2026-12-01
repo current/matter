@@ -1,7 +1,10 @@
 import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
-import { DESIGN_VOID_TAGS, isDesignSvgLayer } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import {
+  DESIGN_VOID_TAGS,
+  isDesignSvgLayer,
+} from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designTextBlockKind,
   designTextRangeSpans,
@@ -299,7 +302,7 @@ export function resolveDrillSelection(input: {
 }
 
 /** A double-click: the second press within this long and this close. */
-export const DOUBLE_CLICK_MS = 500;
+const DOUBLE_CLICK_MS = 500;
 const DOUBLE_CLICK_DISTANCE = 5;
 
 /** Whether a press counts as the second click of a double-click. */
