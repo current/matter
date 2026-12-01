@@ -490,7 +490,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
               <MenuItem onClick={() => openMatterThreadRecap(threadRef)}>
                 <ScrollTextIcon aria-hidden />
                 <MenuItemLabel>
-                  <T>Recap…</T>
+                  <T>Recap thread…</T>
                 </MenuItemLabel>
               </MenuItem>
             ) : null}

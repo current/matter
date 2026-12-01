@@ -30,6 +30,7 @@ export function openNextAttentionThread(
   if (next === undefined || next.key === model.activeThreadKey) {
     toastManager.add({
       id: "matter-attention-cycle",
+      type: "info",
       title: queue.length === 0 ? m(msg("Nothing needs you")) : m(msg("Nothing else needs you")),
       timeout: 1500,
     });
@@ -75,7 +76,7 @@ export function matterAttentionPaletteItem(): CommandPaletteActionItem {
     kind: "action",
     value: "action:matter-next-attention",
     searchTerms: ["needs you", "attention", "next", "unread", "waiting", "inbox", "review"],
-    title: m(msg("Next chat that needs you")),
+    title: m(msg("Next thread that needs you")),
     icon: <BellIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "thread.nextAttention",
     run: async () => {
