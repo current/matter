@@ -14,6 +14,8 @@ import type {
   CanvasFolder,
   CanvasFontCatalog,
   CanvasImportImageInput,
+  CanvasImportProjectTokensInput,
+  CanvasImportProjectTokensResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -22,6 +24,7 @@ import type {
   CanvasResourceUpdateInput,
   CanvasRestoreFramesInput,
   CanvasRestoreTurnInput,
+  CanvasSetTokensInput,
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
   CanvasSubmitRenderResult,
@@ -55,6 +58,10 @@ export interface MatterDesignApi {
   readonly restoreTurn: (input: CanvasRestoreTurnInput) => Promise<CanvasWork>;
   readonly submitRender: (input: CanvasSubmitRenderInput) => Promise<CanvasSubmitRenderResult>;
   readonly setChatSelection: (input: CanvasChatSelectionInput) => Promise<void>;
+  readonly setTokens: (input: CanvasSetTokensInput) => Promise<CanvasWork>;
+  readonly importProjectTokens: (
+    input: CanvasImportProjectTokensInput,
+  ) => Promise<CanvasImportProjectTokensResult>;
 }
 
 let installed: MatterDesignApi | null = null;

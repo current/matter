@@ -195,6 +195,9 @@ const dispatch = (ops: Operations, name: string, args: never, call: DesignCall) 
     design_list_comments: (a) => ops.listComments(a),
     design_reply_comment: (a, c) => ops.replyComment(a, c),
     design_finish: (a, c) => ops.finish(a, c),
+    design_get_tokens: (a) => ops.getTokens(a),
+    design_set_tokens: (a, c) => ops.setTokens(a, c),
+    design_import_project_tokens: (a, c) => ops.importProjectTokens(a, c),
   };
   return table[name]!(args, call);
 };
@@ -813,7 +816,7 @@ it("finds layers by text, name and tag, bounded and in document order", async ()
   const actions = (await find({ name: "Actions" })).matches[0].layerId;
   expect((await find({ frameId: "card", layerId: actions, tag: "div" })).total).toBe(1);
   expect(textOf(await invoke("design_find_layers", { ...page }))).toContain(
-    "at least one of text, name or tag",
+    "at least one of text, name, tag or value",
   );
   expect(
     textOf(await invoke("design_find_layers", { ...page, layerId: actions, tag: "div" })),
@@ -1537,12 +1540,17 @@ describe("tool surface and guide", () => {
     "design_import_asset",
     "design_reply_comment",
     "design_finish",
+    "design_set_tokens",
+    "design_import_project_tokens",
   ]);
+  // Token batches delete and rename; an import overwrites existing token values.
   const destructive = new Set([
     "design_update_pages",
     "design_put_frame",
     "design_edit_layers",
     "design_update_layout",
+    "design_set_tokens",
+    "design_import_project_tokens",
   ]);
 
   it("advertises an object input schema for every tool", () => {

@@ -22,6 +22,7 @@ import {
   SvgSection,
 } from "./StyleSections";
 import { TextSection, TextStrokeSection, UnderlineSection } from "./TextSection";
+import { TokensSection } from "./TokensSection";
 import { selectionKind, selectionName, useInspectorModel } from "./useInspectorModel";
 
 /** The same glyphs as the layers panel rows. */
@@ -43,10 +44,10 @@ const inspectorRoot = {
 };
 
 /**
- * The inspector column: the property sections, starting at the top of the column. With nothing
- * selected it shows the Page section (the page's canvas colour). `selectionRow` adds a 40px row
- * naming what is selected (the side pane, which has no layers panel to name it); a read-only
- * work gets the row in either case, to say why nothing can be edited.
+ * The inspector column. With nothing selected it shows the Page section and the work's tokens.
+ * `selectionRow` adds a 40px row naming what is selected (the side pane, which has no layers
+ * panel to name it); a read-only work gets the row in either case, to say why nothing can be
+ * edited.
  */
 export function CanvasInspector({
   className,
@@ -100,7 +101,12 @@ export function CanvasInspector({
         className={cn("flex min-h-0 flex-col text-foreground", className)}
       >
         {topRow}
-        <PageSection />
+        <ScrollArea className="min-h-0 flex-1" scrollFade>
+          <div className="flex flex-col pb-3">
+            <PageSection />
+            <TokensSection />
+          </div>
+        </ScrollArea>
       </div>
     );
   // Remount per selection so expanded rows and drafts never leak to the next selection.

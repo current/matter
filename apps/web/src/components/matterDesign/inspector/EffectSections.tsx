@@ -363,6 +363,7 @@ function ShadowRow({
             <ColorField
               value={shadow.color}
               ariaLabel={gt("Shadow color")}
+              tokens={false}
               disabled={model.readOnly}
               frameRoot={frameRootOf(model)}
               onPreview={(color) => onPreview({ color })}

@@ -626,3 +626,45 @@ it("scopes gradient IDs per SVG, so two icons with the same ID keep their own (p
   paint.drawImage(alone, 0, 0);
   near(at(5, 5), [0, 0, 255, 255]);
 });
+
+it("declares the work's tokens on the frame root, so var() in layers resolves", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    const renderer = attachDesignFrameRenderer(host.attachShadow({ mode: "open" }));
+    const frame = {
+      style: "--local:4px",
+      layers: {
+        roots: ["p"],
+        nodes: [
+          {
+            id: "p",
+            type: "element" as const,
+            tag: "p",
+            attributes: { style: "color:var(--ink);padding:var(--local)" },
+            children: [],
+          },
+        ],
+      },
+    };
+    renderer.update(frame, { ...context, tokens: "--ink:rgb(1, 2, 3);--local:99px" });
+    const paragraph = renderer.element("p")!;
+    expect(getComputedStyle(paragraph).color).toBe("rgb(1, 2, 3)");
+    // The frame's own custom property wins over a token of the same name.
+    expect(getComputedStyle(paragraph).paddingTop).toBe("4px");
+    renderer.update(frame, { ...context, tokens: "--ink:rgb(9, 9, 9)" });
+    expect(getComputedStyle(paragraph).color).toBe("rgb(9, 9, 9)");
+  } finally {
+    host.remove();
+  }
+});
+
+it("keeps shorthands written with var() whole", () => {
+  const result = styles(
+    "padding:var(--space) 8px;border:1px solid var(--line) !important;color:red",
+  );
+  expect(result.padding).toBe("var(--sc-space) 8px");
+  expect(result.border).toBe("1px solid var(--sc-line)");
+  expect(result.color).toBe("red");
+  expect(result["padding-top"]).toBeUndefined();
+});

@@ -111,6 +111,13 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   design_open_canvas: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.openCanvas(args, call)),
   ),
+  design_get_tokens: McpToolAccess.reads((args) => run((tools) => tools.getTokens(args))),
+  design_set_tokens: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.setTokens(args, call)),
+  ),
+  design_import_project_tokens: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.importProjectTokens(args, call)),
+  ),
   design_create_folder: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.createFolder(args, call)),
   ),
