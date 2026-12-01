@@ -33,6 +33,7 @@ import {
   MATTER_DESIGN_GUIDE,
   MATTER_DESIGN_PRIMER,
 } from "./guide.ts";
+import { advertisedJsonSchema } from "../../advertisedJsonSchema.ts";
 import { MatterDesignScreenshotTool, MatterDesignToolkit } from "./tools.ts";
 
 const directories: string[] = [];
@@ -1466,6 +1467,12 @@ describe("tool surface and guide", () => {
     "design_edit_layers",
     "design_update_layout",
   ]);
+
+  it("advertises an object input schema for every tool", () => {
+    for (const tool of tools) {
+      expect(advertisedJsonSchema(tool), tool.name).toMatchObject({ type: "object" });
+    }
+  });
 
   it("marks read-only and destructive tools honestly", () => {
     for (const tool of tools) {
