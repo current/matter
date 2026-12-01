@@ -707,6 +707,10 @@
       "types": "./src/matterDesign/designCanvasCode.ts",
       "import": "./src/matterDesign/designCanvasCode.ts"
     },
+    "./matterDesign/designCanvasComponents": {
+      "types": "./src/matterDesign/designCanvasComponents.ts",
+      "import": "./src/matterDesign/designCanvasComponents.ts"
+    },
     "./matterDesign/designCanvasLayers": {
       "types": "./src/matterDesign/designCanvasLayers.ts",
       "import": "./src/matterDesign/designCanvasLayers.ts"
@@ -714,6 +718,10 @@
     "./matterDesign/designCanvasPages": {
       "types": "./src/matterDesign/designCanvasPages.ts",
       "import": "./src/matterDesign/designCanvasPages.ts"
+    },
+    "./matterDesign/designCanvasPrototype": {
+      "types": "./src/matterDesign/designCanvasPrototype.ts",
+      "import": "./src/matterDesign/designCanvasPrototype.ts"
     },
     "./matterDesign/designCanvasSvg": {
       "types": "./src/matterDesign/designCanvasSvg.ts",

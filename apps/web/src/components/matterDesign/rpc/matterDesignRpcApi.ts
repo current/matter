@@ -10,6 +10,7 @@ import type {
   CanvasBindChatInput,
   CanvasChatSelectionInput,
   CanvasCommentChangeInput,
+  CanvasComponentChangeInput,
   CanvasCopyAssetsInput,
   CanvasCopyAssetsResult,
   CanvasCreateInput,
@@ -71,6 +72,7 @@ export interface MatterDesignRpcApi {
   readonly importProjectTokens: (
     input: CanvasImportProjectTokensInput,
   ) => Promise<CanvasImportProjectTokensResult>;
+  readonly changeComponents: (input: CanvasComponentChangeInput) => Promise<CanvasWork>;
 }
 
 type Listener = (event: CanvasStreamEvent) => void;
@@ -144,6 +146,7 @@ export function matterDesignApiFor(environmentId: EnvironmentId): MatterDesignRp
     },
     setTokens: run(c.setTokens),
     importProjectTokens: run(c.importProjectTokens),
+    changeComponents: run(c.changeComponents),
   };
   apis.set(environmentId, api);
   return api;

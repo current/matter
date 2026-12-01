@@ -213,6 +213,7 @@ async function copySelectionAsCode(
       title: `${editor.work.title} / ${exportNodeLabel(editor, item)}`,
       date: new Date(),
       tokens: editor.work.tokens,
+      work: editor.work,
     }),
   );
   return true;

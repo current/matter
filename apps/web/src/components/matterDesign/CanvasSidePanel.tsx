@@ -7,12 +7,18 @@ import { cn } from "../../lib/utils";
 import { useQuietThreadShell } from "../../state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
+import { CanvasComponentsPanel } from "./components/CanvasComponentsPanel";
 import { useCanvasEditor } from "./editor/CanvasEditorContext";
 import { canvasShortcutLabelFor } from "./editor/canvasShortcuts";
 import { ShortcutTooltip } from "./editor/ShortcutTooltip";
 
-export type CanvasSideTab = "chat" | "layers" | "comments";
-export const CANVAS_SIDE_TABS: readonly CanvasSideTab[] = ["chat", "layers", "comments"];
+export type CanvasSideTab = "chat" | "layers" | "components" | "comments";
+export const CANVAS_SIDE_TABS: readonly CanvasSideTab[] = [
+  "chat",
+  "layers",
+  "components",
+  "comments",
+];
 
 /** One width for every tab, so switching tabs moves no edge; wide enough for the chat's composer. */
 const DEFAULT_WIDTH = 360;
@@ -83,7 +89,7 @@ function ChatTabStatus({ threadRef, active }: { threadRef: ScopedThreadRef; acti
 }
 
 /**
- * The full-size design's left panel: Chat, Layers and Comments as tabs, then the open tab. Its
+ * The full-size design's left panel: Chat, Layers, Components and Comments as tabs, then the open tab. Its
  * width is per tab and resizable from its right edge; the canvas keeps its frames in place on
  * screen when the width changes.
  */
@@ -103,8 +109,13 @@ export function CanvasSidePanel({
   commentCount: number;
   /** `.` hides the editor chrome: the panel steps aside with it. */
   hidden: boolean;
-  /** Each tab's panel; only the chat stays mounted while its tab is closed. */
-  panels: Readonly<Record<CanvasSideTab, ReactNode>>;
+  /**
+   * Each tab's panel; only the chat stays mounted while its tab is closed. Components defaults to
+   * the editor's own components list.
+   */
+  panels: Readonly<Record<Exclude<CanvasSideTab, "components">, ReactNode>> & {
+    components?: ReactNode;
+  };
 }) {
   const gt = useGT();
   const { camera } = useCanvasEditor();
@@ -165,6 +176,7 @@ export function CanvasSidePanel({
   const tabs: ReadonlyArray<readonly [CanvasSideTab, string, string | null]> = [
     ["chat", gt("Chat", { $context: "design panel tab" }), null],
     ["layers", gt("Layers"), layersShortcut],
+    ["components", gt("Components"), null],
     ["comments", gt("Comments"), null],
   ];
   return (
@@ -227,7 +239,9 @@ export function CanvasSidePanel({
             aria-labelledby={`${tabsId}-${value}`}
             className={cn("min-h-0 flex-1 flex-col", tab === value ? "flex" : "hidden")}
           >
-            {panels[value]}
+            {value === "components"
+              ? (panels.components ?? <CanvasComponentsPanel className="flex-1" />)
+              : panels[value]}
           </div>
         ) : null,
       )}

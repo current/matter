@@ -4,6 +4,7 @@
 // opened right after a click acts on that click's selection. Every command is one undo step.
 
 import type {
+  CanvasComponentChangeInput,
   CanvasFrameLayoutPatch,
   CanvasCopyAssetsInput,
   CanvasCopyAssetsResult,
@@ -26,6 +27,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasText";
 import type { CanvasSelectionItem } from "../canvasStores";
 import { selectionKey } from "../canvasStores";
+import { createCanvasComponents } from "../components/canvasComponents";
 import {
   canvasId,
   copyFrames,
@@ -136,6 +138,10 @@ export type CanvasCommandOptions = {
    * failure; without it a failure goes to `fail`.
    */
   imageJob?: ((job: () => Promise<void>) => Promise<unknown>) | undefined;
+  /** Saves one component change (create, rename, detach…) through the editor's write path. */
+  changeComponents?:
+    | ((operation: CanvasComponentChangeInput["operation"]) => Promise<unknown>)
+    | undefined;
 };
 
 let copiedStyle: string | null = null;
@@ -1051,6 +1057,9 @@ export function makeCanvasCommands(
       return work.cover?.pageId === page.id && work.cover.frameId === frameId;
     },
     /** Makes a frame of the open page the work's cover, or clears the cover with null. */
+    /** ⌥⌘K: each selected layer becomes a component. */
+    createComponent: () =>
+      createCanvasComponents(getEditor(), options.changeComponents, options.fail),
     setCover: async (frameId: string | null) => {
       const editor = getEditor();
       if (editor.readOnly || !options.saveCover) return;

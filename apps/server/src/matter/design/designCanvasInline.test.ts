@@ -1344,3 +1344,85 @@ describe("HTML import: rewritten tags, removed tags, reports and whitespace", ()
     expect(agent(`<template>${"<p>x</p>".repeat(5_000)}</template>`).layers.nodes).toEqual([]);
   });
 });
+
+describe("component and prototype markup", () => {
+  it("keeps instance and link attributes on HTML layers", () => {
+    let next = 0;
+    const layers = importDesignLayers(
+      `<button data-instance-of="button" data-link-to="frame-2" data-link-transition="slide left 300ms"><span data-instance-key="layer_1">Go</span></button>`,
+      () => `n${next++}`,
+    );
+    validateDesignLayers(layers);
+    const [button, span] = layers.nodes.filter((node) => node.type === "element") as Element[];
+    expect(button!.attributes).toMatchObject({
+      "data-instance-of": "button",
+      "data-link-to": "frame-2",
+      "data-link-transition": "slide left 300ms",
+    });
+    expect(span!.attributes["data-instance-key"]).toBe("layer_1");
+  });
+
+  it("treats <x-instance> as a neutral element without components, and runs nothing", () => {
+    const notes: string[] = [];
+    const layers = importDesignLayers(
+      `<x-instance component="Button" props='{"label":"Go"}' onclick="alert(1)"><script>alert(1)</script></x-instance>`,
+      undefined,
+      undefined,
+      [],
+      undefined,
+      { note: (message) => notes.push(message) },
+    );
+    const tags = layers.nodes.flatMap((node) => (node.type === "element" ? [node.tag] : []));
+    expect(tags).not.toContain("x-instance");
+    expect(tags).not.toContain("script");
+    expect(
+      layers.nodes.some((node) => node.type === "element" && "onclick" in node.attributes),
+    ).toBe(false);
+  });
+
+  it("places what the instance builder returns, with the tag's style on its root", () => {
+    const placed = { roots: ["i0"], nodes: [] as DesignLayer[] };
+    let seen: { component: string; props: Record<string, string>; style: string } | null = null;
+    const layers = importDesignLayers(
+      `<x-instance component="Button" props='{"label":"Go","count":2}' style="width:120px"></x-instance>`,
+      undefined,
+      undefined,
+      [],
+      undefined,
+      {
+        instance: (source) => {
+          seen = source;
+          placed.nodes = [
+            { id: "i0", type: "element", tag: "button", attributes: {}, children: ["i1"] },
+            { id: "i1", type: "text", text: source.props.label ?? "" },
+          ];
+          return placed;
+        },
+      },
+    );
+    expect(seen).toEqual({
+      component: "Button",
+      props: { label: "Go", count: "2" },
+      style: "width:120px",
+    });
+    expect(layers.roots).toEqual(["i0"]);
+    expect(() =>
+      importDesignLayers(
+        `<x-instance component="Button" props="label=Go"></x-instance>`,
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { instance: () => placed },
+      ),
+    ).toThrow("props must be a JSON object");
+  });
+
+  it("refuses an <x-instance> naming no component", () => {
+    expect(() =>
+      importDesignLayers(`<x-instance></x-instance>`, undefined, undefined, [], undefined, {
+        instance: () => ({ roots: [], nodes: [] }),
+      }),
+    ).toThrow("needs component");
+  });
+});

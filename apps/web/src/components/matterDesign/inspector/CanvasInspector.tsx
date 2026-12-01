@@ -5,6 +5,7 @@ import type { PointerEvent } from "react";
 import { cn } from "~/lib/utils";
 import { ScrollArea } from "../../ui/scroll-area";
 import { selectionKey } from "../canvasStores";
+import { CanvasComponentSection } from "../components/CanvasComponentSection";
 import { canvasTextSession, INSPECTOR_ROOT_ATTRIBUTE } from "../editor/canvasTextSession";
 import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
@@ -12,6 +13,7 @@ import { ExportSection } from "./ExportSection";
 import { FillSection } from "./FillSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
+import { CanvasInspectorTabs, PrototypeSection, useCanvasInspectorTab } from "./PrototypeSection";
 import { SelectionColorsSection } from "./SelectionColorsSection";
 import {
   BlendingSection,
@@ -58,6 +60,7 @@ export function CanvasInspector({
 }) {
   const gt = useGT();
   const model = useInspectorModel();
+  const tab = useCanvasInspectorTab();
   const kind = model.targets.length > 0 ? selectionKind(model) : null;
   const Icon = kind ? KIND_ICONS[kind.kind] : null;
   const name =
@@ -92,6 +95,21 @@ export function CanvasInspector({
         ) : null}
       </div>
     );
+  if (tab === "prototype")
+    return (
+      <div
+        {...inspectorRoot}
+        role="region"
+        aria-label={gt("Inspector")}
+        className={cn("flex min-h-0 flex-col text-foreground", className)}
+      >
+        <CanvasInspectorTabs />
+        {topRow}
+        <ScrollArea className="min-h-0 flex-1" scrollFade>
+          <PrototypeSection />
+        </ScrollArea>
+      </div>
+    );
   if (model.targets.length === 0)
     return (
       <div
@@ -100,6 +118,7 @@ export function CanvasInspector({
         aria-label={gt("Inspector")}
         className={cn("flex min-h-0 flex-col text-foreground", className)}
       >
+        <CanvasInspectorTabs />
         {topRow}
         <ScrollArea className="min-h-0 flex-1" scrollFade>
           <div className="flex flex-col pb-3">
@@ -118,9 +137,11 @@ export function CanvasInspector({
       aria-label={gt("Inspector")}
       className={cn("flex min-h-0 flex-col text-foreground", className)}
     >
+      <CanvasInspectorTabs />
       {topRow}
       <ScrollArea className="min-h-0 flex-1" scrollFade>
         <div key={selection} className="flex flex-col pb-3">
+          <CanvasComponentSection model={model} />
           <LayoutSection model={model} />
           <RadiusSection model={model} />
           <BlendingSection model={model} />

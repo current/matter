@@ -332,6 +332,7 @@ export function invertLayout(
             ...(patch.title !== undefined ? { title: frame.title } : {}),
             ...(patch.hidden !== undefined ? { hidden: frame.hidden === true } : {}),
             ...(patch.locked !== undefined ? { locked: frame.locked === true } : {}),
+            ...(patch.flowStart !== undefined ? { flowStart: frame.flowStart === true } : {}),
           },
         ];
       }),

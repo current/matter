@@ -20,6 +20,7 @@ import {
   type CanvasChangedEvent,
   type CanvasCommentAuthor,
   type CanvasCommentChangeInput,
+  type CanvasComponentChangeInput,
   type CanvasCopyAssetsInput,
   type CanvasCreateInput,
   type CanvasDuplicateInput,
@@ -47,6 +48,7 @@ import {
   designFontFamily,
   serializeDesignLayers,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { syncDesignComponents } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import {
   canvasPageList,
   canvasPageListParts,
@@ -58,6 +60,11 @@ import {
   designTokensUsedBy,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite.ts";
+import {
+  applyCanvasComponentChange,
+  canvasInstanceBuilder,
+  refuseInstanceCycles,
+} from "./canvasComponents.ts";
 import { applyCanvasTokenOperations, dropUndeclaredVariables } from "./canvasTokens.ts";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory.ts";
 import { requireDesignCanvas } from "./designCanvasAccess.ts";
@@ -114,6 +121,7 @@ const emptyPage = (id: string, title: string): CanvasPage => ({
   frames: [],
   comments: [],
 });
+const newLayerId = () => `layer_${NodeCrypto.randomUUID()}`;
 const sha256 = (bytes: Buffer) => NodeCrypto.createHash("sha256").update(bytes).digest("hex");
 
 /** Restore only the turn's reordered or missing frames, retaining later frames and their order. */
@@ -263,7 +271,11 @@ function replaceFrame(page: CanvasPage, frame: DesignFrame): CanvasPage {
 /** One atomic document per work. The bounded dashboard index is derived, never authoritative. */
 
 /** A frame flag that is off is left out of the document (additive for older readers). */
-function frameFlag(frame: DesignFrame, name: "hidden" | "locked", value: boolean | undefined) {
+function frameFlag(
+  frame: DesignFrame,
+  name: "hidden" | "locked" | "flowStart",
+  value: boolean | undefined,
+) {
   if (value === undefined) return frame;
   const { [name]: _previous, ...rest } = frame;
   return value ? { ...rest, [name]: true } : rest;
@@ -490,15 +502,19 @@ export function makeCanvasLibraryStore(stateDir: string) {
       throw new Error("Restore this canvas from Archive before editing.");
     const { work: current, assets } = await load(workId);
     const changed = change(current);
+    // Every write refreshes the instances it touched; then clients refetch instead of a delta.
+    const synced = syncDesignComponents(current, changed.work, newLayerId);
+    synced.changed.forEach(validateDesignFrame);
+    const { delta: _delta, ...detail } = changed.detail ?? {};
     const work = (await commit(
-      { ...changed.work, updatedAt: now() },
+      { ...synced.work, updatedAt: now() },
       {
         authorize,
         assets: changed.assets ? new Map([...assets, ...changed.assets]) : assets,
         event: (committed) =>
           workEvent(committed, current.updatedAt, {
             ...(changed.pageId ? { pageId: changed.pageId } : {}),
-            ...changed.detail,
+            ...(synced.changed.length > 0 ? detail : changed.detail),
           }),
       },
     )) as CanvasWork;
@@ -737,7 +753,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
         const timestamp = now();
         // The copy's pages get new IDs; its dividers and cover follow them.
         const pageIds = new Map(original.pages.map((page) => [page.id, NodeCrypto.randomUUID()]));
-        const { dividers, cover, ...rest } = original;
+        const { dividers, cover, components, ...rest } = original;
         const copiedCover = cover && pageIds.get(cover.pageId);
         const copy: CanvasWork = {
           ...rest,
@@ -768,6 +784,14 @@ export function makeCanvasLibraryStore(stateDir: string) {
               }
             : {}),
           ...(cover && copiedCover ? { cover: { ...cover, pageId: copiedCover } } : {}),
+          ...(components?.length
+            ? {
+                components: components.map((component) => ({
+                  ...component,
+                  pageId: pageIds.get(component.pageId) ?? component.pageId,
+                })),
+              }
+            : {}),
         };
         const destination = isArchived(original.id, index) ? { ...copy, folderId: null } : copy;
         checkFolder(destination.folderId, index);
@@ -1027,6 +1051,27 @@ export function makeCanvasLibraryStore(stateDir: string) {
           authorize,
         )
       ).work,
+    /** Creates, renames, deletes, detaches, resets or swaps components and instances. */
+    changeComponents: async (
+      input: CanvasComponentChangeInput,
+      authorize?: () => Promise<void>,
+      caller?: CanvasTurnCaller,
+    ) =>
+      (
+        await mutate(
+          input.workId,
+          (work) => {
+            const changed = applyCanvasComponentChange(work, input.operation, newLayerId, now);
+            return {
+              work: changed.work,
+              result: undefined,
+              ...(changed.pageId ? { pageId: changed.pageId } : {}),
+            };
+          },
+          authorize,
+          caller,
+        )
+      ).work,
     async resolveChat(threadId: ThreadId) {
       const index = await loadIndex();
       const matches = [...index.entries.values()].flatMap((entry) =>
@@ -1072,7 +1117,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
                       : frame.heightMode === "hug" &&
                         (patch.height === undefined || patch.height === frame.height);
                   const { heightMode: _mode, ...unmoded } = frame;
-                  return frameFlag(
+                  const flagged = frameFlag(
                     frameFlag(
                       {
                         ...unmoded,
@@ -1090,6 +1135,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
                     "locked",
                     patch.locked,
                   );
+                  return frameFlag(flagged, "flowStart", patch.flowStart);
                 });
               const removed = new Set(
                 [...patches.values()].filter((patch) => patch.remove).map((patch) => patch.id),
@@ -1248,7 +1294,9 @@ export function makeCanvasLibraryStore(stateDir: string) {
                 frame.id === input.edit.frameId && item === page ? [] : [frame.layers],
               ),
             ),
+            instances: canvasInstanceBuilder(current, newLayerId),
           });
+          refuseInstanceCycles(current, input.pageId, raw.frame, raw.createdNodeIds);
           const checked = options?.agent
             ? dropUndeclaredVariables(raw.frame, previous, current.tokens)
             : { frame: raw.frame, dropped: [] };
@@ -1286,7 +1334,8 @@ export function makeCanvasLibraryStore(stateDir: string) {
       );
       return {
         work,
-        frame: result.frame,
+        // As committed: refreshing instances may have changed it after the edit.
+        frame: requireFrame(requirePage(work, input.pageId), input.edit.frameId),
         createdNodeIds: result.createdNodeIds,
         dropped: result.dropped,
         duplicates: result.duplicates,

@@ -3,10 +3,19 @@
 
 import {
   DESIGN_CANVAS_MAX_DEPTH,
+  type CanvasComponent,
   type CanvasToken,
+  type CanvasWork,
   type DesignFrame,
   type DesignLayer,
 } from "@t3tools/contracts";
+import {
+  DESIGN_INSTANCE_KEY_ATTRIBUTE,
+  DESIGN_INSTANCE_OF_ATTRIBUTE,
+  designComponentMain,
+  designInstanceOverrides,
+  type DesignLayerUnit,
+} from "./designCanvasComponents.ts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
 import {
   DESIGN_SVG_TAGS,
@@ -156,7 +165,7 @@ const compareKeys = (a: string, b: string) => {
  * Keys are alphabetical, except that a shorthand always comes before the longhands declared
  * after it: React applies them in key order, so `inset` after `bottom` would undo `bottom`.
  */
-function styleObject(styles: ReadonlyMap<string, string>): string {
+function styleObject(styles: ReadonlyMap<string, string>, spread?: string): string {
   const keys = new Map([...styles.keys()].map((property) => [property, reactKey(property)]));
   const sorted = [...keys.keys()].sort((a, b) => compareKeys(keys.get(a)!, keys.get(b)!));
   const ordered: string[] = [];
@@ -171,7 +180,7 @@ function styleObject(styles: ReadonlyMap<string, string>): string {
   const entries = ordered.map(
     (property) => `${keys.get(property)}: ${reactValue(property, styles.get(property)!)}`,
   );
-  return `{{ ${entries.join(", ")} }}`;
+  return `{{ ${[...entries, ...(spread ? [`...${spread}`] : [])].join(", ")} }}`;
 }
 
 /** Splits a value on top-level whitespace, keeping `calc(a + b)` whole. */
@@ -593,7 +602,8 @@ const INHERITED = new Set(
 const LAYER_ROOT_POSITIONING = /^(?:position|top|right|bottom|left|inset(?:-.+)?|z-index)$/;
 
 // Styles and classes are written separately; the rest only mean something to the editor.
-const SKIPPED_ATTRIBUTE = /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*)$/;
+const SKIPPED_ATTRIBUTE =
+  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-instance-(?:of|key)|data-link-.*)$/;
 // Valid JSX in every toolchain: no namespaces (`a:b`) or dots.
 const JSX_ATTRIBUTE_NAME = /^[A-Za-z_][\w-]*$/;
 const REACT_RESERVED = /^(?:on|(?:ref|key|children|dangerouslysetinnerhtml)$)/i;
@@ -722,7 +732,7 @@ const commentText = (text: string) =>
  * "Copy as React" for a frame or one layer: a component whose JSX reproduces the
  * canvas rendering, with styles inline (`css`) or as Tailwind classes with an inline fallback.
  */
-export function canvasNodeToReact(input: {
+type CodeInput = {
   frame: Pick<DesignFrame, "width" | "height" | "style" | "layers">;
   /** null exports the whole frame (root = frame div); otherwise that layer's subtree. */
   layerId: string | null;
@@ -732,7 +742,57 @@ export function canvasNodeToReact(input: {
   date: Date;
   /** The work's tokens: the ones the code reads are written out beside it. */
   tokens?: readonly CanvasToken[] | undefined;
-}): string {
+  /**
+   * The work, for its components: each main the code uses becomes a React component, used at
+   * every instance that differs from it only in text properties and placement.
+   */
+  work?: Pick<CanvasWork, "pages" | "components"> | undefined;
+};
+
+/** The React components a code export defines, shared by every main it renders. */
+type ComponentDefinitions = { names: Map<string, string>; taken: Set<string>; code: string[][] };
+/** Rendering a main: its text properties' elements by layer ID, and its root's ID. */
+type MainContext = { textProps: ReadonlyMap<string, string>; rootId: string };
+
+const pascalCase = (value: string) =>
+  value
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+
+export function canvasNodeToReact(input: CodeInput): string {
+  const definitions: ComponentDefinitions = { names: new Map(), taken: new Set(), code: [] };
+  const lines = renderReact(input, definitions, null);
+  const header = [
+    "/**",
+    ` * ${["From Matter Design", commentText(input.title)].filter(Boolean).join(": ")}`,
+    ...(Number.isNaN(input.date.getTime())
+      ? []
+      : [
+          ` * ${MONTHS[input.date.getMonth()]} ${input.date.getDate()}, ${input.date.getFullYear()}`,
+        ]),
+    " */",
+  ];
+  const body = lines
+    ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
+    : ["  return null;"];
+  const components = definitions.code.flatMap((code) => [...code, ""]);
+  return [
+    ...header,
+    ...tokenComment(input.tokens, input.frame, lines && [...components, ...lines]),
+    ...components,
+    "export default function () {",
+    ...body,
+    "}",
+  ].join("\n");
+}
+
+function renderReact(
+  input: CodeInput,
+  definitions: ComponentDefinitions,
+  mainContext: MainContext | null,
+): string[] | null {
   const { frame, layerId, flavor } = input;
   const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
   const parents = new Map<string, string>();
@@ -768,6 +828,7 @@ export function canvasNodeToReact(input: {
     attributes: Readonly<Record<string, string>>,
     styles: Styles,
     svg: ((id: string) => string) | null = null,
+    spread = false,
   ): string => {
     if (!styles.has("box-sizing")) styles.set("box-sizing", "border-box");
     const { classes, inline } =
@@ -777,7 +838,11 @@ export function canvasNodeToReact(input: {
       tag,
       ...(className.length > 0 ? [`className=${jsxAttributeValue(className.join(" "))}`] : []),
       ...jsxAttributes(tag, attributes, svg),
-      ...(inline.size > 0 ? [`style=${styleObject(inline)}`] : []),
+      ...(inline.size > 0
+        ? [`style=${styleObject(inline, spread ? "style" : undefined)}`]
+        : spread
+          ? ["style={style}"]
+          : []),
     ];
     return `<${parts.join(" ")}`;
   };
@@ -787,8 +852,9 @@ export function canvasNodeToReact(input: {
     styles: Styles,
     body: readonly string[],
     svg: ((id: string) => string) | null = null,
+    spread = false,
   ): string[] => {
-    const open = opening(tag, attributes, styles, svg);
+    const open = opening(tag, attributes, styles, svg, spread);
     if (body.length === 0) return [`${open} />`];
     return [`${open}>`, ...body.map((line) => `  ${line}`), `</${tag}>`];
   };
@@ -902,6 +968,8 @@ export function canvasNodeToReact(input: {
     depth: number,
     svg: string | null = null,
   ): string[] => {
+    const usage = svg === null ? componentUsage(node) : null;
+    if (usage) return [usage];
     // An inline SVG's IDs are scoped to it, as on the canvas; its descendants share its scope.
     const scope = svg ?? (node.tag === "svg" ? node.id : null);
     const context = {
@@ -910,21 +978,113 @@ export function canvasNodeToReact(input: {
       svg: scope,
       parent: node.tag,
     };
-    const rich = scope === null ? richText(node, context.preserve) : null;
+    const prop = scope === null ? mainContext?.textProps.get(node.id) : undefined;
+    const rich = scope === null && prop === undefined ? richText(node, context.preserve) : null;
     const body =
-      rich !== null
-        ? rich
-          ? [rich]
-          : []
-        : VOID_TAGS.has(node.tag)
-          ? []
-          : children(node.children, context, depth + 1);
+      prop !== undefined
+        ? [`{${prop}}`]
+        : rich !== null
+          ? rich
+            ? [rich]
+            : []
+          : VOID_TAGS.has(node.tag)
+            ? []
+            : children(node.children, context, depth + 1);
     let scoped: ((id: string) => string) | null = null;
     if (scope !== null) {
       scoped = scopes.get(scope) ?? svgCodeScope(scope);
       scopes.set(scope, scoped);
     }
-    return element(node.tag, node.attributes, styles, body, scoped);
+    return element(
+      node.tag,
+      node.attributes,
+      styles,
+      body,
+      scoped,
+      node.id === mainContext?.rootId,
+    );
+  };
+
+  /** `<Button label="Save" />` for an instance its component can draw, else null. */
+  const componentUsage = (node: ElementLayer): string | null => {
+    const work = input.work;
+    const componentId = node.attributes[DESIGN_INSTANCE_OF_ATTRIBUTE];
+    const component = work?.components?.find((item) => item.id === componentId);
+    const main = component && work ? designComponentMain(work, component) : null;
+    if (!component || !main) return null;
+    const textElements = new Set(Object.values(component.textProps ?? {}));
+    const unit: DesignLayerUnit = { nodes, rootId: node.id };
+    const instanceElement = (key: string) =>
+      key === main.rootId
+        ? node
+        : [...nodes.values()].find(
+            (item): item is ElementLayer =>
+              item.type === "element" && item.attributes[DESIGN_INSTANCE_KEY_ATTRIBUTE] === key,
+          );
+    const plainText = (element: ElementLayer | undefined, from: ReadonlyMap<string, DesignLayer>) =>
+      element?.children.every((id) => from.get(id)?.type === "text")
+        ? element.children.map((id) => (from.get(id) as { text: string }).text).join("")
+        : null;
+    // Anything but its text properties' text needs the instance drawn out in full.
+    const drawable = designInstanceOverrides(unit, main).every(
+      (override) =>
+        (override.kind === "text" || override.kind === "content") &&
+        textElements.has(override.key) &&
+        plainText(instanceElement(override.key), nodes) !== null,
+    );
+    if (!drawable) return null;
+    const name = componentName(component, main);
+    const props = Object.entries(component.textProps ?? {}).flatMap(([prop, key]) => {
+      const text = plainText(instanceElement(key), nodes);
+      const original = plainText(main.nodes.get(key) as ElementLayer | undefined, main.nodes);
+      return text === null || text === original ? [] : [`${prop}=${jsxAttributeValue(text)}`];
+    });
+    const placement = new Map(
+      declarationsOf(node).filter(([property]) => LAYER_ROOT_POSITIONING.test(property)),
+    );
+    if (placement.size > 0) props.push(`style=${styleObject(placement)}`);
+    return `<${[name, ...props].join(" ")} />`;
+  };
+
+  /** Defines the component's React function once and returns its name. */
+  const componentName = (
+    component: CanvasComponent,
+    main: DesignLayerUnit & { frame: DesignFrame },
+  ) => {
+    const known = definitions.names.get(component.id);
+    if (known) return known;
+    const base =
+      pascalCase([component.name, ...Object.values(component.variant ?? {})].join(" ")) ||
+      "Component";
+    let name = /^[A-Z]/.test(base) ? base : `C${base}`;
+    for (let index = 2; definitions.taken.has(name); index++) name = `${base}${index}`;
+    definitions.names.set(component.id, name);
+    definitions.taken.add(name);
+    const textProps = Object.entries(component.textProps ?? {});
+    const defaults = textProps.map(([prop, key]) => {
+      const element = main.nodes.get(key);
+      const text =
+        element?.type === "element"
+          ? element.children.map((id) => {
+              const child = main.nodes.get(id);
+              return child?.type === "text" ? child.text : "";
+            })
+          : [];
+      return `${prop} = ${jsString(text.join("").trim(), '"')}`;
+    });
+    const lines = renderReact(
+      { ...input, frame: main.frame, layerId: component.layerId },
+      definitions,
+      { textProps: new Map(textProps.map(([prop, key]) => [key, prop])), rootId: main.rootId },
+    );
+    definitions.code.push([
+      `function ${name}({ ${[...defaults, "style"].join(", ")} }) {`,
+      ...(lines
+        ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
+        : ["  return null;"]),
+      "}",
+    ]);
+    return name;
   };
 
   const frameDeclarations = declarations(frame.style);
@@ -982,27 +1142,7 @@ export function canvasNodeToReact(input: {
   };
 
   const target = layerId === null ? undefined : nodes.get(layerId);
-  const lines = layerId === null ? exportFrame() : target ? exportLayer(target) : null;
-  const header = [
-    "/**",
-    ` * ${["From Matter Design", commentText(input.title)].filter(Boolean).join(": ")}`,
-    ...(Number.isNaN(input.date.getTime())
-      ? []
-      : [
-          ` * ${MONTHS[input.date.getMonth()]} ${input.date.getDate()}, ${input.date.getFullYear()}`,
-        ]),
-    " */",
-  ];
-  const body = lines
-    ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
-    : ["  return null;"];
-  return [
-    ...header,
-    ...tokenComment(input.tokens, frame, lines),
-    "export default function () {",
-    ...body,
-    "}",
-  ].join("\n");
+  return layerId === null ? exportFrame() : target ? exportLayer(target) : null;
 }
 
 /** The tokens the exported code reads, as CSS and as a Tailwind v4 theme, in a comment. */
