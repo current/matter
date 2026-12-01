@@ -89,8 +89,9 @@ import * as MatterDesignService from "../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as MatterDesignHandlers from "./toolkits/matterDesign/handlers.ts";
 import {
+  MatterDesignImageToolkit,
+  MatterDesignReadImageTool,
   MatterDesignScreenshotTool,
-  MatterDesignScreenshotToolkit,
   MatterDesignToolkit,
 } from "./toolkits/matterDesign/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -866,14 +867,24 @@ const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot
   });
 });
 
-interface ImageToolResult {
-  readonly screenshot: {
-    readonly mimeType: "image/png" | "image/jpeg";
-    readonly data: string;
-    readonly width: number;
-    readonly height: number;
-  };
-  readonly [key: string]: unknown;
+interface ToolImage {
+  readonly mimeType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+  readonly data: string;
+  readonly width: number;
+  readonly height: number;
+}
+/** A screenshot, or (design_read_image) a stored `image`. */
+type ImageToolResult = { readonly [key: string]: unknown } & (
+  | { readonly screenshot: ToolImage }
+  | { readonly image: ToolImage }
+);
+
+/** The image, and the rest of the result with only the image's type and size. */
+function splitImageResult(result: ImageToolResult) {
+  const key = "screenshot" in result ? "screenshot" : "image";
+  const { [key]: screenshot, ...rest } = result as Record<string, ToolImage>;
+  const { mimeType, width, height } = screenshot!;
+  return { screenshot: screenshot!, metadata: { ...rest, [key]: { mimeType, width, height } } };
 }
 
 /** Expose only undescribed failures' tags; remote messages may contain renderer or device output. */
@@ -971,15 +982,7 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
           Effect.matchCauseEffect({
             onFailure: imageToolFailure(tool.name, operation, failureText),
             onSuccess: ({ encodedResult }) => {
-              const { screenshot, ...rest } = encodedResult as ImageToolResult;
-              const metadata = {
-                ...rest,
-                screenshot: {
-                  mimeType: screenshot.mimeType,
-                  width: screenshot.width,
-                  height: screenshot.height,
-                },
-              };
+              const { metadata, screenshot } = splitImageResult(encodedResult as ImageToolResult);
               return Effect.succeed(
                 new McpSchema.CallToolResult({
                   isError: false,
@@ -1923,30 +1926,34 @@ const layerClaudeCloudToolkit = toolkitRegistration(
   ),
 );
 
-const registerMatterDesignScreenshot = Effect.fn("McpHttpServer.registerMatterDesignScreenshot")(
+const registerMatterDesignImages = Effect.fn("McpHttpServer.registerMatterDesignImages")(
   function* () {
     const design = yield* MatterDesignService.MatterDesignService;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projects = yield* ProjectService.ProjectService;
-    const built = yield* decodeAsAdvertised(MatterDesignScreenshotToolkit);
-    yield* registerImageTool(
-      MatterDesignScreenshotTool,
-      (payload) =>
-        built
-          .handle("design_screenshot", payload)
-          .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
-      (effect) =>
-        effect.pipe(
-          Effect.provideService(MatterDesignService.MatterDesignService, design),
-          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
-          Effect.provideService(ProjectService.ProjectService, projects),
-        ),
-      "screenshot",
-      (error) =>
-        isOrchestratorMcpFailure(error)
-          ? error.message
-          : (parameterValidationMessage(error) ?? "Design screenshot failed."),
-    );
+    const built = yield* decodeAsAdvertised(MatterDesignImageToolkit);
+    for (const [tool, operation, fallback] of [
+      [MatterDesignScreenshotTool, "screenshot", "Design screenshot failed."],
+      [MatterDesignReadImageTool, "read image", "Reading the design image failed."],
+    ] as const)
+      yield* registerImageTool(
+        tool,
+        (payload) =>
+          built
+            .handle(tool.name, payload)
+            .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+        (effect) =>
+          effect.pipe(
+            Effect.provideService(MatterDesignService.MatterDesignService, design),
+            Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+            Effect.provideService(ProjectService.ProjectService, projects),
+          ),
+        operation,
+        (error) =>
+          isOrchestratorMcpFailure(error)
+            ? error.message
+            : (parameterValidationMessage(error) ?? fallback),
+      );
   },
 );
 
@@ -1956,7 +1963,7 @@ const registerMatterDesignScreenshot = Effect.fn("McpHttpServer.registerMatterDe
  */
 const layerMatterDesignToolkit = Layer.mergeAll(
   toolkitRegistration(MatterDesignToolkit, MatterDesignHandlers.layer),
-  imageToolRegistration(registerMatterDesignScreenshot(), MatterDesignHandlers.layerScreenshot),
+  imageToolRegistration(registerMatterDesignImages(), MatterDesignHandlers.layerImages),
 ).pipe(
   Layer.provide(
     McpServer.visibility(

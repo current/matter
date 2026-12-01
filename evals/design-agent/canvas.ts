@@ -481,6 +481,24 @@ export const makeFakeCanvas = (options: {
           ? text("Icon sets are not loaded.", true)
           : // The MCP server checked the input against the tool's schema first.
             text(searchDesignIcons(options.iconSets, input as unknown as DesignIconsInput));
+      // Nothing renders or reaches the network here, so these answer as the server does offline.
+      case "design_export":
+        return text(
+          "Exports render in an open Matter window and none is open. Ask the user to open Matter with the design canvas, then retry.",
+          true,
+        );
+      case "design_font_info":
+        return text({
+          family: String(input.family ?? ""),
+          available: false,
+          catalog:
+            "unavailable: the Google Fonts catalog could not be loaded (offline?); fonts already in the work still render",
+        });
+      case "design_read_image":
+        return text(
+          `Layer ${String(input.layerId)} paints no image: it has no img src or background url() naming an asset.`,
+          true,
+        );
       case "design_finish":
         review.sessionEnded(chat);
         return text({ finished: true });

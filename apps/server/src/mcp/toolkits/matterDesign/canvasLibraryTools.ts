@@ -23,7 +23,13 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
 
-import { importCanvasAsset } from "../../../matter/design/canvasAssets.ts";
+import { canvasImageDimensions, importCanvasAsset } from "../../../matter/design/canvasAssets.ts";
+import {
+  exportFileNameProblem,
+  exportFileStem,
+  uniqueFileNames,
+  writeExportFiles,
+} from "../../../matter/design/canvasExportFiles.ts";
 import {
   canvasSelectedItems,
   readCanvasChatSelection,
@@ -39,6 +45,7 @@ import { ignoredDesignStyles } from "../../../matter/design/designCanvasStyleEff
 import type { makeCanvasLibraryStore } from "../../../matter/design/canvasLibraryStore.ts";
 import {
   hasCanvasRenderClient,
+  requestCanvasExport,
   requestCanvasMeasure,
   requestCanvasRender,
 } from "../../../matter/design/canvasRenderRequests.ts";
@@ -67,6 +74,19 @@ const TEXT_LAYERS_PER_COPY = 20;
 /** A copied frame's text layers, and source → copy element IDs, listed in its result. */
 const TEXT_LAYERS_PER_FRAME_COPY = 60;
 const ELEMENTS_PER_FRAME_COPY = 80;
+const EXPORT_DEFAULT_DIRECTORY = "design-exports";
+const EXPORT_EXTENSIONS = {
+  png: ".png",
+  jpg: ".jpg",
+  webp: ".webp",
+  svg: ".svg",
+  pdf: ".pdf",
+  code: ".tsx",
+} as const;
+type AgentExportFormat = keyof typeof EXPORT_EXTENSIONS;
+const IMAGE_URL = /url\(\s*(["']?)(.*?)\1\s*\)/gi;
+const DATA_IMAGE = /^data:(image\/(?:png|jpeg|gif|webp));base64,([a-zA-Z0-9+/=\s]+)$/;
+const FONT_SUGGESTIONS = 5;
 
 const receipt = (work: CanvasWork) => ({
   workId: work.id,
@@ -223,6 +243,19 @@ const frameDetail = (frame: DesignFrame, layerId: string | undefined) => {
       })),
   };
 };
+
+/** The image sources an element layer paints: its img src, then its style's url()s. */
+const imageSources = (
+  layer: Extract<DesignFrame["layers"]["nodes"][number], { type: "element" }>,
+) => [
+  ...(layer.tag === "img" && layer.attributes.src
+    ? [{ from: "img", url: layer.attributes.src }]
+    : []),
+  ...[...(layer.attributes.style ?? "").matchAll(IMAGE_URL)].map((match) => ({
+    from: "background",
+    url: (match[2] ?? "").trim(),
+  })),
+];
 
 const requireLayer = (frame: DesignFrame, layerId: string) => {
   const layer = frame.layers.nodes.find((node) => node.id === layerId);
@@ -1070,6 +1103,246 @@ export function makeDesignToolOperations(input: {
         : await store.get(args.workId);
       const updated = pageOf(work, args.pageId).comments.find((item) => item.id === args.threadId);
       return { threadId: args.threadId, status: updated?.status ?? null };
+    },
+
+    /** Frames or layers rendered to files in the chat's workspace (code is written directly). */
+    async exportFiles(
+      args: CanvasPageInput & {
+        targets: ReadonlyArray<{ frameId: string; layerId?: string | undefined }>;
+        format: AgentExportFormat;
+        scale?: 1 | 2 | 3 | undefined;
+        codeFormat?: "inline" | "tailwind" | undefined;
+        directory?: string | undefined;
+        fileName?: string | undefined;
+        overwrite?: boolean | undefined;
+      },
+      call: DesignCall,
+    ) {
+      if (!call.workspaceRoot) throw new Error("This chat has no workspace to export into.");
+      const extension = EXPORT_EXTENSIONS[args.format];
+      const singleFile = args.format === "pdf" || args.targets.length === 1;
+      if (args.fileName !== undefined) {
+        if (!singleFile)
+          throw new Error(
+            "fileName names one file: export one target, or pdf; several targets are named after their frames.",
+          );
+        const problem = exportFileNameProblem(args.fileName);
+        if (problem) throw new Error(problem);
+      }
+      const work = await store.get(args.workId);
+      const targets = args.targets.map(({ frameId, layerId }) => {
+        const frame = frameOf(work, args.pageId, frameId);
+        const layer = layerId === undefined ? undefined : requireLayer(frame, layerId);
+        if (layer && layer.type !== "element")
+          throw new Error(`Layer ${layer.id} is a text layer; export the element that holds it.`);
+        const name = layer?.type === "element" ? layer.attributes["data-name"]?.trim() : undefined;
+        return { frame, layerId, label: name || frame.title };
+      });
+      readActivity(
+        call,
+        args.workId,
+        args.pageId,
+        Object.fromEntries(
+          targets.map((target) => [
+            target.frame.id,
+            target.layerId === undefined ? [] : outlined(target.frame, [target.layerId]),
+          ]),
+        ),
+      );
+      const scale = args.scale ?? 1;
+      const suffix =
+        scale > 1 && args.format !== "svg" && args.format !== "pdf" && args.format !== "code"
+          ? `@${scale}x`
+          : "";
+      const named = (label: string) =>
+        args.fileName === undefined
+          ? `${exportFileStem(label)}${suffix}${extension}`
+          : args.fileName.toLowerCase().endsWith(extension)
+            ? args.fileName
+            : `${args.fileName}${extension}`;
+      type Rendered = { name: string; bytes: Uint8Array; details: Record<string, unknown> };
+      let rendered: Rendered[];
+      if (args.format === "code") {
+        rendered = targets.map((target) => ({
+          name: named(target.label),
+          bytes: Buffer.from(
+            canvasNodeToReact({
+              frame: target.frame,
+              layerId: target.layerId ?? null,
+              flavor: args.codeFormat === "tailwind" ? "tailwind" : "css",
+              title: `${work.title} / ${target.label}`,
+              date: new Date(),
+            }),
+          ),
+          details: { frameId: target.frame.id, layerId: target.layerId ?? null },
+        }));
+      } else {
+        if (!hasCanvasRenderClient())
+          throw new Error(
+            "Exports render in an open Matter window and none is open. Ask the user to open Matter with the design canvas, then retry.",
+          );
+        const render = (
+          format: Exclude<AgentExportFormat, "code">,
+          group: ReadonlyArray<(typeof targets)[number]>,
+        ) =>
+          requestCanvasExport(
+            store.publish,
+            {
+              workId: args.workId,
+              pageId: args.pageId,
+              format,
+              scale,
+              targets: group.map((target) => ({
+                frameId: target.frame.id,
+                ...(target.layerId === undefined ? {} : { layerId: target.layerId }),
+              })),
+              title: work.title,
+            },
+            call.signal,
+          );
+        const describe = (file: Awaited<ReturnType<typeof render>>) => ({
+          mimeType: file.mimeType,
+          width: file.width,
+          height: file.height,
+          ...(file.pages === undefined ? {} : { pages: file.pages }),
+        });
+        if (args.format === "pdf") {
+          const file = await render("pdf", targets);
+          rendered = [
+            {
+              name: named(targets.length === 1 ? targets[0]!.label : work.title),
+              bytes: Buffer.from(file.file, "base64"),
+              details: { frameIds: targets.map((target) => target.frame.id), ...describe(file) },
+            },
+          ];
+        } else {
+          rendered = [];
+          for (const target of targets) {
+            const file = await render(args.format, [target]);
+            rendered.push({
+              name: named(target.label),
+              bytes: Buffer.from(file.file, "base64"),
+              details: {
+                frameId: target.frame.id,
+                layerId: target.layerId ?? null,
+                ...describe(file),
+              },
+            });
+          }
+        }
+      }
+      const names = uniqueFileNames(rendered.map((file) => file.name));
+      const written = await writeExportFiles({
+        workspaceRoot: call.workspaceRoot,
+        directory: args.directory ?? EXPORT_DEFAULT_DIRECTORY,
+        files: rendered.map((file, index) => ({ name: names[index]!, bytes: file.bytes })),
+        overwrite: args.overwrite ?? false,
+        beforeWrite: call.authorize,
+      });
+      return {
+        workId: args.workId,
+        pageId: args.pageId,
+        format: args.format,
+        ...(args.format === "code" || args.format === "svg" || args.format === "pdf"
+          ? {}
+          : { scale }),
+        files: written.map((file, index) => ({ ...file, ...rendered[index]!.details })),
+      };
+    },
+
+    /** Whether a font family can be used: the Google Fonts catalog, and the work's own fonts. */
+    async fontInfo(args: { family: string; workId?: string | undefined }) {
+      const wanted = args.family.trim().toLowerCase();
+      const catalog = await fonts.catalog();
+      const entry = catalog.families.find((family) => family.family.toLowerCase() === wanted);
+      const work = args.workId === undefined ? undefined : await store.get(args.workId);
+      const faces = (work?.assets ?? []).flatMap((asset) =>
+        asset.font?.family.toLowerCase() === wanted
+          ? [{ family: asset.font.family, face: `${asset.font.weight} ${asset.font.style}` }]
+          : [],
+      );
+      const suggestions =
+        entry || !catalog.available
+          ? []
+          : catalog.families
+              .filter((family) =>
+                family.family.toLowerCase().includes(wanted.split(/\s+/)[0] ?? wanted),
+              )
+              .slice(0, FONT_SUGGESTIONS)
+              .map((family) => family.family);
+      return {
+        family: entry?.family ?? faces[0]?.family ?? args.family.trim(),
+        available: entry !== undefined || faces.length > 0,
+        catalog: catalog.available
+          ? entry
+            ? "listed on Google Fonts"
+            : "not on Google Fonts"
+          : "unavailable: the Google Fonts catalog could not be loaded (offline?); fonts already in the work still render",
+        ...(entry
+          ? {
+              category: entry.category,
+              weights: entry.weights,
+              styles: entry.italic ? ["normal", "italic"] : ["normal"],
+              variable: entry.variable,
+            }
+          : {}),
+        ...(work === undefined
+          ? {}
+          : {
+              inWork: faces.length > 0,
+              ...(faces.length > 0
+                ? { workFaces: [...new Set(faces.map((face) => face.face))] }
+                : {}),
+            }),
+        ...(suggestions.length > 0 ? { suggestions } : {}),
+      };
+    },
+
+    /** The image an element layer paints (its img or background), with its asset id and size. */
+    async readImage(
+      args: CanvasPageInput & { frameId: string; layerId: string },
+      call: DesignCall,
+    ) {
+      const work = await store.get(args.workId);
+      const frame = frameOf(work, args.pageId, args.frameId);
+      const layer = requireLayer(frame, args.layerId);
+      if (layer.type !== "element")
+        throw new Error("layerId must name an element layer; a text layer has no image.");
+      const source = imageSources(layer).find(
+        (item) => item.url.startsWith("matter-asset:") || DATA_IMAGE.test(item.url),
+      );
+      if (!source)
+        throw new Error(
+          `Layer ${layer.id} (${layer.tag}) paints no image: it has no img src or background url() naming an asset. Find image layers with design_find_layers tag "img".`,
+        );
+      readActivity(call, args.workId, args.pageId, { [frame.id]: outlined(frame, [layer.id]) });
+      const assetId = source.url.startsWith("matter-asset:")
+        ? source.url.slice("matter-asset:".length)
+        : null;
+      const image = assetId === null ? DATA_IMAGE.exec(source.url) : null;
+      const loaded = assetId === null ? null : await store.getAsset(args.workId, assetId);
+      if (loaded?.mimeType === "font/woff2")
+        throw new Error(`Asset ${assetId} is a font, not an image.`);
+      const mimeType = (loaded?.mimeType ?? image![1]) as
+        | "image/png"
+        | "image/jpeg"
+        | "image/webp"
+        | "image/gif";
+      const data = loaded?.data ?? image![2]!.replace(/\s+/g, "");
+      const size = canvasImageDimensions(mimeType, Buffer.from(data, "base64"));
+      if (!size)
+        throw new Error(
+          `The ${source.from} image of layer ${layer.id} is not a valid ${mimeType}.`,
+        );
+      return {
+        workId: args.workId,
+        pageId: args.pageId,
+        frameId: frame.id,
+        layerId: layer.id,
+        assetId,
+        source: source.from,
+        image: { mimeType, data, width: size.width, height: size.height },
+      };
     },
 
     ...makeDesignTokenOperations(store),

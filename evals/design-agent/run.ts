@@ -26,7 +26,7 @@ import {
 } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import { loadDesignIconSets } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import {
-  MatterDesignScreenshotTool,
+  MatterDesignImageToolkit,
   MatterDesignToolkit,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
 import {
@@ -81,9 +81,10 @@ const costOf = (model: string, usage: Usage) => {
 const MCP_PREFIX = "mcp__t3-code__";
 const sourceTools: ReadonlyArray<Tool.Any> = [
   ...new Map(
-    [...Object.values(MatterDesignToolkit.tools), MatterDesignScreenshotTool].map(
-      (tool: Tool.Any) => [tool.name, tool],
-    ),
+    [
+      ...Object.values(MatterDesignToolkit.tools),
+      ...Object.values(MatterDesignImageToolkit.tools),
+    ].map((tool: Tool.Any) => [tool.name, tool]),
   ).values(),
 ];
 const apiTools = sourceTools.map((tool, index) => ({
