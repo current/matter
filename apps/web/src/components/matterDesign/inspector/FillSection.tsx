@@ -33,7 +33,6 @@ import {
   distributeStops,
   formatFills,
   formatGradient,
-  formatNumber,
   IMAGE_FIT_LAYOUTS,
   imageFitOf,
   moveItem,
@@ -199,9 +198,16 @@ export function FillSection({ model }: { model: InspectorModel }) {
     fileInput.current?.click();
   };
 
+  // An SVG layer's own fill is its box's background; "Fill" would read as its shapes' paint,
+  // which Shape fill sets.
+  const boxOfSvg = targets.length > 0 && targets.every((target) => target.svg !== null);
   return (
     <InspectorSection
-      title={gt("Fill")}
+      title={
+        boxOfSvg
+          ? gt("Background", { $context: "an SVG layer's box fill, apart from its shapes" })
+          : gt("Fill")
+      }
       empty={empty}
       disabled={readOnly}
       onAdd={add}
@@ -366,7 +372,7 @@ function fillLabel(m: ReturnType<typeof useMessages>, fill: Fill): string {
 
 function fillDetail(fill: Fill): string {
   if (fill.kind === "gradient" && fill.gradient.type !== "radial")
-    return `${formatNumber(fill.gradient.angle)}°`;
+    return `${Math.round(fill.gradient.angle)}°`;
   return "";
 }
 
@@ -446,7 +452,7 @@ function FillPopoverRow({
         </PopoverTrigger>
         {menu}
       </InspectorPropertyRow>
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{label}</PopoverTitle>
           {children}
@@ -603,6 +609,8 @@ function GradientEditor({
             suffix="°"
             ariaLabel={gt("Angle")}
             value={gradient.angle}
+            // Canvas handle drags land between whole degrees and percents; show them rounded.
+            text={String(Math.round(gradient.angle))}
             unit="deg"
             disabled={disabled}
             onPreview={(angle) => onPreview({ ...gradient, angle, direction: null })}
@@ -664,6 +672,7 @@ function GradientEditor({
                   suffix="%"
                   unit="%"
                   value={stop.position}
+                  text={String(Math.round(stop.position))}
                   min={0}
                   max={100}
                   disabled={disabled}

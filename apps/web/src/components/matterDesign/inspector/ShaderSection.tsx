@@ -15,19 +15,21 @@ import {
   type DesignShaderType,
 } from "@t3tools/shared/matterDesign/designCanvasShaders";
 import { useGT } from "gt-react";
-import { ImageIcon, PlusIcon } from "lucide-react";
+import { ImageIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { SelectButton } from "../../ui/select";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
 import { previewDesignShader, renderDesignShaderStill } from "../lib/designShaders";
 import { ColorField } from "./ColorField";
 import {
-  FieldLetter,
   InspectorCheckbox,
+  InspectorIcon,
   InspectorNumberField,
+  InspectorRow,
   InspectorSection,
   InspectorSelect,
   InspectorSubheader,
@@ -37,7 +39,13 @@ import type { InspectorModel, InspectorTarget } from "./useInspectorModel";
 
 /** Sizing params the section offers; origin and world size stay for agents and code. */
 const SIZING_SHOWN = new Set(["fit", "scale", "rotation", "offsetX", "offsetY"]);
-const THUMB = { width: 72, height: 48 } as const;
+const THUMB = { width: 96, height: 64 } as const;
+/** Picker tiles: whole rows scroll into view, so a row is never cut at either edge. */
+const PICKER_ROW = 92;
+const PICKER_GAP = 6;
+const PICKER_ROWS_SHOWN = 4;
+/** A caption longer than this gets the full row; shorter ones pair up two to a row. */
+const HALF_CAPTION_MAX = 13;
 
 /** "grainMixer" → "Grain mixer", "offsetX" → "Offset X": the package's param names. */
 const paramLabel = (name: string) => {
@@ -47,25 +55,61 @@ const paramLabel = (name: string) => {
     .replace(/ ([a-z])$/, (letter) => letter.toUpperCase());
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
-/** Units the package's params carry; a suffix is also the field's scrub handle. */
-const PARAM_SUFFIX: Partial<Record<string, string>> = { rotation: "°" };
-const SPEED_SUFFIX = "×";
 const stepFor = (spec: { min: number; max: number }) => {
   const range = spec.max - spec.min;
   return range <= 2 ? 0.01 : range <= 20 ? 0.1 : 1;
 };
 
+/** A muted caption at the end of a field, as Layout's Gap field names itself. */
+function FieldCaption({ children }: { children: ReactNode }) {
+  return <span className="shrink-0 truncate text-muted-foreground">{children}</span>;
+}
+
+/** Filters that read an image's alpha (a logo's shape) rather than its colours. */
+const SHAPE_FILTERS: ReadonlySet<DesignShaderType> = new Set(["heatmap"]);
+
 /**
- * A labelled row with a wider label column than `InspectorRow`: shader params carry the
- * package's names ("Grain overlay"), and the column stays aligned across the section.
+ * Neutral pictures for image filters' previews (they draw nothing without an image): a sky, a
+ * sun and a hill with enough tonal range for dithering and halftones, or a solid shape on
+ * transparency for filters that light up an alpha mask.
  */
-function ParamRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">{label}</span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
+const samplePictures = new Map<"photo" | "shape", string>();
+function shaderSamplePicture(kind: "photo" | "shape"): string | null {
+  const cached = samplePictures.get(kind);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = THUMB.width * 2;
+  canvas.height = THUMB.height * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const { width, height } = canvas;
+  if (kind === "shape") {
+    context.fillStyle = "#000000";
+    context.beginPath();
+    context.arc(width * 0.42, height * 0.5, height * 0.3, 0, Math.PI * 2);
+    context.arc(width * 0.6, height * 0.42, height * 0.22, 0, Math.PI * 2);
+    context.fill();
+  } else {
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#2f5d9e");
+    sky.addColorStop(0.7, "#f2b27a");
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#fff1c9";
+    context.beginPath();
+    context.arc(width * 0.66, height * 0.5, height * 0.2, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#1f2a33";
+    context.beginPath();
+    context.moveTo(0, height);
+    context.quadraticCurveTo(width * 0.3, height * 0.45, width * 0.62, height * 0.78);
+    context.quadraticCurveTo(width * 0.85, height * 0.62, width, height * 0.7);
+    context.lineTo(width, height);
+    context.fill();
+  }
+  const url = canvas.toDataURL("image/png");
+  samplePictures.set(kind, url);
+  return url;
 }
 
 /** A still of a shader type with its default params, rendered once per session. */
@@ -75,11 +119,21 @@ function useShaderThumbnail(type: DesignShaderType): string | null {
   useEffect(() => {
     let current: string | null = null;
     let live = true;
+    const filter = DESIGN_IMAGE_FILTER_TYPES.has(type);
     void renderDesignShaderStill(
-      { layer: { type, params: {}, speed: 0, frame: 0 }, assetUrl: () => null },
+      {
+        layer: {
+          type,
+          params: filter ? { image: "matter-asset:sample" } : {},
+          speed: 0,
+          frame: 0,
+        },
+        assetUrl: () =>
+          filter ? shaderSamplePicture(SHAPE_FILTERS.has(type) ? "shape" : "photo") : null,
+      },
       THUMB.width,
       THUMB.height,
-      1,
+      Math.min(2, Math.max(1, window.devicePixelRatio)),
     ).then((blob) => {
       if (!live || !blob) return;
       current = URL.createObjectURL(blob);
@@ -98,7 +152,10 @@ function ShaderThumbnail({ type, className }: { type: DesignShaderType; classNam
   return (
     <span
       aria-hidden
-      className={cn("block shrink-0 rounded-sm bg-muted bg-cover bg-center", className)}
+      className={cn(
+        "block shrink-0 rounded-sm bg-muted bg-cover bg-center ring-1 ring-foreground/8 ring-inset",
+        className,
+      )}
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
     />
   );
@@ -130,44 +187,66 @@ function ShaderTypePicker({
           <span className="min-w-0 truncate">{designShaderLabel(value)}</span>
         </span>
       </PopoverTrigger>
-      <PopoverPopup side="left" align="start" sideOffset={12} initialFocus={current}>
-        <div className="flex w-72 flex-col gap-2">
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={12}
+        initialFocus={current}
+        variant="solid"
+      >
+        <div className="flex w-80 flex-col gap-2">
           <PopoverTitle>{gt("Shader type")}</PopoverTitle>
           <div
             role="listbox"
             aria-label={gt("Shader type")}
-            className="grid max-h-80 grid-cols-3 gap-1.5 overflow-y-auto"
+            className="grid snap-y snap-mandatory grid-cols-3 overflow-y-auto"
+            style={{
+              gap: PICKER_GAP,
+              gridAutoRows: PICKER_ROW,
+              maxHeight: PICKER_ROWS_SHOWN * PICKER_ROW + (PICKER_ROWS_SHOWN - 1) * PICKER_GAP,
+            }}
           >
-            {DESIGN_SHADER_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                role="option"
-                aria-selected={type === value}
-                data-shader-type={type}
-                ref={type === value ? current : undefined}
-                className={cn(
-                  "flex min-w-0 flex-col gap-1 rounded-md p-1 text-start text-2xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
-                  type === value && "bg-accent text-foreground",
-                )}
-                onClick={() => {
-                  setOpen(false);
-                  if (type !== value) onChange(type);
-                }}
-              >
-                <ShaderThumbnail type={type} className="aspect-3/2 w-full" />
-                <span className="flex min-w-0 items-center gap-1">
-                  <span className="min-w-0 truncate">{designShaderLabel(type)}</span>
-                  {DESIGN_IMAGE_FILTER_TYPES.has(type) ? (
-                    <ImageIcon
-                      role="img"
-                      aria-label={gt("Needs an image")}
-                      className="size-3 shrink-0 opacity-70"
-                    />
-                  ) : null}
-                </span>
-              </button>
-            ))}
+            {DESIGN_SHADER_TYPES.map((type) => {
+              const needsImage = DESIGN_IMAGE_FILTER_TYPES.has(type);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  role="option"
+                  aria-selected={type === value}
+                  data-shader-type={type}
+                  ref={type === value ? current : undefined}
+                  className={cn(
+                    "relative flex min-w-0 snap-start flex-col gap-1.5 rounded-md p-1 text-start text-2xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+                    type === value && "bg-accent text-foreground",
+                  )}
+                  onClick={() => {
+                    setOpen(false);
+                    if (type !== value) onChange(type);
+                  }}
+                >
+                  <span className="relative block">
+                    <ShaderThumbnail type={type} className="h-16 w-full" />
+                    {needsImage ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span className="absolute end-1 bottom-1 flex size-4 items-center justify-center rounded-sm bg-background/88 text-foreground shadow-xs/5" />
+                          }
+                        >
+                          <ImageIcon aria-hidden className="size-2.5" strokeWidth={2} />
+                        </TooltipTrigger>
+                        <TooltipPopup>{gt("Filters an image")}</TooltipPopup>
+                      </Tooltip>
+                    ) : null}
+                  </span>
+                  <span className="min-w-0 truncate px-0.5">
+                    {designShaderLabel(type)}
+                    {needsImage ? <span className="sr-only">{gt(", needs an image")}</span> : null}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </PopoverPopup>
@@ -177,49 +256,20 @@ function ShaderTypePicker({
 
 type ParamPatch = Record<string, DesignShaderParamValue | null>;
 
-function NumberParam({
-  name,
-  spec,
-  value,
-  label,
-  disabled,
-  onPreview,
-  onCommit,
-}: {
-  name: string;
-  spec: Extract<DesignShaderParamSpec, { kind: "number" }>;
-  value: DesignShaderParamValue | undefined;
-  /** A letter inside the field ("X"), which scrubs. */
-  label?: ReactNode;
-  disabled: boolean;
-  onPreview: (patch: ParamPatch) => void;
-  onCommit: (patch: ParamPatch) => void;
-}) {
-  return (
-    <InspectorNumberField
-      label={label}
-      ariaLabel={paramLabel(name)}
-      value={typeof value === "number" ? value : spec.default}
-      unit=""
-      suffix={PARAM_SUFFIX[name]}
-      min={spec.min}
-      max={spec.max}
-      step={stepFor(spec)}
-      disabled={disabled}
-      onPreview={(next) => onPreview({ [name]: next })}
-      onCommit={(input) => {
-        if (input.kind === "length") onCommit({ [name]: input.value });
-      }}
-    />
-  );
-}
+/** One param's control: a cell of the two-column grid (half or full width) or a block of rows. */
+type ParamControl =
+  | { key: string; kind: "cell"; wide: boolean; node: ReactNode }
+  | { key: string; kind: "block"; node: ReactNode };
 
-function ParamField({
+const ROTATION_PARAM = "rotation";
+
+function paramControl({
   name,
   spec,
   value,
   model,
   images,
+  gt,
   onPreview,
   onCommit,
 }: {
@@ -228,120 +278,142 @@ function ParamField({
   value: DesignShaderParamValue | undefined;
   model: InspectorModel;
   images: ReadonlyArray<{ id: string; name: string }>;
+  gt: ReturnType<typeof useGT>;
   onPreview: (patch: ParamPatch) => void;
   onCommit: (patch: ParamPatch) => void;
-}) {
-  const gt = useGT();
+}): ParamControl {
   const label = paramLabel(name);
   const disabled = model.readOnly;
+  const wide = label.length > HALF_CAPTION_MAX;
   switch (spec.kind) {
-    case "number":
-      return (
-        <ParamRow label={label}>
-          <NumberParam
-            name={name}
-            spec={spec}
-            value={value}
-            disabled={disabled}
-            onPreview={onPreview}
-            onCommit={onCommit}
-          />
-        </ParamRow>
-      );
-    case "color": {
-      const color = typeof value === "string" ? value : spec.default;
-      return (
-        <ParamRow label={label}>
-          <ColorField
-            value={color}
+    case "number": {
+      const rotation = name === ROTATION_PARAM;
+      return {
+        key: name,
+        kind: "cell",
+        wide: !rotation && wide,
+        node: (
+          <InspectorNumberField
+            // Rotation reads as Layout's own rotation field; the rest name themselves at the end.
+            {...(rotation
+              ? { label: <InspectorIcon icon={RotateCwIcon} small />, labelTooltip: label }
+              : {})}
+            suffix={rotation ? "°" : <FieldCaption>{label}</FieldCaption>}
             ariaLabel={label}
-            tokens={false}
+            value={typeof value === "number" ? value : spec.default}
+            unit=""
+            min={spec.min}
+            max={spec.max}
+            step={stepFor(spec)}
             disabled={disabled}
-            frameRoot={frameRootOf(model)}
-            onPreview={(next) => {
-              const parsed = parseDesignShaderColor(next);
-              if (parsed) onPreview({ [name]: parsed });
-            }}
-            onCommit={(next) => {
-              const parsed = parseDesignShaderColor(next);
-              if (parsed) onCommit({ [name]: parsed });
+            onPreview={(next) => onPreview({ [name]: next })}
+            onCommit={(input) => {
+              if (input.kind === "length") onCommit({ [name]: input.value });
             }}
           />
-        </ParamRow>
-      );
+        ),
+      };
     }
+    case "color":
     case "colors": {
-      const colors = Array.isArray(value) ? value : spec.default;
+      const colors =
+        spec.kind === "colors"
+          ? Array.isArray(value)
+            ? value
+            : spec.default
+          : [typeof value === "string" ? value : spec.default];
+      const write = (next: readonly string[]) =>
+        spec.kind === "colors" ? { [name]: [...next] } : { [name]: next[0] ?? spec.default };
       const at = (index: number, color: string) =>
         colors.map((item, position) => (position === index ? color : item));
-      return (
-        <div className="flex flex-col gap-1.5">
-          <InspectorSubheader title={label}>
-            {colors.length < spec.max && !disabled ? (
-              <IconButton
-                label={gt("Add color")}
-                tooltip={gt("Add color")}
-                className="-me-1"
-                onClick={() => onCommit({ [name]: [...colors, colors.at(-1) ?? "#ffffff"] })}
-              >
-                <PlusIcon />
-              </IconButton>
-            ) : null}
-          </InspectorSubheader>
-          {colors.map((color, index) => (
-            <ColorField
-              // oxlint-disable-next-line react/no-array-index-key -- stops are positional; equal colours may repeat
-              key={index}
-              value={color}
-              ariaLabel={gt("{name} {index}", { name: label, index: index + 1 })}
-              tokens={false}
-              disabled={disabled}
-              frameRoot={frameRootOf(model)}
-              onPreview={(next) => {
-                const parsed = parseDesignShaderColor(next);
-                if (parsed) onPreview({ [name]: at(index, parsed) });
-              }}
-              onCommit={(next) => {
-                const parsed = parseDesignShaderColor(next);
-                if (parsed) onCommit({ [name]: at(index, parsed) });
-              }}
-              removeLabel={gt("Remove color")}
-              onRemove={
-                colors.length > 1
-                  ? () => onCommit({ [name]: colors.filter((_, position) => position !== index) })
-                  : undefined
-              }
-            />
-          ))}
-        </div>
-      );
+      return {
+        key: name,
+        kind: "block",
+        node: (
+          <div className="flex flex-col gap-1.5">
+            <InspectorSubheader title={label}>
+              {spec.kind === "colors" && colors.length < spec.max && !disabled ? (
+                <IconButton
+                  label={gt("Add color")}
+                  tooltip={gt("Add color")}
+                  className="-me-1"
+                  onClick={() => onCommit(write([...colors, colors.at(-1) ?? "#ffffff"]))}
+                >
+                  <PlusIcon />
+                </IconButton>
+              ) : null}
+            </InspectorSubheader>
+            {colors.map((color, index) => (
+              <ColorField
+                // oxlint-disable-next-line react/no-array-index-key -- stops are positional; equal colours may repeat
+                key={index}
+                value={color}
+                ariaLabel={
+                  spec.kind === "colors"
+                    ? gt("{name} {index}", { name: label, index: index + 1 })
+                    : label
+                }
+                tokens={false}
+                disabled={disabled}
+                frameRoot={frameRootOf(model)}
+                onPreview={(next) => {
+                  const parsed = parseDesignShaderColor(next);
+                  if (parsed) onPreview(write(at(index, parsed)));
+                }}
+                onCommit={(next) => {
+                  const parsed = parseDesignShaderColor(next);
+                  if (parsed) onCommit(write(at(index, parsed)));
+                }}
+                removeLabel={spec.kind === "colors" ? gt("Remove color") : undefined}
+                onRemove={
+                  spec.kind === "colors" && colors.length > 1
+                    ? () => onCommit(write(colors.filter((_, position) => position !== index)))
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        ),
+      };
     }
     case "enum":
-      return (
-        <ParamRow label={label}>
+      return {
+        key: name,
+        kind: "cell",
+        wide,
+        node: (
           <InspectorSelect
             ariaLabel={label}
+            caption={label}
             value={typeof value === "string" ? value : spec.default}
             options={spec.options.map((option) => ({ value: option, label: paramLabel(option) }))}
             disabled={disabled}
             onChange={(next) => onCommit({ [name]: next })}
           />
-        </ParamRow>
-      );
+        ),
+      };
     case "boolean":
-      return (
-        <InspectorCheckbox
-          label={label}
-          checked={typeof value === "boolean" ? value : spec.default}
-          disabled={disabled}
-          onChange={(next) => onCommit({ [name]: next })}
-        />
-      );
+      return {
+        key: name,
+        kind: "block",
+        node: (
+          <InspectorCheckbox
+            label={label}
+            checked={typeof value === "boolean" ? value : spec.default}
+            disabled={disabled}
+            onChange={(next) => onCommit({ [name]: next })}
+          />
+        ),
+      };
     case "image":
-      return (
-        <ParamRow label={label}>
+      return {
+        key: name,
+        kind: "cell",
+        wide: true,
+        node: (
           <InspectorSelect
             ariaLabel={label}
+            caption={label}
             value={typeof value === "string" ? value : ""}
             options={[
               { value: "", label: gt("None", { $context: "no image chosen" }) },
@@ -350,9 +422,43 @@ function ParamField({
             disabled={disabled}
             onChange={(next) => onCommit({ [name]: next || null })}
           />
-        </ParamRow>
-      );
+        ),
+      };
   }
+}
+
+/**
+ * Params in catalog order: cells share a two-column grid (a short one fills the hole a wide one
+ * would leave), and colour groups and checkboxes break it.
+ */
+function ParamControls({ controls }: { controls: readonly ParamControl[] }) {
+  const runs: Array<ParamControl | ParamControl[]> = [];
+  for (const control of controls) {
+    const last = runs.at(-1);
+    if (control.kind === "cell" && Array.isArray(last)) last.push(control);
+    else runs.push(control.kind === "cell" ? [control] : control);
+  }
+  return runs.map((run) =>
+    Array.isArray(run) ? (
+      <div key={run[0]!.key} className="grid grid-flow-row-dense grid-cols-2 gap-2">
+        {run.map((control) => (
+          <div
+            key={control.key}
+            className={cn(
+              "flex min-w-0 flex-col",
+              control.kind === "cell" && control.wide && "col-span-2",
+            )}
+          >
+            {control.node}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div key={run.key} className="min-w-0">
+        {run.node}
+      </div>
+    ),
+  );
 }
 
 function shaderTarget(model: InspectorModel): InspectorTarget | null {
@@ -360,6 +466,9 @@ function shaderTarget(model: InspectorModel): InspectorTarget | null {
   if (!first || model.targets.length > 1 || first.item.kind !== "layer") return null;
   return first.element.localName === "matter-shader" ? first : null;
 }
+
+/** Sizing in reading order: how it fits, then where it sits, then its turn. */
+const SIZING_ORDER = ["fit", "scale", "offsetX", "offsetY", "rotation"];
 
 /**
  * The selected shader layer: its type (picked from still previews), speed, still frame and
@@ -406,34 +515,29 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
   };
   const specs = designShaderParamSpecs(layer.type);
   const own = specs.filter(([name]) => !SIZING_SHOWN.has(name) && !/^(?:origin|world)/.test(name));
-  const sizing = specs.filter(([name]) => SIZING_SHOWN.has(name));
-  const offsets = (["offsetX", "offsetY"] as const).flatMap((name) => {
-    const spec = sizing.find(([candidate]) => candidate === name)?.[1];
-    return spec?.kind === "number" ? [{ name, spec }] : [];
-  });
-  const field = ([name, spec]: readonly [string, DesignShaderParamSpec]) => (
-    <ParamField
-      key={name}
-      name={name}
-      spec={spec}
-      value={layer.params[name]}
-      model={model}
-      images={images}
-      onPreview={(patch) => preview({ params: merged(patch) })}
-      onCommit={commitParams}
-    />
-  );
+  const sizing = specs
+    .filter(([name]) => SIZING_SHOWN.has(name))
+    .toSorted(([a], [b]) => SIZING_ORDER.indexOf(a) - SIZING_ORDER.indexOf(b));
+  const control = ([name, spec]: readonly [string, DesignShaderParamSpec]) =>
+    paramControl({
+      name,
+      spec,
+      value: layer.params[name],
+      model,
+      images,
+      gt,
+      onPreview: (patch) => preview({ params: merged(patch) }),
+      onCommit: commitParams,
+    });
   return (
     <InspectorSection title={gt("Shader")} disabled={model.readOnly}>
-      <ParamRow label={gt("Type", { $context: "the kind of shader a layer draws" })}>
-        <ShaderTypePicker value={layer.type} disabled={model.readOnly} onChange={changeType} />
-      </ParamRow>
-      <ParamRow label={gt("Speed")}>
+      <ShaderTypePicker value={layer.type} disabled={model.readOnly} onChange={changeType} />
+      <InspectorRow>
         <InspectorNumberField
+          suffix={<FieldCaption>{gt("Speed")}</FieldCaption>}
           ariaLabel={gt("Speed")}
           value={layer.speed}
           unit=""
-          suffix={SPEED_SUFFIX}
           min={DESIGN_SHADER_SPEED.min}
           max={DESIGN_SHADER_SPEED.max}
           step={0.05}
@@ -443,13 +547,16 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
             if (input.kind === "length") write({ speed: String(input.value) });
           }}
         />
-      </ParamRow>
-      <ParamRow label={gt("Frame", { $context: "the animation moment a shader still shows" })}>
         <InspectorNumberField
+          suffix={
+            <FieldCaption>
+              {gt("Frame", { $context: "the animation moment a shader still shows" })}
+            </FieldCaption>
+          }
           ariaLabel={gt("Still frame")}
           value={layer.frame}
+          text={gt("{ms} ms", { ms: layer.frame })}
           unit=""
-          suffix={gt("ms")}
           min={DESIGN_SHADER_FRAME.min}
           max={DESIGN_SHADER_FRAME.max}
           step={100}
@@ -459,27 +566,13 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
             if (input.kind === "length") write({ frame: String(Math.round(input.value)) });
           }}
         />
-      </ParamRow>
-      {own.map(field)}
-      <InspectorSubheader title={gt("Sizing")} />
-      {sizing.filter(([name]) => offsets.length < 2 || !name.startsWith("offset")).map(field)}
-      {offsets.length === 2 ? (
-        <ParamRow label={gt("Offset", { $context: "a shader's shift inside its layer" })}>
-          <div className="grid grid-cols-2 gap-2">
-            {offsets.map(({ name, spec }) => (
-              <NumberParam
-                key={name}
-                name={name}
-                spec={spec}
-                value={layer.params[name]}
-                label={<FieldLetter>{name === "offsetX" ? gt("X") : gt("Y")}</FieldLetter>}
-                disabled={model.readOnly}
-                onPreview={(patch) => preview({ params: merged(patch) })}
-                onCommit={commitParams}
-              />
-            ))}
-          </div>
-        </ParamRow>
+      </InspectorRow>
+      <ParamControls controls={own.map(control)} />
+      {sizing.length > 0 ? (
+        <div className="flex flex-col gap-1.5 pt-1">
+          <InspectorSubheader title={gt("Sizing")} />
+          <ParamControls controls={sizing.map(control)} />
+        </div>
       ) : null}
     </InspectorSection>
   );

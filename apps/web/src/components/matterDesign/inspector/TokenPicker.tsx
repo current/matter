@@ -45,7 +45,7 @@ export function TokenPicker({
       }}
     >
       <PopoverTrigger disabled={disabled} render={trigger} />
-      <PopoverPopup side="bottom" align="end" padding="compact">
+      <PopoverPopup side="bottom" align="end" padding="compact" variant="solid">
         <div className="flex w-60 flex-col gap-2">
           <PopoverPrimitive.Title className="truncate text-xs font-medium">
             {title}

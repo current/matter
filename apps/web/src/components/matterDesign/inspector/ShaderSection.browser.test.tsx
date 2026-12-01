@@ -133,6 +133,9 @@ describe("shader section", () => {
     const option = current.element().getBoundingClientRect();
     expect(option.top).toBeGreaterThanOrEqual(list.top);
     expect(option.bottom).toBeLessThanOrEqual(list.bottom);
+    // The grid is the picker's only scroller: nothing in it stretches the popover itself.
+    const viewport = current.element().closest<HTMLElement>("[data-slot=popover-viewport]")!;
+    expect(viewport.scrollHeight).toBeLessThanOrEqual(viewport.clientHeight);
   });
 
   it("inserts a shader behind the selected frame's content from the toolbar", async () => {

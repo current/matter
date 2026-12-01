@@ -403,7 +403,7 @@ function FormattingPopover({
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverTitle className="mb-1">{gt("Formatting")}</PopoverTitle>
           <InspectorRow label={gt("Align")} columns={1}>

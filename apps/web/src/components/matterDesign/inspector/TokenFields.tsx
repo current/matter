@@ -1,11 +1,46 @@
+import type { CanvasTokenKind } from "@t3tools/contracts";
+import {
+  ALargeSmallIcon,
+  HashIcon,
+  MoveHorizontalIcon,
+  SquareIcon,
+  SquareRoundCornerIcon,
+  TypeIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
+  InspectorIcon,
   InspectorRow,
 } from "./InspectorControls";
+
+const KIND_GLYPHS: Record<Exclude<CanvasTokenKind, "color">, LucideIcon> = {
+  "font-family": TypeIcon,
+  "font-size": ALargeSmallIcon,
+  spacing: MoveHorizontalIcon,
+  radius: SquareRoundCornerIcon,
+  shadow: SquareIcon,
+  other: HashIcon,
+};
+
+/**
+ * What leads a non-colour token's row, in the swatch's 16px slot: its kind's glyph, so every
+ * name in the list starts in the same column.
+ */
+export function TokenKindGlyph({ kind }: { kind: Exclude<CanvasTokenKind, "color"> }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-4 shrink-0 items-center justify-center text-muted-foreground"
+    >
+      <InspectorIcon icon={KIND_GLYPHS[kind]} small />
+    </span>
+  );
+}
 
 /** A one-line text field: Enter or blur commits a change, Escape puts the saved text back. */
 export function TokenTextField({

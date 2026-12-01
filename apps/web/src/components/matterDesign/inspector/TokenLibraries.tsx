@@ -6,10 +6,7 @@ import {
   type CanvasWork,
   type CanvasWorkSummary,
 } from "@t3tools/contracts";
-import {
-  designTokenValue,
-  resolveDesignToken,
-} from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
 import { Link2OffIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
@@ -20,8 +17,9 @@ import { useCanvasQuery } from "../canvasWorkCache";
 import { DisclosureChevron } from "../ui/DisclosureRegion";
 import { IconButton } from "../ui/icon-button";
 import { ColorSwatch } from "./ColorSwatch";
-import { InspectorActionRow, InspectorSubheader } from "./InspectorControls";
-import { matchesTokenQuery } from "./inspectorTokens";
+import { InspectorActionRow } from "./InspectorControls";
+import { matchesTokenQuery, tokenDisplayValue } from "./inspectorTokens";
+import { TokenKindGlyph } from "./TokenFields";
 import { resolveCssColor } from "./useInspectorModel";
 
 type Apply = (operations: readonly CanvasTokenOperation[]) => Promise<boolean>;
@@ -117,7 +115,9 @@ function LibraryTokenRow({
         <span aria-hidden className="block size-4 shrink-0">
           <ColorSwatch color={resolved ? resolveCssColor(resolved) : null} />
         </span>
-      ) : null}
+      ) : (
+        <TokenKindGlyph kind={token.kind} />
+      )}
       <span
         className={cn(
           "min-w-0 flex-1 truncate",
@@ -127,7 +127,7 @@ function LibraryTokenRow({
         {token.name}
       </span>
       <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
-        {overridden ? gt("Overridden") : designTokenValue(token, mode)}
+        {overridden ? gt("Overridden") : tokenDisplayValue(token, mode)}
       </span>
     </li>
   );
@@ -152,6 +152,7 @@ export function TokenLibrariesGroup({
   const gt = useGT();
   const tokenCount = useTokenCount();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [groupOpen, setGroupOpen] = useState(true);
   const libraries = work.tokenLibraries ?? [];
   if (libraries.length === 0) return null;
   const own = new Set((work.tokens ?? []).map((token) => token.name));
@@ -163,62 +164,82 @@ export function TokenLibrariesGroup({
       if (!next.delete(workId)) next.add(workId);
       return next;
     });
+  const shown = searching || groupOpen;
+  // Headed like the token kind groups (chevron, name, count); each library nests under it.
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <InspectorSubheader title={gt("Libraries")} />
-      {libraries.map((library) => {
-        const tokens = library.tokens.filter((token) => matchesTokenQuery(token, query));
-        if (searching && tokens.length === 0) return null;
-        const open = searching || expanded.has(library.workId);
-        const latest = currentHash.get(library.workId);
-        const changed = latest !== undefined && latest !== library.hash;
-        return (
-          <div key={library.workId} className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex h-6 min-w-0 items-center gap-1">
-              <button
-                type="button"
-                aria-expanded={open}
-                disabled={searching}
-                className="flex h-6 min-w-0 flex-1 cursor-default items-center gap-1 text-start text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:underline disabled:hover:text-muted-foreground"
-                onClick={() => toggle(library.workId)}
-              >
-                <DisclosureChevron open={open} />
-                <span className="min-w-0 flex-1 truncate">{library.title}</span>
-                <span className="shrink-0 tabular-nums">{tokenCount(library.tokens.length)}</span>
-              </button>
-              {readOnly ? null : (
-                <IconButton
-                  label={gt("Unlink {title}", { title: library.title })}
-                  tooltip={gt("Unlink")}
-                  className="-me-1"
-                  onClick={() => void apply([{ type: "unlink_library", workId: library.workId }])}
-                >
-                  <Link2OffIcon />
-                </IconButton>
-              )}
-            </div>
-            {changed && !readOnly ? (
-              <InspectorActionRow
-                label={gt("Library changed · Update")}
-                onClick={() => void apply([{ type: "update_library", workId: library.workId }])}
-              />
-            ) : null}
-            {open ? (
-              <ul className="flex min-w-0 flex-col">
-                {tokens.map((token) => (
-                  <LibraryTokenRow
-                    key={token.name}
-                    token={token}
-                    library={library}
-                    mode={mode}
-                    overridden={own.has(token.name)}
+      <button
+        type="button"
+        aria-expanded={shown}
+        disabled={searching}
+        className="flex h-6 min-w-0 cursor-default items-center gap-1 text-start text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:underline disabled:hover:text-muted-foreground"
+        onClick={() => setGroupOpen((value) => !value)}
+      >
+        <DisclosureChevron open={shown} />
+        <span className="min-w-0 flex-1 truncate">{gt("Libraries")}</span>
+        <span className="shrink-0 tabular-nums">{libraries.length}</span>
+      </button>
+      {shown ? (
+        <div className="flex min-w-0 flex-col gap-0.5 ps-4">
+          {libraries.map((library) => {
+            const tokens = library.tokens.filter((token) => matchesTokenQuery(token, query));
+            if (searching && tokens.length === 0) return null;
+            const open = searching || expanded.has(library.workId);
+            const latest = currentHash.get(library.workId);
+            const changed = latest !== undefined && latest !== library.hash;
+            return (
+              <div key={library.workId} className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex h-6 min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    disabled={searching}
+                    className="flex h-6 min-w-0 flex-1 cursor-default items-center gap-1 text-start text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:underline disabled:hover:text-muted-foreground"
+                    onClick={() => toggle(library.workId)}
+                  >
+                    <DisclosureChevron open={open} />
+                    <span className="min-w-0 flex-1 truncate">{library.title}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {tokenCount(library.tokens.length)}
+                    </span>
+                  </button>
+                  {readOnly ? null : (
+                    <IconButton
+                      label={gt("Unlink {title}", { title: library.title })}
+                      tooltip={gt("Unlink")}
+                      className="-me-1"
+                      onClick={() =>
+                        void apply([{ type: "unlink_library", workId: library.workId }])
+                      }
+                    >
+                      <Link2OffIcon />
+                    </IconButton>
+                  )}
+                </div>
+                {changed && !readOnly ? (
+                  <InspectorActionRow
+                    label={gt("Library changed · Update")}
+                    onClick={() => void apply([{ type: "update_library", workId: library.workId }])}
                   />
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        );
-      })}
+                ) : null}
+                {open ? (
+                  <ul className="flex min-w-0 flex-col">
+                    {tokens.map((token) => (
+                      <LibraryTokenRow
+                        key={token.name}
+                        token={token}
+                        library={library}
+                        mode={mode}
+                        overridden={own.has(token.name)}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

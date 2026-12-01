@@ -756,6 +756,7 @@ export function InspectorSelect<T extends string>({
   disabled = false,
   mixed = false,
   chip = false,
+  caption,
   className,
 }: {
   value: T | null;
@@ -766,6 +767,8 @@ export function InspectorSelect<T extends string>({
   mixed?: boolean;
   /** A small muted chip inside another field (W/H sizing mode), not a field of its own. */
   chip?: boolean;
+  /** A muted name before the chevron, as a number field's trailing caption ("Gap"). */
+  caption?: string;
   className?: string;
 }) {
   const current = options.find((option) => option.value === value);
@@ -792,6 +795,9 @@ export function InspectorSelect<T extends string>({
       ) : (
         <SelectTrigger aria-label={ariaLabel} size="xs" className={cn("w-full min-w-0", className)}>
           <SelectValue>{label}</SelectValue>
+          {caption ? (
+            <span className="ms-auto shrink-0 text-muted-foreground">{caption}</span>
+          ) : null}
         </SelectTrigger>
       )}
       <SelectPopup align="start" alignItemWithTrigger={false} matchTriggerWidth={!chip}>

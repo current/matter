@@ -160,8 +160,11 @@ describe("components in the editor", () => {
     await using _canvas = await mount();
     select([{ kind: "layer", frameId: "f1", layerId: "inst" }]);
     const overrides = page.getByRole("list", { name: "Overrides" });
-    await expect.element(overrides.getByText("Text: “Go”")).toBeVisible();
-    await expect.element(overrides.getByText("background-color: #00ff00")).toBeVisible();
+    // Each row names the property it changes, then the value.
+    await expect.element(overrides.getByText("Text", { exact: true })).toBeVisible();
+    await expect.element(overrides.getByText("“Go”")).toBeVisible();
+    await expect.element(overrides.getByText("background-color", { exact: true })).toBeVisible();
+    await expect.element(overrides.getByText("#00ff00")).toBeVisible();
 
     await page.getByRole("button", { name: "Reset background-color: #00ff00" }).click();
     await vi.waitFor(() =>

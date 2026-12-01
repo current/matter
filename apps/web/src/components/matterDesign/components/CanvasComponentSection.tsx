@@ -100,31 +100,36 @@ function InstanceSection({
         )
         .map((item) => ({ value: item.id, label: designComponentLabel(item) }))
     : [];
-  const overrideText = (override: DesignInstanceOverride) => {
+  /** An override as its row reads it: the property it changes, then its value. */
+  const overrideParts = (override: DesignInstanceOverride): { title: string; detail: string } => {
+    const removed = gt("Removed", { $context: "an instance override that removes a value" });
     switch (override.kind) {
       case "text":
-        return gt("Text: “{text}”", { text: override.text });
+        return { title: gt("Text"), detail: `“${override.text}”` };
       case "style":
-        return override.value === null
-          ? gt("{property} removed", { property: override.property })
-          : `${override.property}: ${override.value}`;
+        return { title: override.property, detail: override.value ?? removed };
       case "attribute":
         if (override.name === DESIGN_LINK_ATTRIBUTE) {
           const to = page.frames.find((item) => item.id === override.value?.trim());
-          return override.value === null
-            ? gt("Link removed")
-            : gt("Links to {frame}", { frame: to?.title ?? override.value });
+          return {
+            title: gt("Link"),
+            detail:
+              override.value === null
+                ? removed
+                : gt("To {frame}", { frame: to?.title ?? override.value }),
+          };
         }
         if (override.name === DESIGN_LINK_TRANSITION_ATTRIBUTE)
-          return gt("Link animation: {value}", { value: override.value ?? "instant" });
-        return override.value === null
-          ? gt("{name} removed", { name: override.name })
-          : `${override.name}=${override.value}`;
+          return { title: gt("Link animation"), detail: override.value ?? "instant" };
+        return { title: override.name, detail: override.value ?? removed };
       case "content":
-        return gt("Content replaced");
+        return { title: gt("Content"), detail: gt("Replaced") };
       default: {
         const swapped = components.find((item) => item.id === override.componentId);
-        return gt("Shows {name}", { name: swapped ? designComponentLabel(swapped) : "?" });
+        return {
+          title: gt("Component"),
+          detail: swapped ? designComponentLabel(swapped) : "?",
+        };
       }
     }
   };
@@ -197,26 +202,36 @@ function InstanceSection({
         <ul className="flex min-w-0 flex-col gap-1" aria-label={gt("Overrides")}>
           {overrides.map((override) => {
             const id = designInstanceOverrideId(override);
-            const layerName = component ? mainLayerName(work, component, override.key) : "";
+            // The root's name is the component's own; a nested layer says which one changed.
+            const layerName =
+              component && override.key !== component.layerId
+                ? mainLayerName(work, component, override.key)
+                : null;
+            const { title, detail } = overrideParts(override);
             return (
               <li key={id} data-override={id} className="flex min-w-0 items-center gap-1">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 flex-col rounded-sm px-1 py-0.5 text-start outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  className="-ms-1 flex min-w-0 flex-1 flex-col rounded-sm px-1 py-0.5 text-start outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   onClick={() => {
                     if (!component) return;
                     const layerId = instanceLayerFor(frame, rootId, component, override.key);
                     editor.select([{ kind: "layer", frameId: frame.id, layerId }]);
                   }}
                 >
-                  <span className="truncate text-xs">{layerName}</span>
-                  <span className="truncate text-2xs text-muted-foreground">
-                    {overrideText(override)}
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate text-xs">{title}</span>
+                    {layerName ? (
+                      <span className="max-w-[50%] shrink-0 truncate text-2xs text-muted-foreground">
+                        {layerName}
+                      </span>
+                    ) : null}
                   </span>
+                  <span className="truncate text-2xs text-muted-foreground">{detail}</span>
                 </button>
                 {readOnly ? null : (
                   <IconButton
-                    label={gt("Reset {name}", { name: overrideText(override) })}
+                    label={gt("Reset {name}", { name: `${title}: ${detail}` })}
                     tooltip={gt("Reset")}
                     className="-me-1"
                     onClick={() => void change({ type: "reset", ...target, overrides: [id] })}

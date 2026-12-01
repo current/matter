@@ -80,7 +80,7 @@ function TokenModesPopover({
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
         <div className="flex w-64 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{gt("Modes")}</PopoverTitle>
           <ul className="flex flex-col gap-1.5">
