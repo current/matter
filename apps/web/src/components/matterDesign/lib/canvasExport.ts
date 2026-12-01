@@ -108,7 +108,7 @@ async function encodePng(canvas: HTMLCanvasElement): Promise<Blob> {
  * One frame at up to `maxSide` pixels on its longer side and at most `maxScale` pixels per
  * design pixel, e.g. for an agent screenshot.
  */
-export async function exportCanvasFramePng(
+async function exportCanvasFramePng(
   frame: CanvasPage["frames"][number],
   assets: readonly LoadedCanvasAsset[],
   maxSide: number,
@@ -391,7 +391,7 @@ export async function exportCanvasTargetsPdf(
 }
 
 /** A region of a frame (a layer's box) with the frame painted around it, on white. */
-export async function exportCanvasRegionPng(
+async function exportCanvasRegionPng(
   frame: CanvasExportTarget["frame"],
   assets: readonly LoadedCanvasAsset[],
   rect: CanvasExportTarget["rect"],
@@ -487,7 +487,7 @@ function readComputedStyles(element: Element): Record<string, string> {
  * images, and measures its element layers in frame pixels: every element layer, or the
  * listed ones. Hidden layers (no box) are left out.
  */
-export async function measureCanvasFrameLayers(
+async function measureCanvasFrameLayers(
   frame: CanvasExportTarget["frame"],
   assets: readonly LoadedCanvasAsset[],
   layerIds: readonly string[] | null,

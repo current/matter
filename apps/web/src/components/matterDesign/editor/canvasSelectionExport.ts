@@ -32,7 +32,7 @@ export const exportEntriesOf = (editor: CanvasEditorApi, item: CanvasSelectionIt
   editor.page.exportSettings?.[selectionKey(item)];
 
 /** The file label: the layer name, else the first 20 characters of its text. */
-export function exportNodeLabel(editor: CanvasEditorApi, item: CanvasSelectionItem): string {
+function exportNodeLabel(editor: CanvasEditorApi, item: CanvasSelectionItem): string {
   const frame = editor.frame(item.frameId);
   if (item.kind === "frame") return frame?.title ?? m(msg("Frame"));
   const index = editor.layers(item.frameId);
@@ -56,7 +56,7 @@ export function exportNodeLabel(editor: CanvasEditorApi, item: CanvasSelectionIt
  * What to render for each item. A layer's rectangle comes from the live layout, converted
  * to frame pixels, so the export matches what the canvas shows.
  */
-export function exportNodes(
+function exportNodes(
   editor: CanvasEditorApi,
   items: readonly CanvasSelectionItem[],
 ): CanvasExportNode[] {
@@ -118,7 +118,7 @@ export function exportShortcutItems(editor: CanvasEditorApi): CanvasSelectionIte
  * Every node × every row becomes its own file, one after another. Nodes without rows use
  * the default row. Returns the number of files saved.
  */
-export async function exportNodeFiles(
+async function exportNodeFiles(
   editor: CanvasEditorApi,
   items: readonly CanvasSelectionItem[],
 ): Promise<number> {
@@ -171,10 +171,7 @@ export async function exportCombinedPdf(
 }
 
 /** ⇧⌘C: the selection at the screen's pixel ratio, composited when several. */
-export async function copySelectionAsPng(
-  editor: CanvasEditorApi,
-  items: readonly CanvasSelectionItem[],
-) {
+async function copySelectionAsPng(editor: CanvasEditorApi, items: readonly CanvasSelectionItem[]) {
   const nodes = exportNodes(editor, items);
   if (nodes.length === 0) return false;
   const { exportCanvasComposite } = await import("~/components/matterDesign/lib/canvasExport");
@@ -194,7 +191,7 @@ export async function copySelectionAsPng(
 }
 
 /** ⌥R and ⌥T: one node as a React component, with inline styles or Tailwind. */
-export async function copySelectionAsCode(
+async function copySelectionAsCode(
   editor: CanvasEditorApi,
   item: CanvasSelectionItem,
   flavor: CanvasCodeFlavor,

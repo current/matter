@@ -92,8 +92,8 @@ export type CanvasShortcut =
   | { id: "resize-by"; dw: number; dh: number };
 
 /** Arrow keys nudge by one design pixel, eight with Shift. */
-export const CANVAS_NUDGE_STEP = 1;
-export const CANVAS_NUDGE_SHIFT_STEP = 8;
+const CANVAS_NUDGE_STEP = 1;
+const CANVAS_NUDGE_SHIFT_STEP = 8;
 /** A second digit within this long makes an exact opacity (4, 5 → 45%). */
 export const CANVAS_OPACITY_DIGIT_MS = 600;
 

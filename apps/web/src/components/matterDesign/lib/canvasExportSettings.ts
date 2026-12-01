@@ -14,8 +14,8 @@ export const EXPORT_SCALE_PRESETS: readonly (readonly string[])[] = [
 ];
 
 /** The output is capped at 16000 × 16000 px of area, then at 16000 px per side. */
-export const MAX_EXPORT_SIDE = 16_000;
-export const MAX_EXPORT_PIXELS = MAX_EXPORT_SIDE * MAX_EXPORT_SIDE;
+const MAX_EXPORT_SIDE = 16_000;
+const MAX_EXPORT_PIXELS = MAX_EXPORT_SIDE * MAX_EXPORT_SIDE;
 
 const SCALE_PATTERN = /^(\d+(?:\.\d+)?|\.\d+)(x|w|h|p|px)?$/;
 
@@ -34,7 +34,7 @@ export function parseExportScale(text: string): { scale: string } | { error: "ze
 }
 
 /** A stored size as a number and unit; anything unreadable or not positive exports at 1x. */
-export function readExportScale(scale: string): { value: number; unit: CanvasExportUnit } {
+function readExportScale(scale: string): { value: number; unit: CanvasExportUnit } {
   const parsed = parseExportScale(scale);
   if ("error" in parsed) return { value: 1, unit: "x" };
   const unit = parsed.scale.slice(-1) as CanvasExportUnit;
@@ -82,7 +82,7 @@ export function exportOutputSize(box: { width: number; height: number }, scale: 
   };
 }
 
-export const defaultExportSuffix = (scale: string) => (scale === "1x" ? "" : `@${scale}`);
+const defaultExportSuffix = (scale: string) => (scale === "1x" ? "" : `@${scale}`);
 
 /** Spaces are trimmed and collapsed in the suffix field. */
 export const normalizeExportSuffix = (suffix: string) => suffix.trim().replace(/\s+/g, " ");
@@ -91,7 +91,7 @@ export const normalizeExportSuffix = (suffix: string) => suffix.trim().replace(/
  * The suffix after a size change: 1x clears it, an empty suffix leaving 1x gets the new
  * size, and the old size inside a suffix is replaced. A custom suffix survives.
  */
-export function suffixAfterScaleChange(previous: string, next: string, suffix: string): string {
+function suffixAfterScaleChange(previous: string, next: string, suffix: string): string {
   if (next === "1x") return "";
   if (previous === "1x" && suffix === "") return `@${next}`;
   return suffix.includes(previous) ? suffix.replace(previous, next) : suffix;
@@ -153,10 +153,8 @@ const sameEntry = (a: CanvasExportEntry, b: CanvasExportEntry) =>
   a.suffix === b.suffix &&
   (a.quality ?? "high") === (b.quality ?? "high");
 
-export const sameExportEntries = (
-  a: readonly CanvasExportEntry[],
-  b: readonly CanvasExportEntry[],
-) => a.length === b.length && a.every((entry, index) => sameEntry(entry, b[index]!));
+const sameExportEntries = (a: readonly CanvasExportEntry[], b: readonly CanvasExportEntry[]) =>
+  a.length === b.length && a.every((entry, index) => sameEntry(entry, b[index]!));
 
 /** What the section shows for several nodes: nothing, their shared rows, or "mixed". */
 export function exportRowsState(
@@ -183,7 +181,7 @@ export function textExportLabel(text: string): string {
     : flat;
 }
 
-export const exportFileExtension = (format: CanvasExportFormat) => format;
+const exportFileExtension = (format: CanvasExportFormat) => format;
 
 /** `<label><suffix>.<ext>`, with leading dots stripped and path separators replaced. */
 export function exportFileName(label: string, suffix: string, format: CanvasExportFormat): string {

@@ -61,7 +61,7 @@ export function flushCanvasCameras() {
   }
 }
 
-export function readCanvasCamera(key: string): DesignViewport | null {
+function readCanvasCamera(key: string): DesignViewport | null {
   return pending.get(key) ?? readAll()[key] ?? null;
 }
 
