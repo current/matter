@@ -9,6 +9,7 @@ import {
   type MatterTask,
   type MatterTaskPriority,
   type MatterTaskStatus,
+  type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
   type ProjectId,
   type ServerProvider,
@@ -114,6 +115,7 @@ export function TaskInspector({
         </button>
       </div>
       <TaskNoteField key={`note-${task.id}`} task={task} onCommit={(note) => update({ note })} />
+      {task.createdByThreadRef ? <TaskFiledBy threadRef={task.createdByThreadRef} /> : null}
       <div className="mtk-inspector-tools">
         <TaskSchedulePicker task={task} onChange={update} />
         <TaskProjectPicker
@@ -133,6 +135,19 @@ export function TaskInspector({
         startRef={startRef}
       />
     </aside>
+  );
+}
+
+function TaskFiledBy({ threadRef }: { readonly threadRef: MatterTaskThreadRef }) {
+  const gt = useGT();
+  const { thread } = useTaskThread(threadRef);
+  const openThread = useOpenTaskThread();
+  if (thread === null) return null;
+  return (
+    <button type="button" className="mtk-link mtk-filed-by" onClick={() => openThread(threadRef)}>
+      <span className="mtk-filed-by-text">{gt("Filed by {title}", { title: thread.title })}</span>
+      <ArrowUpRightIcon aria-hidden />
+    </button>
   );
 }
 

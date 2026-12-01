@@ -1,5 +1,4 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` classes come from the fork stylesheet matter/tasks.css, which loads outside Tailwind. */
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
@@ -14,31 +13,10 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { resolveSidebarRowStatus } from "../Sidebar.logic";
-import type { MatterTaskThreadState } from "./matterTasks.logic";
+import { type MatterTaskThreadState, taskThreadState } from "./matterTasks.logic";
 
 function toScopedThreadRef(ref: MatterTaskThreadRef): ScopedThreadRef {
   return scopeThreadRef(EnvironmentId.make(ref.environmentId), ThreadId.make(ref.threadId));
-}
-
-function taskThreadState(thread: EnvironmentThreadShell | null): MatterTaskThreadState {
-  if (thread === null) return "idle";
-  switch (resolveSidebarRowStatus(thread)) {
-    case "approval":
-    case "input":
-    case "request":
-    case "limited":
-      return "needs";
-    case "preparing":
-    case "working":
-      return "running";
-    case "waiting":
-      return thread.runtime?.status === "running" ? "running" : "idle";
-    case "failed":
-      return "failed";
-    default:
-      return thread.latestRun?.status === "completed" ? "done" : "idle";
-  }
 }
 
 export function useTaskThread(ref: MatterTaskThreadRef | null) {
@@ -61,6 +39,8 @@ export function useTaskThreadStateLabel() {
         return gt("Running");
       case "needs":
         return gt("Needs you");
+      case "plan":
+        return gt("Plan ready");
       case "done":
         return gt("Done", { $context: "an agent thread finished its work" });
       case "failed":
