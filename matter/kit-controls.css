@@ -1,3 +1,570 @@
 /* Matter kit: form controls (input, textarea, select trigger, combobox input, switch, checkbox,
-   radio, toggle group, number field) and display primitives (badge, kbd, empty, skeleton,
-   spinner, table, collapsible section header). Tokens live in kit.css. */
+   radio, toggle group, number field) and display primitives (badge, kbd, empty, skeleton, table,
+   collapsible section header). Tokens live in kit.css. Like kit.css this is unlayered and keyed to
+   the primitives' data-slot attributes, so it wins over their Tailwind utilities. It changes
+   surfaces, borders, radii, focus and type only; heights and widths stay upstream's. */
+
+:root {
+  --mk-field-line: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --mk-field-line-hover: color-mix(in srgb, var(--foreground) 21%, transparent);
+  --mk-field-bg: color-mix(in srgb, var(--card) 72%, transparent);
+  --mk-field-focus: color-mix(in srgb, var(--mk-accent) 62%, transparent);
+  --mk-field-ring: color-mix(in srgb, var(--mk-accent) 20%, transparent);
+  --mk-field-danger-ring: color-mix(in srgb, var(--mk-danger) 16%, transparent);
+  --mk-check-line: color-mix(in srgb, var(--foreground) 24%, transparent);
+  --mk-switch-off: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --mk-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 6%), 0 1px 2px rgb(0 0 0 / 22%);
+}
+
+.dark {
+  --mk-field-line: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --mk-field-line-hover: color-mix(in srgb, var(--foreground) 19%, transparent);
+  --mk-field-bg: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --mk-field-ring: color-mix(in srgb, var(--mk-accent) 28%, transparent);
+  --mk-field-danger-ring: color-mix(in srgb, var(--mk-danger) 24%, transparent);
+  --mk-check-line: color-mix(in srgb, var(--foreground) 26%, transparent);
+  --mk-switch-off: color-mix(in srgb, var(--foreground) 20%, transparent);
+  --mk-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 20%), 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+/* ---------- Text fields ---------- */
+
+/* Styled fields only: an unstyled Input (input groups, comboboxes drawn in a popup) has no
+   border class and keeps its caller's look. */
+:is(
+  [data-slot="input-control"].border,
+  [data-slot="textarea-control"].border,
+  [data-slot="number-field-group"],
+  [data-slot="input-group"]:not(.dropdown-glass, .border-transparent)
+) {
+  border-color: var(--mk-field-line);
+  border-radius: var(--mk-radius-control);
+  background-color: var(--mk-field-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+  transition:
+    border-color 120ms var(--mk-ease),
+    box-shadow 120ms var(--mk-ease);
+}
+
+:is(
+  [data-slot="input-control"].border,
+  [data-slot="textarea-control"].border,
+  [data-slot="number-field-group"],
+  [data-slot="input-group"]:not(.dropdown-glass, .border-transparent)
+)::before {
+  display: none;
+}
+
+:is(
+    [data-slot="input-control"].border,
+    [data-slot="textarea-control"].border,
+    [data-slot="number-field-group"],
+    [data-slot="input-group"]:not(.dropdown-glass, .border-transparent)
+  ):hover:not(:has(:disabled, :focus-visible, [aria-invalid="true"])) {
+  border-color: var(--mk-field-line-hover);
+}
+
+:is([data-slot="input-control"].border, [data-slot="textarea-control"].border):has(:focus-visible),
+[data-slot="number-field-group"]:focus-within,
+[data-slot="input-group"]:not(.dropdown-glass, .border-transparent):has(
+    input:focus-visible,
+    textarea:focus-visible
+  ) {
+  border-color: var(--mk-field-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+
+:is(
+  [data-slot="input-control"].border,
+  [data-slot="textarea-control"].border,
+  [data-slot="number-field-group"],
+  [data-slot="input-group"]:not(.dropdown-glass, .border-transparent)
+):has([aria-invalid="true"]) {
+  border-color: color-mix(in srgb, var(--mk-danger) 45%, transparent);
+}
+
+:is(
+    [data-slot="input-control"].border,
+    [data-slot="textarea-control"].border,
+    [data-slot="number-field-group"],
+    [data-slot="input-group"]:not(.dropdown-glass, .border-transparent)
+  ):has([aria-invalid="true"]):is(:has(:focus-visible), :focus-within) {
+  border-color: color-mix(in srgb, var(--mk-danger) 70%, transparent);
+  box-shadow: 0 0 0 3px var(--mk-field-danger-ring);
+}
+
+:is([data-slot="input-control"].border, [data-slot="number-field-group"]):has(:autofill) {
+  background-color: var(--mk-fill);
+}
+
+:is([data-slot="input-control"], [data-slot="input-group"])[data-size="compact"],
+[data-slot="input-control"][data-size="sm"],
+[data-slot="number-field"][data-size="sm"] [data-slot="number-field-group"] {
+  border-radius: var(--mk-radius-item);
+}
+
+[data-slot="input-control"][data-size="lg"],
+[data-slot="number-field"][data-size="lg"] [data-slot="number-field-group"] {
+  border-radius: 8px;
+}
+
+/* Desktop type is 13px; phones keep upstream's 16px so iOS doesn't zoom on focus. */
+@media (min-width: 640px) {
+  :is(
+    [data-slot="input-control"].border,
+    [data-slot="textarea-control"].border,
+    [data-slot="number-field-group"],
+    [data-slot="input-group"]
+  ):not([data-size="compact"]) {
+    font-size: 13px;
+  }
+}
+
+[data-slot="input-group-addon"] {
+  color: var(--muted-foreground);
+}
+
+[data-slot="number-field-group"]
+  :is([data-slot="number-field-decrement"], [data-slot="number-field-increment"]) {
+  color: var(--muted-foreground);
+  transition:
+    background-color 120ms var(--mk-ease),
+    color 120ms var(--mk-ease);
+}
+
+[data-slot="number-field-group"]
+  :is([data-slot="number-field-decrement"], [data-slot="number-field-increment"]):hover {
+  background-color: var(--mk-fill);
+  color: var(--foreground);
+}
+
+[data-slot="number-field-decrement"] {
+  border-start-start-radius: calc(var(--mk-radius-control) - 1px);
+  border-end-start-radius: calc(var(--mk-radius-control) - 1px);
+}
+
+[data-slot="number-field-increment"] {
+  border-start-end-radius: calc(var(--mk-radius-control) - 1px);
+  border-end-end-radius: calc(var(--mk-radius-control) - 1px);
+}
+
+[data-slot="number-field-group"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Select trigger, combobox and autocomplete buttons ---------- */
+
+/* The default trigger is a field you click: the field's line and fill, a raised press. */
+[data-slot="select-trigger"]:not(.border-transparent) {
+  border-color: var(--mk-field-line);
+  border-radius: var(--mk-radius-control);
+  background-color: var(--mk-field-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+}
+
+[data-slot="select-trigger"]:not(.border-transparent)::before {
+  display: none;
+}
+
+[data-slot="select-trigger"]:not(.border-transparent):hover {
+  border-color: var(--mk-field-line-hover);
+}
+
+[data-slot="select-trigger"]:not(.border-transparent):is([data-popup-open], [data-pressed]) {
+  border-color: var(--mk-field-line-hover);
+  background-color: var(--mk-fill);
+}
+
+[data-slot="select-trigger"]:not(.border-transparent):focus-visible {
+  border-color: var(--mk-field-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+
+[data-slot="select-trigger"]:not(.border-transparent)[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--mk-danger) 45%, transparent);
+}
+
+[data-slot="select-trigger"].border-transparent {
+  border-radius: var(--mk-radius-item);
+}
+
+[data-slot="select-trigger"].border-transparent:is(:hover, [data-pressed], [data-popup-open]) {
+  background-color: var(--mk-fill);
+}
+
+[data-slot="select-trigger"].border-transparent:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--ring);
+}
+
+/* Compact and xs triggers ride in toolbars; they keep the item corner. */
+[data-slot="select-trigger"]:is(.h-7, .rounded-md) {
+  border-radius: var(--mk-radius-item);
+}
+
+@media (min-width: 640px) {
+  [data-slot="select-trigger"]:not(.text-xs) {
+    font-size: 13px;
+  }
+}
+
+[data-slot="select-icon"],
+[data-slot="select-trigger"] > svg {
+  color: var(--muted-foreground);
+}
+
+:is(
+  [data-slot="combobox-trigger"],
+  [data-slot="combobox-clear"],
+  [data-slot="autocomplete-trigger"],
+  [data-slot="autocomplete-clear"]
+) {
+  border-radius: var(--mk-radius-item);
+  color: var(--muted-foreground);
+}
+
+:is(
+  [data-slot="combobox-trigger"],
+  [data-slot="combobox-clear"],
+  [data-slot="autocomplete-trigger"],
+  [data-slot="autocomplete-clear"]
+):hover {
+  color: var(--foreground);
+}
+
+:is([data-slot="combobox-trigger"], [data-slot="autocomplete-trigger"]) svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Switch ---------- */
+
+/* macOS: a grey track that fills with the accent, a white knob with a hairline and a soft drop. */
+[data-slot="switch"] {
+  background-color: var(--mk-switch-off);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 5%);
+}
+
+[data-slot="switch"][data-checked]:not([data-mixed]) {
+  background-color: var(--mk-accent);
+  box-shadow: none;
+}
+
+[data-slot="switch"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+
+[data-slot="switch-thumb"],
+.dark [data-slot="switch-thumb"][data-unchecked] {
+  background-color: #fff;
+  box-shadow: var(--mk-knob-shadow);
+}
+
+/* ---------- Checkbox and radio ---------- */
+
+:is([data-slot="checkbox"], [data-slot="radio"]) {
+  border-color: var(--mk-check-line);
+  background-color: var(--mk-field-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+  transition:
+    border-color 120ms var(--mk-ease),
+    box-shadow 120ms var(--mk-ease);
+}
+
+[data-slot="checkbox"] {
+  border-radius: 4px;
+}
+
+[data-slot="checkbox"].border-foreground\/55 {
+  border-color: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+
+:is([data-slot="checkbox"], [data-slot="radio"])::before {
+  display: none;
+}
+
+:is([data-slot="checkbox"], [data-slot="radio"]):not([data-disabled], [data-checked]):hover {
+  border-color: color-mix(in srgb, var(--foreground) 34%, transparent);
+}
+
+:is([data-slot="checkbox"], [data-slot="radio"])[data-checked],
+[data-slot="checkbox"][data-indeterminate] {
+  border-color: transparent;
+}
+
+:is([data-slot="checkbox"], [data-slot="radio"]):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+
+:is([data-slot="checkbox"], [data-slot="radio"])[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--mk-danger) 55%, transparent);
+}
+
+:is([data-slot="checkbox-indicator"], [data-slot="radio-indicator"]) {
+  box-shadow: none;
+  outline: none;
+}
+
+[data-slot="checkbox-indicator"] {
+  border-radius: 4px;
+}
+
+:is([data-slot="checkbox-indicator"], [data-slot="radio-indicator"])[data-checked],
+[data-slot="checkbox-indicator"][data-indeterminate] {
+  background-color: var(--mk-accent);
+  color: #fff;
+}
+
+[data-slot="radio-indicator"]::before {
+  background-color: #fff;
+}
+
+/* ---------- Toggle group ---------- */
+
+/* Segmented (the default) and outline groups both read as .mk-seg: a faint track holding a raised
+   selected segment. Outline toggles lose 4px so the track keeps the group's height. */
+[data-slot="toggle-group"]:is([data-variant="segmented"], [data-variant="outline"]) {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background-color: var(--mk-fill);
+}
+
+[data-slot="toggle"]:is([data-variant="segmented"], [data-variant="outline"]) {
+  border-color: transparent;
+  border-radius: var(--mk-radius-item);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  transition:
+    background-color 120ms var(--mk-ease),
+    color 120ms var(--mk-ease);
+}
+
+[data-slot="toggle"]:is([data-variant="segmented"], [data-variant="outline"])::before {
+  display: none;
+}
+
+[data-slot="toggle"][data-variant="segmented"][data-size="segmented"] {
+  height: 22px;
+  padding-inline: 9px;
+  font-size: 12.5px;
+}
+
+[data-slot="toggle"][data-variant="outline"][data-size="sm"] {
+  height: 24px;
+  font-size: 13px;
+}
+
+[data-slot="toggle"][data-variant="outline"][data-size="default"] {
+  height: 28px;
+}
+
+[data-slot="toggle"]:is([data-variant="segmented"], [data-variant="outline"]):hover {
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+[data-slot="toggle"]:is([data-variant="segmented"], [data-variant="outline"])[data-pressed] {
+  background-color: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--foreground);
+}
+
+[data-slot="toggle"]:is([data-variant="segmented"], [data-variant="outline"]):focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+[data-slot="toggle-group"][data-variant="outline"] > [data-slot="separator"] {
+  display: none;
+}
+
+/* ---------- Badge ---------- */
+
+/* Status labels read as .mk-pill: round and tinted. Padding follows the badge's own type size, so
+   sm, default and lg stay apart. */
+[data-slot="badge"] {
+  --mk-pill: var(--foreground);
+  border-radius: 999px;
+  padding-inline: 0.55em;
+  font-weight: 500;
+}
+
+[data-slot="badge"]:is(
+  [data-variant="default"],
+  [data-variant="secondary"],
+  [data-variant="destructive"]
+) {
+  background-color: color-mix(in srgb, var(--mk-pill) 10%, transparent);
+  color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+}
+
+[data-slot="badge"][data-variant="default"] {
+  --mk-pill: var(--mk-accent);
+}
+
+[data-slot="badge"][data-variant="destructive"] {
+  --mk-pill: var(--mk-danger);
+}
+
+[data-slot="badge"][data-variant="secondary"] {
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+}
+
+[data-slot="badge"][data-variant="outline"] {
+  border-color: var(--mk-field-line);
+  background-color: transparent;
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+}
+
+:is(a, button)[data-slot="badge"]:hover {
+  filter: brightness(0.97);
+}
+
+.dark :is(a, button)[data-slot="badge"]:hover {
+  filter: brightness(1.15);
+}
+
+/* ---------- Kbd ---------- */
+
+[data-slot="kbd"] {
+  border-radius: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+[data-slot="kbd"]:not(.border) {
+  background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+[data-slot="kbd"].border {
+  padding-inline: 5px;
+  border-color: var(--mk-field-line);
+}
+
+[data-slot="kbd-group"] {
+  gap: 2px;
+}
+
+/* ---------- Skeleton ---------- */
+
+[data-slot="skeleton"] {
+  background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.dark [data-slot="skeleton"] {
+  background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+/* ---------- Table ---------- */
+
+[data-slot="table-row"] {
+  border-color: var(--mk-line);
+}
+
+[data-slot="table-header"] [data-slot="table-row"] {
+  border-color: var(--mk-field-line);
+}
+
+[data-slot="table-row"]:is(:hover, :has([aria-expanded="true"])) {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+[data-slot="table-row"][data-state="selected"] {
+  background-color: var(--mk-fill);
+}
+
+[data-slot="table-header"] [data-slot="table-row"]:hover {
+  background-color: transparent;
+}
+
+[data-slot="table-head"] {
+  height: 32px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-slot="table-cell"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Empty state ---------- */
+
+/* Like .mk-empty: a faint glyph, a 14px title, muted copy. The hero size keeps its display title. */
+[data-slot="empty-media"] {
+  margin-bottom: 10px;
+}
+
+[data-slot="empty-media"][data-variant="icon"] > [aria-hidden="true"] {
+  display: none;
+}
+
+[data-slot="empty-media"][data-variant="icon"] > :not([aria-hidden]) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mk-faint);
+}
+
+[data-slot="empty-media"][data-variant="icon"] > :not([aria-hidden])::before {
+  display: none;
+}
+
+[data-slot="empty-media"][data-variant="icon"] svg:not([class*="size-"]) {
+  width: 22px;
+  height: 22px;
+}
+
+[data-slot="empty"]:not([data-size="hero"]) [data-slot="empty-title"] {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+[data-slot="empty"]:not([data-size="hero"]) [data-slot="empty-description"] {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+[data-slot="empty-description"] {
+  color: var(--muted-foreground);
+}
+
+/* ---------- Collapsible section header ---------- */
+
+[data-slot="collapsible-section-header"] {
+  border-radius: var(--mk-radius-item);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+[data-slot="collapsible-section-header"] > span[aria-hidden] {
+  height: 1px;
+  opacity: 0.7;
+}
+
+[data-slot="collapsible-section-header"] > svg {
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="number-field-group"],
+    [data-slot="input-group"],
+    [data-slot="checkbox"],
+    [data-slot="radio"],
+    [data-slot="toggle"]
+  ) {
+    transition: none;
+  }
+}
