@@ -16,6 +16,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { inlineDesignStyles, parseDeclarations } from "./designCanvasInline.ts";
 import {
+  copyDesignLayers,
   DESIGN_MAPPED_TAG_CSS,
   editDesignLayers,
   importDesignLayers,
@@ -141,6 +142,52 @@ export function putDesignFrame(
   };
   assertSourceSize(frame);
   return { frame, dropped: imported.dropped };
+}
+
+/**
+ * A new frame copied from `source` (on this page or another of the work): its size, height mode,
+ * style and layers, every layer under a new ID. Without x and y it goes at the right end of the
+ * source's row. Retrying the same copy returns the frame it made.
+ */
+export function copyDesignFrame(
+  frames: readonly DesignFrame[],
+  source: DesignFrame,
+  input: { id: string; title: string; x?: number | undefined; y?: number | undefined },
+): DesignFrame {
+  const fingerprint = NodeCrypto.createHash("sha256")
+    .update(stableJsonStringify({ ...input, from: source.id }))
+    .digest("hex");
+  const previous = frames.find((frame) => frame.id === input.id);
+  if (
+    previous?.lastLayerEdit?.mutationId === "copy_1" &&
+    previous.lastLayerEdit.fingerprint === fingerprint
+  )
+    return previous;
+  if (previous)
+    throw new Error(`Frame ${input.id} already exists; a copy needs an unused frame ID.`);
+  if (frames.length >= DESIGN_CANVAS_MAX_FRAMES)
+    throw new Error(`Canvas page has reached its ${DESIGN_CANVAS_MAX_FRAMES}-view limit.`);
+  const row = frames.filter(
+    (frame) => frame.y < source.y + source.height && frame.y + frame.height > source.y,
+  );
+  const frame: DesignFrame = {
+    id: input.id,
+    title: input.title,
+    x: input.x ?? Math.max(source.x, ...row.map((item) => item.x + item.width + FRAME_GAP)),
+    y: input.y ?? source.y,
+    width: source.width,
+    height: source.height,
+    ...(source.heightMode ? { heightMode: source.heightMode } : {}),
+    revision: 1,
+    ...(source.style ? { style: source.style } : {}),
+    layers: copyDesignLayers(
+      new Map(source.layers.nodes.map((node) => [node.id, node])),
+      source.layers.roots,
+    ).layers,
+    lastLayerEdit: { mutationId: "copy_1", fingerprint, createdNodeIds: [] },
+  };
+  assertSourceSize(frame);
+  return frame;
 }
 
 /** `applied` is null for a retried mutation ID, which returns the stored result unchanged. */

@@ -733,6 +733,36 @@ type MutableElement = {
 };
 type MutableLayer = MutableElement | { id: string; type: "text"; text: string };
 
+/** Deep copies of `rootIds` and their subtrees with new layer IDs, each original ID mapped to its copy. */
+export function copyDesignLayers(
+  nodes: ReadonlyMap<string, DesignLayer>,
+  rootIds: readonly string[],
+): { layers: DesignLayerTree; idMap: Record<string, string> } {
+  const idMap: Record<string, string> = {};
+  const copies: DesignLayer[] = [];
+  const copy = (id: string): string => {
+    const node = nodes.get(id);
+    if (!node) throw new Error(`Layer not found: ${id}. Read the current layers before retrying.`);
+    const copyId = newLayerId();
+    idMap[id] = copyId;
+    if (node.type === "text") {
+      copies.push({ id: copyId, type: "text", text: node.text });
+      return copyId;
+    }
+    const children: string[] = [];
+    copies.push({
+      id: copyId,
+      type: "element",
+      tag: node.tag,
+      attributes: { ...node.attributes },
+      children,
+    });
+    for (const child of node.children) children.push(copy(child));
+    return copyId;
+  };
+  return { layers: { roots: rootIds.map(copy), nodes: copies }, idMap };
+}
+
 export type DesignLayerEditOptions = {
   /**
    * Agent edits: a rejected declaration is left out and listed in `dropped` while the batch
@@ -740,6 +770,8 @@ export type DesignLayerEditOptions = {
    * such a value refuses the batch.
    */
   agent?: boolean;
+  /** Other frames of the work, whose layers `<x-clone>` may copy too (the edited frame's come first). */
+  cloneFrom?: readonly DesignLayerTree[];
 };
 
 export type DesignLayerEditResult = {
@@ -867,40 +899,24 @@ function applyDesignLayerOperations(
     }
     return [...chain, { tag: "div", style: frameStyle }];
   };
-  /** Deep copies of existing layers with new IDs, as `duplicate` makes them. */
-  const copyLayer = (sourceId: string) => {
-    const idMap: Record<string, string> = {};
-    const copies: DesignLayer[] = [];
-    const copy = (id: string): string => {
-      const node = requireNode(id);
-      const copyId = newLayerId();
-      idMap[id] = copyId;
-      if (node.type === "text") {
-        copies.push({ id: copyId, type: "text", text: node.text });
-        return copyId;
-      }
-      const children: string[] = [];
-      copies.push({
-        id: copyId,
-        type: "element",
-        tag: node.tag,
-        attributes: { ...node.attributes },
-        children,
-      });
-      for (const child of node.children) children.push(copy(child));
-      return copyId;
-    };
-    const rootId = copy(sourceId);
-    return { layers: { roots: [rootId], nodes: copies }, idMap };
-  };
+  let foreignNodes: Map<string, DesignLayer> | undefined;
+  const foreign = () =>
+    (foreignNodes ??= new Map(
+      (options.cloneFrom ?? []).flatMap((layers) => layers.nodes.map((node) => [node.id, node])),
+    ));
   /** `<x-clone>` in inserted HTML: a copy whose root takes the tag's style on top of its own. */
   const cloneFor =
     (index: number) =>
     ({ layerId, style }: { layerId: string; style: string }): DesignLayerTree => {
-      const source = requireNode(layerId);
+      const from = nodes.has(layerId) ? nodes : foreign();
+      const source = from.get(layerId);
+      if (!source)
+        throw new Error(
+          `Layer not found: ${layerId}. <${DESIGN_CLONE_TAG}> copies a layer of any frame in this work; read the layers for current IDs.`,
+        );
       if (source.type !== "element")
         throw new Error(`<${DESIGN_CLONE_TAG}> needs an element layer; ${layerId} is text.`);
-      const { layers, idMap } = copyLayer(layerId);
+      const { layers, idMap } = copyDesignLayers(from, [layerId]);
       const root = layers.nodes[0] as MutableElement;
       if (style.trim()) {
         const patched = patchStyles(
@@ -1040,7 +1056,10 @@ function applyDesignLayerOperations(
           break;
         }
         case "set_styles": {
-          const node = requireElement(operation.nodeId);
+          // A text layer alone in its element styles that element.
+          const holder =
+            nodes.get(operation.nodeId)?.type === "text" ? parentOf(operation.nodeId) : null;
+          const node = holder?.children.length === 1 ? holder : requireElement(operation.nodeId);
           const style = patchStyles(node.attributes.style ?? "", operation.styles, rejected);
           if (style) node.attributes.style = style;
           else delete node.attributes.style;
@@ -1109,7 +1128,7 @@ function applyDesignLayerOperations(
             const siblings = sourceParent ? sourceParent.children : tree.roots;
             beforeId = siblings[siblings.indexOf(source.id) + 1];
           }
-          const { layers, idMap } = copyLayer(source.id);
+          const { layers, idMap } = copyDesignLayers(nodes, [source.id]);
           const rootId = layers.roots[0]!;
           insert(children, layers.roots, beforeId);
           add(layers);

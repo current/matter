@@ -1,7 +1,7 @@
 import { CANVAS_VERDICT_MISSING } from "./guide.ts";
 
 /** Write calls (design_put_frame, design_edit_layers) a chat may make between screenshots. */
-export const WRITES_PER_REVIEW = 2;
+export const WRITES_PER_REVIEW = 3;
 
 const HTML_OPERATIONS = new Set(["insert_html", "replace_html"]);
 
@@ -16,9 +16,9 @@ export const groupLimitError = (operations: ReadonlyArray<{ readonly type: strin
     : undefined;
 };
 
-/** One visual group, as the guide sizes it: a write past both bounds holds more than one. */
-const GROUP_MAX_ELEMENTS = 12;
-const GROUP_MAX_CHARS = 1200;
+/** One visual group, as the guide sizes it (about 15 lines of HTML): a write past both bounds holds more than one. */
+export const GROUP_MAX_ELEMENTS = 20;
+export const GROUP_MAX_CHARS = 2000;
 
 /** Elements an HTML write adds (an inline SVG counts as one) and its length without SVG insides. */
 export const htmlGroupSize = (html: string) => {
@@ -96,7 +96,7 @@ export function makeDesignReviewTracker(maxChats = 1000) {
       );
       if (largest > 0)
         notices.push(
-          `Group size: this write added ${largest} elements, more than one visual group. Keep each next write to ${GROUP_MAX_ELEMENTS} elements at most: a section's heading, then each row on its own.`,
+          `Group size: this write added ${largest} elements, more than one visual group. Keep each next write to ${GROUP_MAX_ELEMENTS} elements at most: a section's heading, then its rows in the next calls.`,
         );
       const slips = layoutSlips(htmls);
       if (slips.length > 0)
@@ -105,8 +105,8 @@ export function makeDesignReviewTracker(maxChats = 1000) {
         );
       const left = WRITES_PER_REVIEW - state.writes;
       const added = htmls.reduce((sum, html) => sum + htmlGroupSize(html).elements, 0);
-      // The size of what just landed calibrates the next write: two rows rarely fit in one.
-      const unit = `${htmls.length > 0 ? `That write added ${added} elements. ` : ""}Each call carries one row, one heading or one button group: a single insert_html or replace_html of at most ${GROUP_MAX_ELEMENTS} elements.`;
+      // The size of what just landed calibrates the next write.
+      const unit = `${htmls.length > 0 ? `That write added ${added} elements. ` : ""}Each call carries one visual group (a heading block, a row or two, a button group): a single insert_html or replace_html of at most ${GROUP_MAX_ELEMENTS} elements.`;
       const next =
         left > 0
           ? `${unit} design_screenshot after at most ${left} more write${left === 1 ? "" : "s"}.`

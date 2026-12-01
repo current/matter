@@ -43,8 +43,8 @@ const WRITE_TOOLS: ReadonlySet<string> = new Set(["design_put_frame", "design_ed
 /** Spec: palette of 5–6 hexes. Four is the floor, so one colour named in words still passes. */
 export const MIN_BRIEF_HEXES = 4;
 /** One visual group: an HTML write fails only when it exceeds both bounds. */
-export const MAX_GROUP_ELEMENTS = 12;
-export const MAX_GROUP_CHARS = 1_200;
+export const MAX_GROUP_ELEMENTS = 20;
+export const MAX_GROUP_CHARS = 2_000;
 /** Writes allowed in a row without a `design_screenshot` between them. */
 export const MAX_WRITES_BETWEEN_SCREENSHOTS = 3;
 /** The most-used accent family must hold at least this share of accent uses. */

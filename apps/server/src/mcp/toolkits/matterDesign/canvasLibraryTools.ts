@@ -63,6 +63,9 @@ const FIND_DEFAULT_LIMIT = 30;
 const HUG_PROVISIONAL_HEIGHT = 800;
 /** A copy's text layers with their text, so the agent can retext the copy straight away. */
 const TEXT_LAYERS_PER_COPY = 20;
+/** A copied frame's text layers, and source → copy element IDs, listed in its result. */
+const TEXT_LAYERS_PER_FRAME_COPY = 60;
+const ELEMENTS_PER_FRAME_COPY = 80;
 
 const receipt = (work: CanvasWork) => ({
   workId: work.id,
@@ -125,10 +128,36 @@ const withIgnored = (lines: readonly string[]) =>
 const IGNORED_STYLES_NOTE =
   "These declarations have no effect where they sit; move them to the right layer or add the display they need.";
 
-/** The agent's frame: height may be left out, and the frame then hugs its content. */
+/**
+ * The agent's frame: height may be left out, and the frame then hugs its content. With
+ * `fromFrameId` the frame is a copy of that one, and only its id, title and place are read.
+ */
 export type AgentPutFrameInput = Omit<CanvasPutFrameInput, "frame"> & {
-  frame: Omit<CanvasPutFrameInput["frame"], "height"> & { height?: number | undefined };
+  frame: Omit<CanvasPutFrameInput["frame"], "height" | "html" | "width"> & {
+    height?: number | undefined;
+    html?: string | undefined;
+    width?: number | undefined;
+  };
+  fromFrameId?: string | undefined;
+  fromPageId?: string | undefined;
 };
+
+/** A frame copy's IDs for the agent: each element's copy (SVG insides left out), in document order. */
+function copiedElementIds(source: DesignFrame, copy: DesignFrame) {
+  const sources = new Map(source.layers.nodes.map((node) => [node.id, node]));
+  const copies = new Map(copy.layers.nodes.map((node) => [node.id, node]));
+  const pairs: Array<[string, string]> = [];
+  const walk = (ids: readonly string[], copyIds: readonly string[]) =>
+    ids.forEach((id, index) => {
+      const node = sources.get(id);
+      const twin = copies.get(copyIds[index] ?? "");
+      if (node?.type !== "element" || twin?.type !== "element") return;
+      pairs.push([id, twin.id]);
+      if (!isDesignSvgLayer(node)) walk(node.children, twin.children);
+    });
+  walk(source.layers.roots, copy.layers.roots);
+  return pairs;
+}
 
 /** Layers an edit wrote, restyled or moved (and children of restyled ones), and the frame. */
 function touchedByEdit(
@@ -137,6 +166,7 @@ function touchedByEdit(
   createdNodeIds: readonly string[],
 ) {
   const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
+  const parents = parentMap(frame);
   const ids = new Set(createdNodeIds);
   let frameStyled = false;
   for (const operation of operations) {
@@ -144,8 +174,13 @@ function touchedByEdit(
       frameStyled = true;
       for (const id of frame.layers.roots) ids.add(id);
     } else if (operation.type === "set_styles" || operation.type === "set_attributes") {
-      ids.add(operation.nodeId);
-      const node = nodes.get(operation.nodeId);
+      // set_styles on a text layer alone in its element restyled that element.
+      const target =
+        nodes.get(operation.nodeId)?.type === "text"
+          ? (parents.get(operation.nodeId) ?? operation.nodeId)
+          : operation.nodeId;
+      ids.add(target);
+      const node = nodes.get(target);
       if (node?.type === "element") for (const child of node.children) ids.add(child);
     } else if (operation.type === "move") ids.add(operation.nodeId);
   }
@@ -389,6 +424,69 @@ export function makeDesignToolOperations(input: {
       ? written
       : frameOf(await store.get(workId), pageId, frameId);
 
+  /** design_put_frame with fromFrameId: a new frame copied from another, ready to retext. */
+  const copyFrame = async (
+    input: Omit<AgentPutFrameInput, "fromFrameId"> & { fromFrameId: string },
+    verdict: string | undefined,
+    call: DesignCall,
+  ) => {
+    const { id, title, x, y, expectedRevision, ...rest } = input.frame;
+    const extra = Object.entries(rest).flatMap(([key, value]) =>
+      value === undefined || value === "" ? [] : [key],
+    );
+    if (expectedRevision !== 0 || extra.length > 0)
+      throw new Error(
+        `fromFrameId copies a frame into a new one: give frame.id (an unused ID), title, expectedRevision 0 and optionally x and y${extra.length > 0 ? `, not ${extra.join(", ")}` : ""}. Resize the copy with design_update_layout and change it with design_edit_layers.`,
+      );
+    const copied = await store.copyFrame(
+      {
+        workId: input.workId,
+        pageId: input.pageId,
+        fromPageId: input.fromPageId,
+        fromFrameId: input.fromFrameId,
+        frame: { id, title, x, y },
+      },
+      call.authorize,
+      caller(call),
+    );
+    const fitted = await fitHugFrames(
+      store,
+      { workId: input.workId, pageId: input.pageId, frameIds: [copied.frame.id] },
+      { signal: call.signal, caller: caller(call) },
+    );
+    const frame = await currentFrame(input.workId, input.pageId, id, fitted, copied.frame);
+    const source = frameOf(copied.work, input.fromPageId ?? input.pageId, input.fromFrameId);
+    record(call, [
+      { workId: input.workId, pageId: input.pageId, kind: "write", frames: { [frame.id]: [] } },
+    ]);
+    const { notice, next } = reviewOf(call, verdict, []);
+    const elements = copiedElementIds(source, frame);
+    return {
+      ...(notice === undefined ? {} : { notice }),
+      workId: input.workId,
+      pageId: input.pageId,
+      frameId: frame.id,
+      copiedFrom: source.id,
+      revision: frame.revision,
+      x: frame.x,
+      y: frame.y,
+      ...frameSize(frame),
+      rootNodeIds: frame.layers.roots,
+      // The copy's nodes are in document order; blank text between elements is left out.
+      textLayers: frame.layers.nodes
+        .flatMap((node) =>
+          node.type === "text" && node.text.trim()
+            ? [{ id: node.id, text: node.text.slice(0, 80) }]
+            : [],
+        )
+        .slice(0, TEXT_LAYERS_PER_FRAME_COPY),
+      elementIds: Object.fromEntries(elements.slice(0, ELEMENTS_PER_FRAME_COPY)),
+      ...(elements.length > ELEMENTS_PER_FRAME_COPY
+        ? { elementIdsLeftOut: elements.length - ELEMENTS_PER_FRAME_COPY }
+        : {}),
+      ...(next === undefined ? {} : { next }),
+    };
+  };
   return withNullFieldsAbsent({
     // The thread id reorders the guide's examples, so chats don't all start from the same one.
     guide: (topic: MatterDesignGuideTopic | undefined, call: Pick<DesignCall, "threadId">) => ({
@@ -487,9 +585,18 @@ export function makeDesignToolOperations(input: {
       return receipt(await store.changePages(args, call.authorize));
     },
 
-    async putFrame({ verdict, ...input }: AgentPutFrameInput & Verdict, call: DesignCall) {
+    async putFrame(
+      { verdict, fromFrameId, fromPageId, ...input }: AgentPutFrameInput & Verdict,
+      call: DesignCall,
+    ) {
       writeCalled(call);
-      const { height, heightMode, ...frameInput } = input.frame;
+      if (fromFrameId !== undefined)
+        return copyFrame({ ...input, fromFrameId, fromPageId }, verdict, call);
+      const { height, heightMode, html = "", width, ...frameInput } = input.frame;
+      if (width === undefined)
+        throw new Error(
+          "frame.width is required to create or replace a frame; to copy a frame, pass fromFrameId.",
+        );
       const previous =
         frameInput.expectedRevision > 0
           ? pageOf(await store.get(input.workId), input.pageId).frames.find(
@@ -500,6 +607,8 @@ export function makeDesignToolOperations(input: {
         ...input,
         frame: {
           ...frameInput,
+          html,
+          width,
           height: height ?? previous?.height ?? HUG_PROVISIONAL_HEIGHT,
           heightMode: heightMode ?? (height === undefined ? "hug" : "fixed"),
         },

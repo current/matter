@@ -143,8 +143,8 @@ Matter Design: design_* tools draw web and mobile interfaces as HTML frames besi
 - Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage, olive or terracotta, a soft serif display, pebbles and leaves, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
 - Content: what a real page of its type has; numbers, dates and names agree. Real companies get their mark from design_icons, never initials in a tile.
 - Fonts: a Google Fonts family named in font-family loads on that write; one under fonts.fallback did not. Sizes in px, letter-spacing in em.
-- Write small: each design_edit_layers call adds ONE visual group with one insert_html or replace_html of about 12 elements; a second is refused. Flex, gap and padding; no margins, grid or tables.
-- Review: design_screenshot after each section and every 2 writes (a third is refused); send a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never start over.
+- Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
+- Review: design_screenshot after each section and every 3 writes (a fourth is refused); send a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
 - Leave a frame's height out unless it is a fixed screen: it then hugs its content.
 - When done creating or editing, you MUST call design_finish.
 </matter_design>`;
@@ -161,7 +161,7 @@ New design, including a new frame beside existing ones: check the brief you post
 **Type:** families, weights, px sizes and line heights, and why this face suits this product
 **Direction:** one sentence
 
-Then build in the same turn: consider what this page type needs (Cover what the page needs) and get its icons and marks from design_icons, then one visual group per write, design_screenshot after each section and at least every 2 writes, fit the frame to its content, design_finish at the end.`;
+Then build in the same turn: consider what this page type needs (Cover what the page needs) and get its icons and marks from design_icons, then one visual group per write, design_screenshot after each section and at least every 3 writes, fit the frame to its content, design_finish at the end.`;
 
 const guideBody = (seed: string) => `# Matter Design guide
 
@@ -324,11 +324,12 @@ Progress messages collapse at the end of the turn: repeat the source, palette an
 ## Workflow
 
 The user sees your work appear on the canvas in real time. That means:
-- Write small, write often. Each design_edit_layers call adds ONE visual group: a header, a headline block, a single list row, a button group, a card shell or a footer, with one insert_html of about 12 elements (an inline SVG counts as one) or 1,200 characters of HTML, whichever comes first. The mobile status bar paste is the only exception. A call with two insert_html or replace_html operations is refused.
-- Never batch a whole component. A card with a header, four rows and a footer is six writes, not one; a pricing table with a header, three plans and a footnote is five; a settings section with a heading and three rows is four.
-- Screenshot after each section and at least every 2 writes (design_put_frame and design_edit_layers calls count; while the canvas can render, a third write without one is refused), and review with the checkpoints above. Each write's result ends with the next step.
+- Write small, write often. Each design_edit_layers call adds ONE visual group, roughly 15 lines of HTML: a header, a headline block, a list row or two, a button group, a card or a footer, with one insert_html of about 20 elements (an inline SVG counts as one) or 2,000 characters of HTML, whichever comes first. The mobile status bar paste is the only exception. A call with two insert_html or replace_html operations is refused.
+- Never batch a whole section. A pricing table with a header, three plans and a footnote is five writes, not one; a settings section is its heading, then its rows a row or two per write.
+- Screenshot after each section and at least every 3 writes (design_put_frame and design_edit_layers calls count; while the canvas can render, a fourth write without one is refused), and review with the checkpoints above. Each write's result ends with the next step.
 - The human's experience matters: watching a design build up piece by piece builds trust; a long wait followed by a finished screen feels like a black box.
 - Save tokens by duplicating: write the first row, check it, then duplicate it and retext the copies.
+- Multi-screen flows (onboarding, checkout, a set of variants): build and review screen 1, then design_put_frame with fromFrameId to duplicate the frame for each next screen, and change only what differs (copy, illustration, the step indicator), so the screens stay one system.
 
 Writing a new design (a new frame or page counts, even beside existing ones):
 1. A linked work that already has frames: read them first (design_read_canvas, then design_read_layers) and follow their fonts, colours, radii and spacing unless the user asks for a new direction.
@@ -420,7 +421,7 @@ export const matterDesignGuideTopic = (topic: MatterDesignGuideTopic, seed: stri
 
 /** Closes every screenshot result: the review is the verdict line, not the image. */
 export const CANVAS_SCREENSHOT_REVIEW =
-  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, copy and data, duplicates and states, marks and imagery, signs of generated design, repetition), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one call per row or heading: a single insert_html each, at most 12 elements, never two rows in one call.';
+  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, copy and data, duplicates and states, marks and imagery, signs of generated design, repetition), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one visual group per call: a single insert_html each, at most 20 elements.';
 
 /** Leads a write's result when a screenshot since the chat's last write got no verdict. */
 export const CANVAS_VERDICT_MISSING =
