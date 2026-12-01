@@ -241,6 +241,17 @@ describe("inverses", () => {
     ]);
   });
 
+  it("puts a frame's layout grid back, or removes one it did not have", () => {
+    const grid = { columns: { count: 4, gutter: 8, margin: 8 }, visible: true };
+    const shown = { id: "f", layoutGrid: { ...grid, visible: false } };
+    expect(
+      invertLayout({ frames: [{ ...frame, layoutGrid: grid }], comments: [] }, [shown]),
+    ).toEqual([{ kind: "layout", frames: [{ id: "f", layoutGrid: grid }] }]);
+    expect(invertLayout({ frames: [frame], comments: [] }, [shown])).toEqual([
+      { kind: "layout", frames: [{ id: "f", layoutGrid: null }] },
+    ]);
+  });
+
   it("B16: a removed frame comes back with its comment threads, then its export rows", () => {
     const page = {
       frames: [frame],

@@ -71,6 +71,7 @@ export type CanvasShortcut =
   | { id: "show-layers" }
   | { id: "collapse-layers" }
   | { id: "toggle-comments" }
+  | { id: "toggle-layout-grid" }
   | { id: "delete" }
   | { id: "escape"; deselect: boolean }
   | { id: "select-parent" }
@@ -282,6 +283,11 @@ const RULES: readonly Rule[] = [
   (k) => (only(k, { alt: true }) && k.code === "KeyL" ? { id: "collapse-layers" } : null),
   // ⇧C shows or hides comments.
   (k) => (only(k, { shift: true }) && k.code === "KeyC" ? { id: "toggle-comments" } : null),
+  // ⇧G shows or hides the layout grid of the selection's frames.
+  (k, c) =>
+    only(k, { shift: true }) && k.code === "KeyG" && c.selection && !c.readOnly
+      ? { id: "toggle-layout-grid" }
+      : null,
   (k) => (k.key === "backspace" || k.key === "delete" ? { id: "delete" } : null),
   // Esc backs out one step; ⇧Esc (or ⌃Esc) deselects at once.
   (k) => (k.key === "escape" ? { id: "escape", deselect: k.ctrl || k.shift } : null),
@@ -644,6 +650,7 @@ export const CANVAS_SHORTCUT_GUIDE: readonly CanvasShortcutGuideEntry[] = [
   entry({ id: "show-layers" }, msg("Show layers"), press("1", { alt: true })),
   entry({ id: "collapse-layers" }, msg("Collapse all"), press("l", { alt: true })),
   entry({ id: "toggle-comments" }, msg("Show or hide comments"), press("c", { shift: true })),
+  entry({ id: "toggle-layout-grid" }, msg("Show or hide layout grid"), press("g", { shift: true })),
   entry(
     { id: "dashboard" },
     msg("Open the canvas library"),

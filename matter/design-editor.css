@@ -5,7 +5,8 @@
   --canvas-pin-scale: clamp(0.5, calc(var(--canvas-zoom, 1) * 2), 1);
 }
 
-/* Agent activity plays a few beats when it starts, then rests: no animation runs while idle. */
+/* The frame outline and the muted indicators play a few beats when work starts, then rest; the
+   live rain above a frame is drawn by CanvasAgentLiveRain while the agent works. */
 @keyframes canvas-agent-pulse {
   0%,
   100% {
@@ -37,6 +38,10 @@
 }
 [data-canvas-agent-rain] > span > span {
   animation: canvas-agent-rain 1.2s ease-out 3;
+}
+[data-canvas-agent-pulse][data-still],
+[data-canvas-agent-rain][data-still] > span > span {
+  animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-canvas-agent-pulse],

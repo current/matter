@@ -39,6 +39,7 @@ import {
 } from "../inspector/layoutActions";
 import { inspectorModelOf } from "../inspector/useInspectorModel";
 import { createCanvasGestureLayer, type CanvasGestureLayer } from "./canvasGestureLayer";
+import { toggleSelectionLayoutGrids } from "./canvasLayoutGrid";
 import { elementBox, framesWithBlockedLabels, screenToWorldRect } from "./canvasMeasure";
 import { exportShortcutItems, makeCanvasExportActions } from "./canvasSelectionExport";
 import { parentSelection } from "./canvasSelection";
@@ -345,6 +346,11 @@ export function CanvasViewport({
             : gt("Comments shown"),
         );
       }
+      case "toggle-layout-grid":
+        return void toggleSelectionLayoutGrids(editor).then((shown) => {
+          if (shown !== null)
+            showCanvasToast(shown ? gt("Layout grid shown") : gt("Layout grid hidden"));
+        });
       case "ungroup":
         return void commands.ungroup();
       case "toggle-hidden":
