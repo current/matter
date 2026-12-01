@@ -3,7 +3,7 @@ import type { CanvasFontCatalog, CanvasFontFamily, CanvasWork } from "@t3tools/c
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { CheckIcon, SearchIcon, StarIcon } from "lucide-react";
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn, isMacPlatform } from "~/lib/utils";
@@ -22,7 +22,7 @@ import { toastManager } from "../../ui/toast";
 import { runCanvasWrite, useCanvasCache, useCanvasQuery } from "../canvasWorkCache";
 import { designFontFamily, designFontMap } from "../lib/designCanvas";
 import { SegmentedPicker } from "../ui/SegmentedPicker";
-import { INSPECTOR_POPOVER_GAP } from "./inspectorPopoverAnchor";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { fontFamilyValue, isMixed, searchFamilies, type MaybeMixed } from "./inspectorValues";
 import { loadedLocalFontFamilies, loadLocalFonts, localFontsSupported } from "./localFonts";
 
@@ -85,6 +85,7 @@ export function FontPicker({
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"fonts" | "favorites">("fonts");
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [localFamilies, setLocalFamilies] = useState(loadedLocalFontFamilies);
   const [favorites, setFavorites] = useLocalStorage<readonly string[], readonly string[]>(
     FAVORITES_STORAGE_KEY,
@@ -186,8 +187,11 @@ export function FontPicker({
             : gt("Add {name} to favorites", { name: family })
         }
         className={cn(
-          "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground",
-          !on && "opacity-0 group-hover/font:opacity-100 group-data-highlighted/font:opacity-100",
+          "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:text-foreground",
+          // Icon packs draw the star solid either way, so an unstarred one stays faint.
+          on
+            ? "text-foreground"
+            : "text-muted-foreground/45 opacity-0 group-hover/font:opacity-100 group-data-highlighted/font:opacity-100",
         )}
         onPointerDown={stopRowEvent}
         onMouseDown={stopRowEvent}
@@ -289,6 +293,7 @@ export function FontPicker({
         disabled={disabled || busy}
       >
         <ComboboxTrigger
+          ref={triggerRef}
           aria-label={gt("Font family")}
           render={<SelectButton size="xs" className="w-full min-w-0" />}
         >
@@ -302,8 +307,11 @@ export function FontPicker({
             </span>
           </span>
         </ComboboxTrigger>
+        {/* Beside the inspector, as its other popovers open, so it never covers the panel's tabs. */}
         <ComboboxPopup
+          side="left"
           align="start"
+          anchor={() => inspectorEdgeAnchor(triggerRef.current)}
           variant="solid"
           sideOffset={INSPECTOR_POPOVER_GAP}
           className="w-64"
