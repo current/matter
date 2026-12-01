@@ -248,7 +248,7 @@ describe("TasksPage", () => {
     }
     // Only shown while a task waits on the user.
     await expect
-      .element(page.getByRole("region", { name: "Awaiting you" }))
+      .element(page.getByRole("region", { name: "Awaiting You" }))
       .not.toBeInTheDocument();
     const card = page.getByRole("button", { name: "Ship tasks" });
     await userEvent.click(card);
@@ -322,14 +322,14 @@ describe("TasksPage", () => {
 
     const awaitingList = page.getByRole("list", { name: "Awaiting you" });
     await expect.element(awaitingList.getByText("Approve the migration")).toBeVisible();
-    await expect.element(awaitingList.getByText("Needs you")).toBeVisible();
+    await expect.element(awaitingList.getByText("Approval")).toBeVisible();
     await expect
       .element(page.getByRole("list", { name: "To do" }).getByText("Approve the migration"))
       .not.toBeInTheDocument();
     await expect.element(page.getByText("2 to do · 1 awaiting you").first()).toBeVisible();
 
     await userEvent.click(page.getByRole("radio", { name: "Kanban" }));
-    const awaitingColumn = page.getByRole("region", { name: "Awaiting you" });
+    const awaitingColumn = page.getByRole("region", { name: "Awaiting You" });
     await expect
       .element(awaitingColumn.getByRole("button", { name: "Approve the migration" }))
       .toBeVisible();

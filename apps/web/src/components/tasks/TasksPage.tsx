@@ -243,7 +243,10 @@ function TaskListView({
         </header>
         {awaiting.length > 0 ? (
           <section className="mtk-awaiting">
-            <h2 className="mtk-section-head">{gt("Awaiting you")}</h2>
+            <h2 className="mtk-section-head">
+              {gt("Awaiting you")}
+              <span className="mtk-section-count">{awaiting.length}</span>
+            </h2>
             <ul className="mtk-rows" aria-label={gt("Awaiting you")}>
               {awaiting.map((task) => (
                 <TaskRow
@@ -257,6 +260,12 @@ function TaskListView({
               ))}
             </ul>
           </section>
+        ) : null}
+        {awaiting.length > 0 && rest.length > 0 ? (
+          <h2 className="mtk-section-head" data-tone="muted">
+            {gt("To do")}
+            <span className="mtk-section-count">{rest.length}</span>
+          </h2>
         ) : null}
         <ul className="mtk-rows" aria-label={gt("To do")}>
           {rest.map((task) => (
@@ -639,11 +648,11 @@ function TaskBoardView({
               <section
                 className="mtk-column"
                 data-status="awaiting"
-                aria-label={gt("Awaiting you")}
+                aria-label={gt("Awaiting You", { $context: "task board column" })}
               >
                 <header className="mtk-column-head">
                   <span className="mtk-column-dot" aria-hidden />
-                  <h2>{gt("Awaiting you")}</h2>
+                  <h2>{gt("Awaiting You", { $context: "task board column" })}</h2>
                   <span className="mtk-count">{awaiting.length}</span>
                 </header>
                 <ul className="mtk-cards">

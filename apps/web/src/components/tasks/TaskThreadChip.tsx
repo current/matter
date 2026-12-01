@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` classes come from the fork stylesheet matter/tasks.css, which loads outside Tailwind. */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   EnvironmentId,
   ThreadId,
@@ -13,6 +14,7 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { resolveSidebarRowStatus } from "../Sidebar.logic";
 import { type MatterTaskThreadState, taskThreadState } from "./matterTasks.logic";
 
 function toScopedThreadRef(ref: MatterTaskThreadRef): ScopedThreadRef {
@@ -33,12 +35,22 @@ export function useTaskThread(ref: MatterTaskThreadRef | null) {
 
 export function useTaskThreadStateLabel() {
   const gt = useGT();
-  return (state: MatterTaskThreadState) => {
+  /** A thread that needs the user names why, as the sidebar's rows do. */
+  return (state: MatterTaskThreadState, thread: EnvironmentThreadShell | null) => {
     switch (state) {
       case "running":
         return gt("Running");
       case "needs":
-        return gt("Needs you");
+        switch (thread === null ? null : resolveSidebarRowStatus(thread)) {
+          case "approval":
+            return gt("Approval");
+          case "input":
+            return gt("Question");
+          case "limited":
+            return gt("Usage limit");
+          default:
+            return gt("Needs you");
+        }
       case "plan":
         return gt("Plan ready");
       case "done":
@@ -72,7 +84,10 @@ export function TaskThreadChip({ threadRef }: { readonly threadRef: MatterTaskTh
       type="button"
       className="mtk-chip mtk-thread-chip"
       data-state={state}
-      aria-label={gt("{state}. Open thread: {title}", { state: label(state), title: thread.title })}
+      aria-label={gt("{state}. Open thread: {title}", {
+        state: label(state, thread),
+        title: thread.title,
+      })}
       onClick={(event) => {
         event.stopPropagation();
         openThread(threadRef);
@@ -88,7 +103,7 @@ export function TaskThreadChip({ threadRef }: { readonly threadRef: MatterTaskTh
         />
       ) : null}
       <span className="mtk-dot" aria-hidden />
-      <span>{label(state)}</span>
+      <span>{label(state, thread)}</span>
     </button>
   );
 }

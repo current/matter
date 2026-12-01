@@ -16,7 +16,7 @@ import {
 } from "@t3tools/contracts";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import {
   ArrowUpRightIcon,
   CalendarIcon,
@@ -139,13 +139,19 @@ export function TaskInspector({
 }
 
 function TaskFiledBy({ threadRef }: { readonly threadRef: MatterTaskThreadRef }) {
-  const gt = useGT();
   const { thread } = useTaskThread(threadRef);
   const openThread = useOpenTaskThread();
   if (thread === null) return null;
   return (
     <button type="button" className="mtk-link mtk-filed-by" onClick={() => openThread(threadRef)}>
-      <span className="mtk-filed-by-text">{gt("Filed by {title}", { title: thread.title })}</span>
+      <span className="mtk-filed-by-text">
+        <T>
+          Filed by{" "}
+          <span className="mtk-filed-by-title">
+            <Var>{thread.title}</Var>
+          </span>
+        </T>
+      </span>
       <ArrowUpRightIcon aria-hidden />
     </button>
   );
@@ -525,7 +531,9 @@ function TaskAgentSection({
       {hasLinkedThread && task.linkedThreadRef ? (
         <div className="mtk-agent-linked" data-state={linked.state}>
           <span className="mtk-dot" aria-hidden />
-          <span className="mtk-agent-linked-state">{threadStateLabel(linked.state)}</span>
+          <span className="mtk-agent-linked-state">
+            {threadStateLabel(linked.state, linked.thread)}
+          </span>
           <span className="mtk-agent-linked-title">{linked.thread?.title}</span>
           <button
             type="button"
