@@ -1148,15 +1148,14 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   --mup-ink: var(--popover-foreground);
   --mup-muted: color-mix(in srgb, var(--popover-foreground) 50%, transparent);
   --mup-track: color-mix(in srgb, var(--popover-foreground) 9%, transparent);
-  --mup-fill: #3478f6;
+  --mup-fill: var(--mk-accent);
   width: 340px;
   padding: 14px 16px 16px;
-  border-radius: 14px;
-  background: var(--popover);
+  border-radius: var(--mk-radius-panel);
+  background: var(--mk-surface);
   box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.1),
-    0 8px 28px -6px rgb(0 0 0 / 0.18),
-    0 2px 6px rgb(0 0 0 / 0.06);
+    0 0 0 0.5px var(--mk-pop-ring),
+    var(--mk-pop-shadow);
   color: var(--mup-ink);
   font-size: 13px;
   line-height: 18px;
@@ -1166,11 +1165,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 }
 
 .dark .mup {
-  --mup-fill: #4c8dff;
   --mup-track: color-mix(in srgb, var(--popover-foreground) 13%, transparent);
-  box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 0.1),
-    0 10px 30px -6px rgb(0 0 0 / 0.5);
 }
 
 .mup[data-starting-style],

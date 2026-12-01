@@ -17,7 +17,8 @@ export const SHELL_COLOR_LABELS: Record<string, string> = {
   "obsidian-amber": msg("Obsidian Amber", { $context: "window shell color" }),
 };
 
-const SWATCH_CLASS = "mk-swatch";
+// Layout stays in utilities so the swatch keeps its size where matter/kit.css is not loaded (tests).
+const SWATCH_CLASS = "mk-swatch relative grid size-6 shrink-0 place-items-center rounded-full";
 
 const CUSTOM_SWATCH_BACKGROUND =
   "conic-gradient(from 90deg, #c0673f, #b5852b, #6b8f5e, #3f6e8c, #4b4fa8, #7d4e85, #b86a74, #c0673f)";

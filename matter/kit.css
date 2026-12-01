@@ -277,6 +277,32 @@
   padding: 6px 8px;
 }
 
+/* Thread and subagent hover cards (ThreadHoverCard): a title over quiet metadata rows. */
+[data-slot="thread-hover-card"] {
+  gap: 7px;
+  padding: 3px 2px 4px;
+}
+
+[data-slot="thread-hover-card"] > :first-child {
+  color: var(--mk-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+[data-slot="thread-hover-card"] > :nth-child(2) {
+  gap: 5px;
+  padding-left: 0;
+  color: var(--mk-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+[data-slot="thread-hover-card"] > :nth-child(2) svg {
+  opacity: 0.8;
+}
+
 /* ---------- Rows ---------- */
 
 /* A list row: icon, text, trailing hint. 30px, hover fill, 7px corners. */
