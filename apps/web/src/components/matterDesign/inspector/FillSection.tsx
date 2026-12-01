@@ -17,6 +17,8 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/po
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
 import { ColorField } from "./ColorField";
+import { CHECKER_STYLE } from "./ColorPicker";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { parseWideColor } from "./inspectorColor";
 import {
   InspectorIcon,
@@ -50,7 +52,8 @@ import {
   type ImageFit,
   type StylePatch,
 } from "./inspectorValues";
-import { tokenReference } from "./inspectorTokens";
+import { colorTokensOf, tokenReference } from "./inspectorTokens";
+import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import {
   GRADIENT_HANDLES_ATTRIBUTE,
   useCanvasGradientSession,
@@ -149,17 +152,23 @@ function convertFill(fill: Fill, kind: "solid" | "gradient"): Fill {
   };
 }
 
+/** A paint over the checkerboard, so a gradient that fades to clear still shows in its swatch. */
+const overChecker = (paint: string): CSSProperties => ({
+  backgroundImage: `${paint}, ${String(CHECKER_STYLE.backgroundImage)}`,
+  backgroundSize: `100% 100%, ${String(CHECKER_STYLE.backgroundSize)}`,
+});
+
 /** The CSS a swatch paints for a fill (images use the rendered layer, which has its blob URL). */
 function swatchStyle(fill: Fill, rendered: string | undefined): CSSProperties {
   switch (fill.kind) {
     case "solid":
       return { background: fill.color };
     case "gradient":
-      return { backgroundImage: formatGradient(fill.gradient) };
+      return overChecker(formatGradient(fill.gradient));
     case "image":
       return rendered ? { backgroundImage: rendered, backgroundSize: "cover" } : {};
     case "other":
-      return { backgroundImage: fill.value };
+      return overChecker(fill.value);
   }
 }
 
@@ -397,7 +406,10 @@ function FillPopoverRow({
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const label = fillLabel(m, fill);
+  // The row names the gradient's type; its editor, which also picks the type, names the fill.
+  const title = fill.kind === "other" ? label : m(FILL_KIND_KEYS[fill.kind]);
   const editable = fill.kind !== "other" && !disabled;
   return (
     <Popover
@@ -422,6 +434,7 @@ function FillPopoverRow({
         onRemove={onRemove}
       >
         <PopoverTrigger
+          ref={triggerRef}
           disabled={!editable}
           aria-label={gt("Edit {name} fill", { name: label })}
           render={
@@ -433,7 +446,7 @@ function FillPopoverRow({
         >
           <span
             aria-hidden
-            className="size-4 shrink-0 rounded-sm bg-center inset-ring inset-ring-foreground/12"
+            className="size-4 shrink-0 rounded-sm bg-center inset-ring inset-ring-foreground/16"
             style={swatchStyle(fill, rendered)}
           />
           {fill.kind === "other" ? (
@@ -452,9 +465,15 @@ function FillPopoverRow({
         </PopoverTrigger>
         {menu}
       </InspectorPropertyRow>
-      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
-        <div className="flex w-60 flex-col gap-1.5">
-          <PopoverTitle className="mb-0.5">{label}</PopoverTitle>
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(triggerRef.current)}
+        variant="solid"
+      >
+        <div className="flex w-64 flex-col gap-1.5">
+          <PopoverTitle className="mb-0.5">{title}</PopoverTitle>
           {children}
         </div>
       </PopoverPopup>
@@ -552,6 +571,13 @@ const isWholeBox = (layout: BackgroundLayout) =>
   /^auto( auto)?$/.test(layout.size.trim()) &&
   /^(0(%|px)? 0(%|px)?|left top)$/.test(layout.position.trim());
 
+/**
+ * The space after a stop's opacity, so the header's "Opacity" ends where the value does: the
+ * colour field's end padding and border, its token button, and the row's remove button.
+ */
+const opacityHeaderEnd = (tokens: boolean, removable: boolean) =>
+  7 + (tokens ? 28 : 0) + (removable ? 24 : 0);
+
 function GradientEditor({
   model,
   gradient,
@@ -576,6 +602,8 @@ function GradientEditor({
     preview: onPreview,
     commit: onCommit,
   });
+  const { work } = useCanvasEditor();
+  const removable = gradient.stops.length > 2;
   const withStop = (index: number, stop: GradientStop) =>
     gradient.stops.map((item, at) => (at === index ? stop : item));
   const frameRoot = () =>
@@ -636,62 +664,76 @@ function GradientEditor({
         />
       </InspectorRow>
       <div className="flex flex-col gap-1.5 pt-1">
+        {/* Each stop has two percentages; the header says which is which. */}
+        <div
+          aria-hidden
+          className="flex h-4 min-w-0 items-end gap-1.5 text-2xs text-muted-foreground"
+        >
+          <span className="w-14 shrink-0 ps-1.5">{gt("Position")}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate ps-1.5">{gt("Color")}</span>
+            <span
+              className="shrink-0 text-end"
+              style={{
+                paddingInlineEnd: opacityHeaderEnd(colorTokensOf(work).length > 0, removable),
+              }}
+            >
+              {gt("Opacity")}
+            </span>
+          </span>
+        </div>
         {gradient.stops.map((stop, index) => (
           // Stops are positional, like the CSS list they come from.
           // oxlint-disable-next-line no-array-index-key
-          <div key={index} className="min-w-0">
-            <ColorField
-              value={stop.color}
-              ariaLabel={gt("Color stop {number}", { number: index + 1 })}
+          <div key={index} className="flex min-w-0 items-center gap-1.5">
+            <InspectorNumberField
+              ariaLabel={gt("Color stop {number} position", { number: index + 1 })}
+              suffix="%"
+              unit="%"
+              value={stop.position}
+              text={String(Math.round(stop.position))}
+              min={0}
+              max={100}
               disabled={disabled}
-              frameRoot={frameRoot}
-              onPreview={(color) =>
-                onPreview({ ...gradient, stops: withStop(index, { ...stop, color }) })
+              className="w-14 shrink-0"
+              onPreview={(position) =>
+                onPreview({ ...gradient, stops: withStop(index, { ...stop, position }) })
               }
-              onCommit={(color) =>
-                onCommit({ ...gradient, stops: withStop(index, { ...stop, color }) })
-              }
-              removeLabel={
-                gradient.stops.length > 2
-                  ? gt("Remove color stop {number}", { number: index + 1 })
-                  : undefined
-              }
-              onRemove={
-                gradient.stops.length > 2
-                  ? () =>
-                      onCommit({
-                        ...gradient,
-                        stops: gradient.stops.filter((_, at) => at !== index),
-                      })
-                  : undefined
-              }
-              trailing={
-                <InspectorNumberField
-                  bare
-                  ariaLabel={gt("Color stop {number} position", { number: index + 1 })}
-                  suffix="%"
-                  unit="%"
-                  value={stop.position}
-                  text={String(Math.round(stop.position))}
-                  min={0}
-                  max={100}
-                  disabled={disabled}
-                  className="w-12 shrink-0 text-muted-foreground"
-                  alignEnd
-                  onPreview={(position) =>
-                    onPreview({ ...gradient, stops: withStop(index, { ...stop, position }) })
-                  }
-                  onCommit={(input) => {
-                    if (input.kind !== "length") return;
-                    const position = Math.min(100, Math.max(0, input.value));
-                    onCommit({
-                      ...gradient,
-                      stops: sorted(withStop(index, { ...stop, position })),
-                    });
-                  }}
-                />
-              }
+              onCommit={(input) => {
+                if (input.kind !== "length") return;
+                const position = Math.min(100, Math.max(0, input.value));
+                onCommit({
+                  ...gradient,
+                  stops: sorted(withStop(index, { ...stop, position })),
+                });
+              }}
             />
+            <div className="min-w-0 flex-1">
+              <ColorField
+                value={stop.color}
+                ariaLabel={gt("Color stop {number}", { number: index + 1 })}
+                disabled={disabled}
+                frameRoot={frameRoot}
+                onPreview={(color) =>
+                  onPreview({ ...gradient, stops: withStop(index, { ...stop, color }) })
+                }
+                onCommit={(color) =>
+                  onCommit({ ...gradient, stops: withStop(index, { ...stop, color }) })
+                }
+                removeLabel={
+                  removable ? gt("Remove color stop {number}", { number: index + 1 }) : undefined
+                }
+                onRemove={
+                  removable
+                    ? () =>
+                        onCommit({
+                          ...gradient,
+                          stops: gradient.stops.filter((_, at) => at !== index),
+                        })
+                    : undefined
+                }
+              />
+            </div>
           </div>
         ))}
       </div>

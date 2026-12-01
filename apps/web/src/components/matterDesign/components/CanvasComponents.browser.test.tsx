@@ -53,7 +53,7 @@ const BUTTON: CanvasComponent = {
 const buttonStyle = "padding:8px;background-color:#ff0000";
 
 /** A main (`btn`), an instance of it with a new fill and label (`inst`) and a plain layer. */
-const work = (): CanvasWork => ({
+const work = (instance: Record<string, string> = {}): CanvasWork => ({
   ...workOf([
     frameOf(
       "f1",
@@ -67,7 +67,7 @@ const work = (): CanvasWork => ({
           "position:absolute;left:20px;top:100px;padding:8px;background-color:#00ff00",
           ["instText"],
           "div",
-          { "data-name": "Button", "data-instance-of": "c1" },
+          { "data-name": "Button", "data-instance-of": "c1", ...instance },
         ),
         text("instText", "Go"),
         element(
@@ -91,14 +91,17 @@ const operations = () =>
     ([input]) => (input as CanvasComponentChangeInput).operation,
   );
 
-async function mount({ panel = false } = {}) {
+async function mount({
+  panel = false,
+  instance = {},
+}: { panel?: boolean; instance?: Record<string, string> } = {}) {
   resetCanvasStores();
   for (const mock of Object.values(native.canvas)) mock.mockReset();
   native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
   native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
-  const server = serveCanvas(native, work());
+  const server = serveCanvas(native, work(instance));
   native.canvas.changeComponents.mockImplementation(async () => server.work);
-  const canvas = await mountCanvas(work(), {
+  const canvas = await mountCanvas(work(instance), {
     inspector: true,
     children: panel ? <CanvasComponentsPanel className="h-[300px] w-[280px]" /> : null,
   });
@@ -196,6 +199,14 @@ describe("components in the editor", () => {
         layerId: "inst",
       }),
     );
+  });
+
+  it("names an instance's link animation override as a phrase", async () => {
+    await using _canvas = await mount({ instance: { "data-link-transition": "slide left 300ms" } });
+    select([{ kind: "layer", frameId: "f1", layerId: "inst" }]);
+    const overrides = page.getByRole("list", { name: "Overrides" });
+    await expect.element(overrides.getByText("Link animation", { exact: true })).toBeVisible();
+    await expect.element(overrides.getByText("Slide left · 300 ms", { exact: true })).toBeVisible();
   });
 
   it("places a fresh instance where a component row is dropped", async () => {

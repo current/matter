@@ -12,6 +12,7 @@ import { useGT } from "gt-react";
 import {
   DESIGN_LINK_ATTRIBUTE,
   DESIGN_LINK_TRANSITION_ATTRIBUTE,
+  parseDesignLinkTransition,
 } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { ArrowUpRightIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -100,6 +101,31 @@ function InstanceSection({
         )
         .map((item) => ({ value: item.id, label: designComponentLabel(item) }))
     : [];
+  /** A link animation as a phrase ("Slide left · 300 ms"), not its attribute value. */
+  const linkTransitionLabel = (value: string | null) => {
+    const transition = parseDesignLinkTransition(value ?? undefined);
+    const duration = transition.durationMs;
+    switch (transition.type) {
+      case "instant":
+        return gt("Instant", { $context: "prototype transition" });
+      case "dissolve":
+        return gt("Dissolve · {duration} ms", { duration });
+      case "slide":
+        return {
+          left: gt("Slide left · {duration} ms", { duration }),
+          right: gt("Slide right · {duration} ms", { duration }),
+          up: gt("Slide up · {duration} ms", { duration }),
+          down: gt("Slide down · {duration} ms", { duration }),
+        }[transition.direction];
+      case "push":
+        return {
+          left: gt("Push left · {duration} ms", { duration }),
+          right: gt("Push right · {duration} ms", { duration }),
+          up: gt("Push up · {duration} ms", { duration }),
+          down: gt("Push down · {duration} ms", { duration }),
+        }[transition.direction];
+    }
+  };
   /** An override as its row reads it: the property it changes, then its value. */
   const overrideParts = (override: DesignInstanceOverride): { title: string; detail: string } => {
     const removed = gt("Removed", { $context: "an instance override that removes a value" });
@@ -120,7 +146,7 @@ function InstanceSection({
           };
         }
         if (override.name === DESIGN_LINK_TRANSITION_ATTRIBUTE)
-          return { title: gt("Link animation"), detail: override.value ?? "instant" };
+          return { title: gt("Link animation"), detail: linkTransitionLabel(override.value) };
         return { title: override.name, detail: override.value ?? removed };
       case "content":
         return { title: gt("Content"), detail: gt("Replaced") };

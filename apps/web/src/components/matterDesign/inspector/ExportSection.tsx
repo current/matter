@@ -48,6 +48,7 @@ import {
   InspectorSection,
   InspectorSelect,
 } from "./InspectorControls";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { selectionName, type InspectorModel } from "./useInspectorModel";
 
 const FORMAT_LABELS: Record<CanvasExportFormat, string> = {
@@ -444,9 +445,14 @@ function ExportRowSettings({
       <PopoverPopup
         side="left"
         align="start"
-        sideOffset={18}
+        sideOffset={INSPECTOR_POPOVER_GAP}
         padding="compact"
-        anchor={() => triggerRef.current?.closest("[data-export-row]") ?? triggerRef.current}
+        variant="solid"
+        anchor={() =>
+          inspectorEdgeAnchor(
+            triggerRef.current?.closest("[data-export-row]") ?? triggerRef.current,
+          )
+        }
       >
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverPrimitive.Title className="pb-0.5 text-xs font-medium">
@@ -470,8 +476,9 @@ function ExportRowSettings({
               />
             </span>
           </SettingRow>
+          {/* Fixed by the format, so it reads as a fact, set in line with the fields' text. */}
           <SettingRow label={gt("Color space")}>
-            <span className={INSPECTOR_FIELD_CLASS_NAME} data-disabled="">
+            <span className="flex h-6 min-w-0 items-center truncate px-1.75 text-xs text-foreground">
               {/* oxlint-disable-next-line t3code/no-untranslated-copy -- color space names are standard identifiers */}
               {entry.format === "pdf" || isVideo ? "sRGB" : "Display P3"}
             </span>

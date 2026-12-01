@@ -227,6 +227,11 @@ function TokenRow({
     return <ColorSwatch color={value ? resolveCssColor(value) : null} />;
   };
   const varies = Object.keys(token.modes ?? {}).length > 0;
+  /** The modes this token has its own value in, named in its mode glyph's tooltip. */
+  const ownModes = modes
+    .slice(1)
+    .filter((item) => token.modes?.[item.id] !== undefined)
+    .map((item) => item.name);
   return (
     <li className="list-none">
       <Popover
@@ -262,7 +267,11 @@ function TokenRow({
               <TooltipTrigger render={<span className="flex shrink-0 text-muted-foreground" />}>
                 <LayersIcon aria-hidden className="size-3" />
               </TooltipTrigger>
-              <TooltipPopup>{gt("Has its own value in other modes")}</TooltipPopup>
+              <TooltipPopup>
+                {ownModes.length > 0
+                  ? gt("Has its own value in {modes}", { modes: ownModes.join(", ") })
+                  : gt("Has its own value in other modes")}
+              </TooltipPopup>
             </Tooltip>
           ) : null}
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">

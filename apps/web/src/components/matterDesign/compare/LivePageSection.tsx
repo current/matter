@@ -30,6 +30,9 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
   const saved = editor.frame(frameId)?.liveUrl ?? null;
   const value = draft ?? saved ?? "";
   const invalid = draft !== null && draft.trim() !== "" && liveUrlFromInput(draft) === null;
+  // A draft (a mistyped one too) clears with the same ×, so an error never hides the way out.
+  const clearable = !readOnly && (draft !== null ? draft !== "" : saved !== null);
+  const clearLabel = saved ? gt("Remove live page") : gt("Clear");
   const save = (liveUrl: string | null) =>
     void editor.run({ kind: "layout", frames: [{ id: frameId, liveUrl }] });
   const commit = (text: string) => {
@@ -71,21 +74,26 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
             }
           }}
         />
-        {saved && !readOnly && draft === null ? (
+        {clearable ? (
           <Tooltip>
             <TooltipTrigger
               render={
                 <button
                   type="button"
-                  aria-label={gt("Remove live page")}
+                  aria-label={clearLabel}
                   className="-me-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                  onClick={() => save(null)}
+                  // Keeps the field from committing its draft on the blur this press would cause.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setDraft(null);
+                    if (saved) save(null);
+                  }}
                 />
               }
             >
               <XIcon aria-hidden className="size-3" />
             </TooltipTrigger>
-            <TooltipPopup>{gt("Remove live page")}</TooltipPopup>
+            <TooltipPopup>{clearLabel}</TooltipPopup>
           </Tooltip>
         ) : null}
       </span>
