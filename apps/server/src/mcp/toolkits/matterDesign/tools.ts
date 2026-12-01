@@ -12,6 +12,7 @@ import {
   CanvasResourceUpdateInput,
   DesignFrameId,
   DesignLayerId,
+  DesignLayersEditInput,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -58,7 +59,7 @@ const FrameInput = Schema.Struct({ ...CanvasPageInput.fields, frameId: DesignFra
 const GuideTool = Tool.make("design_guide", {
   ...shared,
   description:
-    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from the brief before the first write and the mandatory screenshot review to design quality and the HTML the canvas accepts. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame.',
+    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from the brief before the first write and the mandatory screenshot review to design quality and the HTML the canvas accepts. On a new design, write the brief (moods, palette hexes with roles, type, direction) as chat text in the same response, before this call. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame.',
   parameters: Schema.Struct({
     topic: Schema.optional(Schema.Literals(["guide", "mobile-status-bar"])),
   }),
@@ -86,7 +87,7 @@ const CreateInput = Schema.Struct({
 
 const CreateCanvasTool = Tool.make("design_create_canvas", {
   ...shared,
-  description: `Create a design work (a file) with one page and link this chat to it, after posting the design brief; use a fresh UUID as id and a real title. ${GUIDE_FIRST}`,
+  description: `Create a design work (a file) with one page and link this chat to it; use a fresh UUID as id and a real title. For a new design, call it only after the brief (moods, palette hexes, type, direction) is posted as a text block in your response; a brief decided only in your thinking was never sent. ${GUIDE_FIRST}`,
   parameters: CreateInput,
   success: Result,
 })
@@ -161,7 +162,7 @@ const UpdatePagesTool = Tool.make("design_update_pages", {
 
 const PutFrameTool = Tool.make("design_put_frame", {
   ...shared,
-  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults; then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults (product UI: background #FFFFFF); then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({ ...CanvasPutFrameInput.fields, verdict: Verdict }),
   success: Result,
 })
@@ -245,10 +246,23 @@ const ReadSelectionTool = Tool.make("design_read_selection", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+/** The agent's batch: its operations' description is read while the batch is composed. */
+const AgentLayersEdit = Schema.Struct({
+  ...DesignLayersEditInput.fields,
+  operations: DesignLayersEditInput.fields.operations.annotate({
+    description:
+      "At most ONE insert_html or replace_html per call (a second is refused and nothing applies): two rows are two calls. set_text, set_styles, duplicate, move and delete batch freely.",
+  }),
+});
+
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
-  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: write incrementally. Each call adds ONE visual group with one insert_html (a nav bar, a headline block, one list row, a button row, a card shell) of about 12 elements or 1,200 characters of HTML: never a whole screen or a whole card in one call; the user watches each write land. For repeats, duplicate the first item, then retext copies with set_text on duplicates[].textLayers IDs. Use flex, gap and padding with margin:0 resets; no margins for spacing, no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
-  parameters: Schema.Struct({ ...CanvasEditLayersInput.fields, verdict: Verdict }),
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 12 elements (an inline SVG counts as one) or 1,200 characters: a nav bar, a headline block, one list row, a button row, a card shell. Never a whole screen, card or section in one call: a new section is its container with only the heading, then each row in its own call (parentId the container), so a heading and three rows is four calls. Take design_screenshot after each section and at least every 2 writes (a third write without one is refused); the user watches each write land. For repeats, duplicate the first item, then retext copies with set_text on duplicates[].textLayers IDs. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasEditLayersInput.fields,
+    edit: AgentLayersEdit,
+    verdict: Verdict,
+  }),
   success: Result,
 })
   .annotate(Tool.Readonly, false)
@@ -333,7 +347,7 @@ const FinishTool = Tool.make("design_finish", {
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
-  description: `See a frame (or a section with layerId, or the whole page) as a PNG rendered as the user sees it. MANDATORY after each section: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
+  description: `See a frame (or a section with layerId, or the whole page) as a PNG rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     frameId: Schema.optional(DesignFrameId),
