@@ -1,14 +1,18 @@
 import type { MatterTask, ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { makeThreadFixture } from "../../test-fixtures";
 import {
   applyTaskMoves,
+  awaitingTaskIds,
   describeTaskDueDate,
   groupTasksByStatus,
   isTaskOverdue,
   listViewTasks,
   planTaskMove,
+  splitAwaitingTasks,
   taskPrompt,
+  taskThreadState,
 } from "./matterTasks.logic";
 import { resolveTaskAgentChoice, taskModelSelection } from "./taskAgent";
 
@@ -26,6 +30,7 @@ const task = (overrides: Partial<MatterTask> & Pick<MatterTask, "id">): MatterTa
   workspaceMode: "local",
   interactionMode: "default",
   linkedThreadRef: null,
+  createdByThreadRef: null,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-01T00:00:00.000Z",
   completedAt: null,
@@ -214,5 +219,92 @@ describe("resolveTaskAgentChoice", () => {
       model: "big",
       options: [{ id: "effort", value: "low" }],
     });
+  });
+});
+
+describe("awaiting you", () => {
+  const ref = { environmentId: "env-1", threadId: "thread-1" };
+  const run = (status: "completed" | "failed" | "running") => ({
+    runId: "run-1" as never,
+    status,
+    assistantMessageId: null,
+    requestedAt: "2026-11-01T10:00:00.000Z",
+    startedAt: "2026-11-01T10:00:00.000Z",
+    completedAt: status === "running" ? null : "2026-11-01T10:05:00.000Z",
+  });
+  const runtime = (status: "running" | "failed") => ({
+    status,
+    activeRunId: status === "running" ? ("run-1" as never) : null,
+    providerInstanceId: "codex" as never,
+    providerName: "Codex",
+    lastError: status === "failed" ? "Provider turn failed." : null,
+    updatedAt: "2026-11-01T10:05:00.000Z",
+  });
+  const thread = (overrides: Parameters<typeof makeThreadFixture>[0]) =>
+    makeThreadFixture({
+      environmentId: "env-1" as never,
+      id: "thread-1" as never,
+      runtime: null,
+      latestRun: run("completed"),
+      ...overrides,
+    });
+  const states = {
+    needs: thread({ hasPendingApprovals: true }),
+    plan: thread({ interactionMode: "plan", hasActionableProposedPlan: true }),
+    failed: thread({ latestRun: run("failed"), runtime: runtime("failed") }),
+    running: thread({ latestRun: run("running"), runtime: runtime("running") }),
+    done: thread({}),
+  };
+
+  it("reads the linked thread's state, with a settled plan as Plan ready", () => {
+    for (const [state, shell] of Object.entries(states)) {
+      expect(taskThreadState(shell)).toBe(state);
+    }
+    expect(taskThreadState(null)).toBe("idle");
+    expect(
+      taskThreadState(
+        thread({
+          interactionMode: "plan",
+          hasActionableProposedPlan: true,
+          latestRun: run("running"),
+          runtime: runtime("running"),
+        }),
+      ),
+    ).toBe("running");
+    expect(
+      taskThreadState(
+        thread({
+          latestRun: run("failed"),
+          runtime: runtime("failed"),
+          lastVisitedAt: "2026-11-01T10:06:00.000Z",
+        }),
+      ),
+    ).not.toBe("failed");
+  });
+
+  it("holds open linked tasks whose thread needs the user", () => {
+    const tasks = [
+      task({ id: "needs", linkedThreadRef: ref }),
+      task({ id: "unlinked" }),
+      task({ id: "done", status: "done", linkedThreadRef: ref }),
+      task({ id: "missing", linkedThreadRef: { environmentId: "env-1", threadId: "gone" } }),
+    ];
+    for (const [state, shell] of Object.entries(states)) {
+      const awaiting = awaitingTaskIds(tasks, [shell]);
+      expect([...awaiting]).toEqual(
+        state === "needs" || state === "plan" || state === "failed" ? ["needs"] : [],
+      );
+    }
+    const other = { ...states.needs, environmentId: "env-2" as never };
+    expect(awaitingTaskIds(tasks, [other]).size).toBe(0);
+  });
+
+  it("splits awaiting tasks out in board order", () => {
+    const { awaiting, rest } = splitAwaitingTasks(
+      [task({ id: "b", order: 1 }), task({ id: "a", order: 0 }), task({ id: "c", order: 2 })],
+      new Set(["c", "a"]),
+    );
+    expect(awaiting.map((entry) => entry.id)).toEqual(["a", "c"]);
+    expect(rest.map((entry) => entry.id)).toEqual(["b"]);
   });
 });

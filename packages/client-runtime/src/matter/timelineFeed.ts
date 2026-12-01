@@ -376,6 +376,12 @@ function timelineAt(item: MatterThreadItem, sort: MatterTimelineSort): number | 
   return Number.isFinite(at) ? at : null;
 }
 
+/** Newest first by the list's sort; a timestamp that doesn't parse sorts last. */
+function timelineNewestFirst(sort: MatterTimelineSort) {
+  return (left: MatterThreadItem, right: MatterThreadItem) =>
+    (timelineAt(right, sort) ?? 0) - (timelineAt(left, sort) ?? 0);
+}
+
 /** How long a working row has run: the column it shows, so the section sorts by it too. */
 function runningAt(item: MatterThreadItem): number {
   const at = Date.parse(item.runningSince ?? item.activityAt);
@@ -469,8 +475,7 @@ export function buildTimelineSections<T extends MatterThreadItem>(
       }
     }
   }
-  const newestFirst = (left: T, right: T) =>
-    (timelineAt(right, options.sort) ?? 0) - (timelineAt(left, options.sort) ?? 0);
+  const newestFirst = timelineNewestFirst(options.sort);
   const latestStartFirst = (left: T, right: T) => runningAt(right) - runningAt(left);
   const sections: MatterTimelineSection<T>[] = [];
   for (const kind of FIXED_ORDER) {
@@ -507,6 +512,36 @@ export function buildTimelineSections<T extends MatterThreadItem>(
     });
   }
   return sections;
+}
+
+/**
+ * What attention cycling visits, in order: the Needs you section as the Timeline shows it, then
+ * finished chats nobody has opened yet, newest first. Settled and snoozed chats are left out.
+ */
+export function matterAttentionQueue(
+  items: ReadonlyArray<MatterThreadItem>,
+  options: { readonly needsChildParents: ReadonlySet<string>; readonly sort: MatterTimelineSort },
+): ReadonlyArray<string> {
+  const needs: MatterThreadItem[] = [];
+  const unseen: MatterThreadItem[] = [];
+  for (const item of items) {
+    if (timelineRaisesHand(item, options.needsChildParents)) needs.push(item);
+    else if (item.attention === "review" && item.unread && !item.settled && !item.snoozed) {
+      unseen.push(item);
+    }
+  }
+  const newestFirst = timelineNewestFirst(options.sort);
+  return [...needs.sort(newestFirst), ...unseen.sort(newestFirst)].map((item) => item.key);
+}
+
+/** The chat after the open one, wrapping; the first when the open one isn't queued. */
+export function nextAttentionKey(
+  queue: ReadonlyArray<string>,
+  activeKey: string | null,
+): string | null {
+  if (queue.length === 0) return null;
+  const index = activeKey === null ? -1 : queue.indexOf(activeKey);
+  return queue[(index + 1) % queue.length] ?? null;
 }
 
 /** The Settled section before any of its rows are local, when they all wait on a page read. */

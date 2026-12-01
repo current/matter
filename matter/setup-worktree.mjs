@@ -23,6 +23,13 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   });
 }
 
+// Evals read the repo root .env; one shared key file outside every checkout keeps it out of git.
+const evalsEnv = NodePath.join(process.env.HOME ?? "", ".antimatter", "evals.env");
+const worktreeEnv = NodePath.join(worktree, ".env");
+if (NodeFS.existsSync(evalsEnv) && !NodeFS.existsSync(worktreeEnv)) {
+  NodeFS.symlinkSync(evalsEnv, worktreeEnv);
+}
+
 // pnpm's own state; every other dot entry is a per-checkout cache (vite, vitest, check:changed).
 const KEEP_DOT_ENTRIES = new Set([".bin", ".modules.yaml", ".pnpm"]);
 

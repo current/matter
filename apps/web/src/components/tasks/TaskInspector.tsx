@@ -9,13 +9,14 @@ import {
   type MatterTask,
   type MatterTaskPriority,
   type MatterTaskStatus,
+  type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
   type ProjectId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import {
   ArrowUpRightIcon,
   CalendarIcon,
@@ -114,6 +115,7 @@ export function TaskInspector({
         </button>
       </div>
       <TaskNoteField key={`note-${task.id}`} task={task} onCommit={(note) => update({ note })} />
+      {task.createdByThreadRef ? <TaskFiledBy threadRef={task.createdByThreadRef} /> : null}
       <div className="mtk-inspector-tools">
         <TaskSchedulePicker task={task} onChange={update} />
         <TaskProjectPicker
@@ -133,6 +135,25 @@ export function TaskInspector({
         startRef={startRef}
       />
     </aside>
+  );
+}
+
+function TaskFiledBy({ threadRef }: { readonly threadRef: MatterTaskThreadRef }) {
+  const { thread } = useTaskThread(threadRef);
+  const openThread = useOpenTaskThread();
+  if (thread === null) return null;
+  return (
+    <button type="button" className="mtk-link mtk-filed-by" onClick={() => openThread(threadRef)}>
+      <span className="mtk-filed-by-text">
+        <T>
+          Filed by{" "}
+          <span className="mtk-filed-by-title">
+            <Var>{thread.title}</Var>
+          </span>
+        </T>
+      </span>
+      <ArrowUpRightIcon aria-hidden />
+    </button>
   );
 }
 
@@ -510,7 +531,9 @@ function TaskAgentSection({
       {hasLinkedThread && task.linkedThreadRef ? (
         <div className="mtk-agent-linked" data-state={linked.state}>
           <span className="mtk-dot" aria-hidden />
-          <span className="mtk-agent-linked-state">{threadStateLabel(linked.state)}</span>
+          <span className="mtk-agent-linked-state">
+            {threadStateLabel(linked.state, linked.thread)}
+          </span>
           <span className="mtk-agent-linked-title">{linked.thread?.title}</span>
           <button
             type="button"

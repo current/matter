@@ -1,4 +1,13 @@
-import { type MatterTask, type MatterTaskMove, type MatterTaskStatus } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  type MatterTask,
+  type MatterTaskMove,
+  type MatterTaskStatus,
+  type MatterTaskThreadRef,
+} from "@t3tools/contracts";
+
+import { isLatestRunSettled } from "../../session-logic";
+import { resolveSidebarRowStatus } from "../Sidebar.logic";
 
 const STATUS_RANK: Record<MatterTaskStatus, number> = {
   todo: 0,
@@ -113,7 +122,77 @@ export function taskPrompt(task: Pick<MatterTask, "title" | "note">): string {
   return note.length === 0 ? task.title : `${task.title}\n\n${note}`;
 }
 
-export type MatterTaskThreadState = "running" | "needs" | "done" | "failed" | "idle";
+export type MatterTaskThreadState = "running" | "needs" | "plan" | "done" | "failed" | "idle";
+
+export function taskThreadState(thread: EnvironmentThreadShell | null): MatterTaskThreadState {
+  if (thread === null) return "idle";
+  const status = resolveSidebarRowStatus(thread);
+  switch (status) {
+    case "approval":
+    case "input":
+    case "request":
+    case "limited":
+      return "needs";
+    case "preparing":
+    case "working":
+      return "running";
+    case "failed":
+      return "failed";
+  }
+  if (status === "waiting" && thread.runtime?.status === "running") return "running";
+  if (
+    thread.interactionMode === "plan" &&
+    thread.hasActionableProposedPlan &&
+    isLatestRunSettled(thread.latestRun, thread.runtime)
+  ) {
+    return "plan";
+  }
+  return status === "ready" && thread.latestRun?.status === "completed" ? "done" : "idle";
+}
+
+function taskThreadKey(ref: MatterTaskThreadRef): string {
+  return `${ref.environmentId}\u0000${ref.threadId}`;
+}
+
+function isTaskAwaitingYou(
+  task: Pick<MatterTask, "status" | "linkedThreadRef">,
+  state: MatterTaskThreadState,
+): boolean {
+  if (task.status === "done" || task.linkedThreadRef === null) return false;
+  return state === "needs" || state === "plan" || state === "failed";
+}
+
+/** Ids of open tasks whose linked thread is waiting on the user, read from every thread shell. */
+export function awaitingTaskIds(
+  tasks: ReadonlyArray<MatterTask>,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlySet<string> {
+  const byKey = new Map(
+    threads.map((thread) => [
+      taskThreadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      thread,
+    ]),
+  );
+  const ids = new Set<string>();
+  for (const task of tasks) {
+    if (task.linkedThreadRef === null) continue;
+    const thread = byKey.get(taskThreadKey(task.linkedThreadRef)) ?? null;
+    if (isTaskAwaitingYou(task, taskThreadState(thread))) ids.add(task.id);
+  }
+  return ids;
+}
+
+/** Splits tasks into those awaiting the user (board order) and the rest. */
+export function splitAwaitingTasks(
+  tasks: ReadonlyArray<MatterTask>,
+  awaitingIds: ReadonlySet<string>,
+) {
+  const sorted = sortTasks(tasks);
+  return {
+    awaiting: sorted.filter((task) => awaitingIds.has(task.id)),
+    rest: sorted.filter((task) => !awaitingIds.has(task.id)),
+  };
+}
 
 /** Days from today (-1, 0, 1) when the date is that close, else null, plus a short label. */
 export function describeTaskDueDate(

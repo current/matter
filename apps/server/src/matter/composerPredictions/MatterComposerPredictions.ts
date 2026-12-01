@@ -30,7 +30,7 @@ import {
   type PredictionRoute,
   TURN_ENDED_RUN_STATUSES,
 } from "./predictionPolicy.ts";
-import { sanitizePrediction } from "./predictionText.ts";
+import { predictionTask, sanitizePrediction } from "./predictionText.ts";
 
 const START_DELAY = Duration.seconds(1);
 const HARD_TIMEOUT = Duration.seconds(20);
@@ -103,7 +103,7 @@ const make = Effect.gen(function* () {
     });
 
   const timedAttempt = (route: PredictionRoute, threadId: ThreadId, transcript: string) =>
-    runner.run({ route, threadId, transcript }).pipe(
+    runner.run({ route, threadId, task: predictionTask(transcript) }).pipe(
       Effect.timed,
       Effect.tap(([elapsed]) => Effect.sync(() => latency.record(Duration.toMillis(elapsed)))),
       Effect.map(([, raw]) => raw),

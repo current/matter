@@ -58,6 +58,7 @@ describe("MatterTasksService", () => {
         workspaceMode: "local",
         interactionMode: "default",
         linkedThreadRef: null,
+        createdByThreadRef: null,
         completedAt: null,
       });
       assert.strictEqual(first.createdAt, first.updatedAt);
@@ -209,6 +210,34 @@ describe("MatterTasksService", () => {
       );
       const task = yield* service.create({ title: "Fresh" });
       assert.deepStrictEqual(yield* (yield* restarted).list, [task]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("reads tasks saved before tasks recorded the thread that filed them", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      yield* fileSystem.makeDirectory(config.stateDir, { recursive: true });
+      const service = yield* restarted;
+      const { createdByThreadRef: _, ...legacy } = yield* service.create({ title: "Old" });
+      yield* fileSystem.writeFileString(
+        yield* tasksFilePath,
+        JSON.stringify({ version: 1, tasks: [legacy] }),
+      );
+      const [task] = yield* (yield* restarted).list;
+      assert.strictEqual(task?.title, "Old");
+      assert.isNull(task?.createdByThreadRef);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("records the thread that filed a task", () =>
+    Effect.gen(function* () {
+      const service = yield* MatterTasksService.MatterTasksService;
+      const ref = { environmentId: "env-1", threadId: "thread-1" };
+      const task = yield* service.create({ title: "Follow-up" }, { createdByThreadRef: ref });
+      assert.deepStrictEqual(task.createdByThreadRef, ref);
+      const updated = yield* service.update(task.id, { status: "done" });
+      assert.deepStrictEqual(updated.createdByThreadRef, ref);
     }).pipe(Effect.provide(layer)),
   );
 
