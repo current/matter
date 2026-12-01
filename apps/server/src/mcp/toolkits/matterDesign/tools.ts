@@ -1,0 +1,367 @@
+import {
+  CANVAS_MEASURE_MAX_STYLED_LAYERS,
+  CanvasCreateInput,
+  CanvasDuplicateInput,
+  CanvasEditLayersInput,
+  CanvasId,
+  CanvasListInput,
+  CanvasPageChangeInput,
+  CanvasPageInput,
+  CanvasPageLayoutInput,
+  CanvasPutFrameInput,
+  CanvasResourceUpdateInput,
+  DesignFrameId,
+  DesignLayerId,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { Prompt, Tool, Toolkit } from "effect/ai";
+
+import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
+import { DEVICE_SIZES_TEXT, GUIDE_FIRST } from "./guide.ts";
+
+// Matter fork: listed only while the matter-design add-on is on (see McpHttpServer).
+
+const shared = {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    MatterDesignService.MatterDesignService,
+    ProjectService.ProjectService,
+  ],
+};
+
+/** JSON results; MCP requires an object output schema. */
+const Result = Schema.Record(Schema.String, Schema.Unknown);
+/** Text results reach the model as plain text rather than an escaped JSON string. */
+const TextResult = Schema.Struct({ text: Schema.String });
+const asText = (result: { readonly text: string }) => [
+  Prompt.makePart("text", { text: result.text }),
+];
+
+/** The review verdict an agent sends with a write after a screenshot; never stored. */
+const Verdict = Schema.optional(
+  Schema.String.check(Schema.isMaxLength(1000)).annotate({
+    description:
+      'One line reviewing your last screenshot: "Verdict: <what passes>; fixing <what fails>".',
+  }),
+);
+const SearchText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
+const FrameInput = Schema.Struct({ ...CanvasPageInput.fields, frameId: DesignFrameId });
+
+const GuideTool = Tool.make("design_guide", {
+  ...shared,
+  description:
+    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from the brief before the first write and the mandatory screenshot review to design quality and the HTML the canvas accepts. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame.',
+  parameters: Schema.Struct({
+    topic: Schema.optional(Schema.Literals(["guide", "mobile-status-bar"])),
+  }),
+  success: TextResult,
+  toModelOutput: asText,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const ListTool = Tool.make("design_list", {
+  ...shared,
+  description: `Find design works and folders on this computer, to reuse one before creating another; archived:true reads the archive. ${GUIDE_FIRST}`,
+  parameters: CanvasListInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const CreateInput = Schema.Struct({
+  id: CanvasId,
+  title: CanvasCreateInput.fields.title,
+  folderId: CanvasCreateInput.fields.folderId,
+  linkToCurrentProject: Schema.optional(Schema.Boolean),
+});
+
+const CreateCanvasTool = Tool.make("design_create_canvas", {
+  ...shared,
+  description: `Create a design work (a file) with one page and link this chat to it, after posting the design brief; use a fresh UUID as id and a real title. ${GUIDE_FIRST}`,
+  parameters: CreateInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const OpenCanvasTool = Tool.make("design_open_canvas", {
+  ...shared,
+  description: `Link this chat to an existing work and page to continue it; it does not move the user's view. ${GUIDE_FIRST}`,
+  parameters: CanvasPageInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const ReadCanvasTool = Tool.make("design_read_canvas", {
+  ...shared,
+  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, plus the work's pages and assets with font weights. ${GUIDE_FIRST}`,
+  parameters: CanvasPageInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const CreateFolderTool = Tool.make("design_create_folder", {
+  ...shared,
+  description: `Create a folder for design works, optionally inside folderId. ${GUIDE_FIRST}`,
+  parameters: CreateInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const UpdateCanvasTool = Tool.make("design_update_canvas", {
+  ...shared,
+  description: `Rename, move, archive or restore a work or folder; give a work still titled "Untitled…" a real title. linkToCurrentProject ties a work to this chat's project. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    id: CanvasId,
+    title: CanvasResourceUpdateInput.fields.title,
+    folderId: CanvasResourceUpdateInput.fields.folderId,
+    archived: CanvasResourceUpdateInput.fields.archived,
+    linkToCurrentProject: Schema.optional(Schema.Boolean),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const DuplicateCanvasTool = Tool.make("design_duplicate_canvas", {
+  ...shared,
+  description: `Copy a whole work with every page and frame under a fresh id and title (comments stay behind); to copy one layer use design_edit_layers' duplicate. ${GUIDE_FIRST}`,
+  parameters: CanvasDuplicateInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const UpdatePagesTool = Tool.make("design_update_pages", {
+  ...shared,
+  description: `Create, rename, reorder, re-icon or delete pages and page-list dividers in a work; deleting a page deletes its frames, and a divider id is never a pageId. ${GUIDE_FIRST}`,
+  parameters: CanvasPageChangeInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true);
+
+const PutFrameTool = Tool.make("design_put_frame", {
+  ...shared,
+  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults; then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({ ...CanvasPutFrameInput.fields, verdict: Verdict }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true);
+
+const ReadLayersTool = Tool.make("design_read_layers", {
+  ...shared,
+  description: `Explore one frame's layers as a compact tree (tag, name, layer ID, size, text previews with their text layer IDs), narrowed by layerId and depth; format "html" only for the subtree you will rework. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    layerId: Schema.optional(DesignLayerId),
+    depth: Schema.optional(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: DESIGN_TREE_MAX_DEPTH })),
+    ),
+    format: Schema.optional(Schema.Literals(["tree", "html"])),
+  }),
+  success: TextResult,
+  toModelOutput: asText,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const FindLayersTool = Tool.make("design_find_layers", {
+  ...shared,
+  description: `Find element layers on a page by text, layer name or tag (case-insensitive substring; * anchors to the whole value), optionally inside one frame or subtree. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    frameId: Schema.optional(DesignFrameId),
+    layerId: Schema.optional(DesignLayerId),
+    text: Schema.optional(SearchText),
+    name: Schema.optional(SearchText),
+    tag: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{0,15}$/))),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const ReadCodeTool = Tool.make("design_read_code", {
+  ...shared,
+  description: `Export a frame or one layer's subtree as a React component (inline styles or Tailwind) to bring a design into a codebase. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    layerId: Schema.optional(DesignLayerId),
+    format: Schema.optional(Schema.Literals(["inline", "tailwind"])),
+  }),
+  success: TextResult,
+  toModelOutput: asText,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const ReadStylesTool = Tool.make("design_read_styles", {
+  ...shared,
+  description: `Get exact computed CSS and boxes (frame pixels) of up to ${CANVAS_MEASURE_MAX_STYLED_LAYERS} element layers, as an open Matter window lays them out: for code export and for sizing a frame to its content. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    layerIds: Schema.Array(DesignLayerId).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(CANVAS_MEASURE_MAX_STYLED_LAYERS),
+    ),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const ReadSelectionTool = Tool.make("design_read_selection", {
+  ...shared,
+  description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({}),
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const EditLayersTool = Tool.make("design_edit_layers", {
+  ...shared,
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: write incrementally. Each call adds ONE visual group with one insert_html (a nav bar, a headline block, one list row, a button row, a card shell) of about 12 elements or 1,200 characters of HTML: never a whole screen or a whole card in one call; the user watches each write land. For repeats, duplicate the first item, then retext copies with set_text on duplicates[].textLayers IDs. Use flex, gap and padding with margin:0 resets; no margins for spacing, no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({ ...CanvasEditLayersInput.fields, verdict: Verdict }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true);
+
+const UpdateLayoutTool = Tool.make("design_update_layout", {
+  ...shared,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. Frames never grow to fit: set height to the last section's y + height from design_read_styles plus its padding, never a guess. ${GUIDE_FIRST}`,
+  parameters: CanvasPageLayoutInput,
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true);
+
+const AddFontTool = Tool.make("design_add_font", {
+  ...shared,
+  description: `Add a Google Fonts family (exact name, e.g. "Inter") to a work before styling text with it; returns the weights the work now has, and an error means it is not on Google Fonts. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    workId: CanvasId,
+    family: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const ImportAssetTool = Tool.make("design_import_asset", {
+  ...shared,
+  description: `Import a PNG, JPEG, WebP, GIF or WOFF2 file from this chat's workspace into a work (2 MiB each), then use <img src="matter-asset:ASSET_ID"> or font-family 'Canvas-ASSET_ID'. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    workId: CanvasId,
+    assetId: CanvasId,
+    path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const ListCommentsTool = Tool.make("design_list_comments", {
+  ...shared,
+  description: `Read the comment threads the user pinned on a page (open by default); make the change, then answer with design_reply_comment. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    status: Schema.optional(Schema.Literals(["open", "resolved", "all"])),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const ReplyCommentTool = Tool.make("design_reply_comment", {
+  ...shared,
+  description: `Reply to a comment thread to say what you changed, with resolve:true when it is done; use a fresh messageId. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    threadId: CanvasId,
+    messageId: CanvasId,
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+    resolve: Schema.optional(Schema.Boolean),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+const FinishTool = Tool.make("design_finish", {
+  ...shared,
+  description: `MUST call this when you are done creating or editing: it ends your design session and clears the working indicator on the canvas. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({}),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
+export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
+  failure: shared.failure,
+  dependencies: shared.dependencies,
+  description: `See a frame (or a section with layerId, or the whole page) as a PNG rendered as the user sees it. MANDATORY after each section: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    frameId: Schema.optional(DesignFrameId),
+    layerId: Schema.optional(DesignLayerId),
+    scale: Schema.optional(Schema.Literals([1, 2])),
+    maxSide: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 256, maximum: 2048 }))),
+  }),
+  success: Schema.Struct({
+    frameId: Schema.NullOr(Schema.String),
+    layerId: Schema.NullOr(Schema.String),
+    review: Schema.String,
+    screenshot: Schema.Struct({
+      mimeType: Schema.Literal("image/png"),
+      data: Schema.String,
+      width: Schema.Int,
+      height: Schema.Int,
+    }),
+  }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+export const MatterDesignScreenshotToolkit = Toolkit.make(MatterDesignScreenshotTool);
+
+export const MatterDesignToolkit = Toolkit.make(
+  GuideTool,
+  ListTool,
+  CreateCanvasTool,
+  OpenCanvasTool,
+  ReadCanvasTool,
+  CreateFolderTool,
+  UpdateCanvasTool,
+  DuplicateCanvasTool,
+  UpdatePagesTool,
+  PutFrameTool,
+  ReadLayersTool,
+  FindLayersTool,
+  ReadCodeTool,
+  ReadStylesTool,
+  ReadSelectionTool,
+  EditLayersTool,
+  UpdateLayoutTool,
+  AddFontTool,
+  ImportAssetTool,
+  ListCommentsTool,
+  ReplyCommentTool,
+  FinishTool,
+);

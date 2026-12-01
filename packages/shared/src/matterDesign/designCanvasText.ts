@@ -1,14 +1,6 @@
-// FILE: designCanvasText.ts
-// Purpose: Rich text in the canvas layer model. A text block is an element that holds text
-//          layers and, for styled ranges, plain `span` layers that hold only text and only
-//          typography declarations. A styled range is therefore an ordinary inline element layer
-//          with its own stable ID: no new node type, so stored works and agents' HTML need nothing
-//          new. The editor, the agent reads, the code export and the store share these rules, so
-//          they agree on what one block of text is and how an edit to it is written.
-// Layer: Shared canvas model (pure, no DOM)
-// Exports: DESIGN_TEXT_TAGS, DESIGN_TEXT_RANGE_PROPERTIES, designTextBlockKind,
-//          isDesignTextRangeSpan, designTextRuns, normalizeDesignTextRuns, styleDesignTextRange,
-//          designTextEditOperations and the style helpers they use
+// Styled text ranges are plain `span` layers holding only text and typography, so stored works
+// and agents' HTML need no new node type. Editor, agent reads, code export and store share
+// these rules so they agree on what one text block is.
 
 import type { DesignLayer, DesignLayerAppliedEdit } from "@t3tools/contracts";
 import { DESIGN_VOID_TAGS, declaredStyles, designStyleKey } from "./designCanvasLayers.ts";
@@ -107,13 +99,9 @@ export function isDesignTextRangeSpan(nodes: Nodes, id: string): boolean {
 }
 
 /**
- * The one predicate for text blocks. "plain": an element that holds only text (or nothing, when
- * its tag holds text): edited in place as before. "rich": text with styled ranges, edited in
- * place as one block; its spans are not layers on the canvas or in the layers panel. A range
- * is part of a text: the block also holds text of its own or another range. A span holding all
- * of the text (a button's label) is a layer of its own, so that block is null, like
- * anything else that keeps its children as layers. A flex or grid container is never rich:
- * there each span is a box of its own.
+ * "plain": only text, edited in place. "rich": text with styled ranges, edited as one block whose
+ * spans are not layers. Null when a span holds all the text (it is its own layer), for flex or
+ * grid containers (each span is a box), and for anything else that keeps children as layers.
  */
 export function designTextBlockKind(nodes: Nodes, id: string): "plain" | "rich" | null {
   const node = nodes.get(id);
@@ -322,13 +310,9 @@ const sameRuns = (a: readonly DesignTextRun[], b: readonly DesignTextRun[]) =>
   );
 
 /**
- * The layer edit that turns a text block's children into `runs`, written with the operations
- * every client already replays: deletes (in document order, so an undo puts each back before
- * its old neighbour), set_attributes and set_text on what is kept, and insert_layers with IDs
- * from `newId` for new spans and text. Kept layers never move: a span keeps its ID for the first
- * styled run that came from it, in order, and unstyled runs reuse the block's own text layers
- * between them, so ranges an edit does not touch keep their identity. Null when the runs already
- * match the block (also when only the spans' grouping differs).
+ * The edit turning a block's children into `runs` with operations every client replays. Deletes
+ * go in document order so undo restores neighbours; kept spans and text layers keep their IDs
+ * and never move, so untouched ranges keep their identity. Null when the runs already match.
  */
 export function designTextEditOperations(
   nodes: Nodes,

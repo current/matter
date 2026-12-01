@@ -1,0 +1,756 @@
+// @effect-diagnostics globalDate:off -- Promise-based tool logic; activity expiry and export dates use wall time.
+import {
+  CANVAS_ACTIVITY_MAX_LAYERS,
+  type ThreadId,
+  type CanvasAgentActivityKind,
+  type CanvasEditLayersInput,
+  type CanvasListInput,
+  type CanvasPageChangeInput,
+  type CanvasPageInput,
+  type CanvasPageLayoutInput,
+  type CanvasPutFrameInput,
+  type CanvasDuplicateInput,
+  type CanvasWork,
+  type DesignFrame,
+  type DesignLayerEdit,
+  type ProjectId,
+} from "@t3tools/contracts";
+import { canvasNodeToReact } from "@t3tools/shared/matterDesign/designCanvasCode";
+import {
+  designLayerSubtree,
+  isDesignSvgLayer,
+  serializeDesignLayers,
+} from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
+
+import { importCanvasAsset } from "../../../matter/design/canvasAssets.ts";
+import {
+  canvasSelectedItems,
+  readCanvasChatSelection,
+} from "../../../matter/design/canvasChatSelection.ts";
+import type { makeCanvasFontService } from "../../../matter/design/canvasFonts.ts";
+import type { makeCanvasLibraryStore } from "../../../matter/design/canvasLibraryStore.ts";
+import {
+  hasCanvasRenderClient,
+  requestCanvasMeasure,
+  requestCanvasRender,
+} from "../../../matter/design/canvasRenderRequests.ts";
+import type { CanvasTurnCaller } from "../../../matter/design/canvasTurnHistory.ts";
+import {
+  findDesignLayers,
+  formatDesignLayerTree,
+  planDesignLayerTree,
+} from "../../../matter/design/designCanvasRead.ts";
+import {
+  CANVAS_SCREENSHOT_REVIEW,
+  CANVAS_VERDICT_MISSING,
+  MATTER_DESIGN_GUIDE_TOPICS,
+} from "./guide.ts";
+
+/** How long a frame shows "agent working" after the agent's latest read or write. */
+const ACTIVITY_TTL_MS = 40_000;
+const FIND_DEFAULT_LIMIT = 30;
+/** Chats kept waiting for a verdict; the oldest are forgotten past this many. */
+const VERDICT_CHATS_MAX = 1000;
+/** A copy's text layers with their text, so the agent can retext the copy straight away. */
+const TEXT_LAYERS_PER_COPY = 20;
+
+const receipt = (work: CanvasWork) => ({
+  workId: work.id,
+  title: work.title,
+  projectId: work.projectId,
+  pages: work.pages.map((page) => ({
+    id: page.id,
+    title: page.title,
+    views: page.frames.length,
+    openComments: page.comments.filter((thread) => thread.status === "open").length,
+    ...(page.icon ? { icon: page.icon } : {}),
+  })),
+  // Separator lines in the user's page list: not pages, nothing can be drawn on them.
+  ...(work.dividers?.length ? { pageListDividers: work.dividers } : {}),
+  assets: (work.assets ?? []).map((asset) =>
+    asset.font
+      ? {
+          id: asset.id,
+          fontFamily: asset.font.family,
+          weight: asset.font.weight,
+          style: asset.font.style,
+        }
+      : asset.mimeType === "font/woff2"
+        ? { id: asset.id, name: asset.name, fontFamily: `Canvas-${asset.id}` }
+        : {
+            id: asset.id,
+            name: asset.name,
+            src: `matter-asset:${asset.id}`,
+            width: asset.width,
+            height: asset.height,
+          },
+  ),
+  updatedAt: work.updatedAt,
+});
+
+const frameSummary = (frame: DesignFrame) => ({
+  id: frame.id,
+  title: frame.title,
+  x: frame.x,
+  y: frame.y,
+  width: frame.width,
+  height: frame.height,
+  revision: frame.revision,
+  style: frame.style ?? "",
+  layers: frame.layers.nodes.length,
+  rootNodeIds: frame.layers.roots,
+});
+
+const parentMap = (frame: Pick<DesignFrame, "layers">) => {
+  const parents = new Map<string, string>();
+  for (const node of frame.layers.nodes)
+    if (node.type === "element") for (const child of node.children) parents.set(child, node.id);
+  return parents;
+};
+
+/** Readable for agents: HTML with element layer IDs, plus the text layers set_text targets. */
+const frameDetail = (frame: DesignFrame, layerId: string | undefined) => {
+  const parents = parentMap(frame);
+  const layers = layerId === undefined ? frame.layers : designLayerSubtree(frame.layers, layerId);
+  return {
+    ...frameSummary(frame),
+    ...(layerId === undefined ? {} : { layerId, parentId: parents.get(layerId) ?? null }),
+    html: serializeDesignLayers(layers),
+    textLayers: layers.nodes
+      .filter((node) => node.type === "text" && node.text.trim())
+      .map((node) => ({
+        id: node.id,
+        parentId: parents.get(node.id) ?? null,
+        text: node.type === "text" ? node.text.slice(0, 300) : "",
+      })),
+  };
+};
+
+const requireLayer = (frame: DesignFrame, layerId: string) => {
+  const layer = frame.layers.nodes.find((node) => node.id === layerId);
+  if (!layer)
+    throw new Error(`Layer not found: ${layerId}. Read the frame's tree for current IDs.`);
+  return layer;
+};
+
+/** Layer IDs per frame of one activity event; an empty list stands for the whole frame. */
+type ActivityFrames = Readonly<Record<string, readonly string[]>>;
+type Activity = {
+  workId: string;
+  pageId: string;
+  kind: CanvasAgentActivityKind;
+  frames: ActivityFrames;
+};
+
+/**
+ * Text layers have no box of their own: activity names the element that holds them. Layers
+ * inside an inline SVG name the SVG, and a styled span its text block: the one layer the user
+ * sees and selects.
+ */
+const outlined = (frame: Pick<DesignFrame, "layers">, ids: Iterable<string>) => {
+  const parents = parentMap(frame);
+  const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
+  const result = new Set<string>();
+  for (const id of ids) {
+    const node = nodes.get(id);
+    let element = node?.type === "text" ? parents.get(id) : node ? id : undefined;
+    const block = element ? parents.get(element) : undefined;
+    if (block && designTextBlockKind(nodes, block) === "rich") element = block;
+    for (let parent = element ? parents.get(element) : undefined; parent;) {
+      if (isDesignSvgLayer(nodes.get(parent))) element = parent;
+      parent = parents.get(parent);
+    }
+    if (element) result.add(element);
+  }
+  return [...result];
+};
+
+/** What one layer batch did, by kind: new layers, changed ones, removed ones. */
+function editActivity(
+  frame: DesignFrame,
+  operations: readonly DesignLayerEdit[],
+  createdNodeIds: readonly string[],
+): Omit<Activity, "workId" | "pageId">[] {
+  const created = new Set(createdNodeIds);
+  const parents = parentMap(frame);
+  const written = createdNodeIds.filter((id) => !created.has(parents.get(id) ?? ""));
+  const edited: string[] = [];
+  const deleted: string[] = [];
+  let frameEdited = false;
+  for (const operation of operations) {
+    if (operation.type === "set_frame_styles") frameEdited = true;
+    else if (operation.type === "delete" || operation.type === "replace_html")
+      deleted.push(operation.nodeId);
+    else if ("nodeId" in operation && operation.type !== "duplicate") edited.push(operation.nodeId);
+  }
+  const editedIds = outlined(
+    frame,
+    edited.filter((id) => !created.has(id)),
+  );
+  const entry = (kind: CanvasAgentActivityKind, ids: readonly string[]) => ({
+    kind,
+    frames: { [frame.id]: ids },
+  });
+  return [
+    ...(written.length > 0 ? [entry("write", outlined(frame, written))] : []),
+    ...(editedIds.length > 0 || frameEdited ? [entry("edit", frameEdited ? [] : editedIds)] : []),
+    // Deleted layers are already gone from the frame clients hold when this arrives.
+    ...(deleted.length > 0 ? [entry("delete", deleted)] : []),
+  ];
+}
+
+const pageOf = (work: CanvasWork, pageId: string) => {
+  const page = work.pages.find((candidate) => candidate.id === pageId);
+  if (!page) throw new Error("Canvas page not found.");
+  return page;
+};
+const frameOf = (work: CanvasWork, pageId: string, frameId: string) => {
+  const frame = pageOf(work, pageId).frames.find((item) => item.id === frameId);
+  if (!frame) throw new Error("Canvas view not found.");
+  return frame;
+};
+
+/** Who calls a design tool: the thread (absent for outside MCP clients) and its live run. */
+export interface DesignCall {
+  readonly threadId: ThreadId | undefined;
+  readonly projectId: ProjectId | null;
+  /** The orchestration run the write belongs to; it keys turn history and turn cards. */
+  readonly runId: string | null;
+  /** The caller's checkout, for workspace imports. */
+  readonly workspaceRoot: string | null;
+  /** Rechecks that the caller still owns a live run, right before a write commits. */
+  readonly authorize: () => Promise<void>;
+  readonly signal: AbortSignal;
+}
+
+type Verdict = { readonly verdict?: string | undefined };
+
+const requireThread = (call: DesignCall) => {
+  if (call.threadId === undefined) throw new Error("This design tool runs only inside a thread.");
+  return call.threadId;
+};
+
+/**
+ * The design tools' logic over one library store. Kept free of the MCP layer so it is tested
+ * directly; handlers.ts adapts each operation to its tool.
+ */
+export function makeDesignToolOperations(input: {
+  readonly store: ReturnType<typeof makeCanvasLibraryStore>;
+  readonly fonts: ReturnType<typeof makeCanvasFontService>;
+}) {
+  const { store, fonts } = input;
+  /** Chats whose latest screenshot came after their latest write (in memory). */
+  const awaitingVerdict = new Set<string>();
+  const screenshotTaken = (threadId: string) => {
+    awaitingVerdict.delete(threadId);
+    awaitingVerdict.add(threadId);
+    if (awaitingVerdict.size > VERDICT_CHATS_MAX)
+      awaitingVerdict.delete(awaitingVerdict.values().next().value!);
+  };
+  /** A successful write settles the review: the notice when it carried no verdict. */
+  const verdictNotice = (call: DesignCall, verdict: string | undefined) =>
+    call.threadId !== undefined && awaitingVerdict.delete(call.threadId) && !verdict?.trim()
+      ? { notice: CANVAS_VERDICT_MISSING }
+      : {};
+  const caller = (call: DesignCall): CanvasTurnCaller | undefined =>
+    call.threadId !== undefined && call.runId !== null
+      ? { threadId: call.threadId, turnId: call.runId }
+      : undefined;
+  /** Shows what the agent read or wrote on the canvas; it expires on its own. */
+  const record = (call: DesignCall, entries: readonly Activity[]) => {
+    if (call.threadId === undefined) return;
+    for (const entry of entries) {
+      const frameIds = Object.keys(entry.frames);
+      if (frameIds.length === 0) continue;
+      const layerIds = Object.fromEntries(
+        Object.entries(entry.frames)
+          .filter(([, ids]) => ids.length > 0)
+          .map(([frameId, ids]) => [frameId, ids.slice(0, CANVAS_ACTIVITY_MAX_LAYERS)]),
+      );
+      store.recordAgentActivity({
+        workId: entry.workId,
+        pageId: entry.pageId,
+        frameIds,
+        threadId: call.threadId,
+        expiresAt: new Date(Date.now() + ACTIVITY_TTL_MS).toISOString(),
+        kind: entry.kind,
+        ...(Object.keys(layerIds).length > 0 ? { layerIds } : {}),
+      });
+    }
+  };
+  const readActivity = (call: DesignCall, workId: string, pageId: string, frames: ActivityFrames) =>
+    record(call, [{ workId, pageId, kind: "read", frames }]);
+
+  return {
+    guide: (topic: keyof typeof MATTER_DESIGN_GUIDE_TOPICS | undefined) => ({
+      text: MATTER_DESIGN_GUIDE_TOPICS[topic ?? "guide"],
+    }),
+
+    list: (args: CanvasListInput) => store.list(args),
+
+    async createCanvas(
+      args: {
+        id: string;
+        title: string;
+        folderId?: string | null | undefined;
+        linkToCurrentProject?: boolean | undefined;
+      },
+      call: DesignCall,
+    ) {
+      return receipt(
+        await store.create(
+          {
+            id: args.id,
+            title: args.title,
+            folderId: args.folderId ?? null,
+            projectId: args.linkToCurrentProject ? call.projectId : null,
+          },
+          call.authorize,
+          requireThread(call),
+        ),
+      );
+    },
+
+    async openCanvas(args: CanvasPageInput, call: DesignCall) {
+      return receipt(
+        await store.bindChat({ ...args, threadId: requireThread(call) }, call.authorize),
+      );
+    },
+
+    async readCanvas(args: CanvasPageInput) {
+      const work = await store.get(args.workId);
+      const page = pageOf(work, args.pageId);
+      return {
+        ...receipt(work),
+        page: {
+          id: page.id,
+          title: page.title,
+          viewport: page.viewport,
+          frames: page.frames.map(frameSummary),
+          openComments: page.comments.filter((thread) => thread.status === "open").length,
+        },
+      };
+    },
+
+    async createFolder(
+      args: { id: string; title: string; folderId?: string | null | undefined },
+      call: DesignCall,
+    ) {
+      const folder = await store.createFolder(
+        { id: args.id, title: args.title, folderId: args.folderId ?? null },
+        call.authorize,
+      );
+      return { ...folder };
+    },
+
+    async updateCanvas(
+      args: {
+        id: string;
+        title?: string | undefined;
+        folderId?: string | null | undefined;
+        archived?: boolean | undefined;
+        linkToCurrentProject?: boolean | undefined;
+      },
+      call: DesignCall,
+    ) {
+      const { linkToCurrentProject, ...fields } = args;
+      const resource = await store.update(
+        {
+          ...fields,
+          ...(linkToCurrentProject !== undefined
+            ? { projectId: linkToCurrentProject ? call.projectId : null }
+            : {}),
+        },
+        call.authorize,
+      );
+      return resource.kind === "work" ? receipt(resource) : { ...resource };
+    },
+
+    async duplicateCanvas(args: CanvasDuplicateInput, call: DesignCall) {
+      return receipt(await store.duplicate(args, call.authorize));
+    },
+
+    async updatePages(args: CanvasPageChangeInput, call: DesignCall) {
+      return receipt(await store.changePages(args, call.authorize));
+    },
+
+    async putFrame({ verdict, ...args }: CanvasPutFrameInput & Verdict, call: DesignCall) {
+      const result = await store.putFrame(args, call.authorize, caller(call));
+      record(call, [
+        {
+          workId: result.work.id,
+          pageId: args.pageId,
+          kind: "write",
+          frames: { [result.frame.id]: [] },
+        },
+      ]);
+      return {
+        ...verdictNotice(call, verdict),
+        workId: result.work.id,
+        pageId: args.pageId,
+        frameId: result.frame.id,
+        revision: result.frame.revision,
+        x: result.frame.x,
+        y: result.frame.y,
+        rootNodeIds: result.frame.layers.roots,
+        dropped: result.dropped,
+      };
+    },
+
+    async readLayers(
+      args: CanvasPageInput & {
+        frameId: string;
+        layerId?: string | undefined;
+        depth?: number | undefined;
+        format?: "tree" | "html" | undefined;
+      },
+      call: DesignCall,
+    ) {
+      const work = await store.get(args.workId);
+      const frame = frameOf(work, args.pageId, args.frameId);
+      if (args.layerId !== undefined) requireLayer(frame, args.layerId);
+      readActivity(call, args.workId, args.pageId, {
+        [frame.id]: args.layerId === undefined ? [] : outlined(frame, [args.layerId]),
+      });
+      if (args.format === "html")
+        return {
+          text: JSON.stringify(
+            { workId: args.workId, pageId: args.pageId, ...frameDetail(frame, args.layerId) },
+            null,
+            1,
+          ),
+        };
+      const plan = planDesignLayerTree(frame, { layerId: args.layerId, depth: args.depth });
+      const sizes =
+        plan.elementIds.length > 0 && hasCanvasRenderClient()
+          ? await requestCanvasMeasure(
+              store.publish,
+              {
+                workId: args.workId,
+                pageId: args.pageId,
+                frameId: frame.id,
+                layerIds: plan.elementIds,
+              },
+              call.signal,
+            ).catch(() => null)
+          : null;
+      return { text: formatDesignLayerTree(plan, sizes) };
+    },
+
+    async findLayers(
+      args: CanvasPageInput & {
+        frameId?: string | undefined;
+        layerId?: string | undefined;
+        text?: string | undefined;
+        name?: string | undefined;
+        tag?: string | undefined;
+        limit?: number | undefined;
+      },
+      call: DesignCall,
+    ) {
+      if (args.text === undefined && args.name === undefined && args.tag === undefined)
+        throw new Error("Give at least one of text, name or tag.");
+      if (args.layerId !== undefined && args.frameId === undefined)
+        throw new Error("layerId needs the frameId of the frame that holds it.");
+      const work = await store.get(args.workId);
+      const page = pageOf(work, args.pageId);
+      if (args.frameId !== undefined) frameOf(work, args.pageId, args.frameId);
+      const found = findDesignLayers(
+        page.frames,
+        { text: args.text, name: args.name, tag: args.tag },
+        { frameId: args.frameId, layerId: args.layerId, limit: args.limit ?? FIND_DEFAULT_LIMIT },
+      );
+      const frames: Record<string, string[]> = {};
+      for (const match of found.matches) (frames[match.frameId] ??= []).push(match.layerId);
+      readActivity(call, args.workId, args.pageId, frames);
+      return {
+        workId: args.workId,
+        pageId: args.pageId,
+        total: found.total,
+        truncated: found.total > found.matches.length,
+        matches: found.matches,
+      };
+    },
+
+    async editLayers({ verdict, ...args }: CanvasEditLayersInput & Verdict, call: DesignCall) {
+      const result = await store.editLayers(args, call.authorize, caller(call), { agent: true });
+      record(
+        call,
+        editActivity(result.frame, args.edit.operations, result.createdNodeIds).map((entry) => ({
+          ...entry,
+          workId: result.work.id,
+          pageId: args.pageId,
+        })),
+      );
+      const layers = new Map(result.frame.layers.nodes.map((node) => [node.id, node]));
+      return {
+        ...verdictNotice(call, verdict),
+        workId: result.work.id,
+        pageId: args.pageId,
+        frameId: result.frame.id,
+        revision: result.frame.revision,
+        createdNodeIds: result.createdNodeIds,
+        ...(result.duplicates.length > 0
+          ? {
+              duplicates: result.duplicates.map((copy) => ({
+                ...copy,
+                // In document order, the idMap's; blank text between elements is left out.
+                textLayers: Object.values(copy.idMap)
+                  .flatMap((id) => {
+                    const node = layers.get(id);
+                    return node?.type === "text" && node.text.trim()
+                      ? [{ id, text: node.text.slice(0, 80) }]
+                      : [];
+                  })
+                  .slice(0, TEXT_LAYERS_PER_COPY),
+              })),
+            }
+          : {}),
+        dropped: result.dropped,
+      };
+    },
+
+    async updateLayout(args: CanvasPageLayoutInput, call: DesignCall) {
+      const work = await store.layout(args, call.authorize, caller(call));
+      const patches = args.frames ?? [];
+      const frames = (removed: boolean) =>
+        Object.fromEntries(
+          patches
+            .filter((frame) => Boolean(frame.remove) === removed)
+            .map((frame) => [frame.id, []]),
+        );
+      record(call, [
+        { workId: work.id, pageId: args.pageId, kind: "edit", frames: frames(false) },
+        { workId: work.id, pageId: args.pageId, kind: "delete", frames: frames(true) },
+      ]);
+      return receipt(work);
+    },
+
+    async screenshot(
+      args: CanvasPageInput & {
+        frameId?: string | undefined;
+        layerId?: string | undefined;
+        scale?: 1 | 2 | undefined;
+        maxSide?: number | undefined;
+      },
+      call: DesignCall,
+    ) {
+      const work = await store.get(args.workId);
+      const page = pageOf(work, args.pageId);
+      if (args.layerId !== undefined && args.frameId === undefined)
+        throw new Error("layerId needs the frameId of the frame that holds it.");
+      const frame =
+        args.frameId === undefined ? undefined : frameOf(work, args.pageId, args.frameId);
+      if (page.frames.length === 0) throw new Error("This page has no frames yet.");
+      if (frame && args.layerId !== undefined) {
+        const layer = requireLayer(frame, args.layerId);
+        if (layer.type !== "element")
+          throw new Error(
+            "layerId must name an element layer; a text layer has no box of its own.",
+          );
+      }
+      readActivity(
+        call,
+        args.workId,
+        args.pageId,
+        frame
+          ? { [frame.id]: args.layerId === undefined ? [] : [args.layerId] }
+          : Object.fromEntries(page.frames.map((item) => [item.id, []])),
+      );
+      const image = await requestCanvasRender(
+        store.publish,
+        {
+          workId: args.workId,
+          pageId: args.pageId,
+          frameId: args.frameId ?? null,
+          maxSide: args.maxSide ?? 1600,
+          ...(args.layerId !== undefined ? { layerId: args.layerId } : {}),
+          ...(args.scale !== undefined ? { scale: args.scale } : {}),
+        },
+        call.signal,
+      );
+      if (call.threadId !== undefined) screenshotTaken(call.threadId);
+      return {
+        frameId: args.frameId ?? null,
+        layerId: args.layerId ?? null,
+        review: CANVAS_SCREENSHOT_REVIEW,
+        screenshot: {
+          mimeType: "image/png" as const,
+          data: image.png,
+          width: image.width,
+          height: image.height,
+        },
+      };
+    },
+
+    async readSelection(call: DesignCall) {
+      const threadId = requireThread(call);
+      const selection = readCanvasChatSelection(threadId);
+      if (!selection)
+        return { selection: null, reason: "Nothing is selected on a canvas beside this chat." };
+      const work = await store.get(selection.workId).catch(() => null);
+      // Never wider than the chat's linked works, whatever canvas the window shows.
+      if (!work?.chats.some((chat) => chat.threadId === threadId))
+        return {
+          selection: null,
+          reason: "The selection is on a canvas this chat is not linked to.",
+        };
+      const items = canvasSelectedItems(work, selection);
+      if (items.length === 0)
+        return { selection: null, reason: "The selected layers no longer exist." };
+      return {
+        selection: {
+          workId: selection.workId,
+          pageId: selection.pageId,
+          items: items.map((item) =>
+            item.layerId === null
+              ? { kind: "frame", frameId: item.frameId }
+              : { kind: "layer", frameId: item.frameId, layerId: item.layerId, tag: item.tag },
+          ),
+        },
+      };
+    },
+
+    async readCode(
+      args: CanvasPageInput & {
+        frameId: string;
+        layerId?: string | undefined;
+        format?: "inline" | "tailwind" | undefined;
+      },
+      call: DesignCall,
+    ) {
+      const work = await store.get(args.workId);
+      const frame = frameOf(work, args.pageId, args.frameId);
+      const layer = args.layerId === undefined ? null : requireLayer(frame, args.layerId);
+      readActivity(call, args.workId, args.pageId, {
+        [frame.id]: layer ? outlined(frame, [layer.id]) : [],
+      });
+      const name = layer?.type === "element" ? layer.attributes["data-name"]?.trim() : undefined;
+      return {
+        text: canvasNodeToReact({
+          frame,
+          layerId: layer?.id ?? null,
+          flavor: args.format === "tailwind" ? "tailwind" : "css",
+          title: `${work.title} / ${name || frame.title}`,
+          date: new Date(),
+        }),
+      };
+    },
+
+    async readStyles(
+      args: CanvasPageInput & { frameId: string; layerIds: readonly string[] },
+      call: DesignCall,
+    ) {
+      const work = await store.get(args.workId);
+      const frame = frameOf(work, args.pageId, args.frameId);
+      for (const id of args.layerIds)
+        if (requireLayer(frame, id).type !== "element")
+          throw new Error(`Layer ${id} is a text layer; ask for the element that holds it.`);
+      readActivity(call, args.workId, args.pageId, { [frame.id]: [...args.layerIds] });
+      const measured = await requestCanvasMeasure(
+        store.publish,
+        {
+          workId: args.workId,
+          pageId: args.pageId,
+          frameId: frame.id,
+          layerIds: args.layerIds,
+          styles: true,
+        },
+        call.signal,
+      );
+      return {
+        workId: args.workId,
+        pageId: args.pageId,
+        frameId: frame.id,
+        layers: args.layerIds.map(
+          (id) => measured.get(id) ?? { id, notRendered: "hidden, or inside a hidden layer" },
+        ),
+      };
+    },
+
+    async addFont(args: { workId: string; family: string }, call: DesignCall) {
+      const assets = await fonts.download(args.family);
+      const work = await store.putAssets(args.workId, assets, call.authorize);
+      const family = assets[0]?.font?.family ?? args.family;
+      const weights = [
+        ...new Set(
+          (work.assets ?? []).flatMap((asset) =>
+            asset.font?.family === family ? [`${asset.font.weight} ${asset.font.style}`] : [],
+          ),
+        ),
+      ];
+      return { workId: work.id, family, files: assets.length, weights };
+    },
+
+    async importAsset(args: { workId: string; assetId: string; path: string }, call: DesignCall) {
+      if (!call.workspaceRoot) throw new Error("This chat has no workspace to import from.");
+      const asset = await importCanvasAsset(call.workspaceRoot, args.path, args.assetId);
+      const work = await store.putAssets(args.workId, [asset], call.authorize);
+      return { ...receipt(work).assets.find((item) => item.id === asset.id) };
+    },
+
+    async listComments(
+      args: CanvasPageInput & { status?: "open" | "resolved" | "all" | undefined },
+    ) {
+      const work = await store.get(args.workId);
+      const page = pageOf(work, args.pageId);
+      const status = args.status ?? "open";
+      const titles = new Map(page.frames.map((frame) => [frame.id, frame.title]));
+      return {
+        workId: work.id,
+        pageId: page.id,
+        threads: page.comments
+          .filter((thread) => status === "all" || thread.status === status)
+          .map((thread) => ({ ...thread, frameTitle: titles.get(thread.frameId) ?? null })),
+      };
+    },
+
+    async replyComment(
+      args: CanvasPageInput & {
+        threadId: string;
+        messageId: string;
+        text: string;
+        resolve?: boolean | undefined;
+      },
+      call: DesignCall,
+    ) {
+      const author = { kind: "agent" as const, threadId: requireThread(call) };
+      const base = { workId: args.workId, pageId: args.pageId };
+      await store.changeComments(
+        {
+          ...base,
+          operation: {
+            type: "reply",
+            threadId: args.threadId,
+            messageId: args.messageId,
+            text: args.text,
+          },
+        },
+        author,
+        call.authorize,
+      );
+      const work = args.resolve
+        ? await store.changeComments(
+            {
+              ...base,
+              operation: { type: "set_status", threadId: args.threadId, status: "resolved" },
+            },
+            author,
+            call.authorize,
+          )
+        : await store.get(args.workId);
+      const updated = pageOf(work, args.pageId).comments.find((item) => item.id === args.threadId);
+      return { threadId: args.threadId, status: updated?.status ?? null };
+    },
+
+    /** Ends the caller's design session: its activity indicators clear on every canvas. */
+    finish(call: DesignCall) {
+      if (call.threadId !== undefined) awaitingVerdict.delete(call.threadId);
+      const cleared = call.threadId === undefined ? 0 : store.endAgentActivity(call.threadId);
+      return { finished: true, clearedPages: cleared };
+    },
+  };
+}
+
+export type DesignToolOperations = ReturnType<typeof makeDesignToolOperations>;

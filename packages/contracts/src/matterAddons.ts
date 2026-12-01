@@ -7,14 +7,19 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
  * user's choice) is separate from runtime status (whether an enabled add-on is actually usable).
  */
 
-export type KnownAddonId = "grok-bot" | "devin-bot" | "voice-assistant" | "claude-cloud";
+export type KnownAddonId =
+  | "grok-bot"
+  | "devin-bot"
+  | "voice-assistant"
+  | "claude-cloud"
+  | "matter-design";
 export type AddonId = KnownAddonId | (string & {});
 
 export const AddonIdSchema = TrimmedNonEmptyString.check(
   Schema.isPattern(/^[a-z][a-z0-9-]{1,47}$/),
 );
 
-export const AddonCategory = Schema.Literals(["bots", "assistant", "cloud"]);
+export const AddonCategory = Schema.Literals(["bots", "assistant", "cloud", "design"]);
 export type AddonCategory = typeof AddonCategory.Type;
 
 export const AddonSurface = Schema.Literals(["desktop", "web", "mobile"]);
@@ -243,6 +248,27 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     settingsRoute: "/settings/addons#addon-claude-cloud",
     contributions: ["settings", "commands", "network", "agent-tools"],
     experimental: true,
+  },
+  {
+    id: "matter-design",
+    displayName: "Matter Design",
+    description:
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+    icon: "design",
+    category: "design",
+    platformRequirements: { surfaces: ["desktop", "web"] },
+    dependencies: [],
+    defaultEnabled: false,
+    onboarding: {
+      prompt:
+        "Do you want a design canvas beside your chats, where agents draw layouts you can edit, comment on and export?",
+      enableLabel: "Enable Matter Design",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-design",
+    // Network only for the optional Google Fonts catalog and files, cached in the state dir.
+    contributions: ["settings", "sidebar-section", "routes", "commands", "network", "agent-tools"],
+    experimental: false,
   },
 ];
 

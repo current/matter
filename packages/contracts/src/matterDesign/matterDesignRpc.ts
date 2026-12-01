@@ -1,7 +1,11 @@
 import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 
-import { EnvironmentAuthorizationError } from "../auth.ts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  EnvironmentAuthorizationError,
+} from "../auth.ts";
 import {
   CanvasAddFontInput,
   CanvasAssetData,
@@ -73,113 +77,113 @@ export class MatterDesignRpcError extends Schema.TaggedError<MatterDesignRpcErro
 
 const MatterDesignError = Schema.Union([MatterDesignRpcError, EnvironmentAuthorizationError]);
 
-export const MatterDesignSubscribeRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.subscribe, {
+const MatterDesignSubscribeRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.subscribe, {
   payload: Schema.Struct({}),
   success: CanvasStreamEvent,
   error: MatterDesignError,
   stream: true,
 });
-export const MatterDesignListRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.list, {
+const MatterDesignListRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.list, {
   payload: CanvasListInput,
   success: CanvasListResult,
   error: MatterDesignError,
 });
-export const MatterDesignGetRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.get, {
+const MatterDesignGetRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.get, {
   payload: CanvasWorkInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignGetAssetRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.getAsset, {
+const MatterDesignGetAssetRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.getAsset, {
   payload: CanvasAssetInput,
   success: CanvasAssetData,
   error: MatterDesignError,
 });
-export const MatterDesignCopyAssetsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.copyAssets, {
+const MatterDesignCopyAssetsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.copyAssets, {
   payload: CanvasCopyAssetsInput,
   success: CanvasCopyAssetsResult,
   error: MatterDesignError,
 });
-export const MatterDesignCreateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.create, {
+const MatterDesignCreateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.create, {
   payload: CanvasCreateInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignCreateFolderRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.createFolder, {
+const MatterDesignCreateFolderRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.createFolder, {
   payload: CanvasCreateInput,
   success: CanvasFolder,
   error: MatterDesignError,
 });
-export const MatterDesignUpdateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.update, {
+const MatterDesignUpdateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.update, {
   payload: CanvasResourceUpdateInput,
   success: CanvasResource,
   error: MatterDesignError,
 });
-export const MatterDesignDuplicateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.duplicate, {
+const MatterDesignDuplicateRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.duplicate, {
   payload: CanvasDuplicateInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignChangePagesRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.changePages, {
+const MatterDesignChangePagesRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.changePages, {
   payload: CanvasPageChangeInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignBindChatRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.bindChat, {
+const MatterDesignBindChatRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.bindChat, {
   payload: CanvasBindChatInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignLayoutRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.layout, {
+const MatterDesignLayoutRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.layout, {
   payload: CanvasPageLayoutInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignEditLayersRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.editLayers, {
+const MatterDesignEditLayersRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.editLayers, {
   payload: CanvasEditLayersInput,
   success: CanvasEditResult,
   error: MatterDesignError,
 });
-export const MatterDesignRestoreFramesRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.restoreFrames, {
+const MatterDesignRestoreFramesRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.restoreFrames, {
   payload: CanvasRestoreFramesInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignChangeCommentsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.changeComments, {
+const MatterDesignChangeCommentsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.changeComments, {
   payload: CanvasCommentChangeInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignImportImageRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.importImage, {
+const MatterDesignImportImageRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.importImage, {
   payload: CanvasImportImageInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignFontCatalogRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.fontCatalog, {
+const MatterDesignFontCatalogRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.fontCatalog, {
   payload: Schema.Struct({}),
   success: CanvasFontCatalog,
   error: MatterDesignError,
 });
-export const MatterDesignAddFontRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.addFont, {
+const MatterDesignAddFontRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.addFont, {
   payload: CanvasAddFontInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignTurnActivityRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.turnActivity, {
+const MatterDesignTurnActivityRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.turnActivity, {
   payload: CanvasTurnActivityInput,
   success: CanvasTurnActivityResult,
   error: MatterDesignError,
 });
-export const MatterDesignRestoreTurnRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.restoreTurn, {
+const MatterDesignRestoreTurnRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.restoreTurn, {
   payload: CanvasRestoreTurnInput,
   success: CanvasWork,
   error: MatterDesignError,
 });
-export const MatterDesignSubmitRenderRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.submitRender, {
+const MatterDesignSubmitRenderRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.submitRender, {
   payload: CanvasSubmitRenderInput,
   success: CanvasSubmitRenderResult,
   error: MatterDesignError,
 });
-export const MatterDesignSetChatSelectionRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.setChatSelection, {
+const MatterDesignSetChatSelectionRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.setChatSelection, {
   payload: CanvasChatSelectionInput,
   success: Schema.Struct({}),
   error: MatterDesignError,
@@ -210,3 +214,37 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignSubmitRenderRpc,
   MatterDesignSetChatSelectionRpc,
 ] as const;
+
+const read = AuthOrchestrationReadScope;
+const operate = AuthOrchestrationOperateScope;
+
+/** Writes, gated in clients through `CLIENT_GUARDED_RPC_SCOPES`; the server checks every method. */
+export const MATTER_DESIGN_GUARDED_RPC_SCOPES = {
+  [MATTER_DESIGN_WS_METHODS.copyAssets]: operate,
+  [MATTER_DESIGN_WS_METHODS.create]: operate,
+  [MATTER_DESIGN_WS_METHODS.createFolder]: operate,
+  [MATTER_DESIGN_WS_METHODS.update]: operate,
+  [MATTER_DESIGN_WS_METHODS.duplicate]: operate,
+  [MATTER_DESIGN_WS_METHODS.changePages]: operate,
+  [MATTER_DESIGN_WS_METHODS.bindChat]: operate,
+  [MATTER_DESIGN_WS_METHODS.layout]: operate,
+  [MATTER_DESIGN_WS_METHODS.editLayers]: operate,
+  [MATTER_DESIGN_WS_METHODS.restoreFrames]: operate,
+  [MATTER_DESIGN_WS_METHODS.changeComments]: operate,
+  [MATTER_DESIGN_WS_METHODS.importImage]: operate,
+  [MATTER_DESIGN_WS_METHODS.addFont]: operate,
+  [MATTER_DESIGN_WS_METHODS.restoreTurn]: operate,
+  // Answers feed agents' screenshots and the selection feeds their turns.
+  [MATTER_DESIGN_WS_METHODS.submitRender]: operate,
+  [MATTER_DESIGN_WS_METHODS.setChatSelection]: operate,
+} as const;
+
+export const MATTER_DESIGN_RPC_SCOPES = {
+  ...MATTER_DESIGN_GUARDED_RPC_SCOPES,
+  [MATTER_DESIGN_WS_METHODS.subscribe]: read,
+  [MATTER_DESIGN_WS_METHODS.list]: read,
+  [MATTER_DESIGN_WS_METHODS.get]: read,
+  [MATTER_DESIGN_WS_METHODS.getAsset]: read,
+  [MATTER_DESIGN_WS_METHODS.fontCatalog]: read,
+  [MATTER_DESIGN_WS_METHODS.turnActivity]: read,
+} as const;
