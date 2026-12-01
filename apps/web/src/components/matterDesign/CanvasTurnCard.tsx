@@ -1,4 +1,5 @@
 import type { RunId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, useLocale } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
@@ -62,7 +63,11 @@ export function CanvasTurnCard({
   const connection = useCanvasLibrary();
   const query = useCanvasWork(workId, { enabled: connection.supported });
   // The work's fonts and images, so the thumbnails draw text and fills as the canvas does.
-  const previewContext = useCanvasPreviewContext(workId, query.data?.assets);
+  const previewContext = useCanvasPreviewContext(
+    workId,
+    query.data?.assets,
+    designTokenDeclarations(query.data?.tokens, query.data?.tokenTheme),
+  );
   const turns = useCanvasTurnActivity(threadId);
   // The `ended` activity event (run settled, or the agent finished designing) clears it.
   const working = useActiveAgentPages(workId).size > 0;

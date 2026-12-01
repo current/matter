@@ -22,6 +22,8 @@ import {
   CanvasFolder,
   CanvasFontCatalog,
   CanvasImportImageInput,
+  CanvasImportProjectTokensInput,
+  CanvasImportProjectTokensResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -30,6 +32,7 @@ import {
   CanvasResourceUpdateInput,
   CanvasRestoreFramesInput,
   CanvasRestoreTurnInput,
+  CanvasSetTokensInput,
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
   CanvasSubmitRenderResult,
@@ -63,6 +66,8 @@ export const MATTER_DESIGN_WS_METHODS = {
   restoreTurn: "matterDesign.restoreTurn",
   submitRender: "matterDesign.submitRender",
   setChatSelection: "matterDesign.setChatSelection",
+  setTokens: "matterDesign.setTokens",
+  importProjectTokens: "matterDesign.importProjectTokens",
 } as const;
 
 /** Every Matter Design refusal: `code` is `DESIGN_CANVAS_DISABLED_CODE` while the add-on is off. */
@@ -189,6 +194,17 @@ const MatterDesignSetChatSelectionRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.setCha
   error: MatterDesignError,
 });
 
+const MatterDesignSetTokensRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.setTokens, {
+  payload: CanvasSetTokensInput,
+  success: CanvasWork,
+  error: MatterDesignError,
+});
+const MatterDesignImportProjectTokensRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.importProjectTokens, {
+  payload: CanvasImportProjectTokensInput,
+  success: CanvasImportProjectTokensResult,
+  error: MatterDesignError,
+});
+
 /** Spread into `WsRpcGroup` (one line in rpc.ts). */
 export const MATTER_DESIGN_RPCS = [
   MatterDesignSubscribeRpc,
@@ -213,6 +229,8 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignRestoreTurnRpc,
   MatterDesignSubmitRenderRpc,
   MatterDesignSetChatSelectionRpc,
+  MatterDesignSetTokensRpc,
+  MatterDesignImportProjectTokensRpc,
 ] as const;
 
 const read = AuthOrchestrationReadScope;
@@ -234,6 +252,9 @@ export const MATTER_DESIGN_GUARDED_RPC_SCOPES = {
   [MATTER_DESIGN_WS_METHODS.importImage]: operate,
   [MATTER_DESIGN_WS_METHODS.addFont]: operate,
   [MATTER_DESIGN_WS_METHODS.restoreTurn]: operate,
+  [MATTER_DESIGN_WS_METHODS.setTokens]: operate,
+  // Reads the project's files, but writes what it finds into the work.
+  [MATTER_DESIGN_WS_METHODS.importProjectTokens]: operate,
   // Answers feed agents' screenshots and the selection feeds their turns.
   [MATTER_DESIGN_WS_METHODS.submitRender]: operate,
   [MATTER_DESIGN_WS_METHODS.setChatSelection]: operate,

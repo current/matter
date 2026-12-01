@@ -722,6 +722,10 @@
     "./matterDesign/designCanvasText": {
       "types": "./src/matterDesign/designCanvasText.ts",
       "import": "./src/matterDesign/designCanvasText.ts"
+    },
+    "./matterDesign/designCanvasTokens": {
+      "types": "./src/matterDesign/designCanvasTokens.ts",
+      "import": "./src/matterDesign/designCanvasTokens.ts"
     }
   },
   "scripts": {

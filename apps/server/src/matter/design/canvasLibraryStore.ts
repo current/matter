@@ -35,6 +35,7 @@ import {
   type CanvasResourceUpdateInput,
   type CanvasRestoreFramesInput,
   type CanvasRestoreTurnInput,
+  type CanvasSetTokensInput,
   type CanvasStreamEvent,
   type CanvasWork,
   type CanvasWorkCover,
@@ -52,7 +53,12 @@ import {
   moveCanvasPageListItem,
   type CanvasPageListItem,
 } from "@t3tools/shared/matterDesign/designCanvasPages";
+import {
+  designTokenDeclarations,
+  designTokensUsedBy,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite.ts";
+import { applyCanvasTokenOperations, dropUndeclaredVariables } from "./canvasTokens.ts";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory.ts";
 import { requireDesignCanvas } from "./designCanvasAccess.ts";
 import { editDesignFrame, putDesignFrame, validateDesignFrame } from "./designCanvasFrames.ts";
@@ -207,9 +213,17 @@ function summarize(resource: CanvasResource): Entry {
   if (resource.kind === "folder") return { summary: resource, chats: [] };
   const frame = previewFrame(resource);
   const html = frame ? serializeDesignLayers(frame.layers, false) : "";
+  // The thumbnail renders without the work, so it carries the tokens its frame reads.
+  const tokens = frame
+    ? designTokenDeclarations(
+        designTokensUsedBy(resource.tokens, [html, frame.style ?? ""]),
+        resource.tokenTheme,
+      )
+    : "";
+  const style = [tokens, frame?.style ?? ""].filter(Boolean).join(";");
   const preview =
-    frame && Buffer.byteLength(html) + Buffer.byteLength(frame.style ?? "") <= MAX_PREVIEW_BYTES
-      ? { layers: frame.layers, style: frame.style ?? "", width: frame.width, height: frame.height }
+    frame && Buffer.byteLength(html) + Buffer.byteLength(style) <= MAX_PREVIEW_BYTES
+      ? { layers: frame.layers, style, width: frame.width, height: frame.height }
       : null;
   const previewAssets = preview ? previewAssetsOf(resource.assets, html + preview.style) : [];
   const { id, title, folderId, createdAt, updatedAt, archivedAt, projectId } = resource;
@@ -995,6 +1009,15 @@ export function makeCanvasLibraryStore(stateDir: string) {
           authorize,
         )
       ).work,
+    /** A token batch (create, update, rename, delete) and the theme frames render in. */
+    setTokens: async (input: CanvasSetTokensInput, authorize?: () => Promise<void>) =>
+      (
+        await mutate(
+          input.workId,
+          (work) => ({ work: applyCanvasTokenOperations(work, input), result: undefined }),
+          authorize,
+        )
+      ).work,
     async resolveChat(threadId: ThreadId) {
       const index = await loadIndex();
       const matches = [...index.entries.values()].flatMap((entry) =>
@@ -1097,9 +1120,15 @@ export function makeCanvasLibraryStore(stateDir: string) {
         (current) => {
           const page = requirePage(current, input.pageId);
           const put = putDesignFrame(page.frames, input.frame);
+          const checked = dropUndeclaredVariables(
+            put.frame,
+            page.frames.find((frame) => frame.id === put.frame.id),
+            current.tokens,
+          );
+          const result = { frame: checked.frame, dropped: [...put.dropped, ...checked.dropped] };
           return {
-            work: withPage(current, input.pageId, (item) => replaceFrame(item, put.frame)),
-            result: put,
+            work: withPage(current, input.pageId, (item) => replaceFrame(item, result.frame)),
+            result,
             pageId: input.pageId,
             detail: { frameId: put.frame.id, revision: put.frame.revision },
           };
@@ -1119,11 +1148,18 @@ export function makeCanvasLibraryStore(stateDir: string) {
         input.workId,
         (current) => {
           const page = requirePage(current, input.pageId);
-          const edited = editDesignFrame(
-            requireFrame(page, input.edit.frameId),
-            input.edit,
-            options,
-          );
+          const previous = requireFrame(page, input.edit.frameId);
+          const raw = editDesignFrame(previous, input.edit, options);
+          const checked = options?.agent
+            ? dropUndeclaredVariables(raw.frame, previous, current.tokens)
+            : { frame: raw.frame, dropped: [] };
+          const edited = {
+            ...raw,
+            frame: checked.frame,
+            dropped: [...raw.dropped, ...checked.dropped],
+            // Clients replay a delta as it was applied; a dropped declaration needs a refetch.
+            applied: checked.dropped.length > 0 ? null : raw.applied,
+          };
           const delta =
             edited.applied &&
             edited.frame.lastLayerEdit &&

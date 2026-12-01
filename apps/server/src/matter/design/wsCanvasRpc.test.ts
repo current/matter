@@ -31,6 +31,7 @@ const setup = Effect.promise(async () => {
   const handlers = makeMatterDesignRpcHandlers({
     stateDir,
     projectExists: () => Effect.succeed(true),
+    projectRoot: () => Effect.succeed(null),
   });
   return { stateDir, handlers };
 });

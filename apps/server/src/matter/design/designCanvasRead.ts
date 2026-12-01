@@ -1,9 +1,17 @@
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasToken, CanvasTokenTheme, DesignFrame, DesignLayer } from "@t3tools/contracts";
+import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designTextBlockKind,
   designTextBlockText,
   designTextRangeSpans,
 } from "@t3tools/shared/matterDesign/designCanvasText";
+import {
+  designColorKey,
+  designColorKeysIn,
+  designTokenValue,
+  designVariableReferences,
+  substituteDesignVariables,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 
 type ElementLayer = Extract<DesignLayer, { type: "element" }>;
 type TextLayer = Extract<DesignLayer, { type: "text" }>;
@@ -209,7 +217,52 @@ export type DesignLayerQuery = {
   text?: string | undefined;
   name?: string | undefined;
   tag?: string | undefined;
+  /** A style value: a colour (any notation), a token (`--name` or `var(--name)`) or a literal. */
+  value?: string | undefined;
+  /** Only this property (and its longhands: `border` covers `border-color`). */
+  property?: string | undefined;
+  /** Resolves `var()` in layer styles before values compare. */
+  tokens?: readonly CanvasToken[] | undefined;
+  theme?: CanvasTokenTheme | undefined;
 };
+
+/** SVG paint attributes count as styles, so a colour search finds icons too. */
+const PAINT_ATTRIBUTES = ["fill", "stroke", "stop-color", "color"];
+
+/**
+ * A matcher for one style value. A token matches the layers bound to it; a colour matches any
+ * equal colour in a resolved value (`#1a1a1a` finds `rgb(26 26 26)` and a token set to it);
+ * anything else matches a whole value or one of its space-separated parts.
+ */
+function styleMatcher(query: DesignLayerQuery) {
+  const raw = query.value!.trim();
+  const property = query.property?.trim().toLowerCase();
+  const token = /^(?:var\(\s*)?(--[a-zA-Z_][a-zA-Z0-9_-]*)\s*\)?$/.exec(raw)?.[1];
+  const color = token ? null : designColorKey(raw);
+  const literal = raw.toLowerCase().replace(/\s+/g, " ");
+  const byName = new Map((query.tokens ?? []).map((item) => [item.name, item]));
+  return (styles: ReadonlyMap<string, string>, frameVariables: ReadonlyMap<string, string>) => {
+    const lookup = (name: string) => {
+      const item = byName.get(name);
+      return frameVariables.get(name) ?? (item ? designTokenValue(item, query.theme) : undefined);
+    };
+    for (const [key, value] of styles) {
+      if (property && key !== property && !key.startsWith(`${property}-`)) continue;
+      if (token) {
+        if (designVariableReferences(value).includes(token)) return { property: key, value };
+        continue;
+      }
+      const resolved = substituteDesignVariables(value, lookup);
+      const found = color
+        ? designColorKeysIn(resolved).includes(color)
+        : resolved.toLowerCase().replace(/\s+/g, " ") === literal ||
+          resolved.toLowerCase().split(/\s+/).includes(literal);
+      if (found)
+        return { property: key, value, ...(resolved !== value ? { resolved } : {}) };
+    }
+    return null;
+  };
+}
 
 /** Case-insensitive; with `*` the pattern is anchored to the whole value, else a substring. */
 function matcher(pattern: string): (value: string) => boolean {
@@ -247,6 +300,8 @@ export type DesignLayerMatch = {
   text?: string;
   /** A rich text block: the styled spans it holds. */
   styledSpans?: number;
+  /** The declaration a value search matched, and its value with tokens resolved. */
+  style?: { property: string; value: string; resolved?: string };
   /** Ancestors from the frame root, nearest last. */
   path: string;
 };
@@ -256,13 +311,14 @@ export type DesignLayerMatch = {
  * given criterion, in document order. `scope` limits the search to one frame or subtree.
  */
 export function findDesignLayers(
-  frames: readonly Pick<DesignFrame, "id" | "layers">[],
+  frames: readonly Pick<DesignFrame, "id" | "layers" | "style">[],
   query: DesignLayerQuery,
   options: { frameId?: string | undefined; layerId?: string | undefined; limit: number },
 ): { total: number; matches: DesignLayerMatch[] } {
   const tag = query.tag?.trim().toLowerCase();
   const text = query.text ? matcher(query.text) : null;
   const name = query.name ? matcher(query.name) : null;
+  const style = query.value ? styleMatcher(query) : null;
   const matches: DesignLayerMatch[] = [];
   let total = 0;
   for (const frame of frames) {
@@ -270,6 +326,17 @@ export function findDesignLayers(
     const { nodes, parents } = indexFrame(frame);
     if (options.layerId !== undefined && !nodes.has(options.layerId))
       throw new Error(`Layer not found: ${options.layerId}.`);
+    const frameVariables = new Map(
+      [...declaredStyles(frame.style ?? "")].filter(([key]) => key.startsWith("--")),
+    );
+    const stylesOf = (node: ElementLayer) => {
+      const styles = declaredStyles(node.attributes.style ?? "");
+      for (const attribute of PAINT_ATTRIBUTES) {
+        const paint = node.attributes[attribute];
+        if (paint && !styles.has(attribute)) styles.set(attribute, paint);
+      }
+      return styles;
+    };
     const pathOf = (id: string) => {
       const steps: string[] = [];
       for (let parent = parents.get(id); parent; parent = parents.get(parent)) {
@@ -294,10 +361,12 @@ export function findDesignLayers(
           ? designTextBlockText(nodes, id)
           : texts.map((layer) => layer.text).join(" ");
       const label = nameOf(node);
+      const styled = style ? style(stylesOf(node), frameVariables) : null;
       if (
         (!tag || node.tag === tag) &&
         (!name || (label !== null && name(label))) &&
-        (!text || (ownText !== "" && text(ownText)))
+        (!text || (ownText !== "" && text(ownText))) &&
+        (!style || styled)
       ) {
         total++;
         if (matches.length < options.limit)
@@ -306,6 +375,15 @@ export function findDesignLayers(
             layerId: node.id,
             tag: node.tag,
             ...(label ? { name: label.slice(0, 80) } : {}),
+            ...(styled
+              ? {
+                  style: {
+                    ...styled,
+                    value: styled.value.slice(0, 200),
+                    ...(styled.resolved ? { resolved: styled.resolved.slice(0, 200) } : {}),
+                  },
+                }
+              : {}),
             ...(spans.length > 0
               ? {
                   textLayerId: node.id,
