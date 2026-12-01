@@ -1,6 +1,6 @@
 /* Tighter chat: messages and replies. User bubbles, the sent-reply header, assistant markdown
    and the assistant meta row sit on a 4/8px rhythm with quieter 11px meta. Message actions
-   appear only on hover (and stay visible on touch); the time stays. Unlayered, so these win
+   and the time appear only on hover (and stay visible on touch). Unlayered, so these win
    over the Tailwind utilities on the same elements. */
 
 :root {
@@ -13,7 +13,7 @@
   padding: 10px 12px;
 }
 
-/* The time rides the bubble's edge, at 11px; the buttons fade in beside it. */
+/* The time rides the bubble's edge, at 11px, and fades in with the buttons beside it. */
 [data-matter-actions-below] {
   opacity: 1;
 }
@@ -25,6 +25,11 @@
 }
 [data-matter-message-time] {
   font-size: 11px;
+  opacity: 0;
+  transition: opacity 150ms var(--matter-msg-ease);
+}
+:is([data-matter-user-row], .group\/assistant):is(:hover, :focus-within)
+  [data-matter-message-time] {
   opacity: 0.72;
 }
 
@@ -162,7 +167,7 @@
 
 /* ---------- assistant meta ---------- */
 
-/* Meta stays; copy, fork and reply follow the time and appear on hover. */
+/* The meta row keeps its height; the time, copy, fork and reply appear on hover. */
 [data-matter-assistant-meta] {
   min-height: 22px;
   gap: 4px;
@@ -181,6 +186,9 @@
 }
 
 @media (hover: none), (pointer: coarse) {
+  [data-matter-message-time] {
+    opacity: 0.72;
+  }
   [data-matter-message-actions] > :not([data-matter-message-time]),
   [data-matter-message-buttons] > *,
   [data-matter-assistant-meta] > button,
