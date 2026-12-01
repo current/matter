@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
 import type {

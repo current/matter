@@ -68,7 +68,7 @@ export function CommentAvatar({
         "flex size-5 shrink-0 items-center justify-center rounded-full text-3xs font-semibold",
         shape === "drop" && "rounded-bl-xs",
         resolved
-          ? "bg-muted-foreground/45 text-white"
+          ? "bg-muted-foreground/45 text-background"
           : author.kind === "agent"
             ? "bg-popover ring-1 ring-border ring-inset"
             : "bg-primary text-primary-foreground",

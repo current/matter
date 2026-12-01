@@ -14,31 +14,27 @@ import { ShortcutTooltip } from "./editor/ShortcutTooltip";
 export type CanvasSideTab = "chat" | "layers" | "comments";
 export const CANVAS_SIDE_TABS: readonly CanvasSideTab[] = ["chat", "layers", "comments"];
 
-/** A 240px left panel; the chat reads better a little wider. */
-const DEFAULT_WIDTHS: Readonly<Record<CanvasSideTab, number>> = {
-  chat: 360,
-  layers: 240,
-  comments: 240,
-};
+/** One width for every tab, the inspector's (`w-70`), so switching tabs moves no edge. */
+const DEFAULT_WIDTH = 280;
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 560;
 const KEYBOARD_STEP = 16;
-const widthKey = (tab: CanvasSideTab) => `mattr:design:left-width:${tab}:v1`;
+const WIDTH_KEY = "mattr:design:left-width:v1";
 
 const clampWidth = (width: number) => Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
 
-function readWidth(tab: CanvasSideTab): number {
+function readWidth(): number {
   try {
-    const stored = Number(localStorage.getItem(widthKey(tab)));
-    return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : DEFAULT_WIDTHS[tab];
+    const stored = Number(localStorage.getItem(WIDTH_KEY));
+    return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : DEFAULT_WIDTH;
   } catch {
-    return DEFAULT_WIDTHS[tab];
+    return DEFAULT_WIDTH;
   }
 }
 
-function saveWidth(tab: CanvasSideTab, width: number) {
+function saveWidth(width: number) {
   try {
-    localStorage.setItem(widthKey(tab), String(width));
+    localStorage.setItem(WIDTH_KEY, String(width));
   } catch {
     // A remembered width is a convenience only.
   }
@@ -114,12 +110,7 @@ export function CanvasSidePanel({
   const { camera } = useCanvasEditor();
   const tabsId = useId();
   const aside = useRef<HTMLElement>(null);
-  const [widths, setWidths] = useState<Record<CanvasSideTab, number>>(() => ({
-    chat: readWidth("chat"),
-    layers: readWidth("layers"),
-    comments: readWidth("comments"),
-  }));
-  const width = widths[tab];
+  const [width, setWidth] = useState(readWidth);
   /** The width the panel shows right now, a drag in progress included. */
   const shown = useRef(width);
 
@@ -139,15 +130,15 @@ export function CanvasSidePanel({
   };
 
   const showWidth = useEffectEvent((next: number) => applyWidth(next, true));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a tab switch changes the panel's width before paint and moves the imperative camera with it.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- showing the panel or settling a width moves the imperative camera before paint.
   useLayoutEffect(() => {
     if (!hidden) showWidth(width);
   }, [width, hidden]);
 
   const settle = (next: number) => {
     applyWidth(next, true);
-    saveWidth(tab, next);
-    setWidths((current) => ({ ...current, [tab]: next }));
+    saveWidth(next);
+    setWidth(next);
   };
   const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -250,7 +241,7 @@ export function CanvasSidePanel({
         tabIndex={0}
         className="absolute inset-y-0 -end-1 z-20 w-2 cursor-col-resize touch-none outline-none before:absolute before:inset-y-0 before:start-1/2 before:w-px before:-translate-x-1/2 before:bg-transparent hover:before:bg-ring focus-visible:before:w-0.5 focus-visible:before:bg-ring"
         onPointerDown={startResize}
-        onDoubleClick={() => settle(DEFAULT_WIDTHS[tab])}
+        onDoubleClick={() => settle(DEFAULT_WIDTH)}
         onKeyDown={(event) => {
           const step =
             event.key === "ArrowLeft"
