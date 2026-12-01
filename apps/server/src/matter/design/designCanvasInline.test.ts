@@ -144,9 +144,8 @@ describe("inlineDesignStyles cascade", () => {
       [
         '@import url("https://fonts.example/x.css");',
         "@font-face{font-family:Brand;src:url(matter-asset:brand)}",
-        "@keyframes spin{from{opacity:0}to{opacity:1}}",
         ".link{color:navy}",
-        ".link:hover{color:red}",
+        ".link:focus{color:red}",
         '.link::before{content:"→"}',
       ].join("\n"),
     );
@@ -155,8 +154,7 @@ describe("inlineDesignStyles cascade", () => {
       expect.arrayContaining([
         expect.stringContaining("@import"),
         expect.stringContaining("@font-face"),
-        expect.stringContaining("@keyframes"),
-        expect.stringMatching(/"\.link:hover".*interactive states/),
+        expect.stringMatching(/"\.link:focus".*interactive states/),
         expect.stringMatching(/"\.link::before".*pseudo-elements/),
       ]),
     );
@@ -187,6 +185,112 @@ describe("inlineDesignStyles cascade", () => {
     expect(styleOf(fallback.layers, "box")).toBe("padding:16px;margin:8px");
   });
 });
+
+describe("inlineDesignStyles motion", () => {
+  it("keeps @keyframes as the frame's keyframes, sanitized, with from/to as percentages", () => {
+    const { layers, keyframes, dropped } = inline(
+      '<div data-k="box" class="box"></div>',
+      [
+        ".box{animation:rise .3s ease-out both;transition:opacity .2s}",
+        "@keyframes rise{from{opacity:0;transform:translateY(1rem)}60%,80%{opacity:.8}to{opacity:1}}",
+        "@media (min-width:600px){@keyframes pulse{0%{scale:1}50%{scale:1.05}100%{scale:1}}}",
+        "@keyframes rise{to{opacity:.5}}",
+      ].join("\n"),
+    );
+    expect(styleOf(layers, "box")).toBe("animation:rise .3s ease-out both;transition:opacity .2s");
+    // The later rule of a name wins, as in a browser; rem resolves like any other value.
+    expect(keyframes).toEqual([
+      { name: "rise", steps: [{ offsets: "100%", style: "opacity:.5" }] },
+      {
+        name: "pulse",
+        steps: [
+          { offsets: "0%", style: "scale:1" },
+          { offsets: "50%", style: "scale:1.05" },
+          { offsets: "100%", style: "scale:1" },
+        ],
+      },
+    ]);
+    expect(dropped).toEqual([]);
+    const first = inline("<div></div>", "@keyframes rise{from{transform:translateY(1rem)}}");
+    expect(first.keyframes[0]!.steps[0]).toEqual({
+      offsets: "0%",
+      style: "transform:translateY(16px)",
+    });
+  });
+
+  it("refuses keyframes junk and reports each part", () => {
+    const { keyframes, dropped } = inline(
+      "<div></div>",
+      [
+        "@keyframes ease{to{opacity:1}}",
+        '@keyframes "has space"{to{opacity:1}}',
+        "@keyframes bad{150%{opacity:1}nope{opacity:0}to{background:url(https://x.example/a.png);opacity:1;animation:x 1s;color:red!important}}",
+        "@keyframes empty{}",
+      ].join("\n"),
+    );
+    expect(keyframes).toEqual([{ name: "bad", steps: [{ offsets: "100%", style: "opacity:1" }] }]);
+    expect(dropped).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/@keyframes ease: name it/),
+        expect.stringMatching(/@keyframes "has space": name it/),
+        expect.stringMatching(/step "150%" in @keyframes bad/),
+        expect.stringMatching(/step "nope" in @keyframes bad/),
+        expect.stringMatching(/background in @keyframes bad: .*external resource/),
+        expect.stringMatching(/animation in @keyframes bad: it has no effect/),
+        expect.stringMatching(/color in @keyframes bad: it has no effect/),
+        expect.stringMatching(/@keyframes empty: it has no steps/),
+      ]),
+    );
+  });
+
+  it("turns :hover rules into hover styles on the layers they reach", () => {
+    const { layers, dropped } = inline(
+      '<a data-k="card" class="card" data-hover-style="outline:1px solid red"><span data-k="title" class="title">Go</span><b data-k="arrow" class="arrow">→</b></a><p data-k="next" class="next"></p>',
+      [
+        ".card{background:#fff;transition:background .2s}",
+        ".card:hover{background:#eee;outline:none}",
+        ".card:hover .arrow{translate:4px 0}",
+        ".card:hover > .title, .missing:hover .title{color:blue}",
+        ":hover>.title{text-decoration:underline}",
+        ".card:hover + .next{color:red}",
+        ".card:not(:hover){opacity:.5}",
+        ".card:hover:hover{opacity:.5}",
+        ".card:hover{background-image:url(https://x.example/a.png)}",
+      ].join("\n"),
+    );
+    const card = elementOf(layers, "card");
+    expect(card.attributes["data-hover-style"]).toBe("background:#eee;outline:1px solid red");
+    expect(card.attributes["data-hover-group"]).toBe("");
+    expect(styleOf(layers, "card")).toBe("background:#fff;transition:background .2s");
+    expect(elementOf(layers, "arrow").attributes["data-group-hover-style"]).toBe("translate:4px 0");
+    expect(elementOf(layers, "title").attributes["data-group-hover-style"]).toBe(
+      "text-decoration:underline;color:blue",
+    );
+    expect(elementOf(layers, "next").attributes["data-group-hover-style"]).toBeUndefined();
+    expect(dropped).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/"\.card:hover \+ \.next".*hovered layer and its descendants/),
+        expect.stringMatching(/"\.card:not\(:hover\)".*inside another pseudo-class/),
+        expect.stringMatching(/"\.card:hover:hover".*only one :hover/),
+        expect.stringMatching(/background-image in "\.card:hover".*external resource/),
+      ]),
+    );
+  });
+
+  it("sanitizes hover styles written on layers", () => {
+    const { layers, dropped } = inline(
+      '<div data-k="a" data-hover-style="color:red;background:url(https://x.example/a.png)"></div>',
+      "",
+    );
+    expect(elementOf(layers, "a").attributes["data-hover-style"]).toBe("color:red");
+    expect(dropped).toContainEqual(expect.stringMatching(/hover background.*external resource/));
+  });
+});
+
+const titleId = (frame: DesignFrame) =>
+  frame.layers.nodes.find(
+    (node) => node.type === "element" && node.attributes["data-k"] === "title",
+  )!.id;
 
 const putInput = (overrides: Partial<DesignFramePutInput> = {}): DesignFramePutInput => ({
   id: "home",
@@ -260,6 +364,111 @@ describe("putDesignFrame", () => {
 
 describe("editDesignFrame", () => {
   const created = () => putDesignFrame([], putInput()).frame;
+
+  it("keeps keyframes on put, copies and edits, and asks clients to refetch when they change", () => {
+    const put = putDesignFrame(
+      [],
+      putInput({ css: ".title{animation:fade .2s} @keyframes fade{from{opacity:0}}" }),
+    ).frame;
+    expect(put.keyframes).toEqual([
+      { name: "fade", steps: [{ offsets: "0%", style: "opacity:0" }] },
+    ]);
+    const inserted = editDesignFrame(
+      put,
+      {
+        frameId: "home",
+        mutationId: "motion-insert",
+        operations: [
+          {
+            type: "insert_html",
+            parentId: null,
+            html: '<p data-k="spin" class="s">Hi</p>',
+            css: ".s{animation:spin 1s linear infinite} @keyframes spin{to{rotate:1turn}}",
+          },
+        ],
+      },
+      { agent: true },
+    );
+    expect(inserted.frame.keyframes?.map((rule) => rule.name)).toEqual(["fade", "spin"]);
+    expect(inserted.applied).toBeNull();
+    const replaced = editDesignFrame(
+      inserted.frame,
+      {
+        frameId: "home",
+        mutationId: "motion-set",
+        operations: [
+          {
+            type: "set_keyframes",
+            css: "@keyframes fade{0%{opacity:.2}100%{opacity:1}} .x{color:red}",
+            remove: ["spin", "ghost"],
+          },
+        ],
+      },
+      { agent: true },
+    );
+    expect(replaced.frame.keyframes).toEqual([
+      {
+        name: "fade",
+        steps: [
+          { offsets: "0%", style: "opacity:.2" },
+          { offsets: "100%", style: "opacity:1" },
+        ],
+      },
+    ]);
+    expect(replaced.dropped).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/not @keyframes in set_keyframes/),
+        expect.stringMatching(/No keyframes named ghost/),
+      ]),
+    );
+    const cleared = editDesignFrame(replaced.frame, {
+      frameId: "home",
+      mutationId: "motion-clear",
+      operations: [{ type: "set_keyframes", remove: ["fade"] }],
+    }).frame;
+    expect(cleared.keyframes).toBeUndefined();
+    // Editor edits stay strict: what an agent's batch reports refuses an editor's.
+    expect(() =>
+      editDesignFrame(replaced.frame, {
+        frameId: "home",
+        mutationId: "motion-strict",
+        operations: [{ type: "set_keyframes", css: "@keyframes 9x{to{opacity:1}}" }],
+      }),
+    ).toThrow(/name it/);
+    const unchanged = editDesignFrame(replaced.frame, {
+      frameId: "home",
+      mutationId: "motion-text",
+      operations: [
+        { type: "set_styles", nodeId: titleId(replaced.frame), styles: { color: "red" } },
+      ],
+    });
+    expect(unchanged.applied).not.toBeNull();
+    expect(unchanged.frame.keyframes).toEqual(replaced.frame.keyframes);
+  });
+
+  it("sanitizes hover styles set as attributes", () => {
+    const base = created();
+    const edited = editDesignFrame(
+      base,
+      {
+        frameId: "home",
+        mutationId: "hover-attr",
+        operations: [
+          {
+            type: "set_attributes",
+            nodeId: titleId(base),
+            attributes: {
+              "data-hover-style": "color:red;background:url(https://x.example/a.png)",
+            },
+          },
+        ],
+      },
+      { agent: true },
+    );
+    const title = edited.frame.layers.nodes.find((node) => node.id === titleId(base)) as Element;
+    expect(title.attributes["data-hover-style"]).toBe("color:red");
+    expect(edited.dropped).toContainEqual(expect.stringMatching(/background.*external resource/));
+  });
 
   it("merges editor edits without expectedRevision onto the latest revision", () => {
     const base = created();
@@ -359,7 +568,7 @@ describe("editDesignFrame", () => {
           type: "insert_html",
           parentId: null,
           html: '<p data-k="inserted" class="x">Hi</p>',
-          css: ".x{color:red} .x:hover{color:blue} body{margin:0}",
+          css: ".x{color:red} .x:focus{color:blue} body{margin:0}",
         },
       ],
     });

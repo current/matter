@@ -141,7 +141,12 @@ async function exportNodeFiles(
       const blob =
         entry.format === "pdf"
           ? await exportCanvasTargetsPdf([node.target], assets, entry.quality ?? "high", node.label)
-          : await exportCanvasTarget(node.target, assets, entry.scale, entry.format);
+          : await exportCanvasTarget(node.target, assets, entry.scale, entry.format, {
+              durationMs: entry.durationMs,
+              fps: entry.fps,
+              // Video is opaque where the page colour has alpha: the colour alone, unblended.
+              pageColor: editor.page.color?.slice(0, 7),
+            });
       downloadBlob(blob, exportFileName(node.label, entry.suffix, entry.format));
       files++;
     }

@@ -4,6 +4,7 @@ import {
   DESIGN_CANVAS_MIN_ZOOM,
   type CanvasAsset,
   type DesignFrame,
+  type DesignKeyframes,
   type DesignLayer,
   type DesignLayerTree,
   type DesignViewport,
@@ -18,6 +19,18 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
 import { withDesignTokenStyle } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import {
+  DESIGN_MOTION_BASE_CSS,
+  designLayerHasHover,
+  designMotionCss,
+  isDesignMotionProperty,
+  newDesignMotionScope,
+  scopeAnimationValue,
+  seekDetachedDesignMotion,
+  DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE,
+  DESIGN_HOVERED_ATTRIBUTE,
+  DESIGN_HOVER_STYLE_ATTRIBUTE,
+} from "./designMotion";
 import {
   DESIGN_SVG_ID_PREFIX,
   DESIGN_SVG_NAMESPACE,
@@ -113,6 +126,7 @@ const ASSET_URL = /^matter-asset:([a-zA-Z0-9][a-zA-Z0-9_-]{0,79})$/;
 const CUSTOM_PREFIX = "--sc-";
 
 let probe: HTMLElement | null = null;
+const NO_KEYFRAMES: ReadonlyMap<string, string> = new Map();
 
 function rewriteValue(value: string, context: DesignRenderContext): string | null {
   if (BLOCKED_FUNCTION.test(value)) return null;
@@ -159,6 +173,8 @@ export function rewriteDesignFontFamily(
 export function sanitizeDesignStyle(
   style: string,
   context: DesignRenderContext,
+  /** The frame's keyframes names, authored to scoped (see `designMotion`). */
+  keyframeNames: ReadonlyMap<string, string> = NO_KEYFRAMES,
 ): Array<[property: string, value: string, priority: string]> {
   if (!style.trim()) return [];
   probe ??= document.createElement("div");
@@ -180,8 +196,9 @@ export function sanitizeDesignStyle(
       property.startsWith("--") ? `${CUSTOM_PREFIX}${property.slice(2)}` : property,
       property === "font-family" && context.fonts.size > 0
         ? rewriteDesignFontFamily(value, (name) => context.fonts.get(name))
-        : value,
-      probe.style.getPropertyPriority(property),
+        : scopeAnimationValue(property, value, keyframeNames),
+      // Rest and seek must win over a layer's own motion styles.
+      isDesignMotionProperty(property) ? "" : probe.style.getPropertyPriority(property),
     ]);
   }
   if (shorthands.size > 0)
@@ -191,7 +208,12 @@ export function sanitizeDesignStyle(
       probe.style.cssText = `${property}:${written}`;
       const raw = probe.style.getPropertyValue(property);
       const value = raw ? rewriteValue(raw, context) : null;
-      if (value) result.push([property, value, probe.style.getPropertyPriority(property)]);
+      if (value)
+        result.push([
+          property,
+          scopeAnimationValue(property, value, keyframeNames),
+          isDesignMotionProperty(property) ? "" : probe.style.getPropertyPriority(property),
+        ]);
     }
   probe.style.cssText = "";
   return result;
@@ -200,8 +222,13 @@ export function sanitizeDesignStyle(
 /** A rendered element layer: HTML, or an element of an inline SVG. */
 export type DesignLayerElement = HTMLElement | SVGElement;
 
-function applyStyle(element: DesignLayerElement, style: string, context: DesignRenderContext) {
-  for (const [property, value, priority] of sanitizeDesignStyle(style, context))
+function applyStyle(
+  element: DesignLayerElement,
+  style: string,
+  context: DesignRenderContext,
+  keyframeNames?: ReadonlyMap<string, string>,
+) {
+  for (const [property, value, priority] of sanitizeDesignStyle(style, context, keyframeNames))
     element.style.setProperty(property, value, priority);
 }
 
@@ -265,6 +292,7 @@ function writeElementLayer(
   layerIds: boolean,
   svg: string | null,
   range = false,
+  keyframeNames?: ReadonlyMap<string, string>,
 ) {
   const attributes = new Map<string, string>();
   let style = "";
@@ -301,13 +329,15 @@ function writeElementLayer(
     attributes.set("draggable", "false");
     attributes.set("decoding", "async");
   }
+  // The hover preview's mark (see designMotion) belongs to the editor, not the design.
   for (const name of element.getAttributeNames())
-    if (name !== "style" && !attributes.has(name)) element.removeAttribute(name);
+    if (name !== "style" && name !== DESIGN_HOVERED_ATTRIBUTE && !attributes.has(name))
+      element.removeAttribute(name);
   // Re-setting an unchanged src would make the browser fetch the image again.
   for (const [name, value] of attributes)
     if (element.getAttribute(name) !== value) element.setAttribute(name, value);
   element.removeAttribute("style");
-  applyStyle(element, style, context);
+  applyStyle(element, style, context, keyframeNames);
   // Hidden in the layers panel: not painted and takes no space, in the editor and in exports.
   if (node.attributes["data-hidden"] === "true")
     element.style.setProperty("display", "none", "important");
@@ -340,8 +370,17 @@ function reconcileChildren(parent: Node, desired: readonly Node[]): boolean {
   return changed;
 }
 
+/** What a renderer draws: a frame's layers, its own style and its keyframes. */
+export type DesignFrameContent = {
+  layers: DesignLayerTree;
+  style?: string | undefined;
+  keyframes?: readonly DesignKeyframes[] | undefined;
+};
+
 export type DesignFrameRenderer = {
   readonly root: HTMLElement;
+  /** The frame's motion stylesheet (scoped keyframes, hover rules) as of the last update. */
+  readonly motionCss: () => string;
   /**
    * Brings the DOM to `frame`, keyed by layer ID: unchanged layers keep their nodes (and any
    * live preview on them), changed ones are patched in place, others are created, moved or
@@ -349,7 +388,7 @@ export type DesignFrameRenderer = {
    * until it is released. Returns whether anything changed.
    */
   update: (
-    frame: { layers: DesignLayerTree; style?: string | undefined },
+    frame: DesignFrameContent,
     context: DesignRenderContext,
     options?: { skipLayerId?: string | null },
   ) => boolean;
@@ -376,9 +415,20 @@ export function createDesignFrameRenderer(
   {
     layerIds = true,
     root = owner.createElement("div"),
-  }: { layerIds?: boolean; root?: HTMLElement } = {},
+    motionSheet = null,
+  }: {
+    layerIds?: boolean;
+    root?: HTMLElement;
+    /** Where the frame's motion stylesheet goes (the shadow root's second sheet). */
+    motionSheet?: HTMLStyleElement | null;
+  } = {},
 ): DesignFrameRenderer {
   guardInertControls(root);
+  const motionScope = newDesignMotionScope();
+  let keyframeNames: ReadonlyMap<string, string> = NO_KEYFRAMES;
+  let lastKeyframes: readonly DesignKeyframes[] | undefined;
+  let motionKey = "";
+  let motionCss = "";
   /**
    * `svg`: the inline SVG the layer was rendered in, so a move into another one rescopes it.
    * `range`: rendered as a styled range of a rich text block (no layer ID of its own).
@@ -395,12 +445,25 @@ export function createDesignFrameRenderer(
   let lastSkip: string | null = null;
   const update: DesignFrameRenderer["update"] = (frame, context, { skipLayerId = null } = {}) => {
     let changed = false;
-    const contextChanged = context !== lastContext;
+    // A new set of keyframes names can change what any layer's animation points at.
+    const names = (frame.keyframes ?? []).map((item) => item.name);
+    const namesChanged =
+      frame.keyframes !== lastKeyframes && names.join(" ") !== [...keyframeNames.keys()].join(" ");
+    if (namesChanged)
+      keyframeNames = names.length
+        ? new Map(names.map((name) => [name, `${motionScope}-${name}`]))
+        : NO_KEYFRAMES;
+    const contextChanged = context !== lastContext || namesChanged;
     // The released layer is rewritten from the model: typing may have left anything in it.
     const released = lastSkip !== null && lastSkip !== skipLayerId ? lastSkip : null;
     if (contextChanged || frame.style !== lastStyle) {
       root.removeAttribute("style");
-      applyStyle(root, withDesignTokenStyle(frame, context.tokens ?? "").style ?? "", context);
+      applyStyle(
+        root,
+        withDesignTokenStyle(frame, context.tokens ?? "").style ?? "",
+        context,
+        keyframeNames,
+      );
       changed = true;
     }
     const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
@@ -477,7 +540,7 @@ export function createDesignFrameRenderer(
           (previous!.node.type !== "element" ||
             !sameAttributes(previous!.node.attributes, node.attributes)))
       ) {
-        writeElementLayer(element, node, context, layerIds, scope, range);
+        writeElementLayer(element, node, context, layerIds, scope, range, keyframeNames);
         changed = true;
       }
       next.set(id, { node, dom: element, svg: scope, range });
@@ -505,6 +568,26 @@ export function createDesignFrameRenderer(
     }
     if (reconcileChildren(root, roots)) changed = true;
     entries = next;
+    if (frame.keyframes !== lastKeyframes || changed) {
+      // Hover rules need layer IDs to select by; exports and previews have none.
+      const hover = layerIds && frame.layers.nodes.some(designLayerHasHover) ? frame.layers : null;
+      const key = JSON.stringify([frame.keyframes ?? [], hover ? hoverKey(hover) : null]);
+      if (key !== motionKey || contextChanged) {
+        motionKey = key;
+        motionCss = designMotionCss(
+          {
+            keyframes: frame.keyframes ?? [],
+            names: keyframeNames,
+            layers: hover,
+            layerAttribute: DESIGN_LAYER_ATTRIBUTE,
+          },
+          (style) => sanitizeDesignStyle(style, context, keyframeNames),
+        );
+        if (motionSheet) motionSheet.textContent = motionCss;
+        changed = true;
+      }
+    }
+    lastKeyframes = frame.keyframes;
     lastStyle = frame.style;
     lastContext = context;
     lastSkip = skipLayerId;
@@ -514,7 +597,7 @@ export function createDesignFrameRenderer(
     if (!lastContext) return;
     if (layerId === null) {
       root.removeAttribute("style");
-      applyStyle(root, lastStyle ?? "", lastContext);
+      applyStyle(root, lastStyle ?? "", lastContext, keyframeNames);
       return;
     }
     const entry = entries.get(layerId);
@@ -527,10 +610,12 @@ export function createDesignFrameRenderer(
         layerIds,
         entry.svg,
         entry.range,
+        keyframeNames,
       );
   };
   return {
     root,
+    motionCss: () => motionCss,
     update,
     element: (layerId) => {
       const dom = entries.get(layerId)?.dom;
@@ -539,6 +624,17 @@ export function createDesignFrameRenderer(
     restore,
   };
 }
+
+const hoverKey = (layers: DesignLayerTree) =>
+  layers.nodes.flatMap((node) =>
+    node.type === "element" && designLayerHasHover(node)
+      ? [
+          node.id,
+          node.attributes[DESIGN_HOVER_STYLE_ATTRIBUTE] ?? "",
+          node.attributes[DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE] ?? "",
+        ]
+      : [],
+  );
 
 /** Base styles every frame shares; the frame's own style is applied inline on the root. */
 const DESIGN_FRAME_BASE_CSS = [
@@ -557,12 +653,13 @@ const DESIGN_FRAME_BASE_CSS = [
   "[data-matter-editing]{outline:none;caret-color:currentColor;}",
   // The range a text edit styles stays shown while the inspector has focus.
   "::highlight(matter-canvas-text){background-color:Highlight;}",
+  DESIGN_MOTION_BASE_CSS,
 ].join("");
 
 /** A one-off build (exports, previews): the same renderer, without keeping it. */
 export function buildDesignFrameRoot(
   owner: Document,
-  frame: { layers: DesignLayerTree; style?: string | undefined },
+  frame: DesignFrameContent,
   context: DesignRenderContext,
   options: { layerIds?: boolean; root?: HTMLElement } = {},
 ): HTMLElement {
@@ -575,15 +672,16 @@ export function buildDesignFrameRoot(
 export function attachDesignFrameRenderer(shadow: ShadowRoot): DesignFrameRenderer {
   const sheet = shadow.ownerDocument.createElement("style");
   sheet.textContent = DESIGN_FRAME_BASE_CSS;
-  const renderer = createDesignFrameRenderer(shadow.ownerDocument);
-  shadow.replaceChildren(sheet, renderer.root);
+  const motionSheet = shadow.ownerDocument.createElement("style");
+  const renderer = createDesignFrameRenderer(shadow.ownerDocument, { motionSheet });
+  shadow.replaceChildren(sheet, motionSheet, renderer.root);
   return renderer;
 }
 
 /** Static previews: rebuilt whole, since nothing in them is edited. */
 export function renderDesignFrame(
   shadow: ShadowRoot,
-  frame: { layers: DesignLayerTree; style?: string | undefined },
+  frame: DesignFrameContent,
   context: DesignRenderContext,
 ): HTMLElement {
   const renderer = attachDesignFrameRenderer(shadow);
@@ -741,10 +839,12 @@ export function exportRenderContext(assets: readonly LoadedCanvasAsset[]): {
 
 /** One frame as a standalone XHTML subtree for SVG foreignObject rasterization. */
 export function buildDesignFrameExport(
-  frame: Pick<DesignFrame, "layers" | "style" | "width" | "height">,
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   /** Paint only this layer (a layer export): everything else, frame fill included, is transparent. */
   isolateLayerId?: string,
+  /** Paint the frame's motion at this time (ms); without it, the still design. */
+  time?: number,
 ): HTMLElement {
   const { context, fontCss } = exportRenderContext(assets);
   const host = document.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
@@ -755,10 +855,14 @@ export function buildDesignFrameExport(
   const sheet = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
   // The SVG image is its own document, so the host selector becomes this wrapper's children.
   sheet.textContent = `${fontCss}${DESIGN_FRAME_BASE_CSS.replaceAll(":host>div", "[data-matter-export-root]").replace(/:host\{[^}]*\}/, "")}`;
-  const root = buildDesignFrameRoot(document, frame, context, {
+  const renderer = createDesignFrameRenderer(document, {
     layerIds: isolateLayerId !== undefined,
   });
+  renderer.update(frame, context);
+  const root = renderer.root;
+  sheet.textContent += renderer.motionCss();
   root.setAttribute("data-matter-export-root", "");
+  if (time !== undefined) seekDetachedDesignMotion(root, time);
   if (isolateLayerId !== undefined) {
     // visibility inherits, but a visible descendant still paints inside a hidden ancestor, so
     // the layer keeps its exact layout, inherited text styles and its own subtree.

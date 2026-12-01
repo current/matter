@@ -13,6 +13,7 @@ import {
   inferDesignTokenKind,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 
+import { DESIGN_HOVER_STYLE_ATTRIBUTES } from "@t3tools/shared/matterDesign/designCanvasMotion";
 import { parseDeclarations, sanitizeDeclarationValue } from "./designCanvasInline.ts";
 
 /** A short fingerprint of a work's tokens and theme, so agents notice changes made elsewhere. */
@@ -40,6 +41,9 @@ export function sanitizeCanvasTokenValue(name: string, value: string): string {
   return safe.value;
 }
 
+/** Layer attributes that hold declarations a token rename reaches. */
+const STYLE_ATTRIBUTES = ["style", ...DESIGN_HOVER_STYLE_ATTRIBUTES];
+
 const escapeName = (name: string) => name.replace(/[-]/g, "\\-");
 
 /** `var(--from…)` written as `var(--to…)`. */
@@ -55,15 +59,22 @@ function renameInFrame(frame: DesignFrame, from: string, to: string): DesignFram
     return next;
   };
   const style = frame.style === undefined ? undefined : rename(frame.style);
-  const nodes = frame.layers.nodes.map((node) =>
-    node.type === "element" && node.attributes.style !== undefined
-      ? { ...node, attributes: { ...node.attributes, style: rename(node.attributes.style) } }
-      : node,
-  );
+  const nodes = frame.layers.nodes.map((node) => {
+    if (node.type !== "element") return node;
+    const attributes = { ...node.attributes };
+    for (const name of STYLE_ATTRIBUTES)
+      if (attributes[name] !== undefined) attributes[name] = rename(attributes[name]);
+    return { ...node, attributes };
+  });
+  const keyframes = frame.keyframes?.map((rule) => ({
+    ...rule,
+    steps: rule.steps.map((step) => ({ ...step, style: rename(step.style) })),
+  }));
   if (!changed) return frame;
   return {
     ...frame,
     ...(style === undefined ? {} : { style }),
+    ...(keyframes === undefined ? {} : { keyframes }),
     layers: { ...frame.layers, nodes },
     revision: frame.revision + 1,
   };

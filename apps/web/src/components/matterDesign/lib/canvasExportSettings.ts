@@ -1,7 +1,14 @@
 // The export row rules: size strings, suffixes, default and added rows, file names, the pixel
 // budget and combined-PDF page order. Pure, so it is unit tested.
 
-import type { CanvasExportEntry, CanvasExportFormat } from "@t3tools/contracts";
+import {
+  CANVAS_VIDEO_FORMATS,
+  CANVAS_VIDEO_MAX_DURATION_MS,
+  CANVAS_VIDEO_MIN_DURATION_MS,
+  type CanvasExportEntry,
+  type CanvasExportFormat,
+  type CanvasVideoFormat,
+} from "@t3tools/contracts";
 
 export type CanvasExportUnit = "x" | "w" | "h" | "p";
 export type CanvasExportQuality = NonNullable<CanvasExportEntry["quality"]>;
@@ -82,6 +89,48 @@ export function exportOutputSize(box: { width: number; height: number }, scale: 
   };
 }
 
+/**
+ * Videos stay inside what H.264 and VP9 encoders take everywhere: 4096 px per side and
+ * 4096 × 2304 px of area. Both sides are even, as H.264's 4:2:0 sampling needs.
+ */
+const MAX_VIDEO_SIDE = 4096;
+const MAX_VIDEO_PIXELS = 4096 * 2304;
+
+export function evenVideoSize(width: number, height: number) {
+  const fit = Math.min(
+    1,
+    MAX_VIDEO_SIDE / width,
+    MAX_VIDEO_SIDE / height,
+    Math.sqrt(MAX_VIDEO_PIXELS / (width * height)),
+  );
+  const even = (value: number) => Math.max(2, Math.floor((value * fit) / 2) * 2);
+  return { width: even(width), height: even(height) };
+}
+
+export function videoOutputSize(box: { width: number; height: number }, scale: string) {
+  const factor = exportScaleFactor(box, scale);
+  return evenVideoSize(Math.max(1, box.width * factor), Math.max(1, box.height * factor));
+}
+
+export const isVideoExportFormat = (format: CanvasExportFormat): format is CanvasVideoFormat =>
+  (CANVAS_VIDEO_FORMATS as readonly string[]).includes(format);
+
+/** A video's default length: the frame's motion, at least 1 s, at most 60 s. */
+export const defaultVideoDurationMs = (motionLengthMs: number) =>
+  Math.min(CANVAS_VIDEO_MAX_DURATION_MS, Math.max(1000, Math.round(motionLengthMs)));
+
+/** Reads the Duration field (seconds): null for empty (the motion's length), else clamped ms. */
+export function parseVideoSeconds(text: string): number | null | "invalid" {
+  const trimmed = text.trim().replace(/s$/i, "").trim();
+  if (trimmed === "") return null;
+  const seconds = Number(trimmed);
+  if (!Number.isFinite(seconds) || seconds <= 0) return "invalid";
+  return Math.min(
+    CANVAS_VIDEO_MAX_DURATION_MS,
+    Math.max(CANVAS_VIDEO_MIN_DURATION_MS, Math.round(seconds * 1000)),
+  );
+}
+
 const defaultExportSuffix = (scale: string) => (scale === "1x" ? "" : `@${scale}`);
 
 /** Spaces are trimmed and collapsed in the suffix field. */
@@ -102,14 +151,24 @@ export function withExportScale(entry: CanvasExportEntry, scale: string): Canvas
   return { ...entry, scale, suffix: suffixAfterScaleChange(entry.scale, scale, entry.suffix) };
 }
 
-/** PDF rows are always 1x; switching to PDF drops a suffix that only named the size. */
+/**
+ * PDF rows are always 1x; switching to PDF drops a suffix that only named the size. Quality
+ * belongs to PDF rows and length and frame rate to video rows.
+ */
 export function withExportFormat(
   entry: CanvasExportEntry,
   format: CanvasExportFormat,
 ): CanvasExportEntry {
   if (format !== "pdf") {
-    const { quality: _quality, ...rest } = entry;
-    return { ...rest, format };
+    const { quality: _quality, durationMs, fps, ...rest } = entry;
+    return isVideoExportFormat(format)
+      ? {
+          ...rest,
+          format,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(fps !== undefined ? { fps } : {}),
+        }
+      : { ...rest, format };
   }
   return {
     format,
@@ -151,7 +210,9 @@ const sameEntry = (a: CanvasExportEntry, b: CanvasExportEntry) =>
   a.format === b.format &&
   a.scale === b.scale &&
   a.suffix === b.suffix &&
-  (a.quality ?? "high") === (b.quality ?? "high");
+  (a.quality ?? "high") === (b.quality ?? "high") &&
+  a.durationMs === b.durationMs &&
+  a.fps === b.fps;
 
 const sameExportEntries = (a: readonly CanvasExportEntry[], b: readonly CanvasExportEntry[]) =>
   a.length === b.length && a.every((entry, index) => sameEntry(entry, b[index]!));
