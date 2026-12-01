@@ -131,6 +131,15 @@ const decoders = new Map(
     Schema.decodeUnknownSync(tool.parametersSchema as Schema.Codec<unknown, unknown>),
   ]),
 );
+/** Each tool's JSON codec, which the MCP server decodes tool input with. */
+const jsonDecoders = new Map(
+  tools.map((tool) => [
+    tool.name,
+    Schema.decodeUnknownSync(
+      Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
+    ),
+  ]),
+);
 const describeTool = (name: string) => Tool.getDescription(toolNamed(name)) ?? "";
 
 type Operations = ReturnType<typeof makeDesignToolOperations>;
@@ -247,6 +256,56 @@ const frame = {
   height: 844,
   expectedRevision: 0,
 };
+it("reads a null optional argument as omitted, and keeps the nulls that mean something", async () => {
+  const { store, ops, callFor } = await setup();
+  const call = (name: string, args: Record<string, unknown>) =>
+    dispatch(ops, name, jsonDecoders.get(name)!(args) as never, {
+      ...callFor(),
+      signal: new AbortController().signal,
+    });
+  const seen: unknown[] = [];
+  const list = store.list;
+  store.list = (input) => {
+    seen.push(input);
+    return list(input);
+  };
+  const layout = store.layout;
+  store.layout = (input, ...rest) => {
+    seen.push(input);
+    return layout(input, ...rest);
+  };
+  await store.create({ id: "work", title: "Work" });
+  await store.putFrame({ workId: "work", pageId: "page-main", frame });
+
+  await call("design_list", { search: null, limit: null, folderId: null });
+  await call("design_update_layout", {
+    workId: "work",
+    pageId: "page-main",
+    viewport: null,
+    frames: [{ id: "home", x: 40, title: null, hidden: null }],
+    order: null,
+  });
+  expect(seen).toStrictEqual([
+    { folderId: null },
+    { workId: "work", pageId: "page-main", frames: [{ id: "home", x: 40 }] },
+  ]);
+  expect((await store.get("work")).pages[0]!.frames[0]).toMatchObject({ x: 40, title: "Home" });
+
+  // parentId null is the frame root; the optional beforeId beside it reads as omitted.
+  const edited = (await call("design_edit_layers", {
+    workId: "work",
+    pageId: "page-main",
+    verdict: null,
+    edit: {
+      frameId: "home",
+      mutationId: "nulls",
+      operations: [{ type: "insert_html", parentId: null, beforeId: null, html: "<p>Root</p>" }],
+    },
+  })) as { createdNodeIds: string[] };
+  const page = (await store.get("work")).pages[0]!;
+  expect(page.frames[0]!.layers.roots.at(-1)).toBe(edited.createdNodeIds[0]);
+});
+
 it("lists page dividers apart from pages, so an agent never takes one for a page", async () => {
   const { invoke } = await setup();
   const change = (operation: Record<string, unknown>) =>
