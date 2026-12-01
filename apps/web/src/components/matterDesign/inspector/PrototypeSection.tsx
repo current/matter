@@ -20,6 +20,7 @@ import {
   useCanvasPrototypeStore,
   type CanvasInspectorTab,
 } from "../editor/canvasPrototype";
+import { layerLabel, type LayerIndex } from "../editor/canvasSelection";
 import { canvasShortcutLabelFor } from "../editor/canvasShortcuts";
 import {
   InspectorActionRow,
@@ -82,6 +83,15 @@ export function CanvasInspectorTabs() {
 
 const NO_TARGET = "-";
 
+/** The nearest ancestor carrying a link: present mode sends a click on `layerId` through it. */
+function linkedAncestor(index: LayerIndex, layerId: string): string | null {
+  for (let id = index.parent.get(layerId) ?? null; id; id = index.parent.get(id) ?? null) {
+    const node = index.nodes.get(id);
+    if (node?.type === "element" && node.attributes[DESIGN_LINK_ATTRIBUTE]?.trim()) return id;
+  }
+  return null;
+}
+
 /** The Prototype tab: a frame's flow start, a layer's link and transition, and Present. */
 export function PrototypeSection() {
   const gt = useGT();
@@ -101,7 +111,18 @@ export function PrototypeSection() {
   const targets = new Set(
     linkable.map((layer) => layer.node.attributes[DESIGN_LINK_ATTRIBUTE]?.trim() || NO_TARGET),
   );
-  const target = targets.size === 1 ? [...targets][0]! : null;
+  const ownTarget = targets.size === 1 ? [...targets][0]! : null;
+  // A layer inside a linked one (a button's label in an instance) clicks through its link.
+  const only = linkable.length === 1 ? linkable[0] : undefined;
+  const onlyIndex = only ? editor.layers(only.frameId) : undefined;
+  const inheritedId =
+    only && onlyIndex && ownTarget === NO_TARGET ? linkedAncestor(onlyIndex, only.node.id) : null;
+  const inheritedNode = inheritedId ? onlyIndex?.nodes.get(inheritedId) : undefined;
+  const inheritedTarget =
+    inheritedNode?.type === "element"
+      ? (inheritedNode.attributes[DESIGN_LINK_ATTRIBUTE]?.trim() ?? null)
+      : null;
+  const target = inheritedTarget ?? ownTarget;
   const transitions = linkable.map((layer) =>
     parseDesignLinkTransition(layer.node.attributes[DESIGN_LINK_TRANSITION_ATTRIBUTE]),
   );
@@ -112,7 +133,7 @@ export function PrototypeSection() {
   const type = shared("type");
   const direction = shared("direction");
   const durationMs = shared("durationMs");
-  const linked = target !== NO_TARGET;
+  const linked = target !== NO_TARGET && inheritedTarget === null;
   const flowStarts = selectedFrames.filter((frame) => frame.flowStart === true).length;
 
   /** One undo step: each linked layer's attributes, per frame. */
@@ -207,6 +228,26 @@ export function PrototypeSection() {
               onChange={setTarget}
             />
           </InspectorRow>
+          {only && inheritedId && onlyIndex && (
+            <p
+              data-canvas-inherited-link=""
+              // Under the field, past the row's 64px label column and its gap.
+              className="-mt-1 ms-18 flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground"
+            >
+              <span className="truncate">
+                {gt("Via {layer}", { layer: layerLabel(onlyIndex, inheritedId) })}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 rounded-sm text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                onClick={() =>
+                  editor.select([{ kind: "layer", frameId: only.frameId, layerId: inheritedId }])
+                }
+              >
+                {gt("Select", { $context: "select the layer a link comes from" })}
+              </button>
+            </p>
+          )}
           {linked && (
             <InspectorRow label={gt("Animation")} columns={1}>
               <InspectorSelect

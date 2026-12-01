@@ -860,6 +860,10 @@ describe("comments tool, agent activity, camera and live inspector", () => {
       const rain = root.querySelector('[data-canvas-frame-label="f1"] [data-canvas-agent-rain]');
       expect(rain?.tagName).toBe("CANVAS");
       expect(rain?.hasAttribute("data-still")).toBe(false);
+      // It says what it is, and the frame keeps its size beside it.
+      const label = root.querySelector('[data-canvas-frame-label="f1"]');
+      expect(label?.querySelector("[data-canvas-agent-name]")?.textContent).toBe("Working");
+      expect(label?.textContent).toMatch(/\d+ × \d+/);
       // The frame's row in the layers panel shows the same indicator in place of its icon;
       // the other frame keeps its icon.
       await vi.waitFor(() =>

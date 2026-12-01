@@ -1,6 +1,7 @@
 import type { DesignFrame } from "@t3tools/contracts";
 import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { memo, useLayoutEffect, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 import { selectionKey } from "../canvasStores";
 import { useCanvasEditor } from "./CanvasEditorContext";
@@ -10,21 +11,26 @@ import { prototypeArrow, useCanvasPrototypeStore } from "./canvasPrototype";
 /** World → screen with the camera the viewport keeps in its variables, outside React. */
 const CAMERA_TRANSFORM =
   "translate(var(--canvas-x, 0px), var(--canvas-y, 0px)) scale(var(--canvas-zoom, 1))";
+const SVG_CLASS_NAME =
+  "pointer-events-none absolute inset-0 size-full overflow-visible text-(--canvas-accent) [[data-canvas-gesture=drag]_&]:hidden [[data-canvas-gesture=resize]_&]:hidden";
 /** Marks stay their screen size at any zoom. */
 const screenSized = (x: number, y: number, rotate = 0) =>
   `translate(${x}px, ${y}px) scale(calc(1 / var(--canvas-zoom, 1))) rotate(${rotate}deg)`;
 
 /**
- * The prototype's links, drawn while an inspector of this work shows the Prototype tab: each
- * linked layer outlined, with a curve to the edge of the frame it goes to. Boxes are measured in
- * world pixels, so the camera moving never needs a new measurement; moves and resizes hide them
- * until they settle.
+ * Prototype links while an inspector of this work shows the Prototype tab: each linked layer
+ * outlined, a curve from its frame's edge to the target frame. Curves sit in `underlay`, beneath
+ * the frames, so one crossing a frame passes behind it; ends, outlines and a selected link's curve
+ * (with a dashed leader to its layer) stay on top. Boxes are measured once, in world pixels.
  */
 export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
   root,
+  underlay,
   frames,
 }: {
   root: RefObject<HTMLElement | null>;
+  /** A layer beneath the frames, for the curves. */
+  underlay: HTMLElement | null;
   /** The page's frames as shown. */
   frames: readonly DesignFrame[];
 }) {
@@ -65,24 +71,42 @@ export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
 
   if (links.length === 0) return null;
   const selected = new Set(selection.map(selectionKey));
+  const drawn = links.flatMap((link) => {
+    const key = `${link.frameId}:${link.layerId}`;
+    const box = boxes.get(key);
+    const target = frameById.get(link.to);
+    if (!box || !target) return [];
+    const arrow = prototypeArrow(box, target, frameById.get(link.frameId));
+    const active =
+      selected.has(selectionKey({ kind: "layer", frameId: link.frameId, layerId: link.layerId })) ||
+      selected.has(selectionKey({ kind: "frame", frameId: link.to }));
+    return [{ key, box, arrow, active }];
+  });
+  const curve = (item: (typeof drawn)[number]) => (
+    <path
+      key={item.key}
+      d={item.arrow.path}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={item.active ? 2 : 1.5}
+      vectorEffect="non-scaling-stroke"
+      className={item.active ? undefined : "opacity-70"}
+    />
+  );
   return (
-    <svg
-      aria-hidden
-      data-canvas-prototype-arrows=""
-      className="pointer-events-none absolute inset-0 size-full overflow-visible text-(--canvas-accent) [[data-canvas-gesture=drag]_&]:hidden [[data-canvas-gesture=resize]_&]:hidden"
-    >
-      <g style={{ transform: CAMERA_TRANSFORM }}>
-        {links.map((link) => {
-          const key = `${link.frameId}:${link.layerId}`;
-          const box = boxes.get(key);
-          const target = frameById.get(link.to);
-          if (!box || !target) return null;
-          const arrow = prototypeArrow(box, target);
-          const active =
-            selected.has(
-              selectionKey({ kind: "layer", frameId: link.frameId, layerId: link.layerId }),
-            ) || selected.has(selectionKey({ kind: "frame", frameId: link.to }));
-          return (
+    <>
+      {underlay &&
+        createPortal(
+          <svg aria-hidden className={SVG_CLASS_NAME}>
+            <g style={{ transform: CAMERA_TRANSFORM }}>
+              {drawn.filter((item) => !item.active).map(curve)}
+            </g>
+          </svg>,
+          underlay,
+        )}
+      <svg aria-hidden data-canvas-prototype-arrows="" className={SVG_CLASS_NAME}>
+        <g style={{ transform: CAMERA_TRANSFORM }}>
+          {drawn.map(({ key, box, arrow, active }) => (
             <g
               key={key}
               data-canvas-prototype-link={key}
@@ -98,13 +122,18 @@ export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
-              <path
-                d={arrow.path}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={active ? 2 : 1.5}
-                vectorEffect="non-scaling-stroke"
-              />
+              {active ? (
+                <line
+                  x1={Math.min(box.x + box.width, Math.max(box.x, arrow.start.x))}
+                  y1={Math.min(box.y + box.height, Math.max(box.y, arrow.start.y))}
+                  x2={arrow.start.x}
+                  y2={arrow.start.y}
+                  stroke="currentColor"
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ) : null}
               <circle
                 r={3}
                 fill="currentColor"
@@ -116,9 +145,10 @@ export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
                 style={{ transform: screenSized(arrow.end.x, arrow.end.y, arrow.angle) }}
               />
             </g>
-          );
-        })}
-      </g>
-    </svg>
+          ))}
+          {drawn.filter((item) => item.active).map(curve)}
+        </g>
+      </svg>
+    </>
   );
 });

@@ -204,23 +204,33 @@ export const CanvasFrameView = memo(function CanvasFrameView({
               <LockIcon className="size-3" strokeWidth={2} />
             </span>
           )}
-          {agentThreadId && agentActive && <CanvasAgentName threadId={agentThreadId} />}
           {canRename && !locked && !renaming && (
             <span className="ms-0.5 hidden min-w-0 shrink-[100] truncate text-2xs text-muted-foreground/72 group-hover/frame-label:inline">
               {gt("Double-click to rename")}
             </span>
           )}
         </div>
-        {/* The rain runs leftward from the frame's top-right corner up to the label. */}
-        {rain.mounted ? (
-          <CanvasAgentLiveRain visible={rain.visible} className="ms-auto max-w-32 flex-1 me-1.5" />
-        ) : (
-          !selected &&
-          labelWidth >= LABEL_SIZE_MIN_WIDTH && (
-            <span className="ms-auto shrink-0 pe-1.5 text-2xs text-muted-foreground/72 tabular-nums group-hover/frame-label:hidden">
-              {Math.round(frame.width)} × {Math.round(frame.height)}
-            </span>
-          )
+        {/* The rain runs leftward toward the label, named by who works (or "Working"), with
+            the frame's size kept after it. */}
+        {rain.mounted && (
+          <span
+            data-canvas-agent-status=""
+            className="ms-auto flex min-w-0 flex-1 items-center justify-end gap-1.5 pe-1.5 transition-opacity duration-400 ease-out motion-reduce:transition-none"
+            style={{ opacity: rain.visible ? 1 : 0 }}
+          >
+            <CanvasAgentLiveRain visible className="max-w-24 flex-1" />
+            <CanvasAgentName threadId={agentThreadId} />
+          </span>
+        )}
+        {!selected && labelWidth >= LABEL_SIZE_MIN_WIDTH && (
+          <span
+            className={cn(
+              "shrink-0 pe-1.5 text-2xs text-muted-foreground/72 tabular-nums group-hover/frame-label:hidden",
+              !rain.mounted && "ms-auto",
+            )}
+          >
+            {Math.round(frame.width)} × {Math.round(frame.height)}
+          </span>
         )}
       </div>
       {/* Frames sit edge to edge on the canvas: no shadow or outline of their own. */}
@@ -229,10 +239,16 @@ export const CanvasFrameView = memo(function CanvasFrameView({
   );
 });
 
-/** The provider of the chat writing a frame, beside its title while it works. */
-function CanvasAgentName({ threadId }: { threadId: ThreadId }) {
+/** Who writes a frame (the chat's provider), or "Working" before that is known. */
+function CanvasAgentName({ threadId }: { threadId: ThreadId | null }) {
+  const gt = useGT();
   const name = useCanvasAgentProvider(threadId)?.name;
-  return name ? (
-    <span className="min-w-0 shrink-0 truncate text-2xs text-muted-foreground">{name}</span>
-  ) : null;
+  return (
+    <span
+      data-canvas-agent-name=""
+      className="min-w-0 shrink truncate text-2xs font-medium text-(--canvas-agent)"
+    >
+      {name ?? gt("Working", { $context: "an agent is editing this design frame" })}
+    </span>
+  );
 }

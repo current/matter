@@ -3,6 +3,8 @@ import {
   designWorkTokens,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
+import { useEffect, useState } from "react";
+import { useTheme } from "~/hooks/useTheme";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import { useCanvasPageActions } from "../useCanvasPageActions";
 import { ColorField } from "./ColorField";
@@ -40,6 +42,14 @@ export function PageSection() {
   const gt = useGT();
   const editor = useCanvasEditor();
   const { page, work } = editor;
+  const { theme, resolvedTheme } = useTheme();
+  const [themeColor, setThemeColor] = useState(themeCanvasColor);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the theme's canvas colour from the live styles a frame after a theme switch has applied them
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setThemeColor(themeCanvasColor()));
+    return () => cancelAnimationFrame(id);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a theme switch changes the colour the probe reads
+  }, [theme, resolvedTheme]);
   const actions = useCanvasPageActions(work, page.id, editor.selectPage ?? noop);
   const disabled = actions.readOnly;
   const preview = (color: string | null) => {
@@ -53,7 +63,7 @@ export function PageSection() {
   return (
     <InspectorSection title={gt("Page")}>
       <ColorField
-        value={page.color ?? themeCanvasColor()}
+        value={page.color ?? themeColor}
         ariaLabel={gt("Page color")}
         tokens={false}
         disabled={disabled}

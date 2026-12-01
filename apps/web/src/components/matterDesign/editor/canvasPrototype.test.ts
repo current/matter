@@ -85,8 +85,28 @@ describe("link arrows", () => {
     });
   });
 
+  it("leaves from the edge of the layer's own frame, level with the layer", () => {
+    const own = { x: 0, y: 0, width: 400, height: 300 };
+    expect(prototypeArrow(layer, { x: 500, y: 0, width: 400, height: 300 }, own)).toMatchObject({
+      start: { x: 400, y: 110 },
+      end: { x: 500, y: 110 },
+      angle: 0,
+    });
+    expect(prototypeArrow(layer, { x: -500, y: 0, width: 400, height: 300 }, own)).toMatchObject({
+      start: { x: 0, y: 110 },
+      end: { x: -100, y: 110 },
+      angle: 180,
+    });
+    expect(prototypeArrow(layer, { x: 0, y: 400, width: 400, height: 300 }, own)).toMatchObject({
+      start: { x: 125, y: 300 },
+      end: { x: 125, y: 400 },
+      angle: 90,
+    });
+  });
+
   it("loops out to the right edge of a target it overlaps", () => {
-    expect(prototypeArrow(layer, { x: 0, y: 0, width: 400, height: 300 })).toMatchObject({
+    const own = { x: 0, y: 0, width: 400, height: 300 };
+    expect(prototypeArrow(layer, own, own)).toMatchObject({
       start: { x: 150, y: 110 },
       end: { x: 400, y: 110 },
       angle: 180,

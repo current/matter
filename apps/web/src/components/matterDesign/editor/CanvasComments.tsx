@@ -17,6 +17,7 @@ import { ensureLocalApi } from "~/localApi";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import { Textarea } from "../../ui/textarea";
@@ -433,6 +434,7 @@ function onCommentFieldKeyDown(
   submit(isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey);
 }
 
+/** Send, as the chat composer draws it (colours in matter/design-editor.css). */
 function SendButton({
   label,
   disabled,
@@ -443,17 +445,23 @@ function SendButton({
   onClick: () => void;
 }) {
   return (
-    <IconButton
-      label={label}
-      tooltip={label}
-      variant="default"
-      size="icon-xs"
-      className="shrink-0"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <SendIcon aria-hidden="true" className="size-4 shrink-0" />
-    </IconButton>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            data-canvas-comment-send=""
+            disabled={disabled}
+            onClick={onClick}
+            className="flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-[background-color,transform] duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:scale-92 disabled:pointer-events-none"
+          />
+        }
+      >
+        <SendIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      </TooltipTrigger>
+      <TooltipPopup side="top">{label}</TooltipPopup>
+    </Tooltip>
   );
 }
 
@@ -769,24 +777,27 @@ function CommentThreadCard({
         </p>
       )}
       {writable && (
-        <div className="flex items-center gap-1.5 border-t border-border py-2 ps-3 pe-2">
-          <textarea
-            rows={1}
-            value={reply}
-            placeholder={gt("Reply")}
-            className={COMMENT_FIELD_CLASS_NAME}
-            onChange={(event) => setReply(event.target.value)}
-            onKeyDown={(event) =>
-              onCommentFieldKeyDown(event, (withAgent) => void send(withAgent || asking))
-            }
-          />
-          {canAsk && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
-          {/* Ticked with nothing written, it sends the thread as it stands, as ⌘↵ does. */}
-          <SendButton
-            label={asking && canAsk && !reply.trim() ? gt("Ask agent") : gt("Reply")}
-            disabled={busy || (asking && canAsk ? false : !reply.trim())}
-            onClick={() => void send(asking)}
-          />
+        <div className="border-t border-border p-2">
+          {/* A boxed field like the app's inputs, holding Ask the agent and send. */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-input bg-background py-1 ps-2.5 pe-1 shadow-xs/5 transition-colors focus-within:border-ring dark:bg-input/32">
+            <textarea
+              rows={1}
+              value={reply}
+              placeholder={gt("Reply")}
+              className={COMMENT_FIELD_CLASS_NAME}
+              onChange={(event) => setReply(event.target.value)}
+              onKeyDown={(event) =>
+                onCommentFieldKeyDown(event, (withAgent) => void send(withAgent || asking))
+              }
+            />
+            {canAsk && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
+            {/* Ticked with nothing written, it sends the thread as it stands, as ⌘↵ does. */}
+            <SendButton
+              label={asking && canAsk && !reply.trim() ? gt("Ask agent") : gt("Reply")}
+              disabled={busy || (asking && canAsk ? false : !reply.trim())}
+              onClick={() => void send(asking)}
+            />
+          </div>
         </div>
       )}
     </CommentSurface>
