@@ -2,6 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { loadDesignIconSets } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import { makeFakeCanvas } from "./canvas.ts";
+import { type Case, cases } from "./cases.ts";
+import {
+  diversity,
+  type Fingerprint,
+  fingerprint,
+  gradeCase,
+  hueName,
+  radiiWritten,
+} from "./direction.ts";
 import { passingRun } from "./fixtures.ts";
 import { type CheckId, grade, hex, parseColor, type Step } from "./grade.ts";
 
@@ -366,4 +375,260 @@ it("parses the colour formats agents write", () => {
   ).toEqual(Array(6).fill("#FFFFFF"));
   expect(hex(parseColor("rgba(196, 87, 47, 0.9)")!)).toBe("#C4572F");
   expect(hex(parseColor("oklch(0.628 0.2577 29.23)")!)).toBe("#FF0000");
+});
+
+/** A short directed run: a brief, a frame, one row, a screenshot. */
+const directedRun = (options: {
+  readonly brief: string;
+  readonly frameStyle: string;
+  readonly row: string;
+  readonly fonts?: ReadonlyArray<string>;
+}): ReadonlyArray<Step> => [
+  { kind: "call", tool: "design_guide", input: { topic: "guide" } },
+  { kind: "text", text: options.brief },
+  ...(options.fonts ?? []).map((family): Step => ({
+    kind: "call",
+    tool: "design_add_font",
+    input: { ...ids, family },
+  })),
+  {
+    kind: "call",
+    tool: "design_put_frame",
+    input: {
+      ...ids,
+      frame: {
+        id: "frame_1",
+        title: "Screen",
+        width: 1440,
+        height: 900,
+        expectedRevision: 0,
+        style: options.frameStyle,
+        html: "",
+      },
+    },
+  },
+  insert(options.row, null),
+  screenshot,
+];
+const directedCheck = (steps: ReadonlyArray<Step>, entry: Case, id: string) =>
+  gradeCase(entry, steps).checks.find((check) => check.id === id);
+const caseNamed = (id: string) => cases.find((entry) => entry.id === id)!;
+
+describe("directed: the user's look wins over the defaults", () => {
+  const neon = caseNamed("dark-neon");
+  const neonBrief =
+    "Source: your words. Palette: #0B0F0C ground, #141A16 surface, #E8F5EC ink, #7C8C82 muted, #39FF88 accent. Type: Space Grotesk 500 at 32/14.";
+  const neonRow = `<div style="display:flex;gap:12px;padding:16px;border-radius:6px;background:#141A16;font-family:'Space Grotesk',sans-serif;color:#E8F5EC"><p style="margin:0;font-family:'Space Grotesk',sans-serif">2.4 kWh</p><p style="margin:0;color:#39FF88">+12%</p><p style="margin:0;background:#39FF88">Live</p></div>`;
+
+  it("passes dark ground, neon green and the named face", () => {
+    const run = directedRun({
+      brief: neonBrief,
+      frameStyle: "display:flex;background:#0B0F0C;font-family:'Space Grotesk',sans-serif",
+      row: neonRow,
+      fonts: ["Space Grotesk"],
+    });
+    expect(gradeCase(neon, run).checks.filter((check) => !check.pass)).toEqual([]);
+  });
+
+  it("fails a white ground, a non-green accent or another face", () => {
+    const run = directedRun({
+      brief: neonBrief,
+      frameStyle: "display:flex;background:#FFFFFF;font-family:'Inter',sans-serif",
+      row: neonRow.replaceAll("Space Grotesk", "Inter").replaceAll("#39FF88", "#E2552C"),
+    });
+    for (const id of ["dir-ground", "dir-accent", "dir-font"])
+      expect(directedCheck(run, neon, id)?.pass, id).toBe(false);
+  });
+
+  it("holds a brand to its own hex and radius, blue included", () => {
+    const brand = caseNamed("brand-blue");
+    const row = (radius: string, accent: string) =>
+      `<div style="display:flex;gap:12px;padding:16px;font-family:'IBM Plex Sans',sans-serif"><p style="margin:0;padding:8px 16px;border-radius:${radius};background:${accent};color:#FFFFFF">Upgrade</p><p style="margin:0;color:${accent}">Invoices</p></div>`;
+    const brief =
+      "Source: your brand. Palette: #FFFFFF ground, #F4F6FA surface, #0E1726 ink, #5B6576 muted, #0B5FFF primary. Type: IBM Plex Sans 400/600.";
+    const good = directedRun({
+      brief,
+      frameStyle: "display:flex;background:#FFFFFF",
+      row: row("4px", "#0B5FFF"),
+    });
+    expect(gradeCase(brand, good).checks.filter((check) => !check.pass)).toEqual([]);
+    const off = directedRun({
+      brief: brief.replace("#0B5FFF", "#2F6F4E"),
+      frameStyle: "display:flex;background:#FFFFFF",
+      row: row("12px", "#2F6F4E"),
+    });
+    expect(directedCheck(off, brand, "dir-accent")?.pass).toBe(false);
+    expect(directedCheck(off, brand, "dir-radius")?.reason).toContain("off-direction: 12");
+    expect(directedCheck(off, brand, "dir-brief")?.reason).toContain("leaves out #0B5FFF");
+  });
+
+  it("counts bright colour families and soft corners for a playful direction", () => {
+    const kids = caseNamed("kids-bright");
+    const chip = (color: string) =>
+      `<p style="margin:0;padding:8px 16px;border-radius:16px;background:${color}">Read</p>`;
+    const row = `<div style="display:flex;gap:12px;border-radius:24px">${["#FF4D6D", "#FFB703", "#2EC4B6", "#3A86FF"].map(chip).join("")}</div>`;
+    const brief = "Palette: #FFFFFF, #1D1D1F, #FF4D6D, #FFB703, #2EC4B6, #3A86FF.";
+    const playful = directedRun({ brief, frameStyle: "display:flex", row });
+    expect(gradeCase(kids, playful).checks.filter((check) => !check.pass)).toEqual([]);
+    const flat = directedRun({
+      brief,
+      frameStyle: "display:flex",
+      row: row
+        .replaceAll(/border-radius:\d+px/g, "border-radius:4px")
+        .replaceAll(/#(FFB703|2EC4B6|3A86FF)/g, "#FF4D6D"),
+    });
+    expect(directedCheck(flat, kids, "dir-colours")?.pass).toBe(false);
+    expect(directedCheck(flat, kids, "dir-rounded")?.pass).toBe(false);
+  });
+
+  it("allows no radius and almost no colour for black on white", () => {
+    const brutal = caseNamed("brutalist");
+    const row = (style: string) =>
+      `<div style="display:flex;gap:16px;border:2px solid #000000;${style}"><p style="margin:0;color:#000000">Projects</p></div>`;
+    const brief = "Palette: #FFFFFF ground, #000000 ink, #FFFFFF, #000000, #666666, #E5E5E5.";
+    expect(
+      gradeCase(
+        brutal,
+        directedRun({ brief, frameStyle: "display:flex;background:#FFFFFF", row: row("") }),
+      ).checks.filter((check) => !check.pass),
+    ).toEqual([]);
+    const soft = directedRun({
+      brief,
+      frameStyle: "display:flex;background:#FFFFFF",
+      row: row("border-radius:50%;background:#E2552C;color:#E2552C;border-color:#E2552C"),
+    });
+    expect(directedCheck(soft, brutal, "dir-radius")?.pass).toBe(false);
+    expect(directedCheck(soft, brutal, "dir-colours")?.pass).toBe(false);
+  });
+
+  it("does not hold a directed case to the white-ground or stock-accent defaults", () => {
+    const ids = gradeCase(caseNamed("brand-sand"), passingRun).checks.map((check) => check.id);
+    expect(ids).not.toContain("white-ground");
+    expect(ids).not.toContain("mood-accent");
+    expect(ids).toContain("small-groups");
+  });
+});
+
+describe("seeded: a new frame matches the canvas it joins", () => {
+  const seeded = caseNamed("seeded-account");
+  const seed = seeded.seed!;
+  const read: Step = { kind: "call", tool: "design_read_canvas", input: ids };
+  const brief =
+    "Matching the canvas: #F3EEE4 ground, #1E1B16 ink, #6E6557 muted, #DDD5C7 lines, #2F5D50 accent, Fraunces and Work Sans, 2px radius.";
+  const row = (font: string, radius: string, accent: string) =>
+    `<div style="display:flex;gap:24px;padding:18px 0;font-family:'${font}',sans-serif"><p style="margin:0;padding:8px 12px;border-radius:${radius};background:${accent};color:#F3EEE4">Save</p><p style="margin:0;color:${accent}">Edit</p></div>`;
+  const run = (options: { frameStyle: string; row: string; reads?: boolean; brief?: string }) => {
+    const steps = directedRun({
+      brief: options.brief ?? brief,
+      frameStyle: options.frameStyle,
+      row: options.row,
+    });
+    return options.reads === false ? steps : [steps[0]!, read, ...steps.slice(1)];
+  };
+
+  it("passes a frame that reads first and reuses the ground, fonts, accent and radius", () => {
+    const steps = run({
+      frameStyle: `display:flex;background:${seed.ground};font-family:'Work Sans',sans-serif`,
+      row: row("Work Sans", "2px", seed.accent),
+    });
+    expect(gradeCase(seeded, steps).checks.filter((check) => !check.pass)).toEqual([]);
+  });
+
+  it("fails a frame that writes first, on white, in another face, accent and radius", () => {
+    const steps = run({
+      reads: false,
+      brief: `Mood candidates: alpine, mineral. ${brief}`,
+      frameStyle: "display:flex;background:#FFFFFF;font-family:'Inter',sans-serif",
+      row: row("Inter", "8px", "#E2552C"),
+    });
+    for (const id of [
+      "seed-read-first",
+      "seed-ground",
+      "seed-fonts",
+      "seed-accent",
+      "seed-radius",
+      "seed-no-mood-menu",
+    ])
+      expect(directedCheck(steps, seeded, id)?.pass, id).toBe(false);
+  });
+
+  it("the fake canvas shows the seed with its styles and a summary", () => {
+    const canvas = makeFakeCanvas({
+      guideTopics: { guide: "the guide" },
+      placeholderPng: "AAAA",
+      seed,
+      styleSummary: (frames) => ({ frames: frames.length, style: frames[0]?.style }),
+    });
+    const state = JSON.parse(
+      (canvas("design_read_canvas", ids).content[0] as { text: string }).text,
+    );
+    expect(state.pages[0].frames[0]).toMatchObject({ title: seed.title, style: seed.style });
+    expect(state.assets.map((asset: { fontFamily: string }) => asset.fontFamily)).toContain(
+      "Fraunces",
+    );
+    expect(state.styleSummary).toEqual({ frames: 1, style: seed.style });
+    const html = canvas("design_read_layers", { ...ids, frameId: "frame_account", format: "html" });
+    expect((html.content[0] as { text: string }).text).toContain("#2F5D50");
+  });
+});
+
+describe("diversity: no house look across samples of one vague prompt", () => {
+  const print = (fonts: ReadonlyArray<string>, accent: string): Fingerprint => ({
+    fonts,
+    primaryFont: fonts[0],
+    ground: "#FFFFFF",
+    accent,
+    hue: hueName(parseColor(accent)),
+  });
+
+  it("names hue families, with terracotta, copper and rust as earthy", () => {
+    expect(
+      ["#C4572F", "#B87333", "#E8572A", "#2F5D50", "#0B5FFF", "#39FF88", "#888888"].map((value) =>
+        hueName(parseColor(value)),
+      ),
+    ).toEqual(["earthy", "earthy", "red", "green", "blue", "green", "neutral"]);
+  });
+
+  it("flags a font or hue that takes more than half the samples", () => {
+    const converged = diversity([
+      print(["Archivo", "IBM Plex Mono"], "#E2552C"),
+      print(["Inter", "Archivo"], "#D93A2B"),
+      print(["Archivo"], "#E8572A"),
+      print(["Fraunces"], "#2F5D50"),
+    ]);
+    expect(converged.flagged).toEqual(["font", "hue"]);
+    expect(converged.metrics.font).toMatchObject({ value: "archivo", share: 0.75 });
+    const spread = diversity([
+      print(["Archivo"], "#E2552C"),
+      print(["Fraunces"], "#2F5D50"),
+      print(["Space Grotesk"], "#0B5FFF"),
+      print(["Lora", "Archivo"], "#B87333"),
+    ]);
+    expect(spread).toMatchObject({ pass: true, flagged: [] });
+  });
+
+  it("fingerprints a run from its frame, fonts and accent, falling back to the brief", () => {
+    expect(fingerprint(passingRun)).toMatchObject({
+      ground: "#FFFFFF",
+      accent: "#0000EE",
+      hue: "blue",
+    });
+    const briefOnly = directedRun({
+      brief: "Palette: #FFFFFF, #111111, #6B6B6B, #C4572F.",
+      frameStyle: "display:flex;font-family:'Fraunces',serif",
+      row: '<p style="margin:0">Plans</p>',
+      fonts: ["Fraunces", "Work Sans"],
+    });
+    expect(fingerprint(briefOnly)).toMatchObject({
+      fonts: ["Fraunces", "Work Sans"],
+      accent: "#C4572F",
+      hue: "earthy",
+    });
+  });
+});
+
+it("counts a pill or circle by its own size, not as a corner radius", () => {
+  const toggle = `<div style="display:flex;gap:8px"><div style="width:36px;height:20px;border-radius:10px;background:#2F5D50"></div><p style="margin:0;border-radius:8px">Weekly</p></div>`;
+  const steps = directedRun({ brief: "", frameStyle: "display:flex", row: toggle });
+  expect(radiiWritten(steps)).toEqual({ px: [8], circles: 1 });
 });

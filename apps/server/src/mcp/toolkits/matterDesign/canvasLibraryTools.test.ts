@@ -30,9 +30,13 @@ import {
   CANVAS_SCREENSHOT_REVIEW,
   CANVAS_VERDICT_MISSING,
   GUIDE_FIRST,
-  MATTER_DESIGN_GUIDE,
-  MATTER_DESIGN_PRIMER,
+  MATTER_DESIGN_GUIDE_TOPICS,
+  matterDesignGuide,
+  matterDesignGuideTopic,
+  matterDesignPrimer,
+  rotateForSeed,
 } from "./guide.ts";
+import { TACTILE_REGISTER } from "./tactileRegister.ts";
 import { advertisedJsonSchema } from "../../advertisedJsonSchema.ts";
 import { MatterDesignScreenshotTool, MatterDesignToolkit } from "./tools.ts";
 
@@ -121,6 +125,9 @@ function parseTree(text: string): TreeNode[] {
 }
 
 const threadId = ThreadId.make("caller");
+const MATTER_DESIGN_GUIDE = matterDesignGuide(threadId);
+/** Every primer a session can get: the seed only changes which mood scenes it shows. */
+const PRIMERS = Array.from({ length: 64 }, (_, index) => matterDesignPrimer(String(index)));
 const tools: ReadonlyArray<Tool.Any> = [
   ...Object.values(MatterDesignToolkit.tools),
   MatterDesignScreenshotTool,
@@ -154,7 +161,8 @@ type ToolResult = {
 /** Each tool name to its operation, as handlers.ts routes it. */
 const dispatch = (ops: Operations, name: string, args: never, call: DesignCall) => {
   const table: Record<string, (args: never, call: DesignCall) => unknown> = {
-    design_guide: (a: { topic?: "guide" | "mobile-status-bar" }) => ops.guide(a.topic),
+    design_guide: (a: { topic?: (typeof MATTER_DESIGN_GUIDE_TOPICS)[number] }, c) =>
+      ops.guide(a.topic, c),
     design_list: (a) => ops.list(a),
     design_create_canvas: (a, c) => ops.createCanvas(a, c),
     design_open_canvas: (a, c) => ops.openCanvas(a, c),
@@ -339,6 +347,35 @@ it("lists page dividers apart from pages, so an agent never takes one for a page
   expect(jsonOf(await change({ type: "delete_divider", id: "split" }))).not.toHaveProperty(
     "pageListDividers",
   );
+});
+
+it("summarizes the fonts, colours, radii and spacing a work already uses", async () => {
+  const { invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  const html =
+    "<div style=\"display:flex;gap:24px;padding:24px 32px;font-family:'Fraunces',serif;color:#1E1B16\">" +
+    '<p style="margin:0;font-size:15px;border-radius:2px;background:#2F5D50;color:#F3EEE4">Save</p>' +
+    '<p style="margin:0;font-size:15px;border-radius:2px;color:#1E1B16">Cancel</p>' +
+    '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14" style="stroke:#FF0000"/></svg></div>';
+  jsonOf(
+    await invoke("design_put_frame", {
+      workId: "work",
+      pageId: "page-main",
+      frame: {
+        ...frame,
+        html,
+        style: "display:flex;background:#F3EEE4;font-family:'Work Sans',sans-serif",
+      },
+    }),
+  );
+  const read = jsonOf(await invoke("design_read_canvas", { workId: "work", pageId: "page-main" }));
+  expect(read.styleSummary).toEqual({
+    fonts: ["Work Sans ×1", "Fraunces ×1"],
+    colors: ["#f3eee4 (fill 1, text 1)", "#1e1b16 (text 2)", "#2f5d50 (fill 1)"],
+    fontSizes: ["15px ×2"],
+    radii: ["2px ×2"],
+    spacing: ["24px ×2", "32px ×1"],
+  });
 });
 
 it("creates a frame, records the turn, publishes an activity badge and reports dropped rules", async () => {
@@ -1527,18 +1564,21 @@ describe("tool surface and guide", () => {
   });
 
   it("keeps the primer under 2.5k characters and leads with the guide", () => {
-    expect(MATTER_DESIGN_PRIMER.length).toBeLessThanOrEqual(2500);
-    const first = MATTER_DESIGN_PRIMER.split("\n- ")[1]!;
-    expect(first).toContain("You MUST call design_guide before any other design tool");
-    expect(MATTER_DESIGN_PRIMER).toContain("you MUST call design_finish");
+    for (const primer of PRIMERS) {
+      expect(primer.length).toBeLessThanOrEqual(2500);
+      const first = primer.split("\n- ")[1]!;
+      expect(first).toContain("You MUST call design_guide before any other design tool");
+      expect(primer).toContain("you MUST call design_finish");
+    }
   });
 
   it("names only tools that exist", () => {
     const names = new Set(tools.map((tool) => tool.name));
     const texts = [
       MATTER_DESIGN_GUIDE,
-      MATTER_DESIGN_PRIMER,
+      PRIMERS[0]!,
       CANVAS_MOBILE_STATUS_BAR_GUIDE,
+      TACTILE_REGISTER,
       ...tools.map((tool) => describeTool(tool.name)),
     ];
     for (const text of texts)
@@ -1560,6 +1600,8 @@ describe("tool surface and guide", () => {
       "commit to a mood word",
       "warm off-white × red, orange, terracotta or burnt sienna",
       "Pure white #FFFFFF is the everyday ground",
+      "- Duplicates and states:",
+      "- Signs of generated design:",
       "### Vertical lane alignment",
       "Mood candidates:",
       "Mood chosen:",
@@ -1576,6 +1618,83 @@ describe("tool surface and guide", () => {
       CANVAS_MOBILE_STATUS_BAR_GUIDE,
     );
     expect(CANVAS_MOBILE_STATUS_BAR_GUIDE).toContain(CANVAS_MOBILE_STATUS_BAR);
+  });
+
+  it("puts the user's direction, references and the canvas above the guide's defaults", () => {
+    const ladders: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+      [
+        PRIMERS[0]!,
+        [
+          "1 the user's words",
+          "2 references",
+          "3 the canvas's frames",
+          "4 the project's",
+          "5 the guide's",
+        ],
+      ],
+      [
+        MATTER_DESIGN_GUIDE,
+        [
+          "1. The user's words",
+          "2. What the user attached, named or installed",
+          "3. The linked canvas",
+          "4. The project's own design system",
+          "5. This guide's taste defaults",
+        ],
+      ],
+    ];
+    for (const [text, ladder] of ladders) {
+      const at = ladder.map((phrase) => text.indexOf(phrase));
+      expect(
+        at.every((index) => index >= 0),
+        ladder.join(" > "),
+      ).toBe(true);
+      expect(at).toEqual(at.toSorted((x, y) => x - y));
+    }
+    expect(PRIMERS[0]).toContain(
+      "5 the guide's defaults, which apply only when nothing above decides",
+    );
+    expect(MATTER_DESIGN_GUIDE).toContain("4. The project's own design system");
+    expect(MATTER_DESIGN_GUIDE).toContain("**Source:**");
+    expect(MATTER_DESIGN_GUIDE).toContain("drop the mood candidates");
+    expect(MATTER_DESIGN_GUIDE).toContain(
+      '"Matching the canvas: <ground, ink, accent, fonts, radius>"',
+    );
+    // Defaults are conditional: no white or blue rule that overrides a brand.
+    expect(MATTER_DESIGN_GUIDE).not.toContain("whatever the mood");
+    expect(MATTER_DESIGN_GUIDE).toContain("unless the user's direction or brand is blue");
+    expect(MATTER_DESIGN_GUIDE).toContain("## Craft (always on, whatever the style)");
+    expect(MATTER_DESIGN_GUIDE).toContain("## Taste (defaults when nothing above decides)");
+    expect(MATTER_DESIGN_GUIDE).toContain("### Signs of generated design");
+    // The earthy, soft-serif look is named as a cliché, in the primer and the guide.
+    expect(PRIMERS[0]).toContain('Clichés unless asked: "AI calm"');
+    expect(MATTER_DESIGN_GUIDE).toContain(
+      '"AI calm": warm cream or off-white × sage, olive, terracotta',
+    );
+    expect(MATTER_DESIGN_GUIDE).toContain('The current "tasteful AI" look');
+  });
+
+  it("orders the example scenes and pairings per chat, keeping every one", () => {
+    const pairings = (guide: string) =>
+      guide.split("\n").filter((line) => /^ {2}- [a-z /]+: .+ × .+/.test(line));
+    const first = pairings(matterDesignGuide("chat-a"));
+    const second = pairings(matterDesignGuide("chat-b"));
+    expect(first).toHaveLength(14);
+    expect(first.toSorted()).toEqual(second.toSorted());
+    expect(
+      new Set(PRIMERS.map((primer) => /this chat's set \(([^;]+)/.exec(primer)?.[1])).size,
+    ).toBeGreaterThan(5);
+    expect(matterDesignGuide("chat-a")).toBe(matterDesignGuide("chat-a"));
+    expect(rotateForSeed([1, 2, 3], "x").toSorted()).toEqual([1, 2, 3]);
+  });
+
+  it("serves the tactile register only as a topic, credited", async () => {
+    const { invoke } = await setup();
+    expect(textOf(await invoke("design_guide", { topic: "tactile" }))).toBe(TACTILE_REGISTER);
+    expect(TACTILE_REGISTER).toContain("github.com/kosta4a/tactile-design");
+    expect(TACTILE_REGISTER).toContain("MIT");
+    expect(matterDesignGuideTopic("guide", "x")).not.toContain("## Surfaces and layering");
+    expect(PRIMERS[0]).toContain("Style registers (tactile) load only on request");
   });
 
   it("ends a run's activity even after its badges expired", async () => {

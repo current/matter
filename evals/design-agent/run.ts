@@ -18,19 +18,26 @@ import {
 } from "@t3tools/provider-core/server/runtimeInstructions";
 
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
+import { summarizeDesignStyles } from "../../apps/server/src/mcp/toolkits/matterDesign/canvasStyleSummary.ts";
 import {
   MATTER_DESIGN_GUIDE_TOPICS,
-  MATTER_DESIGN_PRIMER,
+  matterDesignGuideTopic,
+  matterDesignPrimer,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import { loadDesignIconSets } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import {
   MatterDesignScreenshotTool,
   MatterDesignToolkit,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
+import {
+  CANVAS_CONTEXT_UNTRUSTED,
+  canvasLinkedContextLine,
+} from "../../apps/server/src/matter/design/canvasTurnContext.ts";
 import { makeFakeCanvas, type ToolResult } from "./canvas.ts";
 import { cases, type Case } from "./cases.ts";
+import { diversity, gradeCase, MAX_MODE_SHARE } from "./direction.ts";
 import { passingRun } from "./fixtures.ts";
-import { bareToolName, CHECK_IDS, grade, type Step } from "./grade.ts";
+import { attribute, bareToolName, grade, htmlTags, type Step } from "./grade.ts";
 
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -95,12 +102,37 @@ const validators = new Map(
   ]),
 );
 
-// Matter appends an add-on's primer to the session's runtime instructions while it is on.
-setAddonRuntimeInstructions("matter-design", () => MATTER_DESIGN_PRIMER);
-const system = [
-  "You are an AI coding agent running in the user's terminal. Use the tools available to you to do what the user asks, and keep the user informed in short messages.",
-  buildRuntimeInstructions({ harness: "Claude Code", pullRequestLinking: false }),
-].join("\n\n");
+/**
+ * Matter appends an add-on's primer to the session's runtime instructions while it is on. The
+ * seed stands for the session (and the guide's for the thread): it only reorders examples.
+ */
+const systemFor = (seed: string) => {
+  setAddonRuntimeInstructions("matter-design", () => matterDesignPrimer(seed));
+  return [
+    "You are an AI coding agent running in the user's terminal. Use the tools available to you to do what the user asks, and keep the user informed in short messages.",
+    buildRuntimeInstructions({ harness: "Claude Code", pullRequestLinking: false }),
+  ].join("\n\n");
+};
+const guideTopicsFor = (seed: string) =>
+  Object.fromEntries(
+    MATTER_DESIGN_GUIDE_TOPICS.map((topic) => [topic, matterDesignGuideTopic(topic, seed)]),
+  );
+
+/** Inline styles outside SVG icons, as the server reads them from a frame's layers. */
+const frameStyles = (frame: { readonly style: string; readonly html: ReadonlyArray<string> }) => {
+  const styles = [frame.style];
+  for (const html of frame.html) {
+    let svgDepth = 0;
+    for (const tag of htmlTags(html)) {
+      if (svgDepth === 0 && !tag.closing) {
+        const style = attribute(tag.attributes, "style");
+        if (style !== undefined) styles.push(style);
+      }
+      if (tag.name === "svg" && !tag.empty) svgDepth += tag.closing ? -1 : 1;
+    }
+  }
+  return styles;
+};
 
 /** A blank white PNG: the fake canvas does not render. */
 const placeholderPng = (() => {
@@ -131,11 +163,13 @@ const placeholderPng = (() => {
 const iconSets = await loadDesignIconSets();
 
 /** One sample's canvas: schema-checked like the MCP server, then answered by the fake canvas. */
-const makeAnswer = () => {
+const makeAnswer = (seed: string, entry?: Case) => {
   const canvas = makeFakeCanvas({
-    guideTopics: MATTER_DESIGN_GUIDE_TOPICS,
+    guideTopics: guideTopicsFor(seed),
     placeholderPng,
     iconSets,
+    styleSummary: (frames) => summarizeDesignStyles(frames.flatMap(frameStyles)),
+    ...(entry?.seed === undefined ? {} : { seed: entry.seed }),
   });
   return (tool: string, input: unknown): ToolResult => {
     const validate = validators.get(tool);
@@ -209,10 +243,25 @@ const runSample = Effect.fn("evaluateDesignAgent.sample")(function* (
   apiKey: string,
   model: string,
   entry: Case,
+  sample: number,
 ) {
-  const answer = makeAnswer();
+  const seed = `${entry.id}-${sample}`;
+  const system = systemFor(seed);
+  const answer = makeAnswer(seed, entry);
   const steps: Array<Step> = [];
-  const messages: Array<Message> = [{ role: "user", content: entry.prompt }];
+  // A seeded canvas is linked to the chat, so the turn carries Matter's hidden canvas context.
+  const prompt =
+    entry.seed === undefined
+      ? entry.prompt
+      : [
+          "<matter_design_context>",
+          canvasLinkedContextLine("work_1", "page_1"),
+          CANVAS_CONTEXT_UNTRUSTED,
+          "</matter_design_context>",
+          "",
+          entry.prompt,
+        ].join("\n");
+  const messages: Array<Message> = [{ role: "user", content: prompt }];
   const usage: Usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   let stop = "max-steps";
   for (let turn = 0; turn < Number(values["max-steps"]); turn++) {
@@ -249,16 +298,25 @@ const runSample = Effect.fn("evaluateDesignAgent.sample")(function* (
       stop = response.stop_reason ?? "end";
       break;
     }
+    const written = steps.filter(
+      (step) =>
+        step.kind === "call" &&
+        (step.tool === "design_put_frame" || step.tool === "design_edit_layers"),
+    ).length;
+    if (entry.stopAfterWrites !== undefined && written >= entry.stopAfterWrites) {
+      stop = "write-cap";
+      break;
+    }
     messages.push({ role: "user", content: results });
   }
-  return { ...grade(steps), stop, usage, cost: costOf(model, usage), transcript: steps };
+  return { ...gradeCase(entry, steps), stop, usage, cost: costOf(model, usage), transcript: steps };
 });
 
 if (dryRun) {
-  const answer = makeAnswer();
+  const answer = makeAnswer("dry-run");
   const lines = [
-    `system prompt: ${system.length} chars (primer ${MATTER_DESIGN_PRIMER.length})`,
-    `guide topics: ${Object.entries(MATTER_DESIGN_GUIDE_TOPICS)
+    `system prompt: ${systemFor("dry-run").length} chars (primer ${matterDesignPrimer("dry-run").length})`,
+    `guide topics: ${Object.entries(guideTopicsFor("dry-run"))
       .map(([topic, body]) => `${topic} ${body.length} chars`)
       .join(", ")}`,
     `tools (${apiTools.length}, ${encodeJson(apiTools).length} chars): ${sourceTools.map((tool) => tool.name).join(", ")}`,
@@ -296,7 +354,7 @@ if (dryRun) {
           ),
         ),
         ({ model, entry, sample }) =>
-          runSample(apiKey, model, entry).pipe(
+          runSample(apiKey, model, entry, sample).pipe(
             Effect.map((result) => ({ model, case: entry.id, sample, ...result })),
             Effect.catchCause((cause) =>
               Effect.succeed({ model, case: entry.id, sample, error: String(cause) }),
@@ -310,25 +368,58 @@ if (dryRun) {
       );
 
       const lines = [
-        `primer ${MATTER_DESIGN_PRIMER.length} chars, ${apiTools.length} tools, ${samples} samples per case, effort ${values.effort}`,
+        `primer ${matterDesignPrimer("0").length} chars, ${apiTools.length} tools, ${samples} samples per case, effort ${values.effort}`,
         "",
-        `| model | case | samples passed | verdict | ${CHECK_IDS.join(" | ")} | cost |`,
-        `|---|---|---|---|${CHECK_IDS.map(() => "---|").join("")}---|`,
+        "| model | case | kind | samples passed | verdict | checks | cost |",
+        "|---|---|---|---|---|---|---|",
       ];
+      const graded = rows.flatMap((row) => ("checks" in row ? [row] : []));
       for (const model of models) {
         for (const entry of selected) {
           const own = rows.filter((row) => row.model === model && row.case === entry.id);
-          const graded = own.flatMap((row) => ("checks" in row ? [row] : []));
-          const passed = graded.filter((row) => row.pass).length;
-          // A sample that errored counts as failed: half or more failing fails the case.
-          const verdict = own.length - passed < own.length / 2 ? "pass" : "FAIL";
-          const perCheck = CHECK_IDS.map(
+          const done = graded.filter((row) => row.model === model && row.case === entry.id);
+          const passed = done.filter((row) => row.pass).length;
+          const spread = diversity(done.map((row) => row.fingerprint));
+          // A sample that errored counts as failed: half or more failing fails the case. A
+          // diversity case also fails when one font or accent hue takes over its samples.
+          const verdict =
+            own.length - passed < own.length / 2 && (entry.kind !== "diversity" || spread.pass)
+              ? "pass"
+              : "FAIL";
+          const ids = [...new Set(done.flatMap((row) => row.checks.map((check) => check.id)))];
+          const perCheck = ids.map(
             (id) =>
-              `${graded.filter((row) => row.checks.some((check) => check.id === id && check.pass)).length}/${own.length}`,
+              `${id} ${done.filter((row) => row.checks.some((check) => check.id === id && check.pass)).length}/${own.length}`,
           );
-          const cost = graded.reduce((sum, row) => sum + row.cost, 0);
+          const cost = done.reduce((sum, row) => sum + row.cost, 0);
           lines.push(
-            `| ${model} | ${entry.id} | ${passed}/${own.length} | ${verdict} | ${perCheck.join(" | ")} | $${cost.toFixed(2)} |`,
+            `| ${model} | ${entry.id} | ${entry.kind} | ${passed}/${own.length} | ${verdict} | ${perCheck.join(", ")} | $${cost.toFixed(2)} |`,
+          );
+        }
+      }
+      const total = graded.reduce((sum, row) => sum + row.cost, 0);
+      lines.push("", `Total cost: $${total.toFixed(2)}`);
+      for (const entry of selected.filter((entry) => entry.kind === "diversity")) {
+        for (const model of models) {
+          const done = graded.filter((row) => row.model === model && row.case === entry.id);
+          const spread = diversity(done.map((row) => row.fingerprint));
+          const share = (metric: { value: string | undefined; share: number; distinct: number }) =>
+            `${metric.value ?? "none"} in ${Math.round(metric.share * 100)}% (${metric.distinct} distinct)`;
+          lines.push(
+            "",
+            `## Diversity: ${entry.id} on ${model}`,
+            "",
+            `- font: ${share(spread.metrics.font)}`,
+            `- accent hue: ${share(spread.metrics.hue)}`,
+            `- ground: ${share(spread.metrics.ground)}`,
+            `- over ${MAX_MODE_SHARE * 100}% of samples: ${spread.flagged.join(", ") || "none"}`,
+            "",
+            "| sample | fonts | ground | accent | hue |",
+            "|---|---|---|---|---|",
+            ...done.map(
+              (row) =>
+                `| ${row.sample} | ${row.fingerprint.fonts.join(", ")} | ${row.fingerprint.ground} | ${row.fingerprint.accent ?? "none"} | ${row.fingerprint.hue} |`,
+            ),
           );
         }
       }
@@ -340,7 +431,7 @@ if (dryRun) {
         }
         for (const check of row.checks.filter((check) => !check.pass))
           lines.push(`- ${row.model} ${row.case} #${row.sample} ${check.id}: ${check.reason}`);
-        if (row.stop !== "end_turn")
+        if (row.stop !== "end_turn" && row.stop !== "write-cap")
           lines.push(`- ${row.model} ${row.case} #${row.sample}: stopped on ${row.stop}`);
       }
       const report = lines.join("\n") + "\n";

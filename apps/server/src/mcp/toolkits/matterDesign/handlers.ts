@@ -85,7 +85,7 @@ const json = <A extends object>(operation: Operation<A>) =>
   );
 
 export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
-  design_guide: McpToolAccess.reads(({ topic }) => run((tools) => tools.guide(topic))),
+  design_guide: McpToolAccess.reads(({ topic }) => run((tools, call) => tools.guide(topic, call))),
   design_list: McpToolAccess.reads((args) => json((tools) => tools.list(args))),
   design_read_canvas: McpToolAccess.reads((args) => json((tools) => tools.readCanvas(args))),
   design_read_layers: McpToolAccess.reads((args) =>

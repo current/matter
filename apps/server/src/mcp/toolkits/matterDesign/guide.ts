@@ -1,5 +1,7 @@
 import { DESIGN_CANVAS_MAX_LAYERS, DESIGN_CANVAS_MAX_SOURCE_BYTES } from "@t3tools/contracts";
 
+import { TACTILE_REGISTER } from "./tactileRegister.ts";
+
 /** Default frame sizes by device: the first screenful, grown later by measuring. */
 export const CANVAS_DEVICE_SIZES = {
   desktop: { width: 1440, height: 900 },
@@ -40,42 +42,123 @@ export const CANVAS_MOBILE_STATUS_BAR =
   "</div></div>";
 
 /**
- * Always on while the add-on is on (from the spec's 00-system-instructions). It stays under
- * 2.5k characters; the long material lives in the guide.
+ * Scenes a mood can come from; the primer and guide show them in a per-chat order. Made, lit and
+ * printed things first: nature scenes pull palettes toward the earthy "AI calm" look.
  */
-export const MATTER_DESIGN_PRIMER = `<matter_design>
-Matter Design is the user's design canvas. Its design_* tools let you design web and mobile interfaces as static HTML frames that the user watches build up and edits beside this chat.
-- You MUST call design_guide before any other design tool, once per chat (again if a long chat may have dropped it). On a new design, your first response is the brief below as chat text, then the design_guide call: text first, tools after.
-- Brief, unless the user gave a complete design system: 3–5 mood candidates (physical scenes: mineral, maritime, bookish, signage, alpine, gallery, nocturnal…), the one you pick and why it isn't your first instinct, a palette of 5–6 hexes with roles, each from an object in that scene, type (families, weights, px sizes) and one line of direction. Write it before any tool call: once tools start, it gets skipped. If the guide changes it, post the change.
-- Ground: product UI (app screens, settings, dashboards, forms) sits on #FFFFFF; the mood lives in ink, type and one accent from the scene, never a framework's default blue.
-- Content: everything a real page of its type has (the guide lists them), with numbers, dates and names that agree. Real companies get their real mark from design_icons; never initials in a tile.
-- Start from the work this chat is linked to, or find one with design_list; design_read_selection shows what the user selected.
-- Fonts: design_add_font each Google Fonts family first, using only the weights it returns. font-size, line-height in px; letter-spacing in em.
-- Write small: each design_edit_layers call adds ONE visual group (a header, one list row, a button row) with one insert_html or replace_html of about 12 elements; a second HTML operation is refused. Flex, gap and padding; no margins, grid or tables. For repeats, duplicate the first row and retext it.
-- Review: design_screenshot after each section and at least every 2 writes (a third is refused); judge it against the guide's checkpoints and send the one-line verdict with your next write. Fix with targeted edits; never start over.
-- Frames never grow: measure with design_read_styles and set the height with design_update_layout.
-- Repeated rows: fixed-width slots with flex-shrink:0 for icons and trailing actions.
+const MOOD_SCENES = [
+  "signage",
+  "industrial",
+  "editorial print",
+  "hypertext",
+  "instrument panel",
+  "terminal",
+  "gallery",
+  "highlighter",
+  "brutalist",
+  "nocturnal",
+  "print shop",
+  "transit map",
+  "stage lighting",
+  "scoreboard",
+  "workshop",
+  "laboratory",
+  "newsprint",
+  "packaging",
+  "broadcast",
+  "maritime",
+  "alpine",
+  "inky",
+  "overcast",
+  "subterranean",
+] as const;
+
+/** Ground × primary accent, one combination from one scene each: examples, never a menu. */
+const SCENE_PAIRINGS = [
+  "signage: sign-paint black × chrome yellow",
+  "industrial: concrete grey × safety orange",
+  "editorial print: pure white × cobalt",
+  "hypertext: pure white × hyperlink blue",
+  "instrument panel: instrument black × amber LED",
+  "terminal: CRT black × phosphor green",
+  "gallery / pop: pure white × cadmium red",
+  "highlighter: pure white × fluorescent yellow",
+  "brutalist: pure white × pure black (no third colour)",
+  "nocturnal: wet asphalt × hot pink",
+  "print shop: paper white × process cyan",
+  "transit map: pure white × line green",
+  "stage lighting: black × ultraviolet",
+  "maritime: fog grey × deep navy",
+] as const;
+
+/**
+ * The same list starting at a place picked by the seed (a chat or session), so the first-listed
+ * example is not always the one agents reach for.
+ */
+export const rotateForSeed = <A>(items: ReadonlyArray<A>, seed: string): Array<A> => {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < seed.length; index++)
+    hash = Math.imul(hash ^ seed.charCodeAt(index), 0x01000193) >>> 0;
+  const start = hash % items.length;
+  return [...items.slice(start), ...items.slice(0, start)];
+};
+
+/** Optional style registers: design_guide topics loaded only on request, never by default. */
+const MATTER_DESIGN_REGISTERS = ["tactile"] as const;
+
+/**
+ * Always on while the add-on is on (from the spec's 00-system-instructions). It stays under
+ * 2.5k characters; the long material lives in the guide. The seed picks which mood scenes it
+ * shows as examples.
+ */
+export const matterDesignPrimer = (seed: string) => `<matter_design>
+Matter Design: design_* tools draw web and mobile interfaces as HTML frames on a canvas beside this chat.
+- You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read the frames, then a brief that reuses their fonts, colours and radii.
+- The look comes from, highest first: 1 the user's words; 2 references, brand, or a design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, which apply only when nothing above decides.
+- Brief: its source, palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one line of direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 3).join("; ")}), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it. Post it before writing: once tools start, it gets skipped.
+- Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage, olive or terracotta, a soft serif display, pebbles and leaves, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
+- Content: what a real page of its type has, with numbers, dates and names that agree. Real companies get their real mark from design_icons; never initials in a tile.
+- Fonts: design_add_font each Google Fonts family first; use only the weights it returns. Sizes in px, letter-spacing in em.
+- Write small: each design_edit_layers call adds ONE visual group with one insert_html or replace_html of about 12 elements; a second is refused. Flex, gap and padding; no margins, grid or tables.
+- Review: design_screenshot after each section and at least every 2 writes (a third is refused); send a one-line verdict on the guide's checkpoints with your next write. Fix with targeted edits; never start over.
+- Frames never grow: measure with design_read_styles, then design_update_layout.
 - When you are done creating or editing, you MUST call design_finish.
-- Never show layer, frame or work IDs to the user.
-- Into code: design_read_code and design_read_styles, never a screenshot.
+- Never show layer, frame or work IDs.
 </matter_design>`;
 
 /** Ends every guide topic: the last words read before the first write. */
 const GUIDE_NEXT_STEP = `## Next
 
-New design: check the brief you posted against this guide (ground, pairings to avoid) and post any change in a line. No brief posted yet? Post it now as chat text, before any write:
+New design, including a new frame beside existing ones: check the brief you posted against this guide (its source, the ground, pairings to avoid) and post any change in a line. No brief posted yet? Post it now as chat text, before any write (on a canvas with frames, after reading them, with Source: the canvas and their hexes as the palette):
 
-**Mood candidates:** …
-**Mood chosen:** … (and why it is not your first instinct)
-**Palette:** #FFFFFF ground (product UI), surface, ink, muted ink, accent: each hex with the object it comes from
-**Type:** families, weights, px sizes and line heights
+**Source:** what decided the look: your words, a reference, brand or skill you named, the canvas, the project's design system, or this guide's defaults
+**Mood candidates:** … (only when the defaults decide)
+**Mood chosen:** … (and why it is not your first instinct; only when the defaults decide)
+**Palette:** ground, surface, ink, muted ink, accent: each hex with where it comes from (the user's value, the canvas, or an object in the mood's scene). Product UI defaults to a #FFFFFF ground.
+**Type:** families, weights, px sizes and line heights, and why this face suits this product
 **Direction:** one sentence
 
-Then build in the same turn: list the parts this page type needs (Complete the page type) and get their icons and marks from design_icons, then one visual group per write, design_screenshot after each section and at least every 2 writes, fit the frame to its content, design_finish at the end.`;
+Then build in the same turn: consider what this page type needs (Cover what the page needs) and get its icons and marks from design_icons, then one visual group per write, design_screenshot after each section and at least every 2 writes, fit the frame to its content, design_finish at the end.`;
 
-export const MATTER_DESIGN_GUIDE = `# Matter Design guide
+const guideBody = (seed: string) => `# Matter Design guide
 
 Matter Design is an infinite canvas of static design frames beside this chat. You draw with HTML and inline styles; each element becomes a layer with a stable ID the user can select, restyle and comment on, and they watch each write land. Read all of it once per chat before any other design tool.
+
+The guide has two tiers. Craft (review checkpoints, craft rules, signs of generated design, the workflow and the canvas's HTML rules) always applies, whatever the style. Taste (grounds, palettes, moods, type direction, page contents) is a set of defaults for when nothing the user, the canvas or the project gives decides the question.
+
+## Where the look comes from (read first)
+
+Highest first:
+1. The user's words: colours, fonts, density, radius, mode, mood or a style they name.
+2. What the user attached, named or installed: screenshots and images, a brand or product they name or link, brand assets, a design skill or style guide in their agent or project (a "tactile" or "Braun" skill, a style doc). Follow it and say so in the brief.
+3. The linked canvas: its frames' fonts, colours, radii and spacing.
+4. The project's own design system, when this chat is in a project whose files you can read: its CSS variables, theme or token files.
+5. This guide's taste defaults.
+
+Every default applies only when nothing above it decides that question; a rung can decide the palette and leave the type to a lower one. The brief's Source line names what decided the look.
+
+- References: when the user attaches images, names a brand or links a product, take the palette and type from it, drop the mood candidates, and say in the brief where each came from (and when a value is your closest match rather than the brand's own). A blue brand stays blue; a tinted brand ground stays tinted.
+- Match what's there: when the canvas already has frames, read them before the brief (design_read_canvas summarizes the fonts, colours, radii and spacing in use; design_read_layers with format "html" shows one frame's values). Reuse them, skip the mood brief, and say so: "Matching the canvas: <ground, ink, accent, fonts, radius>". A new direction only when the user asks for one.
+- Explore: asked to explore, or given a vague prompt with room to explore, you may offer 2–3 tangibly different directions, each on its own page or frame, rather than one.
 
 ## Review checkpoints (MANDATORY)
 
@@ -88,80 +171,40 @@ You MUST evaluate each checkpoint below and sum them up in a one-line verdict, "
 - Alignment: elements that should share a vertical or horizontal lane but don't; icons or actions misaligned across repeated rows; labels, values and deltas in sibling tiles or rows sitting on different lines; content edges inset differently on one screen (20px here, 28px there).
 - Frame fit: content clipped at the frame's edge, or a band of empty ground at the bottom. Measure the last section with design_read_styles (y + height) and set the frame height with design_update_layout. Do NOT guess a new fixed height.
 - Copy and data: parts sum to their totals and percentages match their counts; a weekday agrees with its date (work it out, or drop the weekday); nothing uses what the flow has not collected yet (no first name before sign-up); no line contradicts the offer (a headline price that differs from the plan's, "free" beside a charge).
+- Duplicates and states: the same action twice on one screen (two "Sign in"), or states that contradict each other (a live timer beside "finished").
 - Marks and imagery: initials in a tile where a company's mark belongs, a lone icon standing in for a product photo, an empty image box.
+- Signs of generated design: any item from the list under Craft that has no reason in this design.
 - Repetition: grid-like sameness. Vary scale, weight or spacing to create visual interest.
 
 When confirming quality, do not delete the whole piece of work and start over unless it is truly the only path: starting over throws away the user's edits and comment pins and is very frustrating to them. Make targeted fixes instead (restyle, retext, move, or replace the one broken group). Content running past the frame is a size fix, never a redo.
 
-## Design quality (IMPORTANT)
+## Craft (always on, whatever the style)
 
-This is a professional design tool used by people who care deeply about craft.
-
-- Be a minimalist: fewer elements, highly refined visual ideas. When choosing between adding a visual element and removing one, default to removal. Restraint, purpose, clarity, function. White space is a feature, not wasted space.
-- Add a warm human touch so even the most minimal design feels inviting and alive: a real name, a warm line of copy, a small drawing.
-- Vary spacing deliberately: tighter to group related elements, generous to let hero content breathe.
-- Favour layout asymmetry and scale contrast (a very large headline next to small muted text) over grid-like sameness.
-- Invest in text hierarchy, spacing and contrast. Designs should feel made by an authoritative designer with a strong point of view, not assembled from a component library.
-- Know the goal: if the user is exploring stylistic directions, aim to impress; if they are solving product or usability problems, aim for clarity. Portfolio design and product design have different goals.
-- For marketing, consumer apps and anything where brand personality matters more than productivity, or when the brief asks for fun, exciting or bold, consider the playful register first: several accents working together (duos or trios), tilted or sticker-style elements, offset shadows, hand-drawn marks (confetti, squiggles, zigzags), mascots or wordmarks with character, quippy copy. Pick one or two that fit the brand, not all of them.
-- Asked for several directions, make them tangibly different, with distinct visual personalities and points of view, never one layout recoloured.
-- Prefer information living directly on surfaces over boxing everything in cards.
-- Avoid late-2010s trends such as heavy gradients and shadows. If the user asks for them, apply them tastefully so elements do not compete.
-- Use expressive, punchy typography inspired by Swiss editorial print as the base of hierarchy and contrast. Maximise contrast between display and label weights: heavy display type with light or regular labels. Slightly tighter tracking on large type (-0.01 to -0.03em); none or open tracking on small caps and very small labels. Headings take text-wrap:balance and paragraphs text-wrap:pretty.
-- Default to light mode unless the user asks otherwise.
-- Before any hex value, commit to a mood word: a physical condition or register (sun-bleached, overcast, inky, mineral, botanical, maritime, bookish, subterranean, foggy, tropical, alpine, arid, industrial, chapel, candlelit, chalky, rusted, tidal, pastoral, nocturnal, brutalist, gallery, editorial, signage, highlighter, phosphor, terminal, vehicle dashboard, hypertext).
-- Derive every colour from a specific object in that scene. "Mineral" is limestone dust, weathered slate, oxidised copper; "bookish" is plaster, oak pew, ink, candle flame. If you cannot name the object a role comes from, the palette is abstract and will feel glued together.
-- Use colour deliberately. One intense, beautiful colour moment is stronger than five: a saturated accent appears in at most two places per screenful.
-- The accent carries the mood, on white grounds most of all, where it is the only colour. A framework default (Tailwind's #2563EB or #4F46E5, Bootstrap's #0D6EFD, iOS's #007AFF) reads as no decision at all. Blue is right only when the scene holds it (maritime navy, editorial cobalt, hyperlink blue), and then it is that scene's blue.
-- The brief's mood candidates mix obvious and less obvious options for the product category. Pick any mood other than your first instinct: picking at random beats picking by fit, because first-instinct picks regress to the same few answers and read as mundane and predictable.
-- Proven ground × primary accent pairings, each one combination from one scene. The colours are families to interpret, not fixed values or a fixed menu; substitute and extend them as long as the principles here hold.
-  - mineral: bone × oxidised copper
-  - maritime: fog grey × deep navy
-  - rusted: graphite × rust
-  - industrial: concrete × safety orange
-  - bookish: plaster × ink
-  - chapel: slate × amethyst
-  - candlelit: warm amber × oxblood
-  - botanical: bone × moss
-  - tropical: palm shadow × hibiscus
-  - alpine: snow × evergreen
-  - nocturnal: wet asphalt × hot pink
-  - phosphor / terminal: CRT black × phosphor green
-  - vehicle dashboard: instrument black × amber LED
-  - signage: ink × chrome yellow
-  - gallery / pop: pure white × cadmium red
-  - editorial / saturated: pure white × cobalt
-  - hypertext: pure white × hyperlink blue
-  - highlighter: pure white × fluorescent yellow
-  - brutalist: pure white × pure black (no third colour)
-- Pairings to avoid:
-  - warm off-white × red, orange, terracotta or burnt sienna: a recent cliché
-  - warm off-white × fluorescent: neon does not appear in pastoral, candlelit or sun-bleached scenes
-  - dark navy or charcoal × electric purple, lime or teal: overused in 2019–2024 SaaS
-  - pure white × muted earth tone: earth tones fall flat on pure white; they want a tinted ground from the same scene
-  - tinted warm ground × any high-chroma accent: the tint mutes the chroma; use pure white or pure black instead
-- Neutrals:
-  - Product UI (app screens, settings, dashboards, forms, tools, documentation) sits on pure white #FFFFFF whatever the mood: carry the mood in the accent, ink, type and copy, not the ground. A tinted ground is for marketing, editorial and brand pages whose mood is the ground.
-  - Pure white #FFFFFF is the everyday ground for SaaS dashboards, product pages, documentation, marketing sites, landing pages and light-mode mobile apps: the common case, not a stark or brutalist choice. Default to it whenever the accent is high-chroma, the work is typographic, or the mood does not call for a tinted ground.
-  - Off-white (cream, ivory, beige, bone) is a specific aesthetic tied to moods like sun-bleached, candlelit, pastoral, bookish or vintage, not a generic neutral.
-  - Greys come from the scene (mineral → slate, maritime → fog, rusted → graphite) or stay truly neutral (#EEEEEE, #CCCCCC, #888888, #444444). Tinted grey without a scene reason reads as indecision.
-  - Pure black #000000 is right when the accent is high-chroma, the user asks for it, or the mood is inky, nocturnal or subterranean. Otherwise tint dark colours toward the mood: warm charcoal for candlelit, graphite for maritime.
-- Secondary accents only where the mood and function call for them: categories, complex data visualisation, semantic states (success, warning, error, info). Pull them from the same scene as the primary. In a fun, playful brand, a few secondaries can join the primary accent, but keep one primary to anchor the brand, keep overall saturation conservative, and spend less on other flourishes.
-- Text contrast is non-negotiable. Muted colours and reduced opacity are hierarchy tools, used sparingly. Can it be read at a glance without squinting? Small text below 16px needs more contrast, not less: 4.5:1 for body and small text, 3:1 above 24px, no grey text on a coloured ground. Style and legibility never conflict.
+This is a professional design tool used by people who care deeply about craft. These hold in every style, the user's or the guide's.
+- Know the goal: if the user is exploring stylistic directions, aim to impress; if they are solving product or usability problems, aim for clarity.
+- Text contrast is non-negotiable: 4.5:1 for body and small text, 3:1 above 24px, no grey text on a coloured ground. Muted colours and reduced opacity are hierarchy tools, used sparingly. Small text below 16px needs more contrast, not less.
 - Avoid tiny text (12px or smaller) except in dense productivity interfaces or all-caps labels. Body text is 16px or more on marketing pages, 14px or more in product UI.
-- Numbers must read at a glance: set amounts, KPIs and table figures in a sans or a text face with lining figures, and font-variant-numeric:tabular-nums where they stack in columns. Hairline or high-contrast display faces (Didones, thin weights) only at 48px and above and never for figures below that: their thin strokes break, and "$5,840" reads as "$5.8/10".
-- A vague prompt with no existing visual context is a chance to impress: pick one deliverable you can execute exceptionally well (a landing hero, one app screen, a poster-like page) and wow the user, rather than many average screens.
-- No filler sections: no invented stats band, logo wall or testimonials nobody asked for.
+- Numbers must read at a glance: amounts, KPIs and table figures in a sans or a text face with lining figures, and font-variant-numeric:tabular-nums where they stack in columns. Hairline or high-contrast display faces (Didones, thin weights) only at 48px and above and never for figures below that: their thin strokes break, and "$5,840" reads as "$5.8/10".
+- One system per design: a small set of radii, shadows, type sizes and spacing steps, used the same way everywhere. Siblings share height, padding, radius and text size.
+- No filler: no invented stats band, logo wall or testimonials nobody asked for.
+
+### Signs of generated design
+Whatever the style, these read as generated output unless the design has a reason for them. Flag them in review and remove or replace them; this list judges defects, it does not pick a look.
+- Emoji or Unicode symbols standing in for icons.
+- Gradient, glowing or outlined text with no reason in the brand.
+- Stock hero copy: "Unlock the power of…", "Seamless", "Revolutionize", "Supercharge", "Elevate".
+- Invented proof: round-number metrics (10,000+ users, 99.9%), testimonials from nobody, logos of companies that are not customers.
+- Lorem ipsum, "Feature 1/2/3", "Title", "Item 1".
+- A card for every item: three or six identical cards in a grid where a list, a table or text would read better.
+- Everything centred on the same axis, section after section.
+- Radii and shadows that change from element to element for no reason.
+- A sparkle icon to mean "AI".
+- Decorative blobs, orbs or mesh glows behind content.
+- A stock-photo look: posed people, handshakes, abstract 3D shapes in place of the product.
+- The current "tasteful AI" look, when nothing the user gave asked for it: a soft editorial serif display (Fraunces, Instrument Serif, Playfair and their kin) on a calm, wellness, finance or notes product; a warm cream or off-white ground with sage, olive, terracotta, rust, copper or verdigris; stacked stones, cairns, leaves, a sun over the horizon or soft blobs as the illustration; pill buttons and gently rounded cards on everything; a muted low-contrast palette standing in for "calm".
 
 ### Complete the page type
-A thin slice of a page reads as unfinished, however polished. Give it the working parts a real product page of its type has, and lay them out your own way: these are contents, not a template, and they are not filler. A frame that cannot hold them all grows taller or becomes two frames.
-- Settings: section navigation (account or profile, security, notifications, billing or plan, connections, data and privacy), the open section's current values in every control, how changes save, and destructive actions set apart.
-- Dashboard: the date range and what it is compared with, headline metrics with deltas against that period, one main trend, a breakdown, the funnel or flow where the business has one, and the people or things behind the numbers (customers, products, orders) with their own images or marks.
-- Pricing: the billing period switch, plans with what each includes and one marked as the pick, a feature comparison under the plans (flex rows), FAQ, and a footer.
-- Onboarding and sign-up: where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, real inputs with labels, values and states, and one primary action per screen.
-- Landing page or hero: navigation with the product's mark and a sign-in, a headline that says what it does, a primary and a secondary action, and the product shown working: a real screen, object or result.
-- Lists, tables and inboxes: search or filters, column labels, status, row actions, and a count or paging.
-- Mobile screens: the status bar, the platform's navigation (tab bar or back), and the primary action within thumb reach.
+A thin slice of a page reads as unfinished, however polished. Consider what a real page of its type needs and lay it out your own way (Cover what the page needs, under Taste); a frame that cannot hold it grows taller or becomes two frames.
 
 ### Marks, icons and imagery
 - design_icons returns paste-ready inline SVGs from icon sets bundled with Matter. Take UI icons from it (one set and one style per design) rather than drawing them.
@@ -179,17 +222,80 @@ A thin slice of a page reads as unfinished, however polished. Give it the workin
 Repeated rows (lists, tables, layer trees, nav items, settings) must form consistent vertical lanes. Give icons, indicators, amounts and actions fixed-width slots (width and flex-shrink:0), even when a slot is empty in some rows. Never rely on gap alone to align columns across rows with different content. After building three or more similar rows, screenshot and trace vertical lines through the icons and trailing elements. One row:
 ${CANVAS_GUIDE_ROW_EXAMPLE}
 
+## Taste (defaults when nothing above decides)
+
+Matter's own opinions, for a prompt that leaves the look open. Each one yields to the user's words, what they brought, the canvas and the project.
+
+- Be a minimalist: fewer elements, highly refined visual ideas. When choosing between adding a visual element and removing one, default to removal. White space is a feature, not wasted space.
+- Add a human touch so even the most minimal design feels alive: a real name, a line of copy with a voice.
+- The default look: confident, crisp and product-real. A heavy sans display with tight tracking, high contrast (black and white do most of the work), one saturated accent used decisively, and type and graphic shapes (rules, blocks, numbers, the product itself) doing the work instead of soft illustration.
+- Vary spacing deliberately: tighter to group related elements, generous to let hero content breathe.
+- Favour layout asymmetry and scale contrast (a very large headline next to small muted text) over grid-like sameness.
+- Invest in text hierarchy, spacing and contrast. Designs should feel made by an authoritative designer with a strong point of view, not assembled from a component library.
+- For marketing, consumer apps and anything where brand personality matters more than productivity, or when the brief asks for fun, exciting or bold, consider the playful register first: several accents working together (duos or trios), tilted or sticker-style elements, offset shadows, hand-drawn marks (confetti, squiggles, zigzags), mascots or wordmarks with character, quippy copy. Pick one or two that fit the brand, not all of them.
+- Asked for several directions, make them tangibly different, with distinct visual personalities and points of view, never one layout recoloured.
+- Prefer information living directly on surfaces over boxing everything in cards.
+- Avoid late-2010s trends such as heavy gradients and shadows. If the user asks for them, apply them tastefully so elements do not compete.
+- Default to light mode unless the user asks otherwise.
+- A vague prompt with no existing visual context is a chance to impress: pick one deliverable you can execute exceptionally well (a landing hero, one app screen, a poster-like page) and wow the user, rather than many average screens.
+
+### Type
+- Expressive, punchy typography inspired by Swiss editorial print as the base of hierarchy and contrast. Display type is a heavy sans (700–900) set tight (-0.03 to -0.05em at display sizes), with light or regular labels: maximise the contrast between them. None or open tracking on small caps and very small labels. Headings take text-wrap:balance and paragraphs text-wrap:pretty.
+- Choose the face for this product and say why in the brief: what about its shapes suits the scene (a grotesk for engineering, a condensed or wide sans for signage, a mono for instruments). Inter, Inter Tight, Geist, Roboto and similar stock grotesks are overused in product UI: use them only when the brand does. The same goes for any face you notice yourself reaching for by habit.
+- A serif display only when the user or brand asks for one, or for real editorial content (a publication, long reading). A soft editorial serif (Fraunces, Instrument Serif, Playfair and their kin) on a calm, wellness, finance or notes product is a current cliché.
+
+### Colour and mood
+- Before any hex value, commit to a mood word: a physical condition or register, made, lit or printed rather than grown. Some scenes: ${rotateForSeed(MOOD_SCENES, seed).join(", ")}. These are examples; any scene you can name works, but nature, wellness and craft scenes (stones, leaves, clay, linen, dawn) turn into the earthy "AI calm" palette: use them only when the brand is about that.
+- Derive every colour from a specific object in that scene. "Signage" is enamel white, sign-paint black, chrome yellow; "instrument panel" is matte black housing, white legend, amber LED. If you cannot name the object a role comes from, the palette is abstract and will feel glued together.
+- Use colour deliberately. One intense, beautiful colour moment is stronger than five: a saturated accent appears in at most two places per screenful.
+- The accent carries the mood, on white grounds most of all, where it is the only colour. A framework default (Tailwind's #2563EB or #4F46E5, Bootstrap's #0D6EFD, iOS's #007AFF) reads as no decision at all, unless the user's direction or brand is blue. Blue is right when the scene holds it (maritime navy, editorial cobalt, hyperlink blue), and then it is that scene's blue.
+- Habits read as a house style when every chat repeats them: a red-orange, vermilion or terracotta accent on white, a graphite-and-cream palette, the same grotesk each time. Use one only when the scene's defining object or the brand has that colour or face, and say which.
+- Muted, low-contrast palettes passed off as "calm" read as unfinished: calm comes from space and restraint, not from greying every colour.
+- The brief's mood candidates mix obvious and less obvious options for the product category, and at least two come from this chat's example pairings below. Pick any mood other than your first instinct: picking at random beats picking by fit, because first-instinct picks regress to the same few answers and read as mundane and predictable.
+- Example pairings of ground × primary accent, each one combination from one scene. They are examples, not a menu: interpret, substitute and extend them, and invent your own from any scene, as long as the principles here hold.
+${rotateForSeed(SCENE_PAIRINGS, seed)
+  .map((pairing) => `  - ${pairing}`)
+  .join("\n")}
+- Pairings to avoid:
+  - "AI calm": warm cream or off-white × sage, olive, terracotta, rust, copper or verdigris, often with a soft serif display: the 2025–26 generated look
+  - warm off-white × red, orange, terracotta or burnt sienna: a recent cliché
+  - warm off-white × fluorescent: neon does not belong on a sun-bleached ground
+  - dark navy or charcoal × electric purple, lime or teal: overused in 2019–2024 SaaS
+  - pure white × muted earth tone: earth tones fall flat on pure white; they want a tinted ground from the same scene
+  - tinted warm ground × any high-chroma accent: the tint mutes the chroma; use pure white or pure black instead
+- Neutrals:
+  - Product UI (app screens, settings, dashboards, forms, tools, documentation) defaults to pure white #FFFFFF: carry the mood in the accent, ink, type and copy, not the ground. A tinted ground is for marketing, editorial and brand pages whose mood is the ground, and for any product whose brand or canvas already has one.
+  - Pure white #FFFFFF is the everyday ground for SaaS dashboards, product pages, documentation, marketing sites, landing pages and light-mode mobile apps: the common case, not a stark or brutalist choice. Default to it whenever the accent is high-chroma, the work is typographic, or the mood does not call for a tinted ground.
+  - Off-white (cream, ivory, beige, bone) is a specific aesthetic (vintage print, a brand that owns it), not a generic neutral or a shortcut to "calm".
+  - Greys come from the scene (industrial → concrete, maritime → fog, signage → sign-paint black) or stay truly neutral (#EEEEEE, #CCCCCC, #888888, #444444). Tinted grey without a scene reason reads as indecision.
+  - Pure black #000000 is right when the accent is high-chroma, the user asks for it, or the mood is inky, nocturnal or subterranean. Otherwise tint dark colours toward the mood: graphite for maritime, blue-black for nocturnal.
+- Secondary accents only where the mood and function call for them: categories, complex data visualisation, semantic states (success, warning, error, info). Pull them from the same scene as the primary. In a fun, playful brand, a few secondaries can join the primary accent, but keep one primary to anchor the brand, keep overall saturation conservative, and spend less on other flourishes.
+
+### Cover what the page needs
+Prompts, not inventories: consider which of these the page needs, and lay them out your own way. They are contents, not a template, and not filler.
+- Settings: consider section navigation (account or profile, security, notifications, billing or plan, connections, data and privacy), the open section's current values in every control, how changes save, and destructive actions set apart.
+- Dashboard: consider the date range and what it is compared with, headline metrics with deltas against that period, one main trend, a breakdown, the funnel or flow where the business has one, and the people or things behind the numbers (customers, products, orders) with their own images or marks.
+- Pricing: consider the billing period switch, plans with what each includes and one marked as the pick, a feature comparison under the plans (flex rows), FAQ, and a footer.
+- Onboarding and sign-up: consider where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, real inputs with labels, values and states, and one primary action per screen.
+- Landing page or hero: consider navigation with the product's mark and a sign-in, a headline that says what it does, a primary and a secondary action, and the product shown working: a real screen, object or result.
+- Lists, tables and inboxes: consider search or filters, column labels, status, row actions, and a count or paging.
+- Mobile screens: consider the status bar, the platform's navigation (tab bar or back), and the primary action within thumb reach.
+
+### Style registers
+Optional registers are design_guide topics that load only when the user's direction or your brief calls for them, never by default: ${MATTER_DESIGN_REGISTERS.map((name) => `"${name}"`).join(", ")} (tactile: layered, quiet, hardware-like product UI). A register is a set of defaults like this section: the user's words, what they brought and the canvas still outrank it. Say in the brief when you use one.
+
 ## Before creating new designs
 
-Unless the prompt already specifies a design system in great detail, send the design brief to the user as a chat message in your first response, before any tool call (design_guide comes right after it). Once tool calls start, a brief tends to stay in your thinking, which the user never sees. The brief is part of the deliverable, not scratch work: it is the first thing the user reviews. If this guide changes it, post the change before any write.
+Unless the prompt already specifies a design system in great detail, send the design brief to the user as a chat message in your first response, before any tool call (design_guide comes right after it). Once tool calls start, a brief tends to stay in your thinking, which the user never sees. The brief is part of the deliverable, not scratch work: it is the first thing the user reviews. If this guide changes it, post the change before any write. On a canvas that already has frames, read it first, then post the brief.
 
-- Mood candidates: 3–5 moods that could plausibly fit (omit this line if the user already named a direction).
-- Mood chosen: the one you commit to, plus one sentence on why it isn't your first instinct.
-- Palette: 5–6 hex values with roles (ground, surface, ink, muted ink, accent, optional second accent), each from an object in the mood's scene; the ground is #FFFFFF for product UI. Check the ground × accent pair against the pairings to avoid before you write.
-- Type: font families, weights and a px size scale with line heights.
+- Source: what decided the look (the user's words, a reference, brand or skill they named, the canvas, the project's design system, or this guide's defaults).
+- Mood candidates: 3–5 moods that could plausibly fit, only when the defaults decide (omit it when anything above does).
+- Mood chosen: the one you commit to, plus one sentence on why it isn't your first instinct (only with mood candidates).
+- Palette: 5–6 hex values with roles (ground, surface, ink, muted ink, accent, optional second accent), each with where it comes from: the user's or brand's value, the canvas, or an object in the mood's scene. When the defaults decide, product UI sits on #FFFFFF; check the ground × accent pair against the pairings to avoid before you write.
+- Type: font families, weights and a px size scale with line heights, and one clause on why this face.
 - Direction: one sentence describing the final visual direction.
 
-Progress messages collapse at the end of the turn: repeat the mood and palette in your final reply.
+Progress messages collapse at the end of the turn: repeat the source, palette and type in your final reply.
 
 ## Workflow
 
@@ -200,17 +306,18 @@ The user sees your work appear on the canvas in real time. That means:
 - The human's experience matters: watching a design build up piece by piece builds trust; a long wait followed by a finished screen feels like a black box.
 - Save tokens by duplicating: write the first row, check it, then duplicate it and retext the copies.
 
-Writing a new design:
-1. Post the brief (above).
-2. Work: continue the work this chat is linked to (its IDs are in this turn's Matter Design context), or create one with design_create_canvas and a real title. A linked work still titled "Untitled…" gets a real title with design_update_canvas. In an existing work, follow its fonts, colours and spacing unless the user asks for a new direction. A task with distinct bodies of work can give each its own page (design_update_pages).
-3. Fonts: call design_add_font once for each Google Fonts family in the brief, before the first text that uses it, and use only the weights it returns (design_read_canvas lists them under assets). If a family is not on Google Fonts, pick another and say so. System families (system-ui, Georgia, Helvetica) need no download.
-4. Frame: design_put_frame with expectedRevision 0, a clear title ("Checkout - Mobile"), empty html and a frame.style holding layout and text defaults, e.g. display:flex;flex-direction:column;background:#FFFFFF;color:#141414;font-family:'Inter',sans-serif. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}; the height is the first screenful. A mobile frame starts with the status bar from design_guide topic "mobile-status-bar", pasted as its first child; never draw your own.
-5. Add content in small pieces, one visual group per design_edit_layers call, reviewing after each section.
-6. Repeats: duplicate the first row (several copies fit one batch). duplicates[].idMap maps every original layer to its copy and duplicates[].textLayers lists the copy's text layers, so the next batch retexts with set_text on those IDs, never on the copy's element.
-7. Fit the frame (the frame-fit checkpoint) once the content is in.
-8. MANDATORY: when done, call design_finish. Then reply with the mood and palette, the frames you made and anything left open.
+Writing a new design (a new frame or page counts, even beside existing ones):
+1. A linked work that already has frames: read them first (design_read_canvas, then design_read_layers) and follow their fonts, colours, radii and spacing unless the user asks for a new direction.
+2. Post the brief (above).
+3. Work: continue the work this chat is linked to (its IDs are in this turn's Matter Design context), or create one with design_create_canvas and a real title. A linked work still titled "Untitled…" gets a real title with design_update_canvas. A task with distinct bodies of work can give each its own page (design_update_pages).
+4. Fonts: call design_add_font once for each Google Fonts family in the brief, before the first text that uses it, and use only the weights it returns (design_read_canvas lists them under assets). If a family is not on Google Fonts, pick another and say so. System families (system-ui, Georgia, Helvetica) need no download.
+5. Frame: design_put_frame with expectedRevision 0, a clear title ("Checkout - Mobile"), empty html and a frame.style holding layout and text defaults, e.g. display:flex;flex-direction:column;background:<the brief's ground>;color:<its ink>;font-family:<its face>. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}; the height is the first screenful. A mobile frame starts with the status bar from design_guide topic "mobile-status-bar", pasted as its first child; never draw your own.
+6. Add content in small pieces, one visual group per design_edit_layers call, reviewing after each section.
+7. Repeats: duplicate the first row (several copies fit one batch). duplicates[].idMap maps every original layer to its copy and duplicates[].textLayers lists the copy's text layers, so the next batch retexts with set_text on those IDs, never on the copy's element.
+8. Fit the frame (the frame-fit checkpoint) once the content is in.
+9. MANDATORY: when done, call design_finish. Then reply with the source, palette and type, the frames you made and anything left open.
 
-Editing an existing design:
+Editing an existing design (changing frames that are there):
 1. Read before writing: design_read_canvas, then design_read_layers for the frame.
 2. Change content in small pieces, one visual group per call. Use move to reorder or reparent a layer: it keeps IDs, so never delete and rewrite to change structure.
 3. Comments: read them with design_list_comments, make the change, then answer and resolve with design_reply_comment.
@@ -256,6 +363,9 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 ${GUIDE_NEXT_STEP}
 `;
 
+/** The guide for one chat: the seed (its thread id) only reorders the example lists. */
+export const matterDesignGuide = (seed: string) => guideBody(seed);
+
 /** Paste-ready markup for the top of a mobile frame, served as a guide topic. */
 export const CANVAS_MOBILE_STATUS_BAR_GUIDE = `# Mobile status bar
 
@@ -268,14 +378,24 @@ ${CANVAS_MOBILE_STATUS_BAR}
 ${GUIDE_NEXT_STEP}
 `;
 
-export const MATTER_DESIGN_GUIDE_TOPICS = {
-  guide: MATTER_DESIGN_GUIDE,
-  "mobile-status-bar": CANVAS_MOBILE_STATUS_BAR_GUIDE,
-} as const;
+export const MATTER_DESIGN_GUIDE_TOPICS = [
+  "guide",
+  "mobile-status-bar",
+  ...MATTER_DESIGN_REGISTERS,
+] as const;
+export type MatterDesignGuideTopic = (typeof MATTER_DESIGN_GUIDE_TOPICS)[number];
+
+/** A guide topic for one chat; the seed (its thread id) only reorders the guide's examples. */
+export const matterDesignGuideTopic = (topic: MatterDesignGuideTopic, seed: string) =>
+  topic === "mobile-status-bar"
+    ? CANVAS_MOBILE_STATUS_BAR_GUIDE
+    : topic === "tactile"
+      ? TACTILE_REGISTER
+      : matterDesignGuide(seed);
 
 /** Closes every screenshot result: the review is the verdict line, not the image. */
 export const CANVAS_SCREENSHOT_REVIEW =
-  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, repetition, copy and data, marks and imagery), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one call per row or heading: a single insert_html each, at most 12 elements, never two rows in one call.';
+  'Review it before your next write: judge it against the checkpoints (spacing, typography, contrast, alignment, frame fit, copy and data, duplicates and states, marks and imagery, signs of generated design, repetition), send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on that write, then fix what fails with targeted edits. Then keep going one call per row or heading: a single insert_html each, at most 12 elements, never two rows in one call.';
 
 /** Leads a write's result when a screenshot since the chat's last write got no verdict. */
 export const CANVAS_VERDICT_MISSING =

@@ -42,7 +42,12 @@ import {
   planDesignLayerTree,
 } from "../../../matter/design/designCanvasRead.ts";
 import { groupLimitError, makeDesignReviewTracker } from "./designReview.ts";
-import { CANVAS_SCREENSHOT_REVIEW, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
+import { designFrameStyles, summarizeDesignStyles } from "./canvasStyleSummary.ts";
+import {
+  CANVAS_SCREENSHOT_REVIEW,
+  matterDesignGuideTopic,
+  type MatterDesignGuideTopic,
+} from "./guide.ts";
 
 /** How long a frame shows "agent working" after the agent's latest read or write. */
 const ACTIVITY_TTL_MS = 40_000;
@@ -313,8 +318,9 @@ export function makeDesignToolOperations(input: {
     record(call, [{ workId, pageId, kind: "read", frames }]);
 
   return withNullFieldsAbsent({
-    guide: (topic: keyof typeof MATTER_DESIGN_GUIDE_TOPICS | undefined) => ({
-      text: MATTER_DESIGN_GUIDE_TOPICS[topic ?? "guide"],
+    // The thread id reorders the guide's examples, so chats don't all start from the same one.
+    guide: (topic: MatterDesignGuideTopic | undefined, call: Pick<DesignCall, "threadId">) => ({
+      text: matterDesignGuideTopic(topic ?? "guide", call.threadId ?? ""),
     }),
 
     list: (args: CanvasListInput) => store.list(args),
@@ -360,6 +366,10 @@ export function makeDesignToolOperations(input: {
           frames: page.frames.map(frameSummary),
           openComments: page.comments.filter((thread) => thread.status === "open").length,
         },
+        // What the work's frames already use, so a new frame can match them.
+        styleSummary: summarizeDesignStyles(
+          work.pages.flatMap((entry) => entry.frames.flatMap(designFrameStyles)),
+        ),
       };
     },
 
