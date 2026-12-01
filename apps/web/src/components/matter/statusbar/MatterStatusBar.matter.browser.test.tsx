@@ -1,0 +1,243 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderThreadId,
+  type OrchestrationV2ProviderThread,
+  WS_METHODS,
+} from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { AppRoot } from "~/AppRoot";
+import "~/components/ChatView";
+import { setLocalStorageItem } from "~/hooks/useLocalStorage";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import stylesheet from "~/index.css?inline";
+import { getRouter } from "~/router";
+import shellCss from "../../../../../../matter/shell.css?inline";
+import { MatterSidebarLayout } from "../../sidebar/matter/matterSidebarStore";
+import {
+  CODEX_PROVIDER,
+  ENVIRONMENT_ID,
+  answerRpc,
+  installFakeEnvironment,
+  threadWithHistory,
+  threadWithQuestion,
+  type FakeDriver,
+} from "../../../../test/fakeEnvironment";
+import { render } from "../../../../test/render";
+
+vi.mock(
+  "../../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
+
+vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
+  ...(await original()),
+  trackRpcRequestSent: () => {},
+}));
+
+const CLAUDE = ProviderInstanceId.make("claudeAgent");
+const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
+const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+const RESET = "2099-01-01T00:00:00.000Z";
+
+function chatThread() {
+  const thread = threadWithHistory("thread-statusbar", 3, {
+    instanceId: CLAUDE,
+    model: "claude-opus-4-6",
+  });
+  const providerThread: OrchestrationV2ProviderThread = {
+    id: ProviderThreadId.make("provider-thread-statusbar"),
+    driver: CLAUDE_DRIVER,
+    providerInstanceId: CLAUDE,
+    providerSessionId: null,
+    appThreadId: thread.id,
+    ownerNodeId: null,
+    nativeThreadRef: { driver: CLAUDE_DRIVER, nativeId: "native", strength: "strong" },
+    nativeConversationHeadRef: null,
+    status: "idle",
+    firstRunOrdinal: 1,
+    lastRunOrdinal: 3,
+    handoffIds: [],
+    forkedFrom: null,
+    pendingBackgroundTasks: [],
+    contextUsage: { usedTokens: 412_000, maxTokens: 1_000_000 },
+    createdAt: AT,
+    updatedAt: AT,
+  };
+  return { ...thread, title: "Status bar prototype", providerThreads: [providerThread] };
+}
+
+function runningThread() {
+  const thread = threadWithHistory("thread-statusbar-running", 1);
+  const last = thread.runs.at(-1)!;
+  return {
+    ...thread,
+    title: "Refactor relay auth",
+    runs: [{ ...last, status: "running" as const, completedAt: null }],
+  };
+}
+
+const vcsSnapshot = {
+  _tag: "snapshot",
+  local: {
+    isRepo: true,
+    hasPrimaryRemote: true,
+    isDefaultRef: false,
+    refName: "t3/prototype-desktop-status-bar",
+    hasWorkingTreeChanges: true,
+    workingTree: { files: [], insertions: 128, deletions: 14 },
+  },
+  remote: {
+    hasUpstream: true,
+    aheadCount: 1,
+    behindCount: 0,
+    pr: {
+      number: 4812,
+      title: "Desktop status bar",
+      url: "https://github.com/acme/matter/pull/4812",
+      baseRef: "main",
+      headRef: "t3/prototype-desktop-status-bar",
+      state: "open",
+    },
+  },
+};
+
+async function openApp(enabled: boolean, dark: boolean): Promise<AsyncDisposable> {
+  const style = document.createElement("style");
+  style.textContent = `${stylesheet}\n${shellCss}`;
+  document.head.append(style);
+  document.documentElement.classList.toggle("dark", dark);
+  await page.viewport(1440, 860);
+  setLocalStorageItem("mattr:statusbar:v1", enabled, Schema.Boolean);
+  setLocalStorageItem("mattr:sidebar:layout:v1", "timeline", MatterSidebarLayout);
+  const thread = chatThread();
+  const environment = installFakeEnvironment(
+    [thread, runningThread(), threadWithQuestion("thread-statusbar-needs", "Ship it?")],
+    {
+      providers: [
+        {
+          ...CODEX_PROVIDER,
+          usageLimits: {
+            checkedAt: "2026-03-17T19:12:28.000Z",
+            windows: [
+              { id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 22, resetsAt: RESET },
+            ],
+          },
+        },
+        {
+          instanceId: "claudeAgent",
+          driver: "claudeAgent",
+          displayName: "Claude main",
+          enabled: true,
+          installed: true,
+          version: "1.0.0",
+          status: "ready",
+          auth: { status: "authenticated" },
+          checkedAt: "2026-03-17T19:12:28.000Z",
+          models: [
+            {
+              slug: "claude-opus-4-6",
+              name: "Claude Opus 4.6",
+              isCustom: false,
+              capabilities: null,
+            },
+          ],
+          usageLimits: {
+            checkedAt: "2026-03-17T19:12:28.000Z",
+            windows: [
+              {
+                id: "session",
+                kind: "session",
+                label: "Session",
+                usedPercent: 78,
+                resetsAt: RESET,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  );
+  const vcs = answerRpc(WS_METHODS.subscribeVcsStatus, () => Stream.make(vcsSnapshot));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  const app = await render(<AppRoot router={router} />, { router: false });
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await app[Symbol.asyncDispose]();
+      vcs[Symbol.dispose]();
+      environment[Symbol.dispose]();
+      style.remove();
+      document.documentElement.classList.remove("dark");
+      localStorage.removeItem("mattr:statusbar:v1");
+      localStorage.removeItem("mattr:sidebar:layout:v1");
+    },
+  };
+}
+
+const bar = () => document.querySelector<HTMLElement>(".msb:not(.msb-lead)");
+const inBar = () => page.getByRole("contentinfo", { name: "Status bar" });
+const card = () =>
+  document.querySelector<HTMLElement>(
+    '[data-slot="sidebar-wrapper"] > [data-slot="sidebar-inset"]',
+  );
+
+it("sits under the card and shows the chat's branch, context and each account's limit", async () => {
+  await using _app = await openApp(true, false);
+  await expect.element(inBar().getByText("t3/prototype-desktop-status-bar")).toBeVisible();
+  await expect.element(inBar().getByText("78%")).toBeVisible();
+  await expect.element(inBar().getByText("22%")).toBeVisible();
+  await expect.element(inBar().getByText("41%")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Settings" }).first()).toBeVisible();
+  // The sidebar's own meters and Settings row step aside while the bar shows them.
+  expect(document.querySelector<HTMLElement>(".mlf-use-row")?.offsetParent ?? null).toBeNull();
+  expect(
+    document.querySelector<HTMLElement>(".mts-foot .mts-set")?.offsetParent ?? null,
+  ).toBeNull();
+
+  const barRect = bar()!.getBoundingClientRect();
+  const cardRect = card()!.getBoundingClientRect();
+  expect(barRect.height).toBe(28);
+  expect(Math.round(barRect.bottom)).toBe(window.innerHeight);
+  expect(Math.round(barRect.top)).toBe(Math.round(cardRect.bottom));
+  expect(Math.round(barRect.left)).toBe(Math.round(cardRect.left));
+  expect(Math.round(barRect.right)).toBe(Math.round(cardRect.right));
+
+  await userEvent.click(page.getByRole("button", { name: /Context window 41% full/ }));
+  await expect.element(page.getByText("412k / 1m", { exact: false })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(inBar().getByRole("button", { name: /78% used/ }));
+  await expect.element(page.getByText(/Usage limits ·/)).toBeVisible();
+});
+
+it("draws in dark", async () => {
+  await using _app = await openApp(true, true);
+  await expect.element(inBar().getByText("78%")).toBeVisible();
+});
+
+it("off draws no bar and leaves the card's gap alone", async () => {
+  await using _app = await openApp(false, false);
+  await expect.element(page.getByText("Status bar prototype").first()).toBeVisible();
+  expect(bar()).toBeNull();
+});

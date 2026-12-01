@@ -51,13 +51,35 @@ function orderedWindows(windows: ReadonlyArray<ServerProviderUsageWindow>) {
   return [...general, ...scoped];
 }
 
+/** Every enabled account of a meter's provider with limits, the meter's own account first. */
+export function usageAccountsFor(
+  providers: ReadonlyArray<ServerProvider>,
+  meter: { readonly driver: string; readonly instanceId: string },
+): ReadonlyArray<ServerProvider> {
+  return providers
+    .filter(
+      (entry) =>
+        entry.enabled &&
+        entry.driver === meter.driver &&
+        (entry.usageLimits?.windows.length ?? 0) > 0 &&
+        entry.usageLimits?.unavailable === undefined,
+    )
+    .toSorted(
+      (left, right) =>
+        Number(right.instanceId === meter.instanceId) -
+        Number(left.instanceId === meter.instanceId),
+    );
+}
+
 /** A footer meter that opens every account of its provider; the arrow opens the Usage page. */
 export function MatterUsagePopover({
   providers,
   nowMs,
   onOpenUsage,
   trigger,
+  align = "start",
 }: {
+  align?: "start" | "end";
   providers: ReadonlyArray<ServerProvider>;
   nowMs: number;
   onOpenUsage: () => void;
@@ -72,7 +94,7 @@ export function MatterUsagePopover({
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           side="top"
-          align="start"
+          align={align}
           sideOffset={8}
           collisionPadding={8}
           className="z-[130]"
