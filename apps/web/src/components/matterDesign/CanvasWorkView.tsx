@@ -2,13 +2,12 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArrowLeftIcon, MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
+import { MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { randomUUID } from "~/lib/utils";
 
 import { MatterInsetPage } from "../MatterInsetPage";
-import { Button } from "../ui/button";
 import {
   Menu,
   MenuItem,
@@ -92,8 +91,8 @@ async function exportCanvasFile(
 }
 
 /**
- * The full-size canvas in the page card: back, title and page switcher in the header with the
- * zoom menu, Back to chat and the work's menu at its end; below, the left panel (Chat, Layers,
+ * The full-size canvas in the page card: title and page switcher in the header with the zoom
+ * menu, Back to chat and the work's menu at its end (the page's own × closes it); below, the left panel (Chat, Layers,
  * Comments), the canvas with its toolbar, and the inspector.
  */
 export default function CanvasWorkView({
@@ -206,9 +205,11 @@ export default function CanvasWorkView({
   const actions = work ? (
     <>
       {activeChat && environmentId && (
-        <Button
-          variant="ghost"
-          size="compact"
+        <IconButton
+          label={gt("Back to chat")}
+          tooltip={gt("Back to chat")}
+          tooltipSide="bottom"
+          size="icon-sm"
           onClick={() => {
             openCanvasPane(scopeThreadRef(environmentId, activeChat), work.id, page?.id);
             void navigate({
@@ -218,8 +219,7 @@ export default function CanvasWorkView({
           }}
         >
           <MessageSquareIcon />
-          {gt("Back to chat")}
-        </Button>
+        </IconButton>
       )}
       <Menu>
         <MenuTrigger
@@ -286,15 +286,6 @@ export default function CanvasWorkView({
   const title = gt("Design", { $context: "sidebar link to Matter Design, the design canvas" });
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <IconButton
-        size="icon-sm"
-        label={gt("All canvases")}
-        tooltip={gt("All canvases")}
-        tooltipSide="bottom"
-        onClick={openLibrary}
-      >
-        <ArrowLeftIcon />
-      </IconButton>
       {work ? (
         <CanvasWorkTitle
           heading

@@ -54,8 +54,11 @@ vi.mock(import("~/state/environments"), async (original) => ({
     presentationById: new Map(),
   }),
 }));
-vi.mock(import("../MatterInsetPage"), () => ({
-  MatterInsetPage: ({
+// The real page header, so its title's gutter is what the library aligns to.
+vi.mock(import("../MatterInsetPage"), async () => {
+  const { WorkspacePageHeader } = await import("../WorkspacePageHeader");
+  return {
+    MatterInsetPage: ({
     breadcrumb,
     actions,
     children,
@@ -65,14 +68,15 @@ vi.mock(import("../MatterInsetPage"), () => ({
     children: ReactNode;
   }) => (
     <div className="flex h-[720px] w-full flex-col bg-background">
-      <header className="flex h-10 items-center gap-2 border-b px-3">
+      <WorkspacePageHeader className="border-b">
         {breadcrumb}
         <div className="ms-auto">{actions}</div>
-      </header>
+      </WorkspacePageHeader>
       {children}
     </div>
   ),
-}));
+  };
+});
 
 const ENV = "env-1" as EnvironmentId;
 const time = (day: number) => new Date(Date.UTC(2026, 10, day)).toISOString();
@@ -208,14 +212,14 @@ const openWork = (workId: string) => ({
 });
 
 describe("canvas library", () => {
-  it("shows Recent across folders, Files one folder at a time and Archive apart", async () => {
+  it("shows Recent across folders, Folders one folder at a time and Archive apart", async () => {
     using _state = setup();
     await using _screen = await mountLibrary();
     await vi.waitFor(() => expect(shownWorks()).toEqual(["filed", "loose", "deep"]));
     expect(shownFolders()).toEqual([]);
     expect(lastInput()).not.toHaveProperty("folderId");
 
-    await page.getByRole("radio", { name: "Files" }).click();
+    await page.getByRole("radio", { name: "Folders" }).click();
     await vi.waitFor(() => expect(shownWorks()).toEqual(["loose"]));
     expect(lastInput()).toMatchObject({ folderId: null, archived: false });
     expect(shownFolders()).toEqual(["outer"]);
@@ -241,7 +245,7 @@ describe("canvas library", () => {
   it("searches every folder and says when nothing matches", async () => {
     using _state = setup();
     await using _screen = await mountLibrary();
-    await page.getByRole("radio", { name: "Files" }).click();
+    await page.getByRole("radio", { name: "Folders" }).click();
     await vi.waitFor(() => expect(shownWorks()).toEqual(["loose"]));
     await userEvent.fill(page.getByRole("searchbox", { name: "Search canvases" }), "dee");
     await vi.waitFor(() => expect(shownWorks()).toEqual(["deep"]));
@@ -260,6 +264,12 @@ describe("canvas library", () => {
     expect(tabs.getBoundingClientRect().width).toBeLessThan(row.width / 2);
     expect(search.getBoundingClientRect().top).toBeLessThan(tabs.getBoundingClientRect().bottom);
     expect(search.getAttribute("placeholder")).toBe("Search");
+    // Trackless pills, as the editor rail's and Settings' tabs: no track behind them.
+    expect(getComputedStyle(tabs).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    // The title, tabs and grid start on one left edge.
+    const title = document.querySelector('[data-slot="workspace-breadcrumb-text"]')!;
+    const firstTab = tabs.querySelector("button")!.getBoundingClientRect();
+    expect(Math.abs(firstTab.left - title.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
   });
 
   it("switches between grid and list and remembers the choice", async () => {
@@ -290,7 +300,7 @@ describe("canvas library", () => {
     await page.getByRole("button", { name: "Actions for LOOSE" }).click();
     await page.getByRole("menuitem", { name: "Move to" }).click();
     await expect
-      .element(page.getByRole("menuitem", { name: "Files" }))
+      .element(page.getByRole("menuitem", { name: "No folder" }))
       .toHaveAttribute("aria-disabled", "true");
     const outerRow = page.getByRole("menuitem", { name: "Folder outer" }).element();
     const innerRow = page.getByRole("menuitem", { name: "Folder inner" }).element();
@@ -317,10 +327,10 @@ describe("canvas library", () => {
     );
 
     // A folder cannot move into itself or anything inside it.
-    await page.getByRole("radio", { name: "Files" }).click();
+    await page.getByRole("radio", { name: "Folders" }).click();
     await page.getByRole("button", { name: "Actions for Folder outer" }).first().click();
     await page.getByRole("menuitem", { name: "Move to" }).click();
-    await expect.element(page.getByRole("menuitem", { name: "Files" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "No folder" })).toBeVisible();
     expect(
       [...document.querySelectorAll('[role="menuitem"]')].some((item) =>
         item.textContent?.includes("Folder inner"),
@@ -517,7 +527,7 @@ describe("canvas library", () => {
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     expect(mocks.navigate).not.toHaveBeenCalled();
 
-    await page.getByRole("radio", { name: "Files" }).click();
+    await page.getByRole("radio", { name: "Folders" }).click();
     await vi.waitFor(() => expect(shownFolders()).toEqual(["outer"]));
     rightClick(document.querySelector('[data-canvas-folder="outer"]')!);
     await page.getByRole("menuitem", { name: "Open" }).click();

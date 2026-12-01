@@ -86,10 +86,15 @@ describe("design side pane", () => {
     using _state = setup();
     await page.viewport(1400, 800);
     await using screen = await render(pane(480));
-    await expect.element(screen.getByText("Work", { exact: true })).toBeVisible();
     await vi.waitFor(() => expect(frameIds()).toEqual(["desktop", "mobile"]));
-    // The tab takes the work's title once it loads.
+    // The tab takes the work's title once it loads; the header below it shows only the page.
     await vi.waitFor(() => expect(designTab()).toMatchObject({ title: "Work", pageId: "page1" }));
+    const header = document.querySelector("[data-matter-design-pane-header]")!;
+    expect(header.textContent).not.toContain("Work");
+    // The zoom is the same menu as the full editor's, chevron included.
+    const zoom = screen.getByRole("button", { name: /%/ });
+    await expect.element(zoom).toBeVisible();
+    expect(zoom.element().querySelector("svg")).toBeTruthy();
     expect(toggle()).toBeNull();
 
     await screen.rerender(pane(720));

@@ -12,7 +12,6 @@ import {
   askInChat,
   CanvasHeaderStatus,
   CanvasStatus,
-  CanvasWorkTitle,
   useCanvasWorkArchiving,
 } from "./canvasPane";
 import { updateCanvasPane } from "./canvasPaneOpen";
@@ -88,12 +87,15 @@ function usePaneWidth(element: HTMLElement | null): number | null {
   return width;
 }
 
-/** The pane's 36px header row, in the side chat pane's style: title left, actions right. */
+/**
+ * The pane's 36px header row, in the side chat pane's style: the page left, actions right. The
+ * panel tab above it already names the canvas.
+ */
 function PaneHeader({ title, actions }: { title: ReactNode; actions: ReactNode }) {
   return (
     <div
       data-matter-design-pane-header=""
-      className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3"
+      className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-1.5"
     >
       <div className="flex min-w-0 flex-1 items-center gap-0.5 text-xs font-medium">{title}</div>
       <div className="flex shrink-0 items-center gap-0.5">{actions}</div>
@@ -209,7 +211,7 @@ function DockPaneBody({
       {!work || !page ? (
         <>
           <PaneHeader
-            title={<span className="truncate">{gt("Design")}</span>}
+            title={<span className="truncate px-1.5">{gt("Design")}</span>}
             actions={openFullSize}
           />
           <CanvasStatus
@@ -231,16 +233,6 @@ function DockPaneBody({
           <PaneHeader
             title={
               <>
-                <CanvasWorkTitle
-                  workId={work.id}
-                  title={work.title}
-                  editable={!readOnly}
-                  className="pe-1"
-                  reload={reload}
-                />
-                <span aria-hidden="true" className="font-normal text-muted-foreground/60">
-                  /
-                </span>
                 <CanvasPageMenu work={work} pageId={page.id} onSelect={selectPage} />
                 <CanvasHeaderStatus
                   workId={work.id}
