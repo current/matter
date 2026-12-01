@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
   ListChecksIcon,
+  PaletteIcon,
   RadioIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { useMatterDesignEnabled, useOpenMatterDesign } from "../matterDesign/matterDesignEntry";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -247,6 +249,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const hasUndoNotice = useThreadUndoNotice((state) => state.notice !== null);
+  const designEnabled = useMatterDesignEnabled();
+  const openDesign = useOpenMatterDesign();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
@@ -333,6 +337,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
             }}
             compact={hasUndoNotice}
           />
+          {designEnabled ? (
+            <SidebarUtilityItem
+              icon={<PaletteIcon />}
+              label={gt("Design", { $context: "sidebar link to Matter Design, the design canvas" })}
+              onClick={() => {
+                closeMobileSidebar();
+                openDesign();
+              }}
+              compact={hasUndoNotice}
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIcon />}
             label={gt("Usage")}

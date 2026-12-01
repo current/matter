@@ -109,6 +109,7 @@ import type {
   MatterThreadMenuAction,
 } from "./useMatterSidebarModel";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
+import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
 const FOLDS_STORAGE_KEY = "mattr:sidebar:timeline-folds:v1";
@@ -1079,6 +1080,12 @@ export function MatterTimelineSidebar({
           <ChecklistGlyph />
           <span>{gt("Tasks")}</span>
         </button>
+        <MatterDesignNavItem
+          className="mts-ni"
+          pathname={pathname}
+          go={go}
+          icon={<DesignGlyph />}
+        />
         <button
           type="button"
           className="mts-ni"

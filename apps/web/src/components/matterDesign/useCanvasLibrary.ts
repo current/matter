@@ -8,14 +8,13 @@ import { create } from "zustand";
 
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { environmentCatalog } from "../../connection/catalog";
-import { loadCanvasAssets } from "./canvasAssets";
 import { useCanvasActivityStore, useCanvasPaneRequestStore } from "./canvasStores";
-import { canvasCacheFor, handleCanvasChanged, useCanvasCache } from "./canvasWorkCache";
-import { answerCanvasRenderRequest } from "./lib/canvasExport";
+import { handleCanvasChanged, matterDesignCacheFor, useCanvasCache } from "./canvasWorkCache";
+import { MATTER_DESIGN_ADDON_ID } from "./matterDesignRoutes";
 import { matterDesignEvents, setMatterDesignEventSink } from "./rpc/matterDesignCommands";
 import { emitMatterDesignEvent, matterDesignApiFor } from "./rpc/matterDesignRpcApi";
 
-export const MATTER_DESIGN_ADDON_ID = "matter-design";
+export { MATTER_DESIGN_ADDON_ID };
 
 /** Hosts that refused the canvas stream because their add-on is off (remote ones included). */
 const useRefusedStore = create<{ refused: Readonly<Record<string, boolean>> }>(() => ({
@@ -28,8 +27,6 @@ const setRefused = (environmentId: EnvironmentId, refused: boolean) => {
   }));
 };
 
-export const matterDesignCacheFor = (environmentId: EnvironmentId) =>
-  canvasCacheFor(environmentId, () => matterDesignApiFor(environmentId));
 
 /** Agents cannot lay out HTML on the server; an open window renders (or measures) and answers. */
 async function answerRender(
@@ -41,6 +38,11 @@ async function answerRender(
     const work = await api.get({ workId: event.workId });
     const page = work.pages.find((item) => item.id === event.pageId);
     if (!page) throw new Error("page not found");
+    // The renderer loads only when an agent asks for a render, not with the chat layout.
+    const [{ loadCanvasAssets }, { answerCanvasRenderRequest }] = await Promise.all([
+      import("./canvasAssets"),
+      import("./lib/canvasExport"),
+    ]);
     const assets = await loadCanvasAssets(work.id, work.assets, api);
     const result = await answerCanvasRenderRequest(event, page, assets);
     await api.submitRender({ requestId: event.requestId, result });

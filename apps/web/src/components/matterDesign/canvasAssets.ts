@@ -1,5 +1,5 @@
 import type { CanvasAsset } from "@t3tools/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   acquireAssetUrl,
   designFontFamily,
@@ -38,12 +38,10 @@ export function loadCanvasAsset(
     // Most recently used last, so eviction drops the oldest.
     loaded.delete(asset.sha256);
   } else {
-    const data = api
-      .getAsset({ workId, assetId: asset.id })
-      .then((result) => {
-        if (result.sha256 !== asset.sha256) throw new Error("Canvas asset changed.");
-        return result.data;
-      });
+    const data = api.getAsset({ workId, assetId: asset.id }).then((result) => {
+      if (result.sha256 !== asset.sha256) throw new Error("Canvas asset changed.");
+      return result.data;
+    });
     entry = { data, bytes: asset.sizeBytes };
     const current = entry;
     data.catch(() => {
@@ -70,10 +68,7 @@ export async function loadCanvasAssets(
 /** Blob URLs for a work's images; the resolver changes once the images have loaded. */
 export function useCanvasAssetUrls(workId: string, assets: readonly CanvasAsset[] | undefined) {
   const { api } = useCanvasCache();
-  const images = useMemo(
-    () => (assets ?? []).filter((asset) => asset.mimeType !== "font/woff2"),
-    [assets],
-  );
+  const images = (assets ?? []).filter((asset) => asset.mimeType !== "font/woff2");
   const [urls, setUrls] = useState<ReadonlyMap<string, string>>(() => new Map());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads asset bytes from the host and owns their blob URLs.
   useEffect(() => {
@@ -98,13 +93,13 @@ export function useCanvasAssetUrls(workId: string, assets: readonly CanvasAsset[
       acquired.forEach(releaseAssetUrl);
     };
   }, [api, images, workId]);
-  return useMemo(() => (id: string) => urls.get(id) ?? null, [urls]);
+  return (id: string) => urls.get(id) ?? null;
 }
 
 /** The design-name mapping of a work's fonts; each face registers once its bytes arrive. */
 export function useCanvasFonts(workId: string, assets: readonly CanvasAsset[] | undefined) {
   const { api } = useCanvasCache();
-  const fonts = useMemo(() => designFontMap(assets ?? []), [assets]);
+  const fonts = designFontMap(assets ?? []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers font faces with the document once their bytes arrive.
   useEffect(() => {
     for (const asset of assets ?? []) {
@@ -132,5 +127,5 @@ export function useCanvasPreviewContext(
 ): DesignRenderContext {
   const fonts = useCanvasFonts(workId, assets);
   const assetUrl = useCanvasAssetUrls(workId, assets);
-  return useMemo(() => ({ fonts, assetUrl }), [assetUrl, fonts]);
+  return { fonts, assetUrl };
 }
