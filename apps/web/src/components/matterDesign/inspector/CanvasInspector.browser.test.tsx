@@ -220,8 +220,8 @@ describe("CanvasInspector", () => {
       .element(page.getByRole("radio", { name: "Column" }))
       .toHaveAttribute("aria-checked", "true");
     await expect.element(page.getByRole("textbox", { name: "Gap" })).toHaveValue("8");
-    // The gap field is named by its icon's tooltip and its label, like the padding fields.
-    expect(page.getByText("Gap", { exact: true }).elements()).toHaveLength(0);
+    // A lone number beside an arrow reads as padding: the gap field says what it is.
+    await expect.element(page.getByText("Gap", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("textbox", { name: "Horizontal padding" }))
       .toHaveValue("12");

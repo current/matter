@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { CanvasWork, ScopedThreadRef } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 
@@ -19,6 +19,7 @@ import {
   useCanvasCache,
   type CanvasCache,
 } from "./canvasWorkCache";
+import { CanvasPageMenu } from "./CanvasPageMenu";
 import type { CanvasLibraryConnection } from "./useCanvasLibrary";
 import { RenameDialog } from "./ui/RenameDialog";
 
@@ -201,7 +202,7 @@ export function useCanvasWorkArchiving(workId: string, reload: () => Promise<unk
  * The work's title in the headers: truncated, the whole title in a tooltip when cut short, and
  * a double-click opening the rename dialog while the work is editable.
  */
-export function CanvasWorkTitle({
+function CanvasWorkTitle({
   workId,
   title,
   editable,
@@ -267,6 +268,46 @@ export function CanvasWorkTitle({
           }
         }}
       />
+    </>
+  );
+}
+
+/** The full editor's title-bar crumb, "Work / Page ⌄", with the native crumb's "/" between. */
+export function CanvasWorkCrumb({
+  work,
+  pageId,
+  editable,
+  reload,
+  onSelectPage,
+}: {
+  work: CanvasWork;
+  pageId: string | undefined;
+  editable: boolean;
+  reload: () => Promise<unknown>;
+  onSelectPage: (pageId: string) => void;
+}) {
+  return (
+    <>
+      <CanvasWorkTitle
+        heading
+        workId={work.id}
+        title={work.title}
+        editable={editable}
+        className="px-1 text-sm font-medium"
+        reload={reload}
+      />
+      {pageId !== undefined && (
+        <>
+          <span
+            aria-hidden
+            data-canvas-crumb-separator=""
+            className="shrink-0 px-1 text-sm font-medium text-icon-muted"
+          >
+            /
+          </span>
+          <CanvasPageMenu work={work} pageId={pageId} onSelect={onSelectPage} />
+        </>
+      )}
     </>
   );
 }

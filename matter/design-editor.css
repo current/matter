@@ -45,8 +45,8 @@
   }
 }
 
-/* The flex padding and gap handles wait for the pointer on the selection (CanvasOverlay), and
-   also show while the inspector's Flex controls have focus, whose fields set the same values. */
+/* Each flex padding and gap handle waits for the pointer near it on the selection (CanvasOverlay);
+   all show while the inspector's Flex controls have focus, whose fields set the same values. */
 :root:has([data-canvas-spacing-controls]:focus-within) [data-canvas-spacing] {
   visibility: visible;
 }

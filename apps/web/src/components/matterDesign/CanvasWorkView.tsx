@@ -22,12 +22,11 @@ import {
   askInChat,
   CanvasHeaderStatus,
   CanvasStatus,
-  CanvasWorkTitle,
+  CanvasWorkCrumb,
   useCanvasWorkArchiving,
 } from "./canvasPane";
 import { openCanvasPane } from "./canvasPaneOpen";
 import { CanvasChatPanel } from "./CanvasChatPanel";
-import { CanvasPageMenu } from "./CanvasPageMenu";
 import { CanvasPagesSection } from "./CanvasPagesSection";
 import { CanvasResourceDialog } from "./CanvasResourceDialog";
 import { CANVAS_SIDE_TABS, CanvasSidePanel, type CanvasSideTab } from "./CanvasSidePanel";
@@ -287,18 +286,16 @@ export default function CanvasWorkView({
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       {work ? (
-        <CanvasWorkTitle
-          heading
-          workId={work.id}
-          title={work.title}
+        <CanvasWorkCrumb
+          work={work}
+          pageId={page?.id}
           editable={!readOnly}
-          className="px-1 text-sm font-medium"
           reload={() => query.refetch()}
+          onSelectPage={selectPage}
         />
       ) : (
         <h1 className="truncate px-1 text-sm font-medium">{title}</h1>
       )}
-      {work && page && <CanvasPageMenu work={work} pageId={page.id} onSelect={selectPage} />}
       {work && (
         <CanvasHeaderStatus
           workId={work.id}
