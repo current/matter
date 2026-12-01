@@ -77,14 +77,14 @@ describe("canvas chrome under a custom theme", () => {
       expect(style("[data-canvas-toolbar]").backgroundColor).toBe(
         THEME["--app-theme-surface-overlay"],
       );
-      // Selection takes the theme's accent; its handles are filled with the theme's canvas.
+      // Selection takes the theme's accent; its handles stay white, since they sit on the frame.
       const badge = root.querySelector<HTMLElement>(
         "[data-canvas-selection-group] > div:last-child",
       )!;
       expect(getComputedStyle(badge).backgroundColor).toBe(THEME["--app-theme-message-action"]);
       expect(getComputedStyle(badge).color).toBe(THEME["--app-theme-message-action-foreground"]);
       const handle = style('[data-canvas-handle="se"]');
-      expect(handle.backgroundColor).toBe(THEME["--app-theme-canvas"]);
+      expect(handle.backgroundColor).toBe("rgb(255, 255, 255)");
       expect(handle.borderTopColor).toBe(THEME["--app-theme-message-action"]);
       // Agent activity is the accent turned toward violet, never a fixed colour.
       const agent = resolved("var(--canvas-agent)");
