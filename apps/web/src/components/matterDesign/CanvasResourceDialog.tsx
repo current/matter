@@ -57,7 +57,7 @@ export function CanvasResourceDialog({
   const [error, setError] = useState<string | null>(null);
   const projects = useCanvasProjects();
   const tree = canvasFolderTree(folders);
-  const filesLabel = gt("Files", { $context: "root of the design canvas library" });
+  const noFolderLabel = gt("No folder");
   const noProject = gt("No project");
   return (
     <Dialog
@@ -105,7 +105,7 @@ export function CanvasResourceDialog({
                 value={fields.folderId ?? ""}
                 onValueChange={(value) => setFields({ ...fields, folderId: value || null })}
                 items={[
-                  { value: "", label: filesLabel },
+                  { value: "", label: noFolderLabel },
                   ...folders.map((folder) => ({ value: folder.id, label: folder.title })),
                 ]}
               >
@@ -116,7 +116,7 @@ export function CanvasResourceDialog({
                   <SelectItem value="">
                     <span className="flex items-center gap-2">
                       <PaletteIcon className="size-3.5 opacity-70" />
-                      {filesLabel}
+                      {noFolderLabel}
                     </span>
                   </SelectItem>
                   {tree.map(({ folder, depth }) => (

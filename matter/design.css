@@ -20,3 +20,8 @@
       2 22,
     crosshair;
 }
+/* Dark backgrounds sit near black: a deeper tint lifts the canvas so it doesn't read as a hole
+   beside the panels. */
+:root.dark {
+  --canvas-backdrop: color-mix(in srgb, var(--background) 93%, var(--foreground));
+}

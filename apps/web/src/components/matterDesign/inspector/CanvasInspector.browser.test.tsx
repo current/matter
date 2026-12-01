@@ -220,11 +220,22 @@ describe("CanvasInspector", () => {
       .element(page.getByRole("radio", { name: "Column" }))
       .toHaveAttribute("aria-checked", "true");
     await expect.element(page.getByRole("textbox", { name: "Gap" })).toHaveValue("8");
+    // The gap field is named by its icon's tooltip and its label, like the padding fields.
+    expect(page.getByText("Gap", { exact: true }).elements()).toHaveLength(0);
     await expect
       .element(page.getByRole("textbox", { name: "Horizontal padding" }))
       .toHaveValue("12");
-    // The Flex label row: Remove flex beside the options menu.
-    await expect.element(page.getByRole("button", { name: "Remove flex" })).toBeVisible();
+    // Padding is set one way at a time: the pair, or each side once Individual padding is on.
+    expect(page.getByRole("textbox", { name: "Left padding" }).elements()).toHaveLength(0);
+    await page.getByRole("button", { name: "Individual padding" }).click();
+    await expect.element(page.getByRole("textbox", { name: "Left padding" })).toHaveValue("12");
+    expect(page.getByRole("textbox", { name: "Horizontal padding" }).elements()).toHaveLength(0);
+    expect(page.getByRole("textbox", { name: "Vertical padding" }).elements()).toHaveLength(0);
+    // Every icon in the Flex row is named.
+    for (const name of ["Row", "Column"])
+      await expect.element(page.getByRole("radio", { name, exact: true })).toBeVisible();
+    for (const name of ["Wrap", "More flex options", "Remove flex"])
+      await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "More flex options" }).click();
     await expect
       .element(page.getByRole("menuitemcheckbox", { name: "Space between vertically" }))

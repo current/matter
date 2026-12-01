@@ -25,51 +25,68 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background-color: var(--card);
+  container-type: inline-size;
 }
 
+/* Title over summary on the left, the actions on the right; a narrow card (a slim design rail)
+   keeps the title beside Open and moves the summary below both. */
 [data-matter-design-turn-card-footer] {
-  display: flex;
-  height: 40px;
+  display: grid;
+  min-height: 40px;
   flex-shrink: 0;
+  grid-template-areas:
+    "title actions"
+    "summary actions";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: center;
-  gap: 4px;
-  padding-inline: 12px 6px;
+  column-gap: 4px;
+  row-gap: 1px;
+  padding: 4px 6px 4px 12px;
   border-top: 1px solid var(--border);
   transition: background-color 120ms var(--matter-cards-ease, ease);
+}
+[data-matter-design-turn-card-title] {
+  grid-area: title;
+}
+[data-matter-design-turn-card-summary] {
+  grid-area: summary;
+}
+[data-matter-design-turn-card-actions] {
+  grid-area: actions;
+}
+@container (width < 260px) {
+  [data-matter-design-turn-card-footer] {
+    grid-template-areas:
+      "title actions"
+      "summary summary";
+    row-gap: 2px;
+    padding-block: 6px 8px;
+  }
 }
 
 [data-matter-design-turn-card]:hover [data-matter-design-turn-card-footer] {
   background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
 }
 
+/* One line in the composer: glyph, name, ×. */
 [data-matter-design-selection-chip] {
   display: flex;
-  width: min(100%, 288px);
+  width: fit-content;
+  max-width: min(100%, 360px);
+  height: 28px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 10px;
-  padding: 4px 4px 4px 4px;
+  padding: 2px 2px 2px 8px;
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-  border-radius: 10px;
+  border-radius: 8px;
   background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
   transition: background-color 120ms var(--matter-cards-ease, ease);
 }
 
 [data-matter-design-selection-chip]:hover {
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
-}
-
-[data-matter-design-selection-tile] {
-  display: flex;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 7px;
-  background-color: var(--canvas-backdrop);
-  color: var(--muted-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {

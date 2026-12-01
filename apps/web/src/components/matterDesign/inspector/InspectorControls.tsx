@@ -418,6 +418,8 @@ function SortableRow({
 export type InspectorNumberFieldProps = {
   /** Scrub handle inside the field: a letter ("W") or a small icon. Drag it to scrub. */
   label?: ReactNode;
+  /** Names an icon label on hover (an icon alone says nothing); usually the aria label. */
+  labelTooltip?: string;
   /** Trailing text ("%", "Gap"); it scrubs when the field has no leading label. */
   suffix?: ReactNode;
   /** A control at the end of the field, such as the sizing mode chip. */
@@ -454,6 +456,7 @@ export type InspectorNumberFieldProps = {
  */
 export function InspectorNumberField({
   label,
+  labelTooltip,
   suffix,
   trailing,
   ariaLabel,
@@ -552,7 +555,11 @@ export function InspectorNumberField({
         className,
       )}
     >
-      {label !== undefined ? <ScrubHandle lane={!bare}>{label}</ScrubHandle> : null}
+      {label !== undefined ? (
+        <ScrubHandle lane={!bare} tooltip={labelTooltip}>
+          {label}
+        </ScrubHandle>
+      ) : null}
       <NumberFieldPrimitive.Input
         aria-label={ariaLabel}
         data-matter-inspector-input=""
@@ -605,7 +612,15 @@ export function InspectorNumberField({
   );
 }
 
-function ScrubHandle({ children, lane = false }: { children: ReactNode; lane?: boolean }) {
+function ScrubHandle({
+  children,
+  lane = false,
+  tooltip,
+}: {
+  children: ReactNode;
+  lane?: boolean;
+  tooltip?: string | undefined;
+}) {
   return (
     <NumberFieldPrimitive.ScrubArea
       className={cn(
@@ -614,7 +629,16 @@ function ScrubHandle({ children, lane = false }: { children: ReactNode; lane?: b
       )}
       pixelSensitivity={2}
     >
-      {children}
+      {tooltip ? (
+        <Tooltip>
+          <TooltipTrigger render={<span className="flex size-full items-center justify-center" />}>
+            {children}
+          </TooltipTrigger>
+          <TooltipPopup>{tooltip}</TooltipPopup>
+        </Tooltip>
+      ) : (
+        children
+      )}
       <NumberFieldPrimitive.ScrubAreaCursor className="drop-shadow-sm">
         <MoveHorizontalIcon className="size-4 text-foreground" />
       </NumberFieldPrimitive.ScrubAreaCursor>

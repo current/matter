@@ -37,6 +37,7 @@ import {
 import { mFallback, msg } from "gt-i18n";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import {
+  matterDesignToolGroupSummary,
   matterDesignToolRowLabel,
   matterDesignToolSummaryLabel,
   resolveMatterDesignToolId,
@@ -862,6 +863,12 @@ export function summarizeToolGroup(
     const group = groups.get(key);
     if (group) group.entries.push(entry);
     else groups.set(key, { action, t3Action, entries: [entry] });
+  }
+  if (designCounts.size > 0 && groups.size === 0 && sources.size === 0) {
+    return {
+      summary: matterDesignToolGroupSummary(designCounts, resolve),
+      hasFailure: designFailed,
+    };
   }
   const summaries = [...groups].map(([action, group], index) => ({
     index,

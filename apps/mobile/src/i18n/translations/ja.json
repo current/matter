@@ -642,6 +642,8 @@
   "5263dcc0e04bba04": "{count, plural, one {Took a screenshot} other {Took # screenshots}}",
   "879bb4927b94e27b": "{status, select, inProgress {Finishing the design} failed {Failed to finish the design} other {Finished the design}}",
   "b506cfe4ea25077f": "Finished the design",
+  "f5e8b45003c7821f": "{label} ×{count}",
+  "98515f1201b25dcc": "+{count} more",
   "3c4391a7f6421455": "{host} は 60 秒以内にメッセージを確認しませんでした。",
   "204ac030de627c0a": "Git URL",
   "68b989c06486c4e0": "URL",

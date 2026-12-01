@@ -266,3 +266,21 @@ export function matterDesignToolSummaryLabel(
   const copy = DESIGN_TOOLS.get(toolId);
   return copy ? resolve(copy.summary, { count }) : undefined;
 }
+
+/**
+ * A work group made only of design calls, in one short line: its two most frequent actions with
+ * their counts, then how many other calls it holds ("Edited layers ×4 · Took a screenshot ×3 · +2 more").
+ */
+export function matterDesignToolGroupSummary(
+  counts: ReadonlyMap<string, number>,
+  resolve: MFunctionType,
+): string {
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+  const shown = ranked.slice(0, 2).map(([toolId, count]) => {
+    const label = matterDesignToolSummaryLabel(toolId, 1, resolve) ?? toolId;
+    return count > 1 ? resolve(msg("{label} ×{count}", { label, count })) : label;
+  });
+  const rest = ranked.slice(2).reduce((total, [, count]) => total + count, 0);
+  if (rest > 0) shown.push(resolve(msg("+{count} more", { count: rest })));
+  return shown.join(" · ");
+}
