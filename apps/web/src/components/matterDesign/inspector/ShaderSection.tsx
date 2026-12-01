@@ -34,7 +34,12 @@ import {
   InspectorSelect,
   InspectorSubheader,
 } from "./InspectorControls";
-import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
+import {
+  INSPECTOR_POPOVER_GAP,
+  inspectorEdgeAnchor,
+  inspectorRoomBeside,
+  rowsBesideTrigger,
+} from "./inspectorPopoverAnchor";
 import { frameRootOf } from "./StyleSections";
 import type { InspectorModel, InspectorTarget } from "./useInspectorModel";
 
@@ -44,7 +49,8 @@ const THUMB = { width: 96, height: 64 } as const;
 /** Picker tiles: whole rows scroll into view, so a row is never cut at either edge. */
 const PICKER_ROW = 92;
 const PICKER_GAP = 6;
-const PICKER_ROWS_SHOWN = 4;
+/** The picker's height besides its rows: padding, title and the title's gap. */
+const PICKER_CHROME = 60;
 /** A caption longer than this gets the full row; shorter ones pair up two to a row. */
 const HALF_CAPTION_MAX = 13;
 
@@ -173,11 +179,28 @@ function ShaderTypePicker({
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState({ align: "start" as "start" | "end", rows: 4 });
   // Opening focuses the current type, which also scrolls it into the grid's view.
   const current = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // Sized to the room beside the trigger, so a low trigger never pushes it over the title bar.
+        if (next)
+          setPlacement(
+            rowsBesideTrigger(inspectorRoomBeside(triggerRef.current), {
+              row: PICKER_ROW,
+              gap: PICKER_GAP,
+              chrome: PICKER_CHROME,
+              min: 2,
+              max: 4,
+            }),
+          );
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
         ref={triggerRef}
         disabled={disabled}
@@ -192,7 +215,7 @@ function ShaderTypePicker({
       </PopoverTrigger>
       <PopoverPopup
         side="left"
-        align="start"
+        align={placement.align}
         sideOffset={INSPECTOR_POPOVER_GAP}
         anchor={() => inspectorEdgeAnchor(triggerRef.current)}
         initialFocus={current}
@@ -208,7 +231,7 @@ function ShaderTypePicker({
             style={{
               gap: PICKER_GAP,
               gridAutoRows: PICKER_ROW,
-              maxHeight: PICKER_ROWS_SHOWN * PICKER_ROW + (PICKER_ROWS_SHOWN - 1) * PICKER_GAP,
+              maxHeight: placement.rows * PICKER_ROW + (placement.rows - 1) * PICKER_GAP,
             }}
           >
             {DESIGN_SHADER_TYPES.map((type) => {

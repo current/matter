@@ -506,12 +506,12 @@ describe("canvas editor commands", () => {
       select([layerItem("badge")]);
       await vi.waitFor(() => expect(badge()).toBe("40 × 40"));
       select([layerItem("note")]);
-      // Each size, then its mode, muted: the numbers lead.
-      await vi.waitFor(() => expect(badge()).toMatch(/^\d+ Fit × \d+ Fit$/));
+      // The numbers lead; a mode both sizes share follows once, muted.
+      await vi.waitFor(() => expect(badge()).toMatch(/^\d+ × \d+ · Fit$/));
       const muted = root.querySelectorAll<HTMLElement>(
         "[data-canvas-selection-group] > div:last-child .opacity-70",
       );
-      expect([...muted].map((part) => part.textContent)).toEqual(["Fit", "Fit"]);
+      expect([...muted].map((part) => part.textContent)).toEqual(["· Fit"]);
     } finally {
       await screen.unmount();
     }

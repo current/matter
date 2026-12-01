@@ -37,7 +37,7 @@ export type SizeBadgePart = { text: string; muted: boolean };
 
 /**
  * The selection badge as parts: each size, then its sizing mode (muted) only when that is not
- * fixed ("320 Fit × 48"); one mode both axes share leads once ("Fit 152 × 20"). A gesture's
+ * fixed ("320 Fit × 48"); one mode both axes share follows once ("152 × 20 · Fit"). A gesture's
  * preview keeps the count of parts.
  */
 export function sizeBadgeParts(
@@ -51,10 +51,10 @@ export function sizeBadgeParts(
   ];
   if (modes && modes.width === modes.height && modes.width !== "fixed")
     return [
-      { text: names[modes.width], muted: true },
       ...side(rect.width, undefined),
       { text: "×", muted: false },
       ...side(rect.height, undefined),
+      { text: `· ${names[modes.width]}`, muted: true },
     ];
   return [
     ...side(rect.width, modes?.width),
