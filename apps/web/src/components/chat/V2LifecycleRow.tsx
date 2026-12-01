@@ -68,6 +68,8 @@ import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { matterSubagentDetail } from "@t3tools/client-runtime/matter/subagent-rows";
+import { MATTER_SUBAGENT_ROWS, MatterSubagentRowContent } from "./MatterSubagentRows.matter";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
@@ -504,7 +506,20 @@ function SubagentTimelineLink(props: {
     startedAt: isoOrNull(agent?.startedAt ?? props.startedAt),
     completedAt: isoOrNull(agent?.completedAt ?? props.completedAt),
   };
-  const content = (
+  const content = MATTER_SUBAGENT_ROWS ? (
+    <MatterSubagentRowContent
+      environmentId={props.parentRef.environmentId}
+      providerInstanceId={props.providerInstanceId}
+      driver={props.driver}
+      remote={remote}
+      title={props.title}
+      detail={matterSubagentDetail(rawDetail, settled ? undefined : props.title)}
+      status={liveStatus}
+      event={props.event}
+      elapsed={<SubagentElapsed agent={timing} />}
+      openable={open !== null}
+    />
+  ) : (
     <>
       <EnvironmentSubagentAvatar
         environmentId={props.parentRef.environmentId}
@@ -557,8 +572,9 @@ function SubagentTimelineLink(props: {
       ) : null}
     </>
   );
-  const className =
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+  const className = MATTER_SUBAGENT_ROWS
+    ? "group/subagent"
+    : "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
   return (
     <Tooltip>
       <TooltipTrigger

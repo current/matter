@@ -157,49 +157,248 @@
 
 /* ---------- subagents ---------- */
 
-[data-subagent-group] > button {
-  gap: 8px;
-  padding-block: 4px;
-}
-[data-subagent-group] > :not(button) > div {
-  border-radius: 8px;
-}
-[data-v2-item-type="subagent"]:not([data-work-entry-id]) {
-  min-height: 40px;
-  gap: 8px;
-  padding: 4px 8px;
+/* A parallel batch reads as one work row: provider mark, "3 subagents" and its counts. Opened,
+   each subagent hangs off a hairline under the mark, like the sidebar's nested rows. */
+[data-subagent-group] > button:has(> [data-matter-subagent-marks]) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
   border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  color: var(--color-secondary-label);
 }
-[data-v2-item-type="subagent"]:not([data-work-entry-id]) > .flex-1 > :first-child {
-  line-height: 18px;
+[data-subagent-group] > button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent);
 }
-[data-v2-item-type="subagent"]:not([data-work-entry-id]) .text-2xs {
-  line-height: 14px;
+
+[data-matter-subagent-marks] {
+  display: flex;
+  width: 24px;
+  flex: none;
+  justify-content: center;
+  gap: 1px;
 }
-[data-v2-item-type="subagent"]:not([data-work-entry-id]) > .text-xs {
+[data-matter-subagent-marks] > [data-matter-subagent-mark] + [data-matter-subagent-mark] {
+  margin-inline-start: -5px;
+}
+
+[data-matter-subagent-heading] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* Like the native work rows' verbs: muted once settled, full ink while something runs. */
+[data-matter-subagent-heading] [data-matter-wl-verb] {
+  color: var(--muted-foreground);
+}
+[data-subagent-group]
+  > button:has([data-matter-subagent-mark][data-live])
+  [data-matter-subagent-heading]
+  [data-matter-wl-verb] {
+  color: var(--foreground);
+  opacity: 0.86;
+}
+[data-matter-subagent-count] {
+  color: var(--muted-foreground);
+}
+/* The Thought row's separator: one even space either side of the dot. */
+[data-matter-subagent-count]::before {
+  content: "·";
+  margin-inline: 0.3em;
+}
+[data-matter-subagent-count][data-tone="failed"] {
+  color: var(--destructive);
+}
+
+/* Like the "Worked for" fold: the chevron follows the label and turns down while open. */
+[data-matter-subagent-chevron] {
+  flex: none;
+  margin-inline-start: 4px;
+  color: var(--muted-foreground);
+  transition: transform 160ms var(--matter-wl-ease);
+}
+[data-subagent-group] > button[aria-expanded="true"] [data-matter-subagent-chevron] {
+  transform: rotate(90deg);
+}
+[data-subagent-group] > button:hover [data-matter-subagent-heading] [data-matter-wl-verb] {
+  color: var(--foreground);
+}
+[data-matter-subagent-text] ~ [data-matter-wl-chevron] svg {
+  opacity: 0.7;
+}
+/* Only the row under the pointer shows its chevron, not every row in a hovered batch. */
+@media (hover: hover) {
+  [data-v2-item-type="subagent"]:not(:hover, :focus-visible) > [data-matter-wl-chevron] {
+    opacity: 0;
+  }
+}
+
+/* Glyphs: brand color while the subagent works, gray once it settles. */
+[data-matter-subagent-mark] {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  place-items: center;
+  color: var(--color-icon-muted);
+}
+[data-matter-subagent-mark]:not([data-live]) :is(svg, img) {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+/* One subagent: one 24px work row, its name like a verb and its latest step like a target. */
+[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+  border-radius: 6px;
+  text-align: start;
+}
+button[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]):hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]) > [data-matter-subagent-mark] {
+  width: 24px;
+  height: 20px;
+}
+
+[data-matter-subagent-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.3em;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+[data-matter-subagent-title] {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 6px;
+}
+/* Children sit a weight under the group's heading. */
+[data-matter-subagent-name] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+[data-matter-subagent-meta] {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+/* Settled subagents read like the native work rows; running ones keep full ink. */
+[data-matter-subagent-text][data-tone="running"] [data-matter-subagent-name],
+button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
+  color: var(--foreground);
+  opacity: 0.86;
+}
+[data-matter-subagent-detail]::before {
+  content: "·";
+  margin-inline-end: 0.3em;
+}
+[data-matter-subagent-detail] {
+  min-width: 48px;
+  flex: 1 1 0;
+  overflow: hidden;
+  padding-inline-end: 12px;
+  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
+  text-overflow: ellipsis;
+}
+
+[data-matter-subagent-state] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
   font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
 }
-/* A panel the user just opened (its trigger holds pointer focus) fades in with staggered rows;
-   one that remounts open while scrolling stays still. */
+[data-matter-subagent-time] {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+[data-matter-subagent-state][data-tone="failed"] {
+  color: var(--destructive);
+}
+[data-matter-subagent-state][data-tone="running"] [data-matter-subagent-time] {
+  opacity: 1;
+}
+/* Rows without a chevron keep its slot, so times share one column. */
+[data-matter-subagent-state]:last-child {
+  margin-inline-end: 22px;
+}
+[data-matter-subagent-text] ~ [data-matter-wl-chevron] {
+  display: flex;
+  width: 16px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-icon-muted);
+}
+
+/* The open batch: each row's mark sits on the heading's text column, hanging off a hairline
+   under the heading's marks. */
+[data-subagent-group] > :not(button) > div:has([data-matter-subagent-text]) {
+  position: relative;
+  padding-inline-start: 30px;
+}
+[data-subagent-group] > :not(button) > div:has([data-matter-subagent-text])::before {
+  content: "";
+  position: absolute;
+  inset-block: 0 14px;
+  inset-inline-start: 13.5px;
+  width: 1px;
+  background: var(--border);
+}
+[data-subagent-group] [data-v2-item-type="subagent"] > [data-matter-subagent-mark] {
+  width: 14px;
+}
+
+/* A batch the user just opened fades in with staggered rows; one that remounts open while
+   scrolling stays still. */
 [data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
   > :not(button)
   > div {
   animation: matter-wl-open 160ms var(--matter-wl-ease) backwards;
 }
 [data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:not([data-work-entry-id]) {
+  [data-v2-item-type="subagent"] {
   animation: matter-wl-cascade 160ms var(--matter-wl-ease) 30ms backwards;
 }
 [data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:not([data-work-entry-id]):nth-child(2) {
+  [data-v2-item-type="subagent"]:nth-child(2) {
   animation-delay: 58ms;
 }
 [data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:not([data-work-entry-id]):nth-child(3) {
+  [data-v2-item-type="subagent"]:nth-child(3) {
   animation-delay: 86ms;
 }
 [data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:not([data-work-entry-id]):nth-child(n + 4) {
+  [data-v2-item-type="subagent"]:nth-child(n + 4) {
   animation-delay: 114ms;
 }
 

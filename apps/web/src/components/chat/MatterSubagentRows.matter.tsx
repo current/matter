@@ -1,0 +1,234 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  matterSubagentCounts,
+  matterSubagentTone,
+} from "@t3tools/client-runtime/matter/subagent-rows";
+import type {
+  EnvironmentId,
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2TurnItem,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ServerProvider,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react";
+import { BotIcon, ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import {
+  brandProviderInstanceEntries,
+  deriveProviderInstanceEntries,
+  shouldShowInstanceBadge,
+} from "../../providerInstances";
+import { serverEnvironment } from "../../state/server";
+import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+import { MiddleTruncate } from "../ui/middle-truncate";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+
+/** Tests keep upstream's avatar rows. */
+export const MATTER_SUBAGENT_ROWS = import.meta.env.MODE !== "test";
+
+type Status = OrchestrationV2TurnItem["status"];
+
+/** The provider a subagent runs on, and its account name when several accounts share a driver. */
+function useMatterSubagentProvider(input: {
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly remote: OrchestrationV2RemoteTaskChild | undefined;
+}) {
+  const environmentId = input.remote?.environmentId ?? input.environmentId;
+  const providersAtom = serverEnvironment.providersValueAtom(environmentId);
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const entries = (providers: ReadonlyArray<ServerProvider> | null | undefined) => {
+    const derived = deriveProviderInstanceEntries(providers ?? []);
+    return settings ? brandProviderInstanceEntries(derived, settings) : derived;
+  };
+  const driver = useAtomValue(
+    providersAtom,
+    (providers) =>
+      providers?.find((provider) => provider.instanceId === input.providerInstanceId)?.driver,
+  );
+  const account = useAtomValue(providersAtom, (providers) => {
+    const all = entries(providers);
+    const entry = all.find((candidate) => candidate.instanceId === input.providerInstanceId);
+    return entry !== undefined && shouldShowInstanceBadge(entry, all) ? entry.displayName : null;
+  });
+  return {
+    driver: driver ?? (input.remote === undefined ? input.driver : undefined),
+    account,
+  };
+}
+
+/** A bare provider glyph: in color while its subagent works, gray once it settles. */
+function MatterSubagentMark(props: {
+  readonly driver: ProviderDriverKind | undefined;
+  readonly live: boolean;
+}) {
+  return (
+    <span aria-hidden data-matter-subagent-mark data-live={props.live || undefined}>
+      {props.driver ? (
+        <ProviderInstanceIcon
+          driverKind={props.driver}
+          displayName={props.driver}
+          iconClassName="size-3.5"
+        />
+      ) : (
+        <BotIcon className="size-3.5" />
+      )}
+    </span>
+  );
+}
+
+export function MatterSubagentRowContent(props: {
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly remote: OrchestrationV2RemoteTaskChild | undefined;
+  readonly title: string;
+  readonly detail: string | null;
+  readonly status: Status;
+  /** A finished-task notice: what happened and when, in place of the live timer. */
+  readonly event?: { readonly label: string; readonly timestamp: string } | undefined;
+  readonly elapsed: ReactNode;
+  readonly openable: boolean;
+}) {
+  const gt = useGT();
+  const provider = useMatterSubagentProvider(props);
+  const tone = matterSubagentTone(props.status);
+  const meta = props.remote
+    ? gt("on {environment}", { environment: props.remote.label })
+    : provider.account;
+  return (
+    <>
+      <MatterSubagentMark driver={provider.driver} live={tone === "running"} />
+      <span data-matter-subagent-text data-tone={tone}>
+        <span data-matter-subagent-title>
+          {/* Live work rows pulse their label; the subagent's title does the same. */}
+          <span
+            ref={tone === "running" ? observeVisibleAnimation : undefined}
+            data-matter-subagent-name
+            data-matter-pulse={tone === "running" || undefined}
+          >
+            {props.title}
+          </span>
+          {meta ? <span data-matter-subagent-meta>{meta}</span> : null}
+        </span>
+        {props.detail === null ? null : (
+          <span data-matter-subagent-detail>
+            {props.detail.includes("/") && !props.detail.includes(" ") ? (
+              <MiddleTruncate value={props.detail} showTitle={false} className="flex" />
+            ) : (
+              props.detail
+            )}
+          </span>
+        )}
+      </span>
+      <span data-matter-subagent-state data-tone={props.event ? "event" : tone}>
+        {props.event ? (
+          <>
+            <span>{props.event.label}</span>
+            <span data-matter-subagent-time>{props.event.timestamp}</span>
+          </>
+        ) : tone === "running" || tone === "done" ? (
+          <span data-matter-subagent-time>{props.elapsed}</span>
+        ) : (
+          <>
+            <span>
+              {tone === "failed"
+                ? gt("Failed", { $context: "subagent status" })
+                : tone === "stopped"
+                  ? gt("Stopped", { $context: "subagent status" })
+                  : gt("Idle", { $context: "subagent status" })}
+            </span>
+            {tone === "idle" ? null : <span data-matter-subagent-time>{props.elapsed}</span>}
+          </>
+        )}
+      </span>
+      {props.openable ? (
+        <span aria-hidden data-matter-wl-chevron>
+          <ChevronRightIcon className="size-3" />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function HeaderMark(props: {
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly remote: OrchestrationV2RemoteTaskChild | undefined;
+  readonly live: boolean;
+}) {
+  const provider = useMatterSubagentProvider(props);
+  return <MatterSubagentMark driver={provider.driver} live={props.live} />;
+}
+
+export function MatterSubagentGroupHeader(props: {
+  readonly environmentId: EnvironmentId;
+  readonly agents: ReadonlyArray<{
+    readonly item: Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
+    readonly status: Status;
+  }>;
+  readonly label: string;
+  readonly elapsed: ReactNode;
+}) {
+  const gt = useGT();
+  const counts = matterSubagentCounts(props.agents.map(({ status }) => status));
+  const live = counts.running > 0;
+  // One mark per provider: three identical glyphs say less than one.
+  const marks = props.agents.filter(
+    (agent, index) =>
+      props.agents.findIndex(
+        (other) => other.item.providerInstanceId === agent.item.providerInstanceId,
+      ) === index,
+  );
+  const parts = [
+    counts.running > 0
+      ? { tone: "running", text: gt("{count} running", { count: counts.running }) }
+      : null,
+    counts.failed > 0
+      ? { tone: "failed", text: gt("{count} failed", { count: counts.failed }) }
+      : null,
+    counts.done > 0 ? { tone: "done", text: gt("{count} done", { count: counts.done }) } : null,
+    counts.stopped > 0
+      ? { tone: "stopped", text: gt("{count} stopped", { count: counts.stopped }) }
+      : null,
+    counts.idle > 0 ? { tone: "idle", text: gt("{count} idle", { count: counts.idle }) } : null,
+  ].filter((part) => part !== null);
+  // "2 subagents · 2 done" says the count twice; a settled batch needs no tally.
+  const tally = parts.length === 1 && parts[0]?.tone === "done" ? [] : parts;
+  return (
+    <>
+      <span data-matter-subagent-marks>
+        {marks.slice(0, 3).map(({ item }) => (
+          <HeaderMark
+            key={item.providerInstanceId}
+            environmentId={props.environmentId}
+            providerInstanceId={item.providerInstanceId}
+            driver={item.driver}
+            remote={item.remoteChild}
+            live={live}
+          />
+        ))}
+      </span>
+      <span data-matter-subagent-heading>
+        <span data-matter-wl-verb>{props.label}</span>
+        {tally.map((part) => (
+          <span
+            key={part.tone}
+            ref={part.tone === "running" ? observeVisibleAnimation : undefined}
+            data-matter-subagent-count
+            data-tone={part.tone}
+            data-matter-pulse={part.tone === "running" || undefined}
+          >
+            {part.text}
+          </span>
+        ))}
+        <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
+      </span>
+      <span data-matter-wl-duration>{props.elapsed}</span>
+    </>
+  );
+}
