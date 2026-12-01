@@ -17,13 +17,23 @@ import {
   DesignLayerId,
   DesignLayersEditInput,
   OrchestratorMcpFailure,
+  ThreadId,
 } from "@t3tools/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
 
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerConfig from "../../../config.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as DocumentText from "../../../provider/DocumentText.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
@@ -476,6 +486,34 @@ export const MatterDesignReadImageTool = Tool.make("design_read_image", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const HandoffTool = Tool.make("design_handoff", {
+  ...shared,
+  description: `Hand a finished frame (or one element layer) to a coding agent to build in the codebase, when the user asks to build, implement or ship a design. The agent gets the design's link, the tokens it reads, its reference code and its screenshot, and is told to use the project's own components and tokens. target "new_thread" starts a thread in a new worktree of the work's project with your model and modes; "linked_chat" queues it in a chat linked to the work (threadId, default the most recent). Returns the thread and its link. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    layerId: Schema.optional(DesignLayerId),
+    target: Schema.Literals(["new_thread", "linked_chat"]),
+    threadId: Schema.optional(ThreadId),
+  }),
+  success: Result,
+  dependencies: [
+    ...shared.dependencies,
+    ThreadLaunchService.ThreadLaunchService,
+    GitVcsDriver.GitVcsDriver,
+    FileSystem.FileSystem,
+    Path.Path,
+    ServerConfig.ServerConfig,
+    ServerSettings.ServerSettingsService,
+    ProviderRegistry.ProviderRegistry,
+    DocumentText.DocumentText,
+    SecureRandom.SecureRandom,
+  ],
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 /** Tools whose results carry an image, registered so it reaches the model as image content. */
 export const MatterDesignImageToolkit = Toolkit.make(
   MatterDesignScreenshotTool,
@@ -511,4 +549,5 @@ export const MatterDesignToolkit = Toolkit.make(
   ListCommentsTool,
   ReplyCommentTool,
   FinishTool,
+  HandoffTool,
 );

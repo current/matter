@@ -1,6 +1,7 @@
 import {
   type CanvasAddFontInput,
   type CanvasAssetInput,
+  type CanvasHandoffInput,
   type CanvasChatSelectionInput,
   type CanvasCopyAssetsInput,
   type CanvasImportImageInput,
@@ -20,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { canvasImageAsset } from "./canvasAssets.ts";
+import { buildDesignHandoff } from "./canvasHandoff.ts";
 import { setCanvasChatSelection } from "./canvasChatSelection.ts";
 import { scheduleHugFit } from "./canvasFrameHug.ts";
 import { importProjectTokens } from "./projectTokens.ts";
@@ -226,5 +228,16 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
         setCanvasChatSelection(input);
         return {};
       }),
+    [MATTER_DESIGN_WS_METHODS.handoffPrompt]: ({
+      screenshotAttached,
+      ...target
+    }: CanvasHandoffInput) =>
+      rpc(async () =>
+        buildDesignHandoff(await library.get(target.workId), target, {
+          screenshotAttached: screenshotAttached ?? true,
+          // @effect-diagnostics-next-line globalDate:off -- the code export's header date, in a Promise body.
+          now: new Date(),
+        }),
+      ),
   };
 }

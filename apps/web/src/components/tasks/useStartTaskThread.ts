@@ -7,6 +7,7 @@ import type {
   ModelSelection,
   RuntimeMode,
   ScopedThreadRef,
+  UploadChatAttachment,
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
@@ -25,6 +26,7 @@ export interface StartTaskThreadInput {
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: MatterTaskInteractionMode;
   readonly workspaceMode: MatterTaskWorkspaceMode;
+  readonly attachments?: ReadonlyArray<UploadChatAttachment>;
 }
 
 /** Launches a real thread for a task: created, given its prompt and started in one command. */
@@ -60,7 +62,7 @@ export function useStartTaskThread() {
           messageId: newMessageId(),
           role: "user",
           text: input.prompt,
-          attachments: [],
+          attachments: input.attachments ?? [],
         },
         modelSelection: input.modelSelection,
         titleSeed: input.title,

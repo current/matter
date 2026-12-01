@@ -12,6 +12,7 @@ import {
 } from "./canvasShortcuts";
 import { showCanvasToast } from "./canvasToasts";
 import { makeCanvasExportActions } from "./canvasSelectionExport";
+import { canvasHandoffTarget, openCanvasHandoff } from "../handoff/canvasHandoffStore";
 import {
   isLayerItem,
   isLayerLocked,
@@ -58,7 +59,8 @@ type Action =
   | "text-left"
   | "text-center"
   | "text-right"
-  | "text-justify";
+  | "text-justify"
+  | "build-in-code";
 
 /** ⌘V: the browser's paste, which the canvas's paste handler takes (not a guide entry). */
 const PASTE_PRESS = { key: "v", mod: true };
@@ -351,6 +353,9 @@ export async function showCanvasContextMenu(input: {
       separatorBefore: true,
       ...keyOf({ id: "export-files" }),
     },
+    ...(canvasHandoffTarget(editor)
+      ? [{ id: "build-in-code" as const, label: m(msg("Build in code…")) }]
+      : []),
     // The work's cover: one frame can be the work's library thumbnail.
     ...(writable && selection.length === 1 && selection[0]!.kind === "frame"
       ? [
@@ -441,6 +446,10 @@ export async function showCanvasContextMenu(input: {
       return void commands.toggleLocked();
     case "export":
       return void exports.exportFiles(selection);
+    case "build-in-code": {
+      const target = canvasHandoffTarget(editor);
+      return target ? openCanvasHandoff(target) : undefined;
+    }
     case "deselect":
       return editor.select([]);
     case "cover": {

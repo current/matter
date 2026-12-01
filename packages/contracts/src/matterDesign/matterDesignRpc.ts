@@ -41,6 +41,7 @@ import {
   CanvasWork,
   CanvasWorkInput,
 } from "./canvasLibrary.ts";
+import { CanvasHandoffInput, CanvasHandoffPrompt } from "./canvasHandoff.ts";
 
 /** Wire names of Matter Design (ported from Synara Design, MIT). New wire values, so they say matterDesign. */
 export const MATTER_DESIGN_WS_METHODS = {
@@ -68,6 +69,7 @@ export const MATTER_DESIGN_WS_METHODS = {
   setChatSelection: "matterDesign.setChatSelection",
   setTokens: "matterDesign.setTokens",
   importProjectTokens: "matterDesign.importProjectTokens",
+  handoffPrompt: "matterDesign.handoffPrompt",
 } as const;
 
 /** Every Matter Design refusal: `code` is `DESIGN_CANVAS_DISABLED_CODE` while the add-on is off. */
@@ -205,6 +207,12 @@ const MatterDesignImportProjectTokensRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.imp
   error: MatterDesignError,
 });
 
+const MatterDesignHandoffPromptRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.handoffPrompt, {
+  payload: CanvasHandoffInput,
+  success: CanvasHandoffPrompt,
+  error: MatterDesignError,
+});
+
 /** Spread into `WsRpcGroup` (one line in rpc.ts). */
 export const MATTER_DESIGN_RPCS = [
   MatterDesignSubscribeRpc,
@@ -231,6 +239,7 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignSetChatSelectionRpc,
   MatterDesignSetTokensRpc,
   MatterDesignImportProjectTokensRpc,
+  MatterDesignHandoffPromptRpc,
 ] as const;
 
 const read = AuthOrchestrationReadScope;
@@ -268,4 +277,5 @@ export const MATTER_DESIGN_RPC_SCOPES = {
   [MATTER_DESIGN_WS_METHODS.getAsset]: read,
   [MATTER_DESIGN_WS_METHODS.fontCatalog]: read,
   [MATTER_DESIGN_WS_METHODS.turnActivity]: read,
+  [MATTER_DESIGN_WS_METHODS.handoffPrompt]: read,
 } as const;

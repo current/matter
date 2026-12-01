@@ -9,6 +9,7 @@ import { canvasTextSession, INSPECTOR_ROOT_ATTRIBUTE } from "../editor/canvasTex
 import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
 import { ExportSection } from "./ExportSection";
+import { CanvasHandoffSection } from "../handoff/CanvasHandoffDialog";
 import { FillSection } from "./FillSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
@@ -137,6 +138,7 @@ export function CanvasInspector({
           <OtherStylesSection model={model} />
           <SelectionColorsSection model={model} />
           <ExportSection model={model} />
+          <CanvasHandoffSection model={model} />
         </div>
       </ScrollArea>
     </div>
