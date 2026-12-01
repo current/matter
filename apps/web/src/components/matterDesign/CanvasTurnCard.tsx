@@ -27,7 +27,7 @@ import { useCanvasLibrary } from "./useCanvasLibrary";
 const MAX_NAMED_FRAMES = 3;
 
 /** One read of a chat's turn cards, shared by every card of that chat. */
-export function useCanvasTurnActivity(threadId: ThreadId) {
+function useCanvasTurnActivity(threadId: ThreadId) {
   const connection = useCanvasLibrary();
   return useCanvasQuery(`turns:${threadId}`, (api) => api.turnActivity({ threadId }), {
     enabled: connection.supported,

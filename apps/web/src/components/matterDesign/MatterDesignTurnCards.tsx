@@ -16,7 +16,7 @@ const CanvasTurnCards = lazy(() => import("./CanvasTurnCard"));
  * The run whose design cards a timeline row carries: a finished run's at its last response
  * (where its copy and time show), the live run's just above the working row.
  */
-export function turnCardRunId(
+function turnCardRunId(
   row: MessagesTimelineRow,
   placement: "before" | "after",
   activity: Pick<TimelineRowActivityState, "isWorking" | "latestRunId">,

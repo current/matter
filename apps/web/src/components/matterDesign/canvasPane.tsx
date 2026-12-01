@@ -22,22 +22,11 @@ import {
 import type { CanvasLibraryConnection } from "./useCanvasLibrary";
 import { RenameDialog } from "./ui/RenameDialog";
 
-const askListeners = new Set<(threadRef: ScopedThreadRef) => void>();
-
-/** The canvas chat panel focuses its composer when a request was seeded into its thread. */
-export function subscribeAskInChat(listener: (threadRef: ScopedThreadRef) => void) {
-  askListeners.add(listener);
-  return () => {
-    askListeners.delete(listener);
-  };
-}
-
 /** Seeds a chat's composer with a canvas request (after any draft); the user sends it. */
 export function askInChat(threadRef: ScopedThreadRef, prompt: string) {
   const store = useComposerDraftStore.getState();
   const current = store.getComposerDraft(threadRef)?.prompt?.trim();
   store.setPrompt(threadRef, current ? `${current}\n\n${prompt}` : prompt);
-  for (const listener of askListeners) listener(threadRef);
 }
 
 /** The archive of a work or folder offers Undo; a failed restore is reported. */
@@ -76,16 +65,13 @@ export function showCanvasArchiveUndo(
 }
 
 /** Writes pending this long show "Saving…", so quick ones never flicker in the header. */
-export const CANVAS_SAVING_DELAY_MS = 400;
+const CANVAS_SAVING_DELAY_MS = 400;
 
 /**
  * "saving" once this client's writes to the work have been pending a moment (until a moment
  * after they settle), "unsaved" while they wait for the connection to come back.
  */
-export function useCanvasSaveState(
-  workId: string,
-  disconnected: boolean,
-): "saving" | "unsaved" | null {
+function useCanvasSaveState(workId: string, disconnected: boolean): "saving" | "unsaved" | null {
   const cache = useCanvasCache();
   const pending = useSyncExternalStore(
     subscribeCanvasWrites,

@@ -24,13 +24,13 @@ import { MatterDesignScope } from "./MatterDesignScope";
 import { useCanvasLibrary } from "./useCanvasLibrary";
 
 /** Below this width the pane shows the canvas alone; Open full size has the full layout. */
-export const INSPECTOR_MIN_PANE_WIDTH = 560;
+const INSPECTOR_MIN_PANE_WIDTH = 560;
 /** Below this width the header drops the zoom so the title and page keep their room. */
 const HEADER_ZOOM_MIN_PANE_WIDTH = 420;
 /** This viewer's choice to show the inspector in the pane (closed until opened). */
 export const CANVAS_DOCK_INSPECTOR_KEY = "mattr:design:dock-inspector:v1";
 
-export function readDockInspectorOpen(): boolean {
+function readDockInspectorOpen(): boolean {
   try {
     return localStorage.getItem(CANVAS_DOCK_INSPECTOR_KEY) === "open";
   } catch {

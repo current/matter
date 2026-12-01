@@ -40,7 +40,7 @@ const DRAG_TYPE = "text/x-matter-page";
 type Drop = { id: string; edge: "before" | "after" };
 
 /** The pages list's height: one row at least; 224px until the splitter sets one. */
-export const CANVAS_PAGES_DEFAULT_HEIGHT = 224;
+const CANVAS_PAGES_DEFAULT_HEIGHT = 224;
 const PAGES_MIN_HEIGHT = 28;
 const PAGES_KEYBOARD_STEP = 16;
 const PAGES_HEIGHT_KEY = "mattr:design:pages-height:v1";
