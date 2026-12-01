@@ -39,6 +39,7 @@ import {
   type Side,
   type StylePatch,
 } from "./inspectorValues";
+import { boundOr } from "./inspectorTokens";
 import { resolveCssColor, type InspectorModel, type InspectorTarget } from "./useInspectorModel";
 
 const pxOf = (value: string) => parseFloat(value) || 0;
@@ -214,7 +215,9 @@ export function SvgSection({ model }: { model: InspectorModel }) {
   const gt = useGT();
   const targets = model.targets.filter((target) => target.svg?.currentColor);
   if (targets.length === 0) return null;
-  const color = mergeValues(targets.map((target) => target.computed.color));
+  const color = mergeValues(
+    targets.map((target) => boundOr(target, ["color"], target.computed.color)),
+  );
   const declared = targets.some((target) => target.declared.has("color"));
   return (
     <InspectorSection title={gt("SVG")}>
@@ -282,11 +285,14 @@ export function BorderSection({ model }: { model: InspectorModel }) {
     MIXED_VALUE;
   const width = mixedNumber(model.value((target) => borderWidths(target)[activeSide(target)]));
   const style = model.value((target) => target.computed[`border-${activeSide(target)}-style`]);
-  const color = model.value((target) =>
-    toCssColor(
-      resolveCssColor(target.computed[`border-${activeSide(target)}-color`]) ?? TRANSPARENT,
-    ),
-  );
+  const color = model.value((target) => {
+    const side = activeSide(target);
+    return boundOr(
+      target,
+      ["border-color", `border-${side}-color`],
+      toCssColor(resolveCssColor(target.computed[`border-${side}-color`]) ?? TRANSPARENT),
+    );
+  });
   const sides = model.value(sidesOf);
   const sideValue = single(sides);
   const nulls = (suffix: "style" | "color") =>
@@ -436,7 +442,9 @@ export function OutlineSection({ model }: { model: InspectorModel }) {
   const empty = !targets.some(hasOutline);
   const mixedList = merge((target) => JSON.stringify(outlineOf(target))) === MIXED_VALUE;
   const style = merge((target) => target.computed["outline-style"]);
-  const color = merge((target) => outlineOf(target)["outline-color"]!);
+  const color = merge((target) =>
+    boundOr(target, ["outline-color"], outlineOf(target)["outline-color"]!),
+  );
   const lengthField = (
     property: "outline-width" | "outline-offset",
     icon: LucideIcon,

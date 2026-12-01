@@ -78,6 +78,7 @@ import {
   type UnitValue,
   type VerticalAlign,
 } from "./inspectorValues";
+import { boundOr } from "./inspectorTokens";
 import { frameRootOf } from "./StyleSections";
 import {
   resolveCssColor,
@@ -175,7 +176,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
       alignContent: target.computed["align-content"],
     }),
   );
-  const color = merge((target) => target.computed.color);
+  const color = merge((target) => boundOr(target, ["color"], target.computed.color));
 
   const unitField = (
     value: MaybeMixed<UnitValue> | undefined,
@@ -562,7 +563,9 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
   const skip = merge((target) =>
     target.computed["text-decoration-skip-ink"] === "none" ? "none" : "auto",
   );
-  const color = merge((target) => target.computed["text-decoration-color"]);
+  const color = merge((target) =>
+    boundOr(target, ["text-decoration-color"], target.computed["text-decoration-color"]),
+  );
   const declaresColor = targets.some((target) => target.declared.has("text-decoration-color"));
   const lengthField = (
     property: "text-decoration-thickness" | "text-underline-offset",
@@ -751,7 +754,9 @@ export function TextStrokeSection({ model: selected }: { model: InspectorModel }
   const commit = (patch: StylePatch) => void model.commit(patch, targets);
   const preview = (patch: StylePatch) => model.preview(patch, targets);
   const empty = targets.every((target) => strokeWidthOf(target) === 0);
-  const color = merge((target) => target.computed["-webkit-text-stroke-color"]);
+  const color = merge((target) =>
+    boundOr(target, ["-webkit-text-stroke-color"], target.computed["-webkit-text-stroke-color"]),
+  );
   const placement = merge(placementOf);
   return (
     <InspectorSection
