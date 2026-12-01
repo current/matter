@@ -229,8 +229,12 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
                 <div key={section} className="space-y-2">
                   <Skeleton className="h-3 w-20" />
                   {lines.map((width, line) => (
-                    // oxlint-disable-next-line react/no-array-index-key -- a fixed placeholder layout
-                    <Skeleton key={line} className="h-4" style={{ width: `${width}%` }} />
+                    <Skeleton
+                      // oxlint-disable-next-line react/no-array-index-key -- a fixed placeholder layout
+                      key={line}
+                      className={section === 1 ? "ms-4 h-4" : "h-4"}
+                      style={{ width: section === 1 ? `calc(${width}% - 1rem)` : `${width}%` }}
+                    />
                   ))}
                 </div>
               ))}
