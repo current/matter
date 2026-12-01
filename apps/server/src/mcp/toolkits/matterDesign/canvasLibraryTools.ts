@@ -610,6 +610,7 @@ export function makeDesignToolOperations(input: {
           maxSide: args.maxSide ?? 1600,
           ...(args.layerId !== undefined ? { layerId: args.layerId } : {}),
           ...(args.scale !== undefined ? { scale: args.scale } : {}),
+          format: "jpeg",
         },
         call.signal,
       );
@@ -619,8 +620,8 @@ export function makeDesignToolOperations(input: {
         layerId: args.layerId ?? null,
         review: CANVAS_SCREENSHOT_REVIEW,
         screenshot: {
-          mimeType: "image/png" as const,
-          data: image.png,
+          mimeType: image.mimeType,
+          data: image.data,
           width: image.width,
           height: image.height,
         },

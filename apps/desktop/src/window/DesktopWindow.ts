@@ -58,6 +58,7 @@ import {
   type ShellAppearanceSettings,
   shellMaterialOptions,
 } from "./MatterShellMaterial.ts";
+import { matterDesignCaptureWebPreferences } from "./MatterDesignCapture.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 
@@ -553,6 +554,7 @@ export const make = Effect.gen(function* () {
         // Guest fullscreen propagates to the embedder; both must opt out to keep it inside the webview.
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
+        ...matterDesignCaptureWebPreferences,
       },
     });
     if (yield* Ref.get(desktopState.quitting)) {
