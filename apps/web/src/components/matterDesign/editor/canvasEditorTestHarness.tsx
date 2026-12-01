@@ -34,6 +34,7 @@ import {
 } from "../canvasWorkCache";
 import type { MatterDesignApi } from "../lib/matterDesignApi";
 import { CanvasEditorProvider, useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
+import { useCanvasPathEditStore } from "./canvasPathEdit";
 import { CanvasInspector } from "../inspector/CanvasInspector";
 import { CanvasLayersPanel } from "./CanvasLayersPanel";
 import { CanvasViewport } from "./CanvasViewport";
@@ -572,6 +573,7 @@ export function resetCanvasStores() {
     panelRequest: null,
     revealRequest: null,
   });
+  useCanvasPathEditStore.setState({ target: null });
   select([]);
   mounted.editor = null;
   mounted.commits = 0;

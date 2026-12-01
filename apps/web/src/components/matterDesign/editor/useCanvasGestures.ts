@@ -47,6 +47,7 @@ import {
   type SpacingHandle,
 } from "./canvasGestures";
 import { placementOf } from "./canvasHistory";
+import { startCanvasPathEdit } from "./canvasPathEdit";
 import { canvasLiveGeometry, type LiveGeometry } from "./canvasLiveGeometry";
 import {
   CANVAS_CLICK_DRAW_SIZE,
@@ -641,6 +642,8 @@ export function useCanvasGestures(input: {
       const deepest: LayerItem = { kind: "layer", frameId: hit.frameId, layerId: hit.target };
       if (hit.target === hit.raw && editableText(editor, deepest) && text.start(deepest))
         return true;
+      // An inline SVG's path is edited in place (the pen layer takes over).
+      if (startCanvasPathEdit(editor, deepest, { x: event.clientX, y: event.clientY })) return true;
     }
     // Drill from the selected layer the pointer is in (the deepest one), else from the frame.
     const chain = hit.target ? layerChain(index, hit.target) : [];

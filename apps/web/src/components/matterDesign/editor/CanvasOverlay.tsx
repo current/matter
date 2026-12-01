@@ -38,6 +38,7 @@ import { scheduleCommentPinClearance } from "./canvasPinPlacement";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import type { SpacingHandle } from "./canvasGestures";
 import { isLayerLocked, layerChain, layerLabel, parentSelection } from "./canvasSelection";
+import { useCanvasPathEditStore } from "./canvasPathEdit";
 
 /** Set on the viewport while a gesture runs: `pan`, `press`, `drag`, `resize`, `marquee`, `draw`. */
 export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
@@ -161,6 +162,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const { elementFor, layers } = editor;
   const tool = useCanvasEditorStore((state) => state.tool);
   const panelHover = useCanvasEditorStore((state) => state.panelHover);
+  const pathEditing = useCanvasPathEditStore((state) => state.target !== null);
   const container = useRef<HTMLDivElement>(null);
   const [nonce, setNonce] = useState(0);
   const [geometry, setGeometry] = useState<Geometry>({
@@ -403,7 +405,8 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const outlined = geometry.hover ?? (measures.length ? geometry.parent : null);
   const singleLocked =
     single?.item.kind === "layer" && isLayerLocked(singleIndex, single.item.layerId);
-  const showHandles = single && !editingText && !readOnly && !singleLocked;
+  // Path edit draws its own anchors and handles over the SVG.
+  const showHandles = single && !editingText && !readOnly && !singleLocked && !pathEditing;
   // The padding and gap handles cover the content, so each waits for the pointer on the selection
   // (hover then names it or a layer inside it) near its own edge or gap; design-editor.css also
   // shows them all while the inspector's Flex controls have focus.
