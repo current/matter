@@ -15,6 +15,8 @@ import { canvasId } from "../editor/canvasClipboard";
 const THUMB_WIDTH = 64;
 const THUMB_HEIGHT = 40;
 const THUMB_PADDING = 5;
+/** How far the main's ground reaches past its bounds, in CSS px. */
+const GROUND_PADDING = 3;
 /** A main wider than this many times its height is laid out narrower (never under the minimum). */
 const WIDE_RATIO = 4.5;
 const MIN_LAYOUT_WIDTH = 220;
@@ -35,7 +37,7 @@ export const CanvasComponentThumb = memo(function CanvasComponentThumb({
   context: DesignRenderContext;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const tile = useRef<HTMLSpanElement>(null);
+  const patch = useRef<HTMLSpanElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- renders the main into a shadow root React does not own, then measures it to fit the box
   useLayoutEffect(() => {
     const element = host.current!;
@@ -50,12 +52,15 @@ export const CanvasComponentThumb = memo(function CanvasComponentThumb({
           })
         : null;
     element.style.transform = "";
+    const groundPatch = patch.current!;
+    groundPatch.hidden = true;
     if (!tree) {
       shadow.replaceChildren();
       return;
     }
-    // The main sits on its frame's own ground (so dark text on a light page stays legible): the
-    // tile takes the root's colour under the frame's style, then the main is laid out without it.
+    // The main sits on a patch of its frame's own ground (so dark text on a light page stays
+    // legible) inside the muted tile, so a white page never glares as a whole bright tile: the
+    // root's colour is read under the frame's style, then the main is laid out without it.
     const renderer = renderDesignFrame(
       shadow,
       { layers: tree, ...(frame?.style ? { style: frame.style } : {}) },
@@ -64,8 +69,6 @@ export const CanvasComponentThumb = memo(function CanvasComponentThumb({
     const ground = getComputedStyle(renderer.root).backgroundColor;
     if (frame?.style) renderer.update({ layers: tree }, context);
     renderer.root.style.background = "transparent";
-    if (tile.current)
-      tile.current.style.backgroundColor = ground === "rgba(0, 0, 0, 0)" ? "" : ground;
     const main = shadow.querySelector(
       `[${DESIGN_LAYER_ATTRIBUTE}="${CSS.escape(tree.roots[0]!)}"]`,
     );
@@ -88,13 +91,20 @@ export const CanvasComponentThumb = memo(function CanvasComponentThumb({
     const x = (THUMB_WIDTH - box.width * scale) / 2 - left;
     const y = (THUMB_HEIGHT - box.height * scale) / 2 - top;
     element.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    if (ground === "rgba(0, 0, 0, 0)") return;
+    groundPatch.style.left = `${(THUMB_WIDTH - box.width * scale) / 2 - GROUND_PADDING}px`;
+    groundPatch.style.top = `${(THUMB_HEIGHT - box.height * scale) / 2 - GROUND_PADDING}px`;
+    groundPatch.style.width = `${box.width * scale + GROUND_PADDING * 2}px`;
+    groundPatch.style.height = `${box.height * scale + GROUND_PADDING * 2}px`;
+    groundPatch.style.backgroundColor = ground;
+    groundPatch.hidden = false;
   }, [component.id, component.layerId, context, frame]);
   return (
     <span
-      ref={tile}
       aria-hidden
       className="relative block h-10 w-16 shrink-0 overflow-hidden rounded-sm bg-muted outline outline-1 -outline-offset-1 outline-border dark:brightness-90"
     >
+      <span ref={patch} hidden data-component-thumb-ground="" className="absolute rounded-xs" />
       <div
         ref={host}
         inert

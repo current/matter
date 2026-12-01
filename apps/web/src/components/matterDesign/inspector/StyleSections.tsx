@@ -276,10 +276,18 @@ const borderLonghands = (target: InspectorTarget): StylePatch =>
     }),
   );
 
+/**
+ * SVG layers hide an unset Border and Outline: beside Shape stroke, two more stroke-like
+ * sections for the box read as the shape's stroke. One already set still shows.
+ */
+const onlySvgLayers = (targets: readonly InspectorTarget[]) =>
+  targets.length > 0 && targets.every((target) => target.svg !== null);
+
 export function BorderSection({ model }: { model: InspectorModel }) {
   const gt = useGT();
   const sidesOf = (target: InspectorTarget) => borderSides(borderWidths(target));
   const empty = model.targets.every((target) => sidesOf(target) === "none");
+  if (empty && onlySvgLayers(model.targets)) return null;
   const mixedList =
     mergeValues(model.targets.map((target) => JSON.stringify(borderLonghands(target)))) ===
     MIXED_VALUE;
@@ -440,6 +448,7 @@ export function OutlineSection({ model }: { model: InspectorModel }) {
     void model.commit(patch, targets);
   const preview = (patch: StylePatch) => model.preview(patch, targets);
   const empty = !targets.some(hasOutline);
+  if (empty && onlySvgLayers(targets)) return null;
   const mixedList = merge((target) => JSON.stringify(outlineOf(target))) === MIXED_VALUE;
   const style = merge((target) => target.computed["outline-style"]);
   const color = merge((target) =>

@@ -161,12 +161,6 @@ function ActionButton({
   );
 }
 
-/**
- * The floating toolbar, bottom-centre over the canvas: V/H, F/R/T/P with image insert, C, undo and
- * redo, and `trailing` (the zoom menu where no header shows it). Same tools, shortcuts and
- * tooltips as the canvas's keys. Only the bar itself takes pointer events; a narrow pane scrolls
- * it sideways rather than letting it cover more of the canvas.
- */
 /** Whether this work has anything to undo or redo; re-renders only when either flips. */
 function useCanvasHistoryAvailability(workId: string) {
   const history = canvasHistoryFor(workId);
@@ -175,6 +169,12 @@ function useCanvasHistoryAvailability(workId: string) {
   return { canUndo, canRedo };
 }
 
+/**
+ * The floating toolbar, bottom-centre over the canvas, with the canvas's own tools and shortcuts.
+ * A page with motion adds a second bar for playback, beside the tools where both fit and stacked
+ * above them where they don't, so neither is clipped; a pane too narrow for the tools alone
+ * scrolls them sideways.
+ */
 export function CanvasFloatingToolbar({
   viewportElement,
   trailing,
@@ -224,7 +224,7 @@ export function CanvasFloatingToolbar({
   const insertImage = (selected: File) =>
     void editor.commands.placeImage(selected, null, viewportCenter());
   return (
-    <div className="pointer-events-none @container/canvas-toolbar absolute inset-x-2 bottom-3 z-20 flex justify-center">
+    <div className="pointer-events-none @container/canvas-toolbar absolute inset-x-2 bottom-3 z-20 flex flex-wrap-reverse items-center justify-center gap-1.5">
       <div
         role="toolbar"
         aria-orientation="horizontal"
@@ -278,7 +278,6 @@ export function CanvasFloatingToolbar({
         >
           <RedoIcon />
         </ActionButton>
-        <CanvasMotionControls refocus={refocus} />
         {TOOLBAR_SEPARATOR}
         <ActionButton
           label={gt("Present")}
@@ -306,6 +305,7 @@ export function CanvasFloatingToolbar({
           }}
         />
       </div>
+      <CanvasMotionControls refocus={refocus} />
     </div>
   );
 }
@@ -349,8 +349,8 @@ function StopGlyph() {
 }
 
 /**
- * Motion on the page: Play / Pause, a timeline to scrub, Stop (back to the still design) and the
- * hover preview. It acts on the selected frames with motion, else every frame with motion; shown
+ * Motion on the page, in its own bar: Play / Pause, a timeline to scrub, Stop (back to the still
+ * design) and the hover preview. It acts on the selected frames with motion, else every frame with motion; shown
  * only when the page has motion or hover styles. Under reduced motion the canvas stays still.
  */
 function CanvasMotionControls({ refocus }: { refocus: () => void }) {
@@ -450,8 +450,14 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
       ? gt("Pause")
       : gt("Play motion");
   return (
-    <>
-      {TOOLBAR_SEPARATOR}
+    <div
+      role="toolbar"
+      aria-orientation="horizontal"
+      aria-label={gt("Motion")}
+      data-canvas-ui=""
+      data-canvas-toolbar=""
+      className={FLOATING_TOOLBAR_CLASS_NAME}
+    >
       {targets.length > 0 ? (
         <span data-canvas-motion="" className="flex items-center gap-0.5">
           <ActionButton
@@ -486,7 +492,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
           <span
             ref={clock}
             aria-hidden
-            className="hidden w-19 shrink-0 px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[44rem]/canvas-toolbar:block"
+            className="hidden w-19 shrink-0 px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[20rem]/canvas-toolbar:block"
           >
             {playback ? timelineLabel(time, playback.length) : secondsFormat.format(0)}
           </span>
@@ -521,7 +527,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
           <MousePointerClickIcon />
         </ToolTooltip>
       ) : null}
-    </>
+    </div>
   );
 }
 

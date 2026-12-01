@@ -118,7 +118,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
       });
   };
 
-  const row = (component: CanvasComponent, label: string, nested: boolean) => {
+  const row = (component: CanvasComponent, label: string) => {
     const key = `component:${component.id}`;
     const count = counts.get(component.id) ?? 0;
     const selected = selectedMain === component.id;
@@ -131,7 +131,6 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
         className={cn(
           "group/component-row relative mx-2 flex shrink-0 items-center gap-1 rounded-md pe-1 text-xs",
           selected ? "bg-accent text-foreground" : "text-foreground/85 hover:bg-accent/60",
-          nested && "ms-5",
         )}
         onContextMenu={(event) => openMenu(event, key, component)}
         onDragStart={(event: DragEvent<HTMLLIElement>) => {
@@ -212,16 +211,19 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
         <ul className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto pb-2">
           {componentSets(components).map(({ name, members }) => {
             const isSet = members.length > 1 || members.some((member) => member.variant);
-            if (!isSet) return row(members[0]!, name, false);
+            if (!isSet) return row(members[0]!, name);
             const key = `set:${name}`;
             return (
               <li key={key} className="flex flex-col gap-px">
                 <div
                   data-component-set={name}
-                  className="mx-2 flex h-7 items-center gap-1.5 ps-1.5 text-xs text-muted-foreground"
+                  className="mx-2 flex h-7 items-center gap-2 ps-1 text-xs text-muted-foreground"
                   onContextMenu={(event) => openMenu(event, key, null)}
                 >
-                  <MainComponentIcon aria-hidden className="size-3.5 shrink-0" />
+                  {/* The icon sits in the thumbnails' column, so every name starts at one indent. */}
+                  <span className="flex w-16 shrink-0 justify-center">
+                    <MainComponentIcon aria-hidden className="size-3.5" />
+                  </span>
                   {renaming === key ? (
                     <TreeRowRenameInput
                       defaultValue={name}
@@ -242,7 +244,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                   </span>
                 </div>
                 <ul className="flex flex-col gap-px">
-                  {members.map((member) => row(member, variantLabel(member) || member.name, true))}
+                  {members.map((member) => row(member, variantLabel(member) || member.name))}
                 </ul>
               </li>
             );

@@ -259,6 +259,13 @@ describe("drawn path layers", () => {
     expect(curved).toContain('viewBox="0 0 100 75"');
   });
 
+  it("grows the box out to whole pixels, leaving the path where it was drawn", () => {
+    const html = penLayerHtml(parsePathData("M40.6 30.25 L140.2 30.25 L40.6 90.5"))!;
+    expect(html).toContain('viewBox="0 0 101 61"');
+    expect(html).toContain("left:40px;top:30px;width:101px;height:61px");
+    expect(html).toContain('d="M0.6 0.25 L100.2 0.25 L0.6 60.5"');
+  });
+
   it("gives a straight line a box at least one pixel thick, and refuses a lone point", () => {
     expect(penLayerHtml(parsePathData("M0 10 L50 10"))).toContain('viewBox="0 0 50 1"');
     expect(penLayerHtml(parsePathData("M0 10"))).toBeNull();

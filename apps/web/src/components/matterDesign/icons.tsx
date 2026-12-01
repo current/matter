@@ -17,7 +17,8 @@ export {
   UserRoundIcon as PersonIcon,
   SquareIcon as RectangleIcon,
   Redo2Icon as RedoIcon,
-  CircleCheckIcon as ResolveIcon,
+  // A bare checkmark: the circled one draws as a filled disc beside the comment card's line icons.
+  CheckIcon as ResolveIcon,
   RotateCcwIcon as RestoreIcon,
   ArrowUpIcon as SendIcon,
   TypeIcon as TextToolIcon,

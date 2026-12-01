@@ -127,6 +127,11 @@ describe("size badge", () => {
       "320 × 48 (Relative)",
     );
   });
+
+  it("names a mode both sizes share once, ahead of them", () => {
+    const fit = { width: "fit", height: "fit" } as const;
+    expect(text(sizeBadgeParts({ width: 152, height: 20 }, fit, names))).toBe("(Fit) 152 × 20");
+  });
 });
 
 const frame = (id: string, x: number, y: number) => ({ id, x, y, width: 200, height: 100 });

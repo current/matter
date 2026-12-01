@@ -8,11 +8,22 @@ import {
   type DesignLinkTransition,
   type DesignLinkTransitionType,
 } from "@t3tools/shared/matterDesign/designCanvasPrototype";
+import {
+  DESIGN_INSTANCE_OF_ATTRIBUTE,
+  designComponentLabel,
+} from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { useGT } from "gt-react";
-import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CornerLeftUpIcon,
+} from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { IconButton } from "../ui/icon-button";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import {
   openCanvasPresent,
@@ -123,6 +134,13 @@ export function PrototypeSection() {
       ? (inheritedNode.attributes[DESIGN_LINK_ATTRIBUTE]?.trim() ?? null)
       : null;
   const target = inheritedTarget ?? ownTarget;
+  // An instance is named as the canvas labels it ("Button · kind=primary"), not by its layer name.
+  const inheritedComponent =
+    inheritedNode?.type === "element"
+      ? (editor.work.components ?? []).find(
+          (component) => component.id === inheritedNode.attributes[DESIGN_INSTANCE_OF_ATTRIBUTE],
+        )
+      : undefined;
   const transitions = linkable.map((layer) =>
     parseDesignLinkTransition(layer.node.attributes[DESIGN_LINK_TRANSITION_ATTRIBUTE]),
   );
@@ -232,20 +250,25 @@ export function PrototypeSection() {
             <p
               data-canvas-inherited-link=""
               // Under the field, past the row's 64px label column and its gap.
-              className="-mt-1 ms-18 flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground"
+              className="-mt-1.5 ms-18 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
             >
-              <span className="truncate">
-                {gt("Via {layer}", { layer: layerLabel(onlyIndex, inheritedId) })}
+              <span className="min-w-0 truncate">
+                {gt("Via {layer}", {
+                  layer: inheritedComponent
+                    ? designComponentLabel(inheritedComponent)
+                    : layerLabel(onlyIndex, inheritedId),
+                })}
               </span>
-              <button
-                type="button"
-                className="shrink-0 rounded-sm text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              <IconButton
+                label={gt("Select layer", { $context: "select the layer a link comes from" })}
+                tooltip={gt("Select layer", { $context: "select the layer a link comes from" })}
+                className="ms-auto shrink-0 text-muted-foreground"
                 onClick={() =>
                   editor.select([{ kind: "layer", frameId: only.frameId, layerId: inheritedId }])
                 }
               >
-                {gt("Select", { $context: "select the layer a link comes from" })}
-              </button>
+                <CornerLeftUpIcon className="size-3.5" />
+              </IconButton>
             </p>
           )}
           {linked && (
