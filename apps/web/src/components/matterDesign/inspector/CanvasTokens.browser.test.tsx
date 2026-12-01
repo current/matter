@@ -144,6 +144,20 @@ describe("colour tokens in colour fields", () => {
 });
 
 describe("tokens section", () => {
+  it("shows a font stack by its first family, unquoted", async () => {
+    await using _canvas = await mount(
+      workWith({
+        tokens: [
+          ...TOKENS,
+          { name: "--font-sans", kind: "font-family", value: "'Familjen Grotesk', sans-serif" },
+        ],
+      }),
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Edit --font-sans" }))
+      .toMatchTextContent(/^--font-sansFamiljen Grotesk$/);
+  });
+
   it("adds, renames and deletes tokens, switches the mode, and hides Import without a project", async () => {
     await using canvas = await mount();
     const { server } = canvas;
@@ -168,7 +182,11 @@ describe("tokens section", () => {
     await expect.element(accent).toBeVisible();
 
     await accent.click();
-    const name = page.getByRole("dialog", { name: "--accent" }).getByRole("textbox", {
+    // The editor is titled by the token's kind; its Name field holds the name.
+    await expect
+      .element(page.getByRole("heading", { name: "Color token --accent", exact: true }))
+      .toBeVisible();
+    const name = page.getByRole("dialog", { name: /--accent$/ }).getByRole("textbox", {
       name: "Token name",
     });
     await name.fill("--brand-accent");
@@ -181,7 +199,7 @@ describe("tokens section", () => {
     );
     await expect.element(page.getByRole("button", { name: "Edit --brand-accent" })).toBeVisible();
 
-    const editor = page.getByRole("dialog", { name: "--brand-accent" });
+    const editor = page.getByRole("dialog", { name: /--brand-accent$/ });
     const dark = editor.getByRole("textbox", { name: "Token value in Dark" });
     await dark.fill("#cc6600");
     pressEnter(dark.element());
@@ -244,7 +262,7 @@ describe("tokens section", () => {
     await userEvent.keyboard("{Escape}");
 
     await page.getByRole("button", { name: "Edit --ink" }).click();
-    const ink = page.getByRole("dialog", { name: "--ink" });
+    const ink = page.getByRole("dialog", { name: /--ink$/ });
     const dark = ink.getByRole("textbox", { name: "Token value in Dark" });
     await expect.element(dark).toHaveAttribute("placeholder", "#111111");
     await dark.fill("#eeeeee");

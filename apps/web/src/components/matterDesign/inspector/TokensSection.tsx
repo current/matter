@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts";
 import {
   designTokenModes,
-  designTokenValue,
   designWorkTokens,
   inferDesignTokenKind,
   resolveDesignToken,
@@ -20,14 +19,21 @@ import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import { DisclosureChevron } from "../ui/DisclosureRegion";
 import { IconButton } from "../ui/icon-button";
 import { SearchInput } from "../ui/search-input";
 import { ColorSwatch } from "./ColorSwatch";
 import { InspectorSection, InspectorSelect } from "./InspectorControls";
-import { matchesTokenQuery, tokenNameOf, tokensByKind, useTokenActions } from "./inspectorTokens";
-import { FormRow, TokenTextField } from "./TokenFields";
+import {
+  matchesTokenQuery,
+  tokenDisplayValue,
+  tokenNameOf,
+  tokensByKind,
+  useTokenActions,
+} from "./inspectorTokens";
+import { FormRow, TokenKindGlyph, TokenTextField } from "./TokenFields";
 import { LinkLibraryMenu, TokenLibrariesGroup, useTokenLibrarySources } from "./TokenLibraries";
 import { activeTokenMode, TokenModeSwitcher } from "./TokenModes";
 import { resolveCssColor } from "./useInspectorModel";
@@ -125,7 +131,7 @@ function AddTokenPopover({
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
         <form
           className="flex w-64 flex-col gap-1.5"
           onSubmit={(event) => {
@@ -243,22 +249,32 @@ function TokenRow({
             />
           }
         >
-          {color ? (
+          {token.kind === "color" ? (
             <span aria-hidden className="block size-4 shrink-0">
               {swatch(mode)}
             </span>
-          ) : null}
+          ) : (
+            <TokenKindGlyph kind={token.kind} />
+          )}
           <span className="min-w-0 flex-1 truncate">{token.name}</span>
           {varies ? (
-            <LayersIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+            <Tooltip>
+              <TooltipTrigger render={<span className="flex shrink-0 text-muted-foreground" />}>
+                <LayersIcon aria-hidden className="size-3" />
+              </TooltipTrigger>
+              <TooltipPopup>{gt("Has its own value in other modes")}</TooltipPopup>
+            </Tooltip>
           ) : null}
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
-            {designTokenValue(token, mode)}
+            {tokenDisplayValue(token, mode)}
           </span>
         </PopoverTrigger>
-        <PopoverPopup side="left" align="start" sideOffset={12}>
+        <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
           <div className="flex w-64 flex-col gap-1.5">
-            <PopoverTitle className="mb-0.5">{token.name}</PopoverTitle>
+            <PopoverTitle className="mb-0.5">
+              {gt("{kind} token", { kind: m(KIND_LABELS[token.kind]) })}
+              <span className="sr-only"> {token.name}</span>
+            </PopoverTitle>
             <FormRow label={gt("Name")}>
               <TokenTextField
                 ariaLabel={gt("Token name")}

@@ -125,6 +125,7 @@ describe("number input", () => {
     ["-4", { kind: "length", value: -4, unit: "px" }],
     [".5", { kind: "length", value: 0.5, unit: "px" }],
     ["1,5", { kind: "length", value: 1.5, unit: "px" }],
+    ["1200 ms", { kind: "length", value: 1200, unit: "ms" }],
     ["auto", { kind: "keyword", keyword: "auto" }],
     ["Fill", { kind: "keyword", keyword: "fill" }],
   ])("parses %j", (text, expected) => {

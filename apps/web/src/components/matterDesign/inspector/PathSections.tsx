@@ -1,4 +1,4 @@
-// Path fill and Path stroke: the paint of the shapes inside a selected inline SVG (what the pen
+// Shape fill and Shape stroke: the paint of the shapes inside a selected inline SVG (what the pen
 // tool draws, or any pasted icon). Written as SVG presentation attributes on each shape, as SVG
 // files carry them; a CSS declaration of the same property on a shape is dropped so it shows.
 
@@ -129,38 +129,38 @@ export function PathSections({ model }: { model: InspectorModel }) {
   return (
     <>
       <InspectorSection
-        title={gt("Path fill")}
+        title={gt("Shape fill")}
         empty={filled.length === 0}
         disabled={disabled}
         onAdd={() => commit({ fill: DEFAULT_FILL })}
       >
         <ColorField
           value={fill ?? null}
-          ariaLabel={gt("Path fill color")}
+          ariaLabel={gt("Shape fill color")}
           tokens={false}
           disabled={disabled}
           frameRoot={frameRootOf(model)}
           onPreview={(next) => preview({ fill: next })}
           onCommit={(next) => commit({ fill: next })}
-          removeLabel={gt("Remove {name}", { name: gt("Path fill") })}
+          removeLabel={gt("Remove {name}", { name: gt("Shape fill") })}
           onRemove={() => commit({ fill: "none" })}
         />
       </InspectorSection>
       <InspectorSection
-        title={gt("Path stroke")}
+        title={gt("Shape stroke")}
         empty={stroked.length === 0}
         disabled={disabled}
         onAdd={() => commit({ stroke: DEFAULT_STROKE, "stroke-width": "1" })}
       >
         <ColorField
           value={stroke ?? null}
-          ariaLabel={gt("Path stroke color")}
+          ariaLabel={gt("Shape stroke color")}
           tokens={false}
           disabled={disabled}
           frameRoot={frameRootOf(model)}
           onPreview={(next) => preview({ stroke: next })}
           onCommit={(next) => commit({ stroke: next })}
-          removeLabel={gt("Remove {name}", { name: gt("Path stroke") })}
+          removeLabel={gt("Remove {name}", { name: gt("Shape stroke") })}
           onRemove={() => commit({ stroke: "none" })}
         />
         <InspectorRow>

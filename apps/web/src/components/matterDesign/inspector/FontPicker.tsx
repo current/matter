@@ -2,7 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { CanvasFontCatalog, CanvasFontFamily, CanvasWork } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { StarIcon } from "lucide-react";
+import { SearchIcon, StarIcon } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -10,10 +10,10 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import {
   Combobox,
   ComboboxEmpty,
+  ComboboxInput,
   ComboboxItem,
   ComboboxList,
   ComboboxPopup,
-  ComboboxSearchInput,
   ComboboxTrigger,
 } from "../../ui/combobox";
 import { SelectButton } from "../../ui/select";
@@ -286,10 +286,16 @@ export function FontPicker({
           </span>
         </ComboboxTrigger>
         <ComboboxPopup align="start" className="w-64">
-          <ComboboxSearchInput
-            placeholder={showFavorites ? gt("Search your favorites") : gt("Search fonts")}
-          />
+          {/* Boxed, as the inspector's other search fields (tokens, layers) are. */}
           <div className="px-2 pt-2">
+            <ComboboxInput
+              size="sm"
+              showTrigger={false}
+              startAddon={<SearchIcon className="size-3.5" />}
+              placeholder={showFavorites ? gt("Search your favorites") : gt("Search fonts")}
+            />
+          </div>
+          <div className="px-2 pt-1.5">
             <SegmentedPicker<"fonts" | "favorites">
               ariaLabel={gt("Font lists")}
               value={tab}

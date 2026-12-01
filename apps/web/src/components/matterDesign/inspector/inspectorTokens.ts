@@ -6,6 +6,7 @@ import {
   type CanvasWork,
 } from "@t3tools/contracts";
 import {
+  designTokenValue,
   designTokenValues,
   designWorkTokens,
   resolveDesignToken,
@@ -66,6 +67,20 @@ export function tokensByKind(
     kind,
     tokens: tokens.filter((token) => token.kind === kind),
   })).filter((group) => group.tokens.length > 0);
+}
+
+/**
+ * A token's value as a row shows it: a font stack by its first family, unquoted
+ * (`'Familjen Grotesk', sans-serif` reads "Familjen Grotesk"); anything else as stored.
+ */
+export function tokenDisplayValue(token: CanvasToken, mode: string): string {
+  const value = designTokenValue(token, mode);
+  if (token.kind !== "font-family") return value;
+  const first = value
+    .split(",")[0]
+    ?.trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+  return first || value;
 }
 
 export const matchesTokenQuery = (token: CanvasToken, query: string) => {

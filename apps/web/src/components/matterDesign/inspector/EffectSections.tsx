@@ -8,8 +8,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
 import { ColorField } from "./ColorField";
 import {
-  FieldLetter,
   INSPECTOR_FIELD_CLASS_NAME,
+  FieldLetter,
   InspectorIcon,
   InspectorMixedRow,
   InspectorNumberField,
@@ -348,7 +348,7 @@ function ShadowRow({
           </span>
         </PopoverTrigger>
       </InspectorPropertyRow>
-      <PopoverPopup side="left" align="start" sideOffset={12}>
+      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
         <div className="flex w-56 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{title}</PopoverTitle>
           <InspectorRow label={gt("Offset")}>

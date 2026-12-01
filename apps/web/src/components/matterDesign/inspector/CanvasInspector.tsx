@@ -155,9 +155,10 @@ export function CanvasInspector({
           <RadiusSection model={model} />
           <BlendingSection model={model} />
           <ShaderSection model={model} />
+          {/* An SVG layer's shapes' paint first, then its box's own (Background, Outline…). */}
+          <PathSections model={model} />
           <FillSection model={model} />
           <SvgSection model={model} />
-          <PathSections model={model} />
           <TextSection model={model} />
           <UnderlineSection model={model} />
           <OutlineSection model={model} />

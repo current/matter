@@ -174,7 +174,20 @@ const INPUT_KEYWORDS = new Set([
   "max-content",
   "min-content",
 ]);
-const INPUT_UNITS = new Set(["px", "%", "em", "rem", "deg", "pt", "ch", "ex", "vh", "vw", "x"]);
+const INPUT_UNITS = new Set([
+  "px",
+  "%",
+  "em",
+  "rem",
+  "deg",
+  "pt",
+  "ch",
+  "ex",
+  "vh",
+  "vw",
+  "x",
+  "ms",
+]);
 
 /**
  * Parses what a user typed into a number field: "12", "12px", "50 %", "1.2em", "auto", or

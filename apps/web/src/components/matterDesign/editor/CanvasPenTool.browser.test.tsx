@@ -139,7 +139,11 @@ describe("the pen tool", () => {
       );
       // A drawn path has no fill yet: the section offers one.
       await expect
-        .element(page.getByRole("button", { name: "Add Path fill", exact: true }))
+        .element(page.getByRole("button", { name: "Add Shape fill", exact: true }))
+        .toBeVisible();
+      // The SVG box's own fill is its background, apart from its shapes' paint.
+      await expect
+        .element(page.getByRole("button", { name: "Add Background", exact: true }))
         .toBeVisible();
     } finally {
       await screen.unmount();

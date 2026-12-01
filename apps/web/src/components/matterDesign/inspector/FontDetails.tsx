@@ -181,9 +181,9 @@ function DetailsGroup({
         className="flex h-6 min-w-0 items-center gap-1 text-start text-2xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:underline"
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="truncate">{title}</span>
         <DisclosureChevron open={open} />
-        {detail ? <span className="ms-auto shrink-0 tabular-nums">{detail}</span> : null}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {detail ? <span className="shrink-0 tabular-nums">{detail}</span> : null}
       </button>
       <InspectorExpand open={open} dense>
         {children}
@@ -247,14 +247,19 @@ function FeaturesGroup({
       </Tooltip>
     );
   };
-  const numberedChecks = (title: string, tags: readonly string[], name: (n: number) => string) =>
+  const numberedChecks = (
+    title: string,
+    tags: readonly string[],
+    short: (n: number) => string,
+    name: (n: number) => string,
+  ) =>
     tags.length === 0 ? null : (
       <div className="flex flex-col">
         <span className="flex h-6 items-center text-2xs text-muted-foreground">{title}</span>
-        <div className="grid grid-cols-4 gap-x-2">
+        <div className="grid grid-cols-3 gap-x-2">
           {tags.map((tag) => {
             const number = Number(tag.slice(2));
-            return check(tag, String(number), name(number));
+            return check(tag, short(number), name(number));
           })}
         </div>
       </div>
@@ -273,9 +278,17 @@ function FeaturesGroup({
           })}
         </div>
       ) : null}
-      {numberedChecks(gt("Stylistic sets"), sets, (n) => gt("Stylistic set {n}", { n }))}
-      {numberedChecks(gt("Character variants"), variants, (n) =>
-        gt("Character variant {n}", { n }),
+      {numberedChecks(
+        gt("Stylistic sets"),
+        sets,
+        (n) => gt("Set {n}", { n }),
+        (n) => gt("Stylistic set {n}", { n }),
+      )}
+      {numberedChecks(
+        gt("Character variants"),
+        variants,
+        (n) => gt("Variant {n}", { n }),
+        (n) => gt("Character variant {n}", { n }),
       )}
     </DetailsGroup>
   );
@@ -354,9 +367,26 @@ function AxisRow({
   const auto = axis.tag === "opsz" && stored === null && !mixed;
   const shown = dragging ?? stored ?? axis.default;
   const step = axisStep(axis);
+  // Two columns as Layout's fields: the value named at its end, then the slider.
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{label}</span>
+    <div className="grid min-w-0 grid-cols-2 items-center gap-2">
+      <InspectorNumberField
+        ariaLabel={ariaLabel}
+        suffix={<span className="block max-w-20 truncate text-muted-foreground">{label}</span>}
+        value={dragging ?? stored ?? (auto ? null : axis.default)}
+        text={auto && dragging === null ? gt("Auto") : undefined}
+        mixed={mixed}
+        unit=""
+        min={axis.min}
+        max={axis.max}
+        step={step}
+        disabled={disabled}
+        onPreview={onPreview}
+        onCommit={(input) => {
+          if (input.kind === "length") onCommit(Number(formatNumber(input.value, 3)));
+          else if (input.keyword === "auto") onCommit(null);
+        }}
+      />
       <SliderPrimitive.Root
         value={shown}
         min={axis.min}
@@ -379,28 +409,11 @@ function AxisRow({
             <SliderPrimitive.Indicator className="rounded-full bg-muted-foreground/50" />
             <SliderPrimitive.Thumb
               aria-label={ariaLabel}
-              className="size-3 rounded-full border border-input bg-background shadow-xs/10 outline-none focus-visible:border-2 focus-visible:border-ring"
+              className="size-3 rounded-full bg-white shadow-sm ring-1 ring-black/12 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             />
           </SliderPrimitive.Track>
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>
-      <InspectorNumberField
-        ariaLabel={ariaLabel}
-        className="w-14 shrink-0"
-        value={dragging ?? stored ?? (auto ? null : axis.default)}
-        text={auto && dragging === null ? gt("Auto") : undefined}
-        mixed={mixed}
-        unit=""
-        min={axis.min}
-        max={axis.max}
-        step={step}
-        disabled={disabled}
-        onPreview={onPreview}
-        onCommit={(input) => {
-          if (input.kind === "length") onCommit(Number(formatNumber(input.value, 3)));
-          else if (input.keyword === "auto") onCommit(null);
-        }}
-      />
     </div>
   );
 }

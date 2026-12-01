@@ -311,7 +311,7 @@ export function ColorField({
         >
           <ColorSwatch color={shown} mixed={mixed && !draft} />
         </PopoverTrigger>
-        <PopoverPopup side="left" align="start" sideOffset={12} padding="compact">
+        <PopoverPopup side="left" align="start" sideOffset={12} padding="compact" variant="solid">
           <div
             className="flex w-106 flex-col gap-3"
             onKeyDown={(event) => {

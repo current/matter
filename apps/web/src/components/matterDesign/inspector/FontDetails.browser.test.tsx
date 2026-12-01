@@ -168,6 +168,7 @@ describe("font details", () => {
 
     await page.getByRole("button", { name: "OpenType features" }).click();
     await expect.element(page.getByRole("checkbox", { name: "Stylistic set 2" })).toBeVisible();
+    await expect.element(page.getByText("Set 2", { exact: true })).toBeVisible();
     // Only what the file has: no small caps here.
     expect(page.getByRole("checkbox", { name: "Small capitals" }).query()).toBeNull();
   });
