@@ -1,5 +1,5 @@
 import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
-import ts from "typescript";
+import { transformWithOxc } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 import { type CanvasCodeFlavor, canvasNodeToReact } from "./designCanvasCode.ts";
 
@@ -26,20 +26,30 @@ const exportCode = (
   layerId: string | null,
   flavor: CanvasCodeFlavor = "css",
   title = "Card",
-) => canvasNodeToReact({ frame, layerId, flavor, title, date: new Date(2026, 10, 7) });
+) =>
+  canvasNodeToReact({
+    frame,
+    layerId,
+    flavor,
+    title,
+    // @effect-diagnostics-next-line globalDate:off -- the export header reads the local calendar day.
+    date: new Date(2026, 10, 7),
+  });
 
-function parseErrors(code: string): string[] {
-  const file = ts.createSourceFile(
-    "Export.tsx",
-    code,
-    ts.ScriptTarget.Latest,
-    false,
-    ts.ScriptKind.TSX,
-  );
-  const { parseDiagnostics } = file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] };
-  return parseDiagnostics.map((diagnostic) =>
-    ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
-  );
+async function compile(code: string): Promise<string> {
+  const result = await transformWithOxc(code, "Export.tsx", {
+    jsx: { runtime: "classic", pragma: "h", pragmaFrag: "Fragment" },
+  });
+  return result.code;
+}
+
+async function parseErrors(code: string): Promise<string[]> {
+  try {
+    await compile(code);
+    return [];
+  } catch (error) {
+    return [String(error)];
+  }
 }
 
 const h = (tag: string, props: Record<string, unknown> | null, ...children: Rendered[]) => ({
@@ -49,18 +59,10 @@ const h = (tag: string, props: Record<string, unknown> | null, ...children: Rend
 });
 
 /** Runs the exported component with a JSX factory that records the element tree. */
-function render(code: string): Rendered {
-  const { outputText } = ts.transpileModule(code, {
-    compilerOptions: {
-      jsx: ts.JsxEmit.React,
-      jsxFactory: "h",
-      jsxFragmentFactory: "Fragment",
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
+async function render(code: string): Promise<Rendered> {
+  const output = (await compile(code)).replace(/^export default /m, "exports.default = ");
   const exports: { default?: () => Rendered } = {};
-  new Function("exports", "h", "Fragment", outputText)(exports, h, "fragment");
+  new Function("exports", "h", "Fragment", output)(exports, h, "fragment");
   return exports.default!();
 }
 
@@ -73,7 +75,7 @@ const at = (node: Rendered, ...path: number[]): Rendered =>
 const childCount = (node: Rendered) => (typeof node === "string" ? 0 : node.children.length);
 
 describe("canvasNodeToReact", () => {
-  it("keeps Canvas box sizing on descendants without a global CSS reset", () => {
+  it("keeps Canvas box sizing on descendants without a global CSS reset", async () => {
     const frame = frameOf(
       ["outer"],
       [
@@ -82,7 +84,7 @@ describe("canvasNodeToReact", () => {
         element("explicit", "div", { style: "width:100px;padding:20px;box-sizing:content-box" }),
       ],
     );
-    const exported = render(exportCode(frame, null));
+    const exported = await render(exportCode(frame, null));
     expect(at(exported, 0, 0)).toMatchObject({ props: { style: { boxSizing: "border-box" } } });
     expect(at(exported, 0, 1)).toMatchObject({ props: { style: { boxSizing: "content-box" } } });
   });
@@ -208,7 +210,7 @@ describe("canvasNodeToReact", () => {
     expect(code).not.toMatch(/data-name|data-locked|data-hidden|Hidden copy/);
   });
 
-  it("keeps hostile text and attribute values literal while staying valid TSX", () => {
+  it("keeps hostile text and attribute values literal while staying valid TSX", async () => {
     const hostile =
       "  {props.secret} </p>\n<script>alert('x')</script> \\ back\u2028\ud800 // */  ";
     const frame = frameOf(
@@ -231,8 +233,8 @@ describe("canvasNodeToReact", () => {
     );
     for (const flavor of ["css", "tailwind"] as const) {
       const code = exportCode(frame, "note", flavor, "Evil */ alert(1) /*\nnext");
-      expect(parseErrors(code)).toEqual([]);
-      const root = render(code);
+      expect(await parseErrors(code)).toEqual([]);
+      const root = await render(code);
       if (typeof root === "string") throw new Error("expected an element");
       expect(root.props).toMatchObject({ title: 'say "hi" \\ & {x}\n', "aria-label": "</p>" });
       expect(Object.keys(root.props)).not.toContain("onclick");
@@ -244,7 +246,7 @@ describe("canvasNodeToReact", () => {
     }
   });
 
-  it("collapses whitespace like HTML while keeping the spaces that render", () => {
+  it("collapses whitespace like HTML while keeping the spaces that render", async () => {
     const frame = frameOf(
       ["intro", "gap", "line", "code"],
       [
@@ -260,14 +262,14 @@ describe("canvasNodeToReact", () => {
         text("codeText", "a\n  b"),
       ],
     );
-    const root = render(exportCode(frame, null));
+    const root = await render(exportCode(frame, null));
     expect(childCount(root)).toBe(3);
     expect(at(root, 0, 0)).toBe("Hello world");
     expect([at(root, 1, 0), at(root, 1, 1, 0), at(root, 1, 2)]).toEqual(["Hello ", "world", "!"]);
     expect(at(root, 2, 0)).toBe("a\n  b");
   });
 
-  it("writes a text with styled spans as one line that renders the same text and spans", () => {
+  it("writes a text with styled spans as one line that renders the same text and spans", async () => {
     const frame = frameOf(
       ["p"],
       [
@@ -282,11 +284,11 @@ describe("canvasNodeToReact", () => {
       ],
     );
     const code = exportCode(frame, "p");
-    expect(parseErrors(code)).toEqual([]);
+    expect(await parseErrors(code)).toEqual([]);
     expect(code).toContain(
       `Ship <span style={{ boxSizing: 'border-box', color: '#2f6f4e', fontWeight: 700 }}>twice as fast</span>{" & "}<span style={{ boxSizing: 'border-box', fontStyle: 'italic' }}>{"{safely}"}</span> today`,
     );
-    const rendered = render(code);
+    const rendered = await render(code);
     expect(rendered).toMatchObject({ tag: "p" });
     expect(childCount(rendered)).toBe(5);
     expect(at(rendered, 0)).toBe("Ship ");
@@ -298,7 +300,7 @@ describe("canvasNodeToReact", () => {
     expect(exportCode(frame, "p", "tailwind")).toContain('Ship <span className="');
   });
 
-  it("converts styles to Tailwind classes in declaration order with an inline fallback", () => {
+  it("converts styles to Tailwind classes in declaration order with an inline fallback", async () => {
     const frame = frameOf(
       ["card"],
       [
@@ -310,7 +312,7 @@ describe("canvasNodeToReact", () => {
       ],
     );
     const code = exportCode(frame, null, "tailwind");
-    expect(parseErrors(code)).toEqual([]);
+    expect(await parseErrors(code)).toEqual([]);
     expect(code).toContain(
       `<div className="card flex flex-col items-center justify-between gap-[8px] py-[12px] px-[16px] my-0 mx-auto w-full h-[24px] rounded-[8px] bg-[#fff] text-[#111] text-[14px] font-semibold leading-[20px] tracking-[0.02em] font-['Inter',sans-serif] shadow-[0_1px_2px_rgba(0,0,0,0.1)] border-[1px] border-solid border-[#e5e5e5] opacity-[0.5] box-border" style={{ transform: 'rotate(4deg)' }} />`,
     );
@@ -334,7 +336,7 @@ describe("canvasNodeToReact", () => {
       `<div className="w-[24px] box-border" style={{ background: 'linear-gradient(red, blue)', backgroundColor: '#fff', fontFamily: '"Odd_Name"' }} />`,
     );
   });
-  it("exports inline SVG with React's attribute names, its title and per-SVG gradient IDs", () => {
+  it("exports inline SVG with React's attribute names, its title and per-SVG gradient IDs", async () => {
     const icon = (prefix: string, color: string): DesignLayer[] => [
       element(`${prefix}svg`, "svg", { viewBox: "0 0 24 24", width: "24", "stroke-width": "2" }, [
         `${prefix}title`,
@@ -360,8 +362,8 @@ describe("canvasNodeToReact", () => {
       [element("row", "div", {}, ["asvg", "bsvg"]), ...icon("a", "#f00"), ...icon("b", "#00f")],
     );
     const code = exportCode(frame, "row");
-    expect(parseErrors(code)).toEqual([]);
-    const row = render(code);
+    expect(await parseErrors(code)).toEqual([]);
+    const row = await render(code);
     const first = at(row, 0);
     const second = at(row, 1);
     if (typeof first === "string" || typeof second === "string") throw new Error("not elements");

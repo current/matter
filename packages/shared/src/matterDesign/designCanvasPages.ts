@@ -1,9 +1,5 @@
-// FILE: designCanvasPages.ts
-// Purpose: A canvas work's page list as one ordered run of pages and dividers,
-//          and back. Works store pages in their order plus each divider's anchor,
-//          so page order stays where every older reader looks for it.
-// Layer: Shared runtime (server store and web page lists)
-// Exports: canvasPageList, canvasPageListParts, moveCanvasPageListItem, CanvasPageListItem
+// Works store pages in order plus each divider's anchor page, so page order stays where every
+// older reader looks for it.
 
 import type { CanvasPageDivider } from "@t3tools/contracts";
 

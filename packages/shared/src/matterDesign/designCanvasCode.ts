@@ -1,11 +1,13 @@
-// FILE: designCanvasCode.ts
-// Purpose: "Copy as code" for canvas frames and layers, shared by the editor's copy
-//          menu and the agents' code read tool: pure, no DOM, design content escaped.
-// Exports: canvasNodeToReact, CanvasCodeFlavor
+// "Copy as code" for the editor's copy menu and the agents' code read tool: pure, no DOM, and
+// every design value escaped.
 
 import { DESIGN_CANVAS_MAX_DEPTH, type DesignFrame, type DesignLayer } from "@t3tools/contracts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
-import { DESIGN_SVG_TAGS, DESIGN_SVG_TEXT_TAGS, scopeDesignSvgAttribute } from "./designCanvasSvg.ts";
+import {
+  DESIGN_SVG_TAGS,
+  DESIGN_SVG_TEXT_TAGS,
+  scopeDesignSvgAttribute,
+} from "./designCanvasSvg.ts";
 import { designTextBlockKind } from "./designCanvasText.ts";
 
 /** "Copy as code": React with inline styles (⌥R) or with Tailwind classes (⌥T). */
@@ -20,7 +22,7 @@ type ChildContext = { preserve: boolean; layout: Layout; svg?: string | null; pa
 const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
-// --- JS literals: design content is untrusted, so every value is escaped for its position. ---
+// Design content is untrusted, so every JS literal is escaped for its position.
 
 // With the `u` flag a surrogate range matches only unpaired halves; emoji pass through.
 const LITERAL_ESCAPED = /[\\'"\p{Cc}\u2028\u2029\ud800-\udfff]/gu;
@@ -47,8 +49,6 @@ function jsString(value: string, quote: "'" | '"'): string {
 
 const jsxAttributeValue = (value: string) =>
   ATTRIBUTE_UNSAFE.test(value) ? `{${jsString(value, '"')}}` : `"${value}"`;
-
-// --- Declarations and their cascade ---
 
 const PROPERTY_NAME = /^(?:--[\w-]+|-?[a-z][a-z\d]*(?:-[a-z\d]+)*)$/;
 
@@ -111,8 +111,6 @@ function cascade(entries: Iterable<readonly [string, string]>): Styles {
   return styles;
 }
 
-// --- React inline styles ---
-
 // React appends `px` to bare numbers except on these.
 const UNITLESS = new Set(
   "animation-iteration-count aspect-ratio column-count columns flex flex-grow flex-shrink font-weight grid-area grid-column grid-column-end grid-column-start grid-row grid-row-end grid-row-start line-clamp -webkit-line-clamp line-height opacity order orphans scale tab-size widows z-index zoom fill-opacity flood-opacity stop-opacity stroke-miterlimit stroke-opacity stroke-width".split(
@@ -150,7 +148,7 @@ const compareKeys = (a: string, b: string) => {
  */
 function styleObject(styles: ReadonlyMap<string, string>): string {
   const keys = new Map([...styles.keys()].map((property) => [property, reactKey(property)]));
-  const sorted = [...keys.keys()].toSorted((a, b) => compareKeys(keys.get(a)!, keys.get(b)!));
+  const sorted = [...keys.keys()].sort((a, b) => compareKeys(keys.get(a)!, keys.get(b)!));
   const ordered: string[] = [];
   const placed = new Set<string>();
   const place = (property: string) => {
@@ -165,8 +163,6 @@ function styleObject(styles: ReadonlyMap<string, string>): string {
   );
   return `{{ ${entries.join(", ")} }}`;
 }
-
-// --- Tailwind ---
 
 /** Splits a value on top-level whitespace, keeping `calc(a + b)` whole. */
 function splitValue(value: string): string[] {
@@ -569,8 +565,6 @@ function tailwind(styles: Styles): { classes: string[]; inline: Styles } {
   return { classes: [...classes], inline };
 }
 
-// --- Elements ---
-
 const VOID_TAGS = new Set("img input br hr meta link source area col embed track wbr".split(" "));
 const BLOCK_TAGS = new Set(
   "div p h1 h2 h3 h4 h5 h6 main section article header footer nav aside ul ol li dl dt dd table thead tbody tfoot tr th td caption pre blockquote figure figcaption details summary hr form".split(
@@ -947,7 +941,7 @@ export function canvasNodeToReact(input: {
     }
     if (!renderable(node)) return null;
     const ancestors: ElementLayer[] = [];
-    for (let id = parents.get(node.id); id && ancestors.length <= DESIGN_CANVAS_MAX_DEPTH; ) {
+    for (let id = parents.get(node.id); id && ancestors.length <= DESIGN_CANVAS_MAX_DEPTH;) {
       const parent = nodes.get(id);
       if (parent?.type !== "element") break;
       ancestors.unshift(parent);

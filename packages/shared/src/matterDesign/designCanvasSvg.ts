@@ -1,24 +1,15 @@
-// FILE: designCanvasSvg.ts
-// Purpose: The inline SVG subset canvas layers may hold, shared by the server (authoritative, on
-//          import and on every validation) and the renderer (again, before anything reaches the
-//          DOM): the allowed elements, each attribute's value rule, and the per-SVG ID scope that
-//          keeps one SVG's gradients and clip paths out of reach of every other layer.
-// Layer: Canvas shared model, pure (no DOM, no parsing)
-// Exports: DESIGN_SVG_NAMESPACE, DESIGN_SVG_TAGS, DESIGN_SVG_TEXT_TAGS, DESIGN_SVG_ID_PREFIX,
-//          designSvgAttributeProblem, designSvgScopedId, scopeDesignSvgAttribute,
-//          designSvgUsesCurrentColor
+// The inline SVG subset canvas layers may hold, checked by the server on import and validation
+// and again by the renderer before anything reaches the DOM. Per-SVG ID scopes keep one SVG's
+// gradients and clip paths out of reach of every other layer.
 
 import type { DesignLayerTree } from "@t3tools/contracts";
 
 export const DESIGN_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 /**
- * Every element an SVG layer may contain, its `svg` root included. Names are case-sensitive, as
- * in SVG. Shapes, groups, gradients, clip paths and masks only: nothing that runs script, embeds
- * HTML, loads or references other content (`use`, `image`, `a`), animates, or styles by sheet.
- * `mask` holds the same shapes as `clipPath` and is reached only through the SVG's own scoped
- * IDs, so it can paint nothing a clip path could not. `title` and `desc` are the accessible name
- * and description; they hold text only.
+ * Every element an SVG layer may contain (case-sensitive). Nothing that runs script, embeds HTML,
+ * references other content (`use`, `image`, `a`), animates or styles by sheet; `mask` is reached
+ * only through the SVG's scoped IDs, so it paints nothing a clip path could not.
  */
 export const DESIGN_SVG_TAGS: ReadonlySet<string> = new Set([
   "svg",
