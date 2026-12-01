@@ -1,9 +1,9 @@
-import { isDesignFrameLiveUrl } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
@@ -11,7 +11,7 @@ import {
   InspectorSection,
 } from "../inspector/InspectorControls";
 import type { InspectorModel } from "../inspector/useInspectorModel";
-import { IconButton } from "../ui/icon-button";
+import { liveUrlFromInput } from "./liveUrlInput";
 import { useDesignCompare } from "./useDesignCompare";
 
 /**
@@ -22,72 +22,76 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
   const gt = useGT();
   const compare = useDesignCompare();
   const [draft, setDraft] = useState<string | null>(null);
+  const errorId = useId();
   const { editor, readOnly } = model;
   const item = model.targets.length === 1 ? model.targets[0]!.item : null;
   if (item?.kind !== "frame") return null;
   const frameId = item.frameId;
   const saved = editor.frame(frameId)?.liveUrl ?? null;
   const value = draft ?? saved ?? "";
-  const invalid = draft !== null && draft.trim() !== "" && !isDesignFrameLiveUrl(draft.trim());
+  const invalid = draft !== null && draft.trim() !== "" && liveUrlFromInput(draft) === null;
   const save = (liveUrl: string | null) =>
     void editor.run({ kind: "layout", frames: [{ id: frameId, liveUrl }] });
   const commit = (text: string) => {
-    const next = text.trim();
-    if (next !== "" && !isDesignFrameLiveUrl(next)) return;
+    const next = text.trim() === "" ? "" : liveUrlFromInput(text);
+    if (next === null) return;
     setDraft(null);
     if (next === (saved ?? "")) return;
     save(next === "" ? null : next);
   };
   return (
     <InspectorSection title={gt("Live page")}>
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn(
-            INSPECTOR_FIELD_CLASS_NAME,
-            "flex-1 data-invalid:border-destructive/36 data-invalid:focus-within:border-destructive/64 data-invalid:focus-within:ring-destructive/16",
-          )}
-          data-invalid={invalid ? "" : undefined}
-        >
-          <input
-            aria-label={gt("Live page URL or route")}
-            aria-invalid={invalid || undefined}
-            className={INSPECTOR_INPUT_CLASS_NAME}
-            disabled={readOnly}
-            placeholder={gt("/route or http://…")}
-            spellCheck={false}
-            value={value}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={(event) => {
-              if (draft !== null) commit(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commit(event.currentTarget.value);
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                setDraft(null);
-              }
-            }}
-          />
-        </span>
-        {saved && !readOnly ? (
-          <IconButton
-            label={gt("Remove live page")}
-            tooltip={gt("Remove live page")}
-            className="-mx-1"
-            onClick={() => {
+      <span
+        className={cn(
+          INSPECTOR_FIELD_CLASS_NAME,
+          "data-invalid:border-destructive/36 data-invalid:focus-within:border-destructive/64 data-invalid:focus-within:ring-destructive/16",
+        )}
+        data-invalid={invalid ? "" : undefined}
+      >
+        <input
+          aria-label={gt("Live page URL or route")}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          className={INSPECTOR_INPUT_CLASS_NAME}
+          disabled={readOnly}
+          placeholder={gt("/route or http://…")}
+          spellCheck={false}
+          value={value}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => {
+            if (draft !== null) commit(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit(event.currentTarget.value);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
               setDraft(null);
-              save(null);
-            }}
-          >
-            <XIcon />
-          </IconButton>
+            }
+          }}
+        />
+        {saved && !readOnly && draft === null ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={gt("Remove live page")}
+                  className="-me-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  onClick={() => save(null)}
+                />
+              }
+            >
+              <XIcon aria-hidden className="size-3" />
+            </TooltipTrigger>
+            <TooltipPopup>{gt("Remove live page")}</TooltipPopup>
+          </Tooltip>
         ) : null}
-      </div>
+      </span>
       {invalid ? (
-        <p className="text-xs text-destructive-foreground">
-          {gt("Use a URL starting with http:// or https://, or a route like /settings.")}
+        <p id={errorId} className="-mt-1 text-2xs text-destructive-foreground/90">
+          {gt("Use http://, https:// or a /route.")}
         </p>
       ) : null}
       <InspectorActionRow

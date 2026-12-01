@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, CopyIcon, EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
@@ -175,7 +175,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
           shared.map((entry, index) => (
             // Rows are positional; two rows may hold the same values.
             // oxlint-disable-next-line no-array-index-key
-            <div key={index} className="flex h-6 min-w-0 items-center gap-1">
+            <div key={index} className="flex h-6 min-w-0 items-center gap-1" data-export-row="">
               <ExportSizeField
                 scale={entry.scale}
                 disabled={readOnly || entry.format === "pdf"}
@@ -217,7 +217,14 @@ export function ExportSection({ model }: { model: InspectorModel }) {
             variant="secondary"
             className="mt-1 w-full"
             disabled={pending !== null}
-            onClick={() => void run("files", () => actions.exportFiles(items))}
+            // A video shows its progress in this section, so it needs no progress toast too.
+            onClick={() =>
+              void run("files", () =>
+                actions.exportFiles(items, {
+                  inlineProgress: shared.some((row) => isVideoExportFormat(row.format)),
+                }),
+              )
+            }
           >
             {pending === "files" ? <Spinner className="size-3.5" /> : null}
             <span className="truncate">
@@ -261,8 +268,8 @@ function VideoExportProgress({ done, total, cancel }: CanvasVideoExportProgress)
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums">
           {label}
         </span>
-        <Button size="xs" variant="ghost" className="-me-1.5 shrink-0" onClick={cancel}>
-          {gt("Cancel export")}
+        <Button size="xs" variant="ghost-muted" className="-me-1.5 shrink-0" onClick={cancel}>
+          {gt("Cancel")}
         </Button>
       </div>
       <div
@@ -404,6 +411,7 @@ function ExportRowSettings({
   const [suffix, setSuffix] = useState<string | null>(null);
   const [seconds, setSeconds] = useState<string | null>(null);
   const isVideo = isVideoExportFormat(entry.format);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const commitSeconds = (text: string) => {
     setSeconds(null);
     const parsed = parseVideoSeconds(text);
@@ -424,6 +432,7 @@ function ExportRowSettings({
   return (
     <Popover>
       <PopoverTrigger
+        ref={triggerRef}
         disabled={disabled}
         render={
           <IconButton label={gt("Export settings")} tooltip={gt("Export settings")}>
@@ -431,7 +440,14 @@ function ExportRowSettings({
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12} padding="compact">
+      {/* Beside the whole row, as the colour popover sits, so it never covers its own row. */}
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={18}
+        padding="compact"
+        anchor={() => triggerRef.current?.closest("[data-export-row]") ?? triggerRef.current}
+      >
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverPrimitive.Title className="pb-0.5 text-xs font-medium">
             {gt("Settings")}
@@ -478,7 +494,7 @@ function ExportRowSettings({
                     aria-label={gt("Duration (seconds)")}
                     className={INSPECTOR_INPUT_CLASS_NAME}
                     inputMode="decimal"
-                    placeholder={gt("Length of the motion")}
+                    placeholder={gt("Auto", { $context: "video length: the motion's own length" })}
                     value={
                       seconds ??
                       (entry.durationMs === undefined ? "" : String(entry.durationMs / 1000))

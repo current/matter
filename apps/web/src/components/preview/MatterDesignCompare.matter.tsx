@@ -32,6 +32,8 @@ interface PageBox {
   readonly width: number;
   readonly height: number;
   readonly unit: number;
+  /** Height of the page's own bar (a streamed tab's control strip) above its viewport area. */
+  readonly chrome?: number;
 }
 
 /**
@@ -55,49 +57,104 @@ export function MatterDesignCompareBody(props: {
     compareKey ? state.byTab[compareKey] : undefined,
   );
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const side = comparison?.mode === "side";
+  const draw = (box: PageBox | null) =>
+    !comparison ? null : side ? (
+      <SideDesign box={box} comparison={comparison} />
+    ) : box ? (
+      <PageOverlay box={box} comparison={comparison} />
+    ) : null;
   return (
-    <div ref={setRoot} className="relative flex min-h-0 flex-1" data-matter-design-compare="">
-      <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden">
-        {children}
-      </div>
-      {comparison && compareKey ? (
-        comparison.mode === "side" ? (
-          <aside className="flex w-1/2 min-w-0 shrink-0 flex-col border-s border-border bg-background">
-            <CompareToolbar compareKey={compareKey} comparison={comparison} />
-            <div className="min-h-0 flex-1 overflow-auto">
-              <img
-                alt={comparison.title}
-                src={comparison.imageUrl}
-                draggable={false}
-                className="block h-auto max-w-full"
-                style={{ width: comparison.width }}
-              />
-            </div>
-          </aside>
-        ) : (
-          <>
-            {root ? (
-              serverSurface ? (
-                <ServerPageOverlay
-                  root={root}
-                  surface={serverSurface}
-                  comparison={comparison}
-                  threadRef={threadRef}
-                  tabId={tabId!}
-                />
-              ) : runtimeTabId ? (
-                <DesktopPageOverlay
-                  runtimeTabId={runtimeTabId}
-                  zoomFactor={zoomFactor}
-                  comparison={comparison}
-                />
-              ) : null
-            ) : null}
-            <CompareToolbar compareKey={compareKey} comparison={comparison} floating />
-          </>
-        )
+    <div className="relative flex min-h-0 flex-1 flex-col" data-matter-design-compare="">
+      {comparison && compareKey && side ? (
+        <CompareToolbar compareKey={compareKey} comparison={comparison} />
       ) : null}
+      <div ref={setRoot} className="relative flex min-h-0 flex-1">
+        <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+          {children}
+        </div>
+        {comparison && compareKey ? (
+          <>
+            {root && serverSurface ? (
+              <ServerPageBox
+                root={root}
+                surface={serverSurface}
+                threadRef={threadRef}
+                tabId={tabId!}
+              >
+                {draw}
+              </ServerPageBox>
+            ) : root && runtimeTabId ? (
+              <DesktopPageBox runtimeTabId={runtimeTabId} zoomFactor={zoomFactor}>
+                {draw}
+              </DesktopPageBox>
+            ) : (
+              draw(null)
+            )}
+            {side ? null : (
+              <CompareToolbar compareKey={compareKey} comparison={comparison} floating />
+            )}
+          </>
+        ) : null}
+      </div>
     </div>
+  );
+}
+
+/** Whether a preview tab shows a comparison, and how: the panel hides its device toolbar beside one. */
+export function useDesignComparisonMode(threadRef: ScopedThreadRef, tabId: string | null) {
+  const key = tabId ? designCompareKey(threadRef, tabId) : null;
+  return useDesignCompareStore((state) => (key ? (state.byTab[key]?.mode ?? null) : null));
+}
+
+/**
+ * The frame in the column beside the page, at the page's scale and height, so the two read
+ * row by row; before the page has painted, the frame fits the column instead.
+ */
+function SideDesign({ box, comparison }: { box: PageBox | null; comparison: DesignComparison }) {
+  const gt = useGT();
+  return (
+    <aside
+      data-design-compare-side=""
+      className="relative w-1/2 min-w-0 shrink-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto border-s border-border"
+    >
+      {box?.chrome ? (
+        // Mirrors the page's control strip, so both columns start their picture at one line.
+        <div
+          className="sticky top-0 z-10 flex items-center gap-1.5 border-b border-border bg-background px-2 text-xs text-muted-foreground"
+          style={{ height: box.chrome }}
+        >
+          <span className="truncate">{gt("Design")}</span>
+          <span className="shrink-0 tabular-nums text-muted-foreground/72">
+            {comparison.width} × {comparison.height}
+          </span>
+        </div>
+      ) : null}
+      {box ? (
+        <img
+          alt={comparison.title}
+          src={comparison.imageUrl}
+          draggable={false}
+          className="absolute block max-w-none select-none"
+          style={{
+            left: box.left,
+            top: box.top,
+            width: comparison.width * box.unit,
+            height: comparison.height * box.unit,
+          }}
+        />
+      ) : (
+        <div className="flex min-h-full p-4">
+          <img
+            alt={comparison.title}
+            src={comparison.imageUrl}
+            draggable={false}
+            className="m-auto block h-auto max-w-full select-none"
+            style={{ width: comparison.width }}
+          />
+        </div>
+      )}
+    </aside>
   );
 }
 
@@ -126,28 +183,26 @@ function PageOverlay({ box, comparison }: { box: PageBox; comparison: DesignComp
 }
 
 /** A desktop webview reports where its viewport sits in the slot, as the agent cursor reads it. */
-function DesktopPageOverlay({
+function DesktopPageBox({
   runtimeTabId,
   zoomFactor,
-  comparison,
+  children,
 }: {
   runtimeTabId: string;
   zoomFactor: number;
-  comparison: DesignComparison;
+  children: (box: PageBox | null) => ReactNode;
 }) {
   const content = useBrowserSurfaceStore((state) => state.byTabId[runtimeTabId]?.content ?? null);
-  if (!content) return null;
-  return (
-    <PageOverlay
-      comparison={comparison}
-      box={{
-        left: content.x - content.scrollLeft,
-        top: content.y - content.scrollTop,
-        width: content.width,
-        height: content.height,
-        unit: zoomFactor * content.scale,
-      }}
-    />
+  return children(
+    content
+      ? {
+          left: content.x - content.scrollLeft,
+          top: content.y - content.scrollTop,
+          width: content.width,
+          height: content.height,
+          unit: zoomFactor * content.scale,
+        }
+      : null,
   );
 }
 
@@ -155,12 +210,12 @@ const sizedViewport = (setting: PreviewViewportSetting | undefined) =>
   setting && setting._tag !== "fill" ? { width: setting.width, height: setting.height } : null;
 
 /** A streamed tab draws its viewport into a canvas, letterboxed to the viewport's aspect. */
-function ServerPageOverlay(props: {
+function ServerPageBox(props: {
   root: HTMLElement;
   surface: RefObject<ServerBrowserHandle | null>;
-  comparison: DesignComparison;
   threadRef: ScopedThreadRef;
   tabId: string;
+  children: (box: PageBox | null) => ReactNode;
 }) {
   const session = useThreadPreviewState(props.threadRef).sessions[props.tabId];
   const viewport = sizedViewport(session?.viewport);
@@ -178,6 +233,7 @@ function ServerPageOverlay(props: {
       const measure = () => {
         const rect = canvas.getBoundingClientRect();
         const origin = root.getBoundingClientRect();
+        const chrome = rect.top - origin.top;
         if (viewportWidth === null || viewportHeight === null) {
           setBox({
             left: rect.left - origin.left,
@@ -185,6 +241,7 @@ function ServerPageOverlay(props: {
             width: rect.width,
             height: rect.height,
             unit: zoom,
+            chrome,
           });
           return;
         }
@@ -197,6 +254,7 @@ function ServerPageOverlay(props: {
           width,
           height,
           unit: fit * zoom,
+          chrome,
         });
       };
       measure();
@@ -218,8 +276,23 @@ function ServerPageOverlay(props: {
       stopResize?.();
     };
   }, [surface, root, viewportWidth, viewportHeight, zoom]);
-  return box ? <PageOverlay box={box} comparison={props.comparison} /> : null;
+  return props.children(box);
 }
+
+/**
+ * The settings slider at toolbar size: a thin track and a small white knob, as macOS draws one,
+ * instead of the settings page's ringed thumb.
+ */
+const COMPACT_SLIDER_CLASS_NAME = cn(
+  "settings-slider h-5",
+  "[&::-webkit-slider-runnable-track]:h-1 [&::-moz-range-track]:h-1 [&::-moz-range-progress]:h-1",
+  "[&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-white",
+  "[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white",
+  "[&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:ring-1 [&::-webkit-slider-thumb]:ring-black/16",
+  "[&::-moz-range-thumb]:shadow-sm [&::-moz-range-thumb]:ring-1 [&::-moz-range-thumb]:ring-black/16",
+  "focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ring focus-visible:[&::-webkit-slider-thumb]:ring-inset",
+  "focus-visible:[&::-moz-range-thumb]:ring-2 focus-visible:[&::-moz-range-thumb]:ring-ring focus-visible:[&::-moz-range-thumb]:ring-inset",
+);
 
 function CompareToolbar({
   compareKey,
@@ -232,9 +305,10 @@ function CompareToolbar({
 }) {
   const gt = useGT();
   const percent = Math.round(comparison.opacity * 100);
+  // The fill ends under the thumb's centre, which travels the track less one thumb width.
   const sliderStyle = {
     "--settings-slider-progress": `${percent}%`,
-    "--settings-slider-fill-offset": `${0.5 - comparison.opacity}rem`,
+    "--settings-slider-fill-offset": `${0.375 - 0.75 * comparison.opacity}rem`,
   } as CSSProperties;
   return (
     <div
@@ -243,7 +317,7 @@ function CompareToolbar({
         "flex items-center gap-2 text-xs",
         floating
           ? "absolute bottom-3 left-1/2 z-40 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border border-border bg-popover py-1 ps-2.5 pe-1 text-popover-foreground shadow-lg/5"
-          : "h-9.5 shrink-0 border-b border-border ps-3 pe-1.5",
+          : "h-9.5 shrink-0 border-b border-border/70 bg-background ps-3 pe-1.5",
       )}
     >
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{comparison.title}</span>
@@ -267,7 +341,7 @@ function CompareToolbar({
         <>
           <input
             aria-label={gt("Design opacity")}
-            className="settings-slider w-24 shrink-0"
+            className={cn(COMPACT_SLIDER_CLASS_NAME, "w-24 shrink-0")}
             type="range"
             min={0}
             max={100}
