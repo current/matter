@@ -2,6 +2,7 @@ import { compile, type Options } from "css-select";
 import { parse as parseSelector, type Selector } from "css-what";
 import postcss, { type AtRule, type ChildNode, type Declaration, type Rule } from "postcss";
 import type { DesignLayerTree } from "@t3tools/contracts";
+import { drawFormControls } from "./designCanvasFormControls.ts";
 
 /**
  * Storage keeps one inline style per element. Agent stylesheets are resolved
@@ -278,6 +279,7 @@ export type InlinedDesign = {
 /**
  * Resolve the cascade for the given forest. Normal inline declarations beat stylesheet rules,
  * important rules beat normal inline declarations, and important inline declarations win.
+ * Form controls are then drawn as plain layers from their resolved styles.
  */
 export function inlineDesignStyles(input: {
   layers: DesignLayerTree;
@@ -467,5 +469,5 @@ export function inlineDesignStyles(input: {
     }),
   };
   const frameDeclarations = [cascade(html, ""), cascade(body, "")].filter(Boolean).join(";");
-  return { layers, frameDeclarations, dropped };
+  return { layers: drawFormControls(layers, frameDeclarations), frameDeclarations, dropped };
 }
