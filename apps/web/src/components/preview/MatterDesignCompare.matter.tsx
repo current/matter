@@ -111,13 +111,26 @@ export function useDesignComparisonMode(threadRef: ScopedThreadRef, tabId: strin
 }
 
 /**
- * The frame in the column beside the page, at the page's scale and height, so the two read
- * row by row; before the page has painted, the frame fits the column instead.
+ * The frame in the column beside the page, at the page's top and scale so the two read row by
+ * row, centred with the page's own side inset on both sides; a column narrower than the page
+ * (a scrollbar's gutter) scales it down rather than clipping its right edge. Before the page has
+ * painted, the frame fits the column instead.
  */
 function SideDesign({ box, comparison }: { box: PageBox | null; comparison: DesignComparison }) {
   const gt = useGT();
+  const [aside, setAside] = useState<HTMLElement | null>(null);
+  const [columnWidth, setColumnWidth] = useState<number | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the column's inner width from the DOM whenever it resizes.
+  useEffect(() => {
+    if (!aside) return;
+    const measure = () => setColumnWidth(aside.clientWidth);
+    measure();
+    return observeResize(aside, measure);
+  }, [aside]);
+  const placed = box && columnWidth !== null ? sideDesignBox(box, comparison, columnWidth) : null;
   return (
     <aside
+      ref={setAside}
       data-design-compare-side=""
       className="relative w-1/2 min-w-0 shrink-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto border-s border-border"
     >
@@ -133,18 +146,13 @@ function SideDesign({ box, comparison }: { box: PageBox | null; comparison: Desi
           </span>
         </div>
       ) : null}
-      {box ? (
+      {placed ? (
         <img
           alt={comparison.title}
           src={comparison.imageUrl}
           draggable={false}
           className="absolute block max-w-none select-none"
-          style={{
-            left: box.left,
-            top: box.top,
-            width: comparison.width * box.unit,
-            height: comparison.height * box.unit,
-          }}
+          style={placed}
         />
       ) : (
         <div className="flex min-h-full p-4">
@@ -159,6 +167,17 @@ function SideDesign({ box, comparison }: { box: PageBox | null; comparison: Desi
       )}
     </aside>
   );
+}
+
+function sideDesignBox(box: PageBox, comparison: DesignComparison, columnWidth: number) {
+  const inset = Math.max(0, box.left);
+  const width = Math.max(0, Math.min(comparison.width * box.unit, columnWidth - 2 * inset));
+  return {
+    left: (columnWidth - width) / 2,
+    top: box.top,
+    width,
+    height: (width * comparison.height) / comparison.width,
+  };
 }
 
 /** The frame image over the page's viewport, at page pixels; it takes no pointer input. */

@@ -128,9 +128,9 @@ describe("size badge", () => {
     );
   });
 
-  it("names a mode both sizes share once, ahead of them", () => {
+  it("names a mode both sizes share once, after them", () => {
     const fit = { width: "fit", height: "fit" } as const;
-    expect(text(sizeBadgeParts({ width: 152, height: 20 }, fit, names))).toBe("(Fit) 152 × 20");
+    expect(text(sizeBadgeParts({ width: 152, height: 20 }, fit, names))).toBe("152 × 20 (· Fit)");
   });
 });
 

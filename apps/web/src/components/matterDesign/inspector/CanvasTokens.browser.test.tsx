@@ -156,6 +156,10 @@ describe("tokens section", () => {
     await expect
       .element(page.getByRole("button", { name: "Edit --font-sans" }))
       .toMatchTextContent(/^--font-sansFamiljen Grotesk$/);
+    // Hex colours read as the colour fields write them: upper case, no hash.
+    await expect
+      .element(page.getByRole("button", { name: "Edit --brand" }))
+      .toMatchTextContent(/--brand.*4F46E5$/);
   });
 
   it("adds, renames and deletes tokens, switches the mode, and hides Import without a project", async () => {
@@ -228,10 +232,10 @@ describe("tokens section", () => {
     await expect.element(page.getByRole("radio", { name: "Dark" })).toBeChecked();
     await expect
       .element(page.getByRole("button", { name: "Edit --brand" }))
-      .toMatchTextContent(/#818cf8$/);
+      .toMatchTextContent(/818CF8$/);
     await expect
       .element(page.getByRole("button", { name: "Edit --ink" }))
-      .toMatchTextContent(/#111111$/);
+      .toMatchTextContent(/111111$/);
   });
 
   it("adds a mode, sets and clears a token's value in it, and makes it the default", async () => {

@@ -220,10 +220,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                   className="mx-2 flex h-7 items-center gap-2 ps-1 text-xs text-muted-foreground"
                   onContextMenu={(event) => openMenu(event, key, null)}
                 >
-                  {/* The icon sits in the thumbnails' column, so every name starts at one indent. */}
-                  <span className="flex w-16 shrink-0 justify-center">
-                    <MainComponentIcon aria-hidden className="size-3.5" />
-                  </span>
+                  <MainComponentIcon aria-hidden className="size-3.5 shrink-0" />
                   {renaming === key ? (
                     <TreeRowRenameInput
                       defaultValue={name}
@@ -243,7 +240,9 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                     })}
                   </span>
                 </div>
-                <ul className="flex flex-col gap-px">
+                {/* Variants hang off a guide under the set's icon, so a standalone component
+                    below (flush left) never reads as one of them. */}
+                <ul className="ms-4.75 flex flex-col gap-px border-s border-border/70">
                   {members.map((member) => row(member, variantLabel(member) || member.name))}
                 </ul>
               </li>

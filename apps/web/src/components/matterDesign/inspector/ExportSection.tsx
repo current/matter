@@ -456,7 +456,7 @@ function ExportRowSettings({
       >
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverPrimitive.Title className="pb-0.5 text-xs font-medium">
-            {gt("Settings")}
+            {gt("Export settings")}
           </PopoverPrimitive.Title>
           <SettingRow label={gt("File suffix")}>
             <span className={INSPECTOR_FIELD_CLASS_NAME}>

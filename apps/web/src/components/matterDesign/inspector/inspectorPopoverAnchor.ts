@@ -24,3 +24,35 @@ export function inspectorEdgeAnchor(trigger: Element | null | undefined) {
     },
   };
 }
+
+/** Room beside a trigger inside the inspector's height: from its top down, and from its bottom up. */
+export function inspectorRoomBeside(trigger: Element | null | undefined) {
+  const inspector = trigger?.closest(`[${INSPECTOR_ROOT_ATTRIBUTE}]`);
+  if (!trigger || !inspector) return null;
+  const row = trigger.getBoundingClientRect();
+  const bounds = inspector.getBoundingClientRect();
+  return {
+    below: bounds.bottom - row.top - INSPECTOR_POPOVER_GAP,
+    above: row.bottom - bounds.top - INSPECTOR_POPOVER_GAP,
+  };
+}
+
+/**
+ * How a scrolling grid of whole rows opens beside its trigger without leaving the inspector's
+ * height: from the trigger down when the most rows fit there, else up from it, showing as many
+ * rows (`min`–`max`) as the room holds. `chrome` is the popup's height besides its rows.
+ */
+export function rowsBesideTrigger(
+  room: { below: number; above: number } | null,
+  grid: { row: number; gap: number; chrome: number; min: number; max: number },
+): { align: "start" | "end"; rows: number } {
+  const fit = (space: number) =>
+    Math.max(
+      grid.min,
+      Math.min(grid.max, Math.floor((space - grid.chrome + grid.gap) / (grid.row + grid.gap))),
+    );
+  if (!room) return { align: "start", rows: grid.max };
+  const below = fit(room.below);
+  const above = fit(room.above);
+  return above > below ? { align: "end", rows: above } : { align: "start", rows: below };
+}

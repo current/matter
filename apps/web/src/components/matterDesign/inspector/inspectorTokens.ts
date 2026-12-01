@@ -70,11 +70,16 @@ export function tokensByKind(
 }
 
 /**
- * A token's value as a row shows it: a font stack by its first family, unquoted
+ * A token's value as a row shows it: a hex colour as the inspector's colour fields write it
+ * (`#4f46e5` reads "4F46E5"); a font stack by its first family, unquoted
  * (`'Familjen Grotesk', sans-serif` reads "Familjen Grotesk"); anything else as stored.
  */
 export function tokenDisplayValue(token: CanvasToken, mode: string): string {
   const value = designTokenValue(token, mode);
+  if (token.kind === "color") {
+    const hex = /^#([0-9a-f]{3,8})$/i.exec(value.trim());
+    return hex ? hex[1]!.toUpperCase() : value;
+  }
   if (token.kind !== "font-family") return value;
   const first = value
     .split(",")[0]

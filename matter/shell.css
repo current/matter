@@ -358,7 +358,9 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     display: none;
   }
 
-  [data-slot="sidebar-wrapper"] .drag-region .text-white,
+  /* Keyed to the header itself, not only .drag-region: on the web there is no drag region, and
+     the wordmark stayed white on a light frame. */
+  [data-slot="sidebar-wrapper"] :is(.drag-region, [data-matter-chrome-header]) .text-white,
   [data-slot="sidebar-wrapper"] :is(.drag-region, [data-sidebar-control]) button.text-white\/90 {
     --control-icon-color: var(--contrast-muted-foreground);
     color: var(--foreground);
