@@ -31,6 +31,14 @@ function pngBase64(width: number, height: number) {
   bytes.writeUInt32BE(height, 20);
   return bytes.toString("base64");
 }
+/** SOI then a baseline start-of-frame segment: the server reads the size from SOF0. */
+function jpegBase64(width: number, height: number) {
+  const bytes = Buffer.alloc(21);
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08]).copy(bytes, 0);
+  bytes.writeUInt16BE(height, 7);
+  bytes.writeUInt16BE(width, 9);
+  return bytes.toString("base64");
+}
 const target = { workId: "work", pageId: "page-main", frameId: "home", maxSide: 1600 };
 function request(signal?: AbortSignal) {
   const publish = vi.fn<(event: RenderEvent) => void>();
@@ -54,7 +62,12 @@ it("publishes a render request and resolves with the first valid answer", async 
   expect(submitCanvasRender({ requestId: requestId(), result: { png, width: 1, height: 1 } })).toBe(
     true,
   );
-  await expect(promise).resolves.toEqual({ png, width: 640, height: 480 });
+  await expect(promise).resolves.toEqual({
+    data: png,
+    mimeType: "image/png",
+    width: 640,
+    height: 480,
+  });
   expect(
     submitCanvasRender({
       requestId: requestId(),
@@ -94,6 +107,44 @@ it("rejects a request with the client's error or an invalid PNG", async () => {
         result: { png: pngBase64(1, 1), width: 1, height: 1 },
       }),
     ).toBe(false);
+  }
+});
+
+it("asks for a JPEG and accepts it, or an older window's PNG, sized from the header", async () => {
+  connect();
+  const publish = vi.fn<(event: RenderEvent) => void>();
+  const promise = requestCanvasRender(publish, { ...target, format: "jpeg" });
+  const event = publish.mock.calls[0]![0];
+  expect(event).toMatchObject({ type: "render", format: "jpeg" });
+  const jpeg = jpegBase64(800, 600);
+  submitCanvasRender({ requestId: event.requestId, result: { jpeg, width: 1, height: 1 } });
+  await expect(promise).resolves.toEqual({
+    data: jpeg,
+    mimeType: "image/jpeg",
+    width: 800,
+    height: 600,
+  });
+
+  const old = vi.fn<(event: RenderEvent) => void>();
+  const fromOldWindow = requestCanvasRender(old, { ...target, format: "jpeg" });
+  submitCanvasRender({
+    requestId: old.mock.calls[0]![0].requestId,
+    result: { png: pngBase64(3, 2), width: 3, height: 2 },
+  });
+  await expect(fromOldWindow).resolves.toMatchObject({ mimeType: "image/png", width: 3 });
+
+  for (const bytes of [
+    pngBase64(4, 4),
+    jpegBase64(0, 10),
+    Buffer.from("text").toString("base64"),
+  ]) {
+    const invalid = vi.fn<(event: RenderEvent) => void>();
+    const refused = requestCanvasRender(invalid, { ...target, format: "jpeg" });
+    submitCanvasRender({
+      requestId: invalid.mock.calls[0]![0].requestId,
+      result: { jpeg: bytes, width: 4, height: 4 },
+    });
+    await expect(refused).rejects.toThrow("invalid JPEG");
   }
 });
 

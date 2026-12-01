@@ -94,6 +94,15 @@ function pngBase64(width: number, height: number) {
   return bytes.toString("base64");
 }
 
+/** SOI then a baseline start-of-frame segment: the server reads the size from SOF0. */
+function jpegBase64(width: number, height: number) {
+  const bytes = Buffer.alloc(21);
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08]).copy(bytes, 0);
+  bytes.writeUInt16BE(height, 7);
+  bytes.writeUInt16BE(width, 9);
+  return bytes.toString("base64");
+}
+
 type TreeNode = { id: string; tag: string; parent: string | null; size: string | null };
 /** The tree format's structure: every layer line's ID, tag, parent and size, in order. */
 function parseTree(text: string): TreeNode[] {
@@ -876,7 +885,7 @@ it("publishes read and write activity with layer IDs and clears it when the turn
 it("screenshots one layer at a chosen scale through the open window", async () => {
   const { store, invoke } = await setup();
   await cardFrame(invoke);
-  const requests = openWindow(store, () => ({ png: pngBase64(186, 80), width: 1, height: 1 }));
+  const requests = openWindow(store, () => ({ jpeg: jpegBase64(186, 80), width: 1, height: 1 }));
   const found = jsonOf(await invoke("design_find_layers", { ...page, name: "Primary" }));
   const primary = found.matches[0].layerId;
   const shot = await invoke("design_screenshot", {
@@ -889,7 +898,7 @@ it("screenshots one layer at a chosen scale through the open window", async () =
     frameId: "card",
     layerId: primary,
   });
-  expect(shot.content[1]).toMatchObject({ type: "image", mimeType: "image/png" });
+  expect(shot.content[1]).toMatchObject({ type: "image", mimeType: "image/jpeg" });
   expect(shot.content.some((item) => item.type === "image")).toBe(true);
   // The result ends with the review duty, after the image.
   expect(shot.content.at(-1)).toEqual({ type: "text", text: CANVAS_SCREENSHOT_REVIEW });
@@ -900,6 +909,7 @@ it("screenshots one layer at a chosen scale through the open window", async () =
     layerId: primary,
     scale: 2,
     maxSide: 1600,
+    format: "jpeg",
   });
   expect(textOf(await invoke("design_screenshot", { ...page, layerId: primary }))).toContain(
     "needs the frameId",
