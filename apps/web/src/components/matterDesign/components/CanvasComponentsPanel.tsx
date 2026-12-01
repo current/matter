@@ -2,7 +2,7 @@ import type { CanvasComponent } from "@t3tools/contracts";
 import { DESIGN_INSTANCE_OF_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
-import { useState, type DragEvent, type MouseEvent } from "react";
+import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
@@ -18,6 +18,7 @@ import {
   componentSets,
   selectComponentMain,
   useComponentChange,
+  variantEntries,
   variantLabel,
 } from "./canvasComponents";
 import { MainComponentIcon } from "./ComponentIcons";
@@ -118,7 +119,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
       });
   };
 
-  const row = (component: CanvasComponent, label: string) => {
+  const row = (component: CanvasComponent, label: string, shown: ReactNode = label) => {
     const key = `component:${component.id}`;
     const count = counts.get(component.id) ?? 0;
     const selected = selectedMain === component.id;
@@ -168,7 +169,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
               context={context}
             />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate">{label}</span>
+              <span className="truncate">{shown}</span>
               <span className="truncate text-2xs text-muted-foreground tabular-nums">
                 {gt("{count, plural, one {{count} instance} other {{count} instances}}", {
                   count,
@@ -220,7 +221,10 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                   className="mx-2 flex h-7 items-center gap-2 ps-1 text-xs text-muted-foreground"
                   onContextMenu={(event) => openMenu(event, key, null)}
                 >
-                  <MainComponentIcon aria-hidden className="size-3.5 shrink-0" />
+                  {/* The thumbnail's slot, so set and component names start at one x. */}
+                  <span className="flex w-16 shrink-0 justify-center">
+                    <MainComponentIcon aria-hidden className="size-3.5" />
+                  </span>
                   {renaming === key ? (
                     <TreeRowRenameInput
                       defaultValue={name}
@@ -240,10 +244,16 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                     })}
                   </span>
                 </div>
-                {/* Variants hang off a guide under the set's icon, so a standalone component
-                    below (flush left) never reads as one of them. */}
+                {/* Variants hang off a guide one step in, so a standalone component below
+                    (flush left) never reads as one of them. */}
                 <ul className="ms-4.75 flex flex-col gap-px border-s border-border/70">
-                  {members.map((member) => row(member, variantLabel(member) || member.name))}
+                  {members.map((member) =>
+                    row(
+                      member,
+                      variantLabel(member) || member.name,
+                      member.variant ? <VariantName component={member} /> : member.name,
+                    ),
+                  )}
                 </ul>
               </li>
             );
@@ -252,4 +262,14 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
       )}
     </div>
   );
+}
+
+/** A variant's props as "Kind: Primary, Size: Sm", the prop names muted. */
+function VariantName({ component }: { component: Pick<CanvasComponent, "variant"> }) {
+  return variantEntries(component).map(([key, value], index) => (
+    <span key={key}>
+      {index > 0 ? ", " : null}
+      <span className="text-muted-foreground">{key}:</span> {value}
+    </span>
+  ));
 }

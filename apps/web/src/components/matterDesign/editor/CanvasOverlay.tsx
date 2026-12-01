@@ -168,6 +168,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const pathEditing = useCanvasPathEditStore((state) => state.target !== null);
   const container = useRef<HTMLDivElement>(null);
   const [nonce, setNonce] = useState(0);
+  const [componentBox, setComponentBox] = useState<WorldRect | null>(null);
   const [geometry, setGeometry] = useState<Geometry>({
     selection: [],
     hover: null,
@@ -297,7 +298,13 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const singleModes = singleTarget
     ? { width: sizingModeOf(singleTarget, "width"), height: sizingModeOf(singleTarget, "height") }
     : null;
-  const sizingNames = { fit: gt("Fit"), fill: gt("Fill"), relative: gt("Relative") };
+  const sizingNames = {
+    fit: gt("Fit"),
+    fill: gt("Fill"),
+    relative: gt("Relative"),
+    w: gt("W"),
+    h: gt("H"),
+  };
   const chipParts = (rect: WorldRect) => sizeBadgeParts(rect, singleModes, sizingNames);
   const chipMeta = (rect: WorldRect) => chipParts(rect).map((part) => part.text);
   const latestChip = useStableCallback(() => ({ single, chipMeta }));
@@ -415,10 +422,15 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           .map((line) => line.to),
       )
     : 0;
-  const chipTop =
+  const ownChipTop =
     single && (chipBottom > singleBottom || single.angle)
       ? `calc(${screenY(chipBottom)} + 7px)`
       : `calc(${SEL.t} + ${SEL.h} + 7px)`;
+  // Inside an instance or main, the badge drops below its ring (3px out) so it covers none of
+  // the component's content.
+  const chipTop = componentBox
+    ? `max(${ownChipTop}, calc(${screenY(componentBox.y + componentBox.height)} + 10px))`
+    : ownChipTop;
   // The hovered layer, or the parent the ⌥ measurement falls back to, in the hover accent.
   const outlined = geometry.hover ?? (measures.length ? geometry.parent : null);
   const singleLocked =
@@ -474,7 +486,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   return (
     <div ref={container} className="pointer-events-none absolute inset-0" aria-hidden>
       <CanvasLayoutGrids frames={frames} />
-      <CanvasComponentChrome root={root} labelHidden={hoverChipShown} />
+      <CanvasComponentChrome root={root} labelHidden={hoverChipShown} onMeasure={setComponentBox} />
       <CanvasAgentOutlines
         frames={frames}
         agentFrames={agentFrames}

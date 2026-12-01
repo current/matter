@@ -36,31 +36,30 @@ export function sizeBadgeText(rect: { width: number; height: number }): string {
 export type SizeBadgePart = { text: string; muted: boolean };
 
 /**
- * The selection badge as parts: each size, then its sizing mode (muted) only when that is not
- * fixed ("320 Fit × 48"); one mode both axes share follows once ("152 × 20 · Fit"). A gesture's
- * preview keeps the count of parts.
+ * The selection badge as parts: W × H, then the sizing modes that are not fixed, muted: one both
+ * axes share once ("152 × 20 · Fit"), otherwise each led by its axis ("194 × 22 · W Fill, H Fit").
+ * A gesture's preview keeps the count of parts.
  */
 export function sizeBadgeParts(
   rect: { width: number; height: number },
   modes: { width: CanvasSizingName; height: CanvasSizingName } | null,
-  names: Readonly<Record<Exclude<CanvasSizingName, "fixed">, string>>,
+  names: Readonly<Record<Exclude<CanvasSizingName, "fixed">, string> & { w: string; h: string }>,
 ): SizeBadgePart[] {
-  const side = (value: number, mode: CanvasSizingName | undefined): SizeBadgePart[] => [
-    { text: String(Math.round(value)), muted: false },
-    ...(mode && mode !== "fixed" ? [{ text: names[mode], muted: true }] : []),
-  ];
-  if (modes && modes.width === modes.height && modes.width !== "fixed")
-    return [
-      ...side(rect.width, undefined),
-      { text: "×", muted: false },
-      ...side(rect.height, undefined),
-      { text: `· ${names[modes.width]}`, muted: true },
-    ];
-  return [
-    ...side(rect.width, modes?.width),
+  const size: SizeBadgePart[] = [
+    { text: String(Math.round(rect.width)), muted: false },
     { text: "×", muted: false },
-    ...side(rect.height, modes?.height),
+    { text: String(Math.round(rect.height)), muted: false },
   ];
+  if (!modes) return size;
+  if (modes.width === modes.height)
+    return modes.width === "fixed"
+      ? size
+      : [...size, { text: `· ${names[modes.width]}`, muted: true }];
+  const axes = [
+    ...(modes.width === "fixed" ? [] : [`${names.w} ${names[modes.width]}`]),
+    ...(modes.height === "fixed" ? [] : [`${names.h} ${names[modes.height]}`]),
+  ];
+  return [...size, { text: `· ${axes.join(", ")}`, muted: true }];
 }
 
 /**

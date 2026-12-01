@@ -28,6 +28,8 @@ import { SearchInput } from "../ui/search-input";
 import { ColorSwatch } from "./ColorSwatch";
 import { InspectorSection, InspectorSelect } from "./InspectorControls";
 import {
+  hexFieldText,
+  hexFieldValue,
   matchesTokenQuery,
   tokenDisplayValue,
   tokenNameOf,
@@ -242,6 +244,10 @@ function TokenRow({
     .slice(1)
     .filter((item) => token.modes?.[item.id] !== undefined)
     .map((item) => item.name);
+  const variesLabel =
+    ownModes.length > 0
+      ? gt("Has its own value in {modes}", { modes: ownModes.join(", ") })
+      : gt("Has its own value in other modes");
   return (
     <li className="list-none">
       <Popover
@@ -275,14 +281,19 @@ function TokenRow({
           <span className="min-w-0 flex-1 truncate">{token.name}</span>
           {varies ? (
             <Tooltip>
-              <TooltipTrigger render={<span className="flex shrink-0 text-muted-foreground" />}>
+              <TooltipTrigger
+                render={
+                  <span
+                    role="img"
+                    aria-label={variesLabel}
+                    data-token-varies=""
+                    className="flex shrink-0 text-muted-foreground"
+                  />
+                }
+              >
                 <LayersIcon aria-hidden className="size-3" />
               </TooltipTrigger>
-              <TooltipPopup>
-                {ownModes.length > 0
-                  ? gt("Has its own value in {modes}", { modes: ownModes.join(", ") })
-                  : gt("Has its own value in other modes")}
-              </TooltipPopup>
+              <TooltipPopup>{variesLabel}</TooltipPopup>
             </Tooltip>
           ) : null}
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
@@ -334,10 +345,16 @@ function TokenRow({
                   <TokenTextField
                     ariaLabel={gt("Token value")}
                     leading={color ? swatch(item.id) : undefined}
-                    value={token.value}
+                    value={color ? hexFieldText(token.value) : token.value}
                     onCommit={(text) => {
                       if (text.trim())
-                        void apply([{ type: "set", name: token.name, value: text.trim() }]);
+                        void apply([
+                          {
+                            type: "set",
+                            name: token.name,
+                            value: color ? hexFieldValue(text) : text.trim(),
+                          },
+                        ]);
                     }}
                   />
                 </FormRow>
@@ -346,14 +363,20 @@ function TokenRow({
                   <TokenTextField
                     ariaLabel={gt("Token value in {mode}", { mode: item.name })}
                     leading={color ? swatch(item.id) : undefined}
-                    placeholder={token.value}
-                    value={token.modes?.[item.id] ?? ""}
+                    placeholder={color ? hexFieldText(token.value) : token.value}
+                    value={
+                      color
+                        ? hexFieldText(token.modes?.[item.id] ?? "")
+                        : (token.modes?.[item.id] ?? "")
+                    }
                     onCommit={(text) =>
                       void apply([
                         {
                           type: "set",
                           name: token.name,
-                          modes: { [item.id]: text.trim() || null },
+                          modes: {
+                            [item.id]: (color ? hexFieldValue(text) : text.trim()) || null,
+                          },
                         },
                       ])
                     }

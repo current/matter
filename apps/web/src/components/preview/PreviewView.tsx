@@ -265,8 +265,9 @@ export function PreviewView({
     isServerTab && !showEmptyState && !isUnreachable && serverStreamSettledTabId !== runtimeTabId;
   const controller = desktopOverlay?.controller ?? "none";
   const viewport = snapshot?.viewport ?? FILL_PREVIEW_VIEWPORT;
-  const comparingSideBySide = useDesignComparisonMode(threadRef, tabId) === "side";
-  const serverDeviceToolbarShown = viewport._tag !== "fill" && !comparingSideBySide;
+  const comparisonMode = useDesignComparisonMode(threadRef, tabId);
+  const comparingSideBySide = comparisonMode === "side";
+  const serverDeviceToolbarShown = viewport._tag !== "fill" && comparisonMode === null;
   const browserDefaults = useBrowserDefaults();
   // IPC interprets undefined profile ids as all profiles.
   const activeProfileId = snapshot?.profileId ?? DEFAULT_BROWSER_PROFILE_ID;

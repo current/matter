@@ -190,6 +190,18 @@ describe("inspector sections", () => {
     await vi.waitFor(() => expect(savedStyle(server, "badge").width).toBe("25px"));
   });
 
+  it("shows X to one decimal at most while the stored value stays exact", async () => {
+    await using canvas = await mount();
+    const { server } = canvas;
+    select([layer("badge")]);
+    const x = page.getByRole("textbox", { name: "X position", exact: true });
+    await typeInto("X position", "120.13");
+    await vi.waitFor(() => expect(savedStyle(server, "badge").left).toBe("120.13px"));
+    await expect.element(x).toHaveValue("120.1");
+    await typeInto("X position", "64");
+    await expect.element(x).toHaveValue("64");
+  });
+
   it("pins a layer to the right edge without moving it, and X then moves it from the right", async () => {
     await using canvas = await mount();
     const { server, layer: rendered } = canvas;

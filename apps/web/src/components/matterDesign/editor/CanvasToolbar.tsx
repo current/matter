@@ -648,7 +648,8 @@ export function CanvasZoomMenu({
           {zoomLabel}
         </TooltipPopup>
       </Tooltip>
-      <MenuPopup align="end" className="w-60">
+      {/* Focus goes back to the trigger only after a keyboard close, so a click leaves no ring. */}
+      <MenuPopup align="end" className="w-60" finalFocus={(closeType) => closeType === "keyboard"}>
         <CanvasZoomField
           autoFocus
           zoom={viewport.zoom}

@@ -74,12 +74,19 @@ export function tokensByKind(
  * (`#4f46e5` reads "4F46E5"); a font stack by its first family, unquoted
  * (`'Familjen Grotesk', sans-serif` reads "Familjen Grotesk"); anything else as stored.
  */
+/** A colour value as the inspector shows hex everywhere ("4F46E5"); anything else unchanged. */
+export function hexFieldText(value: string): string {
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(value.trim());
+  return hex ? hex[1]!.toUpperCase() : value;
+}
+
+/** Typed colour text back to CSS: a bare hex ("4F46E5") gets its "#". */
+export const hexFieldValue = (text: string): string =>
+  /^[0-9a-f]{3,8}$/i.test(text.trim()) ? `#${text.trim().toLowerCase()}` : text.trim();
+
 export function tokenDisplayValue(token: CanvasToken, mode: string): string {
   const value = designTokenValue(token, mode);
-  if (token.kind === "color") {
-    const hex = /^#([0-9a-f]{3,8})$/i.exec(value.trim());
-    return hex ? hex[1]!.toUpperCase() : value;
-  }
+  if (token.kind === "color") return hexFieldText(value);
   if (token.kind !== "font-family") return value;
   const first = value
     .split(",")[0]

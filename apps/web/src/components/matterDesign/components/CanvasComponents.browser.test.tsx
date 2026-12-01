@@ -53,7 +53,10 @@ const BUTTON: CanvasComponent = {
 const buttonStyle = "padding:8px;background-color:#ff0000";
 
 /** A main (`btn`), an instance of it with a new fill and label (`inst`) and a plain layer. */
-const work = (instance: Record<string, string> = {}): CanvasWork => ({
+const work = (
+  instance: Record<string, string> = {},
+  components: CanvasComponent[] = [BUTTON],
+): CanvasWork => ({
   ...workOf([
     frameOf(
       "f1",
@@ -83,7 +86,7 @@ const work = (instance: Record<string, string> = {}): CanvasWork => ({
       ["btn", "inst", "plain"],
     ),
   ]),
-  components: [BUTTON],
+  components,
 });
 
 const operations = () =>
@@ -94,14 +97,19 @@ const operations = () =>
 async function mount({
   panel = false,
   instance = {},
-}: { panel?: boolean; instance?: Record<string, string> } = {}) {
+  components,
+}: {
+  panel?: boolean;
+  instance?: Record<string, string>;
+  components?: CanvasComponent[];
+} = {}) {
   resetCanvasStores();
   for (const mock of Object.values(native.canvas)) mock.mockReset();
   native.canvas.fontCatalog.mockResolvedValue({ families: [], available: true });
   native.canvas.getAsset.mockRejectedValue(new Error("no assets in this test"));
-  const server = serveCanvas(native, work(instance));
+  const server = serveCanvas(native, work(instance, components));
   native.canvas.changeComponents.mockImplementation(async () => server.work);
-  const canvas = await mountCanvas(work(instance), {
+  const canvas = await mountCanvas(work(instance, components), {
     inspector: true,
     children: panel ? <CanvasComponentsPanel className="h-[300px] w-[280px]" /> : null,
   });
@@ -259,5 +267,27 @@ describe("components in the editor", () => {
     await expect
       .element(page.getByRole("textbox", { name: "Component name" }))
       .toHaveValue("Button");
+  });
+
+  it("starts set, component and variant names on one column and spells variant props out", async () => {
+    const variant = (id: string, kind: string): CanvasComponent => ({
+      ...BUTTON,
+      id,
+      name: "Badge",
+      layerId: "plain",
+      variant: { kind },
+    });
+    await using _canvas = await mount({
+      panel: true,
+      components: [BUTTON, variant("v1", "primary"), variant("v2", "ghost")],
+    });
+    const nameLeft = (element: Element) => element.getBoundingClientRect().left;
+    const standalone = page.getByRole("button", { name: /^Button/ }).getByText("Button");
+    await expect.element(standalone).toBeVisible();
+    const setName = document.querySelector('[data-component-set="Badge"] .truncate')!;
+    expect(nameLeft(setName)).toBeCloseTo(nameLeft(standalone.element()), 0);
+    const primary = document.querySelector('[data-component-row="v1"] .truncate')!;
+    expect(primary.textContent).toBe("Kind: Primary");
+    expect(nameLeft(primary)).toBeGreaterThan(nameLeft(setName));
   });
 });

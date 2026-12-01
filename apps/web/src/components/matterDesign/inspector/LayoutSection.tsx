@@ -296,6 +296,7 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
         label={<FieldLetter>{letter}</FieldLetter>}
         ariaLabel={ariaLabel}
         {...merged}
+        decimals={1}
         min={sized ? DESIGN_FRAME_MIN_SIZE : -1_000_000}
         max={
           key === "width"
@@ -448,6 +449,7 @@ function PositionField({ model, axis }: { model: InspectorModel; axis: PinAxis }
       label={<FieldLetter>{axis === "x" ? gt("X") : gt("Y")}</FieldLetter>}
       ariaLabel={axis === "x" ? gt("X position") : gt("Y position")}
       {...mixedNumber(model.value(offset))}
+      decimals={1}
       disabled={model.readOnly}
       onPreview={(value) => model.preview((target) => patch(target, value))}
       onCommit={(input) => {
@@ -538,6 +540,7 @@ function SizeField({ model, axis }: { model: InspectorModel; axis: SizingAxis })
       label={<FieldLetter>{isWidth(axis) ? gt("W") : gt("H")}</FieldLetter>}
       ariaLabel={name}
       {...number}
+      decimals={1}
       unit={unit}
       min={0}
       disabled={model.readOnly}

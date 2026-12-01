@@ -430,6 +430,8 @@ export type InspectorNumberFieldProps = {
   /** Text shown when not editing (keywords like "Fill"); defaults to the number. */
   text?: string | undefined;
   mixed?: boolean;
+  /** Decimals shown when not editing; the value itself stays exact. */
+  decimals?: number;
   /** Unit for scrubbed values and bare typed numbers ("" for unitless). */
   unit?: string;
   min?: number;
@@ -463,6 +465,7 @@ export function InspectorNumberField({
   value,
   text,
   mixed = false,
+  decimals = 2,
   unit = "px",
   min = -100_000,
   max = 100_000,
@@ -502,10 +505,10 @@ export function InspectorNumberField({
   const shown =
     draft ??
     (nudged !== null
-      ? formatNumber(nudged)
+      ? formatNumber(nudged, decimals)
       : mixed
         ? ""
-        : (text ?? (value === null ? "" : formatNumber(value))));
+        : (text ?? (value === null ? "" : formatNumber(value, decimals))));
 
   const commitDraft = () => {
     if (draft === null) return;

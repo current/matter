@@ -259,8 +259,11 @@ export const CanvasFrameView = memo(function CanvasFrameView({
         <div
           // The frame label: the title muted on the canvas, full ink on hover, in the accent
           // while selected; no fill of its own. A locked frame's stays muted.
+          // It wraps the rename hint onto a clipped second line whenever the full title and
+          // the hint don't both fit, so the hint never shows beside a truncated title.
           className={cn(
-            "flex h-[22px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-xs",
+            "flex h-[22px] min-w-0 flex-wrap content-start items-center rounded-md px-1.5 text-xs",
+            !renaming && "overflow-hidden",
             selected
               ? "text-(--canvas-accent)"
               : locked
@@ -270,43 +273,48 @@ export const CanvasFrameView = memo(function CanvasFrameView({
                   : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {cover && (
-            <span
-              role="img"
-              aria-label={gt("Cover")}
-              data-canvas-cover-marker=""
-              className="flex shrink-0"
-            >
-              <ImageIcon aria-hidden className="size-3" strokeWidth={2} />
-            </span>
-          )}
-          {renaming && onRename ? (
-            <span data-canvas-ui="" className="flex w-40 min-w-0">
-              <TreeRowRenameInput
-                defaultValue={frame.title}
-                label={gt("Rename frame")}
-                maxLength={120}
-                onCancel={() => onRename(frame.id, null)}
-                onCommit={(value) => onRename(frame.id, value)}
-                onDone={onRenameDone}
-              />
-            </span>
-          ) : (
-            <span className="truncate">{frame.title}</span>
-          )}
-          {/* The layers panel's lock glyph, in the label's colour. */}
-          {locked && (
-            <span
-              role="img"
-              aria-label={gt("Locked")}
-              data-canvas-frame-locked=""
-              className="flex shrink-0"
-            >
-              <LockIcon className="size-3" strokeWidth={2} />
-            </span>
-          )}
+          <span className="flex h-[22px] max-w-full min-w-0 items-center gap-1.5">
+            {cover && (
+              <span
+                role="img"
+                aria-label={gt("Cover")}
+                data-canvas-cover-marker=""
+                className="flex shrink-0"
+              >
+                <ImageIcon aria-hidden className="size-3" strokeWidth={2} />
+              </span>
+            )}
+            {renaming && onRename ? (
+              <span data-canvas-ui="" className="flex w-40 min-w-0">
+                <TreeRowRenameInput
+                  defaultValue={frame.title}
+                  label={gt("Rename frame")}
+                  maxLength={120}
+                  onCancel={() => onRename(frame.id, null)}
+                  onCommit={(value) => onRename(frame.id, value)}
+                  onDone={onRenameDone}
+                />
+              </span>
+            ) : (
+              <span className="truncate">{frame.title}</span>
+            )}
+            {/* The layers panel's lock glyph, in the label's colour. */}
+            {locked && (
+              <span
+                role="img"
+                aria-label={gt("Locked")}
+                data-canvas-frame-locked=""
+                className="flex shrink-0"
+              >
+                <LockIcon className="size-3" strokeWidth={2} />
+              </span>
+            )}
+          </span>
           {canRename && !locked && !renaming && (
-            <span className="ms-0.5 hidden min-w-0 shrink-[100] truncate text-2xs text-muted-foreground/72 group-hover/frame-label:inline">
+            <span
+              data-canvas-frame-rename-hint=""
+              className="ms-2 hidden h-[22px] shrink-0 items-center text-2xs text-muted-foreground/72 group-hover/frame-label:flex"
+            >
               {gt("Double-click to rename")}
             </span>
           )}

@@ -170,8 +170,11 @@ async function dropComponentInstance(
 export function CanvasComponentChrome({
   root,
   labelHidden = false,
+  onMeasure,
 }: {
   root: RefObject<HTMLElement | null>;
+  /** The ringed component's box, or null without one; the size badge steps below it. */
+  onMeasure?: (rect: WorldRect | null) => void;
   /** Another layer's hover label shows: the ring stays, the name steps aside for it. */
   labelHidden?: boolean;
 }) {
@@ -184,21 +187,33 @@ export function CanvasComponentChrome({
   const [measured, setMeasured] = useState<{ key: string; rect: WorldRect } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the marked layer's rendered DOM a frame after it changes
   useLayoutEffect(() => {
-    if (!markedFrame || !markedLayer) return;
+    if (!markedFrame || !markedLayer || editor.editingText) {
+      onMeasure?.(null);
+      return;
+    }
     const id = requestAnimationFrame(() => {
       const viewport = root.current;
       const element = elementFor({ kind: "layer", frameId: markedFrame, layerId: markedLayer });
       const box =
         viewport && element ? elementBox(element, viewport.getBoundingClientRect()) : null;
-      setMeasured(
-        box
-          ? { key: `${markedFrame}:${markedLayer}`, rect: screenToWorldRect(box, camera.get()) }
-          : null,
-      );
+      const rect = box ? screenToWorldRect(box, camera.get()) : null;
+      setMeasured(rect ? { key: `${markedFrame}:${markedLayer}`, rect } : null);
+      onMeasure?.(rect);
     });
     return () => cancelAnimationFrame(id);
+  }, [
+    camera,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new page, selection or rendered DOM moves the marked layer; each one re-measures it
-  }, [camera, domVersion, elementFor, markedFrame, markedLayer, page, root, selection]);
+    domVersion,
+    editor.editingText,
+    elementFor,
+    markedFrame,
+    markedLayer,
+    onMeasure,
+    page,
+    root,
+    selection,
+  ]);
   const rect =
     marked && measured?.key === `${marked.frameId}:${marked.layerId}` ? measured.rect : null;
 
@@ -254,7 +269,8 @@ export function CanvasComponentChrome({
         )}
         style={{
           left: `calc(${X} + ${rect.x}px * ${Z} - 2px)`,
-          top: `calc(${Y} + ${rect.y}px * ${Z} - 22px)`,
+          // 4px clear of the ring above.
+          top: `calc(${Y} + ${rect.y}px * ${Z} - 23px)`,
         }}
       >
         <Icon aria-hidden className="size-2.5 shrink-0" />
