@@ -1,0 +1,124 @@
+import {
+  CANVAS_TOKEN_KINDS,
+  type CanvasToken,
+  type CanvasTokenKind,
+  type CanvasTokenOperation,
+  type CanvasWork,
+} from "@t3tools/contracts";
+import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { useGT } from "gt-react";
+
+import { toastManager } from "../../ui/toast";
+import { runCanvasWrite, useCanvasCache } from "../canvasWorkCache";
+import type { InspectorTarget } from "./useInspectorModel";
+
+const TOKEN_REFERENCE = /^var\(\s*(--[a-zA-Z_][a-zA-Z0-9_-]*)\s*\)$/;
+
+/** `--name` when a value is exactly `var(--name)` (a bound token), else null. */
+export function tokenReference(value: string): string | null {
+  return TOKEN_REFERENCE.exec(value.trim())?.[1] ?? null;
+}
+
+export const tokenValueOf = (name: string) => `var(${name})`;
+
+/**
+ * The stored `var(--token)` of the first property that holds exactly one, else `fallback` (the
+ * computed colour, which has the token already resolved).
+ */
+export function boundOr(
+  target: InspectorTarget,
+  properties: readonly string[],
+  fallback: string,
+): string {
+  for (const property of properties) {
+    const name = tokenReference(target.specified(property));
+    if (name) return tokenValueOf(name);
+  }
+  return fallback;
+}
+
+/** A typed name as a custom property: `brand` becomes `--brand`. */
+export const tokenNameOf = (text: string) => {
+  const trimmed = text.trim();
+  return trimmed.startsWith("--") ? trimmed : `--${trimmed}`;
+};
+
+/** The work's colour tokens with their values resolved in its current theme. */
+export function colorTokensOf(work: CanvasWork): { token: CanvasToken; resolved: string }[] {
+  return (work.tokens ?? [])
+    .filter((token) => token.kind === "color")
+    .map((token) => ({
+      token,
+      resolved: resolveDesignToken(work.tokens, token.name, work.tokenTheme) ?? token.value,
+    }));
+}
+
+/** Tokens in kind order, each kind's tokens in the work's order. */
+export function tokensByKind(
+  tokens: readonly CanvasToken[],
+): { kind: CanvasTokenKind; tokens: CanvasToken[] }[] {
+  return CANVAS_TOKEN_KINDS.map((kind) => ({
+    kind,
+    tokens: tokens.filter((token) => token.kind === kind),
+  })).filter((group) => group.tokens.length > 0);
+}
+
+export const matchesTokenQuery = (token: CanvasToken, query: string) => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return [token.name, token.value, token.dark ?? "", token.description ?? ""].some((text) =>
+    text.toLowerCase().includes(needle),
+  );
+};
+
+/** Token writes for one work, saved into the cache; a refused write shows the server's reason. */
+export function useTokenActions(work: CanvasWork) {
+  const gt = useGT();
+  const cache = useCanvasCache();
+  const report = (cause: unknown) => {
+    toastManager.add({
+      type: "error",
+      title: gt("Could not save the tokens"),
+      description: cause instanceof Error ? cause.message : undefined,
+    });
+  };
+  const apply = async (
+    operations: readonly CanvasTokenOperation[],
+    theme?: CanvasWork["tokenTheme"],
+  ): Promise<boolean> => {
+    try {
+      await runCanvasWrite(cache, work.id, () =>
+        cache.api.setTokens({
+          workId: work.id,
+          operations: [...operations],
+          ...(theme ? { theme } : {}),
+        }),
+      );
+      return true;
+    } catch (cause) {
+      report(cause);
+      return false;
+    }
+  };
+  return {
+    apply,
+    setTheme: (theme: NonNullable<CanvasWork["tokenTheme"]>) => apply([], theme),
+    importFromProject: async () => {
+      try {
+        const { report: result } = await runCanvasWrite(
+          cache,
+          work.id,
+          () => cache.api.importProjectTokens({ workId: work.id }),
+          (saved) => saved.work,
+        );
+        toastManager.add({ type: result.found === 0 ? "info" : "success", title: result.message });
+      } catch (cause) {
+        toastManager.add({
+          type: "error",
+          title: gt("Could not import the project's tokens"),
+          description: cause instanceof Error ? cause.message : undefined,
+        });
+      }
+    },
+  };
+}

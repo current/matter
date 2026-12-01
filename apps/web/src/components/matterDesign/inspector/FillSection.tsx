@@ -50,6 +50,7 @@ import {
   type ImageFit,
   type StylePatch,
 } from "./inspectorValues";
+import { tokenReference } from "./inspectorTokens";
 import { BLEND_MODES } from "./StyleSections";
 import { resolveCssColor, type InspectorModel, type InspectorTarget } from "./useInspectorModel";
 
@@ -82,9 +83,11 @@ function fillsOf(target: InspectorTarget): Fill[] {
   // A colour wider than sRGB stays as written, so the picker can show it as clipped.
   const specified = target.specified("background-color");
   const wide = specified && parseWideColor(specified) ? specified : null;
+  // A token binding stays a binding, even while its token resolves to nothing.
+  const bound = tokenReference(specified) ? specified.trim() : null;
   return parseFills({
     image: target.specified("background-image") || "none",
-    color: color && color.a > 0 ? (wide ?? toCssColor(color)) : null,
+    color: bound ?? (color && color.a > 0 ? (wide ?? toCssColor(color)) : null),
     blend: target.specified("background-blend-mode"),
     size: target.specified("background-size"),
     position: target.specified("background-position"),
