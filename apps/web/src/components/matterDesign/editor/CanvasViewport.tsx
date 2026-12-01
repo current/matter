@@ -721,7 +721,7 @@ export function CanvasViewport({
     >
       <div ref={setArrowUnderlay} className="pointer-events-none absolute inset-0" aria-hidden />
       {/* The camera transform is written by useCanvasViewportCamera, outside React. */}
-      <div ref={world} className="absolute top-0 left-0 origin-top-left">
+      <div ref={world} data-canvas-world="" className="absolute top-0 left-0 origin-top-left">
         {frames.map((frame) => (
           <CanvasFrameView
             key={frame.id}

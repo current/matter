@@ -102,7 +102,7 @@ const viewportOf = (label: string) =>
   document.querySelector<HTMLElement>(`[data-testid="${label}"] [data-canvas-viewport]`)!;
 /** The camera a window shows, read from its world transform. */
 function camera(label: string) {
-  const world = viewportOf(label).firstElementChild as HTMLElement;
+  const world = viewportOf(label).querySelector<HTMLElement>("[data-canvas-world]")!;
   const match = /translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\) scale\(([\d.e-]+)\)/.exec(
     world.style.transform,
   );
