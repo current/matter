@@ -7,7 +7,6 @@ const toasts = vi.hoisted(() => ({
 }));
 vi.mock("../../ui/toast", () => ({ toastManager: toasts }));
 
-import { DEFAULT_TOAST_TIMEOUT_MS } from "../../ui/toast.logic";
 import { useCanvasEditorStore } from "../canvasStores";
 import { CANVAS_JOB_TOAST_DELAY_MS, runCanvasJob, showHiddenCanvasComments } from "./canvasToasts";
 
@@ -39,7 +38,7 @@ describe("runCanvasJob", () => {
     expect(toasts.update).toHaveBeenCalledWith("toast1", {
       type: "success",
       title: "Exported 2 files",
-      timeout: DEFAULT_TOAST_TIMEOUT_MS,
+      timeout: 5_000,
     });
     expect(toasts.add).toHaveBeenCalledTimes(1);
   });
@@ -54,7 +53,7 @@ describe("runCanvasJob", () => {
       type: "error",
       title: "Export failed",
       description: "disk full",
-      timeout: DEFAULT_TOAST_TIMEOUT_MS,
+      timeout: 5_000,
     });
   });
 

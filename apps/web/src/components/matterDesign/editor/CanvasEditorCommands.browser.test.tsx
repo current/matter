@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type { ContextMenuItem } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -17,11 +18,7 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { formatShortcutLabel } from "~/keybindings";
 import { toastManager } from "../../ui/toast";
@@ -324,8 +321,7 @@ describe("canvas editor commands", () => {
     /** The rows' keys as the menu shows them, by row id. */
     const keys = (items: ContextMenuItem<string>[]) => {
       const shown: Record<string, string | undefined> = {};
-      const spelled = (item: ContextMenuItem<string>) =>
-        item.shortcut && formatShortcutLabel(item.shortcut);
+      const spelled = (item: ContextMenuItem<string>) => item.detail;
       for (const item of items) {
         shown[item.children ? `${item.id}/parent` : item.id] = spelled(item);
         for (const child of item.children ?? []) shown[child.id] = spelled(child);

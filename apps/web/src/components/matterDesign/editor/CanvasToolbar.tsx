@@ -343,7 +343,11 @@ export function CanvasZoomMenu({
             <MenuTrigger
               render={
                 variant === "topbar" ? (
-                  <Button variant="ghost" size="xs" className={cn("gap-1 tabular-nums", className)} />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className={cn("gap-1 tabular-nums", className)}
+                  />
                 ) : (
                   <Button
                     variant="ghost"

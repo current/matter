@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,11 +15,7 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { useCanvasEditorStore } from "../canvasStores";
 import { flushCanvasCameras } from "./canvasCamera";

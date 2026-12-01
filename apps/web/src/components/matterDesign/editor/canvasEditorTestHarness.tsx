@@ -16,24 +16,59 @@ import type {
   DesignLayerTree,
 } from "@t3tools/contracts";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Profiler, useState, type ReactNode } from "react";
-import { vi } from "vite-plus/test";
-import { render } from "vitest-browser-react";
-import { SidebarProvider } from "../../ui/sidebar";
+import { afterEach, vi } from "vite-plus/test";
+import { ensureLocalApi } from "~/localApi";
+import { render, type Screen } from "../../../../test/render";
+import { TooltipProvider } from "../../ui/tooltip";
 import { useCanvasEditorStore, type CanvasSelectionItem } from "../canvasStores";
-import { canvasWorkQueryKey, canvasWorkQueryOptions } from "../canvasWorkCache";
+import {
+  CanvasCacheProvider,
+  createCanvasCache,
+  getCanvasWork,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
+} from "../canvasWorkCache";
+import type { MatterDesignApi } from "../lib/matterDesignApi";
 import { CanvasEditorProvider, useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import { CanvasInspector } from "../inspector/CanvasInspector";
 import { CanvasLayersPanel } from "./CanvasLayersPanel";
 import { CanvasViewport } from "./CanvasViewport";
 
 type Mock = ReturnType<typeof vi.fn>;
+/** What a test hands to `vi.mock("~/localApi")`: the local API plus the design RPCs under `canvas`. */
 export type CanvasNativeMock = {
   canvas: Record<string, Mock>;
   contextMenu: { show: Mock };
   dialogs: { confirm: Mock };
 };
+
+/** The design RPCs of the mocked local API, read at call time so a test can swap a mock. */
+export const canvasTestApi = new Proxy({} as MatterDesignApi, {
+  get: (_target, key) => (ensureLocalApi() as unknown as CanvasNativeMock).canvas[key as string],
+});
+
+/** A cache over the mocked RPCs, seeded with `work`, as the design scope provides one. */
+export function canvasTestCache(work?: CanvasWork): CanvasCache {
+  const cache = createCanvasCache(canvasTestApi);
+  if (work) storeCanvasWork(cache, work);
+  return cache;
+}
+
+const openScreens = new Set<Screen>();
+// Screens mounted through the harness unmount after each test, pass or fail.
+afterEach(async () => {
+  for (const screen of openScreens) await screen[Symbol.asyncDispose]();
+  openScreens.clear();
+});
+
+/** Matter's `render`, unmounted after the test like every harness mount. */
+export async function renderCanvas(...args: Parameters<typeof render>): Promise<Screen> {
+  const screen = await render(...args);
+  openScreens.add(screen);
+  return screen;
+}
 
 export const at = (second: number) => new Date(Date.UTC(2026, 10, 10, 0, 0, second)).toISOString();
 
@@ -327,7 +362,7 @@ function Window({
   pages: boolean;
   children?: ReactNode;
 }) {
-  const { data } = useQuery({ ...canvasWorkQueryOptions("work1"), enabled: false });
+  const { data } = useCanvasWork("work1", { enabled: false });
   const [pageId, setPageId] = useState("page1");
   if (!data) return null;
   return (
@@ -381,11 +416,10 @@ export async function mountCanvas(
     pages?: boolean;
   } = {},
 ) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(canvasWorkQueryKey("work1"), work);
+  const cache = canvasTestCache(work);
   const screen = await render(
-    <QueryClientProvider client={client}>
-      <SidebarProvider>
+    <CanvasCacheProvider cache={cache}>
+      <TooltipProvider>
         <Window
           readOnly={readOnly}
           layers={layers}
@@ -393,20 +427,22 @@ export async function mountCanvas(
           toolbar={toolbar}
           pages={pages}
         />
-      </SidebarProvider>
-    </QueryClientProvider>,
+      </TooltipProvider>
+    </CanvasCacheProvider>,
+    { router: false },
   );
+  openScreens.add(screen);
   const root = document.querySelector<HTMLElement>("[data-canvas-viewport]")!;
   const layer = (layerId: string, frameId = "f1") =>
     host(frameId).shadowRoot?.querySelector<HTMLElement>(`[data-matter-layer-id="${layerId}"]`) ??
     null;
   return {
-    client,
+    cache,
     screen,
     root,
     host,
     layer,
-    cached: () => client.getQueryData<CanvasWork>(canvasWorkQueryKey("work1"))!,
+    cached: () => getCanvasWork(cache, "work1")!,
   };
 }
 

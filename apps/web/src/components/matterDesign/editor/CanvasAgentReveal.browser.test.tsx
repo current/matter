@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type { DesignFrame } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -17,13 +18,15 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { canvasWorkQueryKey } from "../canvasWorkCache";
+import {
+  CanvasCacheProvider,
+  getCanvasWork,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
+} from "../canvasWorkCache";
 import { useCanvasActivityStore } from "../canvasStores";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
@@ -100,7 +103,7 @@ async function mountWithOffscreenFrame(fromRight = -40) {
     width: 200,
     height: 150,
   });
-  mountedCanvas.client.setQueryData(canvasWorkQueryKey("work1"), workOf([f1, f2]));
+  storeCanvasWork(mountedCanvas.cache, workOf([f1, f2]));
   await vi.waitFor(() =>
     expect(document.querySelector('[data-canvas-frame-id="f2"]')).toBeTruthy(),
   );
@@ -173,8 +176,8 @@ describe("revealing what an agent works on", () => {
       // Half of it on the canvas: in view enough, so the camera stays where the user put it.
       const camera = mounted.editor!.camera.get();
       const width = 200 * camera.zoom;
-      half.client.setQueryData(
-        canvasWorkQueryKey("work1"),
+      storeCanvasWork(
+        half.cache,
         workOf([
           f1,
           frameOf("f2", [], [], {

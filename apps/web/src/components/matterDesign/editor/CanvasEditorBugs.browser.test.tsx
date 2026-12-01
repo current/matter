@@ -1,11 +1,10 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type { CanvasCommentThread, CanvasEditLayersInput, CanvasWork } from "@t3tools/contracts";
 import { serializeDesignLayers } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { userEvent } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { render } from "vitest-browser-react";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -19,17 +18,18 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { fitDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
-import { SidebarProvider } from "../../ui/sidebar";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
-import { canvasWorkQueryKey, canvasWorkQueryOptions } from "../canvasWorkCache";
+import {
+  CanvasCacheProvider,
+  getCanvasWork,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
+} from "../canvasWorkCache";
 import { CanvasEditorProvider, useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import {
   element,
@@ -45,6 +45,8 @@ import {
   text,
   viewportPoint,
   workOf,
+  canvasTestCache,
+  renderCanvas,
 } from "./canvasEditorTestHarness";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -956,7 +958,7 @@ function Capture({ index }: { index: number }) {
   return null;
 }
 function TwoEditors() {
-  const { data } = useQuery({ ...canvasWorkQueryOptions("work1"), enabled: false });
+  const { data } = useCanvasWork("work1", { enabled: false });
   if (!data) return null;
   return (
     <>
@@ -985,15 +987,13 @@ describe("canvas undo groups (B17)", () => {
   it("keeps another editor's change out of an open undo group", async () => {
     const work = workOf([f1]);
     const server = serveCanvas(native, work);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(canvasWorkQueryKey("work1"), work);
+    const client = canvasTestCache();
+    storeCanvasWork(client, work);
     twoEditors.length = 0;
-    const screen = await render(
-      <QueryClientProvider client={client}>
-        <SidebarProvider>
-          <TwoEditors />
-        </SidebarProvider>
-      </QueryClientProvider>,
+    const screen = await renderCanvas(
+      <CanvasCacheProvider cache={client}>
+        <TwoEditors />
+      </CanvasCacheProvider>,
     );
     try {
       await vi.waitFor(() => expect(twoEditors.filter(Boolean)).toHaveLength(2));

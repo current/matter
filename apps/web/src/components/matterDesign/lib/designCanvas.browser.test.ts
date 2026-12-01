@@ -156,7 +156,7 @@ const control = (id: string, tag: string, attributes: Record<string, string> = {
 });
 
 it("draws inert form controls enabled in the frame's font, and they still take no input", async () => {
-  const { userEvent } = await import("vitest/browser");
+  const { userEvent } = await import("vite-plus/test/browser");
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px";
   document.body.append(host);
@@ -268,7 +268,7 @@ it("zooms around the cursor and fits content", () => {
 });
 
 it("keeps checkboxes, radios and sliders enabled-looking but inert: no focus, no check, no drag", async () => {
-  const { userEvent } = await import("vitest/browser");
+  const { userEvent } = await import("vite-plus/test/browser");
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px";
   document.body.append(host);

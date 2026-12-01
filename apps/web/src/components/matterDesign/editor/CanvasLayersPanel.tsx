@@ -630,11 +630,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                         <InheritedLockDot label={gt("Locked by a parent layer")} />
                       ) : (
                         <LayerFlagButton
-                          label={
-                            row.locked
-                              ? gt("Unlock")
-                              : gt("Lock")
-                          }
+                          label={row.locked ? gt("Unlock") : gt("Lock")}
                           active={row.locked}
                           shortcut={canvasShortcutLabelFor({ id: "toggle-locked" })}
                           onClick={() => void flagRow(row, LAYER_LOCKED_ATTRIBUTE, !row.locked)}
@@ -647,9 +643,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                         </LayerFlagButton>
                       )}
                       <LayerFlagButton
-                        label={
-                          row.hidden ? gt("Show") : gt("Hide")
-                        }
+                        label={row.hidden ? gt("Show") : gt("Hide")}
                         active={row.hidden}
                         shortcut={canvasShortcutLabelFor({ id: "toggle-hidden" })}
                         onClick={() => void flagRow(row, LAYER_HIDDEN_ATTRIBUTE, !row.hidden)}
@@ -767,7 +761,7 @@ function LayerFlagMarker({
       role="img"
       aria-label={label}
       data-layer-flag-marker={flag}
-      className="flex size-6 items-center justify-center text-[var(--color-text-foreground-secondary)]"
+      className="flex size-6 items-center justify-center text-muted-foreground"
     >
       {children}
     </span>

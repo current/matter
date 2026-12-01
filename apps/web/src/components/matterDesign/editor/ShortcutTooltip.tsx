@@ -11,7 +11,11 @@ export function ShortcutTooltip({
   return (
     <span className="flex items-center gap-2">
       {label}
-      {shortcut ? <Kbd className="h-4 min-w-4">{shortcut}</Kbd> : null}
+      {shortcut ? (
+        <Kbd aria-label={shortcut} className="h-4 min-w-4">
+          {shortcut}
+        </Kbd>
+      ) : null}
     </span>
   );
 }

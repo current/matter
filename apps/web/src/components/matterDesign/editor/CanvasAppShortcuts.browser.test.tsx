@@ -1,7 +1,7 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
-import type { KeybindingRule, ResolvedKeybindingRule } from "@t3tools/contracts";
-import { compileKeybindingRule } from "@synara/shared/keybindingRules";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { designTextRuns } from "@t3tools/shared/matterDesign/designCanvasText";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -19,13 +19,8 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { matchesFixedShortcut } from "../../../fixedShortcuts";
 import { resolveShortcutCommand } from "../../../keybindings";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
@@ -45,30 +40,15 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const modKey = isMac ? "Meta" : "Control";
 const chord = (key: string) => `{${modKey}>}${key}{/${modKey}}`;
 
-// The app's own default bindings for the chords the canvas also uses (apps/server keybindings),
-// compiled by the same compiler the app resolves them with.
-const RULES: KeybindingRule[] = [
-  { key: "mod+b", command: "sidebar.toggle", when: "!terminalFocus" },
-  { key: "mod+i", command: "sidebar.importThread", when: "!terminalFocus" },
-  { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
-];
-const KEYBINDINGS: ResolvedKeybindingRule[] = RULES.map((rule) => compileKeybindingRule(rule)!);
-
 /**
- * The app's global shortcut listener as `routes/_chat.tsx` installs it: on the window, in the
- * capture phase, so it sees every key before the canvas. A command it resolves is run and the
- * key is stopped there.
+ * Matter's own listeners resolve the default bindings (⌘B sidebar, ⌘D diff, ⌘[ back) on the window
+ * in the capture phase, so they see every key before the canvas. A command they resolve runs and
+ * the key stops there.
  */
 const fired: string[] = [];
 function appShortcuts(event: KeyboardEvent) {
-  if (matchesFixedShortcut(event, "navigation.back", "MacIntel")) {
-    event.preventDefault();
-    event.stopPropagation();
-    fired.push("navigation.back");
-    return;
-  }
-  const command = resolveShortcutCommand(event, KEYBINDINGS, {
-    context: { terminalFocus: false, terminalOpen: false },
+  const command = resolveShortcutCommand(event, DEFAULT_RESOLVED_KEYBINDINGS, {
+    context: { terminalFocus: false },
   });
   if (!command) return;
   event.preventDefault();

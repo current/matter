@@ -67,14 +67,8 @@ const PASTE_PRESS = { key: "v", mod: true };
 const TEXT_ACTIONS = {
   "text-bold": [msg("Bold"), { id: "text-format", format: "bold" }],
   "text-italic": [msg("Italic"), { id: "text-format", format: "italic" }],
-  "text-underline": [
-    msg("Underline"),
-    { id: "text-format", format: "underline" },
-  ],
-  "text-strikethrough": [
-    msg("Strikethrough"),
-    { id: "text-format", format: "strikethrough" },
-  ],
+  "text-underline": [msg("Underline"), { id: "text-format", format: "underline" }],
+  "text-strikethrough": [msg("Strikethrough"), { id: "text-format", format: "strikethrough" }],
   "text-left": [msg("Align text left"), { id: "text-align", align: "left" }],
   "text-center": [msg("Center text"), { id: "text-align", align: "center" }],
   "text-right": [msg("Align text right"), { id: "text-align", align: "right" }],
@@ -106,21 +100,18 @@ export async function showCanvasEmptyMenu(input: {
       ? []
       : [{ id: "paste" as const, label: m(msg("Paste")), ...keyOf(PASTE_PRESS) }]),
     ...(input.hasFrames
-      ? contextMenuGroup<EmptyAction>(
-          { id: "next-frame", label: m(msg("Go to frame")) },
-          [
-            {
-              id: "next-frame",
-              label: m(msg("Next frame")),
-              ...keyOf({ id: "frame-step", step: 1 }),
-            },
-            {
-              id: "previous-frame",
-              label: m(msg("Previous frame")),
-              ...keyOf({ id: "frame-step", step: -1 }),
-            },
-          ],
-        )
+      ? contextMenuGroup<EmptyAction>({ id: "next-frame", label: m(msg("Go to frame")) }, [
+          {
+            id: "next-frame",
+            label: m(msg("Next frame")),
+            ...keyOf({ id: "frame-step", step: 1 }),
+          },
+          {
+            id: "previous-frame",
+            label: m(msg("Previous frame")),
+            ...keyOf({ id: "frame-step", step: -1 }),
+          },
+        ])
       : []),
     {
       id: "toggle-ui",
@@ -283,31 +274,28 @@ export async function showCanvasContextMenu(input: {
       { id: "select-children", label: m(msg("Select children")) },
     ]),
     ...(writable && layers.length
-      ? contextMenuGroup<Action>(
-          { id: "front", label: m(msg("Arrange")), separatorBefore: true },
-          [
-            {
-              id: "front",
-              label: m(msg("Bring to front")),
-              ...keyOf({ id: "arrange", mode: "front" }),
-            },
-            {
-              id: "forward",
-              label: m(msg("Bring forward")),
-              ...keyOf({ id: "arrange", mode: "forward" }),
-            },
-            {
-              id: "backward",
-              label: m(msg("Send backward")),
-              ...keyOf({ id: "arrange", mode: "backward" }),
-            },
-            {
-              id: "back",
-              label: m(msg("Send to back")),
-              ...keyOf({ id: "arrange", mode: "back" }),
-            },
-          ],
-        )
+      ? contextMenuGroup<Action>({ id: "front", label: m(msg("Arrange")), separatorBefore: true }, [
+          {
+            id: "front",
+            label: m(msg("Bring to front")),
+            ...keyOf({ id: "arrange", mode: "front" }),
+          },
+          {
+            id: "forward",
+            label: m(msg("Bring forward")),
+            ...keyOf({ id: "arrange", mode: "forward" }),
+          },
+          {
+            id: "backward",
+            label: m(msg("Send backward")),
+            ...keyOf({ id: "arrange", mode: "backward" }),
+          },
+          {
+            id: "back",
+            label: m(msg("Send to back")),
+            ...keyOf({ id: "arrange", mode: "back" }),
+          },
+        ])
       : []),
     // Text layers (or text inside the selection) get the text keys' formats and alignments.
     ...(writable && commands.hasTextTargets()
@@ -346,17 +334,13 @@ export async function showCanvasContextMenu(input: {
               },
           {
             id: "hide" as const,
-            label: flagged(LAYER_HIDDEN_ATTRIBUTE)
-              ? m(msg("Show"))
-              : m(msg("Hide")),
+            label: flagged(LAYER_HIDDEN_ATTRIBUTE) ? m(msg("Show")) : m(msg("Hide")),
             separatorBefore: true,
             ...keyOf({ id: "toggle-hidden" }),
           },
           {
             id: "lock" as const,
-            label: flagged(LAYER_LOCKED_ATTRIBUTE)
-              ? m(msg("Unlock"))
-              : m(msg("Lock")),
+            label: flagged(LAYER_LOCKED_ATTRIBUTE) ? m(msg("Unlock")) : m(msg("Lock")),
             ...keyOf({ id: "toggle-locked" }),
           },
         ]
@@ -435,9 +419,7 @@ export async function showCanvasContextMenu(input: {
       commands.copyStyles();
       return showCanvasToast(m(msg("Styles copied")));
     case "paste-styles":
-      return void commands
-        .pasteStyles()
-        .then(() => showCanvasToast(m(msg("Styles pasted"))));
+      return void commands.pasteStyles().then(() => showCanvasToast(m(msg("Styles pasted"))));
     case "select-parent":
       return commands.selectParent();
     case "select-children":

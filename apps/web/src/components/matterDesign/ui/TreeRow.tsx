@@ -54,8 +54,7 @@ export const TREE_SECTION_LABEL_CLASS_NAME = cn(
 // Rows inside a selected subtree take the hover tone.
 const TREE_ROW_TINT_CLASS_NAME = "bg-accent/40";
 // The sidebar's row hover, held while something else points at the row (the canvas pointer).
-const TREE_ROW_HOVERED_CLASS_NAME =
-  "bg-accent/60 text-foreground";
+const TREE_ROW_HOVERED_CLASS_NAME = "bg-accent/60 text-foreground";
 
 /** `deep` (an Alt-click on the chevron) opens or closes the whole subtree. */
 type TreeRowDisclosure = { open: boolean; onToggle: (deep?: boolean) => void };

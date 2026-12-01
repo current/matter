@@ -8,11 +8,11 @@ export function useCanvasAgentProvider(
   threadId: ThreadId | null | undefined,
 ): { driver: ProviderDriverKind; name: string } | null {
   const { environmentId } = useCanvasCache();
-  const shell = useThreadShell(threadId ? { environmentId, threadId } : null);
-  const providers = useEnvironmentProviders().get(environmentId);
-  if (!shell) return null;
+  const shell = useThreadShell(threadId && environmentId ? { environmentId, threadId } : null);
+  const providers = useEnvironmentProviders();
+  if (!shell || !environmentId) return null;
   const instanceId = shell.runtime?.providerInstanceId ?? shell.modelSelection.instanceId;
-  const provider = providers?.find((item) => item.instanceId === instanceId);
+  const provider = providers.get(environmentId)?.find((item) => item.instanceId === instanceId);
   if (!provider) return null;
   return {
     driver: provider.driver,

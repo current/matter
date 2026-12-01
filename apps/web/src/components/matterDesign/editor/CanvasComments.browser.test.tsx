@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type {
   CanvasCommentChangeInput,
@@ -6,27 +7,22 @@ import type {
   CanvasWork,
   DesignFrame,
 } from "@t3tools/contracts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { render } from "vitest-browser-react";
 
 const native = vi.hoisted(() => ({
   canvas: { changeComments: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { SidebarProvider } from "../../ui/sidebar";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
 import { CanvasCommentLayer } from "./CanvasComments";
 import { CanvasCommentsPanel, canvasCommentCount } from "./CanvasCommentsPanel";
+import { CanvasCacheProvider } from "../canvasWorkCache";
+import { canvasTestCache, renderCanvas } from "./canvasEditorTestHarness";
 import { CanvasEditorProvider, useCanvasEditor } from "./CanvasEditorContext";
 import { CanvasFrameView } from "./CanvasFrameView";
 
@@ -177,23 +173,21 @@ async function mount({
   pending = null,
   readOnly = false,
 }: { threads?: CanvasCommentThread[]; pending?: Pending | null; readOnly?: boolean } = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <SidebarProvider>
-        <CanvasEditorProvider
-          work={workWith(threads)}
-          pageId="page1"
-          readOnly={readOnly}
-          onAskAgent={askAgent}
-        >
-          <div className="flex">
-            <CanvasCommentsPanel className="w-[216px] shrink-0 border-e" />
-            <Stage initialPending={pending} />
-          </div>
-        </CanvasEditorProvider>
-      </SidebarProvider>
-    </QueryClientProvider>,
+  const client = canvasTestCache();
+  return renderCanvas(
+    <CanvasCacheProvider cache={client}>
+      <CanvasEditorProvider
+        work={workWith(threads)}
+        pageId="page1"
+        readOnly={readOnly}
+        onAskAgent={askAgent}
+      >
+        <div className="flex">
+          <CanvasCommentsPanel className="w-[216px] shrink-0 border-e" />
+          <Stage initialPending={pending} />
+        </div>
+      </CanvasEditorProvider>
+    </CanvasCacheProvider>,
   );
 }
 

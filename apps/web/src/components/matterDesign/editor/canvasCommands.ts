@@ -192,9 +192,10 @@ export function makeCanvasCommands(
         await editor.run({
           kind: "edit",
           frameId,
-          operations: topLayers(editor.layers(frameId), ids).map(
-            (nodeId): DesignLayerEdit => ({ type: "delete", nodeId }),
-          ),
+          operations: topLayers(editor.layers(frameId), ids).map((nodeId): DesignLayerEdit => ({
+            type: "delete",
+            nodeId,
+          })),
         });
       }
       editor.select([]);
@@ -404,9 +405,11 @@ export function makeCanvasCommands(
       await editor.run({
         kind: "edit",
         frameId: first.frameId,
-        operations: ids.map(
-          (nodeId): DesignLayerEdit => ({ type: "move", nodeId, parentId: wrapper }),
-        ),
+        operations: ids.map((nodeId): DesignLayerEdit => ({
+          type: "move",
+          nodeId,
+          parentId: wrapper,
+        })),
       });
       editor.select([{ kind: "layer", frameId: first.frameId, layerId: wrapper }]);
     });
@@ -429,14 +432,12 @@ export function makeCanvasCommands(
           kind: "edit",
           frameId: item.frameId,
           operations: [
-            ...node.children.map(
-              (nodeId): DesignLayerEdit => ({
-                type: "move",
-                nodeId,
-                parentId,
-                beforeId: item.layerId,
-              }),
-            ),
+            ...node.children.map((nodeId): DesignLayerEdit => ({
+              type: "move",
+              nodeId,
+              parentId,
+              beforeId: item.layerId,
+            })),
             { type: "delete", nodeId: item.layerId },
           ],
         });
@@ -656,13 +657,11 @@ export function makeCanvasCommands(
           await editor.run({
             kind: "edit",
             frameId: frame.id,
-            operations: locked.map(
-              (nodeId): DesignLayerEdit => ({
-                type: "set_attributes",
-                nodeId,
-                attributes: { [LAYER_LOCKED_ATTRIBUTE]: null },
-              }),
-            ),
+            operations: locked.map((nodeId): DesignLayerEdit => ({
+              type: "set_attributes",
+              nodeId,
+              attributes: { [LAYER_LOCKED_ATTRIBUTE]: null },
+            })),
           });
       }
     });
@@ -712,13 +711,11 @@ export function makeCanvasCommands(
         await editor.run({
           kind: "edit",
           frameId,
-          operations: ids.map(
-            (nodeId): DesignLayerEdit => ({
-              type: "set_attributes",
-              nodeId,
-              attributes: { [name]: on ? "true" : null },
-            }),
-          ),
+          operations: ids.map((nodeId): DesignLayerEdit => ({
+            type: "set_attributes",
+            nodeId,
+            attributes: { [name]: on ? "true" : null },
+          })),
         });
     });
   };
@@ -829,14 +826,12 @@ export function makeCanvasCommands(
         await editor.run({
           kind: "edit",
           frameId: target.frameId,
-          operations: local.map(
-            (item): DesignLayerEdit => ({
-              type: "move",
-              nodeId: item.layerId,
-              parentId: target.parentId,
-              ...(target.beforeId ? { beforeId: target.beforeId } : {}),
-            }),
-          ),
+          operations: local.map((item): DesignLayerEdit => ({
+            type: "move",
+            nodeId: item.layerId,
+            parentId: target.parentId,
+            ...(target.beforeId ? { beforeId: target.beforeId } : {}),
+          })),
         });
       moved.push(...local);
       const destination = editor.frame(target.frameId);
