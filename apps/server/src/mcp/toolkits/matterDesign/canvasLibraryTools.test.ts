@@ -566,7 +566,7 @@ it("passes the golden sequence: frame, card, tree, restyle without a revision, s
             height: id === primary ? 40 : 24,
           })),
         }
-      : { error: "no image in this test" },
+      : { png: pngBase64(4, 4), width: 4, height: 4 },
   );
 
   const before = textOf(await invoke("design_read_layers", { ...page, frameId: "card" }));
@@ -592,6 +592,8 @@ it("passes the golden sequence: frame, card, tree, restyle without a revision, s
   expect(found).toMatchObject({ total: 1, matches: [{ frameId: "card", tag: "button" }] });
   primary = found.matches[0].layerId;
 
+  // Two writes so far: the next one waits for a review.
+  await invoke("design_screenshot", { ...page, frameId: "card" });
   // Atomic: an unknown layer refuses the batch and the error names it.
   const refused = await invoke("design_edit_layers", {
     ...page,
@@ -1356,6 +1358,29 @@ it("keeps text-wrap balance and pretty through the import and style edits", asyn
   expect((await styles()).get(heading!)).toBe("margin:0;text-wrap:pretty");
 });
 
+it("refuses two HTML writes in one batch and asks for a review every few writes", async () => {
+  const { store, invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  jsonOf(await invoke("design_put_frame", { ...page, frame: { ...frame, html: "" } }));
+  const insert = { type: "insert_html", parentId: null, html: "<p>Row</p>" };
+  const edit = (mutationId: string, operations: unknown[]) =>
+    invoke("design_edit_layers", { ...page, edit: { frameId: "home", mutationId, operations } });
+  const before = JSON.stringify(await store.get("work"));
+  const refused = await edit("two", [insert, insert]);
+  expect(refused.isError).toBe(true);
+  expect(textOf(refused)).toContain("one visual group per call");
+  expect(JSON.stringify(await store.get("work"))).toBe(before);
+  // Calls count, refused ones too: with a window open, the third write waits for a screenshot.
+  openWindow(store, () => ({ png: pngBase64(4, 4), width: 4, height: 4 }));
+  const third = await edit("one", [insert]);
+  expect(third.isError).toBe(true);
+  expect(textOf(third)).toContain("review due");
+  expect((await invoke("design_screenshot", { ...page, frameId: "home" })).isError).not.toBe(true);
+  const landed = jsonOf(await edit("one", [insert]));
+  expect(Object.keys(landed).at(-1)).toBe("next");
+  expect(landed.next).toContain("design_screenshot after at most 1 more write");
+});
+
 it("leads a write's result with a notice when the chat's last screenshot got no verdict", async () => {
   // Two chats on one server: each owes its own verdict.
   const { store, invoke: invokeAs, callFor } = await setup();
@@ -1383,7 +1408,8 @@ it("leads a write's result with a notice when the chat's last screenshot got no 
     expect(
       (await invoke("design_screenshot", { ...page, frameId: "home" }, chat)).isError,
     ).not.toBe(true);
-  const noticeOf = (result: ToolResult) => Object.keys(jsonOf(result))[0] === "notice";
+  const noticeOf = (result: ToolResult) =>
+    String(jsonOf(result).notice ?? "").includes(CANVAS_VERDICT_MISSING);
 
   // No screenshot since the last write: no notice.
   expect(noticeOf(await write())).toBe(false);
@@ -1421,7 +1447,9 @@ it("leads a write's result with a notice when the chat's last screenshot got no 
   });
   expect(refused.isError).toBe(true);
   expect(noticeOf(await write())).toBe(true);
-  // Another chat's screenshot is that chat's review.
+  // Another chat's screenshot is that chat's review (this one reviews first: two writes since).
+  await shoot();
+  await write({ verdict });
   await shoot("other");
   expect(noticeOf(await write())).toBe(false);
   expect(noticeOf(await write({}, "other"))).toBe(true);
@@ -1491,7 +1519,7 @@ describe("tool surface and guide", () => {
   });
 
   it("puts the one-visual-group cadence in the write tools' own descriptions", () => {
-    expect(describeTool("design_edit_layers")).toContain("Each call adds ONE visual group");
+    expect(describeTool("design_edit_layers")).toContain("ONE visual group per call");
     expect(describeTool("design_put_frame")).toContain(
       "one visual group per design_edit_layers call",
     );

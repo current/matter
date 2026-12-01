@@ -30,6 +30,11 @@ export const DesignFrameId = Schema.String.check(
 );
 export const DesignLayerId = DesignFrameId;
 const LayerString = Schema.String.check(Schema.isMaxLength(DESIGN_CANVAS_MAX_SOURCE_BYTES));
+/** An agent's HTML write: its description is where agents read the size of one write. */
+const GroupHtml = LayerString.annotate({
+  description:
+    "ONE visual group, at most 12 elements (an inline SVG counts as one): one row, one heading block or one button group. A new section is its container with only the heading; its first row is the next call (parentId the container), never in the same HTML.",
+});
 /** Inline declarations of the frame itself (its fill, layout and padding). */
 export const DesignFrameStyle = Schema.String.check(Schema.isMaxLength(16 * 1024));
 export const DesignLayer = Schema.Union([
@@ -143,7 +148,7 @@ export const DesignLayerEdit = Schema.Union([
     type: Schema.Literal("insert_html"),
     parentId: Schema.NullOr(DesignLayerId),
     beforeId: Schema.optional(DesignLayerId),
-    html: LayerString,
+    html: GroupHtml,
     css: Schema.optional(LayerString),
     /** Reject an empty sanitized insert when it is replacing existing content. */
     requireContent: Schema.optional(Schema.Boolean),
@@ -165,7 +170,7 @@ export const DesignLayerEdit = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("replace_html"),
     nodeId: DesignLayerId,
-    html: LayerString,
+    html: GroupHtml,
     css: Schema.optional(LayerString),
   }),
 ]);

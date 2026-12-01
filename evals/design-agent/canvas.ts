@@ -1,3 +1,8 @@
+import {
+  groupLimitError,
+  makeDesignReviewTracker,
+} from "../../apps/server/src/mcp/toolkits/matterDesign/designReview.ts";
+import { CANVAS_SCREENSHOT_REVIEW } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import { attribute, htmlTags } from "./grade.ts";
 
 /** A tool result as the Messages API takes it. */
@@ -45,7 +50,8 @@ const numberOr = (value: unknown, fallback: number) =>
 /**
  * A fresh canvas that answers every `design_*` tool deterministically. It tracks canvases, pages,
  * frames and the layers HTML writes create, so ids the agent reads back are real; other edits
- * are acknowledged without changing state. Nothing renders: screenshots are a placeholder.
+ * are acknowledged without changing state. Nothing renders: screenshots are a placeholder. Review
+ * notices, the screenshot's review line and the one-group refusal come from the server's code.
  */
 export const makeFakeCanvas = (options: {
   readonly guideTopics: Readonly<Record<string, string>>;
@@ -59,6 +65,17 @@ export const makeFakeCanvas = (options: {
   let nextLayer = 1;
   let nextFrame = 1;
   let nextMutation = 1;
+  const review = makeDesignReviewTracker();
+  const chat = "eval";
+  /** Wraps a write's result as the server does: the notice first, the next step last. */
+  const reviewed = (verdict: unknown, htmls: ReadonlyArray<string>, body: object) => {
+    const { notice, next } = review.writeLanded(
+      chat,
+      typeof verdict === "string" ? verdict : undefined,
+      htmls,
+    );
+    return text({ ...(notice === undefined ? {} : { notice }), ...body, next });
+  };
 
   const frameById = (id: unknown) => frames.find((frame) => frame.id === id);
 
@@ -128,6 +145,8 @@ export const makeFakeCanvas = (options: {
     frames[0];
 
   const putFrame = (input: Readonly<Record<string, unknown>>): ToolResult => {
+    const due = review.writeCalled(chat, true);
+    if (due !== undefined) return text(due, true);
     const spec = isRecord(input.frame) ? input.frame : {};
     const html = typeof spec.html === "string" ? spec.html : "";
     const existing = frameById(spec.id);
@@ -158,15 +177,25 @@ export const makeFakeCanvas = (options: {
     frame.revision += 1;
     const rootNodeIds = addLayers(frame, html, null);
     if (existing === undefined) frames.push(frame);
-    return text({ frameId: frame.id, revision: frame.revision, rootNodeIds });
+    return reviewed(input.verdict, [html], {
+      frameId: frame.id,
+      revision: frame.revision,
+      rootNodeIds,
+    });
   };
 
   const editLayers = (input: Readonly<Record<string, unknown>>): ToolResult => {
+    const due = review.writeCalled(chat, true);
+    if (due !== undefined) return text(due, true);
     const edit = isRecord(input.edit) ? input.edit : {};
     const frame = frameById(edit.frameId);
     if (frame === undefined)
       return text(`No frame ${String(edit.frameId)}. Read the canvas for frame ids.`, true);
     const operations = Array.isArray(edit.operations) ? edit.operations : [];
+    const refusal = groupLimitError(
+      operations.filter(isRecord).map((op) => ({ type: String(op.type) })),
+    );
+    if (refusal !== undefined) return text(refusal, true);
     const known = (id: unknown) => frame.layers.some((layer) => layer.id === id);
     for (const [index, operation] of operations.entries()) {
       if (!isRecord(operation)) continue;
@@ -201,13 +230,19 @@ export const makeFakeCanvas = (options: {
       }
     }
     frame.revision += 1;
-    return text({
-      frameId: frame.id,
-      mutationId: typeof edit.mutationId === "string" ? edit.mutationId : `m${nextMutation++}`,
-      revision: frame.revision,
-      createdNodeIds,
-      dropped: [],
-    });
+    return reviewed(
+      input.verdict,
+      operations.flatMap((operation) =>
+        isRecord(operation) && typeof operation.html === "string" ? [operation.html] : [],
+      ),
+      {
+        frameId: frame.id,
+        mutationId: typeof edit.mutationId === "string" ? edit.mutationId : `m${nextMutation++}`,
+        revision: frame.revision,
+        createdNodeIds,
+        dropped: [],
+      },
+    );
   };
 
   return (tool: string, raw: unknown): ToolResult => {
@@ -269,15 +304,24 @@ export const makeFakeCanvas = (options: {
       case "design_screenshot": {
         const frame = targetFrame(input);
         if (frame === undefined) return text("No frames on this page yet.", true);
+        review.screenshotTaken(chat);
+        // As the server sends it: the ids, the image, then the review line.
         return {
           content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                frameId: frame.id,
+                layerId: typeof input.layerId === "string" ? input.layerId : null,
+              }),
+            },
             {
               type: "image",
               source: { type: "base64", media_type: "image/png", data: options.placeholderPng },
             },
             {
               type: "text",
-              text: `Screenshot of frame "${frame.title}" (${frame.width}×${frame.height}, revision ${frame.revision}). Rendering is unavailable in this environment, so the image is a blank placeholder.`,
+              text: `Rendering is unavailable in this environment, so the image of "${frame.title}" is blank: review the HTML you wrote instead. ${CANVAS_SCREENSHOT_REVIEW}`,
             },
           ],
           isError: false,
@@ -286,6 +330,7 @@ export const makeFakeCanvas = (options: {
       case "design_list_comments":
         return text({ comments: [] });
       case "design_finish":
+        review.sessionEnded(chat);
         return text({ finished: true });
       default:
         return text({ ok: true });
