@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -52,13 +53,17 @@ export const MatterTask = Schema.Struct({
   workspaceMode: MatterTaskWorkspaceMode,
   interactionMode: MatterTaskInteractionMode,
   linkedThreadRef: Schema.NullOr(MatterTaskThreadRef),
+  /** The agent thread that filed this task; null when a person added it. */
+  createdByThreadRef: Schema.NullOr(MatterTaskThreadRef).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   createdAt: Schema.String,
   updatedAt: Schema.String,
   completedAt: Schema.NullOr(Schema.String),
 });
 export type MatterTask = typeof MatterTask.Type;
 
-/** Fields a client may set; the server owns `id`, timestamps and `completedAt`. */
+/** Fields a client may set; the server owns `id`, `createdByThreadRef`, timestamps and `completedAt`. */
 const EditableFields = {
   note: Schema.optionalKey(TaskNote),
   status: Schema.optionalKey(MatterTaskStatus),

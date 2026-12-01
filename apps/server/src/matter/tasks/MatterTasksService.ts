@@ -4,6 +4,7 @@ import {
   type MatterTaskCreateRequest,
   type MatterTaskReorderRequest,
   type MatterTaskStatus,
+  type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -46,6 +47,7 @@ export class MatterTasksService extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<MatterTask>, MatterTasksError>;
     readonly create: (
       input: MatterTaskCreateRequest,
+      options?: { readonly createdByThreadRef?: MatterTaskThreadRef | null },
     ) => Effect.Effect<MatterTask, MatterTasksError>;
     readonly update: (
       id: string,
@@ -153,7 +155,10 @@ export const make = Effect.gen(function* () {
     return sortTasks((yield* load()).tasks);
   }).pipe(Effect.withSpan("MatterTasksService.list"));
 
-  const create = Effect.fn("MatterTasksService.create")(function* (input: MatterTaskCreateRequest) {
+  const create = Effect.fn("MatterTasksService.create")(function* (
+    input: MatterTaskCreateRequest,
+    options?: { readonly createdByThreadRef?: MatterTaskThreadRef | null },
+  ) {
     return yield* writeLock.withPermit(
       Effect.gen(function* () {
         const { tasks } = yield* load();
@@ -174,6 +179,7 @@ export const make = Effect.gen(function* () {
           workspaceMode: input.workspaceMode ?? "local",
           interactionMode: input.interactionMode ?? "default",
           linkedThreadRef: input.linkedThreadRef ?? null,
+          createdByThreadRef: options?.createdByThreadRef ?? null,
           createdAt: now,
           updatedAt: now,
           completedAt: completedAtFor(null, status, now),
