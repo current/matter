@@ -269,6 +269,13 @@ function frameFlag(frame: DesignFrame, name: "hidden" | "locked", value: boolean
   return value ? { ...rest, [name]: true } : rest;
 }
 
+/** A frame's link to its live page: a patch's string sets it, null clears it. */
+function frameLiveUrl(frame: DesignFrame, value: string | null | undefined) {
+  if (value === undefined) return frame;
+  const { liveUrl: _previous, ...rest } = frame;
+  return value === null ? rest : { ...rest, liveUrl: value };
+}
+
 export function makeCanvasLibraryStore(stateDir: string) {
   const directory = NodePath.join(stateDir, "matter-design", "library");
   // Content-addressed and shared by every work, so duplicates and repeated fonts cost nothing.
@@ -1109,7 +1116,8 @@ export function makeCanvasLibraryStore(stateDir: string) {
                     "locked",
                     patch.locked,
                   );
-                });
+                })
+                .map((frame) => frameLiveUrl(frame, patches.get(frame.id)?.liveUrl));
               const removed = new Set(
                 [...patches.values()].filter((patch) => patch.remove).map((patch) => patch.id),
               );

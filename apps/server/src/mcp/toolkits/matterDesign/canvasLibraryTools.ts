@@ -134,6 +134,7 @@ const frameSummary = (frame: DesignFrame) => ({
   style: frame.style ?? "",
   layers: frame.layers.nodes.length,
   rootNodeIds: frame.layers.roots,
+  ...(frame.liveUrl ? { liveUrl: frame.liveUrl } : {}),
 });
 
 /** What a write result says about the frame's height: hugging frames report the measured one. */

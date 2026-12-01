@@ -7,6 +7,7 @@ import { ScrollArea } from "../../ui/scroll-area";
 import { selectionKey } from "../canvasStores";
 import { canvasTextSession, INSPECTOR_ROOT_ATTRIBUTE } from "../editor/canvasTextSession";
 import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
+import { LivePageSection } from "../compare/LivePageSection";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
 import { ExportSection } from "./ExportSection";
 import { FillSection } from "./FillSection";
@@ -137,6 +138,7 @@ export function CanvasInspector({
           <OtherStylesSection model={model} />
           <SelectionColorsSection model={model} />
           <ExportSection model={model} />
+          <LivePageSection model={model} />
         </div>
       </ScrollArea>
     </div>
