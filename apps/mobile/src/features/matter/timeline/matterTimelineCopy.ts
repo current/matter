@@ -18,7 +18,7 @@ const SECTION_LABEL: Record<Exclude<MatterTimelineSectionKind, "month">, string>
   week: msg("Previous 7 days", { $context: "thread list section" }),
   days30: msg("Previous 30 days", { $context: "thread list section" }),
   snoozed: msg("Snoozed", { $context: "thread list section" }),
-  settled: msg("Archived", { $context: "thread list section, threads put away" }),
+  settled: msg("Settled", { $context: "thread list section, threads put away" }),
 };
 
 export function matterTimelineSectionLabel(
