@@ -78,7 +78,7 @@ export const CanvasComponentThumb = memo(function CanvasComponentThumb({
         ref={host}
         inert
         className="absolute top-0 left-0 origin-top-left"
-        style={{ width: frame?.width ?? THUMB_WIDTH }}
+        style={{ width: frame?.width ?? THUMB_WIDTH, height: frame?.height ?? THUMB_HEIGHT }}
       />
     </span>
   );

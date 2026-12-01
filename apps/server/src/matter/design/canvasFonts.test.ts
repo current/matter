@@ -260,6 +260,19 @@ it("serves a stale catalog offline, refreshes it online, and reports none withou
   await expect(empty.download("Inter")).rejects.toThrow("isn't available offline");
 });
 
+it("refetches a version 1 cache, which predates each family's extra axes", async () => {
+  const stateDir = await tempDir();
+  await makeCanvasFontService({ stateDir, http: fakeHttp(googleFonts()).http }).catalog();
+  const catalogPath = NodePath.join(stateDir, "matter-design", "fonts", "catalog.json");
+  const file = JSON.parse(await NodeFSP.readFile(catalogPath, "utf8")) as Record<string, unknown>;
+  await NodeFSP.writeFile(catalogPath, JSON.stringify({ ...file, version: 1 }));
+
+  const disconnected = fakeHttp(offline);
+  const old = makeCanvasFontService({ stateDir, http: disconnected.http });
+  expect((await old.catalog()).families).toHaveLength(5);
+  expect(disconnected.requests).toHaveLength(1);
+});
+
 it("installs a variable family's Latin faces as valid work assets", async () => {
   const google = fakeHttp(googleFonts());
   const service = makeCanvasFontService({ stateDir: await tempDir(), http: google.http });

@@ -101,10 +101,13 @@ export function FontPicker({
 
   const installed = installedFontFamilies(work);
   const installedPreviews = designFontMap(work.assets ?? []);
+  // `inherit` is not valid inside a family list, so the interface font is named instead.
   const previewFamily = (name: string) => {
-    if (isSystemFont(name)) return name;
+    if (isSystemFont(name)) return `${name}, var(--font-sans)`;
     const registered = installedPreviews.get(name.toLowerCase());
-    return registered ? `"${registered}", "${name}", inherit` : `"${name}", inherit`;
+    return registered
+      ? `"${registered}", "${name}", var(--font-sans)`
+      : `"${name}", var(--font-sans)`;
   };
   const catalogData: CanvasFontCatalog | undefined = catalog.data;
   const offline = catalog.isError || catalogData?.available === false;

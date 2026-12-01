@@ -206,14 +206,14 @@ export const CanvasFrameView = memo(function CanvasFrameView({
           )}
           {agentThreadId && agentActive && <CanvasAgentName threadId={agentThreadId} />}
           {canRename && !locked && !renaming && (
-            <span className="ms-0.5 hidden shrink-0 text-2xs text-muted-foreground/72 group-hover/frame-label:inline">
+            <span className="ms-0.5 hidden min-w-0 shrink-[100] truncate text-2xs text-muted-foreground/72 group-hover/frame-label:inline">
               {gt("Double-click to rename")}
             </span>
           )}
         </div>
         {/* The rain runs leftward from the frame's top-right corner up to the label. */}
         {rain.mounted ? (
-          <CanvasAgentLiveRain visible={rain.visible} className="ms-auto max-w-32 flex-1 me-1" />
+          <CanvasAgentLiveRain visible={rain.visible} className="ms-auto max-w-32 flex-1 me-1.5" />
         ) : (
           !selected &&
           labelWidth >= LABEL_SIZE_MIN_WIDTH && (

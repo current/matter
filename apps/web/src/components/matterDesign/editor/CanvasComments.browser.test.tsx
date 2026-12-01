@@ -420,6 +420,18 @@ describe("canvas comments", () => {
     expect(operations()).toEqual([{ type: "ask_agent", threadId: "headline", askChat: chat }]);
   });
 
+  it("asks the agent about a thread from its reply bar with nothing written", async () => {
+    using _canvas = await setup();
+    await mount();
+    await pin("Headline feels too heavy").click();
+    const card = page.getByRole("dialog", { name: "Headline" });
+    await expect.element(card.getByRole("button", { name: "Reply" })).toBeDisabled();
+    await card.getByRole("checkbox", { name: "Ask the agent" }).click();
+    await card.getByRole("button", { name: "Ask agent" }).click();
+    await vi.waitFor(() => expect(askAgent).toHaveBeenCalledWith(chat));
+    expect(operations()).toEqual([{ type: "ask_agent", threadId: "headline", askChat: chat }]);
+  });
+
   it("lists open and resolved threads and opens or reopens them", async () => {
     using _canvas = await setup();
     await mount();
@@ -427,6 +439,8 @@ describe("canvas comments", () => {
     await expect.element(list.getByText("Open · 2")).toBeVisible();
     await expect.element(list.getByText("Resolved · 1")).toBeVisible();
     await expect.element(list.getByText("Agent replied · 1")).toBeVisible();
+    // A work with one page leaves the page out of each row.
+    await expect.element(list.getByText(/Page 1/)).not.toBeInTheDocument();
     await list.getByText("Headline feels too heavy").click();
     await expect.element(page.getByRole("dialog", { name: "Headline" })).toBeVisible();
     await list.getByRole("button", { name: "Reopen" }).click();

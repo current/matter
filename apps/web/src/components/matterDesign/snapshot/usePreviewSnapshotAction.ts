@@ -36,7 +36,7 @@ export function usePreviewSnapshotAction(input: {
   const [busy, setBusy] = useState(false);
   if (!enabled) return null;
   const disabledReason = !input.desktopPage
-    ? gt("Snapshot reads the page in the desktop app's own browser")
+    ? gt("Available in the desktop app")
     : !input.pageShown
       ? gt("Open a page to snapshot it")
       : busy

@@ -107,6 +107,34 @@ describe("shader section", () => {
       .toBeInTheDocument();
   });
 
+  it("edits both offsets in one row and opens the type picker on the current type", async () => {
+    await using canvas = await mount();
+    const { server } = canvas;
+    select([{ kind: "layer", frameId: "f1", layerId: "glow" }]);
+    const offsetY = page.getByRole("textbox", { name: "Offset Y", exact: true });
+    await expect
+      .element(page.getByRole("textbox", { name: "Offset X", exact: true }))
+      .toBeVisible();
+    await offsetY.fill("0.5");
+    offsetY
+      .element()
+      .dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+    await vi.waitFor(() => expect(JSON.parse(savedShader(server).params!).offsetY).toBe(0.5));
+
+    await page.getByRole("button", { name: "Shader type", exact: true }).click();
+    const current = page.getByRole("option", { name: "Mesh gradient", exact: true });
+    await vi.waitFor(() => expect(document.activeElement).toBe(current.element()));
+    const list = page
+      .getByRole("listbox", { name: "Shader type" })
+      .element()
+      .getBoundingClientRect();
+    const option = current.element().getBoundingClientRect();
+    expect(option.top).toBeGreaterThanOrEqual(list.top);
+    expect(option.bottom).toBeLessThanOrEqual(list.bottom);
+  });
+
   it("inserts a shader behind the selected frame's content from the toolbar", async () => {
     await using canvas = await mount({ toolbar: true });
     const { server } = canvas;

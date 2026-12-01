@@ -108,26 +108,26 @@ describe("font details", () => {
     select([layer("label")]);
     await page.getByRole("button", { name: "OpenType features" }).click();
     // Georgia is not a canvas font: the common features show, and there are no axes.
-    await expect.element(page.getByRole("button", { name: "Slashed zero" })).toBeVisible();
+    await expect.element(page.getByRole("checkbox", { name: "Slashed zero" })).toBeVisible();
     expect(document.querySelector('[aria-label="Stylistic set 2"]')).toBeNull();
     expect(page.getByRole("button", { name: "Variable axes" }).query()).toBeNull();
     await expect
-      .element(page.getByRole("button", { name: "Kerning", exact: true }))
-      .toHaveAttribute("aria-pressed", "true");
+      .element(page.getByRole("checkbox", { name: "Kerning", exact: true }))
+      .toBeChecked();
 
-    await page.getByRole("button", { name: "Tabular figures" }).click();
+    await page.getByRole("checkbox", { name: "Tabular figures" }).click();
     await vi.waitFor(() =>
       expect(savedStyle(server, "label")["font-feature-settings"]).toBe('"tnum"'),
     );
-    await page.getByRole("button", { name: "Kerning", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Kerning", exact: true }).click();
     await vi.waitFor(() =>
       expect(savedStyle(server, "label")["font-feature-settings"]).toBe('"tnum", "kern" 0'),
     );
     await vi.waitFor(() =>
       expect(getComputedStyle(rendered("label")!).fontFeatureSettings).toBe('"kern" 0, "tnum"'),
     );
-    await page.getByRole("button", { name: "Tabular figures" }).click();
-    await page.getByRole("button", { name: "Kerning", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Tabular figures" }).click();
+    await page.getByRole("checkbox", { name: "Kerning", exact: true }).click();
     await vi.waitFor(() =>
       expect(savedStyle(server, "label")["font-feature-settings"]).toBeUndefined(),
     );
@@ -167,9 +167,21 @@ describe("font details", () => {
     );
 
     await page.getByRole("button", { name: "OpenType features" }).click();
-    await expect.element(page.getByRole("button", { name: "Stylistic set 2" })).toBeVisible();
+    await expect.element(page.getByRole("checkbox", { name: "Stylistic set 2" })).toBeVisible();
     // Only what the file has: no small caps here.
-    expect(page.getByRole("button", { name: "Small capitals" }).query()).toBeNull();
+    expect(page.getByRole("checkbox", { name: "Small capitals" }).query()).toBeNull();
+  });
+
+  it("previews each family in its own face, falling back to the interface font", async () => {
+    await using _canvas = await mount({ ...workOf([frame]), assets: [FONT] });
+    select([layer("label")]);
+    await page.getByRole("combobox", { name: "Font family" }).click();
+    const face = (name: RegExp) =>
+      page.getByRole("option", { name }).element().querySelector<HTMLElement>("span[style]")?.style
+        .fontFamily;
+    await expect.element(page.getByRole("option", { name: /^Google Sans Flex/ })).toBeVisible();
+    expect(face(/^Google Sans Flex/)).toContain("Google Sans Flex");
+    expect(face(/^ui-rounded/)).toBe("ui-rounded, var(--font-sans)");
   });
 
   it("lists this computer's fonts once the picker opens, and uses one by name", async () => {

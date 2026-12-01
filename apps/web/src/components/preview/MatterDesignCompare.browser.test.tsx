@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
+import type { ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
 import {
   designCompareKey,
   showDesignComparison,
@@ -109,5 +110,49 @@ describe("Compare with build in the preview", () => {
     );
     expect(overlay()).toBeUndefined();
     expect(useDesignCompareStore.getState().byTab[key]).toBeUndefined();
+  });
+
+  it("lays the frame over a streamed page once the stream paints its first frame", async () => {
+    using _stores = resetStores();
+    showDesignComparison(key, {
+      title: "Settings",
+      imageUrl: URL.createObjectURL(new Blob(["png"], { type: "image/png" })),
+      width: 1280,
+      height: 1600,
+    });
+    // Like the streamed surface, the canvas is offered only after a frame has been painted.
+    let painted = false;
+    const streamCanvas = () => document.querySelector<HTMLCanvasElement>("canvas[data-stream]");
+    const surface: { current: ServerBrowserHandle | null } = {
+      current: {
+        navigate: () => undefined,
+        history: () => undefined,
+        reload: () => undefined,
+        stopLoading: () => undefined,
+        viewport: () => undefined,
+        canvas: () => (painted ? streamCanvas() : null),
+      },
+    };
+    await using screen = await render(
+      <div className="flex h-[600px] w-[800px]">
+        <MatterDesignCompareBody
+          bodyRef={null}
+          threadRef={threadRef}
+          tabId="tab1"
+          runtimeTabId={null}
+          zoomFactor={1}
+          serverSurface={surface}
+        >
+          <canvas data-stream="" className="block size-full" />
+        </MatterDesignCompareBody>
+      </div>,
+    );
+    await expect.element(screen.getByRole("button", { name: "Close comparison" })).toBeVisible();
+    expect(overlay()).toBeUndefined();
+
+    painted = true;
+    streamCanvas()!.width = 1280;
+    await vi.waitFor(() => expect(overlay()).toBeTruthy());
+    expect(overlay()!.style.width).toBe("800px");
   });
 });

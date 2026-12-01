@@ -781,9 +781,10 @@ function CommentThreadCard({
             }
           />
           {canAsk && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
+          {/* Ticked with nothing written, it sends the thread as it stands, as ⌘↵ does. */}
           <SendButton
-            label={gt("Reply")}
-            disabled={!reply.trim() || busy}
+            label={asking && canAsk && !reply.trim() ? gt("Ask agent") : gt("Reply")}
+            disabled={busy || (asking && canAsk ? false : !reply.trim())}
             onClick={() => void send(asking)}
           />
         </div>

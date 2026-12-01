@@ -230,7 +230,7 @@ export function CanvasFloatingToolbar({
   const insertImage = (selected: File) =>
     void editor.commands.placeImage(selected, null, viewportCenter());
   return (
-    <div className="pointer-events-none absolute inset-x-2 bottom-3 z-20 flex justify-center">
+    <div className="pointer-events-none @container/canvas-toolbar absolute inset-x-2 bottom-3 z-20 flex justify-center">
       <div
         role="toolbar"
         aria-orientation="horizontal"
@@ -323,6 +323,10 @@ const subscribeReducedMotion = (onChange: () => void) => {
   return () => query.removeEventListener("change", onChange);
 };
 
+const tenthsFormat = new Intl.NumberFormat(undefined, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const secondsFormat = new Intl.NumberFormat(undefined, {
   style: "unit",
   unit: "second",
@@ -332,7 +336,7 @@ const secondsFormat = new Intl.NumberFormat(undefined, {
 });
 
 const timelineLabel = (time: number, length: number) =>
-  `${secondsFormat.format(time / 1000)} / ${secondsFormat.format(length / 1000)}`;
+  `${tenthsFormat.format(time / 1000)} / ${secondsFormat.format(length / 1000)}`;
 
 /** The playhead as the timeline shows it: a looping playback wraps, a finite one stops at its end. */
 const shownTime = (playback: CanvasMotionPlayback, time: number) =>
@@ -376,6 +380,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
         for (const [name, value] of Object.entries(timelineStyle(fraction)))
           slider.current.style.setProperty(name, String(value));
       }
+      slider.current?.setAttribute("aria-valuetext", timelineLabel(time, playback.length));
       if (clock.current) clock.current.textContent = timelineLabel(time, playback.length);
       frame = requestAnimationFrame(tick);
     };
@@ -475,25 +480,27 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
             style={timelineStyle(fraction)}
             onChange={(event) => scrub(Number(event.currentTarget.value))}
           />
-          {playback ? (
-            <span ref={clock} className="min-w-16 px-1 text-xs text-muted-foreground tabular-nums">
-              {timelineLabel(time, playback.length)}
-            </span>
-          ) : null}
-          {playback ? (
-            <ActionButton
-              label={gt("Stop motion")}
-              disabled={false}
-              onClick={() => {
-                setCanvasMotionPlayback(work.id, null);
-                refocus();
-              }}
-            >
-              <SquareIcon />
-            </ActionButton>
-          ) : null}
+          {/* Stop and the clock keep their place at rest, so Play never moves under the pointer. */}
+          <span
+            ref={clock}
+            aria-hidden
+            className="hidden w-19 shrink-0 px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[44rem]/canvas-toolbar:block"
+          >
+            {playback ? timelineLabel(time, playback.length) : secondsFormat.format(0)}
+          </span>
+          <ActionButton
+            label={gt("Stop motion")}
+            disabled={!playback}
+            onClick={() => {
+              setCanvasMotionPlayback(work.id, null);
+              refocus();
+            }}
+          >
+            <SquareIcon />
+          </ActionButton>
         </span>
       ) : null}
+      {targets.length > 0 && hasHover ? TOOLBAR_SEPARATOR : null}
       {hasHover ? (
         <ToolTooltip
           label={gt("Preview interactions")}
@@ -626,7 +633,7 @@ export function CanvasZoomMenu({
         />
         <TooltipPopup side={variant === "default" ? "top" : "bottom"}>{zoomLabel}</TooltipPopup>
       </Tooltip>
-      <MenuPopup align="end" className="w-54">
+      <MenuPopup align="end" className="w-60">
         <CanvasZoomField
           autoFocus
           zoom={viewport.zoom}
@@ -642,8 +649,11 @@ export function CanvasZoomMenu({
         <MenuSeparator />
         {/* The ⇧C state: comment pins on the canvas. */}
         <MenuCheckboxItem checked={!commentsHidden} onCheckedChange={() => toggleComments()}>
-          {gt("Show comments")}
-          <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
+          {/* Checkbox rows pad 8px more on the right; this lines the key up with the rows above. */}
+          <span className="-me-2 flex items-center gap-2">
+            {gt("Show comments")}
+            <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
+          </span>
         </MenuCheckboxItem>
         <MenuCheckboxItem checked={pixelGrid.shown} onCheckedChange={pixelGrid.toggle}>
           {gt("Pixel grid")}

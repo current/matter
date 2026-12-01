@@ -216,7 +216,10 @@ function TokenRow({
   const [problem, setProblem] = useState<string | null>(null);
   const nameProblem = useNameProblem();
   const color = token.kind === "color";
-  const resolved = color ? resolveDesignToken(rendered, token.name, mode) : null;
+  const swatch = (modeId: string) => {
+    const value = resolveDesignToken(rendered, token.name, modeId);
+    return <ColorSwatch color={value ? resolveCssColor(value) : null} />;
+  };
   const varies = Object.keys(token.modes ?? {}).length > 0;
   return (
     <li className="list-none">
@@ -242,15 +245,15 @@ function TokenRow({
         >
           {color ? (
             <span aria-hidden className="block size-4 shrink-0">
-              <ColorSwatch color={resolved ? resolveCssColor(resolved) : null} />
+              {swatch(mode)}
             </span>
           ) : null}
           <span className="min-w-0 flex-1 truncate">{token.name}</span>
+          {varies ? (
+            <LayersIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+          ) : null}
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
             {designTokenValue(token, mode)}
-          </span>
-          <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
-            {varies ? <LayersIcon aria-hidden className="size-3" /> : null}
           </span>
         </PopoverTrigger>
         <PopoverPopup side="left" align="start" sideOffset={12}>
@@ -288,6 +291,7 @@ function TokenRow({
                 <FormRow key={item.id} label={item.name}>
                   <TokenTextField
                     ariaLabel={gt("Token value")}
+                    leading={color ? swatch(item.id) : undefined}
                     value={token.value}
                     onCommit={(text) => {
                       if (text.trim())
@@ -299,6 +303,7 @@ function TokenRow({
                 <FormRow key={item.id} label={item.name}>
                   <TokenTextField
                     ariaLabel={gt("Token value in {mode}", { mode: item.name })}
+                    leading={color ? swatch(item.id) : undefined}
                     placeholder={token.value}
                     value={token.modes?.[item.id] ?? ""}
                     onCommit={(text) =>

@@ -9,7 +9,11 @@ import {
   type DesignInstanceOverride,
 } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { useGT } from "gt-react";
-import { MinusIcon, PlusIcon } from "lucide-react";
+import {
+  DESIGN_LINK_ATTRIBUTE,
+  DESIGN_LINK_TRANSITION_ATTRIBUTE,
+} from "@t3tools/shared/matterDesign/designCanvasPrototype";
+import { ArrowUpRightIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -19,7 +23,6 @@ import { RestoreIcon } from "../icons";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
-  InspectorActionRow,
   InspectorRow,
   InspectorSection,
   InspectorSelect,
@@ -106,6 +109,14 @@ function InstanceSection({
           ? gt("{property} removed", { property: override.property })
           : `${override.property}: ${override.value}`;
       case "attribute":
+        if (override.name === DESIGN_LINK_ATTRIBUTE) {
+          const to = page.frames.find((item) => item.id === override.value?.trim());
+          return override.value === null
+            ? gt("Link removed")
+            : gt("Links to {frame}", { frame: to?.title ?? override.value });
+        }
+        if (override.name === DESIGN_LINK_TRANSITION_ATTRIBUTE)
+          return gt("Link animation: {value}", { value: override.value ?? "instant" });
         return override.value === null
           ? gt("{name} removed", { name: override.name })
           : `${override.name}=${override.value}`;
@@ -121,19 +132,23 @@ function InstanceSection({
     <InspectorSection title={gt("Instance")}>
       <div
         data-canvas-instance-of={component?.id ?? ""}
-        className="flex min-w-0 items-center gap-2"
+        className="flex h-6 min-w-0 items-center gap-2"
       >
         <InstanceIcon className="size-3.5 shrink-0 text-(--canvas-accent)" />
         <span className="min-w-0 flex-1 truncate text-xs">
           {component ? designComponentLabel(component) : gt("Missing component")}
         </span>
+        {component ? (
+          <IconButton
+            label={gt("Go to main component")}
+            tooltip={gt("Go to main component")}
+            className="-me-1"
+            onClick={() => selectComponentMain(editor, component)}
+          >
+            <ArrowUpRightIcon />
+          </IconButton>
+        ) : null}
       </div>
-      {component ? (
-        <InspectorActionRow
-          label={gt("Go to main component")}
-          onClick={() => selectComponentMain(editor, component)}
-        />
-      ) : null}
       <InspectorRow>
         <Button
           variant="secondary"

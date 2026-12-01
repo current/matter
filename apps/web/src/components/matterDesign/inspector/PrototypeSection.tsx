@@ -194,9 +194,9 @@ export function PrototypeSection() {
       )}
       {linkable.length > 0 && (
         <InspectorSection title={gt("Interaction")}>
-          <InspectorRow label={gt("Navigate to")} columns={1}>
+          <InspectorRow label={gt("Link to")} columns={1}>
             <InspectorSelect
-              ariaLabel={gt("Navigate to")}
+              ariaLabel={gt("Link to")}
               value={target}
               mixed={target === null}
               disabled={readOnly}

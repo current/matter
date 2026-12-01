@@ -42,7 +42,10 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
     <InspectorSection title={gt("Live page")}>
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className={cn(INSPECTOR_FIELD_CLASS_NAME, "flex-1")}
+          className={cn(
+            INSPECTOR_FIELD_CLASS_NAME,
+            "flex-1 data-invalid:border-destructive/36 data-invalid:focus-within:border-destructive/64 data-invalid:focus-within:ring-destructive/16",
+          )}
           data-invalid={invalid ? "" : undefined}
         >
           <input

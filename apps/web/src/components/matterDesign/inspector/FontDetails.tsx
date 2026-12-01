@@ -11,7 +11,7 @@ import {
 import { msg, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
-import { Toggle } from "../../ui/toggle";
+import { Checkbox } from "../../ui/checkbox";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { loadCanvasAssets } from "../canvasAssets";
 import { useCanvasQuery } from "../canvasWorkCache";
@@ -223,23 +223,23 @@ function FeaturesGroup({
         ),
       targets,
     );
-  const chip = (tag: string, label: string, tooltip: string) => {
+  const check = (tag: string, label: string, tooltip: string) => {
     const state = stateOf(tag);
     return (
       <Tooltip key={tag}>
         <TooltipTrigger
           render={
-            <Toggle
-              variant="outline"
-              size="segmented"
-              pressed={state === true}
-              disabled={disabled}
-              aria-label={tooltip}
-              onPressedChange={(pressed) => toggle(tag, pressed)}
-            />
+            <label className="flex h-6 min-w-0 cursor-default items-center gap-2 text-xs text-foreground" />
           }
         >
-          {label}
+          <Checkbox
+            checked={state === true}
+            indeterminate={isMixed(state)}
+            disabled={disabled}
+            aria-label={tooltip}
+            onCheckedChange={(checked) => toggle(tag, checked === true)}
+          />
+          <span className="truncate">{label}</span>
         </TooltipTrigger>
         <TooltipPopup>
           {tooltip} · <span className="font-mono">{tag}</span>
@@ -247,14 +247,14 @@ function FeaturesGroup({
       </Tooltip>
     );
   };
-  const numberedChips = (title: string, tags: readonly string[], name: (n: number) => string) =>
+  const numberedChecks = (title: string, tags: readonly string[], name: (n: number) => string) =>
     tags.length === 0 ? null : (
-      <div className="flex flex-col gap-1">
-        <span className="text-2xs text-muted-foreground">{title}</span>
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-col">
+        <span className="flex h-6 items-center text-2xs text-muted-foreground">{title}</span>
+        <div className="grid grid-cols-4 gap-x-2">
           {tags.map((tag) => {
             const number = Number(tag.slice(2));
-            return chip(tag, String(number), name(number));
+            return check(tag, String(number), name(number));
           })}
         </div>
       </div>
@@ -266,15 +266,17 @@ function FeaturesGroup({
       defaultOpen={false}
     >
       {named.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
+        <div className="grid grid-cols-2 gap-x-2">
           {named.map((tag) => {
             const keys = FEATURE_KEYS[tag]!;
-            return chip(tag, m(keys.short), m(keys.full));
+            return check(tag, m(keys.short), m(keys.full));
           })}
         </div>
       ) : null}
-      {numberedChips(gt("Stylistic sets"), sets, (n) => gt("Stylistic set {n}", { n }))}
-      {numberedChips(gt("Character variants"), variants, (n) => gt("Character variant {n}", { n }))}
+      {numberedChecks(gt("Stylistic sets"), sets, (n) => gt("Stylistic set {n}", { n }))}
+      {numberedChecks(gt("Character variants"), variants, (n) =>
+        gt("Character variant {n}", { n }),
+      )}
     </DetailsGroup>
   );
 }
@@ -354,7 +356,7 @@ function AxisRow({
   const step = axisStep(axis);
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="w-16 shrink-0 truncate text-xs text-muted-foreground">{label}</span>
+      <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">{label}</span>
       <SliderPrimitive.Root
         value={shown}
         min={axis.min}

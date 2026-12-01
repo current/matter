@@ -103,7 +103,9 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
       key={thread.id}
       thread={thread}
       title={owner.id === page.id ? canvasCommentTarget(editor, thread) : owner.title}
-      pageTitle={sort === "page" || pageFilter === "any" ? owner.title : null}
+      pageTitle={
+        work.pages.length > 1 && (sort === "page" || pageFilter === "any") ? owner.title : null
+      }
       active={thread.id === activeCommentId}
       userInitial={userInitial}
       onSelect={() =>

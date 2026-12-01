@@ -130,8 +130,9 @@ export function watchCanvasFrameMotion(workId: string, frameId: string, root: HT
 
 /**
  * The canvas side of motion: playback rests when the canvas leaves its page or work, and while
- * hover preview is on, the layer the editor's hit test hovers and its ancestors (up to the frame
- * root) are marked hovered, as real `:hover` marks the element under the pointer.
+ * hover preview is on, the element under the pointer and its ancestors (up to the frame root)
+ * are marked hovered, as real `:hover` marks them. The editor's hover names the frame and the
+ * first mark; the pointer then reaches any depth, since a button's hover lives on the button.
  */
 export function useCanvasMotionHover(editor: CanvasEditorApi, hover: CanvasSelectionItem | null) {
   const workId = editor.work.id;
@@ -149,16 +150,38 @@ export function useCanvasMotionHover(editor: CanvasEditorApi, hover: CanvasSelec
   const root =
     preview && hover ? editor.elementFor({ kind: "frame", frameId: hover.frameId }) : null;
   const target = preview && hover ? editor.elementFor(hover) : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the hovered chain in the frames' shadow DOM, which React does not own
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the hovered chain in the frames' shadow DOM, which React does not own, following the pointer
   useLayoutEffect(() => {
     if (!root || !target) return;
-    const marked: Element[] = [];
-    for (let node: Element | null = target; node; node = node.parentElement) {
-      node.setAttribute(DESIGN_HOVERED_ATTRIBUTE, "");
-      marked.push(node);
-      if (node === root) break;
-    }
+    const shadow = root.getRootNode();
+    let marked: Element[] = [];
+    const mark = (element: Element) => {
+      const next: Element[] = [];
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        next.push(node);
+        if (node === root) break;
+      }
+      for (const node of marked)
+        if (!next.includes(node)) node.removeAttribute(DESIGN_HOVERED_ATTRIBUTE);
+      for (const node of next) node.setAttribute(DESIGN_HOVERED_ATTRIBUTE, "");
+      marked = next;
+    };
+    mark(target);
+    let frame = 0;
+    const follow = (event: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!(shadow instanceof ShadowRoot)) return;
+        const under = shadow
+          .elementsFromPoint(event.clientX, event.clientY)
+          .find((element) => element !== root && root.contains(element));
+        mark(under ?? target);
+      });
+    };
+    document.addEventListener("pointermove", follow, { passive: true });
     return () => {
+      document.removeEventListener("pointermove", follow);
+      cancelAnimationFrame(frame);
       for (const node of marked) node.removeAttribute(DESIGN_HOVERED_ATTRIBUTE);
     };
   }, [root, target]);

@@ -32,7 +32,7 @@ import {
 import { useCanvasPrototypeStore } from "./canvasPrototype";
 
 /** Two frames: a button on Home links to Details, which is listed first but is not the start. */
-const work = (link: Record<string, string> = {}) =>
+const work = (link: Record<string, string> = {}, tag = "div") =>
   workOf([
     frameOf(
       "details",
@@ -47,7 +47,7 @@ const work = (link: Record<string, string> = {}) =>
           "cta",
           "position:absolute;left:20px;top:20px;width:100px;height:40px;background:#ff0000",
           [],
-          "div",
+          tag,
           link,
         ),
       ],
@@ -64,6 +64,14 @@ const presentedLayer = (frameId: string, layerId: string) =>
     `[data-matter-layer-id="${layerId}"]`,
   )!;
 
+/** A primary-button press, as the pointer gives it: a disabled button never gets a click. */
+const press = (target: HTMLElement) => {
+  const { left, top } = target.getBoundingClientRect();
+  const init = { bubbles: true, composed: true, button: 0, clientX: left + 4, clientY: top + 4 };
+  target.dispatchEvent(new PointerEvent("pointerdown", init));
+  target.dispatchEvent(new PointerEvent("pointerup", init));
+};
+
 describe("present mode", () => {
   it("follows a link, goes back, flashes hotspots on a miss and closes on Esc", async () => {
     resetCanvasStores();
@@ -77,12 +85,12 @@ describe("present mode", () => {
     expect(shown("details")).toBeNull();
 
     // A click beside every link outlines the links instead.
-    shown("home")!.click();
+    press(shown("home")!);
     await vi.waitFor(() =>
       expect(document.querySelector('[data-canvas-present-hotspot="cta"]')).toBeTruthy(),
     );
 
-    presentedLayer("home", "cta").click();
+    press(presentedLayer("home", "cta"));
     await vi.waitFor(() => expect(shown("details")).toBeTruthy());
     // The slide ends with only the new frame left.
     await vi.waitFor(() => expect(shown("home")).toBeNull());
@@ -96,6 +104,22 @@ describe("present mode", () => {
     expect(useCanvasPrototypeStore.getState().present).toBeNull();
   });
 
+  it("follows a link on a button, which the renderer disables", async () => {
+    resetCanvasStores();
+    const linked = work({ "data-link-to": "details" }, "button");
+    serveCanvas(native, linked);
+    await mountCanvas(linked, { toolbar: true });
+
+    await page.getByRole("button", { name: "Present", exact: true }).click();
+    await vi.waitFor(() => expect(shown("home")).toBeTruthy());
+    expect(presentedLayer("home", "cta").matches(":disabled")).toBe(true);
+    press(presentedLayer("home", "cta"));
+    await vi.waitFor(() => expect(shown("details")).toBeTruthy());
+
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(player()).toBeNull());
+  });
+
   it("links a layer from the Prototype tab and draws its arrow", async () => {
     resetCanvasStores();
     useCanvasPrototypeStore.getState().setTab("design");
@@ -105,7 +129,7 @@ describe("present mode", () => {
 
     await page.getByRole("tab", { name: "Prototype", exact: true }).click();
     expect(root.querySelector("[data-canvas-prototype-arrows]")).toBeNull();
-    await page.getByRole("combobox", { name: "Navigate to", exact: true }).click();
+    await page.getByRole("combobox", { name: "Link to", exact: true }).click();
     await page.getByRole("option", { name: "Details", exact: true }).click();
 
     await vi.waitFor(() => {
