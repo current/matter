@@ -10,6 +10,7 @@ import {
   FileDiffIcon,
   HistoryIcon,
   PanelRightIcon,
+  ScrollTextIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
@@ -45,6 +46,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { OpenInPicker } from "./OpenInPicker";
 import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
+import { openMatterThreadRecap } from "./MatterThreadRecap.matter";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { resolveThreadDetailsVisibility } from "./threadDetailsItems";
@@ -482,6 +484,14 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                     </MenuItemLabel>
                   </>
                 )}
+              </MenuItem>
+            ) : null}
+            {props.isServerThread && !props.draftId ? (
+              <MenuItem onClick={() => openMatterThreadRecap(threadRef)}>
+                <ScrollTextIcon aria-hidden />
+                <MenuItemLabel>
+                  <T>Recap…</T>
+                </MenuItemLabel>
               </MenuItem>
             ) : null}
             <MenuItem onClick={openAllDetails}>

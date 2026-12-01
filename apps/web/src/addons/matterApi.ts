@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -10,8 +11,12 @@ export interface MatterApiConfig {
   readonly headers: Readonly<Record<string, string>>;
 }
 
-export function useMatterApiConfig(): MatterApiConfig | null {
-  const environmentId = usePrimaryEnvironmentId();
+/** The primary environment's by default; pass one to reach the server a thread lives on. */
+export function useMatterApiConfig(
+  forEnvironmentId?: EnvironmentId | null,
+): MatterApiConfig | null {
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const environmentId = forEnvironmentId ?? primaryEnvironmentId;
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   if (!prepared) return null;
   const rawBase = prepared.httpBaseUrl?.trim();
@@ -37,16 +42,16 @@ export function matterFetchCredentials(
   return headers.authorization === undefined ? "include" : "omit";
 }
 
-let interned: MatterApiConfig | null = null;
+const interned = new Map<string, MatterApiConfig>();
 
 /** The same object while the connection is unchanged, so effects can depend on it. */
 function internConfig(baseUrl: string, bearer: string | null): MatterApiConfig {
   const authorization = bearer === null ? undefined : `Bearer ${bearer}`;
-  if (interned?.baseUrl === baseUrl && interned.headers.authorization === authorization) {
-    return interned;
-  }
-  interned = { baseUrl, headers: authorization === undefined ? {} : { authorization } };
-  return interned;
+  const known = interned.get(baseUrl);
+  if (known !== undefined && known.headers.authorization === authorization) return known;
+  const config = { baseUrl, headers: authorization === undefined ? {} : { authorization } };
+  interned.set(baseUrl, config);
+  return config;
 }
 
 export class MatterApiError extends Schema.TaggedError<MatterApiError>()("MatterApiError", {
