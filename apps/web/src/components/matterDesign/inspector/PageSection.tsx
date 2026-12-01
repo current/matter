@@ -1,9 +1,14 @@
+import {
+  designTokenModes,
+  designWorkTokens,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
 import { useCanvasPageActions } from "../useCanvasPageActions";
 import { ColorField } from "./ColorField";
 import { InspectorSection } from "./InspectorControls";
 import { toCssColor } from "./inspectorValues";
+import { activeTokenMode, TokenModeSelect, tokenModeName } from "./TokenModes";
 import { resolveCssColor } from "./useInspectorModel";
 
 const noop = () => {};
@@ -60,6 +65,18 @@ export function PageSection() {
         removeLabel={page.color ? gt("Use the theme's canvas color") : undefined}
         onRemove={page.color ? () => save(null) : undefined}
       />
+      {designWorkTokens(work).length > 0 || page.tokenMode !== undefined ? (
+        <TokenModeSelect
+          work={work}
+          value={page.tokenMode ?? null}
+          inheritLabel={gt("Work mode ({mode})", {
+            mode: tokenModeName(designTokenModes(work), activeTokenMode(work)),
+          })}
+          ariaLabel={gt("Page token mode")}
+          disabled={disabled}
+          onChange={(mode) => void actions.setTokenMode(page.id, mode)}
+        />
+      ) : null}
     </InspectorSection>
   );
 }

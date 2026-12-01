@@ -1,7 +1,10 @@
-import type { CanvasExportEntry } from "@t3tools/contracts";
+import type { CanvasExportEntry, CanvasWork, DesignFrame } from "@t3tools/contracts";
 import type { CanvasCodeFlavor } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
-  designTokenDeclarations,
+  designFrameTokenMode,
+  designTokenModes,
+  designWorkTokenDeclarations,
+  designWorkTokens,
   withDesignTokenStyle,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { msg } from "gt-react";
@@ -64,11 +67,11 @@ function exportNodes(
   editor: CanvasEditorApi,
   items: readonly CanvasSelectionItem[],
 ): CanvasExportNode[] {
-  const tokens = designTokenDeclarations(editor.work.tokens, editor.work.tokenTheme);
+  const tokens = designWorkTokenDeclarations(editor.work);
   return items.flatMap((item): CanvasExportNode[] => {
     const saved = editor.frame(item.frameId);
     if (!saved) return [];
-    const frame = withDesignTokenStyle(saved, tokens);
+    const frame = withDesignTokenStyle(saved, tokens(saved));
     const label = exportNodeLabel(editor, item);
     if (item.kind === "frame")
       return [
@@ -197,6 +200,13 @@ async function copySelectionAsPng(editor: CanvasEditorApi, items: readonly Canva
 }
 
 /** ⌥R and ⌥T: one node as a React component, with inline styles or Tailwind. */
+/** The mode a frame renders in when it is not the work's default, for its code's `data-mode`. */
+function exportTokenMode(work: CanvasWork, frame: DesignFrame): string | undefined {
+  const page = work.pages.find((item) => item.frames.some((other) => other.id === frame.id));
+  const mode = designFrameTokenMode(work, page, frame);
+  return mode === undefined || mode === designTokenModes(work)[0]!.id ? undefined : mode;
+}
+
 async function copySelectionAsCode(
   editor: CanvasEditorApi,
   item: CanvasSelectionItem,
@@ -212,7 +222,9 @@ async function copySelectionAsCode(
       flavor,
       title: `${editor.work.title} / ${exportNodeLabel(editor, item)}`,
       date: new Date(),
-      tokens: editor.work.tokens,
+      tokens: designWorkTokens(editor.work),
+      tokenModes: designTokenModes(editor.work),
+      tokenMode: exportTokenMode(editor.work, frame),
     }),
   );
   return true;

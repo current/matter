@@ -726,6 +726,10 @@
     "./matterDesign/designCanvasTokens": {
       "types": "./src/matterDesign/designCanvasTokens.ts",
       "import": "./src/matterDesign/designCanvasTokens.ts"
+    },
+    "./matterDesign/fontFileInfo": {
+      "types": "./src/matterDesign/fontFileInfo.ts",
+      "import": "./src/matterDesign/fontFileInfo.ts"
     }
   },
   "scripts": {

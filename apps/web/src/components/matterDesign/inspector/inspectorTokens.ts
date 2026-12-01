@@ -5,7 +5,11 @@ import {
   type CanvasTokenOperation,
   type CanvasWork,
 } from "@t3tools/contracts";
-import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import {
+  designTokenValues,
+  designWorkTokens,
+  resolveDesignToken,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
 
 import { toastManager } from "../../ui/toast";
@@ -43,13 +47,14 @@ export const tokenNameOf = (text: string) => {
   return trimmed.startsWith("--") ? trimmed : `--${trimmed}`;
 };
 
-/** The work's colour tokens with their values resolved in its current theme. */
+/** The colour tokens the work renders with (libraries' included), resolved in its current mode. */
 export function colorTokensOf(work: CanvasWork): { token: CanvasToken; resolved: string }[] {
-  return (work.tokens ?? [])
+  const tokens = designWorkTokens(work);
+  return tokens
     .filter((token) => token.kind === "color")
     .map((token) => ({
       token,
-      resolved: resolveDesignToken(work.tokens, token.name, work.tokenTheme) ?? token.value,
+      resolved: resolveDesignToken(tokens, token.name, work.tokenTheme) ?? token.value,
     }));
 }
 
@@ -66,7 +71,7 @@ export function tokensByKind(
 export const matchesTokenQuery = (token: CanvasToken, query: string) => {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [token.name, token.value, token.dark ?? "", token.description ?? ""].some((text) =>
+  return [token.name, ...designTokenValues(token), token.description ?? ""].some((text) =>
     text.toLowerCase().includes(needle),
   );
 };
@@ -84,7 +89,7 @@ export function useTokenActions(work: CanvasWork) {
   };
   const apply = async (
     operations: readonly CanvasTokenOperation[],
-    theme?: CanvasWork["tokenTheme"],
+    theme?: string,
   ): Promise<boolean> => {
     try {
       await runCanvasWrite(cache, work.id, () =>
@@ -102,7 +107,7 @@ export function useTokenActions(work: CanvasWork) {
   };
   return {
     apply,
-    setTheme: (theme: NonNullable<CanvasWork["tokenTheme"]>) => apply([], theme),
+    setTheme: (mode: string) => apply([], mode),
     importFromProject: async () => {
       try {
         const { report: result } = await runCanvasWrite(

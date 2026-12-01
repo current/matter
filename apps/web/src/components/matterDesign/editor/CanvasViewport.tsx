@@ -1,5 +1,5 @@
 import type { DesignFrame } from "@t3tools/contracts";
-import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { designPageTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { claimShortcuts } from "../lib/shortcutClaims";
@@ -150,7 +150,16 @@ export function CanvasViewport({
   const renderContext = {
     assetUrl,
     fonts: editor.fonts,
-    tokens: designTokenDeclarations(work.tokens, work.tokenTheme),
+    // Only token fields: a new context re-patches every layer, dropping in-flight previews.
+    tokens: designPageTokenDeclarations(
+      {
+        tokens: work.tokens,
+        tokenModes: work.tokenModes,
+        tokenTheme: work.tokenTheme,
+        tokenLibraries: work.tokenLibraries,
+      },
+      { tokenMode: page.tokenMode },
+    ),
   };
   const uiHidden = useCanvasEditorStore((state) => state.uiHidden);
 

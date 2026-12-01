@@ -77,13 +77,19 @@ export const screenToWorld = (view: DesignViewport, x: number, y: number) => ({
   y: (y - view.y) / view.zoom,
 });
 
+/** What per-frame token declarations read from a frame. */
+export type DesignTokenFrame = { readonly id?: string; readonly tokenMode?: string | undefined };
+
 export type DesignRenderContext = {
   /** A displayable URL for a work-owned image, or null when the asset is missing. */
   assetUrl: (id: string) => string | null;
   /** Lower-cased family names designs use, mapped to the family registered for this canvas. */
   fonts: ReadonlyMap<string, string>;
-  /** The work's token declarations (`designTokenDeclarations`), declared first on each frame root. */
-  tokens?: string;
+  /**
+   * The token declarations declared first on each frame root: one string, or per frame for a
+   * page whose frames pick their own modes (`designPageTokenDeclarations`).
+   */
+  tokens?: string | ((frame: DesignTokenFrame) => string);
 };
 
 // Frames render inside Matter's own document, so anything that would reach outside the frame
@@ -349,7 +355,7 @@ export type DesignFrameRenderer = {
    * until it is released. Returns whether anything changed.
    */
   update: (
-    frame: { layers: DesignLayerTree; style?: string | undefined },
+    frame: DesignTokenFrame & { layers: DesignLayerTree; style?: string | undefined },
     context: DesignRenderContext,
     options?: { skipLayerId?: string | null },
   ) => boolean;
@@ -392,15 +398,19 @@ export function createDesignFrameRenderer(
   let entries = new Map<string, Entry>();
   let lastStyle: string | undefined | null = null;
   let lastContext: DesignRenderContext | null = null;
+  let lastTokens: string | null = null;
   let lastSkip: string | null = null;
   const update: DesignFrameRenderer["update"] = (frame, context, { skipLayerId = null } = {}) => {
     let changed = false;
     const contextChanged = context !== lastContext;
     // The released layer is rewritten from the model: typing may have left anything in it.
     const released = lastSkip !== null && lastSkip !== skipLayerId ? lastSkip : null;
-    if (contextChanged || frame.style !== lastStyle) {
+    const tokens =
+      typeof context.tokens === "function" ? context.tokens(frame) : (context.tokens ?? "");
+    if (contextChanged || frame.style !== lastStyle || tokens !== lastTokens) {
       root.removeAttribute("style");
-      applyStyle(root, withDesignTokenStyle(frame, context.tokens ?? "").style ?? "", context);
+      applyStyle(root, withDesignTokenStyle(frame, tokens).style ?? "", context);
+      lastTokens = tokens;
       changed = true;
     }
     const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));

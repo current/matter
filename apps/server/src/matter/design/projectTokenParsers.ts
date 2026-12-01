@@ -5,7 +5,8 @@ import postcss, { type ChildNode } from "postcss";
 export type ProjectToken = {
   name: string;
   value: string;
-  theme: "light" | "dark";
+  /** The mode it belongs to: "light" is the base (the work's default mode). */
+  theme: string;
   format: CanvasProjectTokenFormat;
   kind?: CanvasTokenKind;
   description?: string;
@@ -23,20 +24,35 @@ function tokenName(prefix: string, parts: readonly string[]): string | null {
   return NAME.test(name) ? name : null;
 }
 
-const LIGHT_SELECTOR =
-  /^(?::root|html|body|:host)?(?:\.light|\[data-(?:theme|mode|color-scheme)=["']?light["']?\])?$/;
-const DARK_SELECTOR =
-  /^(?::root|html|body|:host)?(?:\.dark|\[data-(?:theme|mode|color-scheme)=["']?dark["']?\])$/;
+const BASE_SELECTOR = /^(?::root|html|body|:host)?(?:\.light)?$/;
+const MODE_SELECTOR =
+  /^(?::root|html|body|:host)?(?:\.(dark)|\[data-(?:theme|mode|color-scheme)=["']?([a-zA-Z0-9_-]{1,32})["']?\])$/;
 
-function selectorTheme(selectors: readonly string[]): "light" | "dark" | null {
+/** `Brand_B` as the mode ID `brand-b`; null when nothing is left. */
+function modeId(text: string): string | null {
+  const id = text
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^[^a-z]+|-+$/g, "")
+    .slice(0, 32);
+  return id || null;
+}
+
+/** The mode a rule's selectors declare tokens for ("light" is the base), or null. */
+function selectorTheme(selectors: readonly string[]): string | null {
   const compact = selectors.map((selector) => selector.replace(/\s+/g, ""));
-  if (compact.some((selector) => selector && LIGHT_SELECTOR.test(selector))) return "light";
-  if (compact.some((selector) => DARK_SELECTOR.test(selector))) return "dark";
+  if (compact.some((selector) => selector && BASE_SELECTOR.test(selector))) return "light";
+  for (const selector of compact) {
+    const match = MODE_SELECTOR.exec(selector);
+    const mode = match ? modeId(match[1] ?? match[2]!) : null;
+    if (mode) return mode;
+  }
   return null;
 }
 
 /**
- * Custom properties on `:root`, `html`, `.dark`, `[data-theme]` and dark colour-scheme media,
+ * Custom properties on `:root`, `html`, `.dark`, `[data-theme]`/`[data-mode]` (any mode) and
+ * dark colour-scheme media,
  * and Tailwind v4 `@theme` blocks. Rules on other selectors (components) are not tokens.
  */
 export function parseCssTokens(source: string): ProjectToken[] {
@@ -49,7 +65,7 @@ export function parseCssTokens(source: string): ProjectToken[] {
   const tokens: ProjectToken[] = [];
   const collect = (
     nodes: readonly ChildNode[] | undefined,
-    theme: "light" | "dark",
+    theme: string,
     format: CanvasProjectTokenFormat,
   ) => {
     for (const node of nodes ?? []) {

@@ -1,26 +1,53 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Token hashes use node:crypto, like the store.
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off -- Token hashes use node:crypto and link times a plain ISO string, like the store.
 import * as NodeCrypto from "node:crypto";
 import {
+  CANVAS_MAX_TOKEN_LIBRARIES,
+  CANVAS_MAX_TOKEN_MODES,
   CANVAS_MAX_TOKENS,
   type CanvasSetTokensInput,
   type CanvasToken,
+  type CanvasTokenLibrary,
+  type CanvasTokenMode,
   type CanvasWork,
   type DesignFrame,
 } from "@t3tools/contracts";
 import {
   designTokenCycles,
+  designTokenModes,
+  designTokenValues,
   designVariableReferences,
+  designWorkTokens,
   inferDesignTokenKind,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 
 import { parseDeclarations, sanitizeDeclarationValue } from "./designCanvasInline.ts";
 
-/** A short fingerprint of a work's tokens and theme, so agents notice changes made elsewhere. */
-export function canvasTokensHash(work: Pick<CanvasWork, "tokens" | "tokenTheme">): string {
-  return NodeCrypto.createHash("sha256")
-    .update(JSON.stringify([work.tokens ?? [], work.tokenTheme ?? "light"]))
-    .digest("hex")
-    .slice(0, 12);
+const shortHash = (value: unknown) =>
+  NodeCrypto.createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
+
+/** A short fingerprint of a work's tokens, modes and libraries, so agents notice changes. */
+export function canvasTokensHash(
+  work: Pick<CanvasWork, "tokens" | "tokenModes" | "tokenTheme" | "tokenLibraries">,
+): string {
+  return shortHash([
+    work.tokens ?? [],
+    designTokenModes(work),
+    work.tokenTheme ?? null,
+    (work.tokenLibraries ?? []).map((library) => [library.workId, library.hash]),
+  ]);
+}
+
+/**
+ * What a work offers as a library, and its version: every token it renders with (its own
+ * libraries' included, so aliases into them still resolve) and its modes. Null without tokens.
+ */
+export function canvasTokenLibrarySource(
+  work: Pick<CanvasWork, "tokens" | "tokenModes" | "tokenLibraries">,
+): { tokens: CanvasToken[]; modes: readonly CanvasTokenMode[]; hash: string } | null {
+  const tokens = designWorkTokens(work);
+  if (tokens.length === 0) return null;
+  const modes = designTokenModes(work);
+  return { tokens, modes, hash: shortHash([tokens, modes]) };
 }
 
 /**
@@ -69,88 +96,272 @@ function renameInFrame(frame: DesignFrame, from: string, to: string): DesignFram
   };
 }
 
-/** Applies one token batch, all or nothing. */
+type TokenBatch = Pick<CanvasSetTokensInput, "operations" | "theme" | "frameModes">;
+
+/** Applies one token batch, all or nothing. `sources` holds the works library operations name. */
 export function applyCanvasTokenOperations(
   work: CanvasWork,
-  input: Pick<CanvasSetTokensInput, "operations" | "theme">,
+  input: TokenBatch,
+  sources: ReadonlyMap<string, CanvasWork> = new Map(),
+  now: () => string = () => new Date().toISOString(),
 ): CanvasWork {
   const tokens = new Map((work.tokens ?? []).map((token) => [token.name, token]));
+  let modes = [...designTokenModes(work)];
+  const libraries = new Map((work.tokenLibraries ?? []).map((item) => [item.workId, item]));
   let pages = work.pages;
+  let theme = work.tokenTheme;
+  const requireMode = (mode: string) => {
+    if (!modes.some((item) => item.id === mode))
+      throw new Error(`No token mode ${mode}; add it with add_mode first.`);
+  };
+  const mapTokens = (change: (token: CanvasToken) => CanvasToken) => {
+    for (const [name, token] of tokens) tokens.set(name, change(token));
+  };
+  const withModes = (token: CanvasToken, values: Record<string, string>): CanvasToken => {
+    const { modes: _modes, ...rest } = token;
+    return Object.keys(values).length > 0 ? { ...rest, modes: values } : rest;
+  };
+  const snapshot = (workId: string): CanvasTokenLibrary => {
+    if (workId === work.id) throw new Error("A work can't link its own tokens.");
+    const source = sources.get(workId);
+    if (!source) throw new Error(`No work ${workId} to link tokens from.`);
+    if (source.tokenLibraries?.some((item) => item.workId === work.id))
+      throw new Error(`${source.title} already links this work's tokens; link one way only.`);
+    const offered = canvasTokenLibrarySource(source);
+    if (!offered) throw new Error(`${source.title} has no tokens to link.`);
+    // The library's modes join this work's, so the editor can switch to them.
+    for (const mode of offered.modes)
+      if (!modes.some((item) => item.id === mode.id)) modes.push(mode);
+    return {
+      workId,
+      title: source.title,
+      hash: offered.hash,
+      linkedAt: now(),
+      modes: [...offered.modes],
+      tokens: offered.tokens,
+    };
+  };
   for (const operation of input.operations) {
-    const current = tokens.get(operation.name);
-    if (operation.type === "delete") {
-      tokens.delete(operation.name);
-      continue;
-    }
-    if (operation.type === "rename") {
-      if (!current) throw new Error(`No token named ${operation.name}.`);
-      if (operation.to === operation.name) continue;
-      if (tokens.has(operation.to)) throw new Error(`${operation.to} is already a token.`);
-      // Map order is the token order: the renamed token keeps its place.
-      const entries = [...tokens.values()].map((token): [string, CanvasToken] =>
-        token.name === operation.name
-          ? [operation.to, { ...token, name: operation.to }]
-          : [token.name, token],
-      );
-      tokens.clear();
-      for (const [name, token] of entries) {
-        const value = renameVariableReferences(token.value, operation.name, operation.to);
-        const dark =
-          token.dark === undefined
-            ? undefined
-            : renameVariableReferences(token.dark, operation.name, operation.to);
-        tokens.set(name, { ...token, value, ...(dark === undefined ? {} : { dark }) });
+    switch (operation.type) {
+      case "add_mode": {
+        if (modes.some((item) => item.id === operation.mode))
+          throw new Error(`${operation.mode} is already a token mode.`);
+        modes.push({ id: operation.mode, name: operation.label ?? modeLabel(operation.mode) });
+        continue;
       }
-      pages = pages.map((page) => ({
-        ...page,
-        frames: page.frames.map((frame) => renameInFrame(frame, operation.name, operation.to)),
-      }));
-      continue;
+      case "rename_mode": {
+        requireMode(operation.mode);
+        modes = modes.map((item) =>
+          item.id === operation.mode ? { ...item, name: operation.label } : item,
+        );
+        continue;
+      }
+      case "delete_mode": {
+        requireMode(operation.mode);
+        if (modes[0]!.id === operation.mode)
+          throw new Error(`${operation.mode} is the default mode: make another the default first.`);
+        modes = modes.filter((item) => item.id !== operation.mode);
+        mapTokens((token) => {
+          if (token.modes?.[operation.mode] === undefined) return token;
+          const { [operation.mode]: _gone, ...rest } = token.modes;
+          return withModes(token, rest);
+        });
+        if (theme === operation.mode) theme = undefined;
+        pages = pages.map((page) => clearMode(page, operation.mode));
+        continue;
+      }
+      case "default_mode": {
+        requireMode(operation.mode);
+        const previous = modes[0]!.id;
+        if (previous === operation.mode) continue;
+        // Every mode keeps its look: the new default's values become `value`, the old default's
+        // move into its own mode wherever they differ.
+        mapTokens((token) => {
+          const value = token.modes?.[operation.mode] ?? token.value;
+          const { [operation.mode]: _promoted, ...rest } = token.modes ?? {};
+          return withModes(
+            { ...token, value },
+            token.value === value ? rest : { ...rest, [previous]: token.value },
+          );
+        });
+        modes = [
+          modes.find((item) => item.id === operation.mode)!,
+          ...modes.filter((item) => item.id !== operation.mode),
+        ];
+        continue;
+      }
+      case "link_library":
+      case "update_library": {
+        if (operation.type === "update_library" && !libraries.has(operation.workId))
+          throw new Error(`No linked library ${operation.workId}; link it first.`);
+        libraries.set(operation.workId, snapshot(operation.workId));
+        continue;
+      }
+      case "unlink_library": {
+        if (!libraries.delete(operation.workId))
+          throw new Error(`No linked library ${operation.workId}.`);
+        continue;
+      }
+      case "delete": {
+        tokens.delete(operation.name);
+        continue;
+      }
+      case "rename": {
+        const current = tokens.get(operation.name);
+        if (!current) throw new Error(`No token named ${operation.name}.`);
+        if (operation.to === operation.name) continue;
+        if (tokens.has(operation.to)) throw new Error(`${operation.to} is already a token.`);
+        // Map order is the token order: the renamed token keeps its place.
+        const entries = [...tokens.values()].map((token): [string, CanvasToken] =>
+          token.name === operation.name
+            ? [operation.to, { ...token, name: operation.to }]
+            : [token.name, token],
+        );
+        tokens.clear();
+        const rename = (value: string) =>
+          renameVariableReferences(value, operation.name, operation.to);
+        for (const [name, token] of entries)
+          tokens.set(
+            name,
+            withModes(
+              { ...token, value: rename(token.value) },
+              Object.fromEntries(
+                Object.entries(token.modes ?? {}).map(([mode, value]) => [mode, rename(value)]),
+              ),
+            ),
+          );
+        pages = pages.map((page) => ({
+          ...page,
+          frames: page.frames.map((frame) => renameInFrame(frame, operation.name, operation.to)),
+        }));
+        continue;
+      }
+      case "set": {
+        const current = tokens.get(operation.name);
+        if (!current && operation.value === undefined)
+          throw new Error(`${operation.name} is a new token: give it a value.`);
+        const value =
+          operation.value === undefined
+            ? current!.value
+            : sanitizeCanvasTokenValue(operation.name, operation.value);
+        const changes: Record<string, string | null> = {
+          ...(operation.dark === undefined ? {} : { dark: operation.dark }),
+          ...operation.modes,
+        };
+        const values: Record<string, string> = { ...current?.modes };
+        for (const [mode, next] of Object.entries(changes)) {
+          if (next === null) {
+            delete values[mode];
+            continue;
+          }
+          requireMode(mode);
+          if (mode === modes[0]!.id)
+            throw new Error(`${mode} is the default mode: set ${operation.name}'s value instead.`);
+          values[mode] = sanitizeCanvasTokenValue(operation.name, next);
+        }
+        const description =
+          operation.description === null
+            ? undefined
+            : ((operation.description?.trim() || undefined) ?? current?.description);
+        tokens.set(
+          operation.name,
+          withModes(
+            {
+              name: operation.name,
+              kind: operation.kind ?? current?.kind ?? inferDesignTokenKind(operation.name, value),
+              value,
+              ...(description === undefined ? {} : { description }),
+            },
+            values,
+          ),
+        );
+        continue;
+      }
     }
-    if (!current && operation.value === undefined)
-      throw new Error(`${operation.name} is a new token: give it a value.`);
-    const value =
-      operation.value === undefined
-        ? current!.value
-        : sanitizeCanvasTokenValue(operation.name, operation.value);
-    const dark =
-      operation.dark === null
-        ? undefined
-        : operation.dark === undefined
-          ? current?.dark
-          : sanitizeCanvasTokenValue(operation.name, operation.dark);
-    const description =
-      operation.description === null
-        ? undefined
-        : ((operation.description?.trim() || undefined) ?? current?.description);
-    tokens.set(operation.name, {
-      name: operation.name,
-      kind: operation.kind ?? current?.kind ?? inferDesignTokenKind(operation.name, value),
-      value,
-      ...(dark === undefined ? {} : { dark }),
-      ...(description === undefined ? {} : { description }),
+  }
+  if (input.theme !== undefined) {
+    requireMode(input.theme);
+    theme = input.theme;
+  }
+  for (const change of input.frameModes ?? []) {
+    if (change.mode !== null) requireMode(change.mode);
+    let found = false;
+    pages = pages.map((page) => {
+      if (!page.frames.some((frame) => frame.id === change.frameId)) return page;
+      found = true;
+      return {
+        ...page,
+        frames: page.frames.map((frame) =>
+          frame.id === change.frameId ? withFrameMode(frame, change.mode) : frame,
+        ),
+      };
     });
+    if (!found) throw new Error(`No frame ${change.frameId} in this work.`);
   }
   if (tokens.size > CANVAS_MAX_TOKENS)
     throw new Error(`A work holds at most ${CANVAS_MAX_TOKENS} tokens.`);
+  if (modes.length > CANVAS_MAX_TOKEN_MODES)
+    throw new Error(`A work has at most ${CANVAS_MAX_TOKEN_MODES} token modes.`);
+  if (libraries.size > CANVAS_MAX_TOKEN_LIBRARIES)
+    throw new Error(`A work links at most ${CANVAS_MAX_TOKEN_LIBRARIES} token libraries.`);
   const list = [...tokens.values()];
+  const effective = designWorkTokens({ tokens: list, tokenLibraries: [...libraries.values()] });
+  const known = new Set(effective.map((token) => token.name));
   for (const token of list)
-    for (const reference of [
-      ...designVariableReferences(token.value),
-      ...designVariableReferences(token.dark ?? ""),
-    ])
-      if (!tokens.has(reference))
+    for (const reference of designTokenValues(token).flatMap(designVariableReferences))
+      if (!known.has(reference))
         throw new Error(`${token.name} aliases ${reference}, which is not a token.`);
-  const cycles = designTokenCycles(list);
+  const cycles = designTokenCycles(effective);
   if (cycles.length > 0)
     throw new Error(`These tokens alias each other in a loop: ${cycles.join(", ")}.`);
-  const { tokens: _tokens, tokenTheme: _theme, ...rest } = work;
-  const theme = input.theme ?? work.tokenTheme;
+  const {
+    tokens: _tokens,
+    tokenTheme: _theme,
+    tokenModes: _modes,
+    tokenLibraries: _libraries,
+    ...rest
+  } = work;
+  // A work still on the two default modes stores none, as before modes existed.
+  const defaultModes =
+    modes.length === 2 &&
+    modes.every(
+      (mode, index) =>
+        mode.id === CANVAS_DEFAULT_MODES[index]!.id &&
+        mode.name === CANVAS_DEFAULT_MODES[index]!.name,
+    );
   return {
     ...rest,
     pages,
     ...(list.length > 0 ? { tokens: list } : {}),
-    ...(theme === "dark" ? { tokenTheme: "dark" as const } : {}),
+    ...(work.tokenModes !== undefined || !defaultModes ? { tokenModes: modes } : {}),
+    ...(theme !== undefined && theme !== modes[0]!.id ? { tokenTheme: theme } : {}),
+    ...(libraries.size > 0 ? { tokenLibraries: [...libraries.values()] } : {}),
+  };
+}
+
+const CANVAS_DEFAULT_MODES = designTokenModes({});
+
+/** `high-contrast` as "High contrast". */
+const modeLabel = (id: string) => {
+  const words = id.replace(/-+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+function withFrameMode(frame: DesignFrame, mode: string | null): DesignFrame {
+  if ((mode ?? undefined) === frame.tokenMode) return frame;
+  const { tokenMode: _mode, ...rest } = frame;
+  const next = { ...rest, revision: frame.revision + 1 };
+  return mode === null ? next : { ...next, tokenMode: mode };
+}
+
+/** A page with a deleted mode cleared from it and its frames. */
+function clearMode(page: CanvasWork["pages"][number], mode: string): CanvasWork["pages"][number] {
+  const { tokenMode, ...rest } = page;
+  return {
+    ...(tokenMode === mode ? rest : page),
+    frames: page.frames.map((frame) =>
+      frame.tokenMode === mode ? withFrameMode(frame, null) : frame,
+    ),
   };
 }
 

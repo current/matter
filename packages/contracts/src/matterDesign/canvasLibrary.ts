@@ -1,6 +1,7 @@
-import { Schema } from "effect";
+import { Schema, SchemaTransformation } from "effect";
 import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
+  CanvasTokenModeId,
   DesignFrame,
   DesignFrameHeight,
   DesignFrameHeightMode,
@@ -141,6 +142,8 @@ export const CanvasPage = Schema.Struct({
   icon: Schema.optional(StoredPageIcon),
   /** The canvas colour behind this page's frames; absent uses the theme's canvas colour. */
   color: Schema.optional(CanvasPageColor),
+  /** The token mode this page's frames render in; absent follows the work. */
+  tokenMode: Schema.optional(CanvasTokenModeId),
 });
 export type CanvasPage = typeof CanvasPage.Type;
 /** At most this many dividers in one work's page list (as many as pages). */
@@ -172,6 +175,10 @@ const AssetData = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
 );
 const AssetSha256 = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
+/** An OpenType table tag: four printable ASCII characters ("liga", "wdth", "GRAD"). */
+const FontTableTag = Schema.String.check(Schema.isPattern(/^[\x20-\x7e]{4}$/));
+export const CANVAS_MAX_FONT_FEATURES = 256;
+export const CANVAS_MAX_FONT_AXES = 64;
 const AssetFields = {
   id: CanvasId,
   name: Title,
@@ -186,6 +193,22 @@ const AssetFields = {
       weight: Schema.String.check(Schema.isPattern(/^\d{3}(?: \d{3})?$/)),
       style: Schema.Literals(["normal", "italic"]),
       unicodeRange: Schema.optional(Schema.String.check(Schema.isMaxLength(2000))),
+      /** The file's OpenType feature tags (GSUB/GPOS), read when it was installed. */
+      features: Schema.optional(
+        Schema.Array(FontTableTag).check(Schema.isMaxLength(CANVAS_MAX_FONT_FEATURES)),
+      ),
+      /** The file's visible variation axes (`fvar`), read when it was installed. */
+      axes: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            tag: FontTableTag,
+            name: Schema.optional(Schema.String.check(Schema.isMaxLength(64))),
+            min: Schema.Finite,
+            default: Schema.Finite,
+            max: Schema.Finite,
+          }),
+        ).check(Schema.isMaxLength(CANVAS_MAX_FONT_AXES)),
+      ),
     }),
   ),
 };
@@ -243,26 +266,73 @@ export const CanvasTokenName = Schema.String.check(
 );
 const CanvasTokenValue = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000));
 const CanvasTokenDescription = Schema.String.check(Schema.isMaxLength(500));
+/** The legacy two-theme switch; any `CanvasTokenModeId` now names a mode. */
 export const CanvasTokenTheme = Schema.Literals(["light", "dark"]);
 export type CanvasTokenTheme = typeof CanvasTokenTheme.Type;
-/**
- * A design token: a CSS custom property every frame of the work declares at its root, so
- * `var(--name)` in layer styles resolves. `value` is the light (default) value; `dark`, when
- * set, replaces it while the work shows its dark theme. A value may alias another token with
- * `var(--other)`.
- */
-export const CanvasToken = Schema.Struct({
+export const CANVAS_MAX_TOKEN_MODES = 12;
+export const CanvasTokenMode = Schema.Struct({
+  id: CanvasTokenModeId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+});
+export type CanvasTokenMode = typeof CanvasTokenMode.Type;
+/** The modes of a work that never set its own (every work made before modes existed). */
+export const CANVAS_DEFAULT_TOKEN_MODES: readonly CanvasTokenMode[] = [
+  { id: "light", name: "Light" },
+  { id: "dark", name: "Dark" },
+];
+export const CanvasTokenModes = Schema.Array(CanvasTokenMode).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(CANVAS_MAX_TOKEN_MODES),
+);
+const CanvasTokenFields = {
   name: CanvasTokenName,
   kind: CanvasTokenKind,
+  /** The value in the work's default mode (its first mode). */
   value: CanvasTokenValue,
-  dark: Schema.optional(CanvasTokenValue),
+  /** Values in other modes; a mode it leaves out uses `value`. */
+  modes: Schema.optional(Schema.Record(CanvasTokenModeId, CanvasTokenValue)),
   description: Schema.optional(CanvasTokenDescription),
-});
-export type CanvasToken = typeof CanvasToken.Type;
+};
 /**
- * One change in a token batch. `set` creates a token (value required) or updates the fields it
- * names; null clears `dark` or `description`. `rename` also rewrites `var()` references to it in
- * every frame and token.
+ * A design token: a CSS custom property every frame of the work declares at its root, so
+ * `var(--name)` in layer styles resolves. A value may alias another token with `var(--other)`.
+ * Tokens stored before modes existed carry `dark`; it decodes into `modes.dark`.
+ */
+export const CanvasToken = Schema.Struct({
+  ...CanvasTokenFields,
+  dark: Schema.optional(CanvasTokenValue),
+}).pipe(
+  Schema.decodeTo(
+    Schema.Struct(CanvasTokenFields),
+    SchemaTransformation.transform({
+      decode: ({ dark, ...token }) =>
+        dark === undefined ? token : { ...token, modes: { dark, ...token.modes } },
+      encode: (token) => token,
+    }),
+  ),
+);
+export type CanvasToken = typeof CanvasToken.Type;
+/** At most this many token libraries one work links. */
+export const CANVAS_MAX_TOKEN_LIBRARIES = 8;
+/**
+ * Another work's tokens linked into this one, read-only: a snapshot taken when it was linked or
+ * last updated. `hash` is the source's library hash then; the source's summary carries its
+ * current one, so a client can offer the update. The work's own token of the same name wins.
+ */
+export const CanvasTokenLibrary = Schema.Struct({
+  workId: CanvasId,
+  title: Title,
+  hash: Schema.String.check(Schema.isMaxLength(64)),
+  linkedAt: Schema.String,
+  modes: CanvasTokenModes,
+  tokens: Schema.Array(CanvasToken).check(Schema.isMaxLength(CANVAS_MAX_TOKENS)),
+});
+export type CanvasTokenLibrary = typeof CanvasTokenLibrary.Type;
+const CanvasTokenModeName = TrimmedNonEmptyString.check(Schema.isMaxLength(40));
+/**
+ * One change in a token batch. `set` creates or updates; null clears a mode's value or the
+ * description (`dark` is `modes.dark`). `rename` rewrites `var()` references everywhere. The
+ * default mode can't be deleted; `default_mode` moves values so every mode keeps its look.
  */
 export const CanvasTokenOperation = Schema.Union([
   Schema.Struct({
@@ -270,11 +340,27 @@ export const CanvasTokenOperation = Schema.Union([
     name: CanvasTokenName,
     kind: Schema.optional(CanvasTokenKind),
     value: Schema.optional(CanvasTokenValue),
+    modes: Schema.optional(Schema.Record(CanvasTokenModeId, Schema.NullOr(CanvasTokenValue))),
     dark: Schema.optional(Schema.NullOr(CanvasTokenValue)),
     description: Schema.optional(Schema.NullOr(CanvasTokenDescription)),
   }),
   Schema.Struct({ type: Schema.Literal("rename"), name: CanvasTokenName, to: CanvasTokenName }),
   Schema.Struct({ type: Schema.Literal("delete"), name: CanvasTokenName }),
+  Schema.Struct({
+    type: Schema.Literal("add_mode"),
+    mode: CanvasTokenModeId,
+    label: Schema.optional(CanvasTokenModeName),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("rename_mode"),
+    mode: CanvasTokenModeId,
+    label: CanvasTokenModeName,
+  }),
+  Schema.Struct({ type: Schema.Literal("delete_mode"), mode: CanvasTokenModeId }),
+  Schema.Struct({ type: Schema.Literal("default_mode"), mode: CanvasTokenModeId }),
+  Schema.Struct({ type: Schema.Literal("link_library"), workId: CanvasId }),
+  Schema.Struct({ type: Schema.Literal("update_library"), workId: CanvasId }),
+  Schema.Struct({ type: Schema.Literal("unlink_library"), workId: CanvasId }),
 ]);
 export type CanvasTokenOperation = typeof CanvasTokenOperation.Type;
 
@@ -312,8 +398,14 @@ export const CanvasWork = Schema.Struct({
   cover: Schema.optional(CanvasWorkCover),
   /** The work's design tokens; absent when it has none. */
   tokens: Schema.optional(Schema.Array(CanvasToken).check(Schema.isMaxLength(CANVAS_MAX_TOKENS))),
-  /** The theme frames render tokens in; absent is light. */
-  tokenTheme: Schema.optional(CanvasTokenTheme),
+  /** The token modes, default first; absent is `CANVAS_DEFAULT_TOKEN_MODES`. */
+  tokenModes: Schema.optional(CanvasTokenModes),
+  /** The mode frames render tokens in (a page or frame may pick its own); absent is the default. */
+  tokenTheme: Schema.optional(CanvasTokenModeId),
+  /** Other works' tokens linked in, read-only. */
+  tokenLibraries: Schema.optional(
+    Schema.Array(CanvasTokenLibrary).check(Schema.isMaxLength(CANVAS_MAX_TOKEN_LIBRARIES)),
+  ),
 });
 export type CanvasWork = typeof CanvasWork.Type;
 export const CanvasCopyAssetsResult = Schema.Struct({
@@ -345,6 +437,8 @@ export const CanvasWorkSummary = Schema.Struct({
   preview: Schema.NullOr(CanvasFramePreview),
   /** The fonts and images the preview frame uses, so its thumbnail renders as on the canvas. */
   previewAssets: Schema.optional(Schema.Array(CanvasAsset).check(Schema.isMaxLength(192))),
+  /** How many tokens it offers as a library, and their hash; absent when it has none. */
+  tokenLibrary: Schema.optional(Schema.Struct({ count: Schema.Int, hash: Schema.String })),
 });
 export type CanvasWorkSummary = typeof CanvasWorkSummary.Type;
 export const CanvasListInput = Schema.Struct({
@@ -390,8 +484,8 @@ export type CanvasDuplicateInput = typeof CanvasDuplicateInput.Type;
 /**
  * Page list changes. `move` takes a page or a divider and puts it before another page or
  * divider (`beforeId: null` puts it last). Dividers are added before an item (null: last),
- * `set_icon` with null puts a page back on the default icon, and `set_color` with null puts its
- * canvas back on the theme's colour.
+ * `set_icon` with null puts a page back on the default icon, `set_color` with null puts its
+ * canvas back on the theme's colour, and `set_token_mode` with null follows the work's mode.
  */
 export const CanvasPageChangeInput = Schema.Struct({
   workId: CanvasId,
@@ -420,6 +514,11 @@ export const CanvasPageChangeInput = Schema.Struct({
       beforeId: Schema.NullOr(CanvasId),
     }),
     Schema.Struct({ type: Schema.Literal("delete_divider"), id: CanvasId }),
+    Schema.Struct({
+      type: Schema.Literal("set_token_mode"),
+      id: CanvasId,
+      mode: Schema.NullOr(CanvasTokenModeId),
+    }),
   ]),
 });
 export type CanvasPageChangeInput = typeof CanvasPageChangeInput.Type;
@@ -443,6 +542,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   hidden: Schema.optional(Schema.Boolean),
   /** Locks or unlocks the frame on the canvas (layers panel lock). */
   locked: Schema.optional(Schema.Boolean),
+  /** The token mode the frame renders in; null follows its page again. */
+  tokenMode: Schema.optional(Schema.NullOr(CanvasTokenModeId)),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({
@@ -497,11 +598,19 @@ export const CanvasEditResult = Schema.Struct({
 });
 export type CanvasEditResult = typeof CanvasEditResult.Type;
 
-/** A token batch, all or nothing; `theme` switches the theme frames render in. */
+/**
+ * A token batch, all or nothing. `theme` switches the mode the work renders in (any mode ID,
+ * not only light or dark); `frameModes` sets or clears (null) single frames' modes.
+ */
 export const CanvasSetTokensInput = Schema.Struct({
   workId: CanvasId,
   operations: Schema.Array(CanvasTokenOperation).check(Schema.isMaxLength(CANVAS_MAX_TOKENS)),
-  theme: Schema.optional(CanvasTokenTheme),
+  theme: Schema.optional(CanvasTokenModeId),
+  frameModes: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ frameId: DesignFrameId, mode: Schema.NullOr(CanvasTokenModeId) }),
+    ).check(Schema.isMaxLength(48)),
+  ),
 });
 export type CanvasSetTokensInput = typeof CanvasSetTokensInput.Type;
 export const CanvasImportProjectTokensInput = Schema.Struct({ workId: CanvasId });

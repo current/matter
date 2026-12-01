@@ -1,9 +1,4 @@
-import {
-  CanvasId,
-  CanvasSetTokensInput,
-  CanvasTokenTheme,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import { CanvasId, CanvasSetTokensInput, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Prompt, Tool } from "effect/ai";
 
@@ -27,10 +22,10 @@ const shared = {
 
 export const GetTokensTool = Tool.make("design_get_tokens", {
   ...shared,
-  description: `Read a work's design tokens (colour, font family, font size, spacing, radius, shadow, other): name, kind, light and dark values, what each alias resolves to, and the tokens hash. format "css" gives :root/.dark blocks, "tailwind" a Tailwind v4 @theme stylesheet. When a work has tokens, style layers with var(--name), not literals. ${GUIDE_FIRST}`,
+  description: `Read a work's design tokens (colour, font family, font size, spacing, radius, shadow, other): name, kind, the default value and each mode's (modes such as light, dark, high-contrast; the first is the default), what each alias resolves to in the work's mode, linked libraries, and the tokens hash. format "css" gives :root and [data-mode="…"] blocks, "tailwind" a Tailwind v4 stylesheet, "libraries" the linked token libraries (outdated ones flagged) and the other works whose tokens can be linked. When a work has tokens, style layers with var(--name), not literals. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     workId: CanvasId,
-    format: Schema.optional(Schema.Literals(["json", "css", "tailwind"])),
+    format: Schema.optional(Schema.Literals(["json", "css", "tailwind", "libraries"])),
   }),
   success: Schema.Struct({ text: Schema.String }),
   toModelOutput: (result) => [Prompt.makePart("text", { text: result.text })],
@@ -40,11 +35,12 @@ export const GetTokensTool = Tool.make("design_get_tokens", {
 
 export const SetTokensTool = Tool.make("design_set_tokens", {
   ...shared,
-  description: `Create, update, rename or delete a work's design tokens in one batch, all or nothing, and set the theme frames render in. Each token is a CSS custom property declared at every frame's root, so layers use var(--name); a value may alias another token with var(--other); dark is its value in the dark theme. set creates (value required) or updates the fields given; rename rewrites var() references in every frame. Starting fresh, create the brief's palette, type and spacing as tokens before the first frame. Returns the new tokens hash. ${GUIDE_FIRST}`,
+  description: `Create, update, rename or delete a work's design tokens in one batch, all or nothing, and set the mode frames render in. Each token is a CSS custom property declared at every frame's root, so layers use var(--name); a value may alias another token with var(--other). value is the default mode's value; modes {"dark": "…"} sets other modes' values (null clears one; dark is shorthand for modes.dark). A work starts with modes light (default) and dark; add_mode, rename_mode, delete_mode and default_mode manage them. theme picks the mode the whole work renders in; frameModes [{frameId, mode}] puts single frames in another mode (a light and a dark version side by side). link_library {workId} links another work's tokens read-only (find them with design_get_tokens format "libraries"), update_library takes its newer version, unlink_library drops it; the work's own token of the same name wins. set creates (value required) or updates the fields given; rename rewrites var() references in every frame. Starting fresh, create the brief's palette, type and spacing as tokens before the first frame. Returns the new tokens hash. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     workId: CanvasId,
     operations: CanvasSetTokensInput.fields.operations,
-    theme: Schema.optional(CanvasTokenTheme),
+    theme: CanvasSetTokensInput.fields.theme,
+    frameModes: CanvasSetTokensInput.fields.frameModes,
   }),
   success: Schema.Record(Schema.String, Schema.Unknown),
 })

@@ -54,11 +54,18 @@ import {
   type CanvasPageListItem,
 } from "@t3tools/shared/matterDesign/designCanvasPages";
 import {
+  designFrameTokenMode,
   designTokenDeclarations,
+  designTokenModes,
   designTokensUsedBy,
+  designWorkTokens,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite.ts";
-import { applyCanvasTokenOperations, dropUndeclaredVariables } from "./canvasTokens.ts";
+import {
+  applyCanvasTokenOperations,
+  canvasTokenLibrarySource,
+  dropUndeclaredVariables,
+} from "./canvasTokens.ts";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory.ts";
 import { requireDesignCanvas } from "./designCanvasAccess.ts";
 import {
@@ -221,10 +228,15 @@ function summarize(resource: CanvasResource): Entry {
   // The thumbnail renders without the work, so it carries the tokens its frame reads.
   const tokens = frame
     ? designTokenDeclarations(
-        designTokensUsedBy(resource.tokens, [html, frame.style ?? ""]),
-        resource.tokenTheme,
+        designTokensUsedBy(designWorkTokens(resource), [html, frame.style ?? ""]),
+        designFrameTokenMode(
+          resource,
+          resource.pages.find((page) => page.frames.includes(frame)),
+          frame,
+        ),
       )
     : "";
+  const library = canvasTokenLibrarySource(resource);
   const style = [tokens, frame?.style ?? ""].filter(Boolean).join(";");
   const preview =
     frame && Buffer.byteLength(html) + Buffer.byteLength(style) <= MAX_PREVIEW_BYTES
@@ -246,6 +258,7 @@ function summarize(resource: CanvasResource): Entry {
       frameCount: resource.pages.reduce((total, page) => total + page.frames.length, 0),
       preview,
       ...(previewAssets.length > 0 ? { previewAssets } : {}),
+      ...(library ? { tokenLibrary: { count: library.tokens.length, hash: library.hash } } : {}),
     },
     chats: resource.chats,
   };
@@ -510,6 +523,10 @@ export function makeCanvasLibraryStore(stateDir: string) {
   };
   const mutate = <A>(...args: Parameters<typeof mutateInQueue<A>>) =>
     enqueue(() => mutateInQueue(...args));
+  const requireTokenMode = (work: CanvasWork, mode: string) => {
+    if (!designTokenModes(work).some((item) => item.id === mode))
+      throw new Error(`No token mode ${mode} in this canvas.`);
+  };
   const requirePage = (work: CanvasWork, pageId: string) => {
     const page = work.pages.find((item) => item.id === pageId);
     if (!page) throw new Error("Canvas page not found.");
@@ -859,6 +876,15 @@ export function makeCanvasLibraryStore(stateDir: string) {
                 ),
                 result: undefined,
               };
+            if (operation.type === "set_token_mode") {
+              if (operation.mode !== null) requireTokenMode(work, operation.mode);
+              return {
+                work: withPage(work, page.id, ({ tokenMode: _previous, ...current }) =>
+                  operation.mode === null ? current : { ...current, tokenMode: operation.mode },
+                ),
+                result: undefined,
+              };
+            }
             if (work.pages.length === 1) throw new Error("A canvas must keep at least one page.");
             const next = arranged(list.filter((entry) => entry !== item));
             const pages = next.work.pages;
@@ -1018,15 +1044,30 @@ export function makeCanvasLibraryStore(stateDir: string) {
           authorize,
         )
       ).work,
-    /** A token batch (create, update, rename, delete) and the theme frames render in. */
-    setTokens: async (input: CanvasSetTokensInput, authorize?: () => Promise<void>) =>
-      (
+    /**
+     * A token batch (tokens, modes, libraries) and the mode frames render in. Library sources
+     * are read first, so a link takes their tokens as they are now.
+     */
+    setTokens: async (input: CanvasSetTokensInput, authorize?: () => Promise<void>) => {
+      const sources = new Map<string, CanvasWork>();
+      for (const operation of input.operations)
+        if (
+          (operation.type === "link_library" || operation.type === "update_library") &&
+          operation.workId !== input.workId &&
+          !sources.has(operation.workId)
+        )
+          sources.set(operation.workId, await get(operation.workId));
+      return (
         await mutate(
           input.workId,
-          (work) => ({ work: applyCanvasTokenOperations(work, input), result: undefined }),
+          (work) => ({
+            work: applyCanvasTokenOperations(work, input, sources, now),
+            result: undefined,
+          }),
           authorize,
         )
-      ).work,
+      ).work;
+    },
     async resolveChat(threadId: ThreadId) {
       const index = await loadIndex();
       const matches = [...index.entries.values()].flatMap((entry) =>
@@ -1065,18 +1106,24 @@ export function makeCanvasLibraryStore(stateDir: string) {
                   const changedContent =
                     (patch.width !== undefined && patch.width !== frame.width) ||
                     (patch.height !== undefined && patch.height !== frame.height) ||
-                    (patch.title !== undefined && patch.title !== frame.title);
+                    (patch.title !== undefined && patch.title !== frame.title) ||
+                    (patch.tokenMode !== undefined &&
+                      (patch.tokenMode ?? undefined) !== frame.tokenMode);
                   const hug =
                     patch.heightMode !== undefined
                       ? patch.heightMode === "hug"
                       : frame.heightMode === "hug" &&
                         (patch.height === undefined || patch.height === frame.height);
-                  const { heightMode: _mode, ...unmoded } = frame;
+                  const { heightMode: _mode, tokenMode, ...unmoded } = frame;
+                  if (patch.tokenMode) requireTokenMode(work, patch.tokenMode);
+                  const mode =
+                    patch.tokenMode === undefined ? tokenMode : (patch.tokenMode ?? undefined);
                   return frameFlag(
                     frameFlag(
                       {
                         ...unmoded,
                         ...(hug ? { heightMode: "hug" as const } : {}),
+                        ...(mode === undefined ? {} : { tokenMode: mode }),
                         x: patch.x ?? frame.x,
                         y: patch.y ?? frame.y,
                         width: patch.width ?? frame.width,
@@ -1179,7 +1226,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
           const checked = dropUndeclaredVariables(
             put.frame,
             page.frames.find((frame) => frame.id === put.frame.id),
-            current.tokens,
+            designWorkTokens(current),
           );
           const result = { frame: checked.frame, dropped: [...put.dropped, ...checked.dropped] };
           return {
@@ -1250,7 +1297,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
             ),
           });
           const checked = options?.agent
-            ? dropUndeclaredVariables(raw.frame, previous, current.tokens)
+            ? dropUndeclaredVariables(raw.frame, previous, designWorkTokens(current))
             : { frame: raw.frame, dropped: [] };
           const edited = {
             ...raw,

@@ -161,6 +161,22 @@ describe("canvasNodeToReact", () => {
     );
   });
 
+  it("carries inherited OpenType features, variation axes and text stroke to a copied layer", () => {
+    const frame = frameOf(
+      ["label"],
+      [element("label", "p", { style: "margin:0" }, ["copy"]), text("copy", "Hi")],
+      `font-feature-settings:"tnum";font-variation-settings:"wdth" 75;-webkit-text-stroke:1px #000;paint-order:stroke fill`,
+    );
+    const code = exportCode(frame, "label");
+    for (const entry of [
+      `fontFeatureSettings: '"tnum"'`,
+      `fontVariationSettings: '"wdth" 75'`,
+      "WebkitTextStroke: '1px #000'",
+      "paintOrder: 'stroke fill'",
+    ])
+      expect(code).toContain(entry);
+  });
+
   it("exports the whole frame as a fixed-size div with the frame's own style", () => {
     const frame = frameOf(
       ["box"],

@@ -22,6 +22,11 @@ import {
   serializeDesignLayers,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
+import {
+  designFrameTokenMode,
+  designTokenModes,
+  designWorkTokens,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 
 import { importCanvasAsset } from "../../../matter/design/canvasAssets.ts";
 import {
@@ -362,6 +367,16 @@ function withNullFieldsAbsent<Operations extends Record<string, (...args: never[
         operation(withoutUndefinedFields(first) as never, ...rest),
     ]),
   ) as Operations;
+}
+
+/** The mode a frame renders in when it is not the work's default, for its code's `data-mode`. */
+function nonDefaultMode(work: CanvasWork, pageId: string, frame: DesignFrame): string | undefined {
+  const mode = designFrameTokenMode(
+    work,
+    work.pages.find((page) => page.id === pageId),
+    frame,
+  );
+  return mode === designTokenModes(work)[0]!.id ? undefined : mode;
 }
 
 export function makeDesignToolOperations(input: {
@@ -740,8 +755,8 @@ export function makeDesignToolOperations(input: {
           tag: args.tag,
           value: args.value,
           property: args.property,
-          tokens: work.tokens,
-          theme: work.tokenTheme,
+          tokens: designWorkTokens(work),
+          theme: page.tokenMode ?? work.tokenTheme,
         },
         { frameId: args.frameId, layerId: args.layerId, limit: args.limit ?? FIND_DEFAULT_LIMIT },
       );
@@ -962,6 +977,9 @@ export function makeDesignToolOperations(input: {
           flavor: args.format === "tailwind" ? "tailwind" : "css",
           title: `${work.title} / ${name || frame.title}`,
           date: new Date(),
+          tokens: designWorkTokens(work),
+          tokenModes: designTokenModes(work),
+          tokenMode: nonDefaultMode(work, args.pageId, frame),
         }),
       };
     },
