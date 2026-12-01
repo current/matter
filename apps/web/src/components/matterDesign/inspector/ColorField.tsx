@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { Toggle } from "../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
@@ -134,6 +135,7 @@ export function ColorField({
    */
   tokens?: boolean;
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const { work } = useCanvasEditor();
   const colorTokens = tokens ? colorTokensOf(work) : [];
@@ -296,6 +298,7 @@ export function ColorField({
     >
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger
+          ref={popoverAnchorRef}
           disabled={disabled}
           aria-label={gt("Open the color picker for {name}", { name: ariaLabel })}
           render={
@@ -311,7 +314,14 @@ export function ColorField({
         >
           <ColorSwatch color={shown} mixed={mixed && !draft} />
         </PopoverTrigger>
-        <PopoverPopup side="left" align="start" sideOffset={12} padding="compact" variant="solid">
+        <PopoverPopup
+          side="left"
+          align="start"
+          sideOffset={INSPECTOR_POPOVER_GAP}
+          anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+          padding="compact"
+          variant="solid"
+        >
           <div
             className="flex w-106 flex-col gap-3"
             onKeyDown={(event) => {

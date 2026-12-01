@@ -1,5 +1,5 @@
 import type { CanvasFontCatalog } from "@t3tools/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   ALargeSmallIcon,
@@ -31,6 +31,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "../../ui/menu";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { canvasShortcutLabelFor } from "../editor/canvasShortcuts";
 import { ShortcutTooltip } from "../editor/ShortcutTooltip";
@@ -367,6 +368,7 @@ function FormattingPopover({
   model: InspectorModel;
   targets: readonly InspectorTarget[];
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
@@ -397,13 +399,20 @@ function FormattingPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        ref={popoverAnchorRef}
         render={
           <IconButton label={gt("Formatting")} tooltip={gt("Formatting")} size="icon-xs">
             <InspectorIcon icon={PilcrowIcon} />
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+        variant="solid"
+      >
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverTitle className="mb-1">{gt("Formatting")}</PopoverTitle>
           <InspectorRow label={gt("Align")} columns={1}>

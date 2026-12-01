@@ -14,10 +14,11 @@ import {
 import { Schema } from "effect";
 import { msg, useGT, useMessages } from "gt-react";
 import { DownloadIcon, LayersIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
@@ -87,6 +88,7 @@ function AddTokenPopover({
   onOpenChange: (open: boolean) => void;
   onAdd: (token: CanvasToken) => Promise<boolean>;
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const m = useMessages();
   const [name, setName] = useState("");
@@ -125,13 +127,20 @@ function AddTokenPopover({
       }}
     >
       <PopoverTrigger
+        ref={popoverAnchorRef}
         render={
           <IconButton label={gt("Add token")} tooltip={gt("Add token")} className="-me-1">
             <PlusIcon />
           </IconButton>
         }
       />
-      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+        variant="solid"
+      >
         <form
           className="flex w-64 flex-col gap-1.5"
           onSubmit={(event) => {
@@ -217,6 +226,7 @@ function TokenRow({
   onRename: (to: string) => void;
   apply: ReturnType<typeof useTokenActions>["apply"];
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const m = useMessages();
   const [problem, setProblem] = useState<string | null>(null);
@@ -242,6 +252,7 @@ function TokenRow({
         }}
       >
         <PopoverTrigger
+          ref={popoverAnchorRef}
           disabled={disabled}
           aria-label={gt("Edit {name}", { name: token.name })}
           render={
@@ -278,7 +289,13 @@ function TokenRow({
             {tokenDisplayValue(token, mode)}
           </span>
         </PopoverTrigger>
-        <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
+        <PopoverPopup
+          side="left"
+          align="start"
+          sideOffset={INSPECTOR_POPOVER_GAP}
+          anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+          variant="solid"
+        >
           <div className="flex w-64 flex-col gap-1.5">
             <PopoverTitle className="mb-0.5">
               {gt("{kind} token", { kind: m(KIND_LABELS[token.kind]) })}

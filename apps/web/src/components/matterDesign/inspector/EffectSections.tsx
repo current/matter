@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import { DropletsIcon, EllipsisIcon, MinusIcon, MoveIcon, PlusIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../../ui/menu";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { IconButton } from "../ui/icon-button";
@@ -298,6 +299,7 @@ function ShadowRow({
   onCommit: (change: Partial<Shadow>) => void;
   onRemove: () => void;
 }) {
+  const popoverAnchorRef = useRef<HTMLButtonElement>(null);
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const field = (
@@ -328,6 +330,7 @@ function ShadowRow({
         onRemove={onRemove}
       >
         <PopoverTrigger
+          ref={popoverAnchorRef}
           render={
             <button
               type="button"
@@ -348,7 +351,13 @@ function ShadowRow({
           </span>
         </PopoverTrigger>
       </InspectorPropertyRow>
-      <PopoverPopup side="left" align="start" sideOffset={12} variant="solid">
+      <PopoverPopup
+        side="left"
+        align="start"
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(popoverAnchorRef.current)}
+        variant="solid"
+      >
         <div className="flex w-56 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{title}</PopoverTitle>
           <InspectorRow label={gt("Offset")}>
