@@ -28,20 +28,31 @@ export const rectFromPoints = (x1: number, y1: number, x2: number, y2: number): 
 /** How a layer sizes along an axis, as the size badge names it (fixed sizes go unnamed). */
 export type CanvasSizingName = "fixed" | "fit" | "fill" | "relative";
 
+/** The plain W × H of a size badge or hover chip ("320 × 48"). */
+export function sizeBadgeText(rect: { width: number; height: number }): string {
+  return `${Math.round(rect.width)} × ${Math.round(rect.height)}`;
+}
+
+export type SizeBadgePart = { text: string; muted: boolean };
+
 /**
- * The selection badge's text: W × H, each size led by its sizing mode when that is not fixed
- * ("Fit 320 × Fill 48").
+ * The selection badge as parts: each size, then its sizing mode (muted) only when that is not
+ * fixed ("320 Fit × 48"). A gesture's preview keeps the count of parts.
  */
-export function sizeBadgeText(
+export function sizeBadgeParts(
   rect: { width: number; height: number },
-  modes?: { width: CanvasSizingName; height: CanvasSizingName } | null,
-  names?: Readonly<Record<Exclude<CanvasSizingName, "fixed">, string>>,
-): string {
-  const side = (value: number, mode: CanvasSizingName | undefined) =>
-    mode && mode !== "fixed" && names
-      ? `${names[mode]} ${Math.round(value)}`
-      : String(Math.round(value));
-  return `${side(rect.width, modes?.width)} × ${side(rect.height, modes?.height)}`;
+  modes: { width: CanvasSizingName; height: CanvasSizingName } | null,
+  names: Readonly<Record<Exclude<CanvasSizingName, "fixed">, string>>,
+): SizeBadgePart[] {
+  const side = (value: number, mode: CanvasSizingName | undefined): SizeBadgePart[] => [
+    { text: String(Math.round(value)), muted: false },
+    ...(mode && mode !== "fixed" ? [{ text: names[mode], muted: true }] : []),
+  ];
+  return [
+    ...side(rect.width, modes?.width),
+    { text: "×", muted: false },
+    ...side(rect.height, modes?.height),
+  ];
 }
 
 /**
