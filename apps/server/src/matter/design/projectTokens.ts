@@ -27,7 +27,7 @@ import {
 import { readAuthorizedFileBytes } from "./readAuthorizedFileBytes.ts";
 
 /** Bounds of one scan: files read, bytes read, folders walked, how deep, and how long. */
-export const PROJECT_TOKEN_LIMITS = {
+const PROJECT_TOKEN_LIMITS = {
   files: 40,
   fileBytes: 512 * 1024,
   totalBytes: 4 * 1024 * 1024,
@@ -175,10 +175,7 @@ export type ProjectTokenScan = {
  * `@theme`, a Tailwind v3 config (as text) and DTCG token files. Read-only and bounded by
  * `PROJECT_TOKEN_LIMITS`; the first definition of a name wins.
  */
-export async function scanProjectTokens(
-  root: string,
-  signal?: AbortSignal,
-): Promise<ProjectTokenScan> {
+async function scanProjectTokens(root: string, signal?: AbortSignal): Promise<ProjectTokenScan> {
   const deadline = Date.now() + PROJECT_TOKEN_LIMITS.timeoutMs;
   const realRoot = await NodeFSP.realpath(root).catch(() => null);
   if (!realRoot) throw new Error("The project folder is not available on this computer.");

@@ -11,7 +11,7 @@ import {
   parseDtcgTokens,
   parseTailwindConfigTokens,
 } from "./projectTokenParsers.ts";
-import { importProjectTokens, scanProjectTokens } from "./projectTokens.ts";
+import { importProjectTokens } from "./projectTokens.ts";
 
 const SHADCN_CSS = `
 @tailwind base;
@@ -188,19 +188,21 @@ describe("project token scan and import", () => {
       "generated/tokens.css": ":root { --from-ignored: red; }",
       "design-tokens.json": DTCG,
     });
-    const scan = await scanProjectTokens(root);
-    const names = scan.tokens.map((token) => token.name);
+    const directory = await folder({});
+    const store = makeCanvasLibraryStore(directory);
+    await store.create({ id: "w", title: "W" });
+    const { work, report } = await importProjectTokens({ store, workId: "w", root });
+    const names = (work.tokens ?? []).map((token) => token.name);
     expect(names).toContain("--primary");
     expect(names).toContain("--color-brand");
     expect(names).toContain("--font-sans");
     expect(names).toContain("--surface");
     expect(names.some((name) => /from-|not-a-style/.test(name))).toBe(false);
-    expect(scan.tokens.find((token) => token.name === "--background")).toEqual({
-      name: "--background",
+    expect(work.tokens?.find((token) => token.name === "--background")).toMatchObject({
       value: "0 0% 100%",
       dark: "222.2 84% 4.9%",
     });
-    expect(scan.sources.map((source) => `${source.path} ${source.format}`).toSorted()).toEqual([
+    expect(report.sources.map((source) => `${source.path} ${source.format}`).toSorted()).toEqual([
       "design-tokens.json dtcg",
       "src/app/globals.css css",
       "src/styles/theme.css css",
