@@ -21,6 +21,8 @@ describe("Matter delegation settings", () => {
     expect(DEFAULT_SERVER_SETTINGS.mattrMultiProviderDelegation).toBe(true);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationExcludedInstanceIds).toEqual([]);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationBalanceByPace).toBe(true);
+    expect(decoded.mattrDelegationMaxPerAccount).toBe(4);
+    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount).toBe(4);
   });
 
   it("keeps a saved choice", () => {
@@ -28,7 +30,9 @@ describe("Matter delegation settings", () => {
       mattrMultiProviderDelegation: false,
       mattrDelegationExcludedInstanceIds: ["claude-alt"],
       mattrDelegationBalanceByPace: false,
+      mattrDelegationMaxPerAccount: 0,
     });
+    expect(decoded.mattrDelegationMaxPerAccount).toBe(0);
     expect(decoded.mattrMultiProviderDelegation).toBe(false);
     expect(decoded.mattrDelegationExcludedInstanceIds).toEqual(["claude-alt"]);
     expect(decoded.mattrDelegationBalanceByPace).toBe(false);
@@ -39,9 +43,12 @@ describe("Matter delegation settings", () => {
       mattrMultiProviderDelegation: false,
       mattrDelegationExcludedInstanceIds: ["codex"],
       mattrDelegationBalanceByPace: false,
+      mattrDelegationMaxPerAccount: 2,
     };
     expect(decodePatch(patch)).toEqual(patch);
     expect(decodeClientPatch(patch)).toEqual(patch);
     expect(() => decodePatch({ mattrDelegationExcludedInstanceIds: ["not an id!"] })).toThrow();
+    expect(() => decodePatch({ mattrDelegationMaxPerAccount: 9 })).toThrow();
+    expect(() => decodePatch({ mattrDelegationMaxPerAccount: 1.5 })).toThrow();
   });
 });

@@ -146,6 +146,12 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
 
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
+export const MAX_MATTER_DELEGATION_PER_ACCOUNT = 8;
+const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 4;
+export const MatterDelegationMaxPerAccount = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: MAX_MATTER_DELEGATION_PER_ACCOUNT }),
+);
+
 export const GlassOpacity = Schema.Int.check(
   Schema.isBetween({
     minimum: MIN_GLASS_OPACITY,
@@ -1574,6 +1580,10 @@ export const ServerSettings = Schema.Struct({
   mattrDelegationBalanceByPace: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
+  /** Matter: delegated children running at once per account; more wait in a queue. 0 is no limit. */
+  mattrDelegationMaxPerAccount: MatterDelegationMaxPerAccount.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT)),
+  ),
   defaultRuntimeMode: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_RUNTIME_MODE)),
   ),
@@ -2047,6 +2057,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   mattrDelegationBalanceByPace: Schema.optionalKey(Schema.Boolean),
+  mattrDelegationMaxPerAccount: Schema.optionalKey(MatterDelegationMaxPerAccount),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */
   projectSettingsOverrides: Schema.optionalKey(
     Schema.Record(
