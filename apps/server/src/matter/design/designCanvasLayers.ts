@@ -37,6 +37,7 @@ import {
   parseDeclarations,
   sanitizeDeclarationValue,
 } from "./designCanvasInline.ts";
+import { formControlLabel } from "./designCanvasFormControls.ts";
 
 /**
  * A part of an inline SVG the import left out for safety: what it was (`<script>`, `onclick on
@@ -191,6 +192,7 @@ function importNotes() {
     handlers: new Set<string>(),
     identity: new Set<string>(),
     attributes: new Set<string>(),
+    controls: new Set<string>(),
   };
   const attribute = (tag: string, name: string) => {
     const item = `${name} on <${tag}>`;
@@ -216,6 +218,8 @@ function importNotes() {
         `Dropped layer IDs written in the HTML (Matter gives new layers new IDs): ${listOf(kinds.identity)}`,
       kinds.attributes.size &&
         `Dropped attributes canvas layers do not keep: ${listOf(kinds.attributes)}`,
+      kinds.controls.size &&
+        `Drew form controls as static layers in the design's colors: ${listOf(kinds.controls)}`,
     ].filter((line): line is string => typeof line === "string");
   return { kinds, attribute, lines };
 }
@@ -285,8 +289,9 @@ function countSubtree(node: DefaultTreeAdapterTypes.ChildNode, limit: number): n
   return count;
 }
 
-const styleOf = (node: DefaultTreeAdapterTypes.Element) =>
-  node.attrs.find((attr) => !attr.namespace && attr.name === "style")?.value ?? "";
+const attributeOf = (node: DefaultTreeAdapterTypes.Element, name: string) =>
+  node.attrs.find((attr) => !attr.namespace && attr.name === name)?.value;
+const styleOf = (node: DefaultTreeAdapterTypes.Element) => attributeOf(node, "style") ?? "";
 
 /** A parsed child as its parent's whitespace rule sees it. */
 type ChildKind = "blank" | "inline" | "block" | "none";
@@ -412,6 +417,8 @@ export function importDesignLayers(
   /** What a parsed HTML element becomes under `context`; the same answer on every call. */
   const fateOf = (node: ParsedElement, context: Context): Fate => {
     const source = node.tagName;
+    if (source === "input" && /^\s*hidden\s*$/i.test(attributeOf(node, "type") ?? ""))
+      return { kind: "remove", reason: "it is never shown" };
     if (DESIGN_HTML_TAGS.has(source)) return { kind: "keep", tag: source, style: "" };
     const reason = REMOVED_HTML_TAGS[source];
     if (reason) return { kind: "remove", reason };
@@ -531,6 +538,8 @@ export function importDesignLayers(
       notes.kinds.replaced.add(`<${node.tagName}> by its content (inside <${context.parent.tag}>)`);
       return copyChildren(node, depth, context);
     }
+    const control = formControlLabel(fate.tag, attributeOf(node, "type"));
+    if (control) notes.kinds.controls.add(control);
     const id = makeId();
     const children: string[] = [];
     const attributes: Record<string, string> = {};
