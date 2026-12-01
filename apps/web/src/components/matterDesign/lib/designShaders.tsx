@@ -96,6 +96,16 @@ const stillKey = (source: DesignShaderSource, width: number, height: number, rat
     ratio,
   ]);
 
+/**
+ * Components that preprocess their image after mounting and draw a transparent pixel until it
+ * is ready; a still suspends on the processed image instead, or it captures the placeholder.
+ */
+const PROCESSED_IMAGE_SHADERS: ReadonlySet<string> = new Set([
+  "heatmap",
+  "liquid-metal",
+  "gem-smoke",
+]);
+
 const stills = new Map<string, Promise<Blob | null>>();
 let stillQueue: Promise<unknown> = Promise.resolve();
 
@@ -146,10 +156,13 @@ async function paintStill(
   let host: PaperShaderHost | null = null;
   try {
     const props = componentProps(source);
+    const processed =
+      PROCESSED_IMAGE_SHADERS.has(source.layer.type) && typeof props.image === "string";
     flushSync(() =>
       root.render(
         <Component
           {...props}
+          {...(processed ? { suspendWhenProcessingImage: true } : {})}
           ref={(element: PaperShaderHost | null) => {
             host = element;
           }}

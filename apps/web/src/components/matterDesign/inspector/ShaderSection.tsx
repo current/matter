@@ -34,6 +34,7 @@ import {
   InspectorSelect,
   InspectorSubheader,
 } from "./InspectorControls";
+import { INSPECTOR_POPOVER_GAP, inspectorEdgeAnchor } from "./inspectorPopoverAnchor";
 import { frameRootOf } from "./StyleSections";
 import type { InspectorModel, InspectorTarget } from "./useInspectorModel";
 
@@ -174,9 +175,11 @@ function ShaderTypePicker({
   const [open, setOpen] = useState(false);
   // Opening focuses the current type, which also scrolls it into the grid's view.
   const current = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        ref={triggerRef}
         disabled={disabled}
         render={
           <SelectButton size="xs" className="w-full min-w-0" aria-label={gt("Shader type")} />
@@ -190,7 +193,8 @@ function ShaderTypePicker({
       <PopoverPopup
         side="left"
         align="start"
-        sideOffset={12}
+        sideOffset={INSPECTOR_POPOVER_GAP}
+        anchor={() => inspectorEdgeAnchor(triggerRef.current)}
         initialFocus={current}
         variant="solid"
       >
@@ -199,7 +203,8 @@ function ShaderTypePicker({
           <div
             role="listbox"
             aria-label={gt("Shader type")}
-            className="grid snap-y snap-mandatory grid-cols-3 overflow-y-auto"
+            // The scrollbar runs in the popup's end padding, clear of the last column's tiles.
+            className="-me-3 grid snap-y snap-mandatory grid-cols-3 overflow-y-auto pe-3"
             style={{
               gap: PICKER_GAP,
               gridAutoRows: PICKER_ROW,

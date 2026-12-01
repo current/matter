@@ -282,6 +282,42 @@ describe("inspector sections", () => {
     });
   });
 
+  it("edits a gradient beside the inspector, its stops' position and opacity labelled", async () => {
+    await using canvas = await mount();
+    select([layer("card")]);
+    await page.getByRole("button", { name: "Add fill" }).click();
+    await page.getByRole("button", { name: "Fill type and blending" }).first().click();
+    await page.getByRole("menuitemradio", { name: "Gradient" }).click();
+    await page.getByRole("button", { name: "Edit Linear fill" }).click();
+    // Titled by the fill, since its Type select already names the gradient's type.
+    const editor = page.getByRole("dialog", { name: "Gradient" });
+    await expect.element(editor).toBeVisible();
+    await expect.element(editor.getByText("Position", { exact: true })).toBeVisible();
+    await expect.element(editor.getByText("Opacity", { exact: true })).toBeVisible();
+    const inspector = document.querySelector("[data-canvas-inspector]")!.getBoundingClientRect();
+    expect(Math.round(inspector.left - editor.element().getBoundingClientRect().right)).toBe(8);
+    await typeInto("Color stop 2 position", "60");
+    await vi.waitFor(() =>
+      expect(savedStyle(canvas.server, "card")["background-image"]).toBe(
+        "linear-gradient(in oklab 180deg, #FFFFFF 0%, #FFFFFF00 60%)",
+      ),
+    );
+  });
+
+  it("keeps the Live page clear button while a typed route is invalid", async () => {
+    await using canvas = await mount();
+    select([{ kind: "frame", frameId: "f1" }]);
+    const field = page.getByRole("textbox", { name: "Live page URL or route" });
+    await field.fill("settings page");
+    await expect.element(page.getByText("Use http://, https:// or a /route.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect.element(field).toHaveValue("");
+    await expect
+      .element(page.getByText("Use http://, https:// or a /route."))
+      .not.toBeInTheDocument();
+    expect(canvas.server.frame("f1").liveUrl).toBeUndefined();
+  });
+
   it("replaces mixed fills with the first layer's, in one undo step", async () => {
     await using canvas = await mount();
     const { server } = canvas;

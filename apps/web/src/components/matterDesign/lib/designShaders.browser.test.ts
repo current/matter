@@ -68,6 +68,35 @@ it("renders a deterministic still frame for the same spec", async () => {
   expect(colors.size).toBeGreaterThan(10);
 });
 
+it("waits for a filter's processed image, not the placeholder pixel it starts on", async () => {
+  // A heatmap reads a shape's alpha; until the package has processed it, it draws only black.
+  const shape = document.createElement("canvas");
+  shape.width = 64;
+  shape.height = 48;
+  const draw = shape.getContext("2d")!;
+  draw.beginPath();
+  draw.arc(32, 24, 16, 0, Math.PI * 2);
+  draw.fill();
+  const still = await renderDesignShaderStill(
+    {
+      layer: { type: "heatmap", params: { image: "matter-asset:shape" }, speed: 0, frame: 0 },
+      assetUrl: () => shape.toDataURL("image/png"),
+    },
+    32,
+    24,
+    1,
+  );
+  const bitmap = await createImageBitmap(still!);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context2d = canvas.getContext("2d")!;
+  context2d.drawImage(bitmap, 0, 0);
+  const { data } = context2d.getImageData(0, 0, bitmap.width, bitmap.height);
+  let lit = 0;
+  for (let index = 0; index < data.length; index += 4)
+    if (data[index]! + data[index + 1]! + data[index + 2]! > 60) lit += 1;
+  expect(lit).toBeGreaterThan(10);
+});
+
 it("paints still frames for previews and settles before captures", async () => {
   using frame = mount("still", shaderLayers(1));
   const element = frame.renderer.element("s0") as HTMLElement;
