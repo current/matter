@@ -23,12 +23,15 @@ import {
 import { setDesignCanvasEnabled } from "../../../matter/design/designCanvasAccess.ts";
 import { type DesignCall, makeDesignToolOperations } from "./canvasLibraryTools.ts";
 import { GROUP_MAX_CHARS, GROUP_MAX_ELEMENTS } from "./designReview.ts";
+import { DESIGN_SHADER_TYPES } from "@t3tools/shared/matterDesign/designCanvasShaders";
 import {
   CANVAS_GUIDE_ROW_EXAMPLE,
+  CANVAS_GUIDE_SHADER_EXAMPLE,
   CANVAS_GUIDE_SPAN_EXAMPLE,
   CANVAS_MOBILE_STATUS_BAR,
   CANVAS_MOBILE_STATUS_BAR_GUIDE,
   CANVAS_SCREENSHOT_REVIEW,
+  CANVAS_SHADERS_GUIDE,
   CANVAS_VERDICT_MISSING,
   GUIDE_FIRST,
   MATTER_DESIGN_GUIDE_TOPICS,
@@ -1239,6 +1242,66 @@ it("accepts inline SVG icons through the tools: insert, read, find, code and act
   );
 });
 
+it("stores a shader layer through the tools and reports what it dropped", async () => {
+  const { store, invoke } = await setup();
+  await cardFrame(invoke);
+  const shader =
+    '<matter-shader data-name="Glow" type="mesh-gradient" speed="0.3" ' +
+    `params='{"colors":["#FF5500","hsl(220, 80%, 20%)"],"distortion":4,"glow":1}' ` +
+    'onload="steal()" style="width:100%;height:160px;border-radius:12px"></matter-shader>';
+  const inserted = jsonOf(
+    await invoke("design_edit_layers", {
+      ...page,
+      edit: {
+        frameId: "card",
+        mutationId: "shader",
+        operations: [{ type: "insert_html", parentId: null, html: shader }],
+      },
+    }),
+  );
+  expect(inserted.dropped).toEqual([
+    "Dropped event handlers (scripts never run on the canvas): onload on <matter-shader>",
+    "Dropped shader param glow: Mesh gradient has no such param",
+    "Clamped shader param distortion to 1 (0 to 1)",
+  ]);
+  const frame = (await store.get("work")).pages[0]!.frames[0]!;
+  const layer = frame.layers.nodes.find(
+    (node) => node.type === "element" && node.tag === "matter-shader",
+  )!;
+  expect(inserted.createdNodeIds).toEqual([layer.id]);
+  expect(layer).toMatchObject({
+    children: [],
+    attributes: {
+      "data-name": "Glow",
+      type: "mesh-gradient",
+      speed: "0.3",
+      params: '{"colors":["#ff5500","#0a255c"],"distortion":1}',
+      style: "width:100%;height:160px;border-radius:12px",
+    },
+  });
+  expect(JSON.stringify(frame.layers)).not.toContain("steal");
+
+  // The tree names the shader; a colour search finds its params; the code is the component.
+  const tree = textOf(await invoke("design_read_layers", { ...page, frameId: "card" }));
+  expect(tree.split("\n").find((line) => line.includes(layer.id))).toContain(
+    'matter-shader "Glow"',
+  );
+  expect(tree).toContain(`${layer.id} ? shader "mesh-gradient"`);
+  const found = jsonOf(await invoke("design_find_layers", { ...page, value: "#FF5500" }));
+  expect(found.matches).toMatchObject([{ layerId: layer.id, style: { property: "params" } }]);
+  const code = textOf(
+    await invoke("design_read_code", { ...page, frameId: "card", layerId: layer.id }),
+  );
+  expect(code).toContain('import { MeshGradient } from "@paper-design/shaders-react";');
+  expect(code).toContain(
+    "<MeshGradient colors={['#ff5500', '#0a255c']} distortion={1} speed={0.3} style={{",
+  );
+  const read = jsonOf(await invoke("design_read_canvas", page));
+  expect(read.styleSummary.colors).toEqual(
+    expect.arrayContaining(["#ff5500 (shader 1)", "#0a255c (shader 1)"]),
+  );
+});
+
 it("writes, reads, finds, exports and retexts styled spans as one text block", async () => {
   const { store, invoke } = await setup();
   await cardFrame(invoke);
@@ -1644,6 +1707,30 @@ describe("tool surface and guide", () => {
       CANVAS_MOBILE_STATUS_BAR_GUIDE,
     );
     expect(CANVAS_MOBILE_STATUS_BAR_GUIDE).toContain(CANVAS_MOBILE_STATUS_BAR);
+  });
+
+  it("serves shaders only as a topic that lists every type and its example imports cleanly", async () => {
+    const { invoke } = await setup();
+    expect(textOf(await invoke("design_guide", { topic: "shaders" }))).toBe(CANVAS_SHADERS_GUIDE);
+    for (const type of DESIGN_SHADER_TYPES) {
+      expect(CANVAS_SHADERS_GUIDE, type).toContain(`- ${type}: `);
+      expect(CANVAS_SHADERS_GUIDE.split("## When")[0]!.split(type).length, type).toBeGreaterThan(2);
+    }
+    expect(MATTER_DESIGN_GUIDE).toContain('design_guide topic "shaders"');
+    expect(describeTool("design_guide")).toContain('topic "shaders"');
+    for (const primer of PRIMERS) expect(primer).not.toContain("shader");
+    await cardFrame(invoke);
+    const inserted = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "card",
+          mutationId: "guide-shader",
+          operations: [{ type: "insert_html", parentId: null, html: CANVAS_GUIDE_SHADER_EXAMPLE }],
+        },
+      }),
+    );
+    expect(inserted.dropped).toEqual([]);
   });
 
   it("puts the user's direction, references and the canvas above the guide's defaults", () => {

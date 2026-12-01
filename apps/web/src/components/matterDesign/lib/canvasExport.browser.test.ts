@@ -485,3 +485,93 @@ it.skipIf(!(await canEncodeCanvasVideo("webm")))(
     expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
   },
 );
+
+const shaderPage: CanvasPage = {
+  ...page,
+  frames: [
+    {
+      ...page.frames[0]!,
+      style: "background:#ffffff",
+      layers: {
+        roots: ["glow"],
+        nodes: [
+          {
+            id: "glow",
+            type: "element",
+            tag: "matter-shader",
+            attributes: {
+              type: "mesh-gradient",
+              params: '{"colors":["#ff0000"]}',
+              style: "position:absolute;left:20px;top:20px;width:200px;height:120px",
+            },
+            children: [],
+          },
+        ],
+      },
+    },
+  ],
+};
+
+it("paints shader layers as still frames in SVG screenshots and page images (pixel check)", async () => {
+  const frame = await answerCanvasRenderRequest(request({ scale: 1 }), shaderPage, []);
+  if (!("png" in frame)) throw new Error("expected a PNG");
+  const image = await pixels(frame.png);
+  expect(near(image.read(120, 80), [255, 0, 0])).toBe(true);
+  expect(near(image.read(300, 250), [255, 255, 255])).toBe(true);
+  const all = await answerCanvasRenderRequest(request({ frameId: null }), shaderPage, []);
+  if (!("png" in all)) throw new Error("expected a PNG");
+  expect(near((await pixels(all.png)).read(32 + 120, 32 + 80), [255, 0, 0])).toBe(true);
+});
+
+it("hands drawElementImage shader layers that already show their still frame", async () => {
+  const surfaces: string[] = [];
+  using _api = stubDrawElementImage(function (element) {
+    const shader = element.shadowRoot?.querySelector("matter-shader");
+    surfaces.push(
+      shader?.querySelector<HTMLElement>("[data-matter-shader-surface]")?.style.backgroundImage ??
+        "",
+    );
+    this.fillRect(0, 0, 1, 1);
+  });
+  await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), shaderPage, []);
+  expect(surfaces).toHaveLength(1);
+  expect(surfaces[0]).toMatch(/^url\("data:image\/png;base64,/);
+});
+
+it("paints shader layers at the moment a screenshot's `time` seeks the motion to", async () => {
+  const surfaces: string[] = [];
+  using _api = stubDrawElementImage(function (element) {
+    const shader = element.shadowRoot?.querySelector("matter-shader");
+    surfaces.push(
+      shader?.querySelector<HTMLElement>("[data-matter-shader-surface]")?.style.backgroundImage ??
+        "",
+    );
+    this.fillRect(0, 0, 1, 1);
+  });
+  const glow = shaderPage.frames[0]!.layers.nodes[0]!;
+  if (glow.type !== "element") throw new Error("expected the shader layer");
+  // Two colours, so the gradient moves (one colour paints the same red at every moment).
+  const moving: CanvasPage = {
+    ...shaderPage,
+    frames: [
+      {
+        ...shaderPage.frames[0]!,
+        layers: {
+          roots: ["glow"],
+          nodes: [
+            {
+              ...glow,
+              attributes: { ...glow.attributes, params: '{"colors":["#ff0000","#0000ff"]}' },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), moving, []);
+  // frame + time × speed: a later moment of the same shader.
+  await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1, time: 800 }), moving, []);
+  expect(surfaces).toHaveLength(2);
+  expect(surfaces[1]).toMatch(/^url\("data:image\/png;base64,/);
+  expect(surfaces[1]).not.toBe(surfaces[0]);
+});

@@ -88,7 +88,7 @@ it("paints normalized form controls in the design's colours, with no native cont
   using cleanup = new DisposableStack();
   cleanup.defer(() => host.remove());
   const shadow = host.attachShadow({ mode: "open" });
-  const root = renderDesignFrame(shadow, { layers, style: "color:#123456" }, context);
+  const { root } = renderDesignFrame(shadow, { layers, style: "color:#123456" }, context);
   expect(shadow.querySelector("input, select, textarea")).toBeNull();
   const check = root.querySelector<HTMLElement>('[data-matter-layer-id="check"]')!;
   const box = check.getBoundingClientRect();

@@ -21,7 +21,11 @@ import {
   videoOutputSize,
   type CanvasExportQuality,
 } from "./canvasExportSettings";
-import { canDrawCanvasElements, drawCanvasFrameElement } from "./canvasElementCapture";
+import {
+  canDrawCanvasElements,
+  drawCanvasFrameElement,
+  renderFrameShaderStills,
+} from "./canvasElementCapture";
 import {
   attachDesignFrameRenderer,
   authoredDesignFontName,
@@ -100,7 +104,10 @@ async function renderFrameImage(
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets, undefined, time),
+    buildDesignFrameExport(frame, assets, {
+      time,
+      shaderStills: await renderFrameShaderStills(frame, assets, time),
+    }),
   );
   return decodeSvg(svg);
 }
@@ -290,7 +297,7 @@ function createCanvas(width: number, height: number, colorSpace: PredefinedColor
 }
 
 /** The target as a self-contained SVG whose view box crops to its rectangle; `time` pauses its motion there. */
-function targetSvg(
+async function targetSvg(
   target: CanvasExportTarget,
   assets: readonly LoadedCanvasAsset[],
   width: number,
@@ -298,13 +305,18 @@ function targetSvg(
   time?: number,
 ) {
   const { rect, frame } = target;
+  const shaderStills = await renderFrameShaderStills(frame, assets, time);
   const svg = createSvg(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
   svg.setAttribute("viewBox", `${rect.x} ${rect.y} ${rect.width} ${rect.height}`);
   svg.setAttribute("preserveAspectRatio", "none");
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets, target.layerId ?? undefined, time),
+    buildDesignFrameExport(frame, assets, {
+      isolateLayerId: target.layerId ?? undefined,
+      time,
+      shaderStills,
+    }),
   );
   return svg;
 }
@@ -320,7 +332,7 @@ export async function drawTarget(
   box: { x: number; y: number; width: number; height: number },
   time?: number,
 ) {
-  const image = await decodeSvg(targetSvg(target, assets, box.width, box.height, time));
+  const image = await decodeSvg(await targetSvg(target, assets, box.width, box.height, time));
   try {
     context.drawImage(image, box.x, box.y, box.width, box.height);
   } finally {
@@ -737,7 +749,7 @@ async function answerCanvasExport(
     };
   }
   if (request.format === "svg") {
-    const svg = targetSvg(first, assets, first.rect.width, first.rect.height);
+    const svg = await targetSvg(first, assets, first.rect.width, first.rect.height);
     const source = new XMLSerializer().serializeToString(svg);
     return {
       file: await blobToBase64(new Blob([source], { type: "image/svg+xml" })),

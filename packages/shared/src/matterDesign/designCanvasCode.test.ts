@@ -442,4 +442,84 @@ describe("canvasNodeToReact", () => {
     // A shape copied alone keeps its SVG's ID scope.
     expect(exportCode(frame, "apath")).toContain(`fill="url(#${ids[0]})"`);
   });
+
+  it("exports a shader layer as the package's component with its stored props", async () => {
+    const frame = frameOf(
+      ["hero"],
+      [
+        element("hero", "section", { style: "position:relative;height:400px" }, [
+          "glow",
+          "dots",
+          "title",
+        ]),
+        element("glow", "matter-shader", {
+          "data-name": "Glow",
+          "aria-hidden": "true",
+          type: "mesh-gradient",
+          params: '{"colors":["#ff5500","#101010"],"distortion":0.6,"fit":"cover"}',
+          speed: "0.4",
+          frame: "1200",
+          style: "position:absolute;inset:0;width:100%;height:100%",
+        }),
+        element("dots", "matter-shader", {
+          type: "halftone-dots",
+          params: '{"originalColors":true,"image":"matter-asset:photo_1"}',
+          style: "width:200px;height:120px",
+        }),
+        element("title", "h1", { style: "margin:0" }, ["titleText"]),
+        text("titleText", "Hello"),
+      ],
+    );
+    const code = exportCode(frame, null);
+    expect(code.split("\n").slice(0, 6)).toEqual([
+      "/**",
+      " * From Matter Design: Card",
+      " * Nov 7, 2026",
+      " */",
+      'import { HalftoneDots, MeshGradient } from "@paper-design/shaders-react";',
+      "",
+    ]);
+    expect(code).toContain(
+      "<MeshGradient aria-hidden=\"true\" colors={['#ff5500', '#101010']} distortion={0.6} fit=\"cover\" speed={0.4} frame={1200} style={{ boxSizing: 'border-box', height: '100%', inset: '0', position: 'absolute', width: '100%' }} />",
+    );
+    expect(code).toContain(
+      "<HalftoneDots originalColors={true} image=\"matter-asset:photo_1\" style={{ boxSizing: 'border-box', height: '120px', width: '200px' }} />",
+    );
+    expect(code).not.toMatch(/params=|type="|data-name/);
+    expect(await parseErrors(code)).toEqual([]);
+    const rendered = await render(
+      code.replace(/^import \{ (.+) \} from .+$/m, (_, names: string) =>
+        names
+          .split(", ")
+          .map((name) => `const ${name} = "${name}";`)
+          .join(" "),
+      ),
+    );
+    expect(at(rendered, 0, 0)).toMatchObject({
+      tag: "MeshGradient",
+      props: { colors: ["#ff5500", "#101010"], distortion: 0.6, speed: 0.4, frame: 1200 },
+      children: [],
+    });
+    expect(at(rendered, 0, 2)).toMatchObject({ tag: "h1", children: ["Hello"] });
+
+    // One import per component, however many layers use it; none without shaders.
+    const twice = frameOf(
+      ["a", "b"],
+      [
+        element("a", "matter-shader", { type: "waves" }),
+        element("b", "matter-shader", { type: "waves", params: '{"amplitude":0.2}' }),
+      ],
+    );
+    const lines = exportCode(twice, null).split("\n");
+    expect(lines.filter((line) => line.startsWith("import"))).toEqual([
+      'import { Waves } from "@paper-design/shaders-react";',
+    ]);
+    expect(lines).toContain("      <Waves style={{ boxSizing: 'border-box' }} />");
+    expect(lines).toContain("      <Waves amplitude={0.2} style={{ boxSizing: 'border-box' }} />");
+    expect(exportCode(frameOf(["box"], [element("box", "div")]), null)).not.toContain("import");
+    // A copied shader is the component's root, its position dropped; Tailwind takes its sizes.
+    expect(exportCode(frame, "glow", "tailwind")).toContain(
+      '<MeshGradient className="w-full h-full box-border" aria-hidden="true" colors={[\'#ff5500\', \'#101010\']} distortion={0.6} fit="cover" speed={0.4} frame={1200} />',
+    );
+  });
 });

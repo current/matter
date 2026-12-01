@@ -8,6 +8,7 @@ export {
   MousePointer2Icon as CursorIcon,
   FrameIcon as FrameToolIcon,
   ListFilterIcon as FunnelIcon,
+  DropletsIcon as ShaderIcon,
   HandIcon,
   EyeOffIcon as HiddenIcon,
   ImageIcon,
