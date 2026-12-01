@@ -28,11 +28,11 @@ export function CommentAgentGlyph({
   const provider = useCanvasAgentProvider(author.threadId);
   if (!provider)
     return (
-        <AgentBotIcon
-          aria-hidden
-          className={cn("text-muted-foreground", className)}
-          strokeWidth={2}
-        />
+      <AgentBotIcon
+        aria-hidden
+        className={cn("text-muted-foreground", className)}
+        strokeWidth={2}
+      />
     );
   return (
     <ProviderInstanceIcon
@@ -101,9 +101,7 @@ export function CommentMeta({
   return (
     <span className="truncate text-2xs text-muted-foreground">
       <span className="font-medium text-foreground">
-        {author.kind === "user"
-          ? gt("You")
-          : gt("Agent")}
+        {author.kind === "user" ? gt("You") : gt("Agent")}
       </span>
       {` · ${formatRelativeTimeLabel(createdAt, undefined, messages)}`}
     </span>
@@ -152,7 +150,7 @@ export function CommentPin({
   const agentReply = thread ? agentReplies(thread).at(-1)?.author : undefined;
   const preview = hovered && !active && first;
   const shadow = active
-    ? "shadow-[0_0_0_3px_var(--color-background-button-secondary),0_2px_8px_rgb(0_0_0/0.18)]"
+    ? "shadow-md ring-3 ring-accent"
     : "shadow-[0_2px_8px_rgb(0_0_0/0.18)]";
   const body: ReactNode = preview ? (
     <span className="flex items-center gap-2 rounded-full rounded-bl-sm bg-popover py-0.75 ps-0.75 pe-3 shadow-[0_4px_14px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.04)]">

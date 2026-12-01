@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type {
   CanvasChangedEvent,
@@ -6,28 +7,25 @@ import type {
   CanvasWork,
   DesignFrame,
 } from "@t3tools/contracts";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { userEvent } from "vite-plus/test/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { render } from "vitest-browser-react";
 
 const native = vi.hoisted(() => ({
   canvas: { editLayers: vi.fn(), layout: vi.fn(), get: vi.fn(), getAsset: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { SidebarProvider } from "../../ui/sidebar";
 import { useCanvasEditorStore } from "../canvasStores";
 import {
-  canvasWorkQueryKey,
-  canvasWorkQueryOptions,
+  CanvasCacheProvider,
+  getCanvasWork,
   handleCanvasChanged,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
 } from "../canvasWorkCache";
+import { canvasTestCache, renderCanvas } from "./canvasEditorTestHarness";
 import { CanvasEditorProvider, useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import { CanvasViewport } from "./CanvasViewport";
 
@@ -125,7 +123,7 @@ function Probe() {
 }
 
 function Harness() {
-  const { data } = useQuery({ ...canvasWorkQueryOptions("work1"), enabled: false });
+  const { data } = useCanvasWork("work1", { enabled: false });
   if (!data) return null;
   return (
     <CanvasEditorProvider work={data} pageId="page1" readOnly={false}>
@@ -137,16 +135,14 @@ function Harness() {
   );
 }
 
-let client: QueryClient;
+let client: CanvasCache;
 async function mount() {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(canvasWorkQueryKey("work1"), work);
-  const screen = await render(
-    <QueryClientProvider client={client}>
-      <SidebarProvider>
-        <Harness />
-      </SidebarProvider>
-    </QueryClientProvider>,
+  client = canvasTestCache();
+  storeCanvasWork(client, work);
+  const screen = await renderCanvas(
+    <CanvasCacheProvider cache={client}>
+      <Harness />
+    </CanvasCacheProvider>,
   );
   const host = document.querySelector<HTMLElement>('[data-canvas-frame-id="f1"]')!;
   await vi.waitFor(() =>
@@ -216,7 +212,7 @@ describe("remote single-layer updates", () => {
       expect(shadow.activeElement).toBe(before.c);
       expect(before.c.textContent).toBe("Typed by me");
       expect(native.canvas.get).not.toHaveBeenCalled();
-      expect(client.getQueryData<CanvasWork>(canvasWorkQueryKey("work1"))?.updatedAt).toBe(at(2));
+      expect(getCanvasWork(client, "work1")?.updatedAt).toBe(at(2));
     } finally {
       await screen.unmount();
     }
@@ -246,7 +242,7 @@ describe("remote single-layer updates", () => {
 
       native.canvas.editLayers.mockImplementation(async (input: CanvasEditLayersInput) => ({
         work: {
-          ...client.getQueryData<CanvasWork>(canvasWorkQueryKey("work1"))!,
+          ...getCanvasWork(client, "work1")!,
           updatedAt: at(3),
         },
         createdNodeIds: [],
@@ -272,8 +268,8 @@ describe("remote single-layer updates", () => {
 });
 
 /** A server stand-in for set_styles: merges declarations and moves the revision on. */
-function serveStyleEdits(client: QueryClient) {
-  let saved = client.getQueryData<CanvasWork>(canvasWorkQueryKey("work1"))!;
+function serveStyleEdits(client: CanvasCache) {
+  let saved = getCanvasWork(client, "work1")!;
   let second = 2;
   native.canvas.editLayers.mockImplementation(async (input: CanvasEditLayersInput) => {
     const page = saved.pages[0]!;

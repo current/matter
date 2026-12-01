@@ -16,19 +16,15 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
 import { Button } from "../../ui/button";
 import { IconButton } from "../ui/icon-button";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuShortcut,
-  MenuTrigger,
-} from "../../ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
 import { runCanvasWrite, useCanvasCache } from "../canvasWorkCache";
-import { CANVAS_FLOATING_SURFACE_CLASS_NAME, CANVAS_POPOVER_ENTER_CLASS_NAME } from "./canvasChrome";
+import {
+  CANVAS_FLOATING_SURFACE_CLASS_NAME,
+  CANVAS_POPOVER_ENTER_CLASS_NAME,
+} from "./canvasChrome";
 import { canvasId } from "./canvasClipboard";
 import { layerLabel } from "./canvasSelection";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
@@ -213,7 +209,11 @@ export function useCanvasCommentActions() {
     },
     /** Deletes a thread after the same native confirmation "Delete page" asks for. */
     remove: async (thread: CanvasCommentThread) => {
-      if (!(await ensureLocalApi().dialogs.confirm(gt("Delete this comment thread? This cannot be undone."))))
+      if (
+        !(await ensureLocalApi().dialogs.confirm(
+          gt("Delete this comment thread? This cannot be undone."),
+        ))
+      )
         return false;
       return run({ type: "delete", threadId: thread.id });
     },
@@ -417,7 +417,7 @@ function CommentSurface({
 
 /** A one-line field that grows with its text, without a box of its own. */
 const COMMENT_FIELD_CLASS_NAME =
-  "min-w-0 flex-1 [&_textarea]:max-h-32 [&_textarea]:min-h-0 [&_textarea]:px-0 [&_textarea]:py-0.5 [&_textarea]:text-xs [&_textarea]:placeholder:text-muted-foreground";
+  "min-w-0 flex-1 [&_textarea]:max-h-32 [&_textarea]:min-h-0 [&_textarea]:resize-none [&_textarea]:px-0 [&_textarea]:py-0.5 [&_textarea]:text-xs [&_textarea]:placeholder:text-muted-foreground";
 
 /** Enter sends, Mod+Enter sends and asks the agent, Shift+Enter breaks the line. */
 function onCommentFieldKeyDown(
@@ -532,11 +532,7 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
       {editor.onAskAgent && (
         <AskAgentChip disabled={empty || busy} onClick={() => void submit(true)} />
       )}
-      <SendButton
-        label={gt("Post")}
-        disabled={empty || busy}
-        onClick={() => void submit(false)}
-      />
+      <SendButton label={gt("Post")} disabled={empty || busy} onClick={() => void submit(false)} />
     </CommentSurface>
   );
 }
@@ -565,10 +561,7 @@ function CommentThreadCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread.id, unread]);
   const close = () =>
-    void confirmDiscard(
-      editing ? editing.text : reply,
-      gt("Discard changes?"),
-    ).then((discard) => {
+    void confirmDiscard(editing ? editing.text : reply, gt("Discard changes?")).then((discard) => {
       if (discard) onClose();
     });
   // An archived work is read only: the thread can be read, not changed (the server refuses).
@@ -612,9 +605,7 @@ function CommentThreadCard({
       onOutsidePress={close}
     >
       <div className="flex h-8 shrink-0 items-center gap-0.5 border-b border-border ps-3 pe-1">
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-          {title}
-        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{title}</span>
         {!writable ? null : open ? (
           <IconButton
             label={gt("Resolve")}
@@ -670,11 +661,7 @@ function CommentThreadCard({
             </MenuPopup>
           </Menu>
         )}
-        <IconButton
-          label={gt("Close")}
-          tooltip={gt("Close")}
-          onClick={close}
-        >
+        <IconButton label={gt("Close")} tooltip={gt("Close")} onClick={close}>
           <Cancel01Icon className="size-3.5" />
         </IconButton>
       </div>

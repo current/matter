@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { formatShortcutKeyLabel } from "~/keybindings";
 import {
   CANVAS_SHORTCUT_GUIDE,
   canvasKeyOf,
@@ -417,23 +418,16 @@ describe("CANVAS_SHORTCUT_GUIDE", () => {
   });
 
   it("gives a context menu row the documented press, or a press of its own", () => {
-    const plain = { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
-    expect(canvasMenuShortcut({ id: "duplicate" }, "Win32")).toEqual({
-      shortcut: { key: "d", ...plain, modKey: true },
-    });
-    expect(canvasMenuShortcut({ id: "toggle-hidden" }, "MacIntel")).toEqual({
-      shortcut: { key: "h", ...plain, shiftKey: true, modKey: true },
-    });
+    expect(canvasMenuShortcut({ id: "duplicate" }, "Win32")).toEqual({ detail: "Ctrl+D" });
+    expect(canvasMenuShortcut({ id: "toggle-hidden" }, "MacIntel")).toEqual({ detail: "⇧⌘H" });
     expect(canvasMenuShortcut({ id: "delete" }, "MacIntel")).toEqual({
-      shortcut: { key: "backspace", ...plain, modKey: false },
+      detail: formatShortcutKeyLabel("backspace"),
     });
     // ⌘V is the browser's paste, not a guide entry; the row names it all the same.
-    expect(canvasMenuShortcut({ key: "v", mod: true }, "MacIntel")).toEqual({
-      shortcut: { key: "v", ...plain, modKey: true },
-    });
+    expect(canvasMenuShortcut({ key: "v", mod: true }, "MacIntel")).toEqual({ detail: "⌘V" });
     // No row key where the platform has no such press, or the shortcut has none.
     expect(canvasMenuShortcut({ id: "distribute", axis: "x" }, "Win32")).toEqual({});
-    expect(canvasMenuShortcut({ id: "page", step: 1 }, "MacIntel")).toHaveProperty("shortcut");
+    expect(canvasMenuShortcut({ id: "page", step: 1 }, "MacIntel")).toHaveProperty("detail");
     expect(canvasMenuShortcut({ id: "zoom", factor: 2 }, "MacIntel")).toEqual({});
   });
 });

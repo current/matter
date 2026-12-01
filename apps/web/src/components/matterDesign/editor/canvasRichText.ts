@@ -2,8 +2,14 @@
 // the element being typed into, runs written back to it through the canvas sanitizer, character
 // offsets for the selection, and the text a commit saves.
 
-import { overlayDesignTextStyle, type DesignTextRun } from "@t3tools/shared/matterDesign/designCanvasText";
-import { sanitizeDesignStyle, type DesignRenderContext } from "~/components/matterDesign/lib/designCanvas";
+import {
+  overlayDesignTextStyle,
+  type DesignTextRun,
+} from "@t3tools/shared/matterDesign/designCanvasText";
+import {
+  sanitizeDesignStyle,
+  type DesignRenderContext,
+} from "~/components/matterDesign/lib/designCanvas";
 
 /**
  * A line break the browser made (a `br`, or a block it inserted on Enter) while the edit is open.

@@ -149,10 +149,7 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
             <Menu>
               <MenuTrigger
                 render={
-                  <IconButton
-                    label={gt("Sort and filter")}
-                    tooltip={gt("Sort and filter")}
-                  >
+                  <IconButton label={gt("Sort and filter")} tooltip={gt("Sort and filter")}>
                     <FunnelIcon className="size-3.5" />
                   </IconButton>
                 }
@@ -163,15 +160,9 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                 <MenuGroup>
                   <MenuGroupLabel>{gt("Sort")}</MenuGroupLabel>
                   <MenuRadioGroup value={sort} onValueChange={(value) => setSort(value as Sort)}>
-                    <MenuRadioItem value="newest">
-                      {gt("Newest first")}
-                    </MenuRadioItem>
-                    <MenuRadioItem value="oldest">
-                      {gt("Oldest first")}
-                    </MenuRadioItem>
-                    <MenuRadioItem value="page">
-                      {gt("By page")}
-                    </MenuRadioItem>
+                    <MenuRadioItem value="newest">{gt("Newest first")}</MenuRadioItem>
+                    <MenuRadioItem value="oldest">{gt("Oldest first")}</MenuRadioItem>
+                    <MenuRadioItem value="page">{gt("By page")}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
                 <MenuSeparator />
@@ -181,9 +172,7 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                     value={author}
                     onValueChange={(value) => setAuthor(value as Author)}
                   >
-                    <MenuRadioItem value="anyone">
-                      {gt("Anyone")}
-                    </MenuRadioItem>
+                    <MenuRadioItem value="anyone">{gt("Anyone")}</MenuRadioItem>
                     <MenuRadioItem value="user">{gt("You")}</MenuRadioItem>
                     <MenuRadioItem value="agent">{gt("Agent")}</MenuRadioItem>
                   </MenuRadioGroup>
@@ -195,12 +184,8 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                     value={pageFilter}
                     onValueChange={(value) => setPageFilter(value as PageFilter)}
                   >
-                    <MenuRadioItem value="any">
-                      {gt("Any page")}
-                    </MenuRadioItem>
-                    <MenuRadioItem value="current">
-                      {gt("This page")}
-                    </MenuRadioItem>
+                    <MenuRadioItem value="any">{gt("Any page")}</MenuRadioItem>
+                    <MenuRadioItem value="current">{gt("This page")}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
                 <MenuSeparator />
@@ -218,9 +203,7 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2 px-3.5 pt-1 pb-1 text-2xs text-muted-foreground">
-                  <span className="shrink-0">
-                    {gt("Open · {count}", { count: open.length })}
-                  </span>
+                  <span className="shrink-0">{gt("Open · {count}", { count: open.length })}</span>
                 </div>
                 <ul className="flex flex-col gap-px px-1.5">{open.map(row)}</ul>
                 {resolved.length > 0 && (

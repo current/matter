@@ -1,9 +1,8 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type { CanvasPage, CanvasWork, DesignFrame } from "@t3tools/contracts";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { render } from "vitest-browser-react";
 
 const native = vi.hoisted(() => ({
   canvas: {
@@ -15,16 +14,18 @@ const native = vi.hoisted(() => ({
   },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { fitDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
-import { SidebarProvider } from "../../ui/sidebar";
-import { canvasWorkQueryKey, canvasWorkQueryOptions } from "../canvasWorkCache";
+import {
+  CanvasCacheProvider,
+  getCanvasWork,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
+} from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
+import { canvasTestCache, renderCanvas } from "./canvasEditorTestHarness";
 import { CanvasEditorProvider } from "./CanvasEditorContext";
 import { CanvasViewport } from "./CanvasViewport";
 import { CANVAS_FIRST_FIT_SETTLE_MS } from "./useCanvasCamera";
@@ -66,7 +67,7 @@ const workWith = (pages: CanvasPage[], updatedAt = at(1)): CanvasWork => ({
 
 /** One window's editor on a page; several share the query cache like two dock panes. */
 function Window({ pageId, label, width = 500 }: { pageId: string; label: string; width?: number }) {
-  const { data } = useQuery({ ...canvasWorkQueryOptions("work1"), enabled: false });
+  const { data } = useCanvasWork("work1", { enabled: false });
   if (!data) return null;
   return (
     <CanvasEditorProvider work={data} pageId={pageId} readOnly={false}>
@@ -77,25 +78,23 @@ function Window({ pageId, label, width = 500 }: { pageId: string; label: string;
   );
 }
 
-let client: QueryClient;
+let client: CanvasCache;
 async function mount(
   work: CanvasWork,
   windows: { pageId: string; label: string; width?: number }[],
 ) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(canvasWorkQueryKey("work1"), work);
+  client = canvasTestCache();
+  storeCanvasWork(client, work);
   const tree = (items: typeof windows) => (
-    <QueryClientProvider client={client}>
-      <SidebarProvider>
-        <div className="flex gap-2">
-          {items.map((item) => (
-            <Window key={item.label} {...item} />
-          ))}
-        </div>
-      </SidebarProvider>
-    </QueryClientProvider>
+    <CanvasCacheProvider cache={client}>
+      <div className="flex gap-2">
+        {items.map((item) => (
+          <Window key={item.label} {...item} />
+        ))}
+      </div>
+    </CanvasCacheProvider>
   );
-  const screen = await render(tree(windows));
+  const screen = await renderCanvas(tree(windows));
   return { screen, rerender: (items: typeof windows) => screen.rerender(tree(items)) };
 }
 
@@ -184,7 +183,7 @@ describe("per-client camera", () => {
       // The automatic centre is not remembered: the first frames still fit.
       expect(storedCameras()["work1/page1"]).toBeUndefined();
       const frames = [frame("first", 0, 800, 600)];
-      client.setQueryData(canvasWorkQueryKey("work1"), workWith([page("page1", frames)], at(2)));
+      storeCanvasWork(client, workWith([page("page1", frames)], at(2)));
       await vi.waitFor(() => expectCamera("only", fitFor("only", frames)));
       expect(serverWrites()).toBe(0);
     } finally {

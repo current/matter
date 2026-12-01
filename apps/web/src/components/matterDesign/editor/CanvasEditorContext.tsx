@@ -18,7 +18,10 @@ import {
   type ReactNode,
 } from "react";
 import { useGT } from "gt-react";
-import { sanitizeDesignStyle, type DesignLayerElement } from "~/components/matterDesign/lib/designCanvas";
+import {
+  sanitizeDesignStyle,
+  type DesignLayerElement,
+} from "~/components/matterDesign/lib/designCanvas";
 import { randomUUID } from "~/lib/utils";
 import { toastManager } from "../../ui/toast";
 import { useCanvasAssetUrls, useCanvasFonts } from "../canvasAssets";

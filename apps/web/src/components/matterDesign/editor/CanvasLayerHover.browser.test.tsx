@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,11 +15,7 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 // Counts each layers panel row's renders, by its row key.
 const rowRenders = vi.hoisted(() => new Map<string, number>());
 vi.mock("../ui/TreeRow", async (importOriginal) => {
@@ -101,7 +98,7 @@ describe("layers panel hover from the canvas", () => {
       await move(60, 60);
       await vi.waitFor(() => expect(hoveredRows()).toEqual(["layer:f1:card"]));
       // The row takes the sidebar's hover fill, as a pointer over it would.
-      expect(row("layer:f1:card")!.className).toContain("bg-[var(--sidebar-accent)]");
+      expect(row("layer:f1:card")!.className).toContain("bg-accent/60");
       expect(rendersSince(before)).toEqual({ "layer:f1:card": 1 });
 
       before = new Map(rowRenders);

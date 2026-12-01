@@ -191,13 +191,15 @@ export function CanvasViewport({
     // A comment attaches to a frame; a click beside every frame says where to click instead,
     // unless it only dismissed the comment being written.
     onCommentMissed: () => {
-      if (!pendingRef.current) showCanvasToast(gt("Comments attach to a frame. Click inside one."), "info");
+      if (!pendingRef.current)
+        showCanvasToast(gt("Comments attach to a frame. Click inside one."), "info");
     },
     onRenameFrame: setRenaming,
     onHandleDoubleClick: (axes, fill) =>
       void resizeSelectionTo(inspectorModelOf(editor), fill ? "fill" : "fit", axes),
     newText: gt("Text"),
-    countLabel: (count) => gt("{count, plural, one {{count} selected} other {{count} selected}}", { count }),
+    countLabel: (count) =>
+      gt("{count, plural, one {{count} selected} other {{count} selected}}", { count }),
   });
   const gestureRef = useRef(gestures);
   useLayoutEffect(() => {
@@ -265,17 +267,13 @@ export function CanvasViewport({
         return showCanvasToast(gt("Styles copied"));
       case "paste-styles":
         if (!commands.canPasteStyles()) return;
-        return void commands
-          .pasteStyles()
-          .then(() => showCanvasToast(gt("Styles pasted")));
+        return void commands.pasteStyles().then(() => showCanvasToast(gt("Styles pasted")));
       case "wrap":
         return void commands.wrap();
       case "frame-selection":
         return void commands.frameSelection();
       case "unlock-all":
-        return void commands
-          .unlockAll()
-          .then(() => showCanvasToast(gt("All layers unlocked")));
+        return void commands.unlockAll().then(() => showCanvasToast(gt("All layers unlocked")));
       case "remove-flex":
         return void commands.removeFlex();
       case "clip-content":

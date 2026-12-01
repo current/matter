@@ -22,7 +22,10 @@ import {
   type DesignTextRun,
   type DesignTextStylePatch,
 } from "@t3tools/shared/matterDesign/designCanvasText";
-import { sanitizeDesignStyle, type DesignRenderContext } from "~/components/matterDesign/lib/designCanvas";
+import {
+  sanitizeDesignStyle,
+  type DesignRenderContext,
+} from "~/components/matterDesign/lib/designCanvas";
 import { canvasId } from "./canvasClipboard";
 import type { CanvasEditorApi } from "./CanvasEditorContext";
 import {

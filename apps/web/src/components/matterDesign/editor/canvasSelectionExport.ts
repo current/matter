@@ -124,7 +124,8 @@ export async function exportNodeFiles(
 ): Promise<number> {
   const nodes = exportNodes(editor, items);
   if (nodes.length === 0) return 0;
-  const { exportCanvasTarget, exportCanvasTargetsPdf } = await import("~/components/matterDesign/lib/canvasExport");
+  const { exportCanvasTarget, exportCanvasTargetsPdf } =
+    await import("~/components/matterDesign/lib/canvasExport");
   const assets = await loadCanvasAssets(editor.work.id, editor.work.assets);
   const fallback: readonly CanvasExportEntry[] = [defaultExportEntry(preferredExportFormat())];
   let files = 0;
@@ -222,14 +223,21 @@ const clipboardDenied = (cause: unknown) =>
  */
 export function makeCanvasExportActions(editor: CanvasEditorApi) {
   const failure = (title: string) => (cause: unknown) => ({
-    title: clipboardDenied(cause) ? m(msg("Clipboard access denied. Allow clipboard permissions and try again.")) : title,
+    title: clipboardDenied(cause)
+      ? m(msg("Clipboard access denied. Allow clipboard permissions and try again."))
+      : title,
     description: clipboardDenied(cause) || !(cause instanceof Error) ? undefined : cause.message,
   });
   const failed = (title: string) => (cause: unknown) =>
     toastManager.add({ type: "error", ...failure(title)(cause) });
   const exportJob = (job: () => Promise<number>) =>
     runCanvasJob(m(msg("Exporting…")), job, {
-      success: (files) => (files > 0 ? m(msg("{count, plural, one {Exported {count} file} other {Exported {count} files}}"), { count: files }) : null),
+      success: (files) =>
+        files > 0
+          ? m(msg("{count, plural, one {Exported {count} file} other {Exported {count} files}}"), {
+              count: files,
+            })
+          : null,
       failure: failure(m(msg("Export failed"))),
     });
   return {

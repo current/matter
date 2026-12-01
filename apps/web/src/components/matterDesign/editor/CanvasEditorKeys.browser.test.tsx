@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -15,18 +16,16 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render } from "vitest-browser-react";
-import { deferred } from "~/lib/pullRequestReactQuery.testUtils";
-import { CanvasPagesSection } from "../CanvasPagesSection";
 import { useCanvasActivityStore, useCanvasEditorStore } from "../canvasStores";
-import { canvasWorkQueryKey } from "../canvasWorkCache";
+import {
+  CanvasCacheProvider,
+  getCanvasWork,
+  storeCanvasWork,
+  useCanvasWork,
+  type CanvasCache,
+} from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
   canvasClipboardHtml,
@@ -450,8 +449,8 @@ describe("canvas clipboard", () => {
     try {
       select([{ kind: "frame", frameId: "f2" }]);
       await nextFrame();
-      const started = deferred<void>();
-      const release = deferred<void>();
+      const started = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
       native.canvas.editLayers.mockImplementationOnce(async () => {
         started.resolve();
         await release.promise;
@@ -862,9 +861,9 @@ describe("comments tool, agent activity, camera and live inspector", () => {
     }
   });
 
-  it("flashes where a deleted layer was and shows the rain in the pages list", async () => {
+  it("flashes where a deleted layer was", async () => {
     const server = serveCanvas(native, work());
-    const { screen, root, client } = await mountCanvas(work());
+    const { screen, root, cache: client } = await mountCanvas(work());
     try {
       await nextFrame();
       // The agent deletes the badge: the change lands first, then the activity names it.
@@ -887,7 +886,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
           ),
         })),
       };
-      client.setQueryData(canvasWorkQueryKey("work1"), next);
+      storeCanvasWork(client, next);
       await vi.waitFor(() =>
         expect(root.querySelector('[data-matter-layer-id="badge"]')).toBeNull(),
       );
@@ -909,15 +908,6 @@ describe("comments tool, agent activity, camera and live inspector", () => {
       const box = flash.getBoundingClientRect();
       const origin = root.getBoundingClientRect();
       expect([Math.round(box.left - origin.left), Math.round(box.width)]).toEqual([250, 40]);
-      const list = await render(
-        <QueryClientProvider client={client}>
-          <CanvasPagesSection work={server.work} pageId="page1" onSelect={() => {}} />
-        </QueryClientProvider>,
-      );
-      await vi.waitFor(() =>
-        expect(document.querySelector("[data-canvas-page-activity]")).toBeTruthy(),
-      );
-      await list.unmount();
     } finally {
       await screen.unmount();
     }

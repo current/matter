@@ -4,7 +4,10 @@ import {
   DESIGN_VOID_TAGS,
   isDesignSvgLayer,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { designTextBlockKind, designTextRangeSpans } from "@t3tools/shared/matterDesign/designCanvasText";
+import {
+  designTextBlockKind,
+  designTextRangeSpans,
+} from "@t3tools/shared/matterDesign/designCanvasText";
 import { selectionKey, type CanvasSelectionItem } from "../canvasStores";
 import { contains, intersects, type ScreenRect } from "./canvasMeasure";
 

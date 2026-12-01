@@ -1,6 +1,9 @@
 import type { CanvasFramePreview as Preview } from "@t3tools/contracts";
 import { memo, useLayoutEffect, useRef } from "react";
-import { renderDesignFrame, type DesignRenderContext } from "~/components/matterDesign/lib/designCanvas";
+import {
+  renderDesignFrame,
+  type DesignRenderContext,
+} from "~/components/matterDesign/lib/designCanvas";
 
 /** Without the work's assets: images render as absent, families as the browser has them. */
 const PREVIEW_CONTEXT: DesignRenderContext = {

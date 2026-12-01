@@ -1,4 +1,5 @@
 import "../../../index.css";
+import "../../../../../../matter/design-editor.css";
 
 import type { CanvasChangedEvent, DesignFrame } from "@t3tools/contracts";
 import { designTextRuns } from "@t3tools/shared/matterDesign/designCanvasText";
@@ -18,11 +19,7 @@ const native = vi.hoisted(() => ({
   contextMenu: { show: vi.fn() },
   dialogs: { confirm: vi.fn() },
 }));
-vi.mock("../../../nativeApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../nativeApi")>()),
-  ensureNativeApi: () => native,
-  readNativeApi: () => undefined,
-}));
+vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
 import { handleCanvasChanged } from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
@@ -342,7 +339,7 @@ describe("rich text: styled ranges in a text block", () => {
 
   it("keeps the caret and the spans of an open edit while an agent restyles a sibling", async () => {
     const server = serveCanvas(native, work());
-    const { screen, root, layer, host, client } = await mountCanvas(work());
+    const { screen, root, layer, host, cache: client } = await mountCanvas(work());
     try {
       const block = await edit(root, layer, "plain");
       selectText(block, 6, 11);

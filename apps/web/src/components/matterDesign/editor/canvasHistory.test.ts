@@ -1,5 +1,8 @@
 import type { CanvasCommentThread, DesignFrame } from "@t3tools/contracts";
-import { applyDesignLayerEdits, declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import {
+  applyDesignLayerEdits,
+  declaredStyles,
+} from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   CANVAS_HISTORY_GRACE_MS,
