@@ -1,0 +1,28 @@
+// Canvas glyphs under the names the ported editor uses. All are lucide, so Matter's icon-pack
+// plugin redraws them in the pack picked in Settings → Appearance.
+export {
+  BotIcon as AgentBotIcon,
+  XIcon as Cancel01Icon,
+  ChevronDownIcon,
+  MessageCircleIcon as CommentIcon,
+  MousePointer2Icon as CursorIcon,
+  FrameIcon as FrameToolIcon,
+  ListFilterIcon as FunnelIcon,
+  HandIcon,
+  EyeOffIcon as HiddenIcon,
+  ImageIcon,
+  LockIcon,
+  EllipsisIcon as MoreHorizontalIcon,
+  UserRoundIcon as PersonIcon,
+  SquareIcon as RectangleIcon,
+  Redo2Icon as RedoIcon,
+  CircleCheckIcon as ResolveIcon,
+  RotateCcwIcon as RestoreIcon,
+  ArrowUpIcon as SendIcon,
+  TypeIcon as TextToolIcon,
+  CheckIcon as Tick02Icon,
+  Undo2Icon as UndoIcon,
+  LockOpenIcon as UnlockIcon,
+  PenToolIcon as VectorIcon,
+  EyeIcon as VisibleIcon,
+} from "lucide-react";
