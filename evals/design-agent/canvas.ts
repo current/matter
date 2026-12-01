@@ -494,6 +494,11 @@ export const makeFakeCanvas = (options: {
           catalog:
             "unavailable: the Google Fonts catalog could not be loaded (offline?); fonts already in the work still render",
         });
+      case "design_compare":
+        return text(
+          "No preview browser is connected, so the live page cannot be captured. Open Matter (or its server browser), then retry.",
+          true,
+        );
       case "design_read_image":
         return text(
           `Layer ${String(input.layerId)} paints no image: it has no img src or background url() naming an asset.`,

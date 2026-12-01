@@ -3,6 +3,7 @@ import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { ensureLocalApi } from "~/localApi";
 import type { CanvasSelectionItem } from "../canvasStores";
+import { designCompareFrameId } from "../compare/designCompareTarget";
 import type { CanvasPasteMode } from "./canvasClipboard";
 import type { CanvasCommands } from "./canvasCommands";
 import {
@@ -49,6 +50,7 @@ type Action =
   | "hide"
   | "lock"
   | "export"
+  | "compare"
   | "cover"
   | "deselect"
   | "text-bold"
@@ -141,6 +143,8 @@ export async function showCanvasContextMenu(input: {
   layersAt?: { frameId: string; layerIds: readonly string[] } | null | undefined;
   /** Inline rename of the row or frame label. */
   onRename?: ((item: CanvasSelectionItem) => void) | undefined;
+  /** Compare with build, where the canvas has a chat whose preview can show the live page. */
+  onCompare?: ((frameId: string) => void) | null | undefined;
 }) {
   const { commands } = input;
   const editor = commands.editor();
@@ -160,6 +164,7 @@ export async function showCanvasContextMenu(input: {
     const element = editor.elementFor(item);
     return element !== null && getComputedStyle(element).display.includes("flex");
   });
+  const compareFrameId = input.onCompare ? designCompareFrameId(editor) : null;
   const items: ContextMenuItem<Action>[] = [
     ...(pickable.length > 1 && underIndex
       ? [
@@ -351,6 +356,7 @@ export async function showCanvasContextMenu(input: {
       separatorBefore: true,
       ...keyOf({ id: "export-files" }),
     },
+    ...(compareFrameId ? [{ id: "compare" as const, label: m(msg("Compare with build")) }] : []),
     // The work's cover: one frame can be the work's library thumbnail.
     ...(writable && selection.length === 1 && selection[0]!.kind === "frame"
       ? [
@@ -441,6 +447,8 @@ export async function showCanvasContextMenu(input: {
       return void commands.toggleLocked();
     case "export":
       return void exports.exportFiles(selection);
+    case "compare":
+      return compareFrameId ? input.onCompare?.(compareFrameId) : undefined;
     case "deselect":
       return editor.select([]);
     case "cover": {
