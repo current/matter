@@ -1,0 +1,16 @@
+/* Matter Design inspector: the bare Base UI number inputs inside its fields. Tailwind can't style
+   them there because `shadcn/no-restyle` gives Base UI's NumberField.Input to ui/number-field. */
+
+[data-matter-inspector-input] {
+  background: transparent;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-matter-inspector-input]::placeholder {
+  color: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+}
+
+[data-matter-inspector-input]:disabled {
+  cursor: default;
+}
