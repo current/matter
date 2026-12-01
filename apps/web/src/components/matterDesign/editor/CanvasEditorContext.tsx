@@ -64,6 +64,10 @@ export type FrameDom = {
   layer: (layerId: string) => DesignLayerElement | null;
   /** Rewrites a layer (the frame root for null) from the model, dropping a live preview. */
   restore: (layerId: string | null) => void;
+  /** Puts the frame's layers in the DOM now; off camera they come in only once it nears. */
+  build: () => void;
+  /** Whether its layers are in the DOM yet. */
+  built: boolean;
 };
 export type StylePatch = Readonly<Record<string, string | null>>;
 
@@ -89,7 +93,16 @@ export type CanvasEditorApi = {
     (item: Extract<CanvasSelectionItem, { kind: "frame" }>): HTMLElement | null;
     (item: CanvasSelectionItem): DesignLayerElement | null;
   };
-  registerFrame: (frameId: string, dom: FrameDom | null) => void;
+  /**
+   * A frame's DOM was (re)built or patched (null: it is gone). A `quiet` build (the canvas's
+   * culler) bumps `domVersion` only if something looked for one of its layers before.
+   */
+  registerFrame: (frameId: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
+  /**
+   * Puts a frame's layers in the DOM now, so they can be measured: frames away from the camera
+   * hold only their root until they near it (canvasFrameCulling).
+   */
+  buildFrame: (frameId: string) => void;
   /** Increments whenever rendered frames change; re-measure DOM when it does. */
   domVersion: number;
   bumpDom: () => void;
@@ -200,6 +213,8 @@ export function CanvasEditorProvider({
   const page = work.pages.find((item) => item.id === pageId) ?? work.pages[0]!;
   const workRef = useRef(work);
   const frames = useRef(new Map<string, FrameDom>());
+  /** Unbuilt frames something looked for a layer in. */
+  const missed = useRef(new Set<string>());
   const [domVersion, setDomVersion] = useState(0);
   const bumpDom = () => setDomVersion((value) => value + 1);
   // Cameras by page for this provider; a page not moved yet opens where openCanvasCamera says.
@@ -312,13 +327,15 @@ export function CanvasEditorProvider({
   const elementFor = ((item: CanvasSelectionItem) => {
     const dom = frames.current.get(item.frameId);
     if (!dom) return null;
-    return item.kind === "frame" ? dom.root : dom.layer(item.layerId);
+    if (item.kind === "frame") return dom.root;
+    if (!dom.built) missed.current.add(item.frameId);
+    return dom.layer(item.layerId);
   }) as CanvasEditorApi["elementFor"];
 
-  const registerFrame = (frameId: string, dom: FrameDom | null) => {
+  const registerFrame: CanvasEditorApi["registerFrame"] = (frameId, dom, options) => {
     if (dom) frames.current.set(frameId, dom);
     else frames.current.delete(frameId);
-    bumpDom();
+    if (!options?.quiet || missed.current.delete(frameId)) bumpDom();
   };
 
   const fail = (cause: unknown) =>
@@ -571,6 +588,7 @@ export function CanvasEditorProvider({
     layers: (frameId) => indexes.get(frameId),
     elementFor,
     registerFrame,
+    buildFrame: (frameId) => frames.current.get(frameId)?.build(),
     domVersion,
     bumpDom,
     fonts,

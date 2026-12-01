@@ -86,6 +86,8 @@ function exportNodes(
           origin: { x: frame.x, y: frame.y },
         },
       ];
+    // Off camera, a frame may not hold its layers yet (⌘⇧E exports every row on the page).
+    editor.buildFrame(item.frameId);
     const root = editor.elementFor({ kind: "frame", frameId: item.frameId });
     const element = editor.elementFor(item);
     if (!root || !element) return [];

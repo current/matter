@@ -4,6 +4,19 @@
 [data-canvas-viewport] {
   --canvas-pin-scale: clamp(0.5, calc(var(--canvas-zoom, 1) * 2), 1);
 }
+/* The camera variables change on every pan and zoom step, and custom properties inherit into the
+   frames' shadow roots: reaching the frames, each step would restyle every layer on the page. The
+   world resets them; frame labels get the live zoom written on themselves (useCanvasCamera). */
+[data-canvas-world] {
+  --canvas-x: initial;
+  --canvas-y: initial;
+  --canvas-zoom: initial;
+  --canvas-pin-scale: initial;
+}
+/* Zoomed out, the world is one composited layer (canvasLevelOfDetail.ts). */
+[data-canvas-world][data-canvas-lod] {
+  will-change: transform;
+}
 
 /* The frame outline and the muted indicators play a few beats when work starts, then rest; the
    live rain above a frame is drawn by CanvasAgentLiveRain while the agent works. */
@@ -51,8 +64,10 @@
 }
 
 /* Each flex padding and gap handle waits for the pointer near it on the selection (CanvasOverlay);
-   all show while the inspector's Flex controls have focus, whose fields set the same values. */
-:root:has([data-canvas-spacing-controls]:focus-within) [data-canvas-spacing] {
+   all show while the inspector's Flex controls have focus, whose fields set the same values. The
+   controls mark the document: a `:root:has()` rule would restyle the whole page, every frame's
+   layers included, on every DOM change (a drag inserts some each frame). */
+[data-canvas-spacing-focus] [data-canvas-spacing] {
   visibility: visible;
 }
 

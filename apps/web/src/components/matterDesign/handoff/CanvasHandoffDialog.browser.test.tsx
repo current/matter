@@ -126,7 +126,6 @@ function Frames() {
           workId={editor.work.id}
           frame={item}
           context={context}
-          zoom={1}
           selected={false}
           hovered={false}
           agentActive={false}

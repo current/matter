@@ -148,7 +148,6 @@ function Stage({ initialPending }: { initialPending: Pending | null }) {
         workId="work1"
         frame={frame}
         context={context}
-        zoom={1}
         selected={false}
         hovered={false}
         agentActive={false}
