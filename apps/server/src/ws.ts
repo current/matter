@@ -4025,6 +4025,10 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
+    // Matter: the per-connection layer reads it with serviceOption, which sees only what is carried in.
+    const matterComposerPredictions = yield* Effect.serviceOption(
+      MatterComposerPredictions.MatterComposerPredictions,
+    );
     return HttpRouter.add(
       "GET",
       "/ws",
@@ -4133,6 +4137,13 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(
+                Option.match(matterComposerPredictions, {
+                  onNone: () => Layer.empty,
+                  onSome: (service) =>
+                    Layer.succeed(MatterComposerPredictions.MatterComposerPredictions, service),
+                }),
+              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(
