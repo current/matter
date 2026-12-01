@@ -1,10 +1,12 @@
 import {
   type CanvasAddFontInput,
   type CanvasAssetInput,
+  type CanvasHandoffInput,
   type CanvasChatSelectionInput,
   type CanvasCopyAssetsInput,
   type CanvasImportImageInput,
   type CanvasImportProjectTokensInput,
+  type CanvasImportSnapshotInput,
   type CanvasSetTokensInput,
   type CanvasStreamEvent,
   type CanvasSubmitRenderInput,
@@ -20,9 +22,12 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { canvasImageAsset } from "./canvasAssets.ts";
+import { canvasCommentAsk, type CanvasCommentAsk } from "./canvasCommentAsk.ts";
+import { buildDesignHandoff } from "./canvasHandoff.ts";
 import { setCanvasChatSelection } from "./canvasChatSelection.ts";
 import { scheduleHugFit } from "./canvasFrameHug.ts";
 import { importProjectTokens } from "./projectTokens.ts";
+import { importPreviewSnapshot } from "./previewSnapshotImport.ts";
 import { makeCanvasFontService } from "./canvasFonts.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests.ts";
@@ -48,6 +53,8 @@ export interface MatterDesignRpcHandlerDeps {
   readonly projectRoot: (
     projectId: ProjectId,
   ) => Effect.Effect<string | null, { readonly message: string }>;
+  /** Sends a comment the user asked the agent about into its chat, running or not. */
+  readonly askChat: (ask: CanvasCommentAsk) => Effect.Effect<void, { readonly message: string }>;
 }
 
 const isRpcError = Schema.is(MatterDesignRpcError);
@@ -186,7 +193,23 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
     ) => rpc(() => library.restoreFrames(input)),
     [MATTER_DESIGN_WS_METHODS.changeComments]: (
       input: Parameters<CanvasLibraryStore["changeComments"]>[0],
-    ) => rpc(() => library.changeComments(input, { kind: "user" })),
+    ) =>
+      rpc(() => library.changeComments(input, { kind: "user" })).pipe(
+        Effect.tap((work) => {
+          const ask = canvasCommentAsk(work, input);
+          return ask === null
+            ? Effect.void
+            : deps.askChat(ask).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new MatterDesignRpcError({
+                      message: `The comment is saved, but it could not reach the chat: ${cause.message}`,
+                      cause,
+                    }),
+                ),
+              );
+        }),
+      ),
     [MATTER_DESIGN_WS_METHODS.importImage]: (input: CanvasImportImageInput) =>
       rpc(() => library.putAssets(input.workId, [canvasImageAsset(input)])),
     [MATTER_DESIGN_WS_METHODS.fontCatalog]: (_input: unknown) => rpc(() => fonts.catalog()),
@@ -229,5 +252,18 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
         setCanvasChatSelection(input);
         return {};
       }),
+    [MATTER_DESIGN_WS_METHODS.handoffPrompt]: ({
+      screenshotAttached,
+      ...target
+    }: CanvasHandoffInput) =>
+      rpc(async () =>
+        buildDesignHandoff(await library.get(target.workId), target, {
+          screenshotAttached: screenshotAttached ?? true,
+          // @effect-diagnostics-next-line globalDate:off -- the code export's header date, in a Promise body.
+          now: new Date(),
+        }),
+      ),
+    [MATTER_DESIGN_WS_METHODS.importSnapshot]: (input: CanvasImportSnapshotInput) =>
+      rpc(() => importPreviewSnapshot({ store: library, fonts, request: input })),
   };
 }

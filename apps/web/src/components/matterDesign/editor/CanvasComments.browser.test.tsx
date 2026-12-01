@@ -8,6 +8,7 @@ import type {
   CanvasWork,
   DesignFrame,
 } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts";
 import { useRef, useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -171,11 +172,19 @@ function Stage({ initialPending }: { initialPending: Pending | null }) {
 const pendingDone = vi.fn();
 const askAgent = vi.fn();
 
+const chat = ThreadId.make("design-chat");
+
 async function mount({
   threads = comments,
   pending = null,
   readOnly = false,
-}: { threads?: CanvasCommentThread[]; pending?: Pending | null; readOnly?: boolean } = {}) {
+  linked = true,
+}: {
+  threads?: CanvasCommentThread[];
+  pending?: Pending | null;
+  readOnly?: boolean;
+  linked?: boolean;
+} = {}) {
   const client = canvasTestCache();
   return renderCanvas(
     <CanvasCacheProvider cache={client}>
@@ -183,7 +192,8 @@ async function mount({
         work={workWith(threads)}
         pageId="page1"
         readOnly={readOnly}
-        onAskAgent={askAgent}
+        threadId={linked ? chat : null}
+        onAgentAsked={askAgent}
       >
         <div className="flex">
           <CanvasCommentsPanel className="w-[216px] shrink-0 border-e" />
@@ -232,7 +242,31 @@ describe("canvas comments", () => {
       y: 6,
       text: "Make this warmer",
     });
+    expect(operations()[0]).not.toHaveProperty("askChat");
     expect(askAgent).not.toHaveBeenCalled();
+  });
+
+  it("sends the comment to the chat when Ask the agent is ticked", async () => {
+    using _canvas = await setup();
+    await mount({ pending: { frameId: "frame1", layerId: "title", x: 10, y: 5 } });
+    await page.getByPlaceholder("Add a comment").fill("Warmer cream background");
+    await page.getByRole("checkbox", { name: "Ask the agent" }).click();
+    await page.getByRole("button", { name: "Post", exact: true }).click();
+    await vi.waitFor(() => expect(askAgent).toHaveBeenCalledWith(chat));
+    expect(operations()[0]).toMatchObject({
+      type: "create",
+      text: "Warmer cream background",
+      askChat: chat,
+    });
+  });
+
+  it("offers Ask the agent only when the work has a chat", async () => {
+    using _canvas = await setup();
+    await mount({ pending: { frameId: "frame1", layerId: null, x: 10, y: 5 }, linked: false });
+    await expect.element(page.getByPlaceholder("Add a comment")).toBeVisible();
+    await expect
+      .element(page.getByRole("checkbox", { name: "Ask the agent" }))
+      .not.toBeInTheDocument();
   });
 
   it("asks the agent with Mod+Enter", async () => {
@@ -243,12 +277,12 @@ describe("canvas comments", () => {
     await userEvent.keyboard(
       navigator.platform.includes("Mac") ? "{Meta>}{Enter}{/Meta}" : "{Control>}{Enter}{/Control}",
     );
-    await vi.waitFor(() => expect(askAgent).toHaveBeenCalled());
-    const created = operations()[0] as Extract<Operation, { type: "create" }>;
-    expect(askAgent.mock.calls[0]![0]).toContain(
-      '"Headline" in "Sign in": Warmer cream background',
-    );
-    expect(askAgent.mock.calls[0]![0]).toContain(`commentThreadId=${created.threadId}`);
+    await vi.waitFor(() => expect(askAgent).toHaveBeenCalledWith(chat));
+    expect(operations()[0]).toMatchObject({
+      type: "create",
+      text: "Warmer cream background",
+      askChat: chat,
+    });
   });
 
   it("drops a written comment on Escape only after the discard confirmation", async () => {
@@ -382,9 +416,8 @@ describe("canvas comments", () => {
       .getByRole("button", { name: "More" })
       .click();
     await page.getByRole("menuitem", { name: /Ask agent/ }).click();
-    await vi.waitFor(() => expect(askAgent).toHaveBeenCalledTimes(1));
-    expect(askAgent.mock.calls[0]![0]).toContain("commentThreadId=headline");
-    expect(operations()).toEqual([]);
+    await vi.waitFor(() => expect(askAgent).toHaveBeenCalledWith(chat));
+    expect(operations()).toEqual([{ type: "ask_agent", threadId: "headline", askChat: chat }]);
   });
 
   it("lists open and resolved threads and opens or reopens them", async () => {

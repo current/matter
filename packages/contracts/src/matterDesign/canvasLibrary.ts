@@ -18,6 +18,7 @@ import {
   DesignLayerTree,
   DesignViewport,
 } from "./designCanvas.ts";
+import { DesignFrameLiveUrl } from "./designLiveUrl.ts";
 
 export const CanvasId = DesignFrameId;
 /**
@@ -76,6 +77,9 @@ export const CanvasCommentThread = Schema.Struct({
    * (unread state is per thread). Absent: every reply by someone else is unread.
    */
   readAt: Schema.optional(Schema.String),
+  /** The linked chat the user last asked about this thread, and when. */
+  askedThreadId: Schema.optional(ThreadId),
+  askedAt: Schema.optional(Schema.String),
 });
 export type CanvasCommentThread = typeof CanvasCommentThread.Type;
 
@@ -650,6 +654,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   tokenMode: Schema.optional(Schema.NullOr(CanvasTokenModeId)),
   /** Marks or unmarks the frame as a prototype flow's start. */
   flowStart: Schema.optional(Schema.Boolean),
+  /** Links the frame to its page in the running app; null clears the link. */
+  liveUrl: Schema.optional(Schema.NullOr(DesignFrameLiveUrl)),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({
@@ -764,13 +770,18 @@ export const CanvasCommentChangeInput = Schema.Struct({
       x: Coordinate,
       y: Coordinate,
       text: CommentText,
+      /** Also sends the comment to this chat, which the work is then linked to. */
+      askChat: Schema.optional(ThreadId),
     }),
     Schema.Struct({
       type: Schema.Literal("reply"),
       threadId: CanvasId,
       messageId: CanvasId,
       text: CommentText,
+      askChat: Schema.optional(ThreadId),
     }),
+    /** Sends the thread as it stands to a chat, writing no message. */
+    Schema.Struct({ type: Schema.Literal("ask_agent"), threadId: CanvasId, askChat: ThreadId }),
     Schema.Struct({
       type: Schema.Literal("set_status"),
       threadId: CanvasId,

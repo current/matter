@@ -8,8 +8,10 @@ import { selectionKey } from "../canvasStores";
 import { CanvasComponentSection } from "../components/CanvasComponentSection";
 import { canvasTextSession, INSPECTOR_ROOT_ATTRIBUTE } from "../editor/canvasTextSession";
 import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
+import { LivePageSection } from "../compare/LivePageSection";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
 import { ExportSection } from "./ExportSection";
+import { CanvasHandoffSection } from "../handoff/CanvasHandoffDialog";
 import { FillSection } from "./FillSection";
 import { LayoutGridSection } from "./LayoutGridSection";
 import { FrameTokensSection } from "./FrameTokensSection";
@@ -167,6 +169,8 @@ export function CanvasInspector({
           <OtherStylesSection model={model} />
           <SelectionColorsSection model={model} />
           <ExportSection model={model} />
+          <LivePageSection model={model} />
+          <CanvasHandoffSection model={model} />
         </div>
       </ScrollArea>
     </div>

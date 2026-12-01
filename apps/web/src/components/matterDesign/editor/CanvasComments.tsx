@@ -1,4 +1,4 @@
-import type { CanvasCommentChangeInput, CanvasCommentThread } from "@t3tools/contracts";
+import type { CanvasCommentChangeInput, CanvasCommentThread, ThreadId } from "@t3tools/contracts";
 import {
   useEffect,
   useEffectEvent,
@@ -10,11 +10,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { Cancel01Icon, MoreHorizontalIcon, ResolveIcon, RestoreIcon, SendIcon } from "../icons";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
+import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
 import { IconButton } from "../ui/icon-button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import { Textarea } from "../../ui/textarea";
@@ -194,6 +196,12 @@ export function useCanvasCommentActions() {
       return run({ type: "delete_message", threadId: thread.id, messageId });
     },
     markRead: (thread: CanvasCommentThread) => run({ type: "mark_read", threadId: thread.id }),
+    /** Sends the thread as it stands to the chat, writing no message. */
+    askAgent: async (thread: CanvasCommentThread, chat: ThreadId) => {
+      if (!(await run({ type: "ask_agent", threadId: thread.id, askChat: chat }))) return false;
+      editor.onAgentAsked?.(chat);
+      return true;
+    },
     reopen: (thread: CanvasCommentThread) => setStatus(thread, "open"),
     /** Resolves a thread and offers an Undo for 8 seconds. */
     resolve: async (thread: CanvasCommentThread) => {
@@ -242,22 +250,14 @@ async function confirmDiscard(text: string, question: string) {
   return ensureLocalApi().dialogs.confirm(question);
 }
 
-/** Seeds the canvas chat composer with a comment, its target and the IDs the agent needs. */
-function askAgent(
-  editor: CanvasEditorApi,
-  threadId: string,
-  anchor: Pick<Pending, "frameId" | "layerId">,
-  text: string,
-) {
-  const frame = editor.frame(anchor.frameId);
-  const index = editor.layers(anchor.frameId);
-  const target =
-    anchor.layerId && index
-      ? `"${layerLabel(index, anchor.layerId)}" in "${frame?.title ?? "frame"}"`
-      : `"${frame?.title ?? "frame"}"`;
-  editor.onAskAgent?.(
-    `Canvas comment on ${target}: ${text}\n\n(workId=${editor.work.id}, pageId=${editor.page.id}, frameId=${anchor.frameId}${anchor.layerId ? `, layerId=${anchor.layerId}` : ""}, commentThreadId=${threadId}. Make the change, then reply in the comment thread and resolve it.)`,
-  );
+/**
+ * The chat "Ask the agent" sends to: the one beside the canvas, else the chat last used on this
+ * page, else the work's last chat. Null when the work has no chat to ask.
+ */
+function canvasAskChat(editor: CanvasEditorApi): ThreadId | null {
+  if (editor.threadId) return editor.threadId;
+  const chats = editor.work.chats.toSorted((a, b) => b.usedAt.localeCompare(a.usedAt));
+  return (chats.find((chat) => chat.pageId === editor.page.id) ?? chats[0])?.threadId ?? null;
 }
 
 /**
@@ -457,12 +457,26 @@ function SendButton({
   );
 }
 
-function AskAgentChip({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+/** "Ask the agent": the comment also goes to the linked chat, which runs on it. */
+function AskAgentToggle({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
   const gt = useGT();
   return (
-    <Button variant="outline" size="xs" className="shrink-0" disabled={disabled} onClick={onClick}>
-      {gt("Ask agent")}
-    </Button>
+    <label className="flex shrink-0 cursor-default items-center gap-1.5 text-xs text-muted-foreground select-none">
+      <Checkbox
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      {gt("Ask the agent")}
+    </label>
   );
 }
 
@@ -473,9 +487,11 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
   const { change, fail } = useCanvasCommentActions();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const chat = canvasAskChat(editor);
+  const [asking, setAsking] = useState(false);
   const submit = async (ask: boolean) => {
     const value = text.trim();
-    if (!value || busy || (ask && !editor.onAskAgent)) return;
+    if (!value || busy || (ask && !chat)) return;
     setBusy(true);
     const threadId = canvasId("comment");
     try {
@@ -488,8 +504,9 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
         x: Math.round(pending.x),
         y: Math.round(pending.y),
         text: value,
+        ...(ask && chat ? { askChat: chat } : {}),
       });
-      if (ask) askAgent(editor, threadId, pending, value);
+      if (ask && chat) editor.onAgentAsked?.(chat);
       editor.openComment({ threadId });
       onDone();
     } catch (cause) {
@@ -523,12 +540,10 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
         placeholder={gt("Add a comment")}
         className={COMMENT_FIELD_CLASS_NAME}
         onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => onCommentFieldKeyDown(event, (ask) => void submit(ask))}
+        onKeyDown={(event) => onCommentFieldKeyDown(event, (ask) => void submit(ask || asking))}
       />
-      {editor.onAskAgent && (
-        <AskAgentChip disabled={empty || busy} onClick={() => void submit(true)} />
-      )}
-      <SendButton label={gt("Post")} disabled={empty || busy} onClick={() => void submit(false)} />
+      {chat && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
+      <SendButton label={gt("Post")} disabled={empty || busy} onClick={() => void submit(asking)} />
     </CommentSurface>
   );
 }
@@ -543,6 +558,7 @@ function CommentThreadCard({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const editor = useCanvasEditor();
   const actions = useCanvasCommentActions();
   const [reply, setReply] = useState("");
@@ -562,30 +578,28 @@ function CommentThreadCard({
     });
   // An archived work is read only: the thread can be read, not changed (the server refuses).
   const writable = !editor.readOnly;
-  const canAsk = editor.onAskAgent !== null && open && writable;
+  const chat = canvasAskChat(editor);
+  const canAsk = chat !== null && open && writable;
+  const [asking, setAsking] = useState(false);
   const title = canvasCommentTarget(editor, thread);
-  const ask = (extra?: string) =>
-    askAgent(
-      editor,
-      thread.id,
-      thread,
-      [...thread.messages.map((message) => message.text), ...(extra ? [extra] : [])].join("\n"),
-    );
   const send = async (withAgent: boolean) => {
     const text = reply.trim();
     if (busy || (withAgent ? !canAsk : !text)) return;
     const post = async () => {
-      if (text) {
-        const saved = await actions.run({
-          type: "reply",
-          threadId: thread.id,
-          messageId: canvasId("message"),
-          text,
-        });
-        if (!saved) return;
-        setReply("");
+      if (!text) {
+        if (chat) await actions.askAgent(thread, chat);
+        return;
       }
-      if (withAgent) ask(text || undefined);
+      const saved = await actions.run({
+        type: "reply",
+        threadId: thread.id,
+        messageId: canvasId("message"),
+        text,
+        ...(withAgent && chat ? { askChat: chat } : {}),
+      });
+      if (!saved) return;
+      setReply("");
+      if (withAgent && chat) editor.onAgentAsked?.(chat);
     };
     setBusy(true);
     await post().finally(() => setBusy(false));
@@ -748,6 +762,12 @@ function CommentThreadCard({
           </li>
         ))}
       </ol>
+      {thread.askedAt && (
+        <p className="px-3 pb-2 text-2xs text-muted-foreground">
+          {gt("Sent to the agent")}
+          {` · ${formatRelativeTimeLabel(thread.askedAt, undefined, messages)}`}
+        </p>
+      )}
       {writable && (
         <div className="flex items-center gap-1.5 border-t border-border py-2 ps-3 pe-2">
           <textarea
@@ -756,13 +776,15 @@ function CommentThreadCard({
             placeholder={gt("Reply")}
             className={COMMENT_FIELD_CLASS_NAME}
             onChange={(event) => setReply(event.target.value)}
-            onKeyDown={(event) => onCommentFieldKeyDown(event, (withAgent) => void send(withAgent))}
+            onKeyDown={(event) =>
+              onCommentFieldKeyDown(event, (withAgent) => void send(withAgent || asking))
+            }
           />
-          {canAsk && <AskAgentChip disabled={busy} onClick={() => void send(true)} />}
+          {canAsk && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
           <SendButton
             label={gt("Reply")}
             disabled={!reply.trim() || busy}
-            onClick={() => void send(false)}
+            onClick={() => void send(asking)}
           />
         </div>
       )}
