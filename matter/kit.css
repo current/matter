@@ -54,6 +54,11 @@
   --mk-tip-shadow: 0 6px 18px -6px rgb(0 0 0 / 60%);
 }
 
+/* Custom themes bring their own accent. */
+html[data-theme-id]:not([data-theme-id=""]) {
+  --mk-accent: var(--primary);
+}
+
 /* ---------- Popup surfaces ---------- */
 
 :is(
