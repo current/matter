@@ -253,7 +253,7 @@ Matter's own opinions, for a prompt that leaves the look open. Each one yields t
 
 - Be a minimalist: fewer elements, highly refined visual ideas. When choosing between adding a visual element and removing one, default to removal. White space is a feature, not wasted space.
 - Add a human touch so even the most minimal design feels alive: a real name, a line of copy with a voice.
-- The default look: confident, crisp and product-real. A heavy sans display with tight tracking, high contrast (black and white do most of the work), one saturated accent used decisively, and type and graphic shapes (rules, blocks, numbers, the product itself) doing the work instead of soft illustration.
+- The default look: confident, crisp and product-real. A heavy sans display with tight tracking, high contrast (black and white do most of the work), one saturated accent used decisively, and type and graphic shapes (rules, blocks, numbers, the product itself) doing the work instead of soft illustration. Where a flow or hero needs an image, draw one simple motif in SVG that carries the product's idea and changes from screen to screen, rather than decoration.
 - Vary spacing deliberately: tighter to group related elements, generous to let hero content breathe.
 - Favour layout asymmetry and scale contrast (a very large headline next to small muted text) over grid-like sameness.
 - Invest in text hierarchy, spacing and contrast. Designs should feel made by an authoritative designer with a strong point of view, not assembled from a component library.
@@ -301,7 +301,7 @@ Prompts, not inventories: consider which of these the page needs, and lay them o
 - Settings: consider section navigation (account or profile, security, notifications, billing or plan, connections, data and privacy), the open section's current values in every control, how changes save, and destructive actions set apart.
 - Dashboard: consider the date range and what it is compared with, headline metrics with deltas against that period, one main trend, a breakdown, the funnel or flow where the business has one, and the people or things behind the numbers (customers, products, orders) with their own images or marks.
 - Pricing: consider the billing period switch, plans with what each includes and one marked as the pick, a feature comparison under the plans (flex rows), FAQ, and a footer.
-- Onboarding and sign-up: consider where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, real inputs with labels, values and states, and one primary action per screen.
+- Onboarding: consider where the user is in the flow, back and skip where a step allows it, a sign-in path for returning users, and one idea and one primary action per screen; a screen can be all idea (one image and a line) and the flow asks for at most a choice or two. Sign-up and other forms: real inputs with labels, values and states.
 - Landing page or hero: consider navigation with the product's mark and a sign-in, a headline that says what it does, a primary and a secondary action, and the product shown working: a real screen, object or result.
 - Lists, tables and inboxes: consider search or filters, column labels, status, row actions, and a count or paging.
 - Mobile screens: consider the status bar, the platform's navigation (tab bar or back), and the primary action within thumb reach.
