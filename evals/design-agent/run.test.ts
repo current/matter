@@ -592,12 +592,16 @@ describe("diversity: no house look across samples of one vague prompt", () => {
   it("flags a font or hue that takes more than half the samples", () => {
     const converged = diversity([
       print(["Archivo", "IBM Plex Mono"], "#E2552C"),
-      print(["Inter", "Archivo"], "#D93A2B"),
+      print(["Archivo", "IBM Plex Mono"], "#D93A2B"),
+      print(["Archivo", "IBM Plex Mono"], "#E8572A"),
       print(["Archivo"], "#E8572A"),
       print(["Fraunces"], "#2F5D50"),
+      print(["Lora"], "#0B5FFF"),
     ]);
     expect(converged.flagged).toEqual(["font", "hue"]);
-    expect(converged.metrics.font).toMatchObject({ value: "archivo", share: 0.75 });
+    // A mono shared for figures does not count, however often it appears.
+    expect(converged.metrics.font).toMatchObject({ value: "archivo" });
+    expect(converged.metrics.font.share).toBeCloseTo(4 / 6);
     const spread = diversity([
       print(["Archivo"], "#E2552C"),
       print(["Fraunces"], "#2F5D50"),
@@ -631,4 +635,51 @@ it("counts a pill or circle by its own size, not as a corner radius", () => {
   const toggle = `<div style="display:flex;gap:8px"><div style="width:36px;height:20px;border-radius:10px;background:#2F5D50"></div><p style="margin:0;border-radius:8px">Weekly</p></div>`;
   const steps = directedRun({ brief: "", frameStyle: "display:flex", row: toggle });
   expect(radiiWritten(steps)).toEqual({ px: [8], circles: 1 });
+});
+
+describe("ai-calm: the earthy soft-serif look on an open prompt", () => {
+  const calm = (ground: string, accent: string, family = "'Fraunces',serif") =>
+    directedRun({
+      brief: "Palette: #F5F0E6, #2B2A26, #6B6A63, #6B8F71.",
+      frameStyle: `display:flex;background:${ground};font-family:${family}`,
+      row: `<div style="display:flex;gap:16px"><h1 style="margin:0;font-size:48px;line-height:52px">Ten quiet minutes</h1><p style="margin:0;background:${accent};color:#FFFFFF;font-family:'Work Sans',sans-serif">Begin</p><p style="margin:0;color:${accent}">Sign in</p></div>`,
+    });
+  const aiCalm = (steps: ReadonlyArray<Step>) =>
+    gradeCase(caseNamed("budgeting-settings"), steps).checks.find(
+      (entry) => entry.id === "ai-calm",
+    )!;
+
+  it("flags a serif display on cream with sage, or with terracotta on white", () => {
+    expect(aiCalm(calm("#F5F0E6", "#6B8F71"))).toMatchObject({
+      pass: false,
+      reason: expect.stringContaining("serif display Fraunces at 48px"),
+    });
+    expect(aiCalm(calm("#FFFFFF", "#C4572F")).pass).toBe(false);
+  });
+
+  it("passes a serif on white with a saturated accent, or a sans on cream", () => {
+    expect(aiCalm(calm("#FFFFFF", "#1F3FFF")).pass).toBe(true);
+    expect(aiCalm(calm("#F5F0E6", "#6B8F71", "'Archivo',sans-serif")).pass).toBe(true);
+    expect(aiCalm(passingRun).pass).toBe(true);
+  });
+
+  it("is not applied where the user or the canvas chose the look", () => {
+    for (const id of ["seeded-account", "brand-sand"])
+      expect(
+        gradeCase(caseNamed(id), calm("#F5F0E6", "#6B8F71")).checks.map((c) => c.id),
+      ).not.toContain("ai-calm");
+  });
+});
+
+it("accepts a two-colour brief when the user named a black-on-white direction", () => {
+  const run = directedRun({
+    brief: "Source: your words. Palette: #FFFFFF ground, #000000 ink. Type: Archivo Black 900.",
+    frameStyle: "display:flex;background:#FFFFFF",
+    row: '<div style="display:flex;gap:16px"><p style="margin:0;color:#000000">Projects</p></div>',
+  });
+  expect(directedCheck(run, caseNamed("brutalist"), "brief-first")?.pass).toBe(true);
+  expect(gradeCase(caseNamed("budgeting-settings"), run).checks[0]).toMatchObject({
+    id: "brief-first",
+    pass: false,
+  });
 });

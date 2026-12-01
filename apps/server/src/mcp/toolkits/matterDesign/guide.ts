@@ -2,7 +2,7 @@ import { DESIGN_CANVAS_MAX_LAYERS, DESIGN_CANVAS_MAX_SOURCE_BYTES } from "@t3too
 
 import { TACTILE_REGISTER } from "./tactileRegister.ts";
 
-/** Default frame sizes by device: the first screenful, grown later by measuring. */
+/** Default frame widths by device; only the phone keeps a fixed height (its viewport). */
 export const CANVAS_DEVICE_SIZES = {
   desktop: { width: 1440, height: 900 },
   tablet: { width: 768, height: 1024 },
@@ -10,7 +10,7 @@ export const CANVAS_DEVICE_SIZES = {
 } as const;
 const size = (device: keyof typeof CANVAS_DEVICE_SIZES) =>
   `${CANVAS_DEVICE_SIZES[device].width}x${CANVAS_DEVICE_SIZES[device].height}`;
-export const DEVICE_SIZES_TEXT = `desktop ${size("desktop")}, tablet ${size("tablet")}, mobile ${size("mobile")}`;
+export const DEVICE_SIZES_TEXT = `desktop ${CANVAS_DEVICE_SIZES.desktop.width}, tablet ${CANVAS_DEVICE_SIZES.tablet.width}, mobile ${size("mobile")} (a fixed phone viewport)`;
 
 /** One line every design tool but design_guide carries, so long loops re-read the gate. */
 export const GUIDE_FIRST = "Read design_guide first (once per chat).";
@@ -91,6 +91,31 @@ const SCENE_PAIRINGS = [
 ] as const;
 
 /**
+ * Google Fonts sans families with heavy weights, shown a few at a time per chat: with no list,
+ * every chat reaches for the same heavy grotesk.
+ */
+const DISPLAY_SANS = [
+  "Archivo",
+  "Schibsted Grotesk",
+  "Hanken Grotesk",
+  "Bricolage Grotesque",
+  "Onest",
+  "Host Grotesk",
+  "Funnel Display",
+  "Geologica",
+  "Red Hat Display",
+  "Albert Sans",
+  "Epilogue",
+  "Chivo",
+  "Big Shoulders Display",
+  "Barlow Condensed",
+  "Unbounded",
+  "Syne",
+  "Space Grotesk",
+  "Familjen Grotesk",
+] as const;
+
+/**
  * The same list starting at a place picked by the seed (a chat or session), so the first-listed
  * example is not always the one agents reach for.
  */
@@ -111,18 +136,17 @@ const MATTER_DESIGN_REGISTERS = ["tactile"] as const;
  * shows as examples.
  */
 export const matterDesignPrimer = (seed: string) => `<matter_design>
-Matter Design: design_* tools draw web and mobile interfaces as HTML frames on a canvas beside this chat.
+Matter Design: design_* tools draw web and mobile interfaces as HTML frames beside this chat.
 - You MUST call design_guide before any other design tool, once per chat. New design on an empty canvas: your first response is the brief as chat text, then design_guide: text first, tools after. A canvas with frames: design_guide, read the frames, then a brief that reuses their fonts, colours and radii.
 - The look comes from, highest first: 1 the user's words; 2 references, brand, or a design skill or style guide they attached, named or installed; 3 the canvas's frames; 4 the project's design system; 5 the guide's defaults, which apply only when nothing above decides.
-- Brief: its source, palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one line of direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 3).join("; ")}), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it. Post it before writing: once tools start, it gets skipped.
+- Brief: source, palette (5–6 hexes with roles), type (families, weights, px sizes, why this face), one-line direction. Only when the defaults decide: 3–5 mood candidates as physical scenes, two of them from this chat's set (${rotateForSeed(SCENE_PAIRINGS, seed).slice(0, 3).join("; ")}), the pick (not your first instinct) and why, each hex from an object in it, a face chosen for it (e.g. ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 3).join(", ")}). Post it before any write; once tools start it gets skipped.
 - Defaults: product UI on #FFFFFF; a heavy sans display set tight, high contrast, one saturated accent used decisively, type and shapes doing the work. Clichés unless asked: "AI calm" (cream with sage, olive or terracotta, a soft serif display, pebbles and leaves, pills everywhere), framework blue, Inter and kin. Style registers (${MATTER_DESIGN_REGISTERS.join(", ")}) load only on request.
-- Content: what a real page of its type has, with numbers, dates and names that agree. Real companies get their real mark from design_icons; never initials in a tile.
-- Fonts: design_add_font each Google Fonts family first; use only the weights it returns. Sizes in px, letter-spacing in em.
+- Content: what a real page of its type has; numbers, dates and names agree. Real companies get their mark from design_icons, never initials in a tile.
+- Fonts: a Google Fonts family named in font-family loads on that write; one under fonts.fallback did not. Sizes in px, letter-spacing in em.
 - Write small: each design_edit_layers call adds ONE visual group with one insert_html or replace_html of about 12 elements; a second is refused. Flex, gap and padding; no margins, grid or tables.
-- Review: design_screenshot after each section and at least every 2 writes (a third is refused); send a one-line verdict on the guide's checkpoints with your next write. Fix with targeted edits; never start over.
-- Frames never grow: measure with design_read_styles, then design_update_layout.
-- When you are done creating or editing, you MUST call design_finish.
-- Never show layer, frame or work IDs.
+- Review: design_screenshot after each section and every 2 writes (a third is refused); send a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never start over.
+- Leave a frame's height out unless it is a fixed screen: it then hugs its content.
+- When done creating or editing, you MUST call design_finish.
 </matter_design>`;
 
 /** Ends every guide topic: the last words read before the first write. */
@@ -154,7 +178,7 @@ Highest first:
 4. The project's own design system, when this chat is in a project whose files you can read: its CSS variables, theme or token files.
 5. This guide's taste defaults.
 
-Every default applies only when nothing above it decides that question; a rung can decide the palette and leave the type to a lower one. The brief's Source line names what decided the look.
+Every default applies only when nothing above it decides that question; a rung can decide the palette and leave the type to a lower one. A face the user or brand names is the main face, not a garnish beside the guide's choices. The brief's Source line names what decided the look.
 
 - References: when the user attaches images, names a brand or links a product, take the palette and type from it, drop the mood candidates, and say in the brief where each came from (and when a value is your closest match rather than the brand's own). A blue brand stays blue; a tinted brand ground stays tinted.
 - Match what's there: when the canvas already has frames, read them before the brief (design_read_canvas summarizes the fonts, colours, radii and spacing in use; design_read_layers with format "html" shows one frame's values). Reuse them, skip the mood brief, and say so: "Matching the canvas: <ground, ink, accent, fonts, radius>". A new direction only when the user asks for one.
@@ -169,7 +193,7 @@ You MUST evaluate each checkpoint below and sum them up in a one-line verdict, "
 - Typography: text too small to read, poor line height, weak hierarchy between heading, body and caption; a line ending on one lonely word (fix it with width or copy).
 - Contrast: low-contrast text, elements that blend into their background, or overly uniform colour use.
 - Alignment: elements that should share a vertical or horizontal lane but don't; icons or actions misaligned across repeated rows; labels, values and deltas in sibling tiles or rows sitting on different lines; content edges inset differently on one screen (20px here, 28px there).
-- Frame fit: content clipped at the frame's edge, or a band of empty ground at the bottom. Measure the last section with design_read_styles (y + height) and set the frame height with design_update_layout. Do NOT guess a new fixed height.
+- Frame fit: content clipped at the frame's edge, or a band of empty ground at the bottom. A hugging frame fits its content by itself; a fixed frame that shows either gets design_update_layout with heightMode "hug", never a guessed height.
 - Copy and data: parts sum to their totals and percentages match their counts; a weekday agrees with its date (work it out, or drop the weekday); nothing uses what the flow has not collected yet (no first name before sign-up); no line contradicts the offer (a headline price that differs from the plan's, "free" beside a charge).
 - Duplicates and states: the same action twice on one screen (two "Sign in"), or states that contradict each other (a live timer beside "finished").
 - Marks and imagery: initials in a tile where a company's mark belongs, a lone icon standing in for a product photo, an empty image box.
@@ -241,7 +265,7 @@ Matter's own opinions, for a prompt that leaves the look open. Each one yields t
 
 ### Type
 - Expressive, punchy typography inspired by Swiss editorial print as the base of hierarchy and contrast. Display type is a heavy sans (700–900) set tight (-0.03 to -0.05em at display sizes), with light or regular labels: maximise the contrast between them. None or open tracking on small caps and very small labels. Headings take text-wrap:balance and paragraphs text-wrap:pretty.
-- Choose the face for this product and say why in the brief: what about its shapes suits the scene (a grotesk for engineering, a condensed or wide sans for signage, a mono for instruments). Inter, Inter Tight, Geist, Roboto and similar stock grotesks are overused in product UI: use them only when the brand does. The same goes for any face you notice yourself reaching for by habit.
+- Choose the face for this product and say why in the brief: what about its shapes suits the scene (a grotesk for engineering, a condensed or wide sans for signage, a mono for instruments). Heavy sans families to consider in this chat, among many: ${rotateForSeed(DISPLAY_SANS, `${seed}:type`).slice(0, 6).join(", ")}. Inter, Inter Tight, Geist, Roboto and similar stock grotesks are overused in product UI: use them only when the brand does. The same goes for any face you notice yourself reaching for by habit.
 - A serif display only when the user or brand asks for one, or for real editorial content (a publication, long reading). A soft editorial serif (Fraunces, Instrument Serif, Playfair and their kin) on a calm, wellness, finance or notes product is a current cliché.
 
 ### Colour and mood
@@ -310,12 +334,12 @@ Writing a new design (a new frame or page counts, even beside existing ones):
 1. A linked work that already has frames: read them first (design_read_canvas, then design_read_layers) and follow their fonts, colours, radii and spacing unless the user asks for a new direction.
 2. Post the brief (above).
 3. Work: continue the work this chat is linked to (its IDs are in this turn's Matter Design context), or create one with design_create_canvas and a real title. A linked work still titled "Untitled…" gets a real title with design_update_canvas. A task with distinct bodies of work can give each its own page (design_update_pages).
-4. Fonts: call design_add_font once for each Google Fonts family in the brief, before the first text that uses it, and use only the weights it returns (design_read_canvas lists them under assets). If a family is not on Google Fonts, pick another and say so. System families (system-ui, Georgia, Helvetica) need no download.
-5. Frame: design_put_frame with expectedRevision 0, a clear title ("Checkout - Mobile"), empty html and a frame.style holding layout and text defaults, e.g. display:flex;flex-direction:column;background:<the brief's ground>;color:<its ink>;font-family:<its face>. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}; the height is the first screenful. A mobile frame starts with the status bar from design_guide topic "mobile-status-bar", pasted as its first child; never draw your own.
+4. Fonts: name a Google Fonts family in font-family and it is added on that write; the result lists it under fonts. A family under fonts.fallback did not load: pick another and say so. design_add_font only checks a family's weights first (design_read_canvas lists the work's under assets). System families (system-ui, Georgia, Helvetica) need no download.
+5. Frame: design_put_frame with expectedRevision 0, a clear title ("Checkout - Mobile"), empty html and a frame.style holding layout and text defaults, e.g. display:flex;flex-direction:column;background:<the brief's ground>;color:<its ink>;font-family:<its face>. Widths unless the user gives one: ${DEVICE_SIZES_TEXT}. Leave the height out so the frame hugs its content and grows with each write; give one only for a fixed screen (a phone viewport, a slide). Inside a hugging frame never size a section as a percentage of the frame's height. A mobile frame starts with the status bar from design_guide topic "mobile-status-bar", pasted as its first child; never draw your own.
 6. Add content in small pieces, one visual group per design_edit_layers call, reviewing after each section.
-7. Repeats: duplicate the first row (several copies fit one batch). duplicates[].idMap maps every original layer to its copy and duplicates[].textLayers lists the copy's text layers, so the next batch retexts with set_text on those IDs, never on the copy's element.
-8. Fit the frame (the frame-fit checkpoint) once the content is in.
-9. MANDATORY: when done, call design_finish. Then reply with the source, palette and type, the frames you made and anything left open.
+7. Repeats: duplicate the first row (several copies fit one batch), or repeat a card or row inside new HTML with <x-clone layer-id="ID" style="overrides"></x-clone>, which copies that layer with new IDs. Either way duplicates[].idMap maps every original layer to its copy and duplicates[].textLayers lists the copy's text layers, so the next batch retexts with set_text on those IDs, never on the copy's element.
+8. A fixed frame: check the frame-fit checkpoint once the content is in.
+9. MANDATORY: when done, call design_finish. Finished one frame while you keep working on others? Call it with that frame's frameIds, and with no arguments at the very end. Then reply with the source, palette and type, the frames you made and anything left open.
 
 Editing an existing design (changing frames that are there):
 1. Read before writing: design_read_canvas, then design_read_layers for the frame.
@@ -336,7 +360,7 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 
 ## Editing layers
 - Address layers by ID. design_edit_layers needs no revision: a batch lands on the latest version and keeps what it does not touch, the user's edits included (send expectedRevision only to refuse unseen changes). Give every batch a fresh mutationId; retry a lost response with the same one.
-- A batch is all or nothing, and a refusal names the operation (index, type, layer). A CSS value the canvas does not allow is left out and listed under dropped while the rest applies; check dropped.
+- A batch is all or nothing, and a refusal names the operation (index, type, layer). A CSS value the canvas does not allow is left out and listed under dropped while the rest applies; check dropped. Read ignoredStyles in every write result too and fix each line: those declarations do nothing where they sit.
 - set_text targets a text layer (the "text <id>" in the tree); set_styles and set_attributes target the element around it. A text with styled spans reads as one "rich text" line: set_text on that element makes all of it plain text; to change one styled part, read the element by layerId and set_text the text layer inside that span.
 - replace_html swaps one layer for new HTML in the same place; duplicate copies a layer with new IDs and returns the map from old to new IDs.
 
@@ -348,6 +372,7 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 ## HTML and CSS on the canvas
 - Always use inline styles. A <style> block or the css field is inlined once, on import (html, body and :root rules become the frame's style in design_put_frame and are ignored in insert_html; use set_frame_styles).
 - Frames render real HTML with the browser's default styles: set margin:0 on h1-h6, p and lists, padding:0;list-style:none on lists, and give buttons and inputs their own background, border, padding, font and colour. Assume border-box sizing everywhere.
+- Form controls: write real <input>, <select> and <textarea> with a placeholder or value (checked or selected where it applies). Matter draws them as static layers in the design's colours, checked boxes in accent-color; style them like any box. Never draw a fake field by hand.
 - Layout: flex is the primary layout mode; flex, padding and gap are the core tools. Do NOT use margins for spacing, display:inline, display:grid or HTML tables. display:block only for simple text and shapes.
 - Sizes in px or %, with flex:1 to fill; vh and vw resolve against the frame; rem becomes px (16px base).
 - Absolute positioning only for decoration, kept small or behind content: never cover the whole frame with one absolute element, it blocks the user's clicks underneath.

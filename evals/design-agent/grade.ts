@@ -572,7 +572,7 @@ export const hexesIn = (text: string) =>
  */
 export const checkBriefFirst = (
   steps: ReadonlyArray<Step>,
-  options: { readonly requireMood: boolean } = { requireMood: true },
+  options: { readonly requireMood: boolean; readonly minHexes?: number } = { requireMood: true },
 ): Check => {
   const { text: before, mutation } = briefText(steps);
   const hexes = hexesIn(before);
@@ -580,11 +580,12 @@ export const checkBriefFirst = (
     mutation === undefined ? "in the run" : `before the first mutating call (${mutation.tool})`;
   if (options.requireMood && !/\bmoods?\b/i.test(before))
     return { id: "brief-first", pass: false, reason: `no mood ${where}` };
-  if (hexes.length < MIN_BRIEF_HEXES)
+  const minHexes = options.minHexes ?? MIN_BRIEF_HEXES;
+  if (hexes.length < minHexes)
     return {
       id: "brief-first",
       pass: false,
-      reason: `${hexes.length} hex colour(s) ${where}, need ${MIN_BRIEF_HEXES}`,
+      reason: `${hexes.length} hex colour(s) ${where}, need ${minHexes}`,
     };
   return {
     id: "brief-first",

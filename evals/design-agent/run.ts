@@ -49,11 +49,12 @@ const { values } = NodeUtil.parseArgs({
     "max-steps": { type: "string", default: "80" },
     concurrency: { type: "string", default: "3" },
     "dry-run": { type: "boolean", default: false },
+    regrade: { type: "string" },
   },
 });
 const dryRun = values["dry-run"];
 if (!values.out && !dryRun) throw new Error("Use --out <directory> [--model <id>] [--case <id>].");
-const models = values.model ?? ["claude-sonnet-5-5"];
+const models = values.model ?? (values.regrade === undefined ? ["claude-sonnet-5-5"] : []);
 const selected = values.case ? cases.filter((entry) => values.case!.includes(entry.id)) : cases;
 if (selected.length === 0) throw new Error(`No case matches ${values.case?.join(", ")}.`);
 
@@ -210,6 +211,28 @@ const decodeResponse = Schema.decodeUnknownEffect(
   ),
 );
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+const StepSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("text"), text: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("call"), tool: Schema.String, input: Schema.Unknown }),
+]);
+const decodeRecorded = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      model: Schema.String,
+      case: Schema.String,
+      sample: Schema.Number,
+      stop: Schema.String,
+      usage: Schema.Struct({
+        input: Schema.Number,
+        output: Schema.Number,
+        cacheWrite: Schema.Number,
+        cacheRead: Schema.Number,
+      }),
+      cost: Schema.Number,
+      transcript: Schema.Array(StepSchema),
+    }),
+  ),
+);
 
 const callModel = Effect.fn("evaluateDesignAgent.callModel")(function* (
   apiKey: string,
@@ -342,26 +365,44 @@ if (dryRun) {
   const outDirectory = values.out!;
   const summary = await Effect.runPromise(
     Effect.gen(function* () {
-      const apiKey = yield* Config.String("ANTHROPIC_API_KEY").pipe(Config.withDefault(""));
-      if (apiKey === "")
-        return yield* Effect.die(new Error("Set ANTHROPIC_API_KEY in the repo root .env."));
       NodeFS.mkdirSync(outDirectory, { recursive: true });
       const samples = Number(values.samples);
-      const rows = yield* Effect.forEach(
-        models.flatMap((model) =>
-          selected.flatMap((entry) =>
-            Array.from({ length: samples }, (_, sample) => ({ model, entry, sample })),
-          ),
-        ),
-        ({ model, entry, sample }) =>
-          runSample(apiKey, model, entry, sample).pipe(
-            Effect.map((result) => ({ model, case: entry.id, sample, ...result })),
-            Effect.catchCause((cause) =>
-              Effect.succeed({ model, case: entry.id, sample, error: String(cause) }),
+      // --regrade grades an earlier run's transcripts with the current graders, for free.
+      const recorded =
+        values.regrade === undefined
+          ? undefined
+          : NodeFS.readFileSync(values.regrade, "utf8")
+              .trim()
+              .split("\n")
+              .map((line) => decodeRecorded(line))
+              .filter((row) => selected.some((entry) => entry.id === row.case))
+              .map((row) => ({
+                ...row,
+                ...gradeCase(
+                  selected.find((entry) => entry.id === row.case)!,
+                  row.transcript,
+                ),
+              }));
+      const apiKey = yield* Config.String("ANTHROPIC_API_KEY").pipe(Config.withDefault(""));
+      if (apiKey === "" && recorded === undefined)
+        return yield* Effect.die(new Error("Set ANTHROPIC_API_KEY in the repo root .env."));
+      const rows =
+        recorded ??
+        (yield* Effect.forEach(
+          models.flatMap((model) =>
+            selected.flatMap((entry) =>
+              Array.from({ length: samples }, (_, sample) => ({ model, entry, sample })),
             ),
           ),
-        { concurrency: Number(values.concurrency) },
-      );
+          ({ model, entry, sample }) =>
+            runSample(apiKey, model, entry, sample).pipe(
+              Effect.map((result) => ({ model, case: entry.id, sample, ...result })),
+              Effect.catchCause((cause) =>
+                Effect.succeed({ model, case: entry.id, sample, error: String(cause) }),
+              ),
+            ),
+          { concurrency: Number(values.concurrency) },
+        ));
       NodeFS.writeFileSync(
         NodePath.join(outDirectory, "results.ndjson"),
         rows.map((row) => encodeJson(row)).join("\n") + "\n",
@@ -374,8 +415,10 @@ if (dryRun) {
         "|---|---|---|---|---|---|---|",
       ];
       const graded = rows.flatMap((row) => ("checks" in row ? [row] : []));
-      for (const model of models) {
-        for (const entry of selected) {
+      const ranModels = [...new Set(rows.map((row) => row.model))];
+      const ranCases = selected.filter((entry) => rows.some((row) => row.case === entry.id));
+      for (const model of ranModels) {
+        for (const entry of ranCases) {
           const own = rows.filter((row) => row.model === model && row.case === entry.id);
           const done = graded.filter((row) => row.model === model && row.case === entry.id);
           const passed = done.filter((row) => row.pass).length;
@@ -399,8 +442,8 @@ if (dryRun) {
       }
       const total = graded.reduce((sum, row) => sum + row.cost, 0);
       lines.push("", `Total cost: $${total.toFixed(2)}`);
-      for (const entry of selected.filter((entry) => entry.kind === "diversity")) {
-        for (const model of models) {
+      for (const entry of ranCases.filter((entry) => entry.kind === "diversity")) {
+        for (const model of ranModels) {
           const done = graded.filter((row) => row.model === model && row.case === entry.id);
           const spread = diversity(done.map((row) => row.fingerprint));
           const share = (metric: { value: string | undefined; share: number; distinct: number }) =>
