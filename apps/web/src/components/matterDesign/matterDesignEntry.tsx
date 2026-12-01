@@ -13,7 +13,11 @@ import {
   useCanvasCache,
   useCanvasQuery,
 } from "./canvasWorkCache";
-import { MATTER_DESIGN_ADDON_ID, MATTER_DESIGN_PATH, isMatterDesignPage } from "./matterDesignRoutes";
+import {
+  MATTER_DESIGN_ADDON_ID,
+  MATTER_DESIGN_PATH,
+  isMatterDesignPage,
+} from "./matterDesignRoutes";
 
 export const useMatterDesignEnabled = () => useIsAddonEnabled(MATTER_DESIGN_ADDON_ID);
 

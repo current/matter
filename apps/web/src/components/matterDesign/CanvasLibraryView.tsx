@@ -17,7 +17,7 @@ import {
   PlusIcon,
   Rows3Icon,
 } from "lucide-react";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
@@ -265,11 +265,6 @@ export default function CanvasLibraryView() {
   const [previous, setPrevious] = useState<CanvasListResult | undefined>(undefined);
   if (query.data !== undefined && query.data !== previous) setPrevious(query.data);
   const data = query.data ?? previous;
-  const [cachedOnOpen] = useState(() => query.data !== undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a list cached before the library opened may predate changes made while it was closed, so it reloads once.
-  useEffect(() => {
-    if (cachedOnOpen) void invalidateCanvasSummaries(cache);
-  }, [cache, cachedOnOpen]);
   const firstLoad = connection.supported && data === undefined && !query.isError;
   const folders = data?.folders ?? [];
   const works = data?.works ?? [];

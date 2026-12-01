@@ -36,6 +36,10 @@ type Entry<A> = {
   snapshot: Snapshot<A>;
   fetch: ((api: MatterDesignRpcApi) => Promise<A>) | null;
   inflight: Promise<void> | null;
+  /** Bound once per entry, so readers keep one identity across renders. */
+  load: (() => Promise<void>) | null;
+  /** Changed while nobody read it: the next reader refetches. */
+  stale: boolean;
   /** Summaries refetch on change events; a catalog (fonts) does not. */
   live: boolean;
   readers: number;
@@ -102,6 +106,8 @@ function entryIn<A>(map: Map<string, Entry<A>>, key: string): Entry<A> {
         snapshot: EMPTY,
         fetch: null,
         inflight: null,
+        load: null,
+        stale: false,
         live: true,
         readers: 0,
         listeners: new Set(),
@@ -170,6 +176,7 @@ export function storeCanvasWork(cache: CanvasCache, work: CanvasWork) {
 function runFetch<A>(entry: Entry<A>, fetch: () => Promise<A>, isWork: boolean) {
   if (entry.inflight) return entry.inflight;
   publish(entry, { isFetching: true });
+  entry.stale = false;
   const run = fetch().then(
     (value) => {
       const next = isWork
@@ -212,7 +219,7 @@ export function invalidateCanvasSummaries(cache: CanvasCache): Promise<void> {
     if (entry.readers > 0 && entry.fetch) {
       const fetch = entry.fetch;
       runs.push(runFetch(entry, () => fetch(cache.api), false));
-    } else entry.snapshot = { ...entry.snapshot, isPending: entry.snapshot.data === undefined };
+    } else entry.stale = true;
   }
   return Promise.all(runs).then(() => undefined);
 }
@@ -222,6 +229,7 @@ function scheduleSummaries(cache: CanvasCache, everything = false) {
   if (everything) {
     for (const [workId, entry] of state.works)
       if (entry.readers > 0) void refetchCanvasWork(cache, workId);
+      else entry.stale = true;
   }
   if (state.summaryTimer) return;
   state.summaryTimer = setTimeout(() => {
@@ -389,20 +397,18 @@ export function useOptionalCanvasCache(): CanvasCache | null {
 }
 
 /** Counts a reader and loads the entry on its first read; returns the release. */
-function retainEntry<A>(entry: Entry<A>, load: () => Promise<void>): () => void {
+function retainEntry<A>(entry: Entry<A>): () => void {
   entry.readers++;
-  const fresh = entry.snapshot.data !== undefined && !entry.snapshot.isPending;
-  if (!fresh && !entry.inflight) void load();
+  const fresh = entry.snapshot.data !== undefined && !entry.snapshot.isPending && !entry.stale;
+  if (!fresh && !entry.inflight) void entry.load?.();
   return () => {
     entry.readers--;
   };
 }
 
-function useEntry<A>(
-  entry: Entry<A> | null,
-  enabled: boolean,
-  load: () => Promise<void>,
-): CanvasQueryResult<A> {
+const NO_LOAD = () => Promise.resolve();
+
+function useEntry<A>(entry: Entry<A> | null, enabled: boolean): CanvasQueryResult<A> {
   const subscribe = (listener: () => void) => {
     if (!entry) return () => {};
     entry.listeners.add(listener);
@@ -418,13 +424,19 @@ function useEntry<A>(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts readers of a shared cache entry and loads it on first read, outside React state.
   useEffect(() => {
     if (!entry || !enabled) return;
-    return retainEntry(entry, load);
-  }, [entry, enabled, load]);
+    return retainEntry(entry);
+  }, [entry, enabled]);
   return {
     ...snapshot,
     isPending: enabled ? snapshot.isPending : snapshot.data === undefined,
-    refetch: load,
+    refetch: entry?.load ?? NO_LOAD,
   };
+}
+
+function workEntry(cache: CanvasCache, workId: string): Entry<CanvasWork> {
+  const entry = entryIn(stateOf(cache).works, workId);
+  entry.load ??= () => refetchCanvasWork(cache, workId);
+  return entry;
 }
 
 /** One work from the cache, fetched on first read (Synara's `useQuery(canvasWorkQueryOptions)`). */
@@ -434,9 +446,8 @@ export function useCanvasWork(
 ): CanvasQueryResult<CanvasWork> {
   const cache = useCanvasCache();
   const enabled = (options.enabled ?? true) && !!workId;
-  const entry = workId ? entryIn(stateOf(cache).works, workId) : null;
-  const load = () => (workId ? refetchCanvasWork(cache, workId) : Promise.resolve());
-  return useEntry(entry, enabled, load);
+  const entry = workId ? workEntry(cache, workId) : null;
+  return useEntry(entry, enabled);
 }
 
 function configureQuery<A>(
@@ -448,6 +459,8 @@ function configureQuery<A>(
   const entry = entryIn(stateOf(cache).queries, key) as Entry<A>;
   entry.fetch = fetch;
   entry.live = live;
+  // Reads the entry's latest `fetch`, so a new closure each render never refetches by itself.
+  entry.load ??= () => runFetch(entry, () => entry.fetch!(cache.api), false);
   return entry;
 }
 
@@ -463,10 +476,7 @@ export function useCanvasQuery<A>(
   const cache = useCanvasCache();
   const enabled = options.enabled ?? true;
   const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
-  const entry = configureQuery(cache, key, fetch, options.live ?? true);
-  // Reads the entry's latest `fetch`, so a new closure each render never refetches by itself.
-  const load = () => runFetch(entry, () => entry.fetch!(cache.api), false);
-  return useEntry(entry, enabled, load);
+  return useEntry(configureQuery(cache, key, fetch, options.live ?? true), enabled);
 }
 
 /** Refetches one keyed read now (after a write the caller knows changed it). */

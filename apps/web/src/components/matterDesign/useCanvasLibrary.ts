@@ -27,7 +27,6 @@ const setRefused = (environmentId: EnvironmentId, refused: boolean) => {
   }));
 };
 
-
 /** Agents cannot lay out HTML on the server; an open window renders (or measures) and answers. */
 async function answerRender(
   environmentId: EnvironmentId,
