@@ -45,7 +45,7 @@ export type CanvasNativeMock = {
 };
 
 /** The design RPCs of the mocked local API, read at call time so a test can swap a mock. */
-export const canvasTestApi = new Proxy({} as MatterDesignApi, {
+const canvasTestApi = new Proxy({} as MatterDesignApi, {
   get: (_target, key) => (ensureLocalApi() as unknown as CanvasNativeMock).canvas[key as string],
 });
 

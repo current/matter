@@ -1,11 +1,7 @@
 import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
-import {
-  DESIGN_LAYER_ATTRIBUTE,
-  DESIGN_VOID_TAGS,
-  isDesignSvgLayer,
-} from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { DESIGN_VOID_TAGS, isDesignSvgLayer } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designTextBlockKind,
   designTextRangeSpans,
@@ -210,22 +206,6 @@ export function orderHitStack(
   return { stack: [...order.filter((id) => id !== target), target], target };
 }
 
-/** The layer and frame under a pointer event, from the event's composed path. */
-export function hitFromPath(path: readonly EventTarget[]): {
-  frameId: string;
-  layerId: string | null;
-} | null {
-  let layerId: string | null = null;
-  for (const target of path) {
-    if (!(target instanceof Element)) continue;
-    if (layerId === null && target.hasAttribute(DESIGN_LAYER_ATTRIBUTE))
-      layerId = target.getAttribute(DESIGN_LAYER_ATTRIBUTE);
-    const frameId = target.getAttribute(FRAME_HOST_ATTRIBUTE);
-    if (frameId) return { frameId, layerId };
-  }
-  return null;
-}
-
 /**
  * Full-bleed wrappers (an agent's `<div class="page">`) are treated like the frame itself,
  * so a first click lands on something meaningful instead of a box that covers everything. A
@@ -320,7 +300,7 @@ export function resolveDrillSelection(input: {
 
 /** A double-click: the second press within this long and this close. */
 export const DOUBLE_CLICK_MS = 500;
-export const DOUBLE_CLICK_DISTANCE = 5;
+const DOUBLE_CLICK_DISTANCE = 5;
 
 /** Whether a press counts as the second click of a double-click. */
 export const isDoubleClick = (

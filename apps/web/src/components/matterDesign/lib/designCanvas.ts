@@ -197,7 +197,7 @@ const DESIGN_CONTROL_TAGS = new Set(["input", "textarea", "select", "button"]);
  * On a form control that is disabled only because frames are static (not by the design): the
  * frame stylesheet gives it the browser's enabled colours instead of the greyed disabled ones.
  */
-export const DESIGN_INERT_CONTROL_ATTRIBUTE = "data-matter-inert";
+const DESIGN_INERT_CONTROL_ATTRIBUTE = "data-matter-inert";
 /**
  * Native selects and inputs the browser paints itself (a check, a radio dot, a slider, a colour well): disabled,
  * they would keep the greyed look whatever the stylesheet says. They stay enabled and are made
@@ -522,7 +522,7 @@ export function createDesignFrameRenderer(
 }
 
 /** Base styles every frame shares; the frame's own style is applied inline on the root. */
-export const DESIGN_FRAME_BASE_CSS = [
+const DESIGN_FRAME_BASE_CSS = [
   ":host{all:initial;display:block;position:relative;overflow:clip;contain:strict;container-type:size;}",
   ":host>div{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;background:#fff;color:#000;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:normal;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}",
   "*,*::before,*::after{box-sizing:border-box;}",
@@ -572,7 +572,7 @@ export function renderDesignFrame(
   return renderer.root;
 }
 
-export function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
+function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
   const binary = atob(data);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);

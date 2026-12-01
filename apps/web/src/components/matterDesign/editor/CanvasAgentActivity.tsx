@@ -24,9 +24,9 @@ import type { CanvasEditorApi } from "./CanvasEditorContext";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
 
 /** The outline and the rain fade in and out over this long (not a disclosure motion). */
-export const AGENT_FADE_MS = 400;
+const AGENT_FADE_MS = 400;
 /** How long each reveal flash lasts (read 1.5 s, write as read, edit 1.0 s, delete 0.8 s). */
-export const REVEAL_DURATIONS: Readonly<Record<CanvasAgentActivityKind, number>> = {
+const REVEAL_DURATIONS: Readonly<Record<CanvasAgentActivityKind, number>> = {
   read: 1500,
   write: 1500,
   edit: 1000,
@@ -209,7 +209,7 @@ const INDICATOR_LABEL_KEYS: Readonly<Record<CanvasAgentIndicatorScope, string>> 
  * Outside the canvas (page and frame rows, the dock tab, library cards, the page switcher), agent
  * activity shows as grayscale rain, in place of an icon where there is one.
  */
-export function CanvasAgentPageIndicator({
+function CanvasAgentPageIndicator({
   scope = "page",
   visible = true,
   className,

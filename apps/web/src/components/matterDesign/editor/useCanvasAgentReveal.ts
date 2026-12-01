@@ -15,7 +15,7 @@ export const CANVAS_REVEAL_IDLE_MS = 1500;
 /** A reveal that would zoom out below this share of the zoom drops the context frames. */
 const MIN_CONTEXT_ZOOM_SHARE = 0.5;
 /** A frame with less of its area than this on the canvas counts as out of view. */
-export const CANVAS_REVEAL_MIN_VISIBLE_SHARE = 0.25;
+const CANVAS_REVEAL_MIN_VISIBLE_SHARE = 0.25;
 
 type Rect = Pick<DesignFrame, "x" | "y" | "width" | "height">;
 

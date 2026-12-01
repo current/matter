@@ -42,7 +42,7 @@ export function layersHtml(frame: DesignFrame, layerIds: readonly string[]): str
 }
 
 /** A layer tree whose root style has `patch` merged in (null removes a property). */
-export function restyledRoot(
+function restyledRoot(
   tree: DesignLayerTree,
   patch: Readonly<Record<string, string | null>>,
 ): DesignLayerTree {
@@ -362,7 +362,7 @@ export async function readClipboard(): Promise<ClipboardContent | null> {
 const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-export const textToHtml = (text: string) =>
+const textToHtml = (text: string) =>
   `<p style="margin:0;white-space:pre-wrap">${escapeHtml(text)}</p>`;
 
 /**

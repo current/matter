@@ -13,9 +13,9 @@ import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
 
 /** A wheel pan or zoom is committed once the wheel has been still this long. */
-export const CANVAS_WHEEL_SETTLE_MS = 150;
+const CANVAS_WHEEL_SETTLE_MS = 150;
 /** How long a camera move from a command takes. */
-export const CANVAS_CAMERA_ANIMATION_MS = 200;
+const CANVAS_CAMERA_ANIMATION_MS = 200;
 /** Wheel zoom per pixel of delta: a pinch sends small deltas, a mouse wheel large ones. */
 const PINCH_ZOOM_RATE = 0.01;
 const WHEEL_ZOOM_RATE = 0.002;

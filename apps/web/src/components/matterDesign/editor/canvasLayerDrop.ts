@@ -3,11 +3,10 @@
 // picks the nesting depth among the parents that are valid there. Pure: rows in, a target out.
 
 /** The top and bottom share of a row that drop beside it rather than inside it. */
-export const LAYER_DROP_EDGE = 0.24;
+const LAYER_DROP_EDGE = 0.24;
 /** Sideways pointer travel per nesting level while dragging. */
 export const LAYER_DEPTH_STEP = 15;
-/** The row height and indent per level. */
-export const LAYER_ROW_HEIGHT = 28;
+/** The indent per level. */
 export const LAYER_INDENT = 16;
 /** The tree scrolls while the pointer is this close to its top or bottom edge. */
 export const LAYER_AUTOSCROLL_EDGE = 20;

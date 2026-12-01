@@ -94,13 +94,6 @@ export const screenToWorldRect = (rect: ScreenRect, camera: DesignViewport): Wor
   height: rect.height / camera.zoom,
 });
 
-export const worldToScreenRect = (rect: WorldRect, camera: DesignViewport): ScreenRect => ({
-  x: camera.x + rect.x * camera.zoom,
-  y: camera.y + rect.y * camera.zoom,
-  width: rect.width * camera.zoom,
-  height: rect.height * camera.zoom,
-});
-
 /**
  * An element's border box relative to `origin` (a container's client rect), or null when it
  * has no layout box: a hidden layer (`display: none`) would otherwise measure 0×0 at the
