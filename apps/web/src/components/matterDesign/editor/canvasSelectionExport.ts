@@ -265,8 +265,8 @@ export function makeCanvasExportActions(editor: CanvasEditorApi) {
   });
   const failed = (title: string) => (cause: unknown) =>
     toastManager.add({ type: "error", ...failure(title)(cause) });
-  const exportJob = (job: () => Promise<number>) =>
-    runCanvasJob(m(msg("Exporting…")), job, {
+  const exportJob = (job: () => Promise<number>, inlineProgress = false) =>
+    runCanvasJob(inlineProgress ? null : m(msg("Exporting…")), job, {
       success: (files) =>
         files > 0
           ? m(msg("{count, plural, one {Exported {count} file} other {Exported {count} files}}"), {
@@ -276,8 +276,11 @@ export function makeCanvasExportActions(editor: CanvasEditorApi) {
       failure: failure(m(msg("Export failed"))),
     });
   return {
-    exportFiles: (items: readonly CanvasSelectionItem[]) =>
-      exportJob(() => exportNodeFiles(editor, items)),
+    /** `inlineProgress`: the caller shows the job's progress itself, so no progress toast. */
+    exportFiles: (
+      items: readonly CanvasSelectionItem[],
+      options?: { readonly inlineProgress?: boolean },
+    ) => exportJob(() => exportNodeFiles(editor, items), options?.inlineProgress),
     exportCombinedPdf: (items: readonly CanvasSelectionItem[]) =>
       exportJob(() => exportCombinedPdf(editor, items)),
     copyPng: (items: readonly CanvasSelectionItem[]) =>

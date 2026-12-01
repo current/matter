@@ -99,6 +99,12 @@ describe("Compare with build in the preview", () => {
     await vi.waitFor(() => expect(overlay()).toBeUndefined());
     await expect.element(screen.getByRole("img", { name: "Settings" })).toBeVisible();
     expect(document.querySelector('[role="slider"], input[type="range"]')).toBeNull();
+    // Beside the page, the frame sits at the page's top and scale so the two read row by row.
+    const sideImage = document.querySelector<HTMLImageElement>("[data-design-compare-side] img")!;
+    expect(sideImage.style.left).toBe("100px");
+    expect(sideImage.style.top).toBe("40px");
+    expect(sideImage.style.width).toBe("640px");
+    expect(sideImage.style.height).toBe("800px");
 
     await screen.getByRole("button", { name: "Overlay on the page" }).click();
     await vi.waitFor(() => expect(overlay()).toBeTruthy());

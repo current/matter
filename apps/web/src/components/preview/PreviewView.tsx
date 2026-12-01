@@ -99,7 +99,7 @@ import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { usePreviewSession } from "./usePreviewSession";
 import { ZoomIndicator } from "./ZoomIndicator";
 import { AgentBrowserCursor } from "./AgentBrowserCursor";
-import { MatterDesignCompareBody } from "./MatterDesignCompare.matter";
+import { MatterDesignCompareBody, useDesignComparisonMode } from "./MatterDesignCompare.matter";
 import { PreviewFindBar } from "./PreviewFindBar";
 import { usePreviewSnapshotAction } from "~/components/matterDesign/snapshot/usePreviewSnapshotAction";
 import {
@@ -265,6 +265,8 @@ export function PreviewView({
     isServerTab && !showEmptyState && !isUnreachable && serverStreamSettledTabId !== runtimeTabId;
   const controller = desktopOverlay?.controller ?? "none";
   const viewport = snapshot?.viewport ?? FILL_PREVIEW_VIEWPORT;
+  const comparingSideBySide = useDesignComparisonMode(threadRef, tabId) === "side";
+  const serverDeviceToolbarShown = viewport._tag !== "fill" && !comparingSideBySide;
   const browserDefaults = useBrowserDefaults();
   // IPC interprets undefined profile ids as all profiles.
   const activeProfileId = snapshot?.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
@@ -1118,7 +1120,7 @@ export function PreviewView({
       >
         {runtimeTabId && snapshot && isServerTab ? (
           <>
-            {viewport._tag !== "fill" && !showEmptyState && !isUnreachable ? (
+            {serverDeviceToolbarShown && !showEmptyState && !isUnreachable ? (
               <div className="absolute inset-x-0 top-0 z-10">
                 <BrowserDeviceToolbar
                   setting={viewport}
@@ -1140,7 +1142,7 @@ export function PreviewView({
                 "absolute inset-x-0 bottom-0",
                 (showEmptyState || isUnreachable) && "invisible",
               )}
-              style={{ top: viewport._tag !== "fill" ? BROWSER_DEVICE_TOOLBAR_HEIGHT : 0 }}
+              style={{ top: serverDeviceToolbarShown ? BROWSER_DEVICE_TOOLBAR_HEIGHT : 0 }}
             >
               <ServerBrowserSurface
                 key={runtimeTabId}
@@ -1168,9 +1170,10 @@ export function PreviewView({
         ) : runtimeTabId && snapshot && !showEmptyState ? (
           previewBridge ? (
             <BrowserSurfaceSlot
-              key={runtimeTabId}
+              key={`${runtimeTabId}:${comparingSideBySide}`}
               tabId={runtimeTabId}
               visible={visible && !isUnreachable}
+              fitSourceContent={comparingSideBySide}
               className="absolute inset-0 h-full w-full"
             >
               {pageOverlays}

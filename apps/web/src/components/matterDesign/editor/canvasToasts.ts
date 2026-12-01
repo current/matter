@@ -38,7 +38,8 @@ type JobToast = { type: "success" | "error"; title: string; description?: string
  * nothing to say. Resolves with the job's result, or null when it failed (already reported).
  */
 export async function runCanvasJob<A>(
-  pendingTitle: string,
+  /** Null when the caller shows the job's progress itself: only the outcome toasts. */
+  pendingTitle: string | null,
   job: () => Promise<A>,
   outcome: {
     /** The success toast's title; null for none (the result shows on the canvas). */
@@ -47,9 +48,12 @@ export async function runCanvasJob<A>(
   },
 ): Promise<A | null> {
   let id: string | null = null;
-  const timer = setTimeout(() => {
-    id = toastManager.add({ type: "loading", title: pendingTitle, timeout: 0 });
-  }, CANVAS_JOB_TOAST_DELAY_MS);
+  const timer =
+    pendingTitle === null
+      ? undefined
+      : setTimeout(() => {
+          id = toastManager.add({ type: "loading", title: pendingTitle, timeout: 0 });
+        }, CANVAS_JOB_TOAST_DELAY_MS);
   const settle = (toast: JobToast | null) => {
     clearTimeout(timer);
     if (id === null) {

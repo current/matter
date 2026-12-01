@@ -67,6 +67,19 @@ describe("runCanvasJob", () => {
     expect(toasts.update).not.toHaveBeenCalled();
   });
 
+  it("shows no progress toast for a job whose caller shows its progress, only the outcome", async () => {
+    const { job, resolve } = deferred();
+    const run = runCanvasJob(null, job, outcome);
+    await vi.advanceTimersByTimeAsync(CANVAS_JOB_TOAST_DELAY_MS * 4);
+    expect(toasts.add).not.toHaveBeenCalled();
+    resolve(1);
+    await expect(run).resolves.toBe(1);
+    expect(toasts.add).toHaveBeenCalledExactlyOnceWith({
+      type: "success",
+      title: "Exported 1 files",
+    });
+  });
+
   it("shows only the outcome of a quick job, and closes the toast when there is none", async () => {
     await expect(runCanvasJob("Exporting…", async () => 1, outcome)).resolves.toBe(1);
     await vi.advanceTimersByTimeAsync(CANVAS_JOB_TOAST_DELAY_MS * 2);
