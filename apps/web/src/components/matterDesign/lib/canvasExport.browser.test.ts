@@ -1,6 +1,7 @@
 import type { CanvasPage, CanvasStreamEvent } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import { answerCanvasRenderRequest } from "./canvasExport";
+import { canEncodeCanvasVideo, exportCanvasVideo } from "./canvasVideoExport";
 
 type RenderEvent = Extract<CanvasStreamEvent, { type: "render" }>;
 
@@ -404,3 +405,83 @@ it("answers an agent's export with full-size files: an image, a layer, an SVG an
   expect([pdf.mimeType, pdf.pages]).toEqual(["application/pdf", 2]);
   expect(atob(pdf.file).slice(0, 5)).toBe("%PDF-");
 });
+
+it("screenshots a frame's motion paused at `time`, and the still design without it", async () => {
+  const fading: CanvasPage = {
+    ...page,
+    frames: [
+      {
+        ...page.frames[0]!,
+        width: 40,
+        height: 40,
+        style: "background:#ffffff",
+        keyframes: [
+          {
+            name: "fade",
+            steps: [
+              { offsets: "0%", style: "opacity:0" },
+              { offsets: "100%", style: "opacity:1" },
+            ],
+          },
+        ],
+        layers: {
+          roots: ["box"],
+          nodes: [
+            {
+              id: "box",
+              type: "element",
+              tag: "div",
+              attributes: {
+                style: "width:40px;height:40px;background:#ff0000;animation:fade 1s linear",
+              },
+              children: [],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const shot = async (time?: number) => {
+    const result = await answerCanvasRenderRequest(
+      request({ scale: 1, ...(time === undefined ? {} : { time }) }),
+      fading,
+      [],
+    );
+    if (!("png" in result)) throw new Error("expected a PNG");
+    return (await pixels(result.png)).read(20, 20);
+  };
+  expect(near(await shot(), [255, 0, 0])).toBe(true);
+  expect(near(await shot(0), [255, 255, 255])).toBe(true);
+  expect(near(await shot(500), [255, 128, 128])).toBe(true);
+});
+
+it.skipIf(!(await canEncodeCanvasVideo("webm")))(
+  "paints a video through one reused drawElementImage canvas, then removes it",
+  async () => {
+    const hosts = new Set<Element>();
+    let draws = 0;
+    using _api = stubDrawElementImage(function (element) {
+      hosts.add(element);
+      draws++;
+      this.fillStyle = "#ff00ff";
+      this.fillRect(0, 0, 10, 10);
+    });
+    const frame = page.frames[0]!;
+    const video = await exportCanvasVideo(
+      { frame, layerId: null, rect: { x: 0, y: 0, width: frame.width, height: frame.height } },
+      [],
+      {
+        format: "webm",
+        size: { width: 40, height: 32 },
+        durationMs: 250,
+        fps: 24,
+        background: "#fff",
+      },
+    );
+    expect(video.frames).toBe(6);
+    // One paint to check the API works, then one per frame, all of the same host.
+    expect(draws).toBe(7);
+    expect(hosts.size).toBe(1);
+    expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
+  },
+);

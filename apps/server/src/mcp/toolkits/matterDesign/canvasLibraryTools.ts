@@ -41,7 +41,11 @@ import {
   type FontAutoAddResult,
 } from "../../../matter/design/canvasFontAutoAdd.ts";
 import { fitHugFrames } from "../../../matter/design/canvasFrameHug.ts";
-import { ignoredDesignStyles } from "../../../matter/design/designCanvasStyleEffects.ts";
+import { designKeyframesCss } from "@t3tools/shared/matterDesign/designCanvasMotion";
+import {
+  ignoredDesignStyles,
+  ineffectiveDesignMotion,
+} from "../../../matter/design/designCanvasStyleEffects.ts";
 import type { makeCanvasLibraryStore } from "../../../matter/design/canvasLibraryStore.ts";
 import {
   hasCanvasRenderClient,
@@ -132,6 +136,7 @@ const frameSummary = (frame: DesignFrame) => ({
   heightMode: frame.heightMode ?? "fixed",
   revision: frame.revision,
   style: frame.style ?? "",
+  ...(frame.keyframes?.length ? { keyframes: designKeyframesCss(frame.keyframes) } : {}),
   layers: frame.layers.nodes.length,
   rootNodeIds: frame.layers.roots,
 });
@@ -147,7 +152,7 @@ const frameSize = (frame: DesignFrame) => ({
 const withIgnored = (lines: readonly string[]) =>
   lines.length > 0 ? { ignoredStyles: { note: IGNORED_STYLES_NOTE, layers: lines } } : {};
 const IGNORED_STYLES_NOTE =
-  "These declarations have no effect where they sit; move them to the right layer or add the display they need.";
+  "These declarations have no effect where they sit; move them to the right layer, add the display they need, or give motion what it needs to play.";
 
 /**
  * The agent's frame: height may be left out, and the frame then hugs its content. With
@@ -686,13 +691,14 @@ export function makeDesignToolOperations(input: {
         ...frameSize(result.frame),
         rootNodeIds: result.frame.layers.roots,
         ...withFonts(addedFonts),
-        ...withIgnored(
-          ignoredDesignStyles(
+        ...withIgnored([
+          ...ignoredDesignStyles(
             result.frame,
             result.frame.layers.nodes.map((node) => node.id),
             { frame: true },
           ),
-        ),
+          ...ineffectiveDesignMotion(result.frame, [], { keyframes: true }),
+        ]),
         dropped: result.dropped,
         ...(next === undefined ? {} : { next }),
       };
@@ -853,7 +859,17 @@ export function makeDesignToolOperations(input: {
             }
           : {}),
         ...withFonts(addedFonts),
-        ...withIgnored(ignoredDesignStyles(result.frame, touched.ids, { frame: touched.frame })),
+        ...withIgnored([
+          ...ignoredDesignStyles(result.frame, touched.ids, { frame: touched.frame }),
+          ...ineffectiveDesignMotion(result.frame, touched.ids, {
+            frame: touched.frame,
+            keyframes: args.edit.operations.some(
+              (operation) =>
+                operation.type === "set_keyframes" ||
+                ("css" in operation && /@(?:-[a-z]+-)?keyframes/i.test(operation.css ?? "")),
+            ),
+          }),
+        ]),
         dropped: result.dropped,
         ...(next === undefined ? {} : { next }),
       };
@@ -893,6 +909,7 @@ export function makeDesignToolOperations(input: {
         layerId?: string | undefined;
         scale?: 1 | 2 | undefined;
         maxSide?: number | undefined;
+        time?: number | undefined;
       },
       call: DesignCall,
     ) {
@@ -900,6 +917,8 @@ export function makeDesignToolOperations(input: {
       const page = pageOf(work, args.pageId);
       if (args.layerId !== undefined && args.frameId === undefined)
         throw new Error("layerId needs the frameId of the frame that holds it.");
+      if (args.time !== undefined && args.frameId === undefined)
+        throw new Error("time needs the frameId of the frame whose motion to show.");
       const frame =
         args.frameId === undefined ? undefined : frameOf(work, args.pageId, args.frameId);
       if (page.frames.length === 0) throw new Error("This page has no frames yet.");
@@ -927,6 +946,7 @@ export function makeDesignToolOperations(input: {
           maxSide: args.maxSide ?? 1600,
           ...(args.layerId !== undefined ? { layerId: args.layerId } : {}),
           ...(args.scale !== undefined ? { scale: args.scale } : {}),
+          ...(args.time !== undefined ? { time: args.time } : {}),
           format: "jpeg",
         },
         call.signal,
@@ -935,6 +955,7 @@ export function makeDesignToolOperations(input: {
       return {
         frameId: args.frameId ?? null,
         layerId: args.layerId ?? null,
+        ...(args.time !== undefined ? { time: args.time } : {}),
         review: CANVAS_SCREENSHOT_REVIEW,
         screenshot: {
           mimeType: image.mimeType,

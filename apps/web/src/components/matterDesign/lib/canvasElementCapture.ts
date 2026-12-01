@@ -7,6 +7,7 @@ import {
   registerDesignFont,
   type LoadedCanvasAsset,
 } from "./designCanvas";
+import { seekDesignMotion } from "./designMotion";
 
 /** Chromium's HTML-in-Canvas; the desktop app turns it on with the CanvasDrawElement feature. */
 type ElementDrawingContext = CanvasRenderingContext2D & {
@@ -27,7 +28,7 @@ export const canDrawCanvasElements = () =>
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-function withTimeout<A>(promise: Promise<A>, timeoutMs: number): Promise<A> {
+export function withTimeout<A>(promise: Promise<A>, timeoutMs: number): Promise<A> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     promise,
@@ -38,28 +39,41 @@ function withTimeout<A>(promise: Promise<A>, timeoutMs: number): Promise<A> {
 }
 
 /** Whether any pixel is painted; an element Chromium did not paint draws nothing, silently. */
-function hasPaint(context: CanvasRenderingContext2D): boolean {
+export function hasPaint(context: CanvasRenderingContext2D): boolean {
   const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
   for (let index = 3; index < data.length; index += 4) if (data[index] !== 0) return true;
   return false;
 }
 
+export type CanvasFrameElementCapture = {
+  readonly canvas: HTMLCanvasElement;
+  readonly context: CanvasRenderingContext2D;
+  /** The rendered frame root, for seeking its motion between paints. */
+  readonly root: HTMLElement;
+  /** Resolves once fonts and images have loaded and laid out. */
+  readonly ready: () => Promise<void>;
+  /** Clears the canvas and draws the frame as it now is (after any seek). */
+  readonly paint: () => Promise<void>;
+  /** Takes the canvas out of the document; its pixels stay. */
+  readonly detach: () => void;
+};
+
 /**
- * Paints `rect` (frame pixels) of a frame's live render at `factor` image pixels per design
- * pixel, as the canvas shows it, `backdrop-filter` included. Pixels the frame leaves unpainted
- * stay transparent. Throws when the API is missing, nothing painted, or it takes over 3 s.
+ * Renders a frame into a connected, clipped capture canvas, to paint `rect` (frame pixels) at
+ * `factor` image pixels per design pixel as many times as needed. `size` overrides the canvas
+ * size (a video's even dimensions). Throws when the API is missing.
  */
-export async function drawCanvasFrameElement(
-  frame: Pick<DesignFrame, "layers" | "style" | "width" | "height">,
+export function createCanvasFrameElementCapture(
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   rect: { x: number; y: number; width: number; height: number },
   factor: number,
-  timeoutMs = CAPTURE_TIMEOUT_MS,
-): Promise<HTMLCanvasElement> {
+  size?: { width: number; height: number },
+): CanvasFrameElementCapture {
   if (!canDrawCanvasElements()) throw new Error("HTML-in-Canvas is unavailable.");
   const canvas: PaintRequestingCanvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(rect.width * factor));
-  canvas.height = Math.max(1, Math.round(rect.height * factor));
+  canvas.width = size?.width ?? Math.max(1, Math.round(rect.width * factor));
+  canvas.height = size?.height ?? Math.max(1, Math.round(rect.height * factor));
   canvas.setAttribute("layoutsubtree", "");
   canvas.setAttribute("aria-hidden", "true");
   canvas.inert = true;
@@ -78,34 +92,62 @@ export async function drawCanvasFrameElement(
   if (!context || !isElementDrawingContext(context))
     throw new Error("HTML-in-Canvas is unavailable.");
   document.body.append(canvas);
+  renderer.update(frame, renderContext);
+  const ready = async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [...renderer.root.querySelectorAll("img")].map((image) => image.decode().catch(() => {})),
+    );
+    // CSS background images (data URLs) load after the first layout.
+    await nextFrame();
+    await nextFrame();
+  };
+  const paint = () =>
+    new Promise<void>((resolve, reject) => {
+      canvas.addEventListener(
+        "paint",
+        () => {
+          try {
+            context.reset();
+            context.drawElementImage(host, -rect.x * factor, -rect.y * factor);
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
+        },
+        { once: true },
+      );
+      if (canvas.requestPaint) canvas.requestPaint();
+      else void nextFrame().then(() => canvas.dispatchEvent(new Event("paint")));
+    });
+  return { canvas, context, root: renderer.root, ready, paint, detach: () => canvas.remove() };
+}
+
+/**
+ * Paints `rect` (frame pixels) of a frame's live render at `factor` image pixels per design
+ * pixel, as the canvas shows it, `backdrop-filter` included, at rest or with its motion paused
+ * at `time` ms. Pixels the frame leaves unpainted stay transparent. Throws when the API is
+ * missing, nothing painted, or it takes over 3 s.
+ */
+export async function drawCanvasFrameElement(
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
+  assets: readonly LoadedCanvasAsset[],
+  rect: { x: number; y: number; width: number; height: number },
+  factor: number,
+  { time, timeoutMs = CAPTURE_TIMEOUT_MS }: { time?: number | undefined; timeoutMs?: number } = {},
+): Promise<HTMLCanvasElement> {
+  const { canvas, context, root, ready, paint, detach } = createCanvasFrameElementCapture(
+    frame,
+    assets,
+    rect,
+    factor,
+  );
   try {
     await withTimeout(
       (async () => {
-        renderer.update(frame, renderContext);
-        await document.fonts.ready;
-        await Promise.all(
-          [...renderer.root.querySelectorAll("img")].map((image) => image.decode().catch(() => {})),
-        );
-        // CSS background images (data URLs) load after the first layout.
-        await nextFrame();
-        await nextFrame();
-        await new Promise<void>((resolve, reject) => {
-          canvas.addEventListener(
-            "paint",
-            () => {
-              try {
-                context.reset();
-                context.drawElementImage(host, -rect.x * factor, -rect.y * factor);
-                resolve();
-              } catch (error) {
-                reject(error);
-              }
-            },
-            { once: true },
-          );
-          if (canvas.requestPaint) canvas.requestPaint();
-          else void nextFrame().then(() => canvas.dispatchEvent(new Event("paint")));
-        });
+        await ready();
+        if (time !== undefined) await seekDesignMotion(root, time);
+        await paint();
       })(),
       timeoutMs,
     );
@@ -116,6 +158,6 @@ export async function drawCanvasFrameElement(
     canvas.height = 0;
     throw error;
   } finally {
-    canvas.remove();
+    detach();
   }
 }

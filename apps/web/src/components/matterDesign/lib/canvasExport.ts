@@ -1,10 +1,13 @@
 import {
   CANVAS_MEASURE_MAX_STYLED_LAYERS,
+  CANVAS_VIDEO_MAX_BASE64,
+  type CanvasExportEntry,
   type CanvasExportFormat,
   type CanvasMeasuredLayer,
   type CanvasPage,
   type CanvasStreamEvent,
   type CanvasSubmitRenderInput,
+  type CanvasVideoFormat,
   type CanvasWork,
   type DesignFrame,
 } from "@t3tools/contracts";
@@ -13,7 +16,9 @@ import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanva
 import {
   PDF_QUALITY_SETTINGS,
   exportOutputSize,
+  evenVideoSize,
   exportScaleFactor,
+  videoOutputSize,
   type CanvasExportQuality,
 } from "./canvasExportSettings";
 import { canDrawCanvasElements, drawCanvasFrameElement } from "./canvasElementCapture";
@@ -30,6 +35,8 @@ import {
 } from "./designCanvas";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+/** The canvas colour behind frames when a page sets none. */
+const DEFAULT_PAGE_COLOR = "#f5f5f4";
 const PAGE_PADDING = 32;
 const MAX_PAGE_SIDE = 8192;
 const MAX_PAGE_PIXELS = 16_000_000;
@@ -86,13 +93,14 @@ async function decodeSvg(svg: SVGSVGElement): Promise<HTMLImageElement> {
 async function renderFrameImage(
   frame: CanvasPage["frames"][number],
   assets: readonly LoadedCanvasAsset[],
+  time: number | undefined,
 ): Promise<HTMLImageElement> {
   // Each frame gets its own SVG viewport, so viewport units and fonts stay scoped to it.
   const svg = createSvg(frame.width, frame.height);
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets),
+    buildDesignFrameExport(frame, assets, undefined, time),
   );
   return decodeSvg(svg);
 }
@@ -126,6 +134,7 @@ async function exportCanvasFrameImage(
   maxSide: number,
   maxScale: number | undefined,
   type: ScreenshotType,
+  time: number | undefined,
 ): Promise<Blob> {
   const scale = frameScale(frame, maxSide, maxScale);
   const canvas = document.createElement("canvas");
@@ -133,7 +142,7 @@ async function exportCanvasFrameImage(
   canvas.height = Math.max(1, Math.round(frame.height * scale));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas export is unavailable in this browser.");
-  const image = await renderFrameImage(frame, assets);
+  const image = await renderFrameImage(frame, assets, time);
   try {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -153,17 +162,17 @@ type FramePainter = (
 ) => Promise<{ image: CanvasImageSource; release: () => void }>;
 
 const svgFramePainter =
-  (assets: readonly LoadedCanvasAsset[]): FramePainter =>
+  (assets: readonly LoadedCanvasAsset[], time?: number): FramePainter =>
   async (frame) => {
-    const image = await renderFrameImage(frame, assets);
+    const image = await renderFrameImage(frame, assets, time);
     return { image, release: () => image.removeAttribute("src") };
   };
 
 const elementFramePainter =
-  (assets: readonly LoadedCanvasAsset[]): FramePainter =>
+  (assets: readonly LoadedCanvasAsset[], time: number | undefined): FramePainter =>
   async (frame, scale) => {
     const rect = { x: 0, y: 0, width: frame.width, height: frame.height };
-    const image = await drawCanvasFrameElement(frame, assets, rect, scale);
+    const image = await drawCanvasFrameElement(frame, assets, rect, scale, { time });
     return {
       image,
       release: () => {
@@ -199,7 +208,7 @@ async function pageImage(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas export is unavailable in this browser.");
   try {
-    context.fillStyle = "#f5f5f4";
+    context.fillStyle = DEFAULT_PAGE_COLOR;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.setTransform(scale, 0, 0, scale, -bounds.x * scale, -bounds.y * scale);
     for (const frame of frames) {
@@ -256,11 +265,11 @@ export async function exportCanvasWorkPdf(
 
 /** A frame, or one of its layers at its rectangle in frame pixels. */
 export type CanvasExportTarget = {
-  frame: Pick<DesignFrame, "layers" | "style" | "width" | "height">;
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">;
   layerId: string | null;
   rect: { x: number; y: number; width: number; height: number };
 };
-export type CanvasImageFormat = Exclude<CanvasExportFormat, "pdf">;
+export type CanvasImageFormat = Exclude<CanvasExportFormat, "pdf" | CanvasVideoFormat>;
 
 const IMAGE_TYPES: Record<CanvasImageFormat, string> = {
   png: "image/png",
@@ -280,12 +289,13 @@ function createCanvas(width: number, height: number, colorSpace: PredefinedColor
   return { canvas, context };
 }
 
-/** The target as a self-contained SVG whose view box crops to its rectangle. */
+/** The target as a self-contained SVG whose view box crops to its rectangle; `time` pauses its motion there. */
 function targetSvg(
   target: CanvasExportTarget,
   assets: readonly LoadedCanvasAsset[],
   width: number,
   height: number,
+  time?: number,
 ) {
   const { rect, frame } = target;
   const svg = createSvg(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
@@ -294,19 +304,23 @@ function targetSvg(
   addForeignObject(
     svg,
     { x: 0, y: 0, width: frame.width, height: frame.height },
-    buildDesignFrameExport(frame, assets, target.layerId ?? undefined),
+    buildDesignFrameExport(frame, assets, target.layerId ?? undefined, time),
   );
   return svg;
 }
 
-/** The SVG view box crops to the target, so the browser rasterizes it at the output size. */
-async function drawTarget(
+/**
+ * The SVG view box crops to the target, so the browser rasterizes it at the output size. With
+ * `time`, the frame's motion shows paused at that moment.
+ */
+export async function drawTarget(
   context: CanvasRenderingContext2D,
   target: CanvasExportTarget,
   assets: readonly LoadedCanvasAsset[],
   box: { x: number; y: number; width: number; height: number },
+  time?: number,
 ) {
-  const image = await decodeSvg(targetSvg(target, assets, box.width, box.height));
+  const image = await decodeSvg(targetSvg(target, assets, box.width, box.height, time));
   try {
     context.drawImage(image, box.x, box.y, box.width, box.height);
   } finally {
@@ -365,13 +379,29 @@ export function canEncodeAvif(): Promise<boolean> {
   return avifSupport;
 }
 
-/** One image of a frame or layer, as one export row produces. */
+/** One image (or, for MP4 and WebM, a video of its motion) of a frame or layer, per export row. */
 export async function exportCanvasTarget(
   target: CanvasExportTarget,
   assets: readonly LoadedCanvasAsset[],
   scale: string,
-  format: CanvasImageFormat,
+  format: Exclude<CanvasExportFormat, "pdf">,
+  /** Video rows: the row's length and frame rate, and the page colour an MP4 is painted on. */
+  video: {
+    durationMs?: number | undefined;
+    fps?: CanvasExportEntry["fps"];
+    pageColor?: string | undefined;
+  } = {},
 ): Promise<Blob> {
+  if (format === "mp4" || format === "webm") {
+    const { exportTrackedCanvasVideo } = await import("./canvasVideoExport");
+    return exportTrackedCanvasVideo(target, assets, {
+      format,
+      size: videoOutputSize(target.rect, scale),
+      durationMs: video.durationMs,
+      fps: video.fps,
+      background: video.pageColor ?? DEFAULT_PAGE_COLOR,
+    });
+  }
   const canvas = await renderTarget(target, assets, scale, format === "jpg" ? "#ffffff" : null);
   return encode(canvas, IMAGE_TYPES[format], format === "png" ? undefined : IMAGE_QUALITY);
 }
@@ -454,13 +484,20 @@ async function exportCanvasRegionImage(
   rect: CanvasExportTarget["rect"],
   factor: number,
   type: ScreenshotType,
+  time: number | undefined,
 ): Promise<Blob> {
   const width = Math.max(1, Math.round(rect.width * factor));
   const height = Math.max(1, Math.round(rect.height * factor));
   const { canvas, context } = createCanvas(width, height, "srgb");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
-  await drawTarget(context, { frame, layerId: null, rect }, assets, { x: 0, y: 0, width, height });
+  await drawTarget(
+    context,
+    { frame, layerId: null, rect },
+    assets,
+    { x: 0, y: 0, width, height },
+    time,
+  );
   return encode(canvas, type, type === "image/jpeg" ? IMAGE_QUALITY : undefined);
 }
 
@@ -473,10 +510,11 @@ async function elementJpeg(
   assets: readonly LoadedCanvasAsset[],
   rect: CanvasExportTarget["rect"],
   factor: number,
+  time: number | undefined,
 ): Promise<Blob | null> {
   if (!canDrawCanvasElements()) return null;
   try {
-    const canvas = await drawCanvasFrameElement(frame, assets, rect, factor);
+    const canvas = await drawCanvasFrameElement(frame, assets, rect, factor, { time });
     const context = canvas.getContext("2d");
     if (!context) return null;
     context.globalCompositeOperation = "destination-over";
@@ -493,17 +531,18 @@ async function pageScreenshot(
   assets: readonly LoadedCanvasAsset[],
   maxSide: number,
   type: ScreenshotType,
+  time: number | undefined,
 ): Promise<Blob> {
-  const render = (paint?: FramePainter) =>
-    pageImage(page, assets, maxSide * maxSide, maxSide, { type, ...(paint ? { paint } : {}) });
+  const render = (paint: FramePainter) =>
+    pageImage(page, assets, maxSide * maxSide, maxSide, { type, paint });
   if (type === "image/jpeg" && canDrawCanvasElements()) {
     try {
-      return (await render(elementFramePainter(assets))).blob;
+      return (await render(elementFramePainter(assets, time))).blob;
     } catch {
       /* Falls back to the SVG path below. */
     }
   }
-  return (await render()).blob;
+  return (await render(svgFramePainter(assets, time))).blob;
 }
 
 /** Computed properties a styles read reports: layout, spacing, type, color, border, effects. */
@@ -719,9 +758,10 @@ async function answerCanvasExport(
 }
 
 /**
- * What a window answers to an agent's render request: layer boxes for `measure`, the frame
- * cropped to one layer's box for `layerId`, else the frame or the whole page. `scale` sets
- * pixels per design pixel (frames default to up to 2); `maxSide` always caps the image.
+ * What a window answers to an agent's render request: layer boxes for `measure`, a video of the
+ * frame's motion for `video`, the frame cropped to one layer's box for `layerId`, else the frame
+ * or the whole page. `scale` sets pixels per design pixel (frames default to up to 2, videos to
+ * 1); `maxSide` always caps the image. `time` shows the motion paused at that moment.
  */
 export async function answerCanvasRenderRequest(
   event: RenderRequest,
@@ -738,23 +778,60 @@ export async function answerCanvasRenderRequest(
       contentHeight: event.measure.contentHeight ?? false,
     });
   }
+  const layerBox = async (of: CanvasPage["frames"][number], layerId: string) => {
+    const [box] = (await measureCanvasFrameLayers(of, assets, [layerId])).layers;
+    if (!box || box.width < 1 || box.height < 1) throw new Error("the layer is hidden or empty");
+    return box;
+  };
+  if (event.video) {
+    if (!frame) throw new Error("a video needs a frame");
+    const rect = event.layerId
+      ? await layerBox(frame, event.layerId)
+      : { x: 0, y: 0, width: frame.width, height: frame.height };
+    const factor = Math.min(event.scale ?? 1, event.maxSide / Math.max(rect.width, rect.height));
+    const { exportCanvasVideo } = await import("./canvasVideoExport");
+    const video = await exportCanvasVideo({ frame, layerId: null, rect }, assets, {
+      format: event.video.format,
+      size: evenVideoSize(rect.width * factor, rect.height * factor),
+      durationMs: event.video.durationMs,
+      fps: event.video.fps,
+      background: page.color?.slice(0, 7) ?? DEFAULT_PAGE_COLOR,
+    });
+    if (video.blob.size > (CANVAS_VIDEO_MAX_BASE64 / 4) * 3)
+      throw new Error("the video is too large to send; ask for a shorter or smaller one");
+    return {
+      video: await blobToBase64(video.blob),
+      mimeType: video.mimeType,
+      width: video.width,
+      height: video.height,
+      durationMs: video.durationMs,
+      frames: video.frames,
+    };
+  }
   const type: ScreenshotType = event.format === "jpeg" ? "image/jpeg" : "image/png";
   const jpeg = type === "image/jpeg";
+  const { time } = event;
   let blob: Blob;
   if (frame && event.layerId) {
-    const [box] = (await measureCanvasFrameLayers(frame, assets, [event.layerId])).layers;
-    if (!box || box.width < 1 || box.height < 1) throw new Error("the layer is hidden or empty");
+    const box = await layerBox(frame, event.layerId);
     const factor = Math.min(event.scale ?? 2, event.maxSide / Math.max(box.width, box.height));
     blob =
-      (jpeg ? await elementJpeg(frame, assets, box, factor) : null) ??
-      (await exportCanvasRegionImage(frame, assets, box, factor, type));
+      (jpeg ? await elementJpeg(frame, assets, box, factor, time) : null) ??
+      (await exportCanvasRegionImage(frame, assets, box, factor, type, time));
   } else if (frame) {
     const rect = { x: 0, y: 0, width: frame.width, height: frame.height };
     blob =
       (jpeg
-        ? await elementJpeg(frame, assets, rect, frameScale(frame, event.maxSide, event.scale))
-        : null) ?? (await exportCanvasFrameImage(frame, assets, event.maxSide, event.scale, type));
-  } else blob = await pageScreenshot(page, assets, event.maxSide, type);
+        ? await elementJpeg(
+            frame,
+            assets,
+            rect,
+            frameScale(frame, event.maxSide, event.scale),
+            time,
+          )
+        : null) ??
+      (await exportCanvasFrameImage(frame, assets, event.maxSide, event.scale, type, time));
+  } else blob = await pageScreenshot(page, assets, event.maxSide, type, time);
   const data = await blobToBase64(blob);
   const bitmap = await createImageBitmap(blob);
   const size = { width: bitmap.width, height: bitmap.height };

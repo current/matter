@@ -1,13 +1,26 @@
 import { compile, type Options } from "css-select";
-import { parse as parseSelector, type Selector } from "css-what";
+import { parse as parseSelector, SelectorType, type Selector } from "css-what";
 import postcss, { type AtRule, type ChildNode, type Declaration, type Rule } from "postcss";
-import type { DesignLayerTree } from "@t3tools/contracts";
+import {
+  DESIGN_FRAME_MAX_KEYFRAMES,
+  DESIGN_KEYFRAMES_MAX_STEPS,
+  type DesignKeyframes,
+  type DesignLayerTree,
+} from "@t3tools/contracts";
+import {
+  DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE,
+  DESIGN_HOVER_GROUP_ATTRIBUTE,
+  DESIGN_HOVER_STYLE_ATTRIBUTE,
+  DESIGN_HOVER_STYLE_ATTRIBUTES,
+  isDesignKeyframesName,
+  mergeDesignKeyframes,
+} from "@t3tools/shared/matterDesign/designCanvasMotion";
 import { drawFormControls } from "./designCanvasFormControls.ts";
 
 /**
- * Storage keeps one inline style per element. Agent stylesheets are resolved
- * once, on import, into those inline declarations. Rules that only make sense in a live
- * browser (hover, focus, pseudo-elements, unknown media) are dropped and reported back.
+ * Stylesheets resolve once, on import, into one inline style per element. `@keyframes` become
+ * the frame's keyframes and `:hover` rules hover styles on the layers they reach; other live
+ * rules (focus, pseudo-elements, unknown media) are dropped and reported back.
  */
 
 type ElementNode = {
@@ -126,11 +139,12 @@ function specificityOf(selector: readonly Selector[]): number {
   return ids * 1_000_000 + classes * 1000 + types;
 }
 
-function unsupportedReason(selector: readonly Selector[]): string | null {
+function unsupportedReason(selector: readonly Selector[], allowHover = false): string | null {
   for (const token of selector) {
     if (token.type === "pseudo-element") return "pseudo-elements are not layers";
     if (token.type === "column-combinator") return "unsupported combinator";
     if (token.type === "pseudo") {
+      if (allowHover && token.name === "hover") continue;
       if (DYNAMIC_PSEUDOS.has(token.name))
         return "interactive states do not exist on a static frame";
       if (Array.isArray(token.data))
@@ -273,8 +287,177 @@ export type InlinedDesign = {
   layers: DesignLayerTree;
   /** Declarations matched by html, body and :root, applied to the frame itself. */
   frameDeclarations: string;
+  /** The stylesheet's `@keyframes` rules, sanitized; a later rule of the same name wins. */
+  keyframes: DesignKeyframes[];
   dropped: string[];
 };
+
+const COMBINATORS = new Set(["child", "descendant", "sibling", "adjacent", "parent"]);
+
+/**
+ * A `:hover` on the subject (`.button:hover`) or on an ancestor (`.card:hover .title`): `target`
+ * matches the subject without it, `anchor` that ancestor. Null without a hover; a reason when
+ * the canvas cannot keep it (inside :not(), twice, across siblings).
+ */
+function hoverSelector(
+  selector: readonly Selector[],
+): { target: Selector[]; anchor: Selector[] | null } | { reason: string } | null {
+  const at = selector.flatMap((token, index) =>
+    token.type === "pseudo" && token.name === "hover" ? [index] : [],
+  );
+  const nested = (tokens: readonly Selector[]): boolean =>
+    tokens.some(
+      (token) =>
+        token.type === "pseudo" &&
+        Array.isArray(token.data) &&
+        (token.data as Selector[][]).some(
+          (part) =>
+            part.some((item) => item.type === "pseudo" && item.name === "hover") || nested(part),
+        ),
+    );
+  if (at.length === 0)
+    return nested(selector)
+      ? { reason: "a :hover inside another pseudo-class cannot be kept" }
+      : null;
+  if (at.length > 1 || nested(selector))
+    return { reason: "only one :hover per selector can be kept" };
+  const index = at[0]!;
+  const without = (tokens: readonly Selector[]): Selector[] => {
+    const result: Selector[] = [];
+    tokens.forEach((token, position) => {
+      if (position === index) return;
+      result.push(token);
+    });
+    // A bare `:hover` compound means any element.
+    const compoundStart = (list: Selector[]) =>
+      list.length === 0 || COMBINATORS.has(list.at(-1)!.type);
+    const fixed: Selector[] = [];
+    for (const token of result) {
+      if (COMBINATORS.has(token.type) && compoundStart(fixed))
+        fixed.push({ type: SelectorType.Universal, namespace: null });
+      fixed.push(token);
+    }
+    if (compoundStart(fixed)) fixed.push({ type: SelectorType.Universal, namespace: null });
+    return fixed;
+  };
+  const after = selector.slice(index + 1);
+  const next = after.findIndex((token) => COMBINATORS.has(token.type));
+  if (next === -1) return { target: without(selector), anchor: null };
+  const combinators = after.filter((token) => COMBINATORS.has(token.type));
+  if (combinators.some((token) => token.type !== "descendant" && token.type !== "child"))
+    return { reason: "a :hover can restyle the hovered layer and its descendants only" };
+  return {
+    target: without(selector),
+    anchor: without(selector.slice(0, index + 1 + next)),
+  };
+}
+
+/** One `@keyframes` rule as stored: identifier name, offsets as percentages, safe declarations. */
+function keyframesOf(
+  at: AtRule,
+  remBase: number,
+  report: (message: string) => void,
+): DesignKeyframes | null {
+  const name = at.params.trim().replace(/^(["'])(.*)\1$/, "$2");
+  if (!isDesignKeyframesName(name)) {
+    report(
+      `Dropped @${at.name} ${at.params.trim()}: name it with a plain identifier (letters, digits, - and _) that is not an animation keyword`,
+    );
+    return null;
+  }
+  const steps: DesignKeyframes["steps"][number][] = [];
+  for (const node of at.nodes ?? []) {
+    if (node.type !== "rule") continue;
+    const offsets = node.selectors.map((selector) => {
+      const text = selector.trim().toLowerCase();
+      if (text === "from") return "0%";
+      if (text === "to") return "100%";
+      const match = /^(\d+(?:\.\d+)?)%$/.exec(text);
+      if (!match || Number(match[1]) > 100) return null;
+      return `${Number(Number(match[1]).toFixed(3))}%`;
+    });
+    if (offsets.some((offset) => offset === null) || offsets.length > 10) {
+      report(`Dropped step "${node.selector}" in @keyframes ${name}: use from, to or 0%–100%`);
+      continue;
+    }
+    const declarations: string[] = [];
+    for (const declaration of node.nodes) {
+      if (declaration.type !== "decl") continue;
+      const property = declaration.prop.startsWith("--")
+        ? declaration.prop
+        : declaration.prop.toLowerCase();
+      if (
+        (property.startsWith("animation") && property !== "animation-timing-function") ||
+        property.startsWith("transition") ||
+        declaration.important
+      ) {
+        report(`Dropped ${declaration.prop} in @keyframes ${name}: it has no effect in a keyframe`);
+        continue;
+      }
+      const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
+      if ("reason" in safe) {
+        report(`Dropped ${declaration.prop} in @keyframes ${name}: ${safe.reason}`);
+        continue;
+      }
+      declarations.push(`${declaration.prop}:${safe.value}`);
+    }
+    const style = declarations.join(";");
+    if (style.length > 4096) {
+      report(`Dropped step "${node.selector}" in @keyframes ${name}: over 4 KiB of declarations`);
+      continue;
+    }
+    steps.push({ offsets: offsets.join(","), style });
+  }
+  if (steps.length > DESIGN_KEYFRAMES_MAX_STEPS) {
+    report(`Dropped @keyframes ${name}: more than ${DESIGN_KEYFRAMES_MAX_STEPS} steps`);
+    return null;
+  }
+  if (steps.length === 0) {
+    report(`Dropped @keyframes ${name}: it has no steps`);
+    return null;
+  }
+  return { name, steps };
+}
+
+/**
+ * Keyframes from a stylesheet of `@keyframes` rules only (`set_keyframes`). Anything else is
+ * reported, as it has no place there.
+ */
+export function parseDesignKeyframes(css: string): {
+  keyframes: DesignKeyframes[];
+  dropped: string[];
+} {
+  const dropped: string[] = [];
+  const report = (message: string) => {
+    if (!dropped.includes(message) && dropped.length < MAX_REPORTED) dropped.push(message);
+  };
+  let sheet: postcss.Root;
+  try {
+    sheet = postcss.parse(css);
+  } catch (error) {
+    throw new Error(`Invalid CSS: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
+  }
+  let keyframes: DesignKeyframes[] = [];
+  for (const node of sheet.nodes) {
+    if (node.type === "comment") continue;
+    if (node.type === "atrule" && node.name.toLowerCase().endsWith("keyframes")) {
+      const rule = keyframesOf(node, 16, report);
+      if (rule) keyframes = mergeDesignKeyframes(keyframes, [rule]);
+    } else
+      report(
+        "Ignored a rule that is not @keyframes in set_keyframes css; style layers with set_styles",
+      );
+  }
+  return { keyframes: limitKeyframes(keyframes, report), dropped };
+}
+
+function limitKeyframes(keyframes: DesignKeyframes[], report: (message: string) => void) {
+  if (keyframes.length <= DESIGN_FRAME_MAX_KEYFRAMES) return keyframes;
+  report(`Dropped keyframes past the first ${DESIGN_FRAME_MAX_KEYFRAMES} rules`);
+  return keyframes.slice(0, DESIGN_FRAME_MAX_KEYFRAMES);
+}
 
 /**
  * Resolve the cascade for the given forest. Normal inline declarations beat stylesheet rules,
@@ -337,8 +520,61 @@ export function inlineDesignStyles(input: {
   body.children = input.layers.roots.map((id) => build(id, body)) as ElementNode[];
 
   const matched = new Map<ElementNode, CascadedDeclaration[]>();
+  const hovered = new Map<
+    ElementNode,
+    { self: CascadedDeclaration[]; group: CascadedDeclaration[] }
+  >();
+  const anchors = new Set<ElementNode>();
+  let keyframes: DesignKeyframes[] = [];
   let order = 0;
   let remBase = 16;
+
+  /** A `:hover` rule: its declarations wait on the layers it reaches, as hover styles. */
+  const applyHoverRule = (
+    selectorText: string,
+    hover: { target: Selector[]; anchor: Selector[] | null },
+    specificity: number,
+    declarations: readonly Declaration[],
+  ) => {
+    let target: (node: AnyNode) => boolean;
+    let anchor: ((node: AnyNode) => boolean) | null = null;
+    try {
+      target = compile<AnyNode, ElementNode>([hover.target], { adapter });
+      if (hover.anchor) anchor = compile<AnyNode, ElementNode>([hover.anchor], { adapter });
+    } catch {
+      report(`Dropped "${selectorText}": unsupported selector`);
+      return;
+    }
+    for (const element of elements) {
+      if (element.id === null || !target(element)) continue;
+      if (anchor) {
+        let found: ElementNode | null = null;
+        for (let parent = element.parent; parent.kind === "element"; parent = parent.parent)
+          if (anchor(parent)) {
+            found = parent;
+            break;
+          }
+        if (!found || found.id === null) continue;
+        anchors.add(found);
+      }
+      const entry = hovered.get(element) ?? { self: [], group: [] };
+      hovered.set(element, entry);
+      for (const declaration of declarations) {
+        const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
+        if ("reason" in safe) {
+          report(`Dropped ${declaration.prop} in "${selectorText}": ${safe.reason}`);
+          continue;
+        }
+        (anchor ? entry.group : entry.self).push({
+          property: declaration.prop,
+          value: safe.value,
+          important: declaration.important === true,
+          specificity,
+          order: order++,
+        });
+      }
+    }
+  };
 
   const applyRule = (rule: Rule) => {
     const declarations = rule.nodes.filter((node): node is Declaration => node.type === "decl");
@@ -351,11 +587,18 @@ export function inlineDesignStyles(input: {
         continue;
       }
       for (const selector of parsed) {
-        const reason = unsupportedReason(selector);
+        const hover = hoverSelector(selector);
+        const reason =
+          hover && "reason" in hover ? hover.reason : unsupportedReason(selector, hover !== null);
         if (reason) {
           report(
             `Dropped "${selectorText}": ${reason}; express it as real layers or inline styles`,
           );
+          continue;
+        }
+        const specificity = specificityOf(selector);
+        if (hover && "target" in hover) {
+          applyHoverRule(selectorText, hover, specificity, declarations);
           continue;
         }
         let test: (node: AnyNode) => boolean;
@@ -365,7 +608,6 @@ export function inlineDesignStyles(input: {
           report(`Dropped "${selectorText}": unsupported selector`);
           continue;
         }
-        const specificity = specificityOf(selector);
         for (const element of elements) {
           if (!test(element)) continue;
           const list = matched.get(element) ?? [];
@@ -404,9 +646,11 @@ export function inlineDesignStyles(input: {
           report("Dropped @font-face: use design_add_font or design_import_asset");
         else if (name === "import")
           report("Dropped @import: frames cannot load external stylesheets");
-        else if (name === "keyframes" || name.endsWith("keyframes"))
-          report(`Dropped @${at.name}: frames are static`);
-        else if (name !== "charset") report(`Dropped @${at.name}: not supported in static frames`);
+        else if (name === "keyframes" || name.endsWith("keyframes")) {
+          const rule = keyframesOf(at, remBase, report);
+          if (rule) keyframes = mergeDesignKeyframes(keyframes, [rule]);
+        } else if (name !== "charset")
+          report(`Dropped @${at.name}: not supported in static frames`);
       }
     }
   };
@@ -465,9 +709,86 @@ export function inlineDesignStyles(input: {
       const element = byId.get(layer.id)!;
       const style = cascade(element, layer.attributes.style ?? "");
       const { style: _previous, ...attributes } = layer.attributes;
-      return { ...layer, attributes: style ? { ...attributes, style } : attributes };
+      const motion = hoverAttributes(
+        attributes,
+        hovered.get(element),
+        anchors.has(element),
+        (from, written) => cascadeHover(from, written, remBase, report),
+      );
+      return { ...layer, attributes: style ? { ...motion, style } : motion };
     }),
   };
   const frameDeclarations = [cascade(html, ""), cascade(body, "")].filter(Boolean).join(";");
-  return { layers: drawFormControls(layers, frameDeclarations), frameDeclarations, dropped };
+  return {
+    layers: drawFormControls(layers, frameDeclarations),
+    frameDeclarations,
+    keyframes: limitKeyframes(keyframes, report),
+    dropped,
+  };
+}
+
+/**
+ * A layer's hover attributes: the hover rules that reached it under the ones written on the
+ * layer itself (as inline styles beat rules), every value through the same sanitizer. An
+ * anchor of a `.group:hover .x` rule is marked as a hover group.
+ */
+function hoverAttributes(
+  attributes: Readonly<Record<string, string>>,
+  rules: { self: CascadedDeclaration[]; group: CascadedDeclaration[] } | undefined,
+  anchor: boolean,
+  cascade: (fromRules: readonly CascadedDeclaration[], written: string) => string,
+): Record<string, string> {
+  const result = { ...attributes };
+  const lists = {
+    [DESIGN_HOVER_STYLE_ATTRIBUTE]: rules?.self ?? [],
+    [DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE]: rules?.group ?? [],
+  };
+  for (const name of DESIGN_HOVER_STYLE_ATTRIBUTES) {
+    const written = attributes[name];
+    if (written === undefined && lists[name].length === 0) continue;
+    const style = cascade(lists[name], written ?? "");
+    if (style) result[name] = style;
+    else delete result[name];
+  }
+  if (anchor) result[DESIGN_HOVER_GROUP_ATTRIBUTE] = "";
+  return result;
+}
+
+function cascadeHover(
+  fromRules: readonly CascadedDeclaration[],
+  written: string,
+  remBase: number,
+  report: (message: string) => void,
+): string {
+  const own: CascadedDeclaration[] = [];
+  let declarations: Declaration[] = [];
+  try {
+    declarations = parseDeclarations(written);
+  } catch {
+    report("Dropped a hover style that is not valid inline CSS");
+  }
+  for (const declaration of declarations) {
+    const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
+    if ("reason" in safe) {
+      report(`Dropped hover ${declaration.prop}: ${safe.reason}`);
+      continue;
+    }
+    own.push({
+      property: declaration.prop,
+      value: safe.value,
+      important: false,
+      specificity: 0,
+      order: 0,
+    });
+  }
+  const last = new Map<string, CascadedDeclaration>();
+  for (const item of [
+    ...fromRules.toSorted((a, b) => a.specificity - b.specificity || a.order - b.order),
+    ...own,
+  ]) {
+    const key = item.property.startsWith("--") ? item.property : item.property.toLowerCase();
+    last.delete(key);
+    last.set(key, { ...item, important: false });
+  }
+  return serialize([...last.values()]);
 }

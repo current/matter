@@ -276,7 +276,7 @@ const jsonOf = (result: ToolResult) => {
 const frame = {
   id: "home",
   title: "Home",
-  html: "<main><h1>Hello</h1></main><style>h1{color:green} h1:hover{color:red}</style>",
+  html: "<main><h1>Hello</h1></main><style>h1{color:green} h1:focus{color:red}</style>",
   width: 390,
   height: 844,
   expectedRevision: 0,
@@ -405,7 +405,7 @@ it("creates a frame, records the turn, publishes an activity badge and reports d
   );
   unsubscribe();
   expect(put).toMatchObject({ workId: "work", frameId: "home", revision: 1, x: 0, y: 0 });
-  expect(put.dropped).toContainEqual(expect.stringContaining("h1:hover"));
+  expect(put.dropped).toContainEqual(expect.stringContaining("h1:focus"));
   expect(events).toContainEqual(
     expect.objectContaining({ type: "activity", workId: "work", frameIds: ["home"], threadId }),
   );
@@ -2410,4 +2410,41 @@ describe("exports, font info and stored images", () => {
     });
     expect(textOf(none)).toContain("paints no image");
   });
+});
+
+it("keeps motion, reports what cannot play and screenshots it at a chosen time", async () => {
+  const { store, invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  const put = jsonOf(
+    await invoke("design_put_frame", {
+      ...page,
+      frame: {
+        id: "home",
+        title: "Home",
+        html: '<div class="hero">Hi</div><div class="ghost">Boo</div><a class="cta">Go</a>',
+        css: ".hero{animation:rise .3s ease-out both} .ghost{animation:float 2s infinite} .cta{transition:background .16s} @keyframes rise{from{opacity:0}} @keyframes spare{to{opacity:1}}",
+        width: 390,
+        expectedRevision: 0,
+      },
+    }),
+  );
+  const lines: string[] = put.ignoredStyles.layers;
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/<div>\): animation runs keyframes "float"/),
+      expect.stringMatching(/<a>\): transition has nothing to move to/),
+      expect.stringMatching(/^keyframes spare: no layer runs them/),
+    ]),
+  );
+  const stored = (await store.get("work")).pages[0]!.frames[0]!;
+  expect(stored.keyframes?.map((rule) => rule.name)).toEqual(["rise", "spare"]);
+  const read = jsonOf(await invoke("design_read_canvas", page));
+  expect(read.page.frames[0].keyframes).toContain("@keyframes rise {");
+  const requests = openWindow(store, () => ({ png: pngBase64(390, 200), width: 390, height: 200 }));
+  const shot = await invoke("design_screenshot", { ...page, frameId: "home", time: 150 });
+  expect(shot.isError, textOf(shot)).not.toBe(true);
+  expect(requests[0]).toMatchObject({ frameId: "home", time: 150 });
+  expect(JSON.parse((shot.content[0] as { text: string }).text)).toMatchObject({ time: 150 });
+  const pageShot = await invoke("design_screenshot", { ...page, time: 150 });
+  expect(textOf(pageShot)).toContain("time needs the frameId");
 });

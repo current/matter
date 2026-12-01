@@ -40,6 +40,34 @@ const GroupHtml = LayerString.annotate({
 });
 /** Inline declarations of the frame itself (its fill, layout and padding). */
 export const DesignFrameStyle = Schema.String.check(Schema.isMaxLength(16 * 1024));
+/** Keyframes rules one frame may hold, and steps one rule may hold. */
+export const DESIGN_FRAME_MAX_KEYFRAMES = 32;
+export const DESIGN_KEYFRAMES_MAX_STEPS = 32;
+/**
+ * Names a frame's `@keyframes` rule. Names are the frame's own: the renderer scopes them per
+ * frame, so two frames' rules never meet.
+ */
+export const DesignKeyframesName = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/),
+);
+/** One `@keyframes` rule: steps in order, each with its offsets ("0%", "40%,60%"). */
+export const DesignKeyframes = Schema.Struct({
+  name: DesignKeyframesName,
+  steps: Schema.Array(
+    Schema.Struct({
+      offsets: Schema.String.check(
+        Schema.isPattern(
+          /^(?:100|\d{1,2}(?:\.\d{1,3})?)%(?:,(?:100|\d{1,2}(?:\.\d{1,3})?)%){0,9}$/,
+        ),
+      ),
+      style: Schema.String.check(Schema.isMaxLength(4096)),
+    }),
+  ).check(Schema.isMaxLength(DESIGN_KEYFRAMES_MAX_STEPS)),
+});
+export type DesignKeyframes = typeof DesignKeyframes.Type;
+export const DesignFrameKeyframes = Schema.Array(DesignKeyframes).check(
+  Schema.isMaxLength(DESIGN_FRAME_MAX_KEYFRAMES),
+);
 export const DesignLayer = Schema.Union([
   Schema.Struct({
     id: DesignLayerId,
@@ -107,6 +135,8 @@ export const DesignFrame = Schema.Struct({
   heightMode: Schema.optional(Schema.Literal("hug")),
   revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   style: Schema.optional(DesignFrameStyle),
+  /** The frame's `@keyframes` rules, which layer `animation` styles name. */
+  keyframes: Schema.optional(DesignFrameKeyframes),
   layers: DesignLayerTree,
   lastLayerEdit: Schema.optional(DesignLayerEditReceipt),
   /** Hidden from the canvas (the frame's eye in the layers panel). Absent means shown. */
@@ -166,6 +196,17 @@ export const DesignLayerEdit = Schema.Union([
   SetAttributesEdit,
   Schema.Struct({ type: Schema.Literal("set_styles"), nodeId: DesignLayerId, styles: StylePatch }),
   Schema.Struct({ type: Schema.Literal("set_frame_styles"), styles: StylePatch }),
+  /**
+   * Adds or replaces the frame's `@keyframes` rules written in `css` (by name) and removes
+   * those `remove` names.
+   */
+  Schema.Struct({
+    type: Schema.Literal("set_keyframes"),
+    css: Schema.optional(LayerString),
+    remove: Schema.optional(
+      Schema.Array(DesignKeyframesName).check(Schema.isMaxLength(DESIGN_FRAME_MAX_KEYFRAMES)),
+    ),
+  }),
   Schema.Struct({
     type: Schema.Literal("insert_html"),
     parentId: Schema.NullOr(DesignLayerId),

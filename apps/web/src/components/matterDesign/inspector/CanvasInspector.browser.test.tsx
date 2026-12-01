@@ -86,6 +86,7 @@ function Frames() {
       {editor.page.frames.map((item) => (
         <CanvasFrameView
           key={item.id}
+          workId={editor.work.id}
           frame={item}
           context={context}
           zoom={1}

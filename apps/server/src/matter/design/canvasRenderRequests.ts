@@ -4,6 +4,7 @@ import type {
   CanvasMeasuredLayer,
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
+  CanvasVideoFormat,
 } from "@t3tools/contracts";
 import { jpegDimensions } from "./jpegHeader.ts";
 import { pngDimensions } from "./pngHeader.ts";
@@ -11,6 +12,8 @@ import { pngDimensions } from "./pngHeader.ts";
 const RENDER_TIMEOUT_MS = 20_000;
 /** A full-size PDF of many frames takes longer than a screenshot. */
 const EXPORT_TIMEOUT_MS = 90_000;
+/** A video paints and encodes every frame of its length; a minute at 60 fps takes a while. */
+const VIDEO_TIMEOUT_MS = 10 * 60_000;
 /** Measuring only lays the frame out; a tree read waits this long before showing `?`. */
 const CANVAS_MEASURE_TIMEOUT_MS = 5_000;
 type RenderEvent = Extract<CanvasStreamEvent, { type: "render" }>;
@@ -107,6 +110,7 @@ export function requestCanvasRender(
     layerId?: string;
     scale?: 1 | 2;
     format?: "jpeg";
+    time?: number;
   },
   signal?: AbortSignal,
 ): Promise<RenderResult> {
@@ -126,6 +130,48 @@ export function requestCanvasRender(
       const dimensions = pngDimensions(Buffer.from(result.png, "base64"));
       if (!dimensions) throw new Error("Screenshot failed: the renderer returned an invalid PNG.");
       return { data: result.png, mimeType: "image/png", ...dimensions };
+    },
+  });
+}
+
+/**
+ * A video of one frame's motion (or a layer's box of it), rendered and encoded by an open
+ * window: each video frame is the canvas render paused at its time, encoded with WebCodecs.
+ * MP4 is H.264 on the page colour; WebM is VP9 and keeps transparency where the window can.
+ */
+export function requestCanvasVideo(
+  publish: (event: RenderEvent) => void,
+  input: {
+    workId: string;
+    pageId: string;
+    frameId: string;
+    layerId?: string;
+    maxSide: number;
+    scale?: 1 | 2;
+    video: { format: CanvasVideoFormat; durationMs?: number; fps?: 24 | 30 | 60 };
+  },
+  signal?: AbortSignal,
+): Promise<{
+  data: string;
+  mimeType: "video/mp4" | "video/webm";
+  width: number;
+  height: number;
+  durationMs: number;
+  frames: number;
+}> {
+  return requestFromWindow(publish, input, {
+    signal,
+    timeoutMs: VIDEO_TIMEOUT_MS,
+    label: "Video",
+    accept: (result) => {
+      if ("error" in result) throw new Error(`Video export failed: ${result.error}`);
+      if (!("video" in result))
+        throw new Error("Video export failed: this Matter window cannot render video.");
+      const expected = input.video.format === "mp4" ? "video/mp4" : "video/webm";
+      if (result.mimeType !== expected)
+        throw new Error(`Video export failed: the window answered ${result.mimeType}.`);
+      const { video, ...rest } = result;
+      return { data: video, ...rest };
     },
   });
 }
