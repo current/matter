@@ -702,6 +702,26 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./matterDesign/designCanvasCode": {
+      "types": "./src/matterDesign/designCanvasCode.ts",
+      "import": "./src/matterDesign/designCanvasCode.ts"
+    },
+    "./matterDesign/designCanvasLayers": {
+      "types": "./src/matterDesign/designCanvasLayers.ts",
+      "import": "./src/matterDesign/designCanvasLayers.ts"
+    },
+    "./matterDesign/designCanvasPages": {
+      "types": "./src/matterDesign/designCanvasPages.ts",
+      "import": "./src/matterDesign/designCanvasPages.ts"
+    },
+    "./matterDesign/designCanvasSvg": {
+      "types": "./src/matterDesign/designCanvasSvg.ts",
+      "import": "./src/matterDesign/designCanvasSvg.ts"
+    },
+    "./matterDesign/designCanvasText": {
+      "types": "./src/matterDesign/designCanvasText.ts",
+      "import": "./src/matterDesign/designCanvasText.ts"
     }
   },
   "scripts": {
