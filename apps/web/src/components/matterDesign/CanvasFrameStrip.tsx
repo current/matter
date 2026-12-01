@@ -65,13 +65,14 @@ export function CanvasFrameStrip({
     <div
       data-canvas-frame-strip=""
       className={cn(
-        "flex h-32 shrink-0 items-start justify-center-safe gap-4.5 overflow-clip px-4 pt-3",
+        // Tiles share a title row (subgrid), so one wrapped title lowers every thumbnail alike.
+        "grid h-32 shrink-0 auto-cols-max grid-flow-col grid-rows-[auto_1fr] content-start justify-center-safe gap-x-4.5 gap-y-1 overflow-clip px-4 pt-3",
         CANVAS_SURFACE_CLASS_NAME,
         className,
       )}
     >
       {shown.length === 0 ? (
-        <PaletteIcon className="m-auto size-6 text-muted-foreground/50" aria-hidden />
+        <PaletteIcon className="row-span-2 m-auto size-6 text-muted-foreground/50" aria-hidden />
       ) : (
         shown.map((frame) => (
           <StripFrame
@@ -115,10 +116,7 @@ function MoreFramesTile({
   });
   const content = (
     <>
-      {/* An empty title line, so the tile lines up with the frames' thumbnails. */}
-      <span className="invisible text-2xs leading-tight" aria-hidden>
-        {" "}
-      </span>
+      <span aria-hidden />
       <span
         className={cn(
           "flex shrink-0 items-center justify-center rounded-sm text-xs text-muted-foreground tabular-nums group-hover/frame:font-semibold group-hover/frame:text-foreground",
@@ -130,7 +128,7 @@ function MoreFramesTile({
       </span>
     </>
   );
-  const shell = "group/frame flex shrink-0 flex-col gap-1 text-start";
+  const shell = "group/frame row-span-2 grid grid-rows-subgrid text-start";
   return onOpen ? (
     <button
       type="button"
@@ -165,12 +163,12 @@ function StripFrame({
   const width = frame.width * scale;
   const content = (
     <>
-      {/* The hidden semibold copy reserves the hover weight's width, so labels never shift. */}
-      <span className="grid max-w-32 text-2xs leading-tight">
-        <span className="invisible col-start-1 row-start-1 truncate font-semibold" aria-hidden>
+      {/* The hidden semibold copy reserves the hover weight's room, so labels never shift. */}
+      <span className="grid max-w-32 self-end text-2xs leading-tight wrap-break-word">
+        <span className="invisible col-start-1 row-start-1 line-clamp-2 font-semibold" aria-hidden>
           {frame.title}
         </span>
-        <span className="col-start-1 row-start-1 truncate text-muted-foreground group-hover/frame:font-semibold group-hover/frame:text-foreground group-focus-visible/frame:font-semibold group-focus-visible/frame:text-foreground">
+        <span className="col-start-1 row-start-1 line-clamp-2 text-muted-foreground group-hover/frame:font-semibold group-hover/frame:text-foreground group-focus-visible/frame:font-semibold group-focus-visible/frame:text-foreground">
           {frame.title}
         </span>
       </span>
@@ -184,7 +182,7 @@ function StripFrame({
       </span>
     </>
   );
-  const shell = "group/frame flex shrink-0 flex-col gap-1 text-start";
+  const shell = "group/frame row-span-2 grid grid-rows-subgrid text-start";
   return onOpen ? (
     <button
       type="button"

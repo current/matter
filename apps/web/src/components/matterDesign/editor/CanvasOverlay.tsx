@@ -43,10 +43,10 @@ export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
 
 /** The 7×7 white corner handle; the pseudo-element widens what the pointer can grab. */
 const HANDLE_CLASS_NAME =
-  "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-white after:absolute after:-inset-1 after:content-['']";
+  "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-background after:absolute after:-inset-1 after:content-['']";
 /** The circular flex padding and gap handles. */
 const SPACING_HANDLE_CLASS_NAME =
-  "pointer-events-auto absolute size-[9px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-white";
+  "pointer-events-auto absolute size-[9px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-background";
 /** A flex container needs this much room on screen before its spacing handles show. */
 const SPACING_HANDLE_MIN = 40;
 /** Below this on-screen size an edge keeps its middle for dragging: only corners resize. */
@@ -400,10 +400,18 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   // Several items: each keeps its outline, and their bounds get the badge.
   const bounds =
     geometry.selection.length > 1 ? unionRect(geometry.selection.map((item) => item.bounds)) : null;
+  const selectedFrames = new Set(
+    geometry.selection.flatMap(({ item }) => (item.kind === "frame" ? [item.frameId] : [])),
+  );
 
   return (
     <div ref={container} className="pointer-events-none absolute inset-0" aria-hidden>
-      <CanvasAgentOutlines frames={frames} agentFrames={agentFrames} radii={geometry.radii} />
+      <CanvasAgentOutlines
+        frames={frames}
+        agentFrames={agentFrames}
+        selectedFrames={selectedFrames}
+        radii={geometry.radii}
+      />
       {!editingText && geometry.flexParent && (
         <div
           data-canvas-flex-parent=""

@@ -19,14 +19,14 @@ export type FlowDrop = {
   move: string | null;
 };
 
-// The marquee and the layers it would select draw in the selection blue.
+// The marquee and the layers it would select draw in the canvas accent.
 const MARQUEE_CLASS_NAME = "absolute border border-(--canvas-accent) bg-(--canvas-accent)/8";
 const PREVIEW_BOX_CLASS_NAME = "absolute border border-(--canvas-accent)/70";
-const DRAW_CLASS_NAME = "absolute border border-(--canvas-accent) bg-white/40";
+const DRAW_CLASS_NAME = "absolute border border-(--canvas-accent) bg-(--canvas-accent)/8";
 const DROP_LINE_CLASS_NAME = "absolute bg-(--canvas-drop)";
 const CONTAINER_CLASS_NAME = "absolute border border-(--canvas-accent)";
 const DROP_END_CLASS_NAME =
-  "absolute size-1.5 rounded-full border-[1.5px] border-(--canvas-drop) bg-white";
+  "absolute size-1.5 rounded-full border-[1.5px] border-(--canvas-drop) bg-background";
 
 const place = (element: HTMLElement, rect: ScreenRect) => {
   element.style.left = `${rect.x}px`;

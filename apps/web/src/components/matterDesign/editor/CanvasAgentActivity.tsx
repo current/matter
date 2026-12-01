@@ -77,10 +77,13 @@ const boxStyle = (rect: WorldRect): CSSProperties => ({
 function AgentOutline({
   frame,
   active,
+  selected,
   radius,
 }: {
   frame: DesignFrame;
   active: boolean;
+  /** The selection already outlines the frame: the agent shows as a soft halo outside it. */
+  selected: boolean;
   radius: string;
 }) {
   const { mounted, visible } = useFadePresence(active);
@@ -89,12 +92,13 @@ function AgentOutline({
     <div
       data-canvas-box={`frame:${frame.id}`}
       data-canvas-agent-outline={frame.id}
+      data-canvas-agent-selected={selected ? "" : undefined}
       className={cn("absolute", FADE_CLASS_NAME)}
       style={{ ...boxStyle(frame), ...fadeStyle(visible) }}
     >
       <div
         data-canvas-agent-pulse=""
-        className="absolute -inset-px border-2 border-(--canvas-agent)"
+        className={cn("absolute -inset-px", !selected && "border-2 border-(--canvas-agent)")}
         // The frame's corner radius, scaled to the screen like the frame itself.
         style={{ borderRadius: `calc(${radius} * var(--canvas-zoom))` }}
       />
@@ -106,10 +110,12 @@ function AgentOutline({
 export const CanvasAgentOutlines = memo(function CanvasAgentOutlines({
   frames,
   agentFrames,
+  selectedFrames,
   radii,
 }: {
   frames: readonly DesignFrame[];
   agentFrames: ReadonlySet<string>;
+  selectedFrames: ReadonlySet<string>;
   radii: Readonly<Record<string, string>>;
 }) {
   // Frames stay listed while their outline fades out.
@@ -140,6 +146,7 @@ export const CanvasAgentOutlines = memo(function CanvasAgentOutlines({
             key={frameId}
             frame={frame}
             active={agentFrames.has(frameId)}
+            selected={selectedFrames.has(frameId)}
             radius={radii[frameId] ?? "0px"}
           />
         ) : null;

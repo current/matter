@@ -14,9 +14,9 @@ const chipClassName = (variant: ChipVariant, className?: string) =>
     variant === "label"
       ? "h-4 gap-1.5 rounded-xs bg-(--canvas-chip) px-1.25 text-2xs leading-none text-(--canvas-chip-foreground)"
       : variant === "badge"
-        ? // The selection-blue W × H badge under the selection.
-          "h-4 gap-1.5 rounded-xs bg-(--canvas-accent) px-1.25 text-2xs leading-none text-white"
-        : "h-[13px] rounded-xs bg-(--canvas-measure) px-0.75 text-3xs leading-none text-white",
+        ? // The accent W × H badge under the selection.
+          "h-4 gap-1.5 rounded-xs bg-(--canvas-accent) px-1.25 text-2xs leading-none text-(--canvas-accent-foreground)"
+        : "h-[13px] rounded-xs bg-(--canvas-measure) px-0.75 text-3xs leading-none text-(--canvas-chip-foreground)",
     className,
   );
 const MUTED_CLASS_NAME = "text-(--canvas-chip-muted)";

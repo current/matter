@@ -89,7 +89,7 @@ const shell = (patch: Partial<EnvironmentThreadShell>) =>
   });
 
 describe("design side panel", () => {
-  it("gives each tab its own width and keeps the frames still on screen when it changes", async () => {
+  it("keeps one width across tabs and the frames still on screen when it changes", async () => {
     using state = setup();
     await page.viewport(1200, 700);
     await using _screen = await render(
@@ -97,17 +97,17 @@ describe("design side panel", () => {
         <Layout />
       </CanvasCacheProvider>,
     );
-    // The chat is wider; Layers and Comments take 240 px.
-    expect(panel().getBoundingClientRect().width).toBe(360);
+    // Every tab takes the inspector's 280 px, so switching moves no edge.
+    expect(panel().getBoundingClientRect().width).toBe(280);
     await vi.waitFor(() =>
       expect(document.querySelector('[data-canvas-frame-id="f1"]')).toBeTruthy(),
     );
     const before = frameLeft();
     await page.getByRole("tab", { name: "Layers" }).click();
-    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(240));
+    expect(panel().getBoundingClientRect().width).toBe(280);
     expect(frameLeft()).toBeCloseTo(before, 0);
 
-    // Dragging the edge resizes the open tab only, frames still in place; it is remembered.
+    // Dragging the edge resizes the panel for every tab, frames still in place; it is remembered.
     const edge = page.getByRole("separator", { name: "Resize the panel" }).element();
     const box = edge.getBoundingClientRect();
     const x = box.left + box.width / 2;
@@ -126,12 +126,12 @@ describe("design side panel", () => {
     fire("pointerdown", x);
     for (const step of [20, 40, 60]) fire("pointermove", x + step);
     fire("pointerup", x + 60);
-    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(300));
+    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(340));
     expect(frameLeft()).toBeCloseTo(before, 0);
-    expect(localStorage.getItem("mattr:design:left-width:layers:v1")).toBe("300");
+    expect(localStorage.getItem("mattr:design:left-width:v1")).toBe("340");
 
     await page.getByRole("tab", { name: /^Chat/ }).click();
-    await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(360));
+    expect(panel().getBoundingClientRect().width).toBe(340);
     expect(frameLeft()).toBeCloseTo(before, 0);
   });
 
