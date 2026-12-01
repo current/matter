@@ -235,6 +235,38 @@ const requireThread = (call: DesignCall) => {
  * The design tools' logic over one library store. Kept free of the MCP layer so it is tested
  * directly; handlers.ts adapts each operation to its tool.
  */
+/** A copy of decoded tool input without `undefined` fields, in plain objects and arrays. */
+function withoutUndefinedFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutUndefinedFields);
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, field]) =>
+      field === undefined ? [] : [[key, withoutUndefinedFields(field)]],
+    ),
+  );
+}
+
+/**
+ * MCP's JSON codec decodes `null` in an optional field to a present `undefined`; each operation
+ * reads it as an omitted field instead, as the store's presence checks and spreads expect.
+ */
+function withNullFieldsAbsent<Operations extends Record<string, (...args: never[]) => unknown>>(
+  operations: Operations,
+): Operations {
+  return Object.fromEntries(
+    Object.entries(operations).map(([name, operation]) => [
+      name,
+      (first: never, ...rest: never[]) =>
+        operation(withoutUndefinedFields(first) as never, ...rest),
+    ]),
+  ) as Operations;
+}
+
 export function makeDesignToolOperations(input: {
   readonly store: ReturnType<typeof makeCanvasLibraryStore>;
   readonly fonts: ReturnType<typeof makeCanvasFontService>;
@@ -282,7 +314,7 @@ export function makeDesignToolOperations(input: {
   const readActivity = (call: DesignCall, workId: string, pageId: string, frames: ActivityFrames) =>
     record(call, [{ workId, pageId, kind: "read", frames }]);
 
-  return {
+  return withNullFieldsAbsent({
     guide: (topic: keyof typeof MATTER_DESIGN_GUIDE_TOPICS | undefined) => ({
       text: MATTER_DESIGN_GUIDE_TOPICS[topic ?? "guide"],
     }),
@@ -750,7 +782,7 @@ export function makeDesignToolOperations(input: {
       const cleared = call.threadId === undefined ? 0 : store.endAgentActivity(call.threadId);
       return { finished: true, clearedPages: cleared };
     },
-  };
+  });
 }
 
 export type DesignToolOperations = ReturnType<typeof makeDesignToolOperations>;
