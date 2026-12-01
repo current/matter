@@ -7,6 +7,7 @@ import { ScrollArea } from "../../ui/scroll-area";
 import { selectionKey } from "../canvasStores";
 import { CanvasComponentSection } from "../components/CanvasComponentSection";
 import { canvasTextSession, INSPECTOR_ROOT_ATTRIBUTE } from "../editor/canvasTextSession";
+import { DeferredCanvasEditor } from "../editor/CanvasEditorContext";
 import { SvgLayerIcon } from "../editor/CanvasLayersPanel";
 import { LivePageSection } from "../compare/LivePageSection";
 import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSections";
@@ -64,6 +65,23 @@ export function CanvasInspector({
 }: {
   className?: string;
   selectionRow?: boolean;
+}) {
+  // A selection outlines on the canvas first; the inspector follows in a deferred render.
+  return (
+    <DeferredCanvasEditor
+      fallback={<div className={cn("flex min-h-0 flex-col text-foreground", className)} />}
+    >
+      <InspectorBody className={className} selectionRow={selectionRow} />
+    </DeferredCanvasEditor>
+  );
+}
+
+function InspectorBody({
+  className,
+  selectionRow,
+}: {
+  className: string | undefined;
+  selectionRow: boolean;
 }) {
   const gt = useGT();
   const model = useInspectorModel();

@@ -204,11 +204,13 @@ describe.skipIf(!BENCH)("canvas performance (VITE_MATTER_DESIGN_BENCH=1)", () =>
       const open = async () => {
         const start = performance.now();
         const { result, ...tasks } = await longTasks(async () => {
+          // Outside act(), as the app mounts: deferred panel renders run in React's own tasks.
           const opened = await mountCanvas(work, {
             toolbar: true,
             layers: true,
             inspector: true,
             size: { width: 760, height: 760 },
+            act: false,
           });
           await waitFor(() => {
             const shown = onScreen(opened.root);

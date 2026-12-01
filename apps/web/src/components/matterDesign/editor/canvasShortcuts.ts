@@ -727,13 +727,21 @@ function pressLabel(pressed: CanvasShortcutPress, platform: string): string | nu
   return shortcut ? formatShortcutLabel(shortcut, platform) : null;
 }
 
+// Every layers row and toolbar tooltip asks on each render; the guide never changes.
+const shortcutLabels = new Map<string, string | null>();
+
 /** The documented press of `shortcut`, spelled for this platform; null when it has none. */
 export function canvasShortcutLabelFor(
   shortcut: CanvasShortcut,
   platform: string = navigator.platform,
 ): string | null {
+  const key = `${platform}\n${JSON.stringify(shortcut)}`;
+  const cached = shortcutLabels.get(key);
+  if (cached !== undefined) return cached;
   const found = CANVAS_SHORTCUT_GUIDE.find((item) => sameShortcut(item.shortcut, shortcut));
-  return found ? pressLabel(found.press, platform) : null;
+  const label = found ? pressLabel(found.press, platform) : null;
+  shortcutLabels.set(key, label);
+  return label;
 }
 
 /**

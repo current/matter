@@ -287,17 +287,24 @@ function VideoExportProgress({ done, total, cancel }: CanvasVideoExportProgress)
   );
 }
 
+/** The browser's answer once known: the section mounts on every selection. */
+let encodableFormats: ReadonlySet<GatedFormat> | null = null;
+
 function useEncodableFormats() {
-  const [supported, setSupported] = useState<ReadonlySet<GatedFormat>>(() => new Set());
+  const [supported, setSupported] = useState<ReadonlySet<GatedFormat>>(
+    () => encodableFormats ?? new Set(),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the browser once, asynchronously, whether its canvas encodes AVIF and its WebCodecs encode MP4 and WebM
   useEffect(() => {
+    if (encodableFormats) return;
     let live = true;
     void Promise.all([
       canEncodeAvif(),
       canEncodeCanvasVideo("mp4"),
       canEncodeCanvasVideo("webm"),
     ]).then((answers) => {
-      if (live) setSupported(new Set(GATED_FORMATS.filter((_, index) => answers[index])));
+      encodableFormats = new Set(GATED_FORMATS.filter((_, index) => answers[index]));
+      if (live) setSupported(encodableFormats);
     });
     return () => {
       live = false;
