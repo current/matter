@@ -187,6 +187,7 @@ const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["
   "respond-user-input",
   "dismiss-user-input",
   "approve-plan",
+  "dismiss-done",
   "voice-start",
   "voice-stop",
   "voice-cancel",

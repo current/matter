@@ -2,75 +2,48 @@ import type {
   IslandCaptureTarget,
   IslandDisplayMetrics,
   IslandPendingApproval,
-  IslandPendingPlan,
-  IslandPendingUserInput,
+  IslandPhase,
+  IslandRequest,
   IslandSnapshot,
-  IslandThreadSummary,
+  IslandThread,
 } from "./types.ts";
 
-export type IslandWingKind =
-  | "idle"
-  | "listening"
-  | "needs-you"
-  | "failed"
-  | "running"
-  | "running-many"
-  | "done";
+/** What the notch shows while nobody is looking at it. */
+export type IslandCompactKind = "idle" | "listening" | "needs-you" | "failed" | "running" | "done";
 
-export interface IslandWing {
-  readonly kind: IslandWingKind;
-  /** Driver kind behind the left glyph; null draws the neutral mark. */
-  readonly providerKind: string | null;
+export interface IslandCompact {
+  readonly kind: IslandCompactKind;
+  /** The thread whose project icon sits in the left wing; null draws nothing (or the mic). */
+  readonly lead: IslandThread | null;
+  /** Threads behind the state: waiting on the user, or running. */
   readonly count: number;
+  readonly phase: IslandPhase | null;
   readonly progress: { readonly completed: number; readonly total: number } | null;
-  /** Event-driven dot step (tool calls so far), drawn as one of three lit dots. */
-  readonly step: number;
   readonly wingWidth: number;
-  /** When this wing stops being true without a new snapshot (just-finished ✓); null if never. */
+  /** When this state stops being true without a new snapshot (the ✓ of a finished run). */
   readonly expiresAt: number | null;
 }
 
-export type IslandNeedsYouItem =
-  | {
-      readonly kind: "approval";
-      readonly id: string;
-      readonly threadKey: string;
-      readonly providerKind: string | null;
-      readonly item: IslandPendingApproval;
-    }
-  | {
-      readonly kind: "question";
-      readonly id: string;
-      readonly threadKey: string;
-      readonly providerKind: string | null;
-      readonly item: IslandPendingUserInput;
-    }
-  | {
-      readonly kind: "plan";
-      readonly id: string;
-      readonly threadKey: string;
-      readonly providerKind: string | null;
-      readonly item: IslandPendingPlan;
-    };
+export type IslandHudKind = "needs-you" | "done" | "failed" | "progress";
 
-export type IslandMode = "hidden" | "collapsed" | "peek" | "open";
-export type IslandOpenCard = "drop" | "needs-you" | "prompt" | "glance";
-
-export interface IslandPeekRow {
-  readonly kind: "needs-you" | "running" | "done" | "failed";
+/** A short single-row notice the notch grows into, then settles back from. */
+export interface IslandHud {
+  readonly id: string;
+  readonly kind: IslandHudKind;
   readonly threadKey: string;
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly title: string;
-  readonly detail: string;
-  readonly providerKind: string | null;
-  readonly needsYou: IslandNeedsYouItem | null;
-}
-
-export interface IslandAutoPeekState {
-  readonly seen: ReadonlyArray<string>;
   readonly until: number;
 }
+
+export interface IslandHudState {
+  /** False until the first snapshot, which marks everything already there as seen. */
+  readonly primed: boolean;
+  readonly seen: ReadonlyArray<string>;
+  /** Plan steps done per thread, so only a step finishing announces progress. */
+  readonly planDone: Readonly<Record<string, number>>;
+  readonly current: IslandHud | null;
+}
+
+export type IslandMode = "hidden" | "compact" | "hud" | "open";
 
 export interface IslandModifierGestureState {
   readonly lastTapAt: number | null;
@@ -90,9 +63,17 @@ export interface IslandAnsweredIds {
 export interface IslandShellGeometry {
   readonly width: number;
   readonly height: number;
-  readonly ear: number;
+  /** Radius of the concave ears that blend the top corners into the menu bar. */
+  readonly topRadius: number;
   readonly bottomRadius: number;
   readonly pill: boolean;
+}
+
+/** One row of the open island: a main thread and what it still waits on the user for. */
+export interface IslandRow {
+  readonly thread: IslandThread;
+  readonly requests: ReadonlyArray<IslandRequest>;
+  readonly state: "needs-you" | "running" | "done" | "failed" | "limited";
 }
 
 /**
@@ -102,28 +83,29 @@ export interface IslandShellGeometry {
  */
 export function islandModelRuntime() {
   const JUST_FINISHED_MS = 4000;
-  const AUTO_PEEK_MS = 3000;
+  const HUD_MS = 3000;
   const HOVER_DWELL_MS = 150;
+  const HOVER_LEAVE_MS = 260;
   const DOUBLE_TAP_MS = 400;
-  const WING = 36;
-  const WING_ALERT = 44;
+  const WING = 40;
+  const WING_ALERT = 46;
   const WING_VOICE = 64;
-  const PEEK_WIDTH = 360;
-  const OPEN_WIDTH = 420;
-  const MAX_ROWS = 4;
+  // Alcove's two-row quick peek: the notch row, then a row for the thread's title.
+  const HUD_WIDTH = 372;
+  const HUD_ROW = 34;
+  const OPEN_WIDTH = 408;
   const PILL_TOP = 6;
   const INPUT_GUARD_MS = 300;
   // A response that hasn't cleared the request by then probably failed: show it again.
   const ANSWER_TIMEOUT_MS = 8000;
+  const MAX_SEEN = 200;
 
   function keyOf(environmentId: string, threadId: string): string {
     return environmentId + ":" + threadId;
   }
 
-  function threadByKey(snapshot: IslandSnapshot): Map<string, IslandThreadSummary> {
-    const map = new Map<string, IslandThreadSummary>();
-    for (const thread of snapshot.recentThreads) map.set(thread.key, thread);
-    return map;
+  function requestId(request: IslandRequest): string {
+    return request.kind === "plan" ? request.planId : request.requestId;
   }
 
   function isListening(snapshot: IslandSnapshot): boolean {
@@ -141,73 +123,61 @@ export function islandModelRuntime() {
     );
   }
 
-  /** Approvals, then questions, then plans: the order the Open card pages through. */
-  function needsYouItems(
+  /**
+   * The open island's rows: threads waiting on the user, then running, then finished. A thread
+   * whose every request was just answered from here reads as running until the snapshot agrees.
+   */
+  function rows(snapshot: IslandSnapshot, answered?: IslandAnsweredIds): IslandRow[] {
+    const needs: IslandRow[] = [];
+    const running: IslandRow[] = [];
+    const finished: IslandRow[] = [];
+    for (const thread of snapshot.threads) {
+      const requests = thread.requests.filter(
+        (request) => !(answered && answered.has(requestId(request))),
+      );
+      if (thread.status === "done" || thread.status === "failed" || thread.status === "limited") {
+        finished.push({ thread, requests: [], state: thread.status });
+      } else if (requests.length > 0) {
+        needs.push({ thread, requests, state: "needs-you" });
+      } else if (thread.status === "needs-you" && thread.requests.length === 0) {
+        // Waiting on something the island can't show (a request the app hasn't loaded yet).
+        needs.push({ thread, requests, state: "needs-you" });
+      } else {
+        running.push({ thread, requests: [], state: "running" });
+      }
+    }
+    const started = (row: IslandRow) => row.thread.startedAt || 0;
+    const ended = (row: IslandRow) => row.thread.finishedAt || 0;
+    return [
+      ...needs,
+      ...running.toSorted((a, b) => started(b) - started(a)),
+      ...finished.toSorted((a, b) => ended(b) - ended(a)),
+    ];
+  }
+
+  /** Every request still open, in row order. */
+  function openRequests(
     snapshot: IslandSnapshot,
     answered?: IslandAnsweredIds,
-  ): IslandNeedsYouItem[] {
-    const threads = threadByKey(snapshot);
-    const provider = (key: string) => {
-      const thread = threads.get(key);
-      return thread ? thread.providerKind : null;
-    };
-    const items: IslandNeedsYouItem[] = [];
-    for (const item of snapshot.pendingApprovals) {
-      if (answered && answered.has(item.requestId)) continue;
-      const threadKey = keyOf(item.environmentId, item.threadId);
-      items.push({
-        kind: "approval",
-        id: item.requestId,
-        threadKey,
-        providerKind: provider(threadKey),
-        item,
-      });
+  ): Array<{ readonly row: IslandRow; readonly request: IslandRequest; readonly id: string }> {
+    const out: Array<{ row: IslandRow; request: IslandRequest; id: string }> = [];
+    for (const row of rows(snapshot, answered)) {
+      for (const request of row.requests) out.push({ row, request, id: requestId(request) });
     }
-    for (const item of snapshot.pendingUserInputs) {
-      if (answered && answered.has(item.requestId)) continue;
-      const threadKey = keyOf(item.environmentId, item.threadId);
-      items.push({
-        kind: "question",
-        id: item.requestId,
-        threadKey,
-        providerKind: provider(threadKey),
-        item,
-      });
-    }
-    for (const item of snapshot.pendingPlans || []) {
-      if (answered && answered.has(item.planId)) continue;
-      const threadKey = keyOf(item.environmentId, item.threadId);
-      items.push({
-        kind: "plan",
-        id: item.planId,
-        threadKey,
-        providerKind: provider(threadKey),
-        item,
-      });
-    }
-    return items;
+    return out;
   }
 
-  function runningThreads(snapshot: IslandSnapshot): IslandThreadSummary[] {
-    return snapshot.recentThreads
-      .filter((thread) => thread.status === "running")
-      .toSorted(
-        (a, b) =>
-          Date.parse(b.runStartedAt || b.updatedAt) - Date.parse(a.runStartedAt || a.updatedAt),
-      );
-  }
-
-  function wing(
-    kind: IslandWingKind,
-    providerKind: string | null,
-    extra?: Partial<IslandWing>,
-  ): IslandWing {
+  function compact(
+    kind: IslandCompactKind,
+    lead: IslandThread | null,
+    extra?: Partial<IslandCompact>,
+  ): IslandCompact {
     return {
       kind,
-      providerKind,
+      lead,
       count: 0,
+      phase: null,
       progress: null,
-      step: 0,
       wingWidth: kind === "needs-you" ? WING_ALERT : kind === "listening" ? WING_VOICE : WING,
       expiresAt: null,
       ...extra,
@@ -215,174 +185,124 @@ export function islandModelRuntime() {
   }
 
   /**
-   * One glyph per wing: who on the left, state on the right. Listening beats everything (the
-   * user is talking), then whatever needs the user, then failures, then running work, then the
-   * 4 s ✓ for a run that just finished.
+   * One glance at the notch: the user talking beats everything, then whatever needs the user,
+   * then a failure not yet seen, then running work, then a ✓ for 4 s after a run finishes.
    */
-  function deriveWing(
+  function deriveCompact(
     snapshot: IslandSnapshot | null,
     nowMs: number,
     answered?: IslandAnsweredIds,
-  ): IslandWing {
-    if (!snapshot || !snapshot.settings.enabled) return wing("idle", null);
-    if (isListening(snapshot)) return wing("listening", null);
-    if (!snapshot.settings.showNotifications) return wing("idle", null);
-    const threads = threadByKey(snapshot);
-    const needs = needsYouItems(snapshot, answered);
+  ): IslandCompact {
+    if (!snapshot || !snapshot.settings.enabled) return compact("idle", null);
+    if (isListening(snapshot)) return compact("listening", null);
+    if (!snapshot.settings.showNotifications) return compact("idle", null);
+    const all = rows(snapshot, answered);
+    const needs = all.filter((row) => row.state === "needs-you");
     if (needs.length > 0) {
-      return wing("needs-you", needs[0]!.providerKind, { count: needs.length });
+      return compact("needs-you", needs[0]!.thread, { count: needs.length, phase: "input" });
     }
-    const failed = snapshot.doneNotifications.find(
-      (entry) => entry.outcome === "failed" || entry.outcome === "limited",
-    );
-    if (failed) {
-      const thread = threads.get(failed.key);
-      return wing("failed", thread ? thread.providerKind : null, { count: 1 });
-    }
-    const running = runningThreads(snapshot);
-    if (running.length > 1) {
-      return wing("running-many", running[0]!.providerKind, { count: running.length });
-    }
-    if (running.length === 1) {
-      const thread = running[0]!;
-      const plan = thread.plan && thread.plan.total > 0 ? thread.plan : null;
-      return wing("running", thread.providerKind, {
-        count: 1,
-        progress: plan ? { completed: plan.completed, total: plan.total } : null,
-        step: thread.toolCallCount,
+    const failed = all.find((row) => row.state === "failed" || row.state === "limited");
+    if (failed) return compact("failed", failed.thread, { count: 1 });
+    const running = all.filter((row) => row.state === "running");
+    if (running.length > 0) {
+      const lead = running[0]!.thread;
+      const plan = lead.plan && lead.plan.total > 0 ? lead.plan : null;
+      return compact("running", lead, {
+        count: running.length,
+        phase: lead.phase,
+        progress:
+          running.length === 1 && plan ? { completed: plan.completed, total: plan.total } : null,
       });
     }
-    const latest = snapshot.doneNotifications[0];
-    if (latest && latest.outcome !== "failed" && latest.outcome !== "limited") {
-      const expiresAt = latest.completedAt + JUST_FINISHED_MS;
-      if (nowMs < expiresAt) {
-        const thread = threads.get(latest.key);
-        return wing("done", thread ? thread.providerKind : null, { count: 1, expiresAt });
+    const done = all.find((row) => row.state === "done");
+    if (done && done.thread.finishedAt !== null) {
+      const expiresAt = done.thread.finishedAt + JUST_FINISHED_MS;
+      if (nowMs < expiresAt) return compact("done", done.thread, { count: 1, expiresAt });
+    }
+    return compact("idle", null);
+  }
+
+  const HUD_RANK: Record<IslandHudKind, number> = {
+    "needs-you": 3,
+    failed: 2,
+    done: 1,
+    progress: 0,
+  };
+
+  /**
+   * Announces what just happened with a short HUD: a new request, a run that finished or failed,
+   * a plan step done. Each event shows once; what is already there at launch never shows.
+   * Nothing announces while the island is open or the app is in front.
+   */
+  function stepHud(
+    state: IslandHudState,
+    snapshot: IslandSnapshot,
+    nowMs: number,
+    canShow: boolean,
+  ): IslandHudState {
+    const seen = new Set(state.seen);
+    const planDone: Record<string, number> = {};
+    const pick: { hud: IslandHud | null } = { hud: null };
+    const offer = (id: string, kind: IslandHudKind, threadKey: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (!state.primed || !canShow) return;
+      if (pick.hud && HUD_RANK[pick.hud.kind] >= HUD_RANK[kind]) return;
+      pick.hud = { id, kind, threadKey, until: nowMs + HUD_MS };
+    };
+    for (const thread of snapshot.threads) {
+      for (const request of thread.requests) {
+        offer("req:" + requestId(request), "needs-you", thread.key);
+      }
+      if (thread.status === "done" || thread.status === "failed" || thread.status === "limited") {
+        offer(
+          "end:" + thread.key + ":" + (thread.finishedAt || 0),
+          thread.status === "done" ? "done" : "failed",
+          thread.key,
+        );
+      }
+      if (thread.status === "running" && thread.plan && thread.plan.total > 0) {
+        const before = state.planDone[thread.key];
+        planDone[thread.key] = thread.plan.completed;
+        if (before !== undefined && thread.plan.completed > before) {
+          offer("plan:" + thread.key + ":" + thread.plan.completed, "progress", thread.key);
+        }
       }
     }
-    return wing("idle", null);
+    const kept = [...seen].slice(-MAX_SEEN);
+    const current =
+      pick.hud || (state.current && state.current.until > nowMs ? state.current : null);
+    return { primed: true, seen: kept, planDone, current };
+  }
+
+  function activeHud(state: IslandHudState, nowMs: number): IslandHud | null {
+    return state.current && state.current.until > nowMs ? state.current : null;
   }
 
   function resolveMode(input: {
     readonly open: boolean;
     readonly dropActive: boolean;
-    readonly hoverPeek: boolean;
-    readonly autoPeeking: boolean;
-    readonly wingKind: IslandWingKind;
+    readonly hover: boolean;
+    readonly hud: boolean;
+    readonly compactKind: IslandCompactKind;
   }): IslandMode {
-    if (input.open || input.dropActive) return "open";
-    if (input.hoverPeek || input.autoPeeking) return "peek";
-    return input.wingKind === "idle" ? "hidden" : "collapsed";
+    if (input.open || input.dropActive || input.hover) return "open";
+    if (input.hud) return "hud";
+    return input.compactKind === "idle" ? "hidden" : "compact";
   }
 
-  /**
-   * Drop > Needs you > Prompt > Glance. A draft the user is writing pins Prompt so an incoming
-   * request never swaps the card under their typing; the request waits behind the amber wing.
-   */
-  function chooseOpenCard(input: {
-    readonly dropActive: boolean;
-    readonly needsYouCount: number;
-    readonly hasDraft: boolean;
-    readonly wantsPrompt: boolean;
-    readonly glanceCount: number;
-  }): IslandOpenCard {
-    if (input.dropActive) return "drop";
-    if (input.hasDraft) return "prompt";
-    if (input.needsYouCount > 0) return "needs-you";
-    if (input.wantsPrompt || input.glanceCount === 0) return "prompt";
-    return "glance";
-  }
-
-  function activityText(thread: IslandThreadSummary): string {
-    if (thread.currentActivity) return thread.currentActivity.label;
-    if (thread.plan && thread.plan.currentStep) return thread.plan.currentStep;
-    return "Working";
-  }
-
-  function needsYouText(item: IslandNeedsYouItem): string {
-    if (item.kind === "approval")
-      return item.item.title + (item.item.detail ? " · " + item.item.detail : "");
-    if (item.kind === "question") {
-      const first = item.item.questions[0];
-      return first ? first.question : "Has a question";
-    }
-    return "Plan ready" + (item.item.stepCount > 0 ? " · " + item.item.stepCount + " to-dos" : "");
-  }
-
-  /** Read-only Peek: needs-you rows (approvals answer inline), then running, then finished. */
-  function peekRows(snapshot: IslandSnapshot, answered?: IslandAnsweredIds): IslandPeekRow[] {
-    const threads = threadByKey(snapshot);
-    const rows: IslandPeekRow[] = [];
-    const seenThreads = new Set<string>();
-    for (const item of needsYouItems(snapshot, answered)) {
-      if (rows.length >= MAX_ROWS) return rows;
-      const thread = threads.get(item.threadKey);
-      seenThreads.add(item.threadKey);
-      rows.push({
-        kind: "needs-you",
-        threadKey: item.threadKey,
-        environmentId: item.item.environmentId,
-        threadId: item.item.threadId,
-        title: item.item.threadTitle,
-        detail: needsYouText(item),
-        providerKind: thread ? thread.providerKind : item.providerKind,
-        needsYou: item,
-      });
-    }
-    for (const thread of runningThreads(snapshot)) {
-      if (rows.length >= MAX_ROWS) return rows;
-      if (seenThreads.has(thread.key)) continue;
-      seenThreads.add(thread.key);
-      rows.push({
-        kind: "running",
-        threadKey: thread.key,
-        environmentId: thread.environmentId,
-        threadId: thread.threadId,
-        title: thread.title,
-        detail: activityText(thread),
-        providerKind: thread.providerKind,
-        needsYou: null,
-      });
-    }
-    for (const entry of snapshot.doneNotifications) {
-      if (rows.length >= MAX_ROWS) return rows;
-      if (seenThreads.has(entry.key)) continue;
-      seenThreads.add(entry.key);
-      const thread = threads.get(entry.key);
-      const failed = entry.outcome === "failed" || entry.outcome === "limited";
-      rows.push({
-        kind: failed ? "failed" : "done",
-        threadKey: entry.key,
-        environmentId: entry.environmentId,
-        threadId: entry.threadId,
-        title: entry.threadTitle,
-        detail: entry.outcome === "limited" ? "Usage limit" : failed ? "Failed" : "Done",
-        providerKind: thread ? thread.providerKind : null,
-        needsYou: null,
-      });
-    }
-    return rows;
-  }
-
-  /** Glance: active threads first, then the most recently updated. */
-  function glanceThreads(snapshot: IslandSnapshot): IslandThreadSummary[] {
-    const active = (thread: IslandThreadSummary) =>
-      thread.status === "running" || thread.status === "approval" || thread.status === "input"
-        ? 1
-        : 0;
-    return snapshot.recentThreads
-      .toSorted(
-        (a, b) => active(b) - active(a) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-      )
-      .slice(0, MAX_ROWS);
+  /** "42s", "4m", "1h 5m": short enough for a row's time column, never mistaken for a clock. */
+  function formatElapsed(ms: number): string {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    if (total < 60) return total + "s";
+    const minutes = Math.floor(total / 60);
+    if (minutes < 60) return minutes + "m";
+    return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
   }
 
   function captureTargets(snapshot: IslandSnapshot): IslandCaptureTarget[] {
     const targets: IslandCaptureTarget[] = [];
-    const threads = threadByKey(snapshot);
-    const selected =
-      (snapshot.selectedThreadKey ? threads.get(snapshot.selectedThreadKey) : undefined) ||
-      snapshot.recentThreads[0];
+    const selected = snapshot.selectedThread;
     if (selected) {
       targets.push({
         kind: "thread",
@@ -403,16 +323,14 @@ export function islandModelRuntime() {
     return true;
   }
 
-  /** A thread's title from the recent list, else from a request it is waiting on. */
+  /** A thread's title from the island's rows, else the selected thread's. */
   function threadTitle(snapshot: IslandSnapshot, key: string): string | null {
-    const recent = snapshot.recentThreads.find((thread) => thread.key === key);
-    if (recent) return recent.title;
-    const waiting = [
-      ...snapshot.pendingApprovals,
-      ...snapshot.pendingUserInputs,
-      ...(snapshot.pendingPlans || []),
-    ].find((item) => keyOf(item.environmentId, item.threadId) === key);
-    return waiting ? waiting.threadTitle : null;
+    const thread = snapshot.threads.find((candidate) => candidate.key === key);
+    if (thread) return thread.title;
+    const selected = snapshot.selectedThread;
+    return selected && keyOf(selected.environmentId, selected.threadId) === key
+      ? selected.title
+      : null;
   }
 
   /**
@@ -480,6 +398,15 @@ export function islandModelRuntime() {
     return accept && decline ? { accept, decline } : null;
   }
 
+  /** Deny first, standing permissions next, allow-once last; shortcuts number them left to right. */
+  function orderedApprovalOptions(
+    approval: IslandPendingApproval,
+  ): Array<IslandPendingApproval["options"][number]> {
+    const rank = (decision: string) =>
+      decision === "accept" ? 2 : decision === "decline" || decision === "cancel" ? 0 : 1;
+    return [...approval.options].sort((a, b) => rank(a.decision) - rank(b.decision));
+  }
+
   function stepInputGuard(
     state: IslandInputGuardState,
     key: string,
@@ -530,33 +457,6 @@ export function islandModelRuntime() {
   }
 
   /**
-   * Each request id peeks once, for 3 s, the first time it shows up while the island is not
-   * open. Hover or click take over from there; the amber wing stays until then.
-   */
-  function stepAutoPeek(
-    state: IslandAutoPeekState,
-    ids: ReadonlyArray<string>,
-    nowMs: number,
-    canPeek: boolean,
-  ): IslandAutoPeekState {
-    const seen = new Set(state.seen);
-    let fresh = false;
-    for (const id of ids) {
-      if (!seen.has(id)) {
-        seen.add(id);
-        fresh = true;
-      }
-    }
-    const live = new Set(ids);
-    const kept = [...seen].filter((id) => live.has(id));
-    return { seen: kept, until: fresh && canPeek ? nowMs + AUTO_PEEK_MS : state.until };
-  }
-
-  function isAutoPeeking(state: IslandAutoPeekState, nowMs: number): boolean {
-    return nowMs < state.until;
-  }
-
-  /**
    * Modifier taps: a second clean tap within 400 ms opens or closes the island; a lone tap does
    * nothing, so tapping ⌃ for other apps stays harmless.
    */
@@ -574,10 +474,13 @@ export function islandModelRuntime() {
     return { state: { lastTapAt: nowMs }, toggle: false };
   }
 
-  /** Shell size per mode. Hidden is exactly the camera housing (0 px beyond it). */
+  /**
+   * Shell size per mode, on Alcove's measured radii: 10/12 around the compact wings, 12/20 for
+   * the two-row HUD, 18/28 open. Hidden is exactly the camera housing.
+   */
   function shellGeometry(
     mode: IslandMode,
-    current: IslandWing,
+    current: IslandCompact,
     metrics: IslandDisplayMetrics,
     contentHeight: number,
   ): IslandShellGeometry {
@@ -585,44 +488,168 @@ export function islandModelRuntime() {
     const notchH = metrics.notchHeight;
     const pill = !metrics.hasNotch;
     if (mode === "hidden") {
-      return { width: notchW, height: notchH, ear: 0, bottomRadius: pill ? notchH / 2 : 10, pill };
+      return { width: notchW, height: notchH, topRadius: 0, bottomRadius: 12, pill };
     }
-    if (mode === "collapsed") {
+    if (mode === "compact") {
       return {
         width: Math.round(notchW + current.wingWidth * 2),
         height: notchH,
-        ear: pill ? 0 : 8,
-        bottomRadius: pill ? notchH / 2 : 10,
+        topRadius: 10,
+        bottomRadius: 12,
         pill,
       };
     }
-    const width = mode === "peek" ? PEEK_WIDTH : OPEN_WIDTH;
+    if (mode === "hud") {
+      return {
+        width: Math.round(Math.max(HUD_WIDTH, notchW + 2 * 86)),
+        height: notchH + HUD_ROW,
+        topRadius: 12,
+        bottomRadius: 20,
+        pill,
+      };
+    }
     return {
-      // Whole points, so the shoulder arcs meet the body edge without a half-pixel kink.
-      width: Math.round(Math.max(width, notchW + current.wingWidth * 2)),
-      height: notchH + Math.max(0, contentHeight),
-      ear: pill ? 0 : 18,
-      bottomRadius: 24,
+      // Whole points, so the ears meet the body edge without a half-pixel kink.
+      width: Math.round(Math.max(OPEN_WIDTH, notchW + current.wingWidth * 2)),
+      height: Math.round(notchH + Math.max(0, contentHeight)),
+      topRadius: 18,
+      bottomRadius: 28,
       pill,
     };
   }
 
+  /**
+   * Alcove's notch outline as an SVG path, centred in a window `frameWidth` wide: concave
+   * circular ears at the top corners and continuous (squircle-like) bottom corners. Every state
+   * uses the same commands, so CSS can interpolate `d` between them.
+   */
+  function shellPath(geometry: IslandShellGeometry, frameWidth: number, top: number): string {
+    const w = Math.max(40, geometry.width);
+    const h = Math.max(20, geometry.height);
+    const left = (frameWidth - w) / 2;
+    const right = left + w;
+    const f = (value: number) => (Math.round(value * 100) / 100).toString();
+    if (geometry.pill) {
+      const r = Math.min(geometry.bottomRadius, h / 2, w / 2);
+      const c = r * 0.6;
+      const y0 = top;
+      const y1 = top + h;
+      return [
+        "M",
+        f(left + r),
+        f(y0),
+        "L",
+        f(right - r),
+        f(y0),
+        "C",
+        f(right - r + c),
+        f(y0),
+        f(right),
+        f(y0 + r - c),
+        f(right),
+        f(y0 + r),
+        "L",
+        f(right),
+        f(y1 - r),
+        "C",
+        f(right),
+        f(y1 - r + c),
+        f(right - r + c),
+        f(y1),
+        f(right - r),
+        f(y1),
+        "L",
+        f(left + r),
+        f(y1),
+        "C",
+        f(left + r - c),
+        f(y1),
+        f(left),
+        f(y1 - r + c),
+        f(left),
+        f(y1 - r),
+        "L",
+        f(left),
+        f(y0 + r),
+        "C",
+        f(left),
+        f(y0 + r - c),
+        f(left + r - c),
+        f(y0),
+        f(left + r),
+        f(y0),
+        "Z",
+      ].join(" ");
+    }
+    const tr = Math.min(geometry.topRadius, h * 0.48);
+    const br = Math.min(geometry.bottomRadius, h - tr, w * 0.48);
+    const k = br * 0.6;
+    return [
+      "M",
+      f(left - tr),
+      "0",
+      "L",
+      f(right + tr),
+      "0",
+      "A",
+      f(tr),
+      f(tr),
+      "0 0 0",
+      f(right),
+      f(tr),
+      "L",
+      f(right),
+      f(h - br),
+      "C",
+      f(right),
+      f(h - br + k),
+      f(right - br + k),
+      f(h),
+      f(right - br),
+      f(h),
+      "L",
+      f(left + br),
+      f(h),
+      "C",
+      f(left + br - k),
+      f(h),
+      f(left),
+      f(h - br + k),
+      f(left),
+      f(h - br),
+      "L",
+      f(left),
+      f(tr),
+      "A",
+      f(tr),
+      f(tr),
+      "0 0 0",
+      f(left - tr),
+      "0",
+      "Z",
+    ].join(" ");
+  }
+
   return {
     JUST_FINISHED_MS,
-    AUTO_PEEK_MS,
+    HUD_MS,
     HOVER_DWELL_MS,
+    HOVER_LEAVE_MS,
     DOUBLE_TAP_MS,
     PILL_TOP,
     INPUT_GUARD_MS,
     ANSWER_TIMEOUT_MS,
+    OPEN_WIDTH,
     keyOf,
+    requestId,
     isListening,
-    needsYouItems,
-    deriveWing,
+    rows,
+    openRequests,
+    deriveCompact,
+    stepHud,
+    activeHud,
     resolveMode,
-    chooseOpenCard,
-    peekRows,
-    glanceThreads,
+    formatElapsed,
     captureTargets,
     sameTarget,
     threadTitle,
@@ -632,15 +659,15 @@ export function islandModelRuntime() {
     hasControlCharacters,
     acceptedDropLinks,
     inlineApprovalChoices,
+    orderedApprovalOptions,
     stepInputGuard,
     isInputGuarded,
     pruneAnswered,
     nextTarget,
     parseCapturePrefix,
-    stepAutoPeek,
-    isAutoPeeking,
     stepModifierGesture,
     shellGeometry,
+    shellPath,
   };
 }
 

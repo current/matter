@@ -1,29 +1,83 @@
-import type { OrchestrationV2ThreadProjection, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import {
+  deriveMatterAiStatusPhaseFrom,
+  type MatterAiStatusRow,
+} from "@t3tools/client-runtime/matter/ai-status";
+import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 
-import type { IslandActivity, IslandPlanProgress } from "../../../../matter/island/types";
+import type { SidebarThreadStatus } from "../components/Sidebar.logic";
+import type {
+  IslandPhase,
+  IslandPlanProgress,
+  IslandThread,
+} from "../../../../matter/island/types";
 
-const MAX_RECENT_ACTIVITIES = 3;
 const MAX_LABEL_LENGTH = 72;
 
-export interface IslandThreadPreview {
-  readonly latestUserMessage: string | null;
-  readonly latestAssistantMessage: string | null;
-  readonly toolCallCount: number;
-  readonly isStreaming: boolean;
-  readonly currentActivity: IslandActivity | null;
-  readonly recentActivities: ReadonlyArray<IslandActivity>;
-  readonly plan: IslandPlanProgress | null;
+/**
+ * Whether a thread is one the user started and lists: forks count, while subagents, delegated
+ * tasks, side chats and workflow steps live under their parent.
+ */
+export function isIslandMainThread(thread: {
+  readonly archivedAt: unknown;
+  readonly lineage: OrchestrationV2AppThreadLineage;
+  readonly delegatedFrom?: unknown;
+}): boolean {
+  const { lineage } = thread;
+  return (
+    thread.archivedAt === null &&
+    thread.delegatedFrom == null &&
+    lineage.sideChat !== true &&
+    lineage.workflowStep !== true &&
+    lineage.relationshipToParent !== "subagent" &&
+    (lineage.parentThreadId === null || lineage.relationshipToParent === "fork")
+  );
 }
 
-export const EMPTY_ISLAND_THREAD_PREVIEW: IslandThreadPreview = {
-  latestUserMessage: null,
-  latestAssistantMessage: null,
-  toolCallCount: 0,
-  isStreaming: false,
-  currentActivity: null,
-  recentActivities: [],
-  plan: null,
+export type IslandShellState = "needs-you" | "running" | "done" | "failed" | "limited" | "idle";
+
+export function islandShellState(
+  sidebarStatus: SidebarThreadStatus,
+  latestRunStatus: string | undefined,
+): IslandShellState {
+  switch (sidebarStatus) {
+    case "approval":
+    case "input":
+    case "request":
+      return "needs-you";
+    case "preparing":
+    case "working":
+    case "waiting":
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return "running";
+    case "limited":
+      return "limited";
+    case "failed":
+      return "failed";
+    case "ready":
+      if (latestRunStatus === "failed") return "failed";
+      return latestRunStatus === "completed" ? "done" : "idle";
+  }
+}
+
+const STATUS_RANK: Record<IslandThread["status"], number> = {
+  "needs-you": 0,
+  running: 1,
+  done: 2,
+  failed: 2,
+  limited: 2,
 };
+
+/** Needs-you first, then running, then finished; newest first within each. */
+export function orderIslandThreads<
+  T extends { readonly status: IslandThread["status"]; readonly sortAt: number },
+>(entries: ReadonlyArray<T>, limit: number): T[] {
+  return entries
+    .toSorted((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.sortAt - a.sortAt)
+    .slice(0, limit);
+}
 
 function truncateText(text: string, maxLength: number): string {
   const cleaned = text.replace(/\s+/g, " ").trim();
@@ -42,28 +96,61 @@ function isRunningStatus(status: OrchestrationV2TurnItem["status"]): boolean {
 }
 
 /** Short, provider-titled label for a tool turn item; null for non-tool items. */
-export function describeToolItem(item: OrchestrationV2TurnItem): IslandActivity | null {
-  const running = isRunningStatus(item.status);
-  const titled = (kind: IslandActivity["kind"], fallback: string): IslandActivity | null => {
-    const label = truncateText(item.title?.trim() || fallback, MAX_LABEL_LENGTH);
-    return label ? { kind, label, running } : null;
-  };
+export function describeToolItem(item: OrchestrationV2TurnItem): string | null {
+  const titled = (fallback: string) =>
+    truncateText(item.title?.trim() || fallback, MAX_LABEL_LENGTH) || null;
   switch (item.type) {
     case "command_execution":
-      return titled("command", item.input.split("\n")[0] ?? "");
+      return titled(item.input.split("\n")[0] ?? "");
     case "file_change":
-      return titled("edit", basename(item.fileName));
+      return titled(basename(item.fileName));
     case "file_search":
-      return titled("search", item.pattern ?? "");
+      return titled(item.pattern ?? "");
     case "web_search":
-      return titled("web", item.patterns?.[0] ?? "");
+      return titled(item.patterns?.[0] ?? "");
     case "subagent":
-      return titled("agent", item.progress ?? item.prompt.split("\n")[0] ?? "");
-    case "dynamic_tool": {
-      const name = item.toolName ?? "";
-      const kind = /read|view|open/i.test(name) ? "read" : "tool";
-      return titled(kind, name);
-    }
+      return titled(item.progress ?? item.prompt.split("\n")[0] ?? "");
+    case "dynamic_tool":
+      return titled(item.toolName ?? "");
+    default:
+      return null;
+  }
+}
+
+function toStatusRow(item: OrchestrationV2TurnItem): MatterAiStatusRow {
+  switch (item.type) {
+    case "assistant_message":
+    case "proposed_plan":
+      return item.streaming || isRunningStatus(item.status) ? { kind: "streaming-reply" } : null;
+    case "reasoning":
+      return item.streaming || isRunningStatus(item.status)
+        ? { kind: "thinking", delegating: false }
+        : null;
+    case "compaction":
+      return isRunningStatus(item.status) ? { kind: "compacting" } : null;
+    case "subagent":
+      return isRunningStatus(item.status)
+        ? { kind: "tool-group", summaryKind: "agent-tool" }
+        : null;
+    case "command_execution":
+    case "file_change":
+    case "file_search":
+    case "web_search":
+    case "dynamic_tool":
+    case "thread_created":
+      if (!isRunningStatus(item.status)) return null;
+      return {
+        kind: "tool",
+        entry: {
+          id: item.id,
+          createdAt: DateTime.formatIso(item.startedAt ?? item.updatedAt),
+          label: item.title ?? "",
+          tone: "tool",
+          itemType: item.type,
+          ...(item.title ? { toolTitle: item.title } : {}),
+          structuredPayload: item,
+        },
+      };
     default:
       return null;
   }
@@ -84,69 +171,79 @@ function summarizePlan(item: OrchestrationV2TurnItem): IslandPlanProgress | null
   };
 }
 
-export function summarizeThreadProjection(
-  projection: OrchestrationV2ThreadProjection | null,
-): IslandThreadPreview {
-  if (!projection) return EMPTY_ISLAND_THREAD_PREVIEW;
+export interface IslandThreadActivityInput {
+  readonly awaitingUser: boolean;
+  readonly preparingWorktree: boolean;
+}
 
-  let latestUserMessage: string | null = null;
-  let latestAssistantMessage: string | null = null;
-  let isStreaming = false;
-  let latestRunId: string | null = null;
+export interface IslandThreadActivity {
+  readonly phase: IslandPhase;
+  readonly detail: string | null;
+  readonly plan: IslandPlanProgress | null;
+}
 
-  for (let i = projection.messages.length - 1; i >= 0; i -= 1) {
-    const message = projection.messages[i];
-    if (!message) continue;
-    if (latestAssistantMessage === null && message.role === "assistant" && message.text.trim()) {
-      latestAssistantMessage = truncateText(message.text, 520);
-      isStreaming = message.streaming;
-      if (latestRunId === null && message.runId) latestRunId = message.runId;
-    }
-    if (latestUserMessage === null && message.role === "user" && message.text.trim()) {
-      latestUserMessage = truncateText(message.text, 240);
-      if (latestRunId === null && message.runId) latestRunId = message.runId;
-    }
-    if (latestUserMessage !== null && latestAssistantMessage !== null) break;
+/** The parts of a thread projection the activity reads. */
+export interface IslandActivityProjection {
+  readonly runs: ReadonlyArray<{ readonly id: string }>;
+  readonly visibleTurnItems: ReadonlyArray<{ readonly item: OrchestrationV2TurnItem }>;
+}
+
+const activityCache = new WeakMap<
+  IslandActivityProjection,
+  { readonly input: IslandThreadActivityInput; readonly activity: IslandThreadActivity }
+>();
+
+/** The live phase, what it is about and the newest plan's progress, read from the current run. */
+export function deriveIslandThreadActivity(
+  projection: IslandActivityProjection | null,
+  input: IslandThreadActivityInput,
+): IslandThreadActivity {
+  if (projection === null) {
+    return {
+      phase: deriveMatterAiStatusPhaseFrom([], () => null, { ...input, compacting: false }),
+      detail: null,
+      plan: null,
+    };
+  }
+  // The host re-renders on every streamed token; threads that did not change reuse their result.
+  const cached = activityCache.get(projection);
+  if (
+    cached &&
+    cached.input.awaitingUser === input.awaitingUser &&
+    cached.input.preparingWorktree === input.preparingWorktree
+  ) {
+    return cached.activity;
   }
 
-  const targetRunId = projection.runs.at(-1)?.id ?? latestRunId;
-  let toolCallCount = 0;
+  const runId = projection.runs.at(-1)?.id ?? null;
+  const items = projection.visibleTurnItems;
+  let row: MatterAiStatusRow = null;
+  let rowItem: OrchestrationV2TurnItem | null = null;
   let plan: IslandPlanProgress | null = null;
-  const activities: IslandActivity[] = [];
-  for (const visible of projection.visibleTurnItems) {
-    const item = visible.item;
-    if (targetRunId && item.runId && item.runId !== targetRunId) {
-      // Plans outlive the run that wrote them, so keep the newest one from any run.
-      if (item.type === "todo_list") plan = summarizePlan(item) ?? plan;
-      continue;
+  let inCurrentRun = true;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]!.item;
+    if (inCurrentRun && runId !== null && item.runId !== null && item.runId !== runId) {
+      inCurrentRun = false;
     }
-    if (item.type === "todo_list") {
-      plan = summarizePlan(item) ?? plan;
-      continue;
+    if (inCurrentRun && row === null) {
+      row = toStatusRow(item);
+      if (row !== null) rowItem = item;
     }
-    const activity = describeToolItem(item);
-    if (!activity) continue;
-    toolCallCount += 1;
-    activities.push(activity);
+    // Plans outlive the run that wrote them, so the newest one from any run counts.
+    if (plan === null) plan = summarizePlan(item);
+    if (plan !== null && (row !== null || !inCurrentRun)) break;
   }
 
-  let currentActivity: IslandActivity | null = null;
-  for (let i = activities.length - 1; i >= 0; i -= 1) {
-    if (activities[i]?.running) {
-      currentActivity = activities[i] ?? null;
-      activities.splice(i, 1);
-      break;
-    }
-  }
-  const recentActivities = activities.slice(-MAX_RECENT_ACTIVITIES).toReversed();
-
-  return {
-    latestUserMessage,
-    latestAssistantMessage,
-    toolCallCount,
-    isStreaming,
-    currentActivity,
-    recentActivities,
+  const phase = deriveMatterAiStatusPhaseFrom(row === null ? [] : [row], (r) => r, {
+    ...input,
+    compacting: false,
+  });
+  const activity: IslandThreadActivity = {
+    phase,
+    detail: (rowItem ? describeToolItem(rowItem) : null) ?? plan?.currentStep ?? null,
     plan,
   };
+  activityCache.set(projection, { input, activity });
+  return activity;
 }

@@ -58,18 +58,18 @@ describe("Matter Island document", () => {
       typeof islandModelRuntime
     >;
     const snapshot = makeIslandSnapshot({
-      recentThreads: [makeIslandThread({ key: "env:a", status: "running", providerKind: "codex" })],
+      threads: [makeIslandThread({ key: "env:a", status: "running", providerKind: "codex" })],
     });
-    expect(standalone.deriveWing(snapshot, 0).kind).toBe("running");
+    expect(standalone.deriveCompact(snapshot, 0).kind).toBe("running");
     expect(
-      standalone.chooseOpenCard({
+      standalone.resolveMode({
+        open: false,
         dropActive: true,
-        needsYouCount: 1,
-        hasDraft: true,
-        wantsPrompt: true,
-        glanceCount: 1,
+        hover: false,
+        hud: true,
+        compactKind: "running",
       }),
-    ).toBe("drop");
+    ).toBe("open");
   });
 
   it("moves on spring-sampled linear() easings and never loops an animation", () => {
@@ -85,12 +85,12 @@ describe("Matter Island document", () => {
     );
   });
 
-  it("draws a pure black notch with no rim, glow or shadow", () => {
+  it("draws a pure black notch, with Alcove's faint rim and shadow only once it opens", () => {
     const html = buildIslandHtml();
-    expect(html).toContain("background: #000;");
-    expect(html).not.toMatch(/box-shadow/);
-    expect(html).not.toMatch(/drop-shadow/);
-    expect(html).not.toContain("stroke-width: 1.5px; stroke: rgba");
+    expect(html).toContain("#fill { fill: #000; }");
+    expect(html).toMatch(/#rim \{[^}]*opacity: 0;/);
+    expect(html).toContain(".mode-open #rim");
+    expect(html).not.toMatch(/box-shadow:(?![^;]*#000)/);
   });
 });
 
@@ -189,21 +189,12 @@ describe("shouldKeepIslandWindowAlive", () => {
     for (const mainWindowFocused of [true, false]) {
       const running = makeIslandSnapshot({
         mainWindowFocused,
-        recentThreads: [makeIslandThread({ key: "env:a", status: "running" })],
+        threads: [makeIslandThread({ key: "env:a", status: "running" })],
       });
       expect(shouldKeepIslandWindowAlive(running, false, false, 0)).toBe(true);
     }
     const finished = makeIslandSnapshot({
-      doneNotifications: [
-        {
-          key: "env:a",
-          environmentId: "env",
-          threadId: "a",
-          threadTitle: "A",
-          completedAt: 1000,
-          outcome: "completed",
-        },
-      ],
+      threads: [makeIslandThread({ key: "env:a", status: "done", finishedAt: 1000 })],
     });
     expect(shouldKeepIslandWindowAlive(finished, false, false, 1000)).toBe(true);
     expect(shouldKeepIslandWindowAlive(finished, false, false, 5000)).toBe(false);
