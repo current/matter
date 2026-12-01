@@ -1,6 +1,21 @@
 {
   "customNotices": [
     {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
+      "name": "Synara Design (ported as Matter Design)",
+      "sourceUrl": "https://github.com/Emanuele-web04/synara",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": [
+            "Copyright (c) 2026 T3 Tools Inc.",
+            "Copyright (c) 2026 Emanuele Di Pietro"
+          ]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

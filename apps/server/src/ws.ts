@@ -138,6 +138,7 @@ import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
+import { makeMatterDesignRpcHandlers } from "./matter/design/wsCanvasRpc.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -2094,6 +2095,10 @@ export const layerWsRpc = (
       });
 
       const handlers = ServerWsRpcGroup.of({
+        ...makeMatterDesignRpcHandlers({
+          stateDir: config.stateDir,
+          projectExists: (id) => projectService.getShell(id).pipe(Effect.map(Option.isSome)),
+        }),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
         [WS_METHODS.issuesComments]: (input) => issues.comments(input),
