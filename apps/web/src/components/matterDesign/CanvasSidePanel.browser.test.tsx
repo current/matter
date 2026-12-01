@@ -99,7 +99,9 @@ describe("design side panel", () => {
     );
     // The chat is wider; Layers and Comments take 240 px.
     expect(panel().getBoundingClientRect().width).toBe(360);
-    await vi.waitFor(() => expect(document.querySelector('[data-canvas-frame-id="f1"]')).toBeTruthy());
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-canvas-frame-id="f1"]')).toBeTruthy(),
+    );
     const before = frameLeft();
     await page.getByRole("tab", { name: "Layers" }).click();
     await vi.waitFor(() => expect(panel().getBoundingClientRect().width).toBe(240));
@@ -112,7 +114,14 @@ describe("design side panel", () => {
     const y = box.top + 100;
     const fire = (type: string, clientX: number) =>
       edge.dispatchEvent(
-        new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, clientX, clientY: y }),
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          clientX,
+          clientY: y,
+        }),
       );
     fire("pointerdown", x);
     for (const step of [20, 40, 60]) fire("pointermove", x + step);
@@ -148,6 +157,8 @@ describe("design side panel", () => {
     shell({ runtime: { status: "idle" } as EnvironmentThreadShell["runtime"] });
     await expect.element(chatTab.getByRole("img", { name: "Unread reply" })).toBeVisible();
     await chatTab.click();
-    await expect.element(chatTab.getByRole("img", { name: "Unread reply" })).not.toBeInTheDocument();
+    await expect
+      .element(chatTab.getByRole("img", { name: "Unread reply" }))
+      .not.toBeInTheDocument();
   });
 });

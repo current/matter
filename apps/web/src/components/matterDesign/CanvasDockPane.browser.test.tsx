@@ -58,11 +58,17 @@ function setup() {
 
 const pane = (width: number) => (
   <div className="flex h-[520px] flex-col" style={{ width }} data-testid="pane">
-    <CanvasDockPane hostThreadRef={host} environmentId={environmentId} workId="work1" pageId="page1" />
+    <CanvasDockPane
+      hostThreadRef={host}
+      environmentId={environmentId}
+      workId="work1"
+      pageId="page1"
+    />
   </div>
 );
 const inspector = () => document.querySelector('[role="region"][aria-label="Inspector"]');
-const toggle = () => document.querySelector<HTMLButtonElement>("[data-canvas-dock-inspector-toggle]");
+const toggle = () =>
+  document.querySelector<HTMLButtonElement>("[data-canvas-dock-inspector-toggle]");
 const frameIds = () =>
   [...document.querySelectorAll("[data-canvas-frame-id]")].map((node) =>
     node.getAttribute("data-canvas-frame-id"),

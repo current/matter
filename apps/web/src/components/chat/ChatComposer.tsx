@@ -4219,7 +4219,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {composerAttachmentMediaRow}
 
               {composerAttachmentFileList}
-              {!isComposerCollapsedMobile && <MatterDesignComposerChip threadRef={routeThreadRef} />}
+              {!isComposerCollapsedMobile && (
+                <MatterDesignComposerChip threadRef={routeThreadRef} />
+              )}
 
               <div
                 className={cn(
