@@ -498,6 +498,83 @@ describe("handles and outlines", () => {
     }
   });
 
+  it("shows the flex padding and gap handles, in white, only with the pointer on the selection", async () => {
+    using _canvas = setup();
+    serveCanvas(native, work());
+    const { screen, root } = await mountCanvas(work());
+    const move = async (x: number, y: number) => {
+      const point = viewportPoint(root, x, y);
+      pointer(root, "pointermove", point.x, point.y, { buttons: 0 });
+      await nextFrame();
+    };
+    const visibility = () =>
+      new Set(
+        [...root.querySelectorAll<HTMLElement>("[data-canvas-spacing]")].map(
+          (handle) => getComputedStyle(handle).visibility,
+        ),
+      );
+    try {
+      select([{ kind: "layer", frameId: "f1", layerId: "card" }]);
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll("[data-canvas-spacing]")).toHaveLength(5),
+      );
+      expect(visibility()).toEqual(new Set(["hidden"]));
+      // The resize corners stay; only the spacing handles wait.
+      const corner = root.querySelector<HTMLElement>('[data-canvas-handle="se"]')!;
+      expect(getComputedStyle(corner).visibility).toBe("visible");
+      // The card's own padding, then one of its buttons: both are on the selection.
+      await move(200, 100);
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["visible"])));
+      const gap = root.querySelector<HTMLElement>('[data-canvas-spacing="gap"]')!;
+      expect(getComputedStyle(gap).backgroundColor).toBe("rgb(255, 255, 255)");
+      await move(60, 50);
+      await nextFrame();
+      expect(visibility()).toEqual(new Set(["visible"]));
+      // Another layer, then off the canvas.
+      await move(270, 40);
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["hidden"])));
+      await move(200, 100);
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["visible"])));
+      // React derives onPointerLeave from a pointerout to outside the viewport.
+      root.dispatchEvent(
+        new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+      );
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["hidden"])));
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("shows the spacing handles while the inspector's Flex controls have focus", async () => {
+    using _canvas = setup();
+    serveCanvas(native, work());
+    const { screen, root } = await mountCanvas(work(), { inspector: true });
+    const visibility = () =>
+      new Set(
+        [...root.querySelectorAll<HTMLElement>("[data-canvas-spacing]")].map(
+          (handle) => getComputedStyle(handle).visibility,
+        ),
+      );
+    try {
+      select([{ kind: "layer", frameId: "f1", layerId: "card" }]);
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll("[data-canvas-spacing]")).toHaveLength(5),
+      );
+      expect(visibility()).toEqual(new Set(["hidden"]));
+      const gapField = await vi.waitFor(() => {
+        const field = document.querySelector<HTMLInputElement>('input[aria-label="Gap"]');
+        expect(field).toBeTruthy();
+        return field!;
+      });
+      gapField.focus();
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["visible"])));
+      gapField.blur();
+      await vi.waitFor(() => expect(visibility()).toEqual(new Set(["hidden"])));
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("drags a flex gap handle with a live preview and saves the gap once", async () => {
     using _canvas = setup();
     serveCanvas(native, work());

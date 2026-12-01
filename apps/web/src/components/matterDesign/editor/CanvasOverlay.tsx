@@ -27,6 +27,7 @@ import {
   layoutSize,
   measureDistances,
   screenToWorldRect,
+  sizeBadgeParts,
   sizeBadgeText,
   type MeasureLine,
   type WorldRect,
@@ -36,7 +37,7 @@ import { CanvasAgentOutlines } from "./CanvasAgentActivity";
 import { scheduleCommentPinClearance } from "./canvasPinPlacement";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import type { SpacingHandle } from "./canvasGestures";
-import { isLayerLocked, layerLabel, parentSelection } from "./canvasSelection";
+import { isLayerLocked, layerChain, layerLabel, parentSelection } from "./canvasSelection";
 
 /** Set on the viewport while a gesture runs: `pan`, `press`, `drag`, `resize`, `marquee`, `draw`. */
 export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
@@ -44,9 +45,12 @@ export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
 /** The 7×7 white corner handle; the pseudo-element widens what the pointer can grab. */
 const HANDLE_CLASS_NAME =
   "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-background after:absolute after:-inset-1 after:content-['']";
-/** The circular flex padding and gap handles. */
+/**
+ * The circular flex padding and gap handles. White in both themes: they sit on the frame's own
+ * content, not on the app's surface.
+ */
 const SPACING_HANDLE_CLASS_NAME =
-  "pointer-events-auto absolute size-[9px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-background";
+  "pointer-events-auto absolute size-[9px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-white shadow-xs/10";
 /** A flex container needs this much room on screen before its spacing handles show. */
 const SPACING_HANDLE_MIN = 40;
 /** Below this on-screen size an edge keeps its middle for dragging: only corners resize. */
@@ -287,7 +291,8 @@ export const CanvasOverlay = memo(function CanvasOverlay({
     ? { width: sizingModeOf(singleTarget, "width"), height: sizingModeOf(singleTarget, "height") }
     : null;
   const sizingNames = { fit: gt("Fit"), fill: gt("Fill"), relative: gt("Relative") };
-  const chipMeta = (rect: WorldRect) => [sizeBadgeText(rect, singleModes, sizingNames)];
+  const chipParts = (rect: WorldRect) => sizeBadgeParts(rect, singleModes, sizingNames);
+  const chipMeta = (rect: WorldRect) => chipParts(rect).map((part) => part.text);
   const latestChip = useStableCallback(() => ({ single, chipMeta }));
 
   useImperativeHandle(
@@ -397,6 +402,17 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const singleLocked =
     single?.item.kind === "layer" && isLayerLocked(singleIndex, single.item.layerId);
   const showHandles = single && !editingText && !readOnly && !singleLocked;
+  // The padding and gap handles cover the content, so they wait for the pointer on the selection
+  // (hover then names it or a layer inside it); design-editor.css also shows them while the
+  // inspector's Flex controls have focus.
+  const pointerOnSelection =
+    single !== null &&
+    hover !== null &&
+    hover.frameId === single.item.frameId &&
+    (single.item.kind === "frame" ||
+      (hover.kind === "layer" &&
+        singleIndex !== undefined &&
+        layerChain(singleIndex, hover.layerId).includes(single.item.layerId)));
   // Several items: each keeps its outline, and their bounds get the badge.
   const bounds =
     geometry.selection.length > 1 ? unionRect(geometry.selection.map((item) => item.bounds)) : null;
@@ -567,6 +583,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
                 className={cn(
                   SPACING_HANDLE_CLASS_NAME,
                   spacing.axis === "x" ? "cursor-ew-resize" : "cursor-ns-resize",
+                  pointerOnSelection ? "visible" : "invisible",
                   HIDDEN_IN_GESTURE,
                 )}
                 style={{
@@ -579,6 +596,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
             <CanvasMeasureChip
               variant="badge"
               meta={chipMeta(single.rect)}
+              mutedMeta={chipParts(single.rect).map((part) => part.muted)}
               style={{
                 left: single.angle
                   ? screenX(single.bounds.x + single.bounds.width / 2)
