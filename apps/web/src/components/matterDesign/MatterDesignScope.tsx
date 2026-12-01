@@ -1,9 +1,8 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, type ReactNode } from "react";
 
-import { CanvasCacheProvider } from "./canvasWorkCache";
+import { CanvasCacheProvider, matterDesignCacheFor } from "./canvasWorkCache";
 import { installMatterDesignApi, type MatterDesignApi } from "./lib/matterDesignApi";
-import { matterDesignCacheFor } from "./useCanvasLibrary";
 
 /** Mounted scopes, latest last: `ensureMatterDesignApi()` answers for the newest one. */
 const mounted: MatterDesignApi[] = [];

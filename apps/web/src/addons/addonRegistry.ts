@@ -1,5 +1,5 @@
 import type { AddonManifest, AddonRuntimeStatusKind } from "@t3tools/contracts";
-import { BotIcon, CloudIcon, MicIcon, PuzzleIcon } from "lucide-react";
+import { BotIcon, CloudIcon, MicIcon, PaletteIcon, PuzzleIcon } from "lucide-react";
 import { msg } from "gt-react";
 import type { ComponentType } from "react";
 
@@ -50,6 +50,13 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       enabled_unconfigured: msg("Check accounts"),
       auth_required: msg("Needs a claude.ai login"),
     },
+  },
+  "matter-design": {
+    title: msg("Matter Design"),
+    description: msg(
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+    ),
+    Icon: PaletteIcon,
   },
 };
 

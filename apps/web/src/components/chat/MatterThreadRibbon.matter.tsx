@@ -46,6 +46,7 @@ import { OpenInPicker } from "./OpenInPicker";
 import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
+import { MatterDesignRibbonItem } from "../matterDesign/matterDesignEntry";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { resolveThreadDetailsVisibility } from "./threadDetailsItems";
 import {
@@ -455,6 +456,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                 </MenuItemLabel>
               </MenuItem>
             ) : null}
+            <MatterDesignRibbonItem environmentId={props.environmentId} threadId={props.threadId} />
             {hasMoreTopSection ? <MenuSeparator /> : null}
             {showAgents ? (
               <MenuItem
