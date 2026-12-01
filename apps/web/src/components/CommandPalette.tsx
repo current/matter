@@ -79,6 +79,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
+  ScrollTextIcon,
   SettingsIcon,
   MonitorIcon,
   PinIcon,
@@ -96,6 +97,7 @@ import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { openThreadFind } from "./chat/threadFindStore";
+import { openMatterThreadRecap } from "./chat/MatterThreadRecap.matter";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
@@ -1929,6 +1931,20 @@ function OpenCommandPaletteDialog(props: {
       toggleVoiceAssistantHandsFree();
     },
   });
+
+  if (activeThread) {
+    const recapRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:matter-thread-recap",
+      searchTerms: ["recap", "summary", "summarize", "handoff", "catch up", "tldr"],
+      title: gt("Recap this thread"),
+      icon: <ScrollTextIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openMatterThreadRecap(recapRef);
+      },
+    });
+  }
 
   // Matter: Claude Cloud add-on; its API lives on the primary environment.
   if (claudeCloudEnabled) {

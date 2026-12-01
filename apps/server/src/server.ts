@@ -65,6 +65,7 @@ import * as MatterDelegationQueue from "./matter/delegation/MatterDelegationQueu
 import * as VoiceTtsService from "./voiceAssistant/VoiceTtsService.ts";
 import { layerMatterAddonsAndBots } from "./bots/botsHttp.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
+import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
@@ -949,6 +950,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     layerMatterAddonsAndBots,
     layerMatterTasks,
+    layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
     MatterDelegationQueue.layer,
   ),

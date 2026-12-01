@@ -1,0 +1,266 @@
+import type {
+  MatterThreadRecap,
+  MatterThreadRecapResponse,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import * as Schema from "effect/Schema";
+import { useGT } from "gt-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+import {
+  MatterApiError,
+  type MatterApiConfig,
+  matterApiRequest,
+  useMatterApiConfig,
+} from "../../addons/matterApi";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useQuietThreadShell } from "../../state/entities";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { Button } from "../ui/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../ui/dialog";
+import { Skeleton } from "../ui/skeleton";
+import {
+  type MatterRecapProblem,
+  matterRecapMarkdown,
+  matterRecapProblem,
+} from "./matterThreadRecap.logic";
+
+let openRef: ScopedThreadRef | null = null;
+const listeners = new Set<() => void>();
+const emit = () => {
+  for (const listener of listeners) listener();
+};
+
+/** Opens the recap dialog for a thread; opening it is the request that makes a recap. */
+export function openMatterThreadRecap(ref: ScopedThreadRef): void {
+  openRef = ref;
+  emit();
+}
+
+function closeMatterThreadRecap(): void {
+  openRef = null;
+  emit();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** Mounted once beside the chat routes, like the Claude Cloud dialog. */
+export function MatterThreadRecapHost() {
+  const ref = useSyncExternalStore(
+    subscribe,
+    () => openRef,
+    () => null,
+  );
+  if (ref === null) return null;
+  return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} />;
+}
+
+type RecapView =
+  | { readonly phase: "loading"; readonly stale: MatterThreadRecap | null }
+  | { readonly phase: "ready"; readonly recap: MatterThreadRecap }
+  | {
+      readonly phase: "error";
+      readonly problem: MatterRecapProblem;
+      readonly stale: MatterThreadRecap | null;
+    };
+
+const isMatterApiError = Schema.is(MatterApiError);
+
+const toProblem = (error: unknown): MatterRecapProblem =>
+  isMatterApiError(error)
+    ? matterRecapProblem(error)
+    : // A server without the route can answer with the app's HTML page.
+      error instanceof SyntaxError
+      ? "unsupported"
+      : matterRecapProblem({});
+
+/** Shows the cached recap if it is current, else asks the server to make one. */
+async function loadRecap(
+  config: MatterApiConfig,
+  threadId: ThreadId,
+  signal: AbortSignal,
+  setView: (view: RecapView) => void,
+): Promise<void> {
+  const query = `/api/mattr/thread-recap?threadId=${encodeURIComponent(threadId)}`;
+  let stale: MatterThreadRecap | null = null;
+  try {
+    const cached = await matterApiRequest<MatterThreadRecapResponse>(config, query, { signal });
+    if (cached.recap !== null && cached.current) {
+      setView({ phase: "ready", recap: cached.recap });
+      return;
+    }
+    stale = cached.recap;
+    setView({ phase: "loading", stale });
+    const made = await matterApiRequest<MatterThreadRecapResponse>(
+      config,
+      "/api/mattr/thread-recap",
+      { method: "POST", body: { threadId }, signal },
+    );
+    setView(
+      made.recap === null
+        ? { phase: "error", problem: "failed", stale }
+        : { phase: "ready", recap: made.recap },
+    );
+  } catch (error) {
+    if (signal.aborted) return;
+    setView({ phase: "error", problem: toProblem(error), stale });
+  }
+}
+
+function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const config = useMatterApiConfig(props.threadRef.environmentId);
+  const thread = useQuietThreadShell(props.threadRef);
+  const [view, setView] = useState<RecapView>({ phase: "loading", stale: null });
+  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const threadId = props.threadRef.threadId;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the recap from the thread's server while the dialog is open
+  useEffect(() => {
+    if (config === null) return;
+    const controller = new AbortController();
+    void loadRecap(config, threadId, controller.signal, setView);
+    return () => controller.abort();
+  }, [config, threadId]);
+
+  const labels = {
+    goal: gt("Goal"),
+    done: gt("Done so far"),
+    state: gt("Where it stands"),
+    next: gt("Next"),
+  };
+  const shown =
+    view.phase === "ready" ? view.recap : view.phase === "loading" ? view.stale : view.stale;
+  const problemText: Record<MatterRecapProblem, string> = {
+    not_found: gt("This thread no longer exists."),
+    nothing_to_recap: gt("Nothing to recap yet: the agent hasn't replied."),
+    no_account: gt(
+      "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
+    ),
+    failed: gt("Couldn't make a recap. Try again."),
+    unsupported: gt("The server this thread runs on can't make recaps."),
+    offline: gt("Couldn't reach the server this thread runs on."),
+  };
+  const status =
+    view.phase === "loading"
+      ? view.stale === null
+        ? gt("Reading the thread…")
+        : gt("Updating with the newest messages…")
+      : view.phase === "ready"
+        ? gt("Made {age}", { age: formatRelativeTimeLabel(view.recap.generatedAt) })
+        : null;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && closeMatterThreadRecap()}>
+      <DialogPopup className="max-w-lg" data-matter-thread-recap="">
+        <DialogHeader>
+          <DialogTitle>{gt("Recap")}</DialogTitle>
+          <DialogDescription>{thread?.title ?? ""}</DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          {view.phase === "error" ? (
+            <p className="mb-3 text-destructive-foreground text-sm" role="alert">
+              {problemText[view.problem]}
+            </p>
+          ) : null}
+          {shown !== null ? (
+            <div
+              className={view.phase === "ready" ? "space-y-4" : "space-y-4 opacity-60"}
+              aria-busy={view.phase === "loading"}
+            >
+              <RecapSection label={labels.goal}>
+                <p>{shown.goal}</p>
+              </RecapSection>
+              {shown.done.length > 0 ? (
+                <RecapSection label={labels.done}>
+                  <ul className="list-disc space-y-1 ps-4 marker:text-muted-foreground/60">
+                    {shown.done.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </RecapSection>
+              ) : null}
+              <RecapSection label={labels.state}>
+                <p>{shown.state}</p>
+              </RecapSection>
+              {shown.next !== null ? (
+                <RecapSection label={labels.next}>
+                  <p>{shown.next}</p>
+                </RecapSection>
+              ) : null}
+            </div>
+          ) : view.phase === "loading" ? (
+            <div className="space-y-4" aria-busy>
+              {[0.7, 0.9, 0.55].map((width) => (
+                <div key={width} className="space-y-2">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-4" style={{ width: `${width * 100}%` }} />
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </DialogPanel>
+        <DialogFooter className="sm:items-center">
+          <span className="me-auto text-muted-foreground text-xs" aria-live="polite">
+            {status}
+          </span>
+          {view.phase === "error" &&
+          view.problem !== "nothing_to_recap" &&
+          view.problem !== "not_found" &&
+          view.problem !== "unsupported" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (config === null) return;
+                setView({ phase: "loading", stale: view.stale });
+                void loadRecap(config, threadId, new AbortController().signal, setView);
+              }}
+            >
+              {gt("Try again")}
+            </Button>
+          ) : null}
+          {view.phase === "ready" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                copyToClipboard(
+                  matterRecapMarkdown(thread?.title ?? null, view.recap, labels),
+                  undefined,
+                )
+              }
+            >
+              {isCopied ? gt("Copied!") : gt("Copy as Markdown")}
+            </Button>
+          ) : null}
+          <Button size="sm" onClick={closeMatterThreadRecap}>
+            {gt("Done")}
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function RecapSection(props: { readonly label: string; readonly children: React.ReactNode }) {
+  return (
+    <section className="space-y-1">
+      <h3 className="font-medium text-muted-foreground text-xs">{props.label}</h3>
+      <div className="text-foreground text-sm leading-relaxed">{props.children}</div>
+    </section>
+  );
+}

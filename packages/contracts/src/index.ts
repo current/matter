@@ -83,3 +83,4 @@ export * from "./matterAddons.ts";
 export * from "./matterBots.ts";
 export * from "./matterClaudeCloud.ts";
 export * from "./matterTasks.ts";
+export * from "./matterThreadRecap.ts";
