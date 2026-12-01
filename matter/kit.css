@@ -34,6 +34,10 @@
   --mk-pop-ring: rgb(0 0 0 / 8%);
   --mk-pop-shadow: 0 12px 32px -10px rgb(0 0 0 / 20%), 0 2px 6px rgb(0 0 0 / 5%);
   --mk-tip-shadow: 0 4px 14px -4px rgb(0 0 0 / 16%);
+  /* Glass opacity (Settings → Appearance) still scales popups, from a floor that keeps the page
+     behind them an even tint instead of readable shapes: 80% → 94%, 100% → opaque. */
+  --mk-glass: calc(70% + var(--glass-opacity, 80%) * 0.3);
+  --mk-glass-blur: 28px;
 }
 
 /* Popups render in a portal outside the inset card, so they read the root theme. Dark gives them
@@ -49,8 +53,10 @@
   --mk-fill: color-mix(in srgb, var(--foreground) 6%, transparent);
   --mk-fill-hover: color-mix(in srgb, var(--foreground) 10%, transparent);
   --mk-raised: color-mix(in srgb, var(--foreground) 12%, transparent);
-  --mk-pop-ring: rgb(255 255 255 / 9%);
-  --mk-pop-shadow: 0 16px 40px -14px rgb(0 0 0 / 72%), 0 0 0 0.5px rgb(0 0 0 / 40%);
+  --mk-pop-ring: rgb(255 255 255 / 11%);
+  --mk-pop-shadow:
+    inset 0 1px rgb(255 255 255 / 4%), 0 16px 40px -14px rgb(0 0 0 / 72%),
+    0 0 0 0.5px rgb(0 0 0 / 40%);
   --mk-tip-shadow: 0 6px 18px -6px rgb(0 0 0 / 60%);
 }
 
@@ -91,6 +97,26 @@ html[data-theme-id]:not([data-theme-id=""]) {
   display: none;
 }
 
+/* Upstream's glass popups (menus, selects, comboboxes, popovers, toasts, glass tooltips) get the
+   same floor. The composer's input group keeps upstream's glass. */
+.dropdown-glass:not([data-slot="input-group"]) {
+  background: color-mix(in srgb, var(--popover) var(--mk-glass), transparent);
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+}
+
+/* Long selects scroll instead of flipping over the window's title row. */
+@media (min-width: 640px) {
+  [data-slot="select-popup"] [data-slot="select-list"] {
+    max-height: min(var(--available-height), 360px);
+  }
+}
+
+/* In-popup search fields (model picker) keep a quiet hairline while focused, not an accent rule. */
+label > .border-b.focus-within\:border-ring:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
 /* A popover holding a calendar keeps upstream's larger corner. */
 [data-slot="popover-popup"]:has([data-slot="calendar"]) {
   border-radius: var(--mk-radius-panel);
@@ -106,9 +132,9 @@ html[data-theme-id]:not([data-theme-id=""]) {
 .mk-menu {
   border-width: 1px;
   border-style: solid;
-  background: color-mix(in srgb, var(--mk-surface) 86%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 1.14));
-  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 1.14));
+  background: color-mix(in srgb, var(--mk-surface) var(--mk-glass), transparent);
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
   font-size: 13px;
   line-height: 18px;
 }
