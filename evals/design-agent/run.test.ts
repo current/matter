@@ -575,7 +575,11 @@ describe("seeded: a new frame matches the canvas it joins", () => {
     const copy: Step = {
       kind: "call",
       tool: "design_put_frame",
-      input: { ...ids, fromFrameId: "frame_account", frame: { id: "frame_alerts", expectedRevision: 0 } },
+      input: {
+        ...ids,
+        fromFrameId: "frame_account",
+        frame: { id: "frame_alerts", expectedRevision: 0 },
+      },
     };
     const edit: Step = {
       kind: "call",
