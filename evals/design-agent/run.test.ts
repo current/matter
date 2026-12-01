@@ -571,6 +571,32 @@ describe("seeded: a new frame matches the canvas it joins", () => {
       expect(directedCheck(steps, seeded, id)?.pass, id).toBe(false);
   });
 
+  it("counts a frame duplicated from the seed as keeping its ground and fonts", () => {
+    const copy: Step = {
+      kind: "call",
+      tool: "design_put_frame",
+      input: { ...ids, fromFrameId: "frame_account", frame: { id: "frame_alerts", expectedRevision: 0 } },
+    };
+    const edit: Step = {
+      kind: "call",
+      tool: "design_edit_layers",
+      input: {
+        ...ids,
+        edit: {
+          frameId: "frame_alerts",
+          mutationId: "m1",
+          operations: [{ type: "set_text", nodeId: "n1", text: "Notifications" }],
+        },
+      },
+    };
+    const steps: Step[] = [{ kind: "text", text: brief }, read, copy, edit];
+    const failed = gradeCase(seeded, steps)
+      .checks.filter((check) => !check.pass)
+      .map((check) => check.id);
+    expect(failed).not.toContain("seed-ground");
+    expect(failed).not.toContain("seed-fonts");
+  });
+
   it("the fake canvas shows the seed with its styles and a summary", () => {
     const canvas = makeFakeCanvas({
       guideTopics: { guide: "the guide" },
