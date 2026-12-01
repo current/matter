@@ -89,6 +89,7 @@ import * as MatterDesignService from "../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as MatterDesignHandlers from "./toolkits/matterDesign/handlers.ts";
 import {
+  MatterDesignCompareTool,
   MatterDesignImageToolkit,
   MatterDesignReadImageTool,
   MatterDesignScreenshotTool,
@@ -873,18 +874,25 @@ interface ToolImage {
   readonly width: number;
   readonly height: number;
 }
-/** A screenshot, or (design_read_image) a stored `image`. */
+/** A screenshot, (design_read_image) a stored `image`, or (design_compare) `design` and `live`. */
 type ImageToolResult = { readonly [key: string]: unknown } & (
   | { readonly screenshot: ToolImage }
   | { readonly image: ToolImage }
+  | { readonly design: ToolImage; readonly live: ToolImage }
 );
+const IMAGE_RESULT_KEYS = ["screenshot", "image", "design", "live"] as const;
 
-/** The image, and the rest of the result with only the image's type and size. */
+/** The images, in key order, and the rest of the result with only each image's type and size. */
 function splitImageResult(result: ImageToolResult) {
-  const key = "screenshot" in result ? "screenshot" : "image";
-  const { [key]: screenshot, ...rest } = result as Record<string, ToolImage>;
-  const { mimeType, width, height } = screenshot!;
-  return { screenshot: screenshot!, metadata: { ...rest, [key]: { mimeType, width, height } } };
+  const metadata: Record<string, unknown> = { ...result };
+  const images: ToolImage[] = [];
+  for (const key of IMAGE_RESULT_KEYS) {
+    if (!(key in result)) continue;
+    const image = (result as Record<string, ToolImage>)[key]!;
+    images.push(image);
+    metadata[key] = { mimeType: image.mimeType, width: image.width, height: image.height };
+  }
+  return { images, metadata };
 }
 
 /** Expose only undescribed failures' tags; remote messages may contain renderer or device output. */
@@ -982,18 +990,18 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
           Effect.matchCauseEffect({
             onFailure: imageToolFailure(tool.name, operation, failureText),
             onSuccess: ({ encodedResult }) => {
-              const { metadata, screenshot } = splitImageResult(encodedResult as ImageToolResult);
+              const { metadata, images } = splitImageResult(encodedResult as ImageToolResult);
               return Effect.succeed(
                 new McpSchema.CallToolResult({
                   isError: false,
                   structuredContent: metadata,
                   content: [
                     { type: "text", text: JSON.stringify(metadata) },
-                    {
+                    ...images.map((image) => ({
                       type: "image" as const,
-                      data: new Uint8Array(Buffer.from(screenshot.data, "base64")),
-                      mimeType: screenshot.mimeType,
-                    },
+                      data: new Uint8Array(Buffer.from(image.data, "base64")),
+                      mimeType: image.mimeType,
+                    })),
                   ],
                 }),
               );
@@ -1931,10 +1939,12 @@ const registerMatterDesignImages = Effect.fn("McpHttpServer.registerMatterDesign
     const design = yield* MatterDesignService.MatterDesignService;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projects = yield* ProjectService.ProjectService;
+    const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
     const built = yield* decodeAsAdvertised(MatterDesignImageToolkit);
     for (const [tool, operation, fallback] of [
       [MatterDesignScreenshotTool, "screenshot", "Design screenshot failed."],
       [MatterDesignReadImageTool, "read image", "Reading the design image failed."],
+      [MatterDesignCompareTool, "compare", "Comparing the design with the build failed."],
     ] as const)
       yield* registerImageTool(
         tool,
@@ -1947,6 +1957,7 @@ const registerMatterDesignImages = Effect.fn("McpHttpServer.registerMatterDesign
             Effect.provideService(MatterDesignService.MatterDesignService, design),
             Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
             Effect.provideService(ProjectService.ProjectService, projects),
+            Effect.provideService(PreviewAutomationBroker.PreviewAutomationBroker, broker),
           ),
         operation,
         (error) =>

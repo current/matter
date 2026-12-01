@@ -13,10 +13,12 @@ import {
   CanvasResourceUpdateInput,
   DesignFrameHeight,
   DesignFrameId,
+  DesignFrameLiveUrl,
   DesignFramePutInput,
   DesignLayerId,
   DesignLayersEditInput,
   OrchestratorMcpFailure,
+  PreviewTabId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
@@ -25,6 +27,7 @@ import * as MatterDesignService from "../../../matter/design/MatterDesignService
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 import { GetTokensTool, ImportProjectTokensTool, SetTokensTool } from "./tokenTools.ts";
@@ -332,7 +335,7 @@ const EditLayersTool = Tool.make("design_edit_layers", {
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
-  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. liveUrl links a frame to the page of the running app it is built as (a URL, or a route like "/settings" on the preview tab's site; null clears it), for design_compare. ${GUIDE_FIRST}`,
   parameters: CanvasPageLayoutInput,
   success: Result,
 })
@@ -476,10 +479,47 @@ export const MatterDesignReadImageTool = Tool.make("design_read_image", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const CompareImage = Schema.Struct({
+  mimeType: Schema.Literals(["image/png", "image/jpeg"]),
+  data: Schema.String,
+  width: Schema.Int,
+  height: Schema.Int,
+});
+
+/** Matter fork: a coding agent checks its build against the design; it needs no design guide. */
+export const MatterDesignCompareTool = Tool.make("design_compare", {
+  failure: shared.failure,
+  dependencies: [...shared.dependencies, PreviewAutomationBroker.PreviewAutomationBroker],
+  description:
+    "Check the page you built against its design: returns two images, the design frame as Matter renders it and the live page in your preview tab, sized to the frame's width. Uses the frame's liveUrl (set with design_update_layout) unless url gives one; a route like /settings opens on the preview tab's site. Call it after building or changing a screen from a design, fix what differs, and compare again. Needs an open Matter window and the preview browser.",
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    url: Schema.optional(DesignFrameLiveUrl),
+    tabId: Schema.optional(PreviewTabId),
+  }),
+  success: Schema.Struct({
+    workId: Schema.String,
+    pageId: Schema.String,
+    frameId: Schema.String,
+    title: Schema.String,
+    frameSize: Schema.Struct({ width: Schema.Int, height: Schema.Int }),
+    url: Schema.String,
+    tabId: Schema.String,
+    viewport: Schema.NullOr(Schema.Struct({ width: Schema.Int, height: Schema.Int })),
+    review: Schema.String,
+    design: CompareImage,
+    live: CompareImage,
+  }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 /** Tools whose results carry an image, registered so it reaches the model as image content. */
 export const MatterDesignImageToolkit = Toolkit.make(
   MatterDesignScreenshotTool,
   MatterDesignReadImageTool,
+  MatterDesignCompareTool,
 );
 
 export const MatterDesignToolkit = Toolkit.make(
