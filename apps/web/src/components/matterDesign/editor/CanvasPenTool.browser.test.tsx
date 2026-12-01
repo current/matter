@@ -145,6 +145,12 @@ describe("the pen tool", () => {
       await expect
         .element(page.getByRole("button", { name: "Add Background", exact: true }))
         .toBeVisible();
+      // Beside Shape stroke, an unset Border and Outline for the box stay out of the way.
+      expect(document.body.textContent).toContain("Shape stroke");
+      for (const name of ["Add Border", "Add Outline"])
+        expect(page.getByRole("button", { name, exact: true }).elements()).toHaveLength(0);
+      // The box grows out to whole pixels, so its X, Y, W and H read as round numbers.
+      for (const value of [left, top, width, height]) expect(Number.isInteger(value)).toBe(true);
     } finally {
       await screen.unmount();
     }

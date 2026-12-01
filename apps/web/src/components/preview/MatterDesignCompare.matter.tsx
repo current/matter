@@ -1,13 +1,7 @@
 import type { PreviewViewportSetting, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { Columns2Icon, LayersIcon, XIcon } from "lucide-react";
-import {
-  useEffect,
-  useState,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from "react";
+import { useEffect, useState, type ReactNode, type Ref, type RefObject } from "react";
 
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import type { ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
@@ -70,7 +64,16 @@ export function MatterDesignCompareBody(props: {
         <CompareToolbar compareKey={compareKey} comparison={comparison} />
       ) : null}
       <div ref={setRoot} className="relative flex min-h-0 flex-1">
-        <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+        {/* Side by side, a streamed page sizes its canvas by its own aspect instead of
+            letterboxing it to the column's centre, so page and frame both start under their
+            headers. Taller pages still fit the column (centred, as the surface maps input). */}
+        <div
+          ref={bodyRef}
+          className={cn(
+            "relative min-h-0 flex-1 overflow-hidden",
+            side && "[&_canvas.object-contain]:h-auto [&_canvas.object-contain]:max-h-full",
+          )}
+        >
           {children}
         </div>
         {comparison && compareKey ? (

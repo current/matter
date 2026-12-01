@@ -149,7 +149,7 @@ describe("present mode", () => {
   it("shows the link a layer clicks through, from the linked layer holding it", async () => {
     resetCanvasStores();
     useCanvasPrototypeStore.getState().setTab("prototype");
-    const linked = workOf([
+    const frames = workOf([
       frameOf("details", [element("panel", "width:120px;height:80px")], ["panel"], {
         title: "Details",
         x: 500,
@@ -160,6 +160,7 @@ describe("present mode", () => {
           element("cta", "width:100px;height:40px", ["label"], "div", {
             "data-link-to": "details",
             "data-name": "CTA",
+            "data-instance-of": "c1",
           }),
           element("label", "display:block;height:20px"),
         ],
@@ -167,6 +168,20 @@ describe("present mode", () => {
         { title: "Home" },
       ),
     ]);
+    const linked = {
+      ...frames,
+      components: [
+        {
+          id: "c1",
+          name: "Button",
+          variant: { kind: "primary" },
+          pageId: "page1",
+          frameId: "details",
+          layerId: "panel",
+          createdAt: frames.createdAt,
+        },
+      ],
+    };
     serveCanvas(native, linked);
     await mountCanvas(linked, { inspector: true });
     select([{ kind: "layer", frameId: "home", layerId: "label" }]);
@@ -177,8 +192,9 @@ describe("present mode", () => {
       ).toContain("Details"),
     );
     const hint = document.querySelector("[data-canvas-inherited-link]");
-    expect(hint?.textContent).toContain("CTA");
-    await page.getByRole("button", { name: "Select", exact: true }).click();
+    // An instance is named as the canvas labels it, not by its layer name.
+    expect(hint?.textContent).toContain("Via Button · kind=primary");
+    await page.getByRole("button", { name: "Select layer", exact: true }).click();
     await vi.waitFor(() =>
       expect(document.querySelector("[data-canvas-inherited-link]")).toBeNull(),
     );

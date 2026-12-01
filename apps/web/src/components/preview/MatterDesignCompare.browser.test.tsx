@@ -161,4 +161,44 @@ describe("Compare with build in the preview", () => {
     await vi.waitFor(() => expect(overlay()).toBeTruthy());
     expect(overlay()!.style.width).toBe("800px");
   });
+
+  it("starts a streamed page at the top of its column side by side, not letterboxed to the middle", async () => {
+    using _stores = resetStores();
+    showDesignComparison(key, {
+      title: "Settings",
+      imageUrl: URL.createObjectURL(new Blob(["png"], { type: "image/png" })),
+      width: 1440,
+      height: 900,
+    });
+    await using screen = await render(
+      <div className="flex h-[600px] w-[800px]">
+        <MatterDesignCompareBody
+          bodyRef={null}
+          threadRef={threadRef}
+          tabId="tab1"
+          runtimeTabId={null}
+          zoomFactor={1}
+          serverSurface={null}
+        >
+          <canvas
+            data-stream=""
+            width={1440}
+            height={900}
+            className="block size-full object-contain"
+          />
+        </MatterDesignCompareBody>
+      </div>,
+    );
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas[data-stream]")!;
+    const column = canvas.parentElement!.getBoundingClientRect();
+    // Overlaid, the canvas fills the column and draws the page letterboxed to its middle.
+    expect(canvas.getBoundingClientRect().height).toBe(column.height);
+
+    await screen.getByRole("button", { name: "Side by side" }).click();
+    await vi.waitFor(() => {
+      const rect = canvas.getBoundingClientRect();
+      expect(rect.top).toBe(canvas.parentElement!.getBoundingClientRect().top);
+      expect(rect.height).toBeCloseTo((rect.width * 900) / 1440, 0);
+    });
+  });
 });

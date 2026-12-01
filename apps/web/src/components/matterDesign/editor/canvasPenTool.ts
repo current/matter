@@ -629,19 +629,23 @@ const PEN_DEFAULT_STROKE = "#000000";
 
 /**
  * The size and offset of an SVG fitted to its path: a viewBox from 0,0 the size of the path's
- * bounds (at least 1, since an empty viewBox renders nothing), and the path moved into it.
+ * bounds grown out to whole pixels (at least 1, since an empty viewBox renders nothing), and the
+ * path moved into it. Whole-pixel boxes keep the layer's X, Y, W and H round, as the size badge
+ * shows them; the path keeps its exact place inside.
  */
 export function fitPathBox(path: PenPath): { path: PenPath; box: PenBounds } | null {
   const rounded = roundPath(path);
   const bounds = pathBounds(rounded);
   if (!bounds) return null;
+  const x = Math.floor(round(bounds.x));
+  const y = Math.floor(round(bounds.y));
   return {
-    path: roundPath(translatePath(rounded, -bounds.x, -bounds.y)),
+    path: roundPath(translatePath(rounded, -x, -y)),
     box: {
-      x: round(bounds.x),
-      y: round(bounds.y),
-      width: Math.max(1, round(bounds.width)),
-      height: Math.max(1, round(bounds.height)),
+      x,
+      y,
+      width: Math.max(1, Math.ceil(round(bounds.x + bounds.width)) - x),
+      height: Math.max(1, Math.ceil(round(bounds.y + bounds.height)) - y),
     },
   };
 }
