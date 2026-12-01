@@ -33,6 +33,7 @@ import {
   type WorldRect,
 } from "./canvasMeasure";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { CanvasComponentChrome } from "../components/CanvasComponentChrome";
 import { CanvasAgentOutlines } from "./CanvasAgentActivity";
 import { CanvasGradientHandles } from "./CanvasGradientHandles";
 import { CanvasLayoutGrids } from "./CanvasLayoutGrids";
@@ -458,6 +459,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   return (
     <div ref={container} className="pointer-events-none absolute inset-0" aria-hidden>
       <CanvasLayoutGrids frames={frames} />
+      <CanvasComponentChrome root={root} />
       <CanvasAgentOutlines
         frames={frames}
         agentFrames={agentFrames}

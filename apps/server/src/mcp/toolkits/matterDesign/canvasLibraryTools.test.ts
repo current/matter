@@ -201,6 +201,8 @@ const dispatch = (ops: Operations, name: string, args: never, call: DesignCall) 
     design_get_tokens: (a) => ops.getTokens(a),
     design_set_tokens: (a, c) => ops.setTokens(a, c),
     design_import_project_tokens: (a, c) => ops.importProjectTokens(a, c),
+    design_components: (a) => ops.listComponents(a),
+    design_create_component: (a, c) => ops.createComponents(a, c),
     design_export: (a, c) => ops.exportFiles(a, c),
     design_font_info: (a) => ops.fontInfo(a),
     design_read_image: (a, c) => ops.readImage(a, c),
@@ -1605,6 +1607,7 @@ describe("tool surface and guide", () => {
     "design_add_font",
     "design_import_asset",
     "design_reply_comment",
+    "design_create_component",
     "design_finish",
     "design_set_tokens",
     "design_import_project_tokens",
@@ -2569,4 +2572,171 @@ it("keeps motion, reports what cannot play and screenshots it at a chosen time",
   expect(JSON.parse((shot.content[0] as { text: string }).text)).toMatchObject({ time: 150 });
   const pageShot = await invoke("design_screenshot", { ...page, time: 150 });
   expect(textOf(pageShot)).toContain("time needs the frameId");
+});
+
+it("brings the keyframes a layer cloned from another frame runs", async () => {
+  const { store, invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  jsonOf(
+    await invoke("design_put_frame", {
+      ...page,
+      frame: {
+        id: "home",
+        title: "Home",
+        html: '<div class="hero">Hi</div>',
+        css: ".hero{animation:rise .3s ease-out both} @keyframes rise{from{opacity:0}} @keyframes spare{to{opacity:1}}",
+        width: 390,
+        expectedRevision: 0,
+      },
+    }),
+  );
+  jsonOf(
+    await invoke("design_put_frame", {
+      ...page,
+      frame: { id: "other", title: "Other", html: "", width: 390, expectedRevision: 0 },
+    }),
+  );
+  const heroId = (await store.get("work")).pages[0]!.frames[0]!.layers.roots[0]!;
+  const cloned = jsonOf(
+    await invoke("design_edit_layers", {
+      ...page,
+      edit: {
+        frameId: "other",
+        mutationId: "clone",
+        operations: [
+          { type: "insert_html", parentId: null, html: `<x-clone layer-id="${heroId}"></x-clone>` },
+        ],
+      },
+    }),
+  );
+  expect(JSON.stringify(cloned.ignoredStyles ?? {})).not.toContain("rise");
+  const other = (await store.get("work")).pages[0]!.frames.find((item) => item.id === "other")!;
+  expect(other.keyframes?.map((rule) => rule.name)).toEqual(["rise"]);
+});
+
+describe("components and prototype links", () => {
+  async function buttonComponent(invoke: Awaited<ReturnType<typeof setup>>["invoke"]) {
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    for (const id of ["kit", "home", "next"])
+      jsonOf(
+        await invoke("design_put_frame", {
+          ...page,
+          frame: { id, title: id, html: "", width: 390, height: 300, expectedRevision: 0 },
+        }),
+      );
+    const made = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "kit",
+          mutationId: "button",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: '<button style="padding:8px 16px;background:#111;color:#fff"><span>Save</span></button>',
+            },
+          ],
+        },
+      }),
+    );
+    return made.createdNodeIds[0] as string;
+  }
+
+  it("creates a component, lists it, places instances and reports them", async () => {
+    const { invoke } = await setup();
+    const mainId = await buttonComponent(invoke);
+    const created = jsonOf(
+      await invoke("design_create_component", {
+        ...page,
+        components: [{ frameId: "kit", layerId: mainId, name: "Button" }],
+      }),
+    );
+    expect(created.created).toEqual([
+      { id: expect.any(String), label: "Button", textProps: ["label"] },
+    ]);
+    const listed = jsonOf(await invoke("design_components", { workId: "work" }));
+    expect(listed.components[0]).toMatchObject({
+      name: "Button",
+      textProps: { label: { text: "Save" } },
+      instances: 0,
+    });
+    const placed = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "place",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: `<x-instance component="button" props='{"label":"Publish"}'></x-instance>`,
+            },
+          ],
+        },
+      }),
+    );
+    expect(placed.instances).toEqual([{ layerId: expect.any(String), component: "Button" }]);
+    const canvas = jsonOf(await invoke("design_read_canvas", page));
+    expect(canvas.components).toMatchObject({
+      count: 1,
+      components: [{ name: "Button", textProps: ["label"], instances: 1 }],
+    });
+    const code = textOf(await invoke("design_read_code", { ...page, frameId: "home" }));
+    expect(code).toContain('function Button({ label = "Save", style })');
+    expect(code).toContain('<Button label="Publish" />');
+  });
+
+  it("names unknown components and their variants in the refusal", async () => {
+    const { invoke } = await setup();
+    await buttonComponent(invoke);
+    const refused = await invoke("design_edit_layers", {
+      ...page,
+      edit: {
+        frameId: "home",
+        mutationId: "unknown",
+        operations: [
+          {
+            type: "insert_html",
+            parentId: null,
+            html: `<x-instance component="Card"></x-instance>`,
+          },
+        ],
+      },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain('No component named "Card"');
+  });
+
+  it("wires links with data-link-to and reports flow starts and broken links", async () => {
+    const { invoke } = await setup();
+    const mainId = await buttonComponent(invoke);
+    jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "kit",
+          mutationId: "link",
+          operations: [
+            {
+              type: "set_attributes",
+              nodeId: mainId,
+              attributes: { "data-link-to": "next", "data-link-transition": "slide left 300ms" },
+            },
+          ],
+        },
+      }),
+    );
+    jsonOf(
+      await invoke("design_update_layout", { ...page, frames: [{ id: "kit", flowStart: true }] }),
+    );
+    let canvas = jsonOf(await invoke("design_read_canvas", page));
+    expect(canvas.prototype).toEqual({ flowStarts: ["kit"], links: 1 });
+    jsonOf(
+      await invoke("design_update_layout", { ...page, frames: [{ id: "next", remove: true }] }),
+    );
+    canvas = jsonOf(await invoke("design_read_canvas", page));
+    expect(canvas.prototype.brokenLinks).toEqual([`kit/${mainId} → next`]);
+  });
 });

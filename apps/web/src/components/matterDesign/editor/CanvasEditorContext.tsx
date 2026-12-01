@@ -552,6 +552,10 @@ export function CanvasEditorProvider({
           description: cause instanceof Error ? cause.message : undefined,
         }),
       }),
+    changeComponents: (operation) => {
+      const workId = getEditor().work.id;
+      return runCanvasWrite(cache, workId, () => cache.api.changeComponents({ workId, operation }));
+    },
     fail,
   });
 

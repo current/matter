@@ -337,6 +337,7 @@ export function invertLayout(
             ...(patch.locked !== undefined ? { locked: frame.locked === true } : {}),
             ...(patch.layoutGrid !== undefined ? { layoutGrid: frame.layoutGrid ?? null } : {}),
             ...(patch.tokenMode !== undefined ? { tokenMode: frame.tokenMode ?? null } : {}),
+            ...(patch.flowStart !== undefined ? { flowStart: frame.flowStart === true } : {}),
           },
         ];
       }),

@@ -395,6 +395,73 @@ export const CanvasTokenOperation = Schema.Union([
 ]);
 export type CanvasTokenOperation = typeof CanvasTokenOperation.Type;
 
+/** Components a work holds at most. */
+export const CANVAS_MAX_COMPONENTS = 200;
+/** A variant property or text property name: `size`, `state`, `label`. */
+export const CanvasComponentPropName = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/),
+);
+const CanvasComponentPropValue = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,39}$/),
+);
+const CanvasComponentName = TrimmedNonEmptyString.check(Schema.isMaxLength(80));
+/**
+ * A component: its main is a layer of one of the work's frames, and its instances are layers
+ * whose root names it in `data-instance-of` (see `designCanvasComponents.ts`). Components that
+ * share a name and each carry a `variant` form a set (`size=sm`, `state=hover`).
+ */
+export const CanvasComponent = Schema.Struct({
+  id: CanvasId,
+  name: CanvasComponentName,
+  pageId: CanvasId,
+  frameId: DesignFrameId,
+  layerId: DesignLayerId,
+  variant: Schema.optional(Schema.Record(CanvasComponentPropName, CanvasComponentPropValue)),
+  /** Text properties: the main's element whose text each one sets. */
+  textProps: Schema.optional(Schema.Record(CanvasComponentPropName, DesignLayerId)),
+  createdAt: Schema.String,
+});
+export type CanvasComponent = typeof CanvasComponent.Type;
+const LayerTarget = { pageId: CanvasId, frameId: DesignFrameId, layerId: DesignLayerId };
+/**
+ * Component changes. `create` makes a layer a main; `delete` removes the component and turns its
+ * instances into plain layers; `detach` does that for one top-level instance; `reset` drops an
+ * instance's overrides (all, or those listed by `designInstanceOverrideId`); `swap` replaces a
+ * nested instance with a fresh instance of another component, keeping its place.
+ */
+export const CanvasComponentChangeInput = Schema.Struct({
+  workId: CanvasId,
+  operation: Schema.Union([
+    Schema.Struct({
+      type: Schema.Literal("create"),
+      id: CanvasId,
+      name: CanvasComponentName,
+      ...LayerTarget,
+      variant: Schema.optional(Schema.Record(CanvasComponentPropName, CanvasComponentPropValue)),
+      textProps: Schema.optional(Schema.Record(CanvasComponentPropName, DesignLayerId)),
+    }),
+    Schema.Struct({
+      type: Schema.Literal("update"),
+      id: CanvasId,
+      name: Schema.optional(CanvasComponentName),
+      variant: Schema.optional(
+        Schema.NullOr(Schema.Record(CanvasComponentPropName, CanvasComponentPropValue)),
+      ),
+    }),
+    Schema.Struct({ type: Schema.Literal("delete"), id: CanvasId }),
+    Schema.Struct({ type: Schema.Literal("detach"), ...LayerTarget }),
+    Schema.Struct({
+      type: Schema.Literal("reset"),
+      ...LayerTarget,
+      overrides: Schema.optional(
+        Schema.Array(Schema.String.check(Schema.isMaxLength(400))).check(Schema.isMaxLength(200)),
+      ),
+    }),
+    Schema.Struct({ type: Schema.Literal("swap"), ...LayerTarget, componentId: CanvasId }),
+  ]),
+});
+export type CanvasComponentChangeInput = typeof CanvasComponentChangeInput.Type;
+
 const ResourceFields = {
   id: CanvasId,
   title: Title,
@@ -436,6 +503,10 @@ export const CanvasWork = Schema.Struct({
   /** Other works' tokens linked in, read-only. */
   tokenLibraries: Schema.optional(
     Schema.Array(CanvasTokenLibrary).check(Schema.isMaxLength(CANVAS_MAX_TOKEN_LIBRARIES)),
+  ),
+  /** The work's components; absent when it has none. */
+  components: Schema.optional(
+    Schema.Array(CanvasComponent).check(Schema.isMaxLength(CANVAS_MAX_COMPONENTS)),
   ),
 });
 export type CanvasWork = typeof CanvasWork.Type;
@@ -577,6 +648,8 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   layoutGrid: Schema.optional(Schema.NullOr(DesignLayoutGrid)),
   /** The token mode the frame renders in; null follows its page again. */
   tokenMode: Schema.optional(Schema.NullOr(CanvasTokenModeId)),
+  /** Marks or unmarks the frame as a prototype flow's start. */
+  flowStart: Schema.optional(Schema.Boolean),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({

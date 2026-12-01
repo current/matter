@@ -73,6 +73,12 @@ import {
   type MatterDesignGuideTopic,
 } from "./guide.ts";
 import { makeDesignTokenOperations, tokenSummary } from "./designTokens.ts";
+import {
+  componentSummary,
+  createdInstances,
+  makeDesignComponentOperations,
+  prototypeSummary,
+} from "./designComponents.ts";
 
 /** How long a frame shows "agent working" after the agent's latest read or write. */
 const ACTIVITY_TTL_MS = 40_000;
@@ -155,6 +161,15 @@ const frameSize = (frame: DesignFrame) => ({
   height: frame.height,
   heightMode: frame.heightMode ?? "fixed",
 });
+
+/** The page's flow starts and links, only when it has some. */
+const withPrototype = (frames: readonly DesignFrame[]) => {
+  const prototype = prototypeSummary(frames);
+  return prototype ? { prototype } : {};
+};
+/** Instances an edit placed, only when it placed some. */
+const withInstances = (instances: readonly { layerId: string; component: string }[]) =>
+  instances.length > 0 ? { instances } : {};
 
 /** Styles that do nothing where they sit, listed only when there are some. */
 const withIgnored = (lines: readonly string[]) =>
@@ -598,6 +613,8 @@ export function makeDesignToolOperations(input: {
           work.pages.flatMap((entry) => entry.frames.flatMap(designFrameStyles)),
         ),
         tokens: tokenSummary(work),
+        components: componentSummary(work),
+        ...withPrototype(page.frames),
       };
     },
 
@@ -860,6 +877,7 @@ export function makeDesignToolOperations(input: {
         revision: result.frame.revision,
         ...frameSize(result.frame),
         createdNodeIds: result.createdNodeIds,
+        ...withInstances(createdInstances(result.work, result.frame, result.createdNodeIds)),
         ...(result.duplicates.length > 0
           ? {
               duplicates: result.duplicates.map((copy) => ({
@@ -1037,6 +1055,7 @@ export function makeDesignToolOperations(input: {
           tokens: designWorkTokens(work),
           tokenModes: designTokenModes(work),
           tokenMode: nonDefaultMode(work, args.pageId, frame),
+          work,
         }),
       };
     },
@@ -1216,6 +1235,7 @@ export function makeDesignToolOperations(input: {
               flavor: args.codeFormat === "tailwind" ? "tailwind" : "css",
               title: `${work.title} / ${target.label}`,
               date: new Date(),
+              work,
             }),
           ),
           details: { frameId: target.frame.id, layerId: target.layerId ?? null },
@@ -1424,6 +1444,7 @@ export function makeDesignToolOperations(input: {
     },
 
     ...makeDesignTokenOperations(store),
+    ...makeDesignComponentOperations(store),
 
     /** Ends the caller's design session (or only its work on some frames): indicators clear. */
     finish(args: { frameIds?: readonly string[] | undefined }, call: DesignCall) {

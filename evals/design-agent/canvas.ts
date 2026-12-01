@@ -78,6 +78,7 @@ export const makeFakeCanvas = (options: {
   ) => unknown;
 }) => {
   const workId = "work_1";
+  const components = new Set<string>();
   const pageId = "page_1";
   let created = options.seed !== undefined;
   let title = options.seed === undefined ? "Untitled" : "Household settings";
@@ -458,6 +459,24 @@ export const makeFakeCanvas = (options: {
       }
       case "design_list_comments":
         return text({ comments: [] });
+      // Components are acknowledged by name; <x-instance> stays an unknown element here.
+      case "design_create_component": {
+        const made = Array.isArray(input.components) ? input.components : [];
+        for (const item of made as Array<Record<string, unknown>>)
+          if (typeof item.name === "string") components.add(item.name);
+        return text({
+          workId,
+          created: [...made].map((item, index) => ({
+            id: `component_${index + 1}`,
+            label: String((item as Record<string, unknown>).name),
+          })),
+        });
+      }
+      case "design_components":
+        return text({
+          workId,
+          components: [...components].map((name) => ({ name, instances: 0 })),
+        });
       // The eval has no project folder, so an import finds nothing, as on a bare chat.
       case "design_get_tokens":
         return text({ workId, hash: String(tokens.size), tokens: [...tokens.values()] });

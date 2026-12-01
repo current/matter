@@ -189,10 +189,43 @@ export type DesignImportOptions = {
    * the root's style patched by `style`. Without it the tag is a plain neutral element.
    */
   clone?: (source: { layerId: string; style: string }) => DesignLayerTree;
+  /**
+   * A fresh instance for `<x-instance component="…" props='{"label":"Save"}' style="…">`.
+   * Without it the tag is a plain neutral element.
+   */
+  instance?: (source: {
+    component: string;
+    props: Record<string, string>;
+    style: string;
+  }) => DesignLayerTree;
 };
 
 /** Matter's tag for reusing a layer inside inserted HTML. */
 const DESIGN_CLONE_TAG = "x-clone";
+/** Matter's tag for placing a component's instance inside inserted HTML. */
+const DESIGN_INSTANCE_TAG = "x-instance";
+
+/** `props='{"label":"Save","size":"sm"}'`: a flat JSON object; numbers and booleans as text. */
+function instanceProps(source: string | undefined): Record<string, string> {
+  if (source === undefined || !source.trim()) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    throw new Error(
+      `<${DESIGN_INSTANCE_TAG}> props must be a JSON object, e.g. props='{"label":"Save"}'.`,
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    throw new Error(`<${DESIGN_INSTANCE_TAG}> props must be a JSON object of text values.`);
+  return Object.fromEntries(
+    Object.entries(parsed).flatMap(([key, value]) =>
+      typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+        ? [[key, String(value)]]
+        : [],
+    ),
+  );
+}
 
 /** The first 10 items, then a count of the rest. */
 const listOf = (items: ReadonlySet<string>) =>
@@ -608,6 +641,28 @@ export function importDesignLayers(
       nodes.push({ id, type: "element", tag: DESIGN_SHADER_TAG, attributes, children: [] });
       return [id, ...after];
     }
+    if (node.tagName === DESIGN_INSTANCE_TAG && options.instance) {
+      const component = attributeOf(node, "component");
+      if (!component)
+        throw new Error(`<${DESIGN_INSTANCE_TAG}> needs component, the component's name or ID.`);
+      for (const attr of node.attrs)
+        if (attr.namespace || !["component", "props", "style"].includes(attr.name))
+          notes.attribute(DESIGN_INSTANCE_TAG, attr.name);
+      if (
+        node.childNodes.some((child) => !("value" in child) || !HTML_WHITESPACE.test(child.value))
+      )
+        notes.kinds.removed.add(
+          `content inside <${DESIGN_INSTANCE_TAG}> (an instance shows its component; set text with props)`,
+        );
+      const placed = options.instance({
+        component,
+        props: instanceProps(attributeOf(node, "props")),
+        style: styleOf(node),
+      });
+      nodes.push(...placed.nodes);
+      checkLimits(depth);
+      return [...placed.roots];
+    }
     if (node.tagName === "style") {
       // Stylesheets are not layers: the caller inlines them into element styles.
       styleSheets.push(
@@ -861,6 +916,14 @@ export type DesignLayerEditOptions = {
   agent?: boolean;
   /** Other frames of the work, whose layers `<x-clone>` may copy too (the edited frame's come first). */
   cloneFrom?: readonly DesignLayerTree[];
+  /**
+   * Builds `<x-instance>`'s fresh instance (new IDs) for the work's components; `ignored` names
+   * props that are neither a variant nor a text property. Without it the tag is a plain element.
+   */
+  instances?: (source: { component: string; props: Record<string, string> }) => {
+    layers: DesignLayerTree;
+    ignored: readonly string[];
+  };
 };
 
 export type DesignLayerEditResult = {
@@ -1032,6 +1095,40 @@ function applyDesignLayerOperations(
       duplicates.push({ sourceId: layerId, newId: root.id, idMap });
       return layers;
     };
+  /** `<x-instance>` in inserted HTML: a fresh instance whose root takes the tag's style. */
+  const instanceFor =
+    (index: number) =>
+    ({
+      component,
+      props,
+      style,
+    }: {
+      component: string;
+      props: Record<string, string>;
+      style: string;
+    }): DesignLayerTree => {
+      const placed = options.instances!({ component, props });
+      const tag = `<${DESIGN_INSTANCE_TAG} component="${component}">`;
+      if (placed.ignored.length > 0 && options.agent)
+        dropped.push(
+          `Ignored props ${placed.ignored.join(", ")} on ${tag} (operations[${index}]): not a variant or text property of the component; design_components lists them`,
+        );
+      const layers = structuredClone(placed.layers) as { roots: string[]; nodes: MutableLayer[] };
+      const root = layers.nodes.find((node) => node.id === layers.roots[0]) as MutableElement;
+      if (style.trim()) {
+        const patched = patchStyles(
+          root.attributes.style ?? "",
+          Object.fromEntries(styleEntries(style)),
+          options.agent
+            ? (property, _value, reason) =>
+                dropped.push(`Dropped ${property} on ${tag} (operations[${index}]): ${reason}`)
+            : undefined,
+        );
+        if (patched) root.attributes.style = patched;
+        else delete root.attributes.style;
+      }
+      return layers;
+    };
   /** Parsed once, stylesheets inlined; what the import changed and the inliner dropped is reported. */
   const importHtml = (
     html: string,
@@ -1052,6 +1149,7 @@ function applyDesignLayerOperations(
         sourceTags,
         ancestors: ancestorsOf(parentId),
         clone: cloneFor(index),
+        ...(options.instances ? { instance: instanceFor(index) } : {}),
       },
     );
     const inlined = inlineDesignStyles({

@@ -122,6 +122,10 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   design_import_project_tokens: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.importProjectTokens(args, call)),
   ),
+  design_components: McpToolAccess.reads((args) => json((tools) => tools.listComponents(args))),
+  design_create_component: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.createComponents(args, call)),
+  ),
   design_create_folder: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.createFolder(args, call)),
   ),

@@ -3,11 +3,21 @@
 
 import {
   DESIGN_CANVAS_MAX_DEPTH,
+  type CanvasComponent,
   type CanvasToken,
   type CanvasTokenMode,
+  type CanvasWork,
   type DesignFrame,
+  type DesignKeyframes,
   type DesignLayer,
 } from "@t3tools/contracts";
+import {
+  DESIGN_INSTANCE_KEY_ATTRIBUTE,
+  DESIGN_INSTANCE_OF_ATTRIBUTE,
+  designComponentMain,
+  designInstanceOverrides,
+  type DesignLayerUnit,
+} from "./designCanvasComponents.ts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
 import {
   DESIGN_SHADER_TAG,
@@ -170,7 +180,7 @@ const compareKeys = (a: string, b: string) => {
  * Keys are alphabetical, except that a shorthand always comes before the longhands declared
  * after it: React applies them in key order, so `inset` after `bottom` would undo `bottom`.
  */
-function styleObject(styles: ReadonlyMap<string, string>): string {
+function styleObject(styles: ReadonlyMap<string, string>, spread?: string): string {
   const keys = new Map([...styles.keys()].map((property) => [property, reactKey(property)]));
   const sorted = [...keys.keys()].sort((a, b) => compareKeys(keys.get(a)!, keys.get(b)!));
   const ordered: string[] = [];
@@ -185,7 +195,7 @@ function styleObject(styles: ReadonlyMap<string, string>): string {
   const entries = ordered.map(
     (property) => `${keys.get(property)}: ${reactValue(property, styles.get(property)!)}`,
   );
-  return `{{ ${entries.join(", ")} }}`;
+  return `{{ ${[...entries, ...(spread ? [`...${spread}`] : [])].join(", ")} }}`;
 }
 
 /** Splits a value on top-level whitespace, keeping `calc(a + b)` whole. */
@@ -608,7 +618,7 @@ const LAYER_ROOT_POSITIONING = /^(?:position|top|right|bottom|left|inset(?:-.+)?
 
 // Styles and classes are written separately; the rest only mean something to the editor.
 const SKIPPED_ATTRIBUTE =
-  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-hover-style|data-group-hover-style|data-hover-group)$/;
+  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-hover-style|data-group-hover-style|data-hover-group|data-instance-(?:of|key)|data-link-.*)$/;
 // Valid JSX in every toolchain: no namespaces (`a:b`) or dots.
 const JSX_ATTRIBUTE_NAME = /^[A-Za-z_][\w-]*$/;
 const REACT_RESERVED = /^(?:on|(?:ref|key|children|dangerouslysetinnerhtml)$)/i;
@@ -748,7 +758,7 @@ const commentText = (text: string) =>
  * "Copy as React" for a frame or one layer: a component whose JSX reproduces the
  * canvas rendering, with styles inline (`css`) or as Tailwind classes with an inline fallback.
  */
-export function canvasNodeToReact(input: {
+type CodeInput = {
   frame: Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes">;
   /** null exports the whole frame (root = frame div); otherwise that layer's subtree. */
   layerId: string | null;
@@ -762,7 +772,87 @@ export function canvasNodeToReact(input: {
   tokenModes?: readonly CanvasTokenMode[] | undefined;
   /** The mode the frame renders in, when not the default: the root carries its `data-mode`. */
   tokenMode?: string | undefined;
-}): string {
+  /**
+   * The work, for its components: each main the code uses becomes a React component, used at
+   * every instance that differs from it only in text properties and placement.
+   */
+  work?: Pick<CanvasWork, "pages" | "components"> | undefined;
+};
+
+/**
+ * What one code export gathers across the frame and every main it renders: the React
+ * components it defines, the shader components it imports, and the motion CSS it uses.
+ */
+type CodeExport = {
+  names: Map<string, string>;
+  taken: Set<string>;
+  code: string[][];
+  shaders: Set<string>;
+  hoverRules: string[];
+  keyframes: Map<string, DesignKeyframes>;
+};
+/** Rendering a main: its text properties' elements by layer ID, and its root's ID. */
+type MainContext = { textProps: ReadonlyMap<string, string>; rootId: string };
+
+const pascalCase = (value: string) =>
+  value
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+
+export function canvasNodeToReact(input: CodeInput): string {
+  const shared: CodeExport = {
+    names: new Map(),
+    taken: new Set(),
+    code: [],
+    shaders: new Set(),
+    hoverRules: [],
+    keyframes: new Map(),
+  };
+  const lines = renderReact(input, shared, null);
+  const header = [
+    "/**",
+    ` * ${["From Matter Design", commentText(input.title)].filter(Boolean).join(": ")}`,
+    ...(Number.isNaN(input.date.getTime())
+      ? []
+      : [
+          ` * ${MONTHS[input.date.getMonth()]} ${input.date.getDate()}, ${input.date.getFullYear()}`,
+        ]),
+    " */",
+  ];
+  const body = lines
+    ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
+    : ["  return null;"];
+  const components = shared.code.flatMap((code) => [...code, ""]);
+  const imports =
+    shared.shaders.size > 0
+      ? [`import { ${[...shared.shaders].sort().join(", ")} } from "${SHADER_PACKAGE}";`, ""]
+      : [];
+  return [
+    ...header,
+    ...imports,
+    ...tokenComment(
+      input.tokens,
+      input.tokenModes,
+      input.frame,
+      lines && [...components, ...lines],
+    ),
+    ...(lines
+      ? motionComment(designKeyframesCss([...shared.keyframes.values()]), shared.hoverRules)
+      : []),
+    ...components,
+    "export default function () {",
+    ...body,
+    "}",
+  ].join("\n");
+}
+
+function renderReact(
+  input: CodeInput,
+  shared: CodeExport,
+  mainContext: MainContext | null,
+): string[] | null {
   const { frame, layerId, flavor } = input;
   const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
   const parents = new Map<string, string>();
@@ -778,7 +868,7 @@ export function canvasNodeToReact(input: {
     DESIGN_HTML_TAGS.has(node.tag) || DESIGN_SVG_TAGS.has(node.tag);
   /** Exported layers' hover styles, as class names and the CSS rules that go with them. */
   const motionClasses = new Map<ElementLayer["attributes"], string[]>();
-  const hoverRules: string[] = [];
+  const hoverRules = shared.hoverRules;
   const exported: ElementLayer[] = [];
   const motionClassesOf = (attributes: ElementLayer["attributes"]) => {
     let classes = motionClasses.get(attributes);
@@ -824,6 +914,7 @@ export function canvasNodeToReact(input: {
     styles: Styles,
     svg: ((id: string) => string) | null = null,
     props: readonly string[] = [],
+    spread = false,
   ): string => {
     if (!styles.has("box-sizing")) styles.set("box-sizing", "border-box");
     const { classes, inline } =
@@ -838,7 +929,11 @@ export function canvasNodeToReact(input: {
       ...(className.length > 0 ? [`className=${jsxAttributeValue(className.join(" "))}`] : []),
       ...jsxAttributes(tag, attributes, svg),
       ...props,
-      ...(inline.size > 0 ? [`style=${styleObject(inline)}`] : []),
+      ...(inline.size > 0
+        ? [`style=${styleObject(inline, spread ? "style" : undefined)}`]
+        : spread
+          ? ["style={style}"]
+          : []),
     ];
     return `<${parts.join(" ")}`;
   };
@@ -849,8 +944,9 @@ export function canvasNodeToReact(input: {
     body: readonly string[],
     svg: ((id: string) => string) | null = null,
     props: readonly string[] = [],
+    spread = false,
   ): string[] => {
-    const open = opening(tag, attributes, styles, svg, props);
+    const open = opening(tag, attributes, styles, svg, props, spread);
     if (body.length === 0) return [`${open} />`];
     return [`${open}>`, ...body.map((line) => `  ${line}`), `</${tag}>`];
   };
@@ -957,14 +1053,13 @@ export function canvasNodeToReact(input: {
   };
 
   const scopes = new Map<string, (id: string) => string>();
-  const shaderComponents = new Set<string>();
 
   /** Only what the layer stores: the component's own defaults match the canvas's. */
   const shaderLayer = (node: ElementLayer, styles: Styles): string[] => {
     const shader = readDesignShaderLayer(node.attributes);
     if (!shader) return [];
     const component = designShaderComponentName(shader.type);
-    shaderComponents.add(component);
+    shared.shaders.add(component);
     exported.push(node);
     const props = [
       ...Object.entries(shader.params).map(([name, value]) => shaderProp(name, value)),
@@ -974,7 +1069,7 @@ export function canvasNodeToReact(input: {
     const attributes = Object.fromEntries(
       Object.entries(node.attributes).filter(([name]) => !SHADER_ATTRIBUTE.test(name)),
     );
-    return element(component, attributes, styles, [], null, props);
+    return element(component, attributes, styles, [], null, props, node.id === mainContext?.rootId);
   };
 
   const layer = (
@@ -984,6 +1079,8 @@ export function canvasNodeToReact(input: {
     depth: number,
     svg: string | null = null,
   ): string[] => {
+    const usage = svg === null ? componentUsage(node) : null;
+    if (usage) return [usage];
     if (node.tag === DESIGN_SHADER_TAG) return shaderLayer(node, styles);
     // An inline SVG's IDs are scoped to it, as on the canvas; its descendants share its scope.
     const scope = svg ?? (node.tag === "svg" ? node.id : null);
@@ -993,22 +1090,114 @@ export function canvasNodeToReact(input: {
       svg: scope,
       parent: node.tag,
     };
-    const rich = scope === null ? richText(node, context.preserve) : null;
+    const prop = scope === null ? mainContext?.textProps.get(node.id) : undefined;
+    const rich = scope === null && prop === undefined ? richText(node, context.preserve) : null;
     const body =
-      rich !== null
-        ? rich
-          ? [rich]
-          : []
-        : VOID_TAGS.has(node.tag)
-          ? []
-          : children(node.children, context, depth + 1);
+      prop !== undefined
+        ? [`{${prop}}`]
+        : rich !== null
+          ? rich
+            ? [rich]
+            : []
+          : VOID_TAGS.has(node.tag)
+            ? []
+            : children(node.children, context, depth + 1);
     exported.push(node);
     let scoped: ((id: string) => string) | null = null;
     if (scope !== null) {
       scoped = scopes.get(scope) ?? svgCodeScope(scope);
       scopes.set(scope, scoped);
     }
-    return element(node.tag, node.attributes, styles, body, scoped);
+    return element(
+      node.tag,
+      node.attributes,
+      styles,
+      body,
+      scoped,
+      [],
+      node.id === mainContext?.rootId,
+    );
+  };
+
+  /** `<Button label="Save" />` for an instance its component can draw, else null. */
+  const componentUsage = (node: ElementLayer): string | null => {
+    const work = input.work;
+    const componentId = node.attributes[DESIGN_INSTANCE_OF_ATTRIBUTE];
+    const component = work?.components?.find((item) => item.id === componentId);
+    const main = component && work ? designComponentMain(work, component) : null;
+    if (!component || !main) return null;
+    const textElements = new Set(Object.values(component.textProps ?? {}));
+    const unit: DesignLayerUnit = { nodes, rootId: node.id };
+    const instanceElement = (key: string) =>
+      key === main.rootId
+        ? node
+        : [...nodes.values()].find(
+            (item): item is ElementLayer =>
+              item.type === "element" && item.attributes[DESIGN_INSTANCE_KEY_ATTRIBUTE] === key,
+          );
+    const plainText = (element: ElementLayer | undefined, from: ReadonlyMap<string, DesignLayer>) =>
+      element?.children.every((id) => from.get(id)?.type === "text")
+        ? element.children.map((id) => (from.get(id) as { text: string }).text).join("")
+        : null;
+    // Anything but its text properties' text needs the instance drawn out in full.
+    const drawable = designInstanceOverrides(unit, main).every(
+      (override) =>
+        (override.kind === "text" || override.kind === "content") &&
+        textElements.has(override.key) &&
+        plainText(instanceElement(override.key), nodes) !== null,
+    );
+    if (!drawable) return null;
+    const name = componentName(component, main);
+    const props = Object.entries(component.textProps ?? {}).flatMap(([prop, key]) => {
+      const text = plainText(instanceElement(key), nodes);
+      const original = plainText(main.nodes.get(key) as ElementLayer | undefined, main.nodes);
+      return text === null || text === original ? [] : [`${prop}=${jsxAttributeValue(text)}`];
+    });
+    const placement = new Map(
+      declarationsOf(node).filter(([property]) => LAYER_ROOT_POSITIONING.test(property)),
+    );
+    if (placement.size > 0) props.push(`style=${styleObject(placement)}`);
+    return `<${[name, ...props].join(" ")} />`;
+  };
+
+  /** Defines the component's React function once and returns its name. */
+  const componentName = (
+    component: CanvasComponent,
+    main: DesignLayerUnit & { frame: DesignFrame },
+  ) => {
+    const known = shared.names.get(component.id);
+    if (known) return known;
+    const base =
+      pascalCase([component.name, ...Object.values(component.variant ?? {})].join(" ")) ||
+      "Component";
+    let name = /^[A-Z]/.test(base) ? base : `C${base}`;
+    for (let index = 2; shared.taken.has(name); index++) name = `${base}${index}`;
+    shared.names.set(component.id, name);
+    shared.taken.add(name);
+    const textProps = Object.entries(component.textProps ?? {});
+    const defaults = textProps.map(([prop, key]) => {
+      const element = main.nodes.get(key);
+      const text =
+        element?.type === "element"
+          ? element.children.map((id) => {
+              const child = main.nodes.get(id);
+              return child?.type === "text" ? child.text : "";
+            })
+          : [];
+      return `${prop} = ${jsString(text.join("").trim(), '"')}`;
+    });
+    const lines = renderReact({ ...input, frame: main.frame, layerId: component.layerId }, shared, {
+      textProps: new Map(textProps.map(([prop, key]) => [key, prop])),
+      rootId: main.rootId,
+    });
+    shared.code.push([
+      `function ${name}({ ${[...defaults, "style"].join(", ")} }) {`,
+      ...(lines
+        ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
+        : ["  return null;"]),
+      "}",
+    ]);
+    return name;
   };
 
   const frameDeclarations = declarations(frame.style);
@@ -1068,37 +1257,13 @@ export function canvasNodeToReact(input: {
 
   const target = layerId === null ? undefined : nodes.get(layerId);
   const lines = layerId === null ? exportFrame() : target ? exportLayer(target) : null;
-  const header = [
-    "/**",
-    ` * ${["From Matter Design", commentText(input.title)].filter(Boolean).join(": ")}`,
-    ...(Number.isNaN(input.date.getTime())
-      ? []
-      : [
-          ` * ${MONTHS[input.date.getMonth()]} ${input.date.getDate()}, ${input.date.getFullYear()}`,
-        ]),
-    " */",
-  ];
-  const body = lines
-    ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
-    : ["  return null;"];
-  const keyframes = lines
-    ? (frame.keyframes ?? []).filter((rule) =>
-        designKeyframesUsedBy(layerId === null ? frame : {}, exported).has(rule.name),
-      )
-    : [];
-  const imports =
-    shaderComponents.size > 0
-      ? [`import { ${[...shaderComponents].sort().join(", ")} } from "${SHADER_PACKAGE}";`, ""]
-      : [];
-  return [
-    ...header,
-    ...imports,
-    ...tokenComment(input.tokens, input.tokenModes, frame, lines),
-    ...motionComment(designKeyframesCss(keyframes), lines ? hoverRules : []),
-    "export default function () {",
-    ...body,
-    "}",
-  ].join("\n");
+  if (lines) {
+    const used = designKeyframesUsedBy(layerId === null ? frame : {}, exported);
+    for (const rule of frame.keyframes ?? [])
+      if (used.has(rule.name) && !shared.keyframes.has(rule.name))
+        shared.keyframes.set(rule.name, rule);
+  }
+  return lines;
 }
 
 /** The keyframes and hover rules the exported code uses, as CSS for the app's stylesheet. */

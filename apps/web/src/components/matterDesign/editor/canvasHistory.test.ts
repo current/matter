@@ -239,6 +239,9 @@ describe("inverses", () => {
     expect(invertLayout({ frames: [frame], comments: [] }, [{ id: "f", x: 50 }])).toEqual([
       { kind: "layout", frames: [{ id: "f", x: 0 }] },
     ]);
+    expect(invertLayout({ frames: [frame], comments: [] }, [{ id: "f", flowStart: true }])).toEqual(
+      [{ kind: "layout", frames: [{ id: "f", flowStart: false }] }],
+    );
   });
 
   it("puts a frame's layout grid back, or removes one it did not have", () => {
