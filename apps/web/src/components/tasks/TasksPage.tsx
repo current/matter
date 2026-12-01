@@ -263,7 +263,7 @@ function TaskListView({
         ) : null}
         {awaiting.length > 0 && rest.length > 0 ? (
           <h2 className="mtk-section-head" data-tone="muted">
-            {gt("To do")}
+            {gt("Open", { $context: "tasks that are not done yet" })}
             <span className="mtk-section-count">{rest.length}</span>
           </h2>
         ) : null}
