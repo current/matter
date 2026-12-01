@@ -1,4 +1,4 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mk-*` classes come from the fork stylesheets matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
@@ -102,7 +102,7 @@ export function MatterMenuPopup({
         className="z-[130]"
         render={renderClosingPositioner}
       >
-        <MenuPrimitive.Popup className="dropdown-glass mfs-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]">
+        <MenuPrimitive.Popup className="mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]">
           {children}
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
@@ -122,9 +122,9 @@ export function MatterMenuItem({
   onClick: () => void;
 }) {
   return (
-    <MenuPrimitive.Item className="mfs-menu-item" onClick={onClick}>
+    <MenuPrimitive.Item className="mk-menu-item" onClick={onClick}>
       {icon}
-      <span className="mfs-menu-text">{label}</span>
+      <span className="mk-menu-text">{label}</span>
       {hint}
     </MenuPrimitive.Item>
   );
@@ -140,13 +140,13 @@ export function MatterMenuRadioItem({
   hint?: ReactNode;
 }) {
   return (
-    <MenuPrimitive.RadioItem className="mfs-menu-item" value={value} closeOnClick>
+    <MenuPrimitive.RadioItem className="mk-menu-item" value={value} closeOnClick>
       <span className="inline-flex size-3.5 items-center justify-center">
         <MenuPrimitive.RadioItemIndicator>
-          <CheckIcon aria-hidden className="mfs-menu-check" />
+          <CheckIcon aria-hidden className="mk-menu-check" />
         </MenuPrimitive.RadioItemIndicator>
       </span>
-      <span className="mfs-menu-text">{label}</span>
+      <span className="mk-menu-text">{label}</span>
       {hint}
     </MenuPrimitive.RadioItem>
   );
@@ -212,9 +212,9 @@ export function MatterBrandMenu({
             onClick={() => go(() => setVoiceModeOpen(true))}
           />
         ) : null}
-        <div className="mfs-menu-sep" />
+        <div className="mk-menu-sep" />
         <MenuPrimitive.Group>
-          <MenuPrimitive.GroupLabel className="mfs-menu-label">
+          <MenuPrimitive.GroupLabel className="mk-menu-label">
             {gt("Sidebar layout")}
           </MenuPrimitive.GroupLabel>
           <MenuPrimitive.RadioGroup
@@ -228,23 +228,23 @@ export function MatterBrandMenu({
           </MenuPrimitive.RadioGroup>
           {layout === "timeline" ? (
             <>
-              <div className="mfs-menu-sep" />
+              <div className="mk-menu-sep" />
               <MenuPrimitive.CheckboxItem
-                className="mfs-menu-item"
+                className="mk-menu-item"
                 checked={showSubagents}
                 onCheckedChange={(checked: boolean) => setShowSubagents(checked)}
               >
                 <span className="inline-flex size-3.5 items-center justify-center">
                   <MenuPrimitive.CheckboxItemIndicator>
-                    <CheckIcon aria-hidden className="mfs-menu-check" />
+                    <CheckIcon aria-hidden className="mk-menu-check" />
                   </MenuPrimitive.CheckboxItemIndicator>
                 </span>
-                <span className="mfs-menu-text">{gt("Show active subagents")}</span>
+                <span className="mk-menu-text">{gt("Show active subagents")}</span>
               </MenuPrimitive.CheckboxItem>
             </>
           ) : null}
         </MenuPrimitive.Group>
-        <div className="mfs-menu-sep" />
+        <div className="mk-menu-sep" />
         <div className="mfs-menu-host" data-matter-host-status={host.tone ?? "ok"}>
           <span className="mfs-dot" style={{ background: host.status.color }} />
           <span className="min-w-0 truncate">

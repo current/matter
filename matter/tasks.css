@@ -611,33 +611,6 @@
   margin-top: 10px;
 }
 
-.mtk-segmented {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--mtk-fill);
-}
-
-.mtk-segmented button {
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 6px;
-  color: var(--mtk-muted);
-  font-size: 12.5px;
-  line-height: 1;
-}
-
-.mtk-segmented button[aria-checked="true"] {
-  background: var(--mtk-raised);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-  color: var(--mtk-fg);
-}
-
-.dark .mtk-segmented button[aria-checked="true"] {
-  background: color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-
 .mtk-agent-foot {
   display: flex;
   align-items: center;
@@ -688,16 +661,9 @@
   gap: 4px;
 }
 
-.mtk-quick-dates button {
-  height: 26px;
+.mtk-quick-dates .mk-chip {
   flex: 1;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--foreground) 5.5%, transparent);
-  font-size: 12.5px;
-}
-
-.mtk-quick-dates button:hover {
-  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  justify-content: center;
 }
 
 .mtk-date-row {
@@ -721,20 +687,6 @@
 
 .mtk-popover-body .mtk-link {
   color: var(--muted-foreground);
-}
-
-.mtk-popover-body .mtk-segmented {
-  background: color-mix(in srgb, var(--foreground) 5.5%, transparent);
-}
-
-.mtk-popover-body .mtk-segmented button {
-  flex: 1;
-  color: var(--muted-foreground);
-}
-
-.mtk-popover-body .mtk-segmented button[aria-checked="true"] {
-  background: var(--popover);
-  color: var(--foreground);
 }
 
 /* Board */

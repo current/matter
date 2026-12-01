@@ -1,4 +1,4 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*` and `mfs-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css and matter/sidebar.css, which load outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import type { ServerProvider } from "@t3tools/contracts";
@@ -1118,7 +1118,7 @@ export function MatterTimelineSidebar({
                 );
               })}
             </MenuPrimitive.RadioGroup>
-            <MenuPrimitive.Separator className="mfs-menu-sep" />
+            <MenuPrimitive.Separator className="mk-menu-sep" />
             <MatterMenuItem
               icon={
                 <>
@@ -1176,7 +1176,7 @@ export function MatterTimelineSidebar({
           </MatterTip>
           <MatterMenuPopup align="end">
             <MenuPrimitive.Group>
-              <MenuPrimitive.GroupLabel className="mfs-menu-label">
+              <MenuPrimitive.GroupLabel className="mk-menu-label">
                 {gt("Sort", { $context: "heading over the ways to order the thread list" })}
               </MenuPrimitive.GroupLabel>
               <MenuPrimitive.RadioGroup
@@ -1190,22 +1190,22 @@ export function MatterTimelineSidebar({
                 />
               </MenuPrimitive.RadioGroup>
             </MenuPrimitive.Group>
-            <MenuPrimitive.Separator className="mfs-menu-sep" />
+            <MenuPrimitive.Separator className="mk-menu-sep" />
             <MenuPrimitive.Group>
-              <MenuPrimitive.GroupLabel className="mfs-menu-label">
+              <MenuPrimitive.GroupLabel className="mk-menu-label">
                 {gt("Show", { $context: "heading over what the thread list includes" })}
               </MenuPrimitive.GroupLabel>
               <MenuPrimitive.CheckboxItem
-                className="mfs-menu-item"
+                className="mk-menu-item"
                 checked={showSubagents}
                 onCheckedChange={(checked: boolean) => setShowSubagents(checked)}
               >
                 <span className="inline-flex size-3.5 items-center justify-center">
                   <MenuPrimitive.CheckboxItemIndicator>
-                    <CheckIcon aria-hidden className="mfs-menu-check" />
+                    <CheckIcon aria-hidden className="mk-menu-check" />
                   </MenuPrimitive.CheckboxItemIndicator>
                 </span>
-                <span className="mfs-menu-text">{gt("Active subagents")}</span>
+                <span className="mk-menu-text">{gt("Active subagents")}</span>
               </MenuPrimitive.CheckboxItem>
             </MenuPrimitive.Group>
           </MatterMenuPopup>
