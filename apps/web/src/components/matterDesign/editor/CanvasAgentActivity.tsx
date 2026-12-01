@@ -1,6 +1,7 @@
-// What an agent's work looks like on the canvas: an outline on the frame and a strip of dots in
-// its label row, which play a few beats when work starts and then rest (no idle repaint), plus
-// per-layer reveal flashes drawn outside React. Reduced motion shows them still.
+// What an agent's work looks like on the canvas: an outline on the frame that pulses a few beats
+// when work starts, the live rain in its label row (CanvasAgentLiveRain), muted rain indicators
+// elsewhere, and per-layer reveal flashes drawn outside React. Reduced motion, or the canvas's
+// "Reduce agent animations", shows them still and skips the flashes.
 
 import type { DesignFrame } from "@t3tools/contracts";
 import {
@@ -21,6 +22,7 @@ import {
   type CanvasAgentActivityKind,
 } from "../canvasStores";
 import type { CanvasEditorApi } from "./CanvasEditorContext";
+import { canvasAgentMotionReduced, useCanvasAgentMotionReduced } from "./canvasAgentMotion";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
 
 /** The outline and the rain fade in and out over this long (not a disclosure motion). */
@@ -35,9 +37,6 @@ const REVEAL_DURATIONS: Readonly<Record<CanvasAgentActivityKind, number>> = {
 /** The rain strip: two rows of at most 32 columns. */
 const RAIN_COLUMNS = 32;
 const RAIN_ROWS = 2;
-
-const reducedMotion = () =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Keeps something mounted while it fades out: `mounted` stays true for `ms` after `active`
@@ -87,6 +86,7 @@ function AgentOutline({
   radius: string;
 }) {
   const { mounted, visible } = useFadePresence(active);
+  const still = useCanvasAgentMotionReduced();
   if (!mounted) return null;
   return (
     <div
@@ -98,6 +98,7 @@ function AgentOutline({
     >
       <div
         data-canvas-agent-pulse=""
+        data-still={still ? "" : undefined}
         className={cn("absolute -inset-px", !selected && "border-2 border-(--canvas-agent)")}
         // The frame's corner radius, scaled to the screen like the frame itself.
         style={{ borderRadius: `calc(${radius} * var(--canvas-zoom))` }}
@@ -156,28 +157,18 @@ export const CanvasAgentOutlines = memo(function CanvasAgentOutlines({
 });
 
 /**
- * The rain: two rows of up to 32 dots that run leftward from the right edge, cut off on the
- * left where the space ends. `muted` is the grayscale indicator of the pages list.
+ * The muted rain of the page lists, tabs and cards: two rows of up to 32 grey dots that run
+ * leftward from the right edge, cut off on the left where the space ends, playing a few beats.
  */
-export function CanvasAgentRain({
-  muted = false,
-  visible = true,
-  className,
-}: {
-  muted?: boolean;
-  visible?: boolean;
-  className?: string;
-}) {
+function CanvasAgentRain({ visible = true, className }: { visible?: boolean; className?: string }) {
+  const still = useCanvasAgentMotionReduced();
   const dots = [];
   for (let column = 0; column < RAIN_COLUMNS; column++)
     for (let row = 0; row < RAIN_ROWS; row++)
       dots.push(
         <span
           key={`${column}:${row}`}
-          className={cn(
-            "size-0.5 rounded-full motion-reduce:opacity-60",
-            muted ? "bg-muted-foreground" : "bg-(--canvas-agent)",
-          )}
+          className="size-0.5 rounded-full bg-muted-foreground motion-reduce:opacity-60 [[data-still]_&]:opacity-60"
           // A column's two dots fall a beat apart; columns run leftward from the right edge.
           style={{ animationDelay: `${-((column * 7 + row * 5) % 12) / 10}s` }}
         />,
@@ -186,6 +177,7 @@ export function CanvasAgentRain({
     <span
       aria-hidden
       data-canvas-agent-rain=""
+      data-still={still ? "" : undefined}
       className={cn("flex min-w-0 shrink justify-end overflow-hidden", FADE_CLASS_NAME, className)}
       style={fadeStyle(visible)}
     >
@@ -234,7 +226,7 @@ function CanvasAgentPageIndicator({
       data-canvas-page-activity={scope}
       className={cn("flex w-3.5 shrink-0", className)}
     >
-      <CanvasAgentRain muted visible={visible} className="w-full" />
+      <CanvasAgentRain visible={visible} className="w-full" />
     </span>
   );
 }
@@ -405,7 +397,7 @@ export function CanvasAgentReveals({
       animation.addEventListener("cancel", () => overlay.remove());
     };
     const run = (state: ReturnType<typeof useCanvasActivityStore.getState>) => {
-      if (reducedMotion()) return;
+      if (canvasAgentMotionReduced()) return;
       const { work, page } = readEditor();
       const frames = state.layers[canvasActivityKey(work.id, page.id)] ?? {};
       for (const [frameId, layers] of Object.entries(frames))

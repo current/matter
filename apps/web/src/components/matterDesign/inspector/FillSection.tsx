@@ -42,6 +42,7 @@ import {
   splitTopLevel,
   toCssColor,
   DEFAULT_BACKGROUND_LAYOUT,
+  type BackgroundLayout,
   type Fill,
   type Gradient,
   type GradientInterpolation,
@@ -51,6 +52,10 @@ import {
   type StylePatch,
 } from "./inspectorValues";
 import { tokenReference } from "./inspectorTokens";
+import {
+  GRADIENT_HANDLES_ATTRIBUTE,
+  useCanvasGradientSession,
+} from "../editor/canvasGradientSession";
 import { BLEND_MODES } from "./StyleSections";
 import { resolveCssColor, type InspectorModel, type InspectorTarget } from "./useInspectorModel";
 
@@ -337,6 +342,7 @@ function FillRow({
         <GradientEditor
           model={model}
           gradient={fill.gradient}
+          layout={fill.layout}
           onPreview={(gradient) => onPreview({ ...fill, gradient })}
           onCommit={(gradient) => onCommit({ ...fill, gradient })}
         />
@@ -388,7 +394,21 @@ function FillPopoverRow({
   const label = fillLabel(m, fill);
   const editable = fill.kind !== "other" && !disabled;
   return (
-    <Popover open={open && editable} onOpenChange={setOpen}>
+    <Popover
+      open={open && editable}
+      onOpenChange={(next, details) => {
+        // Dragging the gradient's handles on the canvas keeps its editor open.
+        const target =
+          details.reason === "outside-press"
+            ? details.event.target
+            : details.reason === "focus-out"
+              ? (details.event as FocusEvent).relatedTarget
+              : null;
+        if (!next && target instanceof Element && target.closest(`[${GRADIENT_HANDLES_ATTRIBUTE}]`))
+          return details.cancel();
+        setOpen(next);
+      }}
+    >
       <InspectorPropertyRow
         active={open}
         disabled={disabled}
@@ -521,20 +541,35 @@ const GRADIENT_TYPE_KEYS: Record<GradientType, string> = {
   conic: msg("Conic"),
 };
 
+/** Background layouts that paint a gradient over the layer's whole box, as its handles assume. */
+const isWholeBox = (layout: BackgroundLayout) =>
+  /^auto( auto)?$/.test(layout.size.trim()) &&
+  /^(0(%|px)? 0(%|px)?|left top)$/.test(layout.position.trim());
+
 function GradientEditor({
   model,
   gradient,
+  layout,
   onPreview,
   onCommit,
 }: {
   model: InspectorModel;
   gradient: Gradient;
+  layout: BackgroundLayout;
   onPreview: (gradient: Gradient) => void;
   onCommit: (gradient: Gradient) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const disabled = model.readOnly;
+  // While this editor is open, the canvas draws the gradient's handles on its one layer.
+  const only = model.targets.length === 1 && !disabled ? model.targets[0]! : null;
+  useCanvasGradientSession({
+    item: only && isWholeBox(layout) ? only.item : null,
+    gradient,
+    preview: onPreview,
+    commit: onCommit,
+  });
   const withStop = (index: number, stop: GradientStop) =>
     gradient.stops.map((item, at) => (at === index ? stop : item));
   const frameRoot = () =>

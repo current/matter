@@ -9,7 +9,8 @@ import {
 import { ImageIcon, LockIcon } from "../icons";
 import { cn } from "~/lib/utils";
 import { TreeRowRenameInput } from "../ui/TreeRow";
-import { CanvasAgentRain, rememberRemovedLayers, useFadePresence } from "./CanvasAgentActivity";
+import { rememberRemovedLayers, useFadePresence } from "./CanvasAgentActivity";
+import { CanvasAgentLiveRain } from "./CanvasAgentLiveRain";
 import type { FrameDom } from "./CanvasEditorContext";
 import { FRAME_HOST_ATTRIBUTE } from "./canvasSelection";
 import { useCanvasAgentProvider } from "./useCanvasAgentProvider";
@@ -194,7 +195,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
         </div>
         {/* The rain runs leftward from the frame's top-right corner up to the label. */}
         {rain.mounted ? (
-          <CanvasAgentRain visible={rain.visible} className="ms-auto flex-1 pe-1" />
+          <CanvasAgentLiveRain visible={rain.visible} className="ms-auto max-w-32 flex-1 me-1" />
         ) : (
           !selected &&
           labelWidth >= LABEL_SIZE_MIN_WIDTH && (

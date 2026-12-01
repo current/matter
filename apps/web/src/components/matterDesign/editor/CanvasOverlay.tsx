@@ -34,6 +34,8 @@ import {
 } from "./canvasMeasure";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { CanvasAgentOutlines } from "./CanvasAgentActivity";
+import { CanvasGradientHandles } from "./CanvasGradientHandles";
+import { CanvasLayoutGrids } from "./CanvasLayoutGrids";
 import { scheduleCommentPinClearance } from "./canvasPinPlacement";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
 import type { SpacingHandle } from "./canvasGestures";
@@ -452,6 +454,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
 
   return (
     <div ref={container} className="pointer-events-none absolute inset-0" aria-hidden>
+      <CanvasLayoutGrids frames={frames} />
       <CanvasAgentOutlines
         frames={frames}
         agentFrames={agentFrames}
@@ -689,6 +692,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           }}
         />
       )}
+      <CanvasGradientHandles root={root} frames={frames} />
     </div>
   );
 });

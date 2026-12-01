@@ -22,6 +22,7 @@ vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () =>
 import { useCanvasActivityStore, useCanvasEditorStore } from "../canvasStores";
 import { storeCanvasWork } from "../canvasWorkCache";
 import { flushCanvasCameras } from "./canvasCamera";
+import { CANVAS_REDUCE_AGENT_MOTION_KEY, setCanvasAgentMotionReduced } from "./canvasAgentMotion";
 import {
   canvasClipboardHtml,
   copyLayers,
@@ -855,9 +856,10 @@ describe("comments tool, agent activity, camera and live inspector", () => {
       });
       expect((outline.firstElementChild as HTMLElement).style.borderRadius).toContain("16px");
       await vi.waitFor(() => expect(outline.style.opacity).toBe("1"));
-      expect(
-        root.querySelector('[data-canvas-frame-label="f1"] [data-canvas-agent-rain]'),
-      ).toBeTruthy();
+      // The live rain: a canvas strip that keeps running while the activity lasts.
+      const rain = root.querySelector('[data-canvas-frame-label="f1"] [data-canvas-agent-rain]');
+      expect(rain?.tagName).toBe("CANVAS");
+      expect(rain?.hasAttribute("data-still")).toBe(false);
       // The frame's row in the layers panel shows the same indicator in place of its icon;
       // the other frame keeps its icon.
       await vi.waitFor(() =>
@@ -883,6 +885,42 @@ describe("comments tool, agent activity, camera and live inspector", () => {
         expect(root.querySelector('[data-canvas-agent-outline="f1"]')).toBeNull(),
       );
     } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("stills the rain and skips reveal flashes when agent animations are reduced", async () => {
+    using _canvas = setup();
+    serveCanvas(native, work());
+    const { screen, root } = await mountCanvas(work());
+    try {
+      setCanvasAgentMotionReduced(true);
+      expect(localStorage.getItem(CANVAS_REDUCE_AGENT_MOTION_KEY)).toBe("on");
+      await nextFrame();
+      useCanvasActivityStore.getState().record({
+        type: "activity",
+        workId: "work1",
+        pageId: "page1",
+        frameIds: ["f1"],
+        threadId: "chat1" as never,
+        expiresAt: expiresIn(40_000),
+        kind: "edit",
+        layerIds: { f1: ["badge"] },
+      });
+      const rain = await vi.waitFor(() => {
+        const found = root.querySelector('[data-canvas-frame-label="f1"] [data-canvas-agent-rain]');
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      expect(rain.hasAttribute("data-still")).toBe(true);
+      await nextFrame();
+      await nextFrame();
+      expect(root.querySelector("[data-canvas-reveal]")).toBeNull();
+      // Turned back on, the same strip runs again.
+      setCanvasAgentMotionReduced(false);
+      await vi.waitFor(() => expect(rain.hasAttribute("data-still")).toBe(false));
+    } finally {
+      setCanvasAgentMotionReduced(false);
       await screen.unmount();
     }
   });

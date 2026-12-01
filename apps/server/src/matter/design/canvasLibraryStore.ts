@@ -1071,11 +1071,14 @@ export function makeCanvasLibraryStore(stateDir: string) {
                       ? patch.heightMode === "hug"
                       : frame.heightMode === "hug" &&
                         (patch.height === undefined || patch.height === frame.height);
-                  const { heightMode: _mode, ...unmoded } = frame;
+                  const { heightMode: _mode, layoutGrid: _grid, ...unmoded } = frame;
+                  const layoutGrid =
+                    patch.layoutGrid === undefined ? frame.layoutGrid : patch.layoutGrid;
                   return frameFlag(
                     frameFlag(
                       {
                         ...unmoded,
+                        ...(layoutGrid ? { layoutGrid } : {}),
                         ...(hug ? { heightMode: "hug" as const } : {}),
                         x: patch.x ?? frame.x,
                         y: patch.y ?? frame.y,

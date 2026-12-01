@@ -4,6 +4,7 @@ import {
   CanvasCreateInput,
   CanvasDuplicateInput,
   CanvasEditLayersInput,
+  CanvasFrameLayoutPatch,
   CanvasId,
   CanvasListInput,
   CanvasPageChangeInput,
@@ -330,10 +331,19 @@ const EditLayersTool = Tool.make("design_edit_layers", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+// Layout grids are the user's editor guides; agents never set them.
+const { layoutGrid: _layoutGrid, ...agentFramePatchFields } = CanvasFrameLayoutPatch.fields;
+const AgentPageLayoutInput = Schema.Struct({
+  ...CanvasPageLayoutInput.fields,
+  frames: Schema.optional(
+    Schema.Array(Schema.Struct(agentFramePatchFields)).check(Schema.isMaxLength(48)),
+  ),
+});
+
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
   description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
-  parameters: CanvasPageLayoutInput,
+  parameters: AgentPageLayoutInput,
   success: Result,
 })
   .annotate(Tool.Readonly, false)

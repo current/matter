@@ -1956,6 +1956,43 @@ describe("frame copies", () => {
     expect(frameOf(await store.get("work"), "home")).toEqual(source);
   });
 
+  it("keeps a frame's layout grid through layout writes, puts, edits, copies and a restart", async () => {
+    const { store, directory } = await setup();
+    await workWithFrames(store, "home");
+    const grid = {
+      columns: { count: 12, gutter: 20, margin: 24 },
+      rows: { count: 4, gutter: 8, margin: 0 },
+      visible: true,
+    };
+    const before = frameOf(await store.get("work"), "home");
+    await store.layout({
+      workId: "work",
+      pageId: "page-main",
+      frames: [{ id: "home", layoutGrid: grid }],
+    });
+    const gridded = frameOf(await store.get("work"), "home");
+    expect(gridded.layoutGrid).toEqual(grid);
+    // Guides only: the design itself has not changed.
+    expect(gridded.revision).toBe(before.revision);
+    await store.layout({ workId: "work", pageId: "page-main", frames: [{ id: "home", x: 300 }] });
+    await store.putFrame({
+      workId: "work",
+      pageId: "page-main",
+      frame: frameInput("home", { expectedRevision: gridded.revision }),
+    });
+    await edit(store, "grid-edit", [{ type: "set_frame_styles", styles: { background: "#EEE" } }]);
+    expect(frameOf(await store.get("work"), "home").layoutGrid).toEqual(grid);
+    expect((await copy(store, { id: "step-2", title: "Step 2" })).frame.layoutGrid).toEqual(grid);
+    const reopened = await reopen(directory);
+    expect(frameOf(await reopened.store.get("work"), "home").layoutGrid).toEqual(grid);
+    await store.layout({
+      workId: "work",
+      pageId: "page-main",
+      frames: [{ id: "home", layoutGrid: null }],
+    });
+    expect(frameOf(await store.get("work"), "home")).not.toHaveProperty("layoutGrid");
+  });
+
   it("copies a frame from another page of the work to where it is asked", async () => {
     const { store } = await setup();
     await workWithFrames(store, "home");
