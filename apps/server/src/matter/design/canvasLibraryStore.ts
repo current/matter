@@ -567,13 +567,16 @@ export function makeCanvasLibraryStore(stateDir: string) {
     },
     /**
      * The thread's run ended: one `ended` event per page it had activity on, expired or not,
-     * so clients drop it and know the run is over. Returns how many pages were cleared.
+     * so clients drop it and know the run is over. With `frameIds`, only those frames clear.
+     * Returns how many pages were cleared.
      */
-    endAgentActivity(threadId: ThreadId): number {
+    endAgentActivity(threadId: ThreadId, frameIds?: readonly string[]): number {
       const threads = agentActivity.get(directory);
       const pages = threads?.get(threadId);
       if (!threads || !pages) return 0;
-      threads.delete(threadId);
+      // Scoped to frames: the thread keeps its pages, since its other frames may still be live.
+      const scoped = frameIds !== undefined && frameIds.length > 0;
+      if (!scoped) threads.delete(threadId);
       if (threads.size === 0) agentActivity.delete(directory);
       const now = Date.now();
       let cleared = 0;
@@ -582,10 +585,11 @@ export function makeCanvasLibraryStore(stateDir: string) {
           type: "activity",
           workId,
           pageId,
-          frameIds: [],
+          frameIds: scoped ? [...frameIds] : [],
           threadId,
           expiresAt: new Date(now).toISOString(),
           ended: true,
+          ...(scoped ? { scoped: true } : {}),
         });
         cleared++;
       }
@@ -1034,10 +1038,17 @@ export function makeCanvasLibraryStore(stateDir: string) {
                     (patch.width !== undefined && patch.width !== frame.width) ||
                     (patch.height !== undefined && patch.height !== frame.height) ||
                     (patch.title !== undefined && patch.title !== frame.title);
+                  const hug =
+                    patch.heightMode !== undefined
+                      ? patch.heightMode === "hug"
+                      : frame.heightMode === "hug" &&
+                        (patch.height === undefined || patch.height === frame.height);
+                  const { heightMode: _mode, ...unmoded } = frame;
                   return frameFlag(
                     frameFlag(
                       {
-                        ...frame,
+                        ...unmoded,
+                        ...(hug ? { heightMode: "hug" as const } : {}),
                         x: patch.x ?? frame.x,
                         y: patch.y ?? frame.y,
                         width: patch.width ?? frame.width,
@@ -1087,6 +1098,46 @@ export function makeCanvasLibraryStore(stateDir: string) {
           caller,
         )
       ).work,
+    /**
+     * Stores measured content heights of hugging frames. A frame edited since it was measured
+     * (another revision) or no longer hugging is left alone: its own edit measures it again.
+     */
+    fitFrameHeights: async (
+      input: {
+        workId: string;
+        pageId: string;
+        heights: readonly { frameId: string; revision: number; height: number }[];
+      },
+      caller?: CanvasTurnCaller,
+    ) =>
+      (
+        await mutate(
+          input.workId,
+          (work) => {
+            const page = requirePage(work, input.pageId);
+            const fitted = new Map<string, DesignFrame>();
+            for (const { frameId, revision, height } of input.heights) {
+              const frame = page.frames.find((item) => item.id === frameId);
+              if (frame?.heightMode !== "hug" || frame.revision !== revision) continue;
+              if (frame.height === height) continue;
+              fitted.set(frameId, { ...frame, height, revision: frame.revision + 1 });
+            }
+            return {
+              work:
+                fitted.size === 0
+                  ? work
+                  : withPage(work, input.pageId, (item) => ({
+                      ...item,
+                      frames: item.frames.map((frame) => fitted.get(frame.id) ?? frame),
+                    })),
+              result: [...fitted.values()],
+              pageId: input.pageId,
+            };
+          },
+          undefined,
+          caller,
+        )
+      ).result,
     putFrame: async (
       input: CanvasPutFrameInput,
       authorize?: () => Promise<void>,
