@@ -128,10 +128,15 @@ export function MatterDesignTabIcon({ surface }: { surface: MatterDesignSurface 
   const [indicatorLoaded, setIndicatorLoaded] = useState(working);
   if (working && !indicatorLoaded) setIndicatorLoaded(true);
   const icon = <PaletteIcon className="size-3 shrink-0" />;
-  if (!indicatorLoaded) return icon;
   return (
-    <Suspense fallback={icon}>
-      <CanvasAgentIconSlot active={working} scope="work" icon={icon} />
-    </Suspense>
+    <span data-matter-design-tab-icon="" className="contents">
+      {indicatorLoaded ? (
+        <Suspense fallback={icon}>
+          <CanvasAgentIconSlot active={working} scope="work" icon={icon} />
+        </Suspense>
+      ) : (
+        icon
+      )}
+    </span>
   );
 }
