@@ -1,11 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { render } from "../../../test/render";
-import {
-  MATTER_ADDON_MANIFESTS,
-  type AddonEntry,
-  type AddonManifest,
-} from "@t3tools/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry, type AddonManifest } from "@t3tools/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
@@ -44,7 +40,8 @@ const DESIGN_MANIFEST: AddonManifest = {
   experimental: true,
 };
 
-function serve(enabled: boolean) {
+async function serve(enabled: boolean): Promise<Disposable> {
+  await page.viewport(1000, 800);
   const manifests = [
     ...MATTER_ADDON_MANIFESTS.filter((manifest) => manifest.id !== "matter-design"),
     DESIGN_MANIFEST,
@@ -73,6 +70,13 @@ function serve(enabled: boolean) {
   );
   window.localStorage.removeItem("mattr:addons:v1");
   resetAddonStoreForTests();
+  return {
+    [Symbol.dispose]: () => {
+      vi.unstubAllGlobals();
+      window.localStorage.removeItem("mattr:addons:v1");
+      resetAddonStoreForTests();
+    },
+  };
 }
 
 async function shoot(name: string, element: Element) {
@@ -83,19 +87,9 @@ async function shoot(name: string, element: Element) {
   document.documentElement.classList.remove("dark");
 }
 
-beforeEach(async () => {
-  await page.viewport(1000, 800);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  window.localStorage.removeItem("mattr:addons:v1");
-  resetAddonStoreForTests();
-});
-
 describe("Matter Design entry points", () => {
   it("shows the sidebar row only while the add-on is on", async () => {
-    serve(true);
+    using _server = await serve(true);
     await using screen = await render(
       <div style={{ width: 260 }}>
         <div hidden>
@@ -127,7 +121,7 @@ describe("Matter Design entry points", () => {
   });
 
   it("hides the sidebar row while the add-on is off", async () => {
-    serve(false);
+    using _server = await serve(false);
     await using screen = await render(
       <>
         <AddonsSettingsPanel />
@@ -142,7 +136,7 @@ describe("Matter Design entry points", () => {
   });
 
   it("lists Matter Design in Settings → Add-ons with its one-line description", async () => {
-    serve(false);
+    using _server = await serve(false);
     await using screen = await render(
       <div className="bg-background p-4 text-foreground" style={{ width: 760 }} data-testid="panel">
         <AddonsSettingsPanel />
