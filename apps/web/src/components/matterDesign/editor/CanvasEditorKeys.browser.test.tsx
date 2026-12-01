@@ -995,7 +995,7 @@ describe("comments tool, agent activity, camera and live inspector", () => {
       window.dispatchEvent(new KeyboardEvent("keyup", { key: isMac ? "Meta" : "Control" }));
       await nextFrame();
       // Mid-animation: the world moves, nothing renders, nothing is saved yet.
-      const world = root.firstElementChild as HTMLElement;
+      const world = root.querySelector<HTMLElement>("[data-canvas-world]")!;
       expect(world.style.transform).not.toBe("translate(0px, 0px) scale(1)");
       expect(mounted.commits).toBe(0);
       expect(mounted.editor!.viewport.zoom).toBe(1);

@@ -49,7 +49,7 @@ import {
 type Destination = "new" | "linked";
 
 const OPTION_CLASS_NAME =
-  "flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors has-data-checked:border-primary/50 has-data-checked:bg-primary/5";
+  "flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors has-data-checked:border-foreground/40 has-data-checked:bg-accent";
 
 function targetName(editor: CanvasEditorApi, target: CanvasHandoffTarget) {
   const { item } = target;

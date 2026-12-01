@@ -67,7 +67,7 @@ const work = () => workOf([f1]);
 /** The single selection's outline, on screen. */
 const selectionBox = (root: HTMLElement) =>
   root.querySelector<HTMLElement>("[data-canvas-selection-outline]")!.getBoundingClientRect();
-const world = (root: HTMLElement) => root.firstElementChild as HTMLElement;
+const world = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-canvas-world]")!;
 const key = (root: HTMLElement, init: KeyboardEventInit) =>
   root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 
