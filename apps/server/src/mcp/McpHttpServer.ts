@@ -85,6 +85,9 @@ import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ClaudeCloudToolkit } from "./toolkits/claudeCloud/tools.ts";
 import * as ClaudeCloudHandlers from "./toolkits/claudeCloud/handlers.ts";
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
+import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
+import * as MatterTasksHandlers from "./toolkits/matterTasks/handlers.ts";
+import * as MatterTasksService from "../matter/tasks/MatterTasksService.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
@@ -1921,5 +1924,9 @@ export const layer = layerMcpTransport(
     layerToolSearch,
     layerMilestoneEvents,
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudService.layerWithRunner)),
+    // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
+    toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
+      Layer.provide(MatterTasksService.layer),
+    ),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );
