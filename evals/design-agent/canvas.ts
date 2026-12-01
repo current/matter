@@ -504,6 +504,11 @@ export const makeFakeCanvas = (options: {
           `Layer ${String(input.layerId)} paints no image: it has no img src or background url() naming an asset.`,
           true,
         );
+      case "design_import_preview":
+        return text(
+          "No preview tab is open in this chat. Open the page with preview_open, then retry.",
+          true,
+        );
       case "design_finish":
         review.sessionEnded(chat);
         return text({ finished: true });

@@ -6,6 +6,7 @@ import {
   type CanvasCopyAssetsInput,
   type CanvasImportImageInput,
   type CanvasImportProjectTokensInput,
+  type CanvasImportSnapshotInput,
   type CanvasSetTokensInput,
   type CanvasStreamEvent,
   type CanvasSubmitRenderInput,
@@ -26,6 +27,7 @@ import { buildDesignHandoff } from "./canvasHandoff.ts";
 import { setCanvasChatSelection } from "./canvasChatSelection.ts";
 import { scheduleHugFit } from "./canvasFrameHug.ts";
 import { importProjectTokens } from "./projectTokens.ts";
+import { importPreviewSnapshot } from "./previewSnapshotImport.ts";
 import { makeCanvasFontService } from "./canvasFonts.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests.ts";
@@ -258,5 +260,7 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
           now: new Date(),
         }),
       ),
+    [MATTER_DESIGN_WS_METHODS.importSnapshot]: (input: CanvasImportSnapshotInput) =>
+      rpc(() => importPreviewSnapshot({ store: library, fonts, request: input })),
   };
 }

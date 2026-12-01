@@ -13,6 +13,7 @@ import {
   type CanvasWork,
   type DesignFrame,
   type DesignLayerEdit,
+  type PreviewSnapshot,
   type ProjectId,
 } from "@t3tools/contracts";
 import { canvasNodeToReact } from "@t3tools/shared/matterDesign/designCanvasCode";
@@ -42,6 +43,7 @@ import {
 } from "../../../matter/design/canvasFontAutoAdd.ts";
 import { fitHugFrames } from "../../../matter/design/canvasFrameHug.ts";
 import { ignoredDesignStyles } from "../../../matter/design/designCanvasStyleEffects.ts";
+import { importPreviewSnapshot } from "../../../matter/design/previewSnapshotImport.ts";
 import type { makeCanvasLibraryStore } from "../../../matter/design/canvasLibraryStore.ts";
 import {
   hasCanvasRenderClient,
@@ -1347,6 +1349,45 @@ export function makeDesignToolOperations(input: {
     },
 
     ...makeDesignTokenOperations(store),
+
+    /** design_import_preview: a captured preview page as a new frame (see previewSnapshotImport). */
+    async importPreview(
+      args: {
+        workId: string;
+        pageId: string;
+        frameId?: string | undefined;
+        title?: string | undefined;
+      },
+      snapshot: PreviewSnapshot,
+      call: DesignCall,
+    ) {
+      const result = await importPreviewSnapshot({
+        store,
+        fonts,
+        request: { ...args, snapshot },
+        authorize: call.authorize,
+        caller: caller(call),
+      });
+      const frame = frameOf(result.work, args.pageId, result.frameId);
+      record(call, [
+        { workId: args.workId, pageId: args.pageId, kind: "write", frames: { [frame.id]: [] } },
+      ]);
+      return {
+        workId: args.workId,
+        pageId: args.pageId,
+        frameId: frame.id,
+        title: frame.title,
+        x: frame.x,
+        y: frame.y,
+        ...frameSize(frame),
+        layers: frame.layers.nodes.length,
+        images: result.images,
+        fonts: result.fonts,
+        dropped: result.dropped,
+        ...(result.truncated ? { truncated: true } : {}),
+        next: "design_screenshot the frame to see the import, then change it with design_edit_layers.",
+      };
+    },
 
     /** Ends the caller's design session (or only its work on some frames): indicators clear. */
     finish(args: { frameIds?: readonly string[] | undefined }, call: DesignCall) {

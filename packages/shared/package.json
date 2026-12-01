@@ -723,6 +723,10 @@
       "types": "./src/matterDesign/designCanvasText.ts",
       "import": "./src/matterDesign/designCanvasText.ts"
     },
+    "./matterDesign/previewSnapshotCapture": {
+      "types": "./src/matterDesign/previewSnapshotCapture.ts",
+      "import": "./src/matterDesign/previewSnapshotCapture.ts"
+    },
     "./matterDesign/designCanvasTokens": {
       "types": "./src/matterDesign/designCanvasTokens.ts",
       "import": "./src/matterDesign/designCanvasTokens.ts"
