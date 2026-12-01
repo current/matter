@@ -42,8 +42,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Tools that run scripts on the app's binary as Node (agent-device's daemon) outlive a quit; they
+# are not the app, and waiting on them left the old app installed.
+app_pids() {
+  pgrep -fl "$APP_PATTERN" 2>/dev/null | grep -v '/agent-device/' | cut -d' ' -f1
+}
+
 is_app_running() {
-  pgrep -f "$APP_PATTERN" >/dev/null 2>&1
+  [ -n "$(app_pids)" ]
 }
 
 is_server_healthy() {
@@ -176,7 +182,7 @@ for attempt in 1 2 3 4; do
   fi
   run_launch_attempt "$attempt"
   if wait_for_healthy; then
-    pids="$(pgrep -f "$APP_PATTERN" | tr '\n' ',' | sed 's/,$//')"
+    pids="$(app_pids | tr '\n' ',' | sed 's/,$//')"
     log "Matter relaunched and healthy (pid ${pids}, 127.0.0.1:3773 ready)"
     exit 0
   fi
