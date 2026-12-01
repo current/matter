@@ -20,6 +20,7 @@ import {
   AuthTerminalOperateScope,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+  ORCHESTRATION_V2_WS_METHODS,
   EnvironmentId,
   EventId,
   GitManagerError,
@@ -69,6 +70,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as Ws from "./ws.ts";
+import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
 import { RpcGroup, RpcMessage, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -1092,6 +1094,111 @@ it.live.each([
       );
       assert.equal(socket.extensions, extensions);
     }).pipe(Effect.scoped),
+);
+
+// Matter: server.ts provides the predictor to Ws.layer only, never to the request context.
+it.live("serves Matter composer predictions over the /ws route", () =>
+  Effect.gen(function* () {
+    const threadId = ThreadId.make("prediction-route-thread");
+    const suggestion = { runId: RunId.make("prediction-route-run"), text: "Ship it" };
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(ServerBrowser.ServerBrowser)({
+        profileReporter: Effect.succeed(() => Effect.void),
+      }),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+        authenticateWebSocketUpgrade: () =>
+          Effect.succeed({
+            sessionId: AuthSessionId.make("prediction-route-test"),
+            subject: "one-time-token",
+            method: "bearer-access-token",
+            scopes: [AuthOrchestrationReadScope],
+          }),
+      }),
+      Layer.mock(SessionStore.SessionStore)({
+        cookieName: "prediction-route-test",
+        legacyCookieName: undefined,
+        markConnected: () => Effect.void,
+        markDisconnected: () => Effect.void,
+        awaitInvalidation: () => Effect.never,
+      }),
+      Layer.mock(AnalyticsService.AnalyticsService)({
+        recordOwners: () => Effect.void,
+        record: () => Effect.succeed(true),
+      }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: process.cwd(),
+      }),
+      Layer.mock(ScratchThreadPromotion.ScratchThreadPromotion)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(VcsProcess.VcsProcess)({
+        run: (input) =>
+          Effect.fail(
+            new VcsProcessSpawnError({
+              operation: input.operation,
+              command: input.command,
+              cwd: input.cwd,
+              cause: "No VCS commands in the prediction route fixture",
+            }),
+          ),
+      }),
+      ProviderInstallationGate.layer,
+      FetchHttpClient.layer,
+    );
+    const predictions = Layer.mock(MatterComposerPredictions.MatterComposerPredictions)({
+      subscribe: (id) => Stream.make(id === threadId ? suggestion : null),
+    });
+    const context = yield* Layer.build(
+      HttpRouter.serve(Ws.layer.pipe(Layer.provide(predictions)), {
+        disableListenLog: true,
+      }).pipe(
+        Layer.provideMerge(
+          NodeHttpServer.layer(NodeHttp.createServer, { host: "127.0.0.1", port: 0 }),
+        ),
+        Layer.provide(services),
+        Layer.provide(layerConfigSources),
+      ),
+    );
+    const server = Context.get(context, HttpServer.HttpServer);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    const socket = yield* Effect.acquireRelease(
+      Effect.sync(
+        () =>
+          new WebSocket(
+            `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+            { origin: "t3code://app" },
+          ),
+      ),
+      (socket) => Effect.sync(() => socket.terminate()),
+    );
+    const response = yield* Effect.promise(
+      () =>
+        new Promise<unknown>((resolve, reject) => {
+          socket.once("error", reject);
+          socket.on("message", (data) => {
+            const message = JSON.parse(String(data));
+            if (message._tag === "Chunk" || message._tag === "Exit") resolve(message);
+          });
+          socket.once("open", () =>
+            socket.send(
+              JSON.stringify({
+                _tag: "Request",
+                id: "1",
+                tag: ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
+                payload: { threadId },
+                headers: [],
+              }),
+            ),
+          );
+        }),
+    );
+    assert.deepEqual(response, { _tag: "Chunk", requestId: "1", values: [suggestion] });
+  }).pipe(Effect.scoped),
 );
 
 it.effect.each([
