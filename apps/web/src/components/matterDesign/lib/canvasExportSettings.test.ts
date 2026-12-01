@@ -7,10 +7,12 @@ import {
   exportOutputSize,
   exportRowsState,
   parseExportScale,
+  parseVideoSeconds,
   stepExportScale,
   textExportLabel,
   withExportFormat,
   withExportScale,
+  videoOutputSize,
 } from "./canvasExportSettings";
 
 const png = (scale: string, suffix = scale === "1x" ? "" : `@${scale}`) => ({
@@ -50,6 +52,15 @@ describe("export sizes", () => {
       height: 1524,
     });
   });
+
+  it("keeps videos even-sized and inside what encoders take", () => {
+    expect(videoOutputSize({ width: 375, height: 667 }, "1x")).toEqual({ width: 374, height: 666 });
+    expect(videoOutputSize({ width: 1, height: 1 }, "1x")).toEqual({ width: 2, height: 2 });
+    expect(videoOutputSize({ width: 1920, height: 1080 }, "4x")).toEqual({
+      width: 4096,
+      height: 2304,
+    });
+  });
 });
 
 describe("export rows", () => {
@@ -76,6 +87,18 @@ describe("export rows", () => {
     expect(withExportFormat(png("2x"), "pdf")).toEqual({ format: "pdf", scale: "1x", suffix: "" });
     expect(withExportFormat(png("2x", "-print"), "pdf").suffix).toBe("-print");
     expect(withExportScale({ format: "pdf", scale: "1x", suffix: "" }, "2x").scale).toBe("1x");
+  });
+
+  it("keeps a video's length and frame rate only on video rows", () => {
+    const video = { ...png("1x"), format: "mp4" as const, durationMs: 2500, fps: 60 as const };
+    expect(withExportFormat(video, "webm")).toEqual({ ...video, format: "webm" });
+    expect(withExportFormat(video, "png")).toEqual(png("1x"));
+    expect(exportRowsState([[video], [{ ...video, fps: 30 }]]).kind).toBe("mixed");
+    expect(parseVideoSeconds(" 2.5s ")).toBe(2500);
+    expect(parseVideoSeconds("")).toBeNull();
+    expect(parseVideoSeconds("0.01")).toBe(100);
+    expect(parseVideoSeconds("120")).toBe(60_000);
+    expect(parseVideoSeconds("-1")).toBe("invalid");
   });
 
   it("shows shared rows, nothing, or mixed for several nodes", () => {

@@ -5,6 +5,7 @@ import {
   registerCanvasRenderClient,
   requestCanvasMeasure,
   requestCanvasRender,
+  requestCanvasVideo,
   submitCanvasRender,
 } from "./canvasRenderRequests.ts";
 
@@ -271,4 +272,51 @@ it("gives up measuring after its own timeout", async () => {
   );
   await vi.advanceTimersByTimeAsync(5_000);
   expect(await outcome).toContain("measurement request in time");
+});
+
+it("asks a window for a screenshot at a time and for a video of the frame's motion", async () => {
+  connect();
+  const publish = vi.fn<(event: RenderEvent) => void>();
+  const still = requestCanvasRender(publish, { ...target, format: "jpeg", time: 450 });
+  const stillEvent = publish.mock.calls[0]![0];
+  expect(stillEvent.time).toBe(450);
+  submitCanvasRender({
+    requestId: stillEvent.requestId,
+    result: { jpeg: jpegBase64(10, 10), width: 10, height: 10 },
+  });
+  await expect(still).resolves.toMatchObject({ mimeType: "image/jpeg" });
+
+  const video = requestCanvasVideo(publish, {
+    ...target,
+    video: { format: "webm", durationMs: 1200, fps: 30 },
+  });
+  const videoEvent = publish.mock.calls[1]![0];
+  expect(videoEvent.video).toEqual({ format: "webm", durationMs: 1200, fps: 30 });
+  submitCanvasRender({
+    requestId: videoEvent.requestId,
+    result: {
+      video: "AAAA",
+      mimeType: "video/webm",
+      width: 390,
+      height: 844,
+      durationMs: 1200,
+      frames: 36,
+    },
+  });
+  await expect(video).resolves.toEqual({
+    data: "AAAA",
+    mimeType: "video/webm",
+    width: 390,
+    height: 844,
+    durationMs: 1200,
+    frames: 36,
+  });
+
+  const wrong = requestCanvasVideo(publish, { ...target, video: { format: "mp4" } });
+  const wrongEvent = publish.mock.calls[2]![0];
+  submitCanvasRender({
+    requestId: wrongEvent.requestId,
+    result: { jpeg: jpegBase64(1, 1), width: 1, height: 1 },
+  });
+  await expect(wrong).rejects.toThrow("cannot render video");
 });

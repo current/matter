@@ -28,10 +28,11 @@ import {
 
 const FRAME_GAP = 80;
 
-function assertSourceSize(frame: Pick<DesignFrame, "layers" | "style">) {
+function assertSourceSize(frame: Pick<DesignFrame, "layers" | "style" | "keyframes">) {
   const bytes =
     Buffer.byteLength(serializeDesignLayers(frame.layers, false)) +
-    Buffer.byteLength(frame.style ?? "");
+    Buffer.byteLength(frame.style ?? "") +
+    Buffer.byteLength(frame.keyframes ? JSON.stringify(frame.keyframes) : "");
   if (bytes > DESIGN_CANVAS_MAX_SOURCE_BYTES)
     throw new Error(
       `View exceeds ${DESIGN_CANVAS_MAX_SOURCE_BYTES / 1024} KiB of inline-styled HTML. Split it into smaller views.`,
@@ -93,6 +94,7 @@ function importDesignFrameSource(input: {
   return {
     layers: inlined.layers,
     style: mergeFrameStyle(inlined.frameDeclarations, input.style),
+    keyframes: inlined.keyframes,
     dropped: [...new Set([...svgDropped, ...inlined.dropped])],
   };
 }
@@ -137,6 +139,7 @@ export function putDesignFrame(
     ...(previous?.hidden ? { hidden: true } : {}),
     ...(previous?.locked ? { locked: true } : {}),
     ...(imported.style ? { style: imported.style } : {}),
+    ...(imported.keyframes.length > 0 ? { keyframes: imported.keyframes } : {}),
     layers: imported.layers,
     lastLayerEdit: { mutationId: `put_${revision}`, fingerprint, createdNodeIds: [] },
   };
@@ -180,6 +183,7 @@ export function copyDesignFrame(
     ...(source.heightMode ? { heightMode: source.heightMode } : {}),
     revision: 1,
     ...(source.style ? { style: source.style } : {}),
+    ...(source.keyframes?.length ? { keyframes: source.keyframes } : {}),
     layers: copyDesignLayers(
       new Map(source.layers.nodes.map((node) => [node.id, node])),
       source.layers.roots,
@@ -200,6 +204,7 @@ export function editDesignFrame(
   createdNodeIds: string[];
   dropped: string[];
   duplicates: DesignLayerDuplicate[];
+  /** Null for a retry, and when the keyframes changed (a delta does not carry them). */
   applied: DesignLayerAppliedEdit[] | null;
 } {
   const fingerprint = NodeCrypto.createHash("sha256")
@@ -223,13 +228,21 @@ export function editDesignFrame(
   const edited = editDesignLayers(
     frame.layers,
     input.operations,
-    { style: frame.style ?? "", width: frame.width, height: frame.height },
+    {
+      style: frame.style ?? "",
+      width: frame.width,
+      height: frame.height,
+      keyframes: frame.keyframes,
+    },
     options,
   );
-  const { style: _style, ...rest } = frame;
+  const { style: _style, keyframes: _keyframes, ...rest } = frame;
+  const keyframesChanged =
+    stableJsonStringify(edited.keyframes) !== stableJsonStringify(frame.keyframes ?? []);
   const next: DesignFrame = {
     ...rest,
     ...(edited.frameStyle ? { style: edited.frameStyle } : {}),
+    ...(edited.keyframes.length > 0 ? { keyframes: edited.keyframes } : {}),
     layers: edited.layers,
     revision: frame.revision + 1,
     lastLayerEdit: {
@@ -246,6 +259,6 @@ export function editDesignFrame(
     createdNodeIds: edited.createdNodeIds,
     dropped: edited.dropped,
     duplicates: edited.duplicates,
-    applied: edited.applied,
+    applied: keyframesChanged ? null : edited.applied,
   };
 }

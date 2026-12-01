@@ -144,6 +144,7 @@ function Stage({ initialPending }: { initialPending: Pending | null }) {
       className="relative h-[420px] w-[720px] shrink-0 overflow-hidden bg-muted"
     >
       <CanvasFrameView
+        workId="work1"
         frame={frame}
         context={context}
         zoom={1}

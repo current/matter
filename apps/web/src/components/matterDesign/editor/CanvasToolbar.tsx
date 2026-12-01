@@ -1,7 +1,16 @@
 // The floating toolbar over the canvas (tools, image insert, comment, undo and redo) and the zoom
 // menu the toolbar, pane headers and the app top bar show.
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { MousePointerClickIcon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -17,6 +26,11 @@ import {
 } from "../icons";
 import { cn } from "~/lib/utils";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
+import {
+  designLayerHasHover,
+  measureDesignMotion,
+  prefersReducedMotion,
+} from "~/components/matterDesign/lib/designMotion";
 import { Button } from "../../ui/button";
 import {
   Menu,
@@ -42,6 +56,16 @@ import type { CanvasLiveCamera } from "./canvasCamera";
 import { canvasHistoryFor } from "./canvasHistory";
 import { canvasShortcutLabel, canvasShortcutLabelFor } from "./canvasShortcuts";
 import { useCanvasCameraCommands } from "./useCanvasCamera";
+import {
+  CANVAS_MOTION_MAX_MS,
+  canvasMotionTargets,
+  canvasMotionTime,
+  setCanvasHoverPreview,
+  setCanvasMotionPlayback,
+  useCanvasMotionStore,
+  type CanvasMotionPlayback,
+} from "./canvasMotion";
+import { showCanvasToast } from "./canvasToasts";
 
 type ToolEntry = { tool: CanvasTool; key: string; icon: typeof CursorIcon; label: string };
 
@@ -236,6 +260,7 @@ export function CanvasFloatingToolbar({
         >
           <RedoIcon />
         </ActionButton>
+        <CanvasMotionControls refocus={refocus} />
         {trailing ? (
           <>
             {TOOLBAR_SEPARATOR}
@@ -255,6 +280,206 @@ export function CanvasFloatingToolbar({
         />
       </div>
     </div>
+  );
+}
+
+const subscribeReducedMotion = (onChange: () => void) => {
+  if (typeof matchMedia !== "function") return () => {};
+  const query = matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+
+const secondsFormat = new Intl.NumberFormat(undefined, {
+  style: "unit",
+  unit: "second",
+  unitDisplay: "narrow",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+const timelineLabel = (time: number, length: number) =>
+  `${secondsFormat.format(time / 1000)} / ${secondsFormat.format(length / 1000)}`;
+
+/** The playhead as the timeline shows it: a looping playback wraps, a finite one stops at its end. */
+const shownTime = (playback: CanvasMotionPlayback, time: number) =>
+  playback.loops && playback.length > 0 ? time % playback.length : Math.min(time, playback.length);
+
+/** The range input's value and fill (the app's settings slider) at `fraction` of the timeline. */
+const timelineStyle = (fraction: number) =>
+  ({
+    "--settings-slider-progress": `${fraction * 100}%`,
+    "--settings-slider-fill-offset": `${0.5 - fraction}rem`,
+  }) as CSSProperties;
+
+/**
+ * Motion on the page: Play / Pause, a timeline to scrub, Stop (back to the still design) and the
+ * hover preview. It acts on the selected frames with motion, else every frame with motion; shown
+ * only when the page has motion or hover styles. Under reduced motion the canvas stays still.
+ */
+function CanvasMotionControls({ refocus }: { refocus: () => void }) {
+  const gt = useGT();
+  const { work, page, selection, elementFor } = useCanvasEditor();
+  const targets = canvasMotionTargets(page.frames, selection);
+  const hasHover = page.frames.some(
+    (frame) => frame.hidden !== true && frame.layers.nodes.some(designLayerHasHover),
+  );
+  const stored = useCanvasMotionStore((state) => state.playback[work.id]);
+  const playback = stored?.pageId === page.id ? stored : undefined;
+  const preview = useCanvasMotionStore((state) => state.hoverPreview[work.id] === true);
+  const reduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
+  const slider = useRef<HTMLInputElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
+  // While playing (only then), the playhead follows the motion once per frame, outside React.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the timeline's DOM with the running motion, which plays on the document timeline outside React
+  useEffect(() => {
+    if (!playback?.playing || playback.length <= 0) return;
+    let frame = 0;
+    const tick = () => {
+      const time = shownTime(playback, canvasMotionTime(playback));
+      const fraction = time / playback.length;
+      if (slider.current) {
+        slider.current.value = String(fraction);
+        for (const [name, value] of Object.entries(timelineStyle(fraction)))
+          slider.current.style.setProperty(name, String(value));
+      }
+      if (clock.current) clock.current.textContent = timelineLabel(time, playback.length);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playback]);
+  if (targets.length === 0 && !hasHover) return null;
+
+  const sameTargets = (current: CanvasMotionPlayback) =>
+    current.frameIds.length === targets.length &&
+    current.frameIds.every((id, index) => id === targets[index]);
+  /** The targets' motion length, measured on their rendered roots. */
+  const measure = () => {
+    if (playback && sameTargets(playback))
+      return { length: playback.length, loops: playback.loops };
+    let length = 0;
+    let loops = false;
+    for (const frameId of targets) {
+      const root = elementFor({ kind: "frame", frameId });
+      if (!root) continue;
+      const measured = measureDesignMotion(root);
+      length = Math.max(length, measured.length);
+      loops = loops || measured.loops;
+    }
+    return { length: Math.min(CANVAS_MOTION_MAX_MS, length), loops };
+  };
+  const play = () => {
+    if (reduced) {
+      showCanvasToast(gt("Reduced motion is on, so the canvas stays still"), "info");
+      return;
+    }
+    const resume =
+      playback && !playback.playing && (playback.loops || playback.time < playback.length);
+    setCanvasMotionPlayback(work.id, {
+      pageId: page.id,
+      frameIds: targets,
+      playing: true,
+      time: resume ? playback.time : 0,
+      startedAt: performance.now(),
+      ...measure(),
+    });
+  };
+  const pause = () => {
+    if (!playback) return;
+    setCanvasMotionPlayback(work.id, {
+      ...playback,
+      playing: false,
+      time: canvasMotionTime(playback),
+    });
+  };
+  const scrub = (fraction: number) => {
+    const timing = measure();
+    setCanvasMotionPlayback(work.id, {
+      pageId: page.id,
+      frameIds: targets,
+      playing: false,
+      time: fraction * timing.length,
+      startedAt: 0,
+      ...timing,
+    });
+  };
+  const playing = playback?.playing === true;
+  const time = playback ? shownTime(playback, canvasMotionTime(playback)) : 0;
+  const fraction = playback && playback.length > 0 ? time / playback.length : 0;
+  const playLabel = reduced
+    ? gt("Reduced motion is on, so the canvas stays still")
+    : playing
+      ? gt("Pause")
+      : gt("Play motion");
+  return (
+    <>
+      {TOOLBAR_SEPARATOR}
+      {targets.length > 0 ? (
+        <span data-canvas-motion="" className="flex items-center gap-0.5">
+          <ActionButton
+            label={playLabel}
+            disabled={false}
+            onClick={() => {
+              if (playing) pause();
+              else play();
+              refocus();
+            }}
+          >
+            {playing ? <PauseIcon /> : <PlayIcon />}
+          </ActionButton>
+          <input
+            ref={slider}
+            type="range"
+            min={0}
+            max={1}
+            step="any"
+            value={fraction}
+            disabled={reduced}
+            aria-label={gt("Motion timeline")}
+            aria-valuetext={playback ? timelineLabel(time, playback.length) : undefined}
+            className="settings-slider mx-1 w-24 min-w-0 disabled:cursor-default disabled:opacity-64"
+            style={timelineStyle(fraction)}
+            onChange={(event) => scrub(Number(event.currentTarget.value))}
+          />
+          {playback ? (
+            <span ref={clock} className="min-w-16 px-1 text-xs text-muted-foreground tabular-nums">
+              {timelineLabel(time, playback.length)}
+            </span>
+          ) : null}
+          {playback ? (
+            <ActionButton
+              label={gt("Stop motion")}
+              disabled={false}
+              onClick={() => {
+                setCanvasMotionPlayback(work.id, null);
+                refocus();
+              }}
+            >
+              <SquareIcon />
+            </ActionButton>
+          ) : null}
+        </span>
+      ) : null}
+      {hasHover ? (
+        <ToolTooltip
+          label={gt("Preview interactions")}
+          trigger={
+            <Toggle
+              size="sm"
+              pressed={preview}
+              aria-label={gt("Preview interactions")}
+              onPressedChange={(pressed) => {
+                setCanvasHoverPreview(work.id, pressed);
+                refocus();
+              }}
+            />
+          }
+        >
+          <MousePointerClickIcon />
+        </ToolTooltip>
+      ) : null}
+    </>
   );
 }
 

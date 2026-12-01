@@ -13,6 +13,13 @@ import {
   DESIGN_SVG_TEXT_TAGS,
   scopeDesignSvgAttribute,
 } from "./designCanvasSvg.ts";
+import {
+  DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE,
+  DESIGN_HOVER_GROUP_ATTRIBUTE,
+  DESIGN_HOVER_STYLE_ATTRIBUTE,
+  designKeyframesCss,
+  designKeyframesUsedBy,
+} from "./designCanvasMotion.ts";
 import { designTextBlockKind } from "./designCanvasText.ts";
 import {
   designTokensCss,
@@ -593,7 +600,8 @@ const INHERITED = new Set(
 const LAYER_ROOT_POSITIONING = /^(?:position|top|right|bottom|left|inset(?:-.+)?|z-index)$/;
 
 // Styles and classes are written separately; the rest only mean something to the editor.
-const SKIPPED_ATTRIBUTE = /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*)$/;
+const SKIPPED_ATTRIBUTE =
+  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-hover-style|data-group-hover-style|data-hover-group)$/;
 // Valid JSX in every toolchain: no namespaces (`a:b`) or dots.
 const JSX_ATTRIBUTE_NAME = /^[A-Za-z_][\w-]*$/;
 const REACT_RESERVED = /^(?:on|(?:ref|key|children|dangerouslysetinnerhtml)$)/i;
@@ -723,7 +731,7 @@ const commentText = (text: string) =>
  * canvas rendering, with styles inline (`css`) or as Tailwind classes with an inline fallback.
  */
 export function canvasNodeToReact(input: {
-  frame: Pick<DesignFrame, "width" | "height" | "style" | "layers">;
+  frame: Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes">;
   /** null exports the whole frame (root = frame div); otherwise that layer's subtree. */
   layerId: string | null;
   flavor: CanvasCodeFlavor;
@@ -746,6 +754,31 @@ export function canvasNodeToReact(input: {
   };
   const renderable = (node: ElementLayer) =>
     DESIGN_HTML_TAGS.has(node.tag) || DESIGN_SVG_TAGS.has(node.tag);
+  /** Exported layers' hover styles, as class names and the CSS rules that go with them. */
+  const motionClasses = new Map<ElementLayer["attributes"], string[]>();
+  const hoverRules: string[] = [];
+  const exported: ElementLayer[] = [];
+  const motionClassesOf = (attributes: ElementLayer["attributes"]) => {
+    let classes = motionClasses.get(attributes);
+    if (classes) return classes;
+    classes = [];
+    if (DESIGN_HOVER_GROUP_ATTRIBUTE in attributes) classes.push("hover-group");
+    const important = (style: string) =>
+      declarations(style)
+        .map(([property, value]) => `${property}: ${value} !important`)
+        .join("; ");
+    const self = important(attributes[DESIGN_HOVER_STYLE_ATTRIBUTE] ?? "");
+    const group = important(attributes[DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE] ?? "");
+    if (self || group) {
+      const name = `hover-${hoverRules.length + 1}`;
+      classes.push(name);
+      // The layer's own styles are inline, so hover styles need !important to win over them.
+      if (self) hoverRules.push(`.${name}:hover { ${self} }`);
+      if (group) hoverRules.push(`.hover-group:hover .${name} { ${group} }`);
+    }
+    motionClasses.set(attributes, classes);
+    return classes;
+  };
   const visible = (node: ElementLayer) =>
     renderable(node) && node.attributes["data-hidden"] !== "true";
 
@@ -772,7 +805,11 @@ export function canvasNodeToReact(input: {
     if (!styles.has("box-sizing")) styles.set("box-sizing", "border-box");
     const { classes, inline } =
       flavor === "tailwind" ? tailwind(styles) : { classes: [], inline: styles };
-    const className = [...(attributes.class?.split(/\s+/) ?? []), ...classes].filter(Boolean);
+    const className = [
+      ...(attributes.class?.split(/\s+/) ?? []),
+      ...motionClassesOf(attributes),
+      ...classes,
+    ].filter(Boolean);
     const parts = [
       tag,
       ...(className.length > 0 ? [`className=${jsxAttributeValue(className.join(" "))}`] : []),
@@ -881,6 +918,7 @@ export function canvasNodeToReact(input: {
             })
             .join(""),
         );
+        exported.push(item);
         const open = opening(item.tag, item.attributes, cascade(declarationsOf(item)));
         return [inner ? `${open}>${literal(inner, false, false)}</${item.tag}>` : `${open} />`];
       }
@@ -919,6 +957,7 @@ export function canvasNodeToReact(input: {
         : VOID_TAGS.has(node.tag)
           ? []
           : children(node.children, context, depth + 1);
+    exported.push(node);
     let scoped: ((id: string) => string) | null = null;
     if (scope !== null) {
       scoped = scopes.get(scope) ?? svgCodeScope(scope);
@@ -996,13 +1035,32 @@ export function canvasNodeToReact(input: {
   const body = lines
     ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
     : ["  return null;"];
+  const keyframes = lines
+    ? (frame.keyframes ?? []).filter((rule) =>
+        designKeyframesUsedBy(layerId === null ? frame : {}, exported).has(rule.name),
+      )
+    : [];
   return [
     ...header,
     ...tokenComment(input.tokens, frame, lines),
+    ...motionComment(designKeyframesCss(keyframes), lines ? hoverRules : []),
     "export default function () {",
     ...body,
     "}",
   ].join("\n");
+}
+
+/** The keyframes and hover rules the exported code uses, as CSS for the app's stylesheet. */
+function motionComment(keyframes: string, hoverRules: readonly string[]): string[] {
+  const css = [keyframes, ...hoverRules].filter(Boolean).join("\n");
+  if (!css) return [];
+  return [
+    "/*",
+    " * Motion this component uses. Add it to your CSS (e.g. globals.css):",
+    " *",
+    ...css.split("\n").map((line) => ` * ${line.replaceAll("*/", "* /")}`),
+    " */",
+  ];
 }
 
 /** The tokens the exported code reads, as CSS and as a Tailwind v4 theme, in a comment. */

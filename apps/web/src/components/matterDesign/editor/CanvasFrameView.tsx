@@ -13,6 +13,7 @@ import { CanvasAgentRain, rememberRemovedLayers, useFadePresence } from "./Canva
 import type { FrameDom } from "./CanvasEditorContext";
 import { FRAME_HOST_ATTRIBUTE } from "./canvasSelection";
 import { useCanvasAgentProvider } from "./useCanvasAgentProvider";
+import { watchCanvasFrameMotion } from "./canvasMotion";
 
 /** Screen pixels the label row reaches past the frame's sides, so its title lines up with the edge. */
 const LABEL_INSET = 6;
@@ -27,6 +28,7 @@ const LABEL_SIZE_MIN_WIDTH = 160;
  * that DOM by layer ID, so one changed layer changes one element.
  */
 export const CanvasFrameView = memo(function CanvasFrameView({
+  workId,
   frame,
   context,
   zoom,
@@ -43,6 +45,8 @@ export const CanvasFrameView = memo(function CanvasFrameView({
   onRenameDone,
   onRegister,
 }: {
+  /** The work whose motion playback this frame follows. */
+  workId: string;
   frame: DesignFrame;
   context: DesignRenderContext;
   zoom: number;
@@ -82,6 +86,16 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       onRegister(frame.id, null);
     };
   }, [frame.id, onRegister]);
+  const motion = useRef<ReturnType<typeof watchCanvasFrameMotion> | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the work's motion playback (a store outside React) to the frame root, which React does not own
+  useLayoutEffect(() => {
+    const watch = watchCanvasFrameMotion(workId, frame.id, renderer.current!.frame.root);
+    motion.current = watch;
+    return () => {
+      motion.current = null;
+      watch.stop();
+    };
+  }, [workId, frame.id]);
   const previousLayers = useRef(frame.layers);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- patches the shadow DOM by layer ID when the frame's content changes
   useLayoutEffect(() => {
@@ -100,6 +114,8 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       previousLayers.current = frame.layers;
     }
     const changed = current.frame.update(frame, context, { skipLayerId: editingLayerId });
+    // A render rewrites layer styles and may recreate animations: they take the playback again.
+    if (changed) motion.current?.reapply();
     // Registering bumps the editor's DOM version, so measurements follow real changes only.
     if (!changed && registered.current === frame.id) return;
     registered.current = frame.id;
@@ -110,7 +126,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       layer: current.frame.element,
       restore: current.frame.restore,
     });
-  }, [frame.layers, frame.style, frame.id, context, editingLayerId, onRegister]);
+  }, [frame.layers, frame.style, frame.keyframes, frame.id, context, editingLayerId, onRegister]);
   // The label is drawn at screen size: scaled back by the zoom, offsets converted to world units.
   // The viewport's live `--canvas-zoom` keeps it right while a pan or zoom has not settled yet,
   // and `100%` follows the frame's width while it is being resized.

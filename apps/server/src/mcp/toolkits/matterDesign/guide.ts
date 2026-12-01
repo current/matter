@@ -1,5 +1,6 @@
 import { DESIGN_CANVAS_MAX_LAYERS, DESIGN_CANVAS_MAX_SOURCE_BYTES } from "@t3tools/contracts";
 
+import { MOTION_GUIDE } from "./motionGuide.ts";
 import { TACTILE_REGISTER } from "./tactileRegister.ts";
 
 /** Default frame widths by device; only the phone keeps a fixed height (its viewport). */
@@ -166,7 +167,7 @@ Then build in the same turn: consider what this page type needs (Cover what the 
 
 const guideBody = (seed: string) => `# Matter Design guide
 
-Matter Design is an infinite canvas of static design frames beside this chat. You draw with HTML and inline styles; each element becomes a layer with a stable ID the user can select, restyle and comment on, and they watch each write land. Read all of it once per chat before any other design tool.
+Matter Design is an infinite canvas of design frames beside this chat. You draw with HTML and inline styles; each element becomes a layer with a stable ID the user can select, restyle and comment on, and they watch each write land. Read all of it once per chat before any other design tool.
 
 The guide has two tiers. Craft (review checkpoints, craft rules, signs of generated design, the workflow and the canvas's HTML rules) always applies, whatever the style. Taste (grounds, palettes, moods, type direction, page contents) is a set of defaults for when nothing the user, the canvas or the project gives decides the question.
 
@@ -390,7 +391,8 @@ Never show layer, frame or work IDs to the user; refer to things by layer name o
 - Sizes in px or %, with flex:1 to fill; vh and vw resolve against the frame; rem becomes px (16px base).
 - Absolute positioning only for decoration, kept small or behind content: never cover the whole frame with one absolute element, it blocks the user's clicks underneath.
 - Icons are small inline <svg> elements from design_icons, never emoji: a viewBox, width and height in px, and fill or stroke "currentColor" so the icon takes the text colour. Shapes: path, rect, circle, ellipse, line, polyline, polygon, g; defs may hold linearGradient, radialGradient, clipPath and mask. <style>, <use>, <image>, <text>, <foreignObject>, filters and animation are dropped.
-- Static only: script, iframe, object, embed and links go; :hover, ::before, ::after, @keyframes, @font-face and @import are dropped. Images load only as <img src="matter-asset:ASSET_ID"> after design_import_asset, or data:image.
+- No scripts: script, iframe, object, embed and links go; ::before, ::after, :focus and other states, @font-face and @import are dropped. Images load only as <img src="matter-asset:ASSET_ID"> after design_import_asset, or data:image.
+- Motion: @keyframes, animation, transition and :hover rules are kept. Before writing any, read design_guide topic "motion"; the canvas shows the still design until the user plays it.
 - Name key containers with data-name="Hero" (the layers panel shows it). data-hidden="true" and data-locked="true" are the user's switches; leave them as they are.
 - Keep each frame under ${DESIGN_CANVAS_MAX_SOURCE_BYTES / 1024} KiB of HTML and ${DESIGN_CANVAS_MAX_LAYERS.toLocaleString("en-US")} layers; split long pages into several frames.
 
@@ -419,6 +421,7 @@ ${GUIDE_NEXT_STEP}
 export const MATTER_DESIGN_GUIDE_TOPICS = [
   "guide",
   "mobile-status-bar",
+  "motion",
   ...MATTER_DESIGN_REGISTERS,
 ] as const;
 export type MatterDesignGuideTopic = (typeof MATTER_DESIGN_GUIDE_TOPICS)[number];
@@ -427,9 +430,11 @@ export type MatterDesignGuideTopic = (typeof MATTER_DESIGN_GUIDE_TOPICS)[number]
 export const matterDesignGuideTopic = (topic: MatterDesignGuideTopic, seed: string) =>
   topic === "mobile-status-bar"
     ? CANVAS_MOBILE_STATUS_BAR_GUIDE
-    : topic === "tactile"
-      ? TACTILE_REGISTER
-      : matterDesignGuide(seed);
+    : topic === "motion"
+      ? `${MOTION_GUIDE}\n\n${GUIDE_NEXT_STEP}`
+      : topic === "tactile"
+        ? TACTILE_REGISTER
+        : matterDesignGuide(seed);
 
 /** Closes every screenshot result: the review is the verdict line, not the image. */
 export const CANVAS_SCREENSHOT_REVIEW =

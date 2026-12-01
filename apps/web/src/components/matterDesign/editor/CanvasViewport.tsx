@@ -58,6 +58,7 @@ import {
 } from "./useCanvasGestures";
 import { mostlyOutOfView, useCanvasAgentReveal } from "./useCanvasAgentReveal";
 import { isCanvasTextEditChord, useCanvasTextEditing } from "./useCanvasTextEditing";
+import { useCanvasMotionHover } from "./canvasMotion";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -138,6 +139,9 @@ export function CanvasViewport({
   }, [hover]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears this canvas's hover from the editor store when it unmounts
   useEffect(() => () => useCanvasEditorStore.getState().setCanvasHover(null), []);
+  // Hover styles preview on the hovered layer and its ancestors; playback rests when this
+  // canvas leaves the page or the work.
+  useCanvasMotionHover(editor, hover);
   const [drafts, setDrafts] = useState<CanvasFrameDrafts>({});
   const [pendingComment, setPendingComment] = useState<CanvasPendingComment | null>(null);
   // The comment being written, for code that runs outside a render (gestures, agent reveals).
@@ -692,6 +696,7 @@ export function CanvasViewport({
         {frames.map((frame) => (
           <CanvasFrameView
             key={frame.id}
+            workId={work.id}
             frame={frame}
             context={renderContext}
             zoom={editor.viewport.zoom}

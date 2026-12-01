@@ -468,6 +468,18 @@
       "sourceUrl": "https://github.com/mozilla/pdf.js"
     },
     {
+      "name": "mp4-muxer",
+      "version": "5.2.2",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/Vanilagy/mp4-muxer"
+    },
+    {
+      "name": "webm-muxer",
+      "version": "5.1.4",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/Vanilagy/webm-muxer"
+    },
+    {
       "name": "remark-math",
       "version": "6.0.0",
       "sourceUrl": "https://github.com/remarkjs/remark-math/blob/main/license",
