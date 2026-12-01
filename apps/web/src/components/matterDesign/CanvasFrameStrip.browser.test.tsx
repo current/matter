@@ -2,12 +2,7 @@ import "~/index.css";
 import "../../../../../matter/design.css";
 import "../../../../../matter/design-chat.css";
 
-import {
-  EnvironmentId,
-  ThreadId,
-  type CanvasAsset,
-  type DesignFrame,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type CanvasAsset, type DesignFrame } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -174,7 +169,9 @@ describe("design selection chip", () => {
     storeCanvasWork(cache, work);
     const threadId = ThreadId.make("chat1");
     const release = useCanvasEditorStore.getState().showBeside(threadId, "work1");
-    useCanvasEditorStore.getState().setSelection("work1", "page1", [{ kind: "frame", frameId: "f1" }]);
+    useCanvasEditorStore
+      .getState()
+      .setSelection("work1", "page1", [{ kind: "frame", frameId: "f1" }]);
     using _cleanup = {
       [Symbol.dispose]() {
         release();
@@ -214,7 +211,9 @@ describe("design selection chip", () => {
     storeCanvasWork(cache, work);
     const threadId = ThreadId.make("chat2");
     const release = useCanvasEditorStore.getState().showBeside(threadId, "work1");
-    useCanvasEditorStore.getState().setSelection("work1", "page1", [{ kind: "frame", frameId: "f1" }]);
+    useCanvasEditorStore
+      .getState()
+      .setSelection("work1", "page1", [{ kind: "frame", frameId: "f1" }]);
     using _cleanup = {
       [Symbol.dispose]() {
         release();

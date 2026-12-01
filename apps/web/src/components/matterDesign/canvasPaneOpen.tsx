@@ -6,7 +6,11 @@ import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
-import { useActiveAgentPages, useCanvasPaneRequestStore, type CanvasPaneOpenRequest } from "./canvasStores";
+import {
+  useActiveAgentPages,
+  useCanvasPaneRequestStore,
+  type CanvasPaneOpenRequest,
+} from "./canvasStores";
 import {
   matterDesignSurface,
   matterDesignSurfaceId,
@@ -25,7 +29,11 @@ export function updateCanvasPane(
     const current = state.byThreadKey[key];
     const surface = current?.surfaces.find((entry) => entry.id === id);
     if (!current || surface?.kind !== "design") return state;
-    if (Object.entries(patch).every(([field, value]) => surface[field as keyof typeof patch] === value))
+    if (
+      Object.entries(patch).every(
+        ([field, value]) => surface[field as keyof typeof patch] === value,
+      )
+    )
       return state;
     return {
       byThreadKey: {

@@ -119,7 +119,9 @@ describe("design turn card", () => {
     await using screen = await render(card(false));
     const restoreButton = screen.getByRole("button", { name: "Restore previous version" });
     await restoreButton.click();
-    await expect.element(page.getByText("Pricing goes back to before this turn.", { exact: false })).toBeVisible();
+    await expect
+      .element(page.getByText("Pricing goes back to before this turn.", { exact: false }))
+      .toBeVisible();
     await page.getByRole("button", { name: "Restore", exact: true }).click();
     await vi.waitFor(() =>
       expect(restoreButton.element().querySelector('[role="status"]')).toBeTruthy(),
@@ -132,7 +134,9 @@ describe("design turn card", () => {
     });
     finish!({ ...work, updatedAt: at(9) });
     await expect.element(screen.getByText("Restored to the previous version")).toBeVisible();
-    expect(screen.container.querySelector('button[aria-label="Restore previous version"]')).toBeNull();
+    expect(
+      screen.container.querySelector('button[aria-label="Restore previous version"]'),
+    ).toBeNull();
   });
 
   it("opens the work beside the chat from a frame or Open", async () => {

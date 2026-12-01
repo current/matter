@@ -114,20 +114,16 @@ export function CanvasTurnCard({
     setConfirmOpen(false);
     if (restoring) return;
     setRestoring(true);
-    try {
-      await runCanvasWrite(cache, workId, () =>
-        cache.api.restoreTurn({ workId, threadId, turnId }),
-      );
-      await invalidateCanvasSummaries(cache);
-    } catch (cause) {
-      toastManager.add({
-        type: "error",
-        title: gt("Could not save the change. Retry before leaving."),
-        ...(cause instanceof Error ? { description: cause.message } : {}),
+    await runCanvasWrite(cache, workId, () => cache.api.restoreTurn({ workId, threadId, turnId }))
+      .then(() => invalidateCanvasSummaries(cache))
+      .catch((cause: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt("Could not save the change. Retry before leaving."),
+          ...(cause instanceof Error ? { description: cause.message } : {}),
+        });
       });
-    } finally {
-      setRestoring(false);
-    }
+    setRestoring(false);
   };
   const restoreLabel = gt("Restore previous version");
   return (
@@ -146,9 +142,7 @@ export function CanvasTurnCard({
             </span>
             <CanvasAgentIndicator active={live && working} scope="work" />
           </span>
-          <span className="truncate text-2xs leading-tight text-muted-foreground">
-            {summary}
-          </span>
+          <span className="truncate text-2xs leading-tight text-muted-foreground">{summary}</span>
         </div>
         {activity?.restorable && !activity.restoredAt && (
           <Popover open={confirmOpen} onOpenChange={setConfirmOpen}>

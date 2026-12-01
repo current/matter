@@ -197,9 +197,7 @@ export function CanvasSidePanel({
               role="tab"
               id={`${tabsId}-${value}`}
               aria-selected={selected}
-              aria-controls={
-                value === "chat" || selected ? `${tabsId}-${value}-panel` : undefined
-              }
+              aria-controls={value === "chat" || selected ? `${tabsId}-${value}-panel` : undefined}
               data-canvas-side-tab={value}
               className={cn(
                 "flex h-6 items-center gap-1.5 rounded-md px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
@@ -211,9 +209,7 @@ export function CanvasSidePanel({
             >
               {label}
               {value === "comments" && commentCount > 0 ? (
-                <span className="text-2xs text-muted-foreground tabular-nums">
-                  {commentCount}
-                </span>
+                <span className="text-2xs text-muted-foreground tabular-nums">{commentCount}</span>
               ) : value === "chat" && chatThreadRef ? (
                 <ChatTabStatus threadRef={chatThreadRef} active={selected} />
               ) : null}

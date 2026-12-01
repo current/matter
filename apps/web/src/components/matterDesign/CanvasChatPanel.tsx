@@ -60,9 +60,7 @@ export function CanvasChatPanel({
   const [retry, setRetry] = useState(0);
   // A failed bind belongs to the attempt that made it: another chat, page or Retry clears it.
   const attempt = `${active}:${pageId}:${retry}`;
-  const [failure, setFailure] = useState<{ attempt: string; message: string | null } | null>(
-    null,
-  );
+  const [failure, setFailure] = useState<{ attempt: string; message: string | null } | null>(null);
   const error =
     failure?.attempt === attempt
       ? (failure.message ??
@@ -75,8 +73,7 @@ export function CanvasChatPanel({
     if (!active || readOnly) return;
     let stale = false;
     api.bindChat({ workId: work.id, pageId, threadId: active }).catch((cause: unknown) => {
-      if (!stale)
-        setFailure({ attempt, message: cause instanceof Error ? cause.message : null });
+      if (!stale) setFailure({ attempt, message: cause instanceof Error ? cause.message : null });
     });
     return () => {
       stale = true;
@@ -85,16 +82,12 @@ export function CanvasChatPanel({
 
   const project =
     projects.find(
-      (candidate) =>
-        candidate.environmentId === environmentId && candidate.id === work.projectId,
+      (candidate) => candidate.environmentId === environmentId && candidate.id === work.projectId,
     ) ?? projects.find((candidate) => candidate.environmentId === environmentId);
   const createChat = async () => {
     if (!project) return;
-    const created = await handleNewThread(
-      scopeProjectRef(environmentId, project.id as ProjectId),
-    );
-    if (created)
-      openCanvasPane(scopeThreadRef(environmentId, created.threadId), work.id, pageId);
+    const created = await handleNewThread(scopeProjectRef(environmentId, project.id as ProjectId));
+    if (created) openCanvasPane(scopeThreadRef(environmentId, created.threadId), work.id, pageId);
   };
 
   if (readOnly)
