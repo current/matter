@@ -58,6 +58,7 @@ describe("MatterTasksService", () => {
         workspaceMode: "local",
         interactionMode: "default",
         linkedThreadRef: null,
+        createdByThreadRef: null,
         completedAt: null,
       });
       assert.strictEqual(first.createdAt, first.updatedAt);

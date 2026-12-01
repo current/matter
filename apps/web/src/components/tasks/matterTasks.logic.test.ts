@@ -26,6 +26,7 @@ const task = (overrides: Partial<MatterTask> & Pick<MatterTask, "id">): MatterTa
   workspaceMode: "local",
   interactionMode: "default",
   linkedThreadRef: null,
+  createdByThreadRef: null,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-01T00:00:00.000Z",
   completedAt: null,
