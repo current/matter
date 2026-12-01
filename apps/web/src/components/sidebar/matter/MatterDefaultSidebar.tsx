@@ -57,6 +57,7 @@ import {
 } from "./matterSidebarStore";
 import { MatterGoalModeGlyph } from "../../chat/MatterComposerModeControl.matter";
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
+import { MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const SUBAGENT_PREVIEW_LIMIT = 5;
 const NO_CLOUD_RUNS: ReadonlyArray<MatterCloudRun> = [];
@@ -476,6 +477,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           <ListChecksIcon aria-hidden />
           <span>{gt("Tasks")}</span>
         </button>
+        <MatterDesignNavItem className="mfs-ni" pathname={pathname} go={go} />
         <button
           type="button"
           className="mfs-ni"

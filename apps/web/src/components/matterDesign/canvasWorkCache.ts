@@ -3,7 +3,6 @@ import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvas
 import {
   createContext,
   createElement,
-  useCallback,
   useContext,
   useEffect,
   useSyncExternalStore,
@@ -385,21 +384,28 @@ export function useOptionalCanvasCache(): CanvasCache | null {
   return useContext(CanvasCacheContext);
 }
 
+/** Counts a reader and loads the entry on its first read; returns the release. */
+function retainEntry<A>(entry: Entry<A>, load: () => Promise<void>): () => void {
+  entry.readers++;
+  const fresh = entry.snapshot.data !== undefined && !entry.snapshot.isPending;
+  if (!fresh && !entry.inflight) void load();
+  return () => {
+    entry.readers--;
+  };
+}
+
 function useEntry<A>(
   entry: Entry<A> | null,
   enabled: boolean,
   load: () => Promise<void>,
 ): CanvasQueryResult<A> {
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      if (!entry) return () => {};
-      entry.listeners.add(listener);
-      return () => {
-        entry.listeners.delete(listener);
-      };
-    },
-    [entry],
-  );
+  const subscribe = (listener: () => void) => {
+    if (!entry) return () => {};
+    entry.listeners.add(listener);
+    return () => {
+      entry.listeners.delete(listener);
+    };
+  };
   const snapshot = useSyncExternalStore(
     subscribe,
     () => (entry ? entry.snapshot : EMPTY),
@@ -408,12 +414,7 @@ function useEntry<A>(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts readers of a shared cache entry and loads it on first read, outside React state.
   useEffect(() => {
     if (!entry || !enabled) return;
-    entry.readers++;
-    const fresh = entry.snapshot.data !== undefined && !entry.snapshot.isPending;
-    if (!fresh && !entry.inflight) void load();
-    return () => {
-      entry.readers--;
-    };
+    return retainEntry(entry, load);
   }, [entry, enabled, load]);
   return {
     ...snapshot,
@@ -430,11 +431,20 @@ export function useCanvasWork(
   const cache = useCanvasCache();
   const enabled = (options.enabled ?? true) && !!workId;
   const entry = workId ? entryIn(stateOf(cache).works, workId) : null;
-  const load = useCallback(
-    () => (workId ? refetchCanvasWork(cache, workId) : Promise.resolve()),
-    [cache, workId],
-  );
+  const load = () => (workId ? refetchCanvasWork(cache, workId) : Promise.resolve());
   return useEntry(entry, enabled, load);
+}
+
+function configureQuery<A>(
+  cache: CanvasCache,
+  key: string,
+  fetch: (api: MatterDesignRpcApi) => Promise<A>,
+  live: boolean,
+): Entry<A> {
+  const entry = entryIn(stateOf(cache).queries, key) as Entry<A>;
+  entry.fetch = fetch;
+  entry.live = live;
+  return entry;
 }
 
 /**
@@ -442,25 +452,25 @@ export function useCanvasWork(
  * font catalog. `live` (default) reads refetch on change events; `live: false` never does.
  */
 export function useCanvasQuery<A>(
-  key: string,
+  queryKey: string | readonly unknown[],
   fetch: (api: MatterDesignRpcApi) => Promise<A>,
   options: { readonly enabled?: boolean; readonly live?: boolean } = {},
 ): CanvasQueryResult<A> {
   const cache = useCanvasCache();
   const enabled = options.enabled ?? true;
-  const entry = entryIn(stateOf(cache).queries, key) as Entry<A>;
-  entry.fetch = fetch;
-  entry.live = options.live ?? true;
+  const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
+  const entry = configureQuery(cache, key, fetch, options.live ?? true);
   // Reads the entry's latest `fetch`, so a new closure each render never refetches by itself.
-  const load = useCallback(
-    () => runFetch(entry, () => entry.fetch!(cache.api), false),
-    [cache, entry],
-  );
+  const load = () => runFetch(entry, () => entry.fetch!(cache.api), false);
   return useEntry(entry, enabled, load);
 }
 
 /** Refetches one keyed read now (after a write the caller knows changed it). */
-export function refetchCanvasQuery(cache: CanvasCache, key: string): Promise<void> {
+export function refetchCanvasQuery(
+  cache: CanvasCache,
+  queryKey: string | readonly unknown[],
+): Promise<void> {
+  const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
   const entry = stateOf(cache).queries.get(key);
   if (!entry?.fetch) return Promise.resolve();
   const fetch = entry.fetch;
