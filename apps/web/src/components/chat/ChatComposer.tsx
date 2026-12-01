@@ -137,13 +137,7 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ComposerSurface } from "./ComposerSurface";
-import {
-  MatterComposerAttachButton,
-  MatterDictateIcon,
-  MatterGooeySendAnchor,
-  type MatterGooeySendAction,
-  MatterVoiceModeIcon,
-} from "./MatterComposerParts.matter";
+import { MatterComposerAttachButton } from "./MatterComposerParts.matter";
 import { MatterComposerReplyBar } from "./MatterComposerReplyBar.matter";
 import { MatterDesignComposerChip } from "../matterDesign/MatterDesignComposerChip";
 import {
@@ -152,7 +146,6 @@ import {
 } from "./MatterComposerModeControl.matter";
 import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
-import { useMatterGooeySendSetting } from "../../matterGooeySend";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
@@ -2157,10 +2150,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? voiceModeThreadKey(environmentId, activeThreadId)
       : null;
   const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread);
-  const [gooeySendEnabled] = useMatterGooeySendSetting();
-  const handleStartDictationStable = useStableCallback(() => {
-    void speechInput.start();
-  });
   const handleOpenThreadVoiceModeStable = useStableCallback(() => {
     if (routeKind !== "server" || activeThreadId === null) return;
     openThreadVoiceMode({
@@ -3885,41 +3874,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     speechInput.state.phase === "idle" &&
     pendingPrimaryAction === null &&
     !isEditingQueuedMessage;
-  const useGooeySendMenu = gooeySendEnabled && pendingPrimaryAction === null;
-  const gooeySendActions: MatterGooeySendAction[] = useGooeySendMenu
-    ? [
-        ...(speechInput.available && speechInput.state.phase === "idle"
-          ? [
-              {
-                id: "dictate" as const,
-                label: gt("Dictate"),
-                shortcut: dictationShortcutLabel,
-                disabled: dictationDisabled,
-                icon: <MatterDictateIcon />,
-                onSelect: handleStartDictationStable,
-              },
-            ]
-          : []),
-        ...(showVoiceModeTrigger
-          ? [
-              {
-                id: "voice-mode" as const,
-                label: gt("Voice mode"),
-                disabled: environmentUnavailable !== null || !canOperateThread,
-                icon: <MatterVoiceModeIcon />,
-                onSelect: handleOpenThreadVoiceModeStable,
-              },
-            ]
-          : []),
-      ]
-    : [];
-  const wrapGooeyPrimaryCircle = useGooeySendMenu
-    ? (button: React.ReactNode, state: { readonly active: boolean }) => (
-        <MatterGooeySendAnchor actions={gooeySendActions} anchorActive={state.active}>
-          {button}
-        </MatterGooeySendAnchor>
-      )
-    : undefined;
   return (
     <form
       ref={composerFormRef}
@@ -4446,9 +4400,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     hideCompactToggle={dictationTakesFooter}
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-                    {...(wrapGooeyPrimaryCircle
-                      ? { wrapPrimaryCircle: wrapGooeyPrimaryCircle }
-                      : {})}
                   >
                     {speechInput.available ? (
                       <>
@@ -4465,18 +4416,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           onCancel={() => speechInput.cancel()}
                           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
                         />
-                        {!useGooeySendMenu ? (
-                          <ComposerSpeechButton
-                            state={speechInput.state}
-                            shortcutLabel={dictationShortcutLabel}
-                            disabled={dictationDisabled}
-                            onStart={() => speechInput.start()}
-                            onStop={() => void speechInput.stop()}
-                          />
-                        ) : null}
+                        <ComposerSpeechButton
+                          state={speechInput.state}
+                          shortcutLabel={dictationShortcutLabel}
+                          disabled={dictationDisabled}
+                          onStart={() => speechInput.start()}
+                          onStop={() => void speechInput.stop()}
+                        />
                       </>
                     ) : null}
-                    {!useGooeySendMenu && showVoiceModeTrigger ? (
+                    {showVoiceModeTrigger ? (
                       <ComposerVoiceModeButton
                         disabled={environmentUnavailable !== null || !canOperateThread}
                         onOpen={handleOpenThreadVoiceModeStable}
