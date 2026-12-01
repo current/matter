@@ -71,19 +71,25 @@ function webpDimensions(bytes: Buffer) {
   return null;
 }
 
+/** An image's pixel size read from its header, or null when the bytes are not that type. */
+export const canvasImageDimensions = (
+  mimeType: CanvasImportImageInput["mimeType"],
+  bytes: Buffer,
+) =>
+  mimeType === "image/png"
+    ? pngDimensions(bytes)
+    : mimeType === "image/jpeg"
+      ? jpegDimensions(bytes)
+      : mimeType === "image/gif"
+        ? gifDimensions(bytes)
+        : webpDimensions(bytes);
+
 /** Pasted and dropped images: the declared type must match the bytes. */
 export function canvasImageAsset(input: CanvasImportImageInput): CanvasAssetUpload {
   const bytes = Buffer.from(input.data, "base64");
   if (bytes.length === 0 || bytes.length > 2_097_152)
     throw new Error("Canvas images must be at most 2 MiB. Resize it and try again.");
-  const dimensions =
-    input.mimeType === "image/png"
-      ? pngDimensions(bytes)
-      : input.mimeType === "image/jpeg"
-        ? jpegDimensions(bytes)
-        : input.mimeType === "image/gif"
-          ? gifDimensions(bytes)
-          : webpDimensions(bytes);
+  const dimensions = canvasImageDimensions(input.mimeType, bytes);
   if (!dimensions || dimensions.width < 1 || dimensions.height < 1)
     throw new Error("The file is not a valid PNG, JPEG, WebP or GIF image.");
   if (dimensions.width * dimensions.height > MAX_IMAGE_PIXELS)

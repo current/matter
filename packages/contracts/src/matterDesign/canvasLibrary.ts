@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
+  DESIGN_CANVAS_MAX_FRAMES,
   DesignFrame,
   DesignFrameHeight,
   DesignFrameHeightMode,
@@ -694,6 +695,12 @@ export const CANVAS_ACTIVITY_MAX_LAYERS = 200;
 const CANVAS_MEASURE_MAX_LAYERS = 3000;
 export const CANVAS_MEASURE_MAX_STYLED_LAYERS = 20;
 
+/** What an agent export asks a window to render. */
+export const CanvasAgentExportFormat = Schema.Literals(["png", "jpg", "webp", "svg", "pdf"]);
+export type CanvasAgentExportFormat = typeof CanvasAgentExportFormat.Type;
+/** An export file's base64 can be far larger than a screenshot's. */
+const CANVAS_EXPORT_MAX_BASE64 = 48_000_000;
+
 /** Invalidations, optionally with a delta: one notification also covers dropped predecessors. */
 export const CanvasStreamEvent = Schema.Union([
   CanvasChangedEvent,
@@ -748,6 +755,20 @@ export const CanvasStreamEvent = Schema.Union([
         contentHeight: Schema.optional(Schema.Boolean),
       }),
     ),
+    /**
+     * Answer with a full-size export file instead of a screenshot (`maxSide` is ignored). An
+     * image or SVG renders `frameId`/`layerId`; a PDF has one page per target, in order.
+     */
+    export: Schema.optional(
+      Schema.Struct({
+        format: CanvasAgentExportFormat,
+        scale: Schema.Literals([1, 2, 3]),
+        targets: Schema.Array(
+          Schema.Struct({ frameId: DesignFrameId, layerId: Schema.optional(DesignLayerId) }),
+        ).check(Schema.isMinLength(1), Schema.isMaxLength(DESIGN_CANVAS_MAX_FRAMES)),
+        title: Schema.optional(Title),
+      }),
+    ),
   }),
 ]);
 export type CanvasStreamEvent = typeof CanvasStreamEvent.Type;
@@ -785,6 +806,23 @@ export const CanvasSubmitRenderInput = Schema.Struct({
       height: Schema.Int,
     }),
     Schema.Struct({ error: Schema.String.check(Schema.isMaxLength(500)) }),
+    /** The answer to an `export` request. */
+    Schema.Struct({
+      file: Schema.String.check(
+        Schema.isMaxLength(CANVAS_EXPORT_MAX_BASE64),
+        Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
+      ),
+      mimeType: Schema.Literals([
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/svg+xml",
+        "application/pdf",
+      ]),
+      width: Schema.Int,
+      height: Schema.Int,
+      pages: Schema.optional(Schema.Int),
+    }),
     /** The answer to a `measure` request. */
     Schema.Struct({
       layers: Schema.Array(CanvasMeasuredLayer).check(
