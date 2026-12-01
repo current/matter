@@ -1,0 +1,142 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mup*` classes come from the fork stylesheet matter/timeline-sidebar.css, which loads outside Tailwind. */
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { useGT, useLocale } from "gt-react";
+import { ArrowUpRightIcon } from "lucide-react";
+import type { ReactElement } from "react";
+
+import { renderClosingPositioner } from "../../ui/closing-positioner";
+
+const DAY_MS = 86_400_000;
+
+/** "Resets in 2 hr, 14 min" within a day, else "Resets Sat 1:00 AM". */
+function useResetLabel() {
+  const gt = useGT();
+  const locale = useLocale();
+  return (resetsAt: string | undefined, nowMs: number): string | null => {
+    const at = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt);
+    if (!Number.isFinite(at) || at <= nowMs) return null;
+    const ms = at - nowMs;
+    if (ms >= DAY_MS) {
+      const time = new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(at);
+      return gt("Resets {time}", { time, $context: "a usage limit resets at a weekday and time" });
+    }
+    const hours = Math.floor(ms / 3_600_000);
+    const minutes = Math.floor((ms % 3_600_000) / 60_000);
+    const unit = (value: number, unitName: "hour" | "minute") =>
+      new Intl.NumberFormat(locale, { style: "unit", unit: unitName, unitDisplay: "short" }).format(
+        value,
+      );
+    const duration = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(
+      hours > 0 ? [unit(hours, "hour"), unit(minutes, "minute")] : [unit(minutes, "minute")],
+    );
+    return gt("Resets in {duration}", { duration });
+  };
+}
+
+/** Plan name without the auth label's trailing "Subscription": "Claude Max 20x". */
+function planName(provider: ServerProvider): string {
+  const label = provider.auth.label?.replace(/\s+subscription$/i, "").trim();
+  return label && label.length > 0 ? label : (provider.displayName ?? provider.instanceId);
+}
+
+/** Account-wide windows first, then the model-only ones such as Fable. */
+function orderedWindows(windows: ReadonlyArray<ServerProviderUsageWindow>) {
+  const general = windows.filter((window) => (window.modelIds?.length ?? 0) === 0);
+  const scoped = windows.filter((window) => (window.modelIds?.length ?? 0) > 0);
+  return [...general, ...scoped];
+}
+
+/** A footer meter that opens every account of its provider; the arrow opens the Usage page. */
+export function MatterUsagePopover({
+  providers,
+  nowMs,
+  onOpenUsage,
+  trigger,
+}: {
+  providers: ReadonlyArray<ServerProvider>;
+  nowMs: number;
+  onOpenUsage: () => void;
+  trigger: ReactElement;
+}) {
+  const gt = useGT();
+  const resetLabel = useResetLabel();
+  const single = providers.length === 1;
+  return (
+    <PopoverPrimitive.Root>
+      <PopoverPrimitive.Trigger render={trigger} />
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Positioner
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={8}
+          className="z-[130]"
+          render={renderClosingPositioner}
+        >
+          <PopoverPrimitive.Popup className="mup origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]">
+            {providers.map((provider, index) => (
+              <section key={provider.instanceId} className="mup-account">
+                <div className="mup-head">
+                  <span>
+                    {single
+                      ? gt("Usage limits · {plan}", {
+                          plan: planName(provider),
+                          $context: "popover heading: a provider's usage limits and its plan name",
+                        })
+                      : gt("{account} · {plan}", {
+                          account: provider.displayName ?? provider.instanceId,
+                          plan: planName(provider),
+                          $context: "popover heading: an account's name and its plan name",
+                        })}
+                  </span>
+                  {index === 0 ? (
+                    <PopoverPrimitive.Close
+                      className="mup-open"
+                      aria-label={gt("Open usage")}
+                      onClick={onOpenUsage}
+                    >
+                      <ArrowUpRightIcon aria-hidden />
+                    </PopoverPrimitive.Close>
+                  ) : null}
+                </div>
+                <ul className="mup-rows">
+                  {orderedWindows(provider.usageLimits?.windows ?? []).map((window) => {
+                    const used = Math.round(Math.max(0, Math.min(100, window.usedPercent)));
+                    const reset = resetLabel(window.resetsAt, nowMs);
+                    return (
+                      <li key={window.id} className="mup-row">
+                        <div className="mup-line">
+                          <span className="mup-label">{window.label}</span>
+                          {reset === null ? null : <span className="mup-reset">{reset}</span>}
+                          <span className="mup-pct">{`${used}%`}</span>
+                        </div>
+                        <span
+                          className="mup-bar"
+                          role="meter"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={used}
+                          aria-label={gt("{label}: {percent}% used", {
+                            label: window.label,
+                            percent: used,
+                          })}
+                        >
+                          <i style={{ width: `${used}%` }} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </PopoverPrimitive.Popup>
+        </PopoverPrimitive.Positioner>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}

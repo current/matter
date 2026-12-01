@@ -532,6 +532,7 @@ describe("MatterUsageMeters", () => {
         meters={[
           {
             key: "claude:weekly",
+            instanceId: "claude",
             driver: ProviderDriverKind.make("claudeAgent"),
             providerName: "Claude",
             accountName: "Claude main",
@@ -541,6 +542,7 @@ describe("MatterUsageMeters", () => {
           },
           {
             key: "codex:weekly",
+            instanceId: "codex",
             driver: ProviderDriverKind.make("codex"),
             providerName: "Codex",
             accountName: "Codex main",
@@ -570,6 +572,7 @@ describe("MatterUsageMeters", () => {
           meters={[
             {
               key: "claude:weekly",
+              instanceId: "claude",
               driver: ProviderDriverKind.make("claudeAgent"),
               providerName: "Claude",
               accountName: "Claude main",
