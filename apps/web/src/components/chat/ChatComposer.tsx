@@ -2719,8 +2719,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
   const replyTo = composerDraft?.replyTo ?? null;
   // Offered only where the default placeholder would show, so it never hides a pending question.
+  // Matter: no phase check; the hook already drops it once a newer run starts, and a turn waiting
+  // on background work counts as "running" here although the user can answer it.
   const offeredPromptSuggestion =
-    phase !== "running" &&
     !isSendBusy &&
     !freshSessionArmed &&
     !speechInput.freezesEditor &&
