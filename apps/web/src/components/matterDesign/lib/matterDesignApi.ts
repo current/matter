@@ -1,0 +1,70 @@
+import type {
+  CanvasAddFontInput,
+  CanvasAssetData,
+  CanvasAssetInput,
+  CanvasBindChatInput,
+  CanvasChatSelectionInput,
+  CanvasCommentChangeInput,
+  CanvasCopyAssetsInput,
+  CanvasCopyAssetsResult,
+  CanvasCreateInput,
+  CanvasDuplicateInput,
+  CanvasEditLayersInput,
+  CanvasEditResult,
+  CanvasFolder,
+  CanvasFontCatalog,
+  CanvasImportImageInput,
+  CanvasListInput,
+  CanvasListResult,
+  CanvasPageChangeInput,
+  CanvasPageLayoutInput,
+  CanvasResource,
+  CanvasResourceUpdateInput,
+  CanvasRestoreFramesInput,
+  CanvasRestoreTurnInput,
+  CanvasStreamEvent,
+  CanvasSubmitRenderInput,
+  CanvasSubmitRenderResult,
+  CanvasTurnActivityInput,
+  CanvasTurnActivityResult,
+  CanvasWork,
+  CanvasWorkInput,
+} from "@t3tools/contracts";
+
+/** One environment's Matter Design methods. The Shell's RPC client implements it per environment. */
+export interface MatterDesignApi {
+  readonly onEvent: (listener: (event: CanvasStreamEvent) => void) => () => void;
+  readonly list: (input: CanvasListInput) => Promise<CanvasListResult>;
+  readonly get: (input: CanvasWorkInput) => Promise<CanvasWork>;
+  readonly getAsset: (input: CanvasAssetInput) => Promise<CanvasAssetData>;
+  readonly copyAssets: (input: CanvasCopyAssetsInput) => Promise<CanvasCopyAssetsResult>;
+  readonly create: (input: CanvasCreateInput) => Promise<CanvasWork>;
+  readonly createFolder: (input: CanvasCreateInput) => Promise<CanvasFolder>;
+  readonly update: (input: CanvasResourceUpdateInput) => Promise<CanvasResource>;
+  readonly duplicate: (input: CanvasDuplicateInput) => Promise<CanvasWork>;
+  readonly changePages: (input: CanvasPageChangeInput) => Promise<CanvasWork>;
+  readonly bindChat: (input: CanvasBindChatInput) => Promise<CanvasWork>;
+  readonly layout: (input: CanvasPageLayoutInput) => Promise<CanvasWork>;
+  readonly editLayers: (input: CanvasEditLayersInput) => Promise<CanvasEditResult>;
+  readonly restoreFrames: (input: CanvasRestoreFramesInput) => Promise<CanvasWork>;
+  readonly changeComments: (input: CanvasCommentChangeInput) => Promise<CanvasWork>;
+  readonly importImage: (input: CanvasImportImageInput) => Promise<CanvasWork>;
+  readonly fontCatalog: () => Promise<CanvasFontCatalog>;
+  readonly addFont: (input: CanvasAddFontInput) => Promise<CanvasWork>;
+  readonly turnActivity: (input: CanvasTurnActivityInput) => Promise<CanvasTurnActivityResult>;
+  readonly restoreTurn: (input: CanvasRestoreTurnInput) => Promise<CanvasWork>;
+  readonly submitRender: (input: CanvasSubmitRenderInput) => Promise<CanvasSubmitRenderResult>;
+  readonly setChatSelection: (input: CanvasChatSelectionInput) => Promise<void>;
+}
+
+let installed: MatterDesignApi | null = null;
+
+/** The mounted design surface installs its environment's API; `null` uninstalls it. */
+export function installMatterDesignApi(api: MatterDesignApi | null): void {
+  installed = api;
+}
+
+export function ensureMatterDesignApi(): MatterDesignApi {
+  if (!installed) throw new Error("Matter Design is not connected to an environment.");
+  return installed;
+}
