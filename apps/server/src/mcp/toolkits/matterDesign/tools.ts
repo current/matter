@@ -30,6 +30,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 import { GetTokensTool, ImportProjectTokensTool, SetTokensTool } from "./tokenTools.ts";
+import { ComponentsTool, CreateComponentTool } from "./componentTools.ts";
 
 // Matter fork: listed only while the matter-design add-on is on (see McpHttpServer).
 
@@ -113,7 +114,7 @@ const OpenCanvasTool = Tool.make("design_open_canvas", {
 
 const ReadCanvasTool = Tool.make("design_read_canvas", {
   ...shared,
-  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, the work's pages and assets with font weights, its tokens (count, theme, hash; read them with design_get_tokens), and styleSummary: the fonts, colours, type sizes, radii and spacing the work's frames use, most used first, to match when adding to it. ${GUIDE_FIRST}`,
+  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, the work's pages and assets with font weights, its tokens (count, theme, hash; read them with design_get_tokens), its components (names, variants, text props, instance counts), the page's prototype flow starts and links, and styleSummary: the fonts, colours, type sizes, radii and spacing the work's frames use, most used first, to match when adding to it. ${GUIDE_FIRST}`,
   parameters: CanvasPageInput,
   success: Result,
 })
@@ -234,7 +235,7 @@ const FindLayersTool = Tool.make("design_find_layers", {
 
 const ReadCodeTool = Tool.make("design_read_code", {
   ...shared,
-  description: `Export a frame or one layer's subtree as a React component (inline styles or Tailwind) to bring a design into a codebase. ${GUIDE_FIRST}`,
+  description: `Export a frame or one layer's subtree as a React component (inline styles or Tailwind) to bring a design into a codebase; each component it uses becomes its own React component, used at every instance with its text props. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...FrameInput.fields,
     layerId: Schema.optional(DesignLayerId),
@@ -324,7 +325,7 @@ const AgentLayersEdit = Schema.Struct({
 
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
-  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a nav bar, a headline block, a list row or two, a button row, a card. Never a whole screen or section in one call: a new section is its container with the heading, then its rows in following calls (parentId the container). Take design_screenshot after each section and at least every 3 writes (a fourth write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse a layer of any frame in this work inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. A whole next screen is design_put_frame with fromFrameId. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a nav bar, a headline block, a list row or two, a button row, a card. Never a whole screen or section in one call: a new section is its container with the heading, then its rows in following calls (parentId the container). Take design_screenshot after each section and at least every 3 writes (a fourth write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse a layer of any frame in this work inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. A piece used on several screens is a component: <x-instance component="Button" props='{"label":"Save"}'></x-instance> places one (design_components lists them). Wire a flow: set_attributes data-link-to (target frame ID) and data-link-transition ("instant", "dissolve 200ms", "slide left 300ms", "push up") on the layer a user clicks. A whole next screen is design_put_frame with fromFrameId. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasEditLayersInput.fields,
     edit: AgentLayersEdit,
@@ -347,7 +348,7 @@ const AgentPageLayoutInput = Schema.Struct({
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
-  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, mark a prototype flow's first screen (flowStart: true), or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
   parameters: AgentPageLayoutInput,
   success: Result,
 })
@@ -513,6 +514,8 @@ export const MatterDesignToolkit = Toolkit.make(
   GetTokensTool,
   SetTokensTool,
   ImportProjectTokensTool,
+  ComponentsTool,
+  CreateComponentTool,
   CreateFolderTool,
   UpdateCanvasTool,
   DuplicateCanvasTool,

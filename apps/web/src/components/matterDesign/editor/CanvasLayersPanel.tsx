@@ -39,6 +39,8 @@ import {
   useCanvasEditorStore,
   type CanvasSelectionItem,
 } from "../canvasStores";
+import { DESIGN_INSTANCE_OF_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasComponents";
+import { InstanceIcon, MainComponentIcon } from "../components/ComponentIcons";
 import { CanvasAgentIconSlot } from "./CanvasAgentActivity";
 import { pasteIntoCanvas, readClipboard } from "./canvasClipboard";
 import { showCanvasContextMenu } from "./canvasContextMenu";
@@ -73,6 +75,8 @@ type Row = DropRow & {
   item: CanvasSelectionItem;
   label: string;
   kind: "frame" | "image" | "text" | "container" | "svg" | "shader";
+  /** A component's main or an instance's root takes the component glyph. */
+  component: "main" | "instance" | null;
   expandable: boolean;
   hidden: boolean;
   locked: boolean;
@@ -143,6 +147,11 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
     return open;
   })();
 
+  const mains = new Set(
+    (editor.work.components ?? [])
+      .filter((component) => component.pageId === page.id)
+      .map((component) => `layer:${component.frameId}:${component.layerId}`),
+  );
   const rows = (() => {
     const isOpen = (key: string) =>
       collapsed[key] === false || (collapsed[key] !== true && forcedOpen.has(key));
@@ -184,6 +193,11 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                 : textOnly
                   ? "text"
                   : "container",
+        component: node.attributes[DESIGN_INSTANCE_OF_ATTRIBUTE]
+          ? "instance"
+          : mains.has(key)
+            ? "main"
+            : null,
         expandable: children.length > 0,
         hidden: layerFlag(index, id, LAYER_HIDDEN_ATTRIBUTE),
         locked: layerFlag(index, id, LAYER_LOCKED_ATTRIBUTE),
@@ -210,6 +224,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
         open: open && frame.layers.roots.length > 0,
         label: frame.title,
         kind: "frame",
+        component: null,
         expandable: frame.layers.roots.length > 0,
         hidden: frame.hidden === true,
         locked: frame.locked === true,
@@ -529,7 +544,12 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
           </p>
         ) : (
           rows.map((row, at) => {
-            const Icon = ROW_ICONS[row.kind];
+            const Icon =
+              row.component === "main"
+                ? MainComponentIcon
+                : row.component === "instance"
+                  ? InstanceIcon
+                  : ROW_ICONS[row.kind];
             const isSelected = selected.has(row.key);
             const writable = !editor.readOnly;
             const lockedHere = row.locked || row.lockedByParent;
@@ -572,7 +592,10 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                       icon={<Icon className="size-3.5" />}
                     />
                   ) : (
-                    <Icon className="size-3.5" />
+                    <Icon
+                      className={cn("size-3.5", row.component && "text-(--canvas-accent)")}
+                      data-layer-component={row.component ?? undefined}
+                    />
                   )
                 }
                 onIconDoubleClick={() => centre(row)}

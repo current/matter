@@ -152,6 +152,8 @@ export const DesignFrame = Schema.Struct({
   layoutGrid: Schema.optional(DesignLayoutGrid),
   /** The token mode this frame renders in; absent follows its page, then the work. */
   tokenMode: Schema.optional(CanvasTokenModeId),
+  /** Where a prototype flow starts (present mode opens here). Absent means it does not. */
+  flowStart: Schema.optional(Schema.Boolean),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**

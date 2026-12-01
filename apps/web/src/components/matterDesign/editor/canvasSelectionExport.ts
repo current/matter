@@ -230,6 +230,7 @@ async function copySelectionAsCode(
       tokens: designWorkTokens(editor.work),
       tokenModes: designTokenModes(editor.work),
       tokenMode: exportTokenMode(editor.work, frame),
+      work: editor.work,
     }),
   );
   return true;

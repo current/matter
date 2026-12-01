@@ -1,7 +1,12 @@
 // Motion in a design's model: keyframes names, animation values and hover styles, read the same
 // way by the server's sanitizer, write notices and code export. Pure, no DOM.
 
-import type { DesignFrame, DesignKeyframes, DesignLayer } from "@t3tools/contracts";
+import {
+  DESIGN_FRAME_MAX_KEYFRAMES,
+  type DesignFrame,
+  type DesignKeyframes,
+  type DesignLayer,
+} from "@t3tools/contracts";
 import { declaredStyles } from "./designCanvasLayers.ts";
 
 /** A layer's style while the pointer is over it. */
@@ -138,4 +143,24 @@ export function mergeDesignKeyframes(
   for (const name of removed) byName.delete(name);
   for (const rule of added) byName.set(rule.name, rule);
   return [...byName.values()];
+}
+
+/**
+ * Layers copied from another frame (an instance, an `<x-clone>`) bring the keyframes they run
+ * from that frame, as names are each frame's own. A rule the frame already has by that name
+ * wins; past the frame's limit the rest stay out (and show under `ignoredStyles`).
+ */
+export function carryDesignKeyframes<Frame extends Pick<DesignFrame, "keyframes">>(
+  frame: Frame,
+  layers: Iterable<DesignLayer>,
+  source: readonly DesignKeyframes[] | undefined,
+): Frame {
+  if (!source?.length) return frame;
+  const current = frame.keyframes ?? [];
+  const have = new Set(current.map((rule) => rule.name));
+  const used = designKeyframesUsedBy({}, layers);
+  const carried = source.filter((rule) => used.has(rule.name) && !have.has(rule.name));
+  const room = DESIGN_FRAME_MAX_KEYFRAMES - current.length;
+  if (carried.length === 0 || room <= 0) return frame;
+  return { ...frame, keyframes: [...current, ...carried.slice(0, room)] };
 }

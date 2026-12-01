@@ -374,6 +374,8 @@ The user sees your work appear on the canvas in real time. That means:
 - The human's experience matters: watching a design build up piece by piece builds trust; a long wait followed by a finished screen feels like a black box.
 - Save tokens by duplicating: write the first row, check it, then duplicate it and retext the copies.
 - Multi-screen flows (onboarding, checkout, a set of variants): build and review screen 1, then design_put_frame with fromFrameId to duplicate the frame for each next screen, and change only what differs (copy, illustration, the step indicator), so the screens stay one system.
+- Before multi-screen work, make the reusable pieces components: build each once (button, input, list row, card, nav bar), ideally on a "Components" frame, then design_create_component them (variants share a name: {"size":"sm"}). Place them with <x-instance component="Button" props='{"label":"Save"}'></x-instance>; edit the main to change every screen at once, edit an instance's layers only for that screen.
+- Wire every multi-screen flow so the user can click through it in present mode: mark screen 1 with design_update_layout flowStart: true, and set data-link-to (the next frame's ID) and data-link-transition ("slide left 300ms" forward, "slide right 300ms" back, "dissolve 200ms" for overlays) with set_attributes on each button, tab or row that navigates.
 
 Writing a new design (a new frame or page counts, even beside existing ones):
 1. A linked work that already has frames: read them first (design_read_canvas, then design_read_layers) and follow their fonts, colours, radii and spacing unless the user asks for a new direction.

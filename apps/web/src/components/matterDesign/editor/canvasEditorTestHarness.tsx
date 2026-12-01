@@ -654,12 +654,15 @@ export async function mountCanvas(
     inspector = false,
     toolbar = false,
     pages = false,
+    children,
   }: {
     readOnly?: boolean;
     layers?: boolean;
     inspector?: boolean;
     toolbar?: boolean;
     pages?: boolean;
+    /** More editor UI, mounted inside the editor beside the viewport (a side panel). */
+    children?: ReactNode;
   } = {},
 ) {
   const cache = canvasTestCache(work);
@@ -672,7 +675,9 @@ export async function mountCanvas(
           inspector={inspector}
           toolbar={toolbar}
           pages={pages}
-        />
+        >
+          {children}
+        </Window>
       </TooltipProvider>
     </CanvasCacheProvider>,
     { router: false },
