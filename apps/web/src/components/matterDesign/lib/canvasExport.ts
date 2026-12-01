@@ -8,6 +8,7 @@ import {
   type CanvasWork,
   type DesignFrame,
 } from "@t3tools/contracts";
+import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 
 import {
   PDF_QUALITY_SETTINGS,
@@ -491,12 +492,13 @@ async function measureCanvasFrameLayers(
   frame: CanvasExportTarget["frame"],
   assets: readonly LoadedCanvasAsset[],
   layerIds: readonly string[] | null,
-  options: { styles?: boolean } = {},
-): Promise<CanvasMeasuredLayer[]> {
+  options: { styles?: boolean; contentHeight?: boolean } = {},
+): Promise<{ layers: CanvasMeasuredLayer[]; contentHeight?: number }> {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
-  // Inline styles win over the frame sheet's :host rule; the box keeps the frame's size.
-  host.style.cssText = `position:fixed;left:-${frame.width + 10_000}px;top:0;width:${frame.width}px;height:${frame.height}px;visibility:hidden;pointer-events:none;`;
+  // Inline styles win over the frame sheet's :host rule; the box keeps the frame's size, or
+  // for a content height only its width (size containment would collapse an automatic height).
+  host.style.cssText = `position:fixed;left:-${frame.width + 10_000}px;top:0;width:${frame.width}px;${options.contentHeight ? "height:auto;contain:layout paint style;container-type:inline-size;" : `height:${frame.height}px;`}visibility:hidden;pointer-events:none;`;
   const renderer = attachDesignFrameRenderer(host.attachShadow({ mode: "open" }));
   // Fonts register in the document (as an open canvas does); images inline as data URLs.
   const { context } = exportRenderContext(assets);
@@ -514,7 +516,7 @@ async function measureCanvasFrameLayers(
     const ids =
       layerIds ?? frame.layers.nodes.flatMap((node) => (node.type === "element" ? [node.id] : []));
     const styled = options.styles ? new Set(ids.slice(0, CANVAS_MEASURE_MAX_STYLED_LAYERS)) : null;
-    return ids.flatMap((id): CanvasMeasuredLayer[] => {
+    const layers = ids.flatMap((id): CanvasMeasuredLayer[] => {
       const element = renderer.element(id);
       if (!element || element.getClientRects().length === 0) return [];
       const box = element.getBoundingClientRect();
@@ -529,9 +531,27 @@ async function measureCanvasFrameLayers(
         },
       ];
     });
+    return options.contentHeight
+      ? { layers, contentHeight: frameContentHeight(renderer.root) }
+      : { layers };
   } finally {
     host.remove();
   }
+}
+
+/**
+ * The frame root's height laid out with an automatic height, or more where an absolutely
+ * positioned layer reaches past it (those do not stretch their parent).
+ */
+function frameContentHeight(root: HTMLElement): number {
+  const origin = root.getBoundingClientRect();
+  let bottom = origin.height;
+  for (const element of root.querySelectorAll(`[${DESIGN_LAYER_ATTRIBUTE}]`)) {
+    if (!/^(?:absolute|fixed)$/.test(getComputedStyle(element).position)) continue;
+    if (element.getClientRects().length === 0) continue;
+    bottom = Math.max(bottom, element.getBoundingClientRect().bottom - origin.top);
+  }
+  return round(bottom);
 }
 
 type RenderRequest = Extract<CanvasStreamEvent, { type: "render" }>;
@@ -550,15 +570,14 @@ export async function answerCanvasRenderRequest(
   if (event.frameId && !frame) throw new Error("frame not found");
   if (event.measure) {
     if (!frame) throw new Error("measuring needs a frame");
-    return {
-      layers: await measureCanvasFrameLayers(frame, assets, event.measure.layerIds, {
-        styles: event.measure.styles ?? false,
-      }),
-    };
+    return measureCanvasFrameLayers(frame, assets, event.measure.layerIds, {
+      styles: event.measure.styles ?? false,
+      contentHeight: event.measure.contentHeight ?? false,
+    });
   }
   let blob: Blob;
   if (frame && event.layerId) {
-    const [box] = await measureCanvasFrameLayers(frame, assets, [event.layerId]);
+    const [box] = (await measureCanvasFrameLayers(frame, assets, [event.layerId])).layers;
     if (!box || box.width < 1 || box.height < 1) throw new Error("the layer is hidden or empty");
     const factor = Math.min(event.scale ?? 2, event.maxSide / Math.max(box.width, box.height));
     blob = await exportCanvasRegionPng(frame, assets, box, factor);

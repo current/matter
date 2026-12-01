@@ -29,6 +29,13 @@ import {
   readCanvasChatSelection,
 } from "../../../matter/design/canvasChatSelection.ts";
 import type { makeCanvasFontService } from "../../../matter/design/canvasFonts.ts";
+import {
+  addDeclaredFonts,
+  frameStyles,
+  type FontAutoAddResult,
+} from "../../../matter/design/canvasFontAutoAdd.ts";
+import { fitHugFrames } from "../../../matter/design/canvasFrameHug.ts";
+import { ignoredDesignStyles } from "../../../matter/design/designCanvasStyleEffects.ts";
 import type { makeCanvasLibraryStore } from "../../../matter/design/canvasLibraryStore.ts";
 import {
   hasCanvasRenderClient,
@@ -47,6 +54,8 @@ import { CANVAS_SCREENSHOT_REVIEW, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts
 /** How long a frame shows "agent working" after the agent's latest read or write. */
 const ACTIVITY_TTL_MS = 40_000;
 const FIND_DEFAULT_LIMIT = 30;
+/** A new hugging frame's height until a window measures its content. */
+const HUG_PROVISIONAL_HEIGHT = 800;
 /** A copy's text layers with their text, so the agent can retext the copy straight away. */
 const TEXT_LAYERS_PER_COPY = 20;
 
@@ -91,11 +100,63 @@ const frameSummary = (frame: DesignFrame) => ({
   y: frame.y,
   width: frame.width,
   height: frame.height,
+  heightMode: frame.heightMode ?? "fixed",
   revision: frame.revision,
   style: frame.style ?? "",
   layers: frame.layers.nodes.length,
   rootNodeIds: frame.layers.roots,
 });
+
+/** What a write result says about the frame's height: hugging frames report the measured one. */
+const frameSize = (frame: DesignFrame) => ({
+  width: frame.width,
+  height: frame.height,
+  heightMode: frame.heightMode ?? "fixed",
+});
+
+/** Styles that do nothing where they sit, listed only when there are some. */
+const withIgnored = (lines: readonly string[]) =>
+  lines.length > 0 ? { ignoredStyles: { note: IGNORED_STYLES_NOTE, layers: lines } } : {};
+const IGNORED_STYLES_NOTE =
+  "These declarations have no effect where they sit; move them to the right layer or add the display they need.";
+
+/** The agent's frame: height may be left out, and the frame then hugs its content. */
+export type AgentPutFrameInput = Omit<CanvasPutFrameInput, "frame"> & {
+  frame: Omit<CanvasPutFrameInput["frame"], "height"> & { height?: number | undefined };
+};
+
+/** Layers an edit wrote, restyled or moved (and children of restyled ones), and the frame. */
+function touchedByEdit(
+  frame: DesignFrame,
+  operations: readonly DesignLayerEdit[],
+  createdNodeIds: readonly string[],
+) {
+  const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
+  const ids = new Set(createdNodeIds);
+  let frameStyled = false;
+  for (const operation of operations) {
+    if (operation.type === "set_frame_styles") {
+      frameStyled = true;
+      for (const id of frame.layers.roots) ids.add(id);
+    } else if (operation.type === "set_styles" || operation.type === "set_attributes") {
+      ids.add(operation.nodeId);
+      const node = nodes.get(operation.nodeId);
+      if (node?.type === "element") for (const child of node.children) ids.add(child);
+    } else if (operation.type === "move") ids.add(operation.nodeId);
+  }
+  return { ids, frame: frameStyled };
+}
+
+/** Fonts a write added on its own, listed only when something happened. */
+const withFonts = (fonts: FontAutoAddResult) =>
+  fonts.added.length > 0 || fonts.missing.length > 0
+    ? {
+        fonts: {
+          ...(fonts.added.length > 0 ? { added: fonts.added } : {}),
+          ...(fonts.missing.length > 0 ? { fallback: fonts.missing } : {}),
+        },
+      }
+    : {};
 
 const parentMap = (frame: Pick<DesignFrame, "layers">) => {
   const parents = new Map<string, string>();
@@ -311,6 +372,17 @@ export function makeDesignToolOperations(input: {
   };
   const readActivity = (call: DesignCall, workId: string, pageId: string, frames: ActivityFrames) =>
     record(call, [{ workId, pageId, kind: "read", frames }]);
+  /** The frame as stored after a fit, which may have changed its height and revision. */
+  const currentFrame = async (
+    workId: string,
+    pageId: string,
+    frameId: string,
+    fitted: ReadonlyMap<string, number>,
+    written?: DesignFrame,
+  ) =>
+    written && (!fitted.has(frameId) || written.height === fitted.get(frameId))
+      ? written
+      : frameOf(await store.get(workId), pageId, frameId);
 
   return withNullFieldsAbsent({
     guide: (topic: keyof typeof MATTER_DESIGN_GUIDE_TOPICS | undefined) => ({
@@ -405,9 +477,40 @@ export function makeDesignToolOperations(input: {
       return receipt(await store.changePages(args, call.authorize));
     },
 
-    async putFrame({ verdict, ...args }: CanvasPutFrameInput & Verdict, call: DesignCall) {
+    async putFrame({ verdict, ...input }: AgentPutFrameInput & Verdict, call: DesignCall) {
       writeCalled(call);
-      const result = await store.putFrame(args, call.authorize, caller(call));
+      const { height, heightMode, ...frameInput } = input.frame;
+      const previous =
+        frameInput.expectedRevision > 0
+          ? pageOf(await store.get(input.workId), input.pageId).frames.find(
+              (frame) => frame.id === frameInput.id,
+            )
+          : undefined;
+      const args: CanvasPutFrameInput = {
+        ...input,
+        frame: {
+          ...frameInput,
+          height: height ?? previous?.height ?? HUG_PROVISIONAL_HEIGHT,
+          heightMode: heightMode ?? (height === undefined ? "hug" : "fixed"),
+        },
+      };
+      const put = await store.putFrame(args, call.authorize, caller(call));
+      const addedFonts = await addDeclaredFonts({
+        store,
+        fonts,
+        work: put.work,
+        styles: frameStyles(put.frame, "all", true),
+        authorize: call.authorize,
+      });
+      const fitted = await fitHugFrames(
+        store,
+        { workId: put.work.id, pageId: args.pageId, frameIds: [put.frame.id] },
+        { signal: call.signal, caller: caller(call) },
+      );
+      const result = {
+        ...put,
+        frame: await currentFrame(put.work.id, args.pageId, put.frame.id, fitted, put.frame),
+      };
       record(call, [
         {
           workId: result.work.id,
@@ -426,7 +529,16 @@ export function makeDesignToolOperations(input: {
         revision: result.frame.revision,
         x: result.frame.x,
         y: result.frame.y,
+        ...frameSize(result.frame),
         rootNodeIds: result.frame.layers.roots,
+        ...withFonts(addedFonts),
+        ...withIgnored(
+          ignoredDesignStyles(
+            result.frame,
+            result.frame.layers.nodes.map((node) => node.id),
+            { frame: true },
+          ),
+        ),
         dropped: result.dropped,
         ...(next === undefined ? {} : { next }),
       };
@@ -511,7 +623,26 @@ export function makeDesignToolOperations(input: {
       writeCalled(call);
       const refusal = groupLimitError(args.edit.operations);
       if (refusal !== undefined) throw new Error(refusal);
-      const result = await store.editLayers(args, call.authorize, caller(call), { agent: true });
+      const edited = await store.editLayers(args, call.authorize, caller(call), {
+        agent: true,
+      });
+      const touched = touchedByEdit(edited.frame, args.edit.operations, edited.createdNodeIds);
+      const addedFonts = await addDeclaredFonts({
+        store,
+        fonts,
+        work: edited.work,
+        styles: frameStyles(edited.frame, touched.ids, touched.frame),
+        authorize: call.authorize,
+      });
+      const fitted = await fitHugFrames(
+        store,
+        { workId: args.workId, pageId: args.pageId, frameIds: [edited.frame.id] },
+        { signal: call.signal, caller: caller(call) },
+      );
+      const result = {
+        ...edited,
+        frame: await currentFrame(args.workId, args.pageId, edited.frame.id, fitted, edited.frame),
+      };
       record(
         call,
         editActivity(result.frame, args.edit.operations, result.createdNodeIds).map((entry) => ({
@@ -532,6 +663,7 @@ export function makeDesignToolOperations(input: {
         pageId: args.pageId,
         frameId: result.frame.id,
         revision: result.frame.revision,
+        ...frameSize(result.frame),
         createdNodeIds: result.createdNodeIds,
         ...(result.duplicates.length > 0
           ? {
@@ -549,14 +681,28 @@ export function makeDesignToolOperations(input: {
               })),
             }
           : {}),
+        ...withFonts(addedFonts),
+        ...withIgnored(ignoredDesignStyles(result.frame, touched.ids, { frame: touched.frame })),
         dropped: result.dropped,
         ...(next === undefined ? {} : { next }),
       };
     },
 
     async updateLayout(args: CanvasPageLayoutInput, call: DesignCall) {
-      const work = await store.layout(args, call.authorize, caller(call));
+      const laidOut = await store.layout(args, call.authorize, caller(call));
       const patches = args.frames ?? [];
+      const reflowed = patches.filter(
+        (patch) => !patch.remove && (patch.width !== undefined || patch.heightMode === "hug"),
+      );
+      const fitted =
+        reflowed.length === 0
+          ? new Map<string, number>()
+          : await fitHugFrames(
+              store,
+              { workId: args.workId, pageId: args.pageId, frameIds: reflowed.map((p) => p.id) },
+              { signal: call.signal, caller: caller(call) },
+            );
+      const work = fitted.size === 0 ? laidOut : await store.get(args.workId);
       const frames = (removed: boolean) =>
         Object.fromEntries(
           patches
@@ -787,11 +933,17 @@ export function makeDesignToolOperations(input: {
       return { threadId: args.threadId, status: updated?.status ?? null };
     },
 
-    /** Ends the caller's design session: its activity indicators clear on every canvas. */
-    finish(call: DesignCall) {
-      if (call.threadId !== undefined) review.sessionEnded(call.threadId);
-      const cleared = call.threadId === undefined ? 0 : store.endAgentActivity(call.threadId);
-      return { finished: true, clearedPages: cleared };
+    /** Ends the caller's design session (or only its work on some frames): indicators clear. */
+    finish(args: { frameIds?: readonly string[] | undefined }, call: DesignCall) {
+      const scoped = args.frameIds !== undefined && args.frameIds.length > 0;
+      if (call.threadId !== undefined && !scoped) review.sessionEnded(call.threadId);
+      const cleared =
+        call.threadId === undefined ? 0 : store.endAgentActivity(call.threadId, args.frameIds);
+      return {
+        finished: true,
+        ...(scoped ? { frameIds: args.frameIds } : {}),
+        clearedPages: cleared,
+      };
     },
   });
 }

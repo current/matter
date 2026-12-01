@@ -167,7 +167,15 @@ export type DesignImportOptions = {
   sourceTags?: Map<string, string>;
   /** Where the forest goes, nearest first, ending with the frame root (a `div`). */
   ancestors?: readonly DesignImportAncestor[];
+  /**
+   * Copies an existing layer for `<x-clone layer-id="…" style="…">`: its subtree with new IDs,
+   * the root's style patched by `style`. Without it the tag is a plain neutral element.
+   */
+  clone?: (source: { layerId: string; style: string }) => DesignLayerTree;
 };
+
+/** Matter's tag for reusing a layer inside inserted HTML. */
+const DESIGN_CLONE_TAG = "x-clone";
 
 /** The first 10 items, then a count of the rest. */
 const listOf = (items: ReadonlySet<string>) =>
@@ -491,6 +499,21 @@ export function importDesignLayers(
         `<${node.tagName}> (MathML is not supported; write the formula as text or inline SVG)`,
       );
       return [];
+    }
+    if (node.tagName === DESIGN_CLONE_TAG && options.clone) {
+      const layerId = node.attrs.find((attr) => !attr.namespace && attr.name === "layer-id");
+      if (!layerId) throw new Error(`<${DESIGN_CLONE_TAG}> needs layer-id, the layer to copy.`);
+      for (const attr of node.attrs)
+        if (attr.namespace || (attr.name !== "layer-id" && attr.name !== "style"))
+          notes.attribute(DESIGN_CLONE_TAG, attr.name);
+      if (
+        node.childNodes.some((child) => !("value" in child) || !HTML_WHITESPACE.test(child.value))
+      )
+        notes.kinds.removed.add(`content inside <${DESIGN_CLONE_TAG}> (a copy keeps its own)`);
+      const copied = options.clone({ layerId: layerId.value, style: styleOf(node) });
+      nodes.push(...copied.nodes);
+      checkLimits(depth);
+      return [...copied.roots];
     }
     if (node.tagName === "style") {
       // Stylesheets are not layers: the caller inlines them into element styles.
@@ -835,8 +858,65 @@ function applyDesignLayerOperations(
     }
     return [...chain, { tag: "div", style: frameStyle }];
   };
+  /** Deep copies of existing layers with new IDs, as `duplicate` makes them. */
+  const copyLayer = (sourceId: string) => {
+    const idMap: Record<string, string> = {};
+    const copies: DesignLayer[] = [];
+    const copy = (id: string): string => {
+      const node = requireNode(id);
+      const copyId = newLayerId();
+      idMap[id] = copyId;
+      if (node.type === "text") {
+        copies.push({ id: copyId, type: "text", text: node.text });
+        return copyId;
+      }
+      const children: string[] = [];
+      copies.push({
+        id: copyId,
+        type: "element",
+        tag: node.tag,
+        attributes: { ...node.attributes },
+        children,
+      });
+      for (const child of node.children) children.push(copy(child));
+      return copyId;
+    };
+    const rootId = copy(sourceId);
+    return { layers: { roots: [rootId], nodes: copies }, idMap };
+  };
+  /** `<x-clone>` in inserted HTML: a copy whose root takes the tag's style on top of its own. */
+  const cloneFor =
+    (index: number) =>
+    ({ layerId, style }: { layerId: string; style: string }): DesignLayerTree => {
+      const source = requireNode(layerId);
+      if (source.type !== "element")
+        throw new Error(`<${DESIGN_CLONE_TAG}> needs an element layer; ${layerId} is text.`);
+      const { layers, idMap } = copyLayer(layerId);
+      const root = layers.nodes[0] as MutableElement;
+      if (style.trim()) {
+        const patched = patchStyles(
+          root.attributes.style ?? "",
+          Object.fromEntries(styleEntries(style)),
+          options.agent
+            ? (property, _value, reason) =>
+                dropped.push(
+                  `Dropped ${property} on <${DESIGN_CLONE_TAG} layer-id="${layerId}"> (operations[${index}]): ${reason}`,
+                )
+            : undefined,
+        );
+        if (patched) root.attributes.style = patched;
+        else delete root.attributes.style;
+      }
+      duplicates.push({ sourceId: layerId, newId: root.id, idMap });
+      return layers;
+    };
   /** Parsed once, stylesheets inlined; what the import changed and the inliner dropped is reported. */
-  const importHtml = (html: string, css: string | undefined, parentId: string | null) => {
+  const importHtml = (
+    html: string,
+    css: string | undefined,
+    parentId: string | null,
+    index: number,
+  ) => {
     const sheets = css ? [css] : [];
     const sourceTags = new Map<string, string>();
     const parsed = importDesignLayers(
@@ -849,6 +929,7 @@ function applyDesignLayerOperations(
         ...(options.agent ? { note: reportTo(dropped) } : {}),
         sourceTags,
         ancestors: ancestorsOf(parentId),
+        clone: cloneFor(index),
       },
     );
     const inlined = inlineDesignStyles({
@@ -967,7 +1048,7 @@ function applyDesignLayerOperations(
         }
         case "insert_html": {
           const children = childrenOf(operation.parentId);
-          const layers = importHtml(operation.html, operation.css, operation.parentId);
+          const layers = importHtml(operation.html, operation.css, operation.parentId, index);
           if (operation.requireContent && layers.roots.length === 0)
             throw new Error("The replacement contains no canvas layers.");
           insert(children, layers.roots, operation.beforeId);
@@ -1019,29 +1100,8 @@ function applyDesignLayerOperations(
             const siblings = sourceParent ? sourceParent.children : tree.roots;
             beforeId = siblings[siblings.indexOf(source.id) + 1];
           }
-          const idMap: Record<string, string> = {};
-          const copies: DesignLayer[] = [];
-          const copy = (id: string): string => {
-            const node = requireNode(id);
-            const copyId = newLayerId();
-            idMap[id] = copyId;
-            if (node.type === "text") {
-              copies.push({ id: copyId, type: "text", text: node.text });
-              return copyId;
-            }
-            const children: string[] = [];
-            copies.push({
-              id: copyId,
-              type: "element",
-              tag: node.tag,
-              attributes: { ...node.attributes },
-              children,
-            });
-            for (const child of node.children) children.push(copy(child));
-            return copyId;
-          };
-          const rootId = copy(source.id);
-          const layers = { roots: [rootId], nodes: copies };
+          const { layers, idMap } = copyLayer(source.id);
+          const rootId = layers.roots[0]!;
           insert(children, layers.roots, beforeId);
           add(layers);
           applied.push({
@@ -1057,7 +1117,7 @@ function applyDesignLayerOperations(
           const target = requireNode(operation.nodeId);
           const parent = parentOf(target.id);
           if (!parent && !tree.roots.includes(target.id)) throw new Error("Layer has no parent.");
-          const layers = importHtml(operation.html, operation.css, parent?.id ?? null);
+          const layers = importHtml(operation.html, operation.css, parent?.id ?? null, index);
           insert(parent ? parent.children : tree.roots, layers.roots, target.id);
           add(layers);
           remove(target.id);
