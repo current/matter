@@ -10,6 +10,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
 import { loadDesignIconSets, searchDesignIcons } from "./designIcons.ts";
+import { handoffToLinkedChat, handoffToNewThread } from "./designHandoff.ts";
 import { MatterDesignImageToolkit, MatterDesignToolkit } from "./tools.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
@@ -154,6 +155,13 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   ),
   design_finish: McpToolAccess.readsAsCaller((args) =>
     json((tools, call) => tools.finish(args, call)),
+  ),
+  design_handoff: McpToolAccess.either(
+    (args) => args.target === "new_thread",
+    McpToolAccess.startsThreads(() => ({}), handoffToNewThread, {
+      refused: "hand designs off to new threads here",
+    }),
+    McpToolAccess.writesThreads((args) => [args.threadId], handoffToLinkedChat),
   ),
 });
 
