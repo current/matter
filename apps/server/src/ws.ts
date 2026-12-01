@@ -138,6 +138,7 @@ import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
+import { deliverCanvasCommentAsk } from "./matter/design/canvasCommentDelivery.ts";
 import { makeMatterDesignRpcHandlers } from "./matter/design/wsCanvasRpc.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
@@ -2104,6 +2105,13 @@ export const layerWsRpc = (
               .pipe(
                 Effect.map(Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot })),
               ),
+          askChat: (ask) =>
+            deliverCanvasCommentAsk(ask).pipe(
+              Effect.provideService(
+                ThreadManagementService.ThreadManagementService,
+                threadManagement,
+              ),
+            ),
         }),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),

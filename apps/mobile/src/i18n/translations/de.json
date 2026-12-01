@@ -640,6 +640,8 @@
   "68ac758198301b7f": "{count, plural, one {Replied to a comment} other {Replied to # comments}}",
   "c23e2945462bd17c": "{status, select, inProgress {Taking a screenshot} failed {Failed to take a screenshot} other {Took a screenshot}}",
   "5263dcc0e04bba04": "{count, plural, one {Took a screenshot} other {Took # screenshots}}",
+  "0a7e569ddb1e4678": "{status, select, inProgress {Comparing the design with the build} failed {Failed to compare the design with the build} other {Compared the design with the build}}",
+  "b5486b19ba29ac15": "{count, plural, one {Compared the design with the build} other {Compared the design with the build # times}}",
   "879bb4927b94e27b": "{status, select, inProgress {Finishing the design} failed {Failed to finish the design} other {Finished the design}}",
   "b506cfe4ea25077f": "Finished the design",
   "f5e8b45003c7821f": "{label} ×{count}",

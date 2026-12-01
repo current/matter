@@ -8,7 +8,7 @@ import { observeResize } from "../../lib/observeResize";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { CanvasPageMenu } from "./CanvasPageMenu";
-import { askInChat, CanvasHeaderStatus, CanvasStatus, useCanvasWorkArchiving } from "./canvasPane";
+import { CanvasHeaderStatus, CanvasStatus, useCanvasWorkArchiving } from "./canvasPane";
 import { updateCanvasPane } from "./canvasPaneOpen";
 import { useCanvasWork } from "./canvasWorkCache";
 import { CanvasEditorProvider, useCanvasEditor } from "./editor/CanvasEditorContext";
@@ -221,7 +221,6 @@ function DockPaneBody({
           pageId={page.id}
           readOnly={readOnly}
           threadId={hostThreadRef.threadId}
-          onAskAgent={(prompt) => askInChat(hostThreadRef, prompt)}
           onSelectPage={selectPage}
           onOpenLibrary={() => void navigate({ to: "/design" })}
         >

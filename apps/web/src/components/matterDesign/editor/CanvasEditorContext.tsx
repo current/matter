@@ -139,7 +139,8 @@ export type CanvasEditorApi = {
    */
   openComment: (target: { threadId: string; pageId?: string } | null) => void;
   activeCommentId: string | null;
-  onAskAgent: ((prompt: string) => void) | null;
+  /** After "Ask the agent" sent a comment to a chat; the host can show that chat. */
+  onAgentAsked: ((chat: ThreadId) => void) | null;
   /** Shows another page of this work (PageUp / PageDown); null where the host cannot. */
   selectPage: ((pageId: string) => void) | null;
   /** Opens the canvas library (⌘⇧D); null where the host cannot. */
@@ -180,7 +181,7 @@ export function CanvasEditorProvider({
   pageId,
   readOnly,
   threadId = null,
-  onAskAgent = null,
+  onAgentAsked = null,
   onSelectPage = null,
   onOpenLibrary = null,
   children,
@@ -189,7 +190,7 @@ export function CanvasEditorProvider({
   pageId: string;
   readOnly: boolean;
   threadId?: ThreadId | null;
-  onAskAgent?: ((prompt: string) => void) | null;
+  onAgentAsked?: ((chat: ThreadId) => void) | null;
   onSelectPage?: ((pageId: string) => void) | null;
   onOpenLibrary?: (() => void) | null;
   children: ReactNode;
@@ -590,7 +591,7 @@ export function CanvasEditorProvider({
     setEditingText,
     openComment,
     activeCommentId,
-    onAskAgent,
+    onAgentAsked,
     selectPage: onSelectPage,
     openLibrary: onOpenLibrary,
     focusCanvas,

@@ -219,6 +219,17 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
     },
   ],
   [
+    "design_compare",
+    {
+      row: msg(
+        "{status, select, inProgress {Comparing the design with the build} failed {Failed to compare the design with the build} other {Compared the design with the build}}",
+      ),
+      summary: msg(
+        "{count, plural, one {Compared the design with the build} other {Compared the design with the build # times}}",
+      ),
+    },
+  ],
+  [
     "design_finish",
     {
       row: msg(

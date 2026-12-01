@@ -41,6 +41,8 @@ export const matterDesignCommands = {
   setTokens: command(M.setTokens),
   importProjectTokens: command(M.importProjectTokens),
   changeComponents: command(M.changeComponents),
+  handoffPrompt: command(M.handoffPrompt),
+  importSnapshot: command(M.importSnapshot),
 };
 
 type EventSink = {

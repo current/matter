@@ -299,6 +299,13 @@ function frameFlag(
   return value ? { ...rest, [name]: true } : rest;
 }
 
+/** A frame's link to its live page: a patch's string sets it, null clears it. */
+function frameLiveUrl(frame: DesignFrame, value: string | null | undefined) {
+  if (value === undefined) return frame;
+  const { liveUrl: _previous, ...rest } = frame;
+  return value === null ? rest : { ...rest, liveUrl: value };
+}
+
 export function makeCanvasLibraryStore(stateDir: string) {
   const directory = NodePath.join(stateDir, "matter-design", "library");
   // Content-addressed and shared by every work, so duplicates and repeated fonts cost nothing.
@@ -566,6 +573,25 @@ export function makeCanvasLibraryStore(stateDir: string) {
         { threadId, pageId, usedAt: now() },
       ].slice(-200),
     };
+  };
+  /** A user's ask marks the thread with the chat it went to and links the work to that chat. */
+  const askChat = (
+    work: CanvasWork,
+    input: CanvasCommentChangeInput,
+    author: CanvasCommentAuthor,
+  ): CanvasWork => {
+    const { operation } = input;
+    const chat = "askChat" in operation ? operation.askChat : undefined;
+    if (chat === undefined) return work;
+    if (author.kind !== "user") throw new Error("Only the user asks the agent about a comment.");
+    const askedAt = now();
+    const marked = withPage(work, input.pageId, (page) => ({
+      ...page,
+      comments: page.comments.map((item) =>
+        item.id === operation.threadId ? { ...item, askedThreadId: chat, askedAt } : item,
+      ),
+    }));
+    return bind(marked, chat, input.pageId);
   };
   const freshResource = async (id: string) => {
     const index = await loadIndex();
@@ -1190,7 +1216,10 @@ export function makeCanvasLibraryStore(stateDir: string) {
                     "locked",
                     patch.locked,
                   );
-                  return frameFlag(flagged, "flowStart", patch.flowStart);
+                  return frameLiveUrl(
+                    frameFlag(flagged, "flowStart", patch.flowStart),
+                    patch.liveUrl,
+                  );
                 });
               const removed = new Set(
                 [...patches.values()].filter((patch) => patch.remove).map((patch) => patch.id),
@@ -1456,115 +1485,125 @@ export function makeCanvasLibraryStore(stateDir: string) {
         await mutate(
           input.workId,
           (work) => ({
-            work: withPage(work, input.pageId, (page) => {
-              const operation = input.operation;
-              const timestamp = now();
-              const thread = page.comments.find((item) => item.id === operation.threadId);
-              if (operation.type === "create") {
-                if (thread) {
-                  if (thread.messages[0]?.id === operation.messageId) return page;
-                  throw new Error("Comment thread ID is already used.");
+            work: askChat(
+              withPage(work, input.pageId, (page) => {
+                const operation = input.operation;
+                const timestamp = now();
+                const thread = page.comments.find((item) => item.id === operation.threadId);
+                if (operation.type === "create") {
+                  if (thread) {
+                    if (thread.messages[0]?.id === operation.messageId) return page;
+                    throw new Error("Comment thread ID is already used.");
+                  }
+                  if (page.comments.length >= CANVAS_MAX_COMMENT_THREADS)
+                    throw new Error(
+                      "This page has reached its comment limit; resolve or delete some.",
+                    );
+                  const frame = requireFrame(page, operation.frameId);
+                  if (
+                    operation.layerId !== null &&
+                    !frame.layers.nodes.some((node) => node.id === operation.layerId)
+                  )
+                    throw new Error("Commented layer not found.");
+                  return {
+                    ...page,
+                    comments: [
+                      ...page.comments,
+                      {
+                        id: operation.threadId,
+                        frameId: operation.frameId,
+                        layerId: operation.layerId,
+                        x: operation.x,
+                        y: operation.y,
+                        status: "open",
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        messages: [
+                          {
+                            id: operation.messageId,
+                            author,
+                            text: operation.text,
+                            createdAt: timestamp,
+                          },
+                        ],
+                      },
+                    ],
+                  };
                 }
-                if (page.comments.length >= CANVAS_MAX_COMMENT_THREADS)
-                  throw new Error(
-                    "This page has reached its comment limit; resolve or delete some.",
-                  );
-                const frame = requireFrame(page, operation.frameId);
-                if (
-                  operation.layerId !== null &&
-                  !frame.layers.nodes.some((node) => node.id === operation.layerId)
-                )
-                  throw new Error("Commented layer not found.");
-                return {
-                  ...page,
-                  comments: [
-                    ...page.comments,
-                    {
-                      id: operation.threadId,
-                      frameId: operation.frameId,
-                      layerId: operation.layerId,
-                      x: operation.x,
-                      y: operation.y,
-                      status: "open",
-                      createdAt: timestamp,
-                      updatedAt: timestamp,
-                      messages: [
-                        {
-                          id: operation.messageId,
-                          author,
-                          text: operation.text,
-                          createdAt: timestamp,
-                        },
-                      ],
-                    },
-                  ],
-                };
-              }
-              if (!thread) {
-                if (operation.type === "delete") return page;
-                throw new Error("Comment thread not found.");
-              }
-              const update = (patch: Partial<typeof thread>) => ({
-                ...page,
-                comments: page.comments.map((item) =>
-                  item.id === thread.id ? { ...item, ...patch, updatedAt: timestamp } : item,
-                ),
-              });
-              if (operation.type === "reply") {
-                if (thread.messages.some((message) => message.id === operation.messageId))
-                  return page;
-                if (thread.messages.length >= CANVAS_MAX_COMMENT_MESSAGES)
-                  throw new Error("This thread has reached its reply limit.");
-                return update({
-                  messages: [
-                    ...thread.messages,
-                    { id: operation.messageId, author, text: operation.text, createdAt: timestamp },
-                  ],
-                });
-              }
-              if (operation.type === "set_status") return update({ status: operation.status });
-              if (operation.type === "move") return update({ x: operation.x, y: operation.y });
-              if (operation.type === "mark_read") {
-                // Reading changes nothing anyone else sees; the thread keeps its updatedAt.
-                return {
+                if (!thread) {
+                  if (operation.type === "delete") return page;
+                  throw new Error("Comment thread not found.");
+                }
+                const update = (patch: Partial<typeof thread>) => ({
                   ...page,
                   comments: page.comments.map((item) =>
-                    item.id === thread.id ? { ...item, readAt: timestamp } : item,
+                    item.id === thread.id ? { ...item, ...patch, updatedAt: timestamp } : item,
                   ),
-                };
-              }
-              if (operation.type === "edit_message" || operation.type === "delete_message") {
-                const at = thread.messages.findIndex(
-                  (message) => message.id === operation.messageId,
-                );
-                const message = thread.messages[at];
-                if (!message) {
-                  if (operation.type === "delete_message") return page;
-                  throw new Error("Comment message not found.");
-                }
-                // Only a message's own author edits or deletes it.
-                if (
-                  message.author.kind !== author.kind ||
-                  (message.author.kind === "agent" &&
-                    author.kind === "agent" &&
-                    message.author.threadId !== author.threadId)
-                )
-                  throw new Error("Only the author can change this message.");
-                if (operation.type === "edit_message")
-                  return update({
-                    messages: thread.messages.map((item) =>
-                      item.id === message.id
-                        ? { ...item, text: operation.text, editedAt: timestamp }
-                        : item,
-                    ),
-                  });
-                if (at === 0) throw new Error("Delete the comment to remove its first message.");
-                return update({
-                  messages: thread.messages.filter((item) => item.id !== message.id),
                 });
-              }
-              return { ...page, comments: page.comments.filter((item) => item.id !== thread.id) };
-            }),
+                if (operation.type === "reply") {
+                  if (thread.messages.some((message) => message.id === operation.messageId))
+                    return page;
+                  if (thread.messages.length >= CANVAS_MAX_COMMENT_MESSAGES)
+                    throw new Error("This thread has reached its reply limit.");
+                  return update({
+                    messages: [
+                      ...thread.messages,
+                      {
+                        id: operation.messageId,
+                        author,
+                        text: operation.text,
+                        createdAt: timestamp,
+                      },
+                    ],
+                  });
+                }
+                if (operation.type === "ask_agent") return page;
+                if (operation.type === "set_status") return update({ status: operation.status });
+                if (operation.type === "move") return update({ x: operation.x, y: operation.y });
+                if (operation.type === "mark_read") {
+                  // Reading changes nothing anyone else sees; the thread keeps its updatedAt.
+                  return {
+                    ...page,
+                    comments: page.comments.map((item) =>
+                      item.id === thread.id ? { ...item, readAt: timestamp } : item,
+                    ),
+                  };
+                }
+                if (operation.type === "edit_message" || operation.type === "delete_message") {
+                  const at = thread.messages.findIndex(
+                    (message) => message.id === operation.messageId,
+                  );
+                  const message = thread.messages[at];
+                  if (!message) {
+                    if (operation.type === "delete_message") return page;
+                    throw new Error("Comment message not found.");
+                  }
+                  // Only a message's own author edits or deletes it.
+                  if (
+                    message.author.kind !== author.kind ||
+                    (message.author.kind === "agent" &&
+                      author.kind === "agent" &&
+                      message.author.threadId !== author.threadId)
+                  )
+                    throw new Error("Only the author can change this message.");
+                  if (operation.type === "edit_message")
+                    return update({
+                      messages: thread.messages.map((item) =>
+                        item.id === message.id
+                          ? { ...item, text: operation.text, editedAt: timestamp }
+                          : item,
+                      ),
+                    });
+                  if (at === 0) throw new Error("Delete the comment to remove its first message.");
+                  return update({
+                    messages: thread.messages.filter((item) => item.id !== message.id),
+                  });
+                }
+                return { ...page, comments: page.comments.filter((item) => item.id !== thread.id) };
+              }),
+              input,
+              author,
+            ),
             result: undefined,
             detail: { pageId: input.pageId },
           }),

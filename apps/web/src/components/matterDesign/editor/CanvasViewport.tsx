@@ -65,6 +65,7 @@ import {
 import { mostlyOutOfView, useCanvasAgentReveal } from "./useCanvasAgentReveal";
 import { isCanvasTextEditChord, useCanvasTextEditing } from "./useCanvasTextEditing";
 import { useCanvasMotionHover } from "./canvasMotion";
+import { useDesignCompare } from "../compare/useDesignCompare";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -117,6 +118,7 @@ export function CanvasViewport({
 }) {
   const gt = useGT();
   const editor = useCanvasEditor();
+  const compare = useDesignCompare({ offer: true });
   const { work, page, readOnly, selection, select, editingText, camera, commands } = editor;
   const tool = useCanvasEditorStore((state) => state.tool);
   const setTool = useCanvasEditorStore((state) => state.setTool);
@@ -643,6 +645,7 @@ export function CanvasViewport({
           position,
           onPaste: (mode) => void pasteFromClipboard(mode),
           layersAt: gestures.layersAt(position.x, position.y),
+          onCompare: compare,
           onRename: (item) =>
             item.kind === "frame"
               ? setRenaming(item.frameId)

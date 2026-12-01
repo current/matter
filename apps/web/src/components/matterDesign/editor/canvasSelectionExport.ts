@@ -110,6 +110,19 @@ function exportNodes(
   });
 }
 
+/** One frame or layer as an image file, rendered the way an export row renders it. */
+export async function renderCanvasSelectionImage(
+  editor: CanvasEditorApi,
+  item: CanvasSelectionItem,
+  format: "png" | "jpg",
+): Promise<Blob | null> {
+  const [node] = exportNodes(editor, [item]);
+  if (!node) return null;
+  const { exportCanvasTarget } = await import("~/components/matterDesign/lib/canvasExport");
+  const assets = await loadCanvasAssets(editor.work.id, editor.work.assets);
+  return exportCanvasTarget(node.target, assets, "1x", format);
+}
+
 /** ⌘⇧E: the selection, else every node on the page that has export rows. */
 export function exportShortcutItems(editor: CanvasEditorApi): CanvasSelectionItem[] {
   if (editor.selection.length > 0) return [...editor.selection];

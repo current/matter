@@ -42,6 +42,8 @@ import {
   CanvasWork,
   CanvasWorkInput,
 } from "./canvasLibrary.ts";
+import { CanvasHandoffInput, CanvasHandoffPrompt } from "./canvasHandoff.ts";
+import { CanvasImportSnapshotInput, CanvasImportSnapshotResult } from "./previewSnapshot.ts";
 
 /** Wire names of Matter Design (ported from Synara Design, MIT). New wire values, so they say matterDesign. */
 export const MATTER_DESIGN_WS_METHODS = {
@@ -70,6 +72,8 @@ export const MATTER_DESIGN_WS_METHODS = {
   setTokens: "matterDesign.setTokens",
   importProjectTokens: "matterDesign.importProjectTokens",
   changeComponents: "matterDesign.changeComponents",
+  handoffPrompt: "matterDesign.handoffPrompt",
+  importSnapshot: "matterDesign.importSnapshot",
 } as const;
 
 /** Every Matter Design refusal: `code` is `DESIGN_CANVAS_DISABLED_CODE` while the add-on is off. */
@@ -212,6 +216,16 @@ const MatterDesignChangeComponentsRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.change
   success: CanvasWork,
   error: MatterDesignError,
 });
+const MatterDesignHandoffPromptRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.handoffPrompt, {
+  payload: CanvasHandoffInput,
+  success: CanvasHandoffPrompt,
+  error: MatterDesignError,
+});
+const MatterDesignImportSnapshotRpc = Rpc.make(MATTER_DESIGN_WS_METHODS.importSnapshot, {
+  payload: CanvasImportSnapshotInput,
+  success: CanvasImportSnapshotResult,
+  error: MatterDesignError,
+});
 
 /** Spread into `WsRpcGroup` (one line in rpc.ts). */
 export const MATTER_DESIGN_RPCS = [
@@ -240,6 +254,8 @@ export const MATTER_DESIGN_RPCS = [
   MatterDesignSetTokensRpc,
   MatterDesignImportProjectTokensRpc,
   MatterDesignChangeComponentsRpc,
+  MatterDesignHandoffPromptRpc,
+  MatterDesignImportSnapshotRpc,
 ] as const;
 
 const read = AuthOrchestrationReadScope;
@@ -268,6 +284,7 @@ export const MATTER_DESIGN_GUARDED_RPC_SCOPES = {
   // Answers feed agents' screenshots and the selection feeds their turns.
   [MATTER_DESIGN_WS_METHODS.submitRender]: operate,
   [MATTER_DESIGN_WS_METHODS.setChatSelection]: operate,
+  [MATTER_DESIGN_WS_METHODS.importSnapshot]: operate,
 } as const;
 
 export const MATTER_DESIGN_RPC_SCOPES = {
@@ -278,4 +295,5 @@ export const MATTER_DESIGN_RPC_SCOPES = {
   [MATTER_DESIGN_WS_METHODS.getAsset]: read,
   [MATTER_DESIGN_WS_METHODS.fontCatalog]: read,
   [MATTER_DESIGN_WS_METHODS.turnActivity]: read,
+  [MATTER_DESIGN_WS_METHODS.handoffPrompt]: read,
 } as const;

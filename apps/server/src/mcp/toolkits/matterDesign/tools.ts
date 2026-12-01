@@ -15,18 +15,32 @@ import {
   CanvasResourceUpdateInput,
   DesignFrameHeight,
   DesignFrameId,
+  DesignFrameLiveUrl,
   DesignFramePutInput,
   DesignLayerId,
   DesignLayersEditInput,
   OrchestratorMcpFailure,
+  PreviewTabId,
+  ThreadId,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
 
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerConfig from "../../../config.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as DocumentText from "../../../provider/DocumentText.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 import { GetTokensTool, ImportProjectTokensTool, SetTokensTool } from "./tokenTools.ts";
@@ -348,7 +362,7 @@ const AgentPageLayoutInput = Schema.Struct({
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
-  description: `Move, resize, rename, hide, lock or remove frames on a page, mark a prototype flow's first screen (flowStart: true), or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, set the token mode a frame renders in (tokenMode; null follows its page), mark a prototype flow's first screen (flowStart: true), or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. liveUrl links a frame to the page of the running app it is built as (a URL, or a route like "/settings" on the preview tab's site; null clears it), for design_compare. ${GUIDE_FIRST}`,
   parameters: AgentPageLayoutInput,
   success: Result,
 })
@@ -443,6 +457,22 @@ const FinishTool = Tool.make("design_finish", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ImportPreviewTool = Tool.make("design_import_preview", {
+  ...shared,
+  dependencies: [...shared.dependencies, PreviewAutomationBroker.PreviewAutomationBroker],
+  description: `Snapshot the page in your preview tab (preview_open it first, or name an unclaimed tab) into a new frame on a work's page: what the viewport shows, as editable layers at the viewport's size, its images stored in the work and the Google Fonts it names added. The page is read where it runs; Matter fetches nothing. The result lists what was left out (unreadable images, iframes, CSS the canvas does not keep). Use it to start from a built screen or set a design beside it. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    tabId: Schema.optional(PreviewTabId),
+    frameId: Schema.optional(DesignFrameId),
+    title: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
@@ -499,10 +529,75 @@ export const MatterDesignReadImageTool = Tool.make("design_read_image", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const CompareImage = Schema.Struct({
+  mimeType: Schema.Literals(["image/png", "image/jpeg"]),
+  data: Schema.String,
+  width: Schema.Int,
+  height: Schema.Int,
+});
+
+/** Matter fork: a coding agent checks its build against the design; it needs no design guide. */
+export const MatterDesignCompareTool = Tool.make("design_compare", {
+  failure: shared.failure,
+  dependencies: [...shared.dependencies, PreviewAutomationBroker.PreviewAutomationBroker],
+  description:
+    "Check the page you built against its design: returns two images, the design frame as Matter renders it and the live page in your preview tab, sized to the frame's width. Uses the frame's liveUrl (set with design_update_layout) unless url gives one; a route like /settings opens on the preview tab's site. Call it after building or changing a screen from a design, fix what differs, and compare again. Needs an open Matter window and the preview browser.",
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    url: Schema.optional(DesignFrameLiveUrl),
+    tabId: Schema.optional(PreviewTabId),
+  }),
+  success: Schema.Struct({
+    workId: Schema.String,
+    pageId: Schema.String,
+    frameId: Schema.String,
+    title: Schema.String,
+    frameSize: Schema.Struct({ width: Schema.Int, height: Schema.Int }),
+    url: Schema.String,
+    tabId: Schema.String,
+    viewport: Schema.NullOr(Schema.Struct({ width: Schema.Int, height: Schema.Int })),
+    review: Schema.String,
+    design: CompareImage,
+    live: CompareImage,
+  }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const HandoffTool = Tool.make("design_handoff", {
+  ...shared,
+  description: `Hand a finished frame (or one element layer) to a coding agent to build in the codebase, when the user asks to build, implement or ship a design. The agent gets the design's link, the tokens it reads, its reference code and its screenshot, and is told to use the project's own components and tokens. target "new_thread" starts a thread in a new worktree of the work's project with your model and modes; "linked_chat" queues it in a chat linked to the work (threadId, default the most recent). Returns the thread and its link. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...FrameInput.fields,
+    layerId: Schema.optional(DesignLayerId),
+    target: Schema.Literals(["new_thread", "linked_chat"]),
+    threadId: Schema.optional(ThreadId),
+  }),
+  success: Result,
+  dependencies: [
+    ...shared.dependencies,
+    ThreadLaunchService.ThreadLaunchService,
+    GitVcsDriver.GitVcsDriver,
+    FileSystem.FileSystem,
+    Path.Path,
+    ServerConfig.ServerConfig,
+    ServerSettings.ServerSettingsService,
+    ProviderRegistry.ProviderRegistry,
+    DocumentText.DocumentText,
+    SecureRandom.SecureRandom,
+  ],
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 /** Tools whose results carry an image, registered so it reaches the model as image content. */
 export const MatterDesignImageToolkit = Toolkit.make(
   MatterDesignScreenshotTool,
   MatterDesignReadImageTool,
+  MatterDesignCompareTool,
 );
 
 export const MatterDesignToolkit = Toolkit.make(
@@ -536,4 +631,6 @@ export const MatterDesignToolkit = Toolkit.make(
   ListCommentsTool,
   ReplyCommentTool,
   FinishTool,
+  HandoffTool,
+  ImportPreviewTool,
 );

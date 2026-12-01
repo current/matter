@@ -139,6 +139,7 @@ export function putDesignFrame(
     ...(previous?.hidden ? { hidden: true } : {}),
     ...(previous?.locked ? { locked: true } : {}),
     ...(previous?.layoutGrid ? { layoutGrid: previous.layoutGrid } : {}),
+    ...(previous?.liveUrl ? { liveUrl: previous.liveUrl } : {}),
     ...(imported.style ? { style: imported.style } : {}),
     ...(imported.keyframes.length > 0 ? { keyframes: imported.keyframes } : {}),
     layers: imported.layers,

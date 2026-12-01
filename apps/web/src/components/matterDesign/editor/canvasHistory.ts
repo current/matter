@@ -308,8 +308,8 @@ function restoreRemovedFrames(page: PageState, removeIds: ReadonlySet<string>): 
 }
 
 /**
- * Undo of a layout write: geometry, titles, flags and layout grids back, removed frames restored
- * whole.
+ * Undo of a layout write: geometry, titles, flags, layout grids, token modes and live-page links
+ * back, removed frames restored whole.
  */
 export function invertLayout(
   page: PageState,
@@ -338,6 +338,7 @@ export function invertLayout(
             ...(patch.layoutGrid !== undefined ? { layoutGrid: frame.layoutGrid ?? null } : {}),
             ...(patch.tokenMode !== undefined ? { tokenMode: frame.tokenMode ?? null } : {}),
             ...(patch.flowStart !== undefined ? { flowStart: frame.flowStart === true } : {}),
+            ...(patch.liveUrl !== undefined ? { liveUrl: frame.liveUrl ?? null } : {}),
           },
         ];
       }),

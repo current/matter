@@ -99,7 +99,9 @@ import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { usePreviewSession } from "./usePreviewSession";
 import { ZoomIndicator } from "./ZoomIndicator";
 import { AgentBrowserCursor } from "./AgentBrowserCursor";
+import { MatterDesignCompareBody } from "./MatterDesignCompare.matter";
 import { PreviewFindBar } from "./PreviewFindBar";
+import { usePreviewSnapshotAction } from "~/components/matterDesign/snapshot/usePreviewSnapshotAction";
 import {
   findActiveBrowserRecordingRuntimeTabId,
   isBrowserRecordingStartCancelledError,
@@ -508,6 +510,13 @@ export function PreviewView({
     usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
     useRightPanelStore.getState().close(threadRef);
   };
+
+  const snapshotAction = usePreviewSnapshotAction({
+    threadRef,
+    runtimeTabId,
+    desktopPage: previewBridge !== null && !isServerTab,
+    pageShown: (desktopOverlay?.hasWebContents ?? false) && !showEmptyState && !isUnreachable,
+  });
 
   const desktopCall = (op: ((tabId: string) => Promise<void>) | undefined) => () => {
     if (op && runtimeTabId) void op(runtimeTabId).catch(() => undefined);
@@ -957,6 +966,9 @@ export function PreviewView({
         case "find":
           handleFind();
           return;
+        case "snapshot-to-canvas":
+          snapshotAction?.run();
+          return;
         case "toggle-panel":
           return;
       }
@@ -1075,6 +1087,7 @@ export function PreviewView({
               {...(moveTarget
                 ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
                 : {})}
+              snapshot={snapshotAction}
               profileName={activeProfileName}
               findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
                 context: { previewFocus: true },
@@ -1095,7 +1108,14 @@ export function PreviewView({
         }
       />
 
-      <div ref={serverBodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+      <MatterDesignCompareBody
+        bodyRef={serverBodyRef}
+        threadRef={threadRef}
+        tabId={tabId}
+        runtimeTabId={runtimeTabId}
+        zoomFactor={layoutZoomFactor}
+        serverSurface={isServerTab ? serverSurfaceRef : null}
+      >
         {runtimeTabId && snapshot && isServerTab ? (
           <>
             {viewport._tag !== "fill" && !showEmptyState && !isUnreachable ? (
@@ -1199,7 +1219,7 @@ export function PreviewView({
             />
           </div>
         ) : null}
-      </div>
+      </MatterDesignCompareBody>
     </div>
   );
 }

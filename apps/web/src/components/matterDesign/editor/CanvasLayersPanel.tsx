@@ -70,6 +70,7 @@ import {
   type LayerIndex,
 } from "./canvasSelection";
 import { selectionWorldRects, useCanvasCameraCommands } from "./useCanvasCamera";
+import { useDesignCompare } from "../compare/useDesignCompare";
 
 type Row = DropRow & {
   item: CanvasSelectionItem;
@@ -109,6 +110,7 @@ const indentOf = (depth: number) => treeRowIndent(depth, LAYER_INDENT);
 export function CanvasLayersPanel({ className }: { className?: string }) {
   const gt = useGT();
   const editor = useCanvasEditor();
+  const compare = useDesignCompare();
   const { page, selection, select, commands } = editor;
   const setPanelHover = useCanvasEditorStore((state) => state.setPanelHover);
   const panelRequest = useCanvasEditorStore((state) => state.panelRequest);
@@ -696,6 +698,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                     void showCanvasContextMenu({
                       commands,
                       position,
+                      onCompare: compare,
                       onRename: (item) => setRenaming(selectionKey(item)),
                       onPaste: (mode) =>
                         void readClipboard().then((content) => {
