@@ -1014,7 +1014,8 @@ function tokenComment(
   if (!tokens?.length || !lines) return [];
   const used = designTokensUsedBy(tokens, [frame.style ?? "", ...lines]);
   if (used.length === 0) return [];
-  const comment = (text: string) => text.split("\n").map((line) => ` * ${line.replaceAll("*/", "* /")}`);
+  const comment = (text: string) =>
+    text.split("\n").map((line) => ` * ${line.replaceAll("*/", "* /")}`);
   return [
     "/*",
     " * Design tokens this component reads. Plain CSS (e.g. globals.css):",

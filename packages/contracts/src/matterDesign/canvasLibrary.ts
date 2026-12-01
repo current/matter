@@ -503,7 +503,12 @@ export const CanvasSetTokensInput = Schema.Struct({
 export type CanvasSetTokensInput = typeof CanvasSetTokensInput.Type;
 export const CanvasImportProjectTokensInput = Schema.Struct({ workId: CanvasId });
 export type CanvasImportProjectTokensInput = typeof CanvasImportProjectTokensInput.Type;
-export const CanvasProjectTokenFormat = Schema.Literals(["css", "tailwind-v4", "tailwind-v3", "dtcg"]);
+export const CanvasProjectTokenFormat = Schema.Literals([
+  "css",
+  "tailwind-v4",
+  "tailwind-v3",
+  "dtcg",
+]);
 export type CanvasProjectTokenFormat = typeof CanvasProjectTokenFormat.Type;
 const ReportText = Schema.String.check(Schema.isMaxLength(500));
 /** What a project token import read and changed. `found` 0 means no design system was found. */
