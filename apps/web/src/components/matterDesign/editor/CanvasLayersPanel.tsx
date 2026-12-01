@@ -14,6 +14,7 @@ import {
   ImageIcon,
   LockIcon,
   RectangleIcon,
+  ShaderIcon,
   TextToolIcon,
   UnlockIcon,
   VectorIcon,
@@ -71,7 +72,7 @@ import { selectionWorldRects, useCanvasCameraCommands } from "./useCanvasCamera"
 type Row = DropRow & {
   item: CanvasSelectionItem;
   label: string;
-  kind: "frame" | "image" | "text" | "container" | "svg";
+  kind: "frame" | "image" | "text" | "container" | "svg" | "shader";
   expandable: boolean;
   hidden: boolean;
   locked: boolean;
@@ -90,6 +91,7 @@ const ROW_ICONS = {
   image: ImageIcon,
   text: TextToolIcon,
   svg: SvgLayerIcon,
+  shader: ShaderIcon,
 } as const;
 /** Locked rows, and rows under a locked parent, cannot be selected. */
 const pickable = (row: Pick<Row, "locked" | "lockedByParent">) =>
@@ -168,17 +170,20 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
         depth,
         parent,
         // Nothing drops into an inline SVG: its shapes are part of it.
-        container: !textOnly && node.tag !== "img" && node.tag !== "svg",
+        container:
+          !textOnly && node.tag !== "img" && node.tag !== "svg" && node.tag !== "matter-shader",
         open: open && children.length > 0,
         label: layerLabel(index, id),
         kind:
           node.tag === "img"
             ? "image"
-            : node.tag === "svg"
-              ? "svg"
-              : textOnly
-                ? "text"
-                : "container",
+            : node.tag === "matter-shader"
+              ? "shader"
+              : node.tag === "svg"
+                ? "svg"
+                : textOnly
+                  ? "text"
+                  : "container",
         expandable: children.length > 0,
         hidden: layerFlag(index, id, LAYER_HIDDEN_ATTRIBUTE),
         locked: layerFlag(index, id, LAYER_LOCKED_ATTRIBUTE),

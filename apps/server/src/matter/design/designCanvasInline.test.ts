@@ -1344,3 +1344,262 @@ describe("HTML import: rewritten tags, removed tags, reports and whitespace", ()
     expect(agent(`<template>${"<p>x</p>".repeat(5_000)}</template>`).layers.nodes).toEqual([]);
   });
 });
+
+describe("shader layers", () => {
+  let next = 0;
+  const ids = () => `sh${next++}`;
+  const stored = (layers: DesignLayerTree) => serializeDesignLayers(layers, false);
+  const agent = (html: string) => {
+    const notes: string[] = [];
+    const layers = importDesignLayers(html, ids, undefined, [], reportSvgPart(notes), {
+      note: (message) => notes.push(message),
+    });
+    return { layers, notes };
+  };
+  const shaderOf = (layers: DesignLayerTree) =>
+    layers.nodes.find(
+      (node): node is Element => node.type === "element" && node.tag === "matter-shader",
+    )!;
+  const edit = (
+    frame: DesignFrame,
+    agentEdit: boolean,
+    ...operations: DesignLayersEditInput["operations"]
+  ) =>
+    editDesignFrame(
+      frame,
+      { frameId: frame.id, mutationId: `shader-${next++}`, operations },
+      { agent: agentEdit },
+    );
+  const withShader = () =>
+    putDesignFrame(
+      [],
+      putInput({
+        html: `<matter-shader type="mesh-gradient" params='{"distortion":0.5}' style="width:100%;height:240px"></matter-shader>`,
+      }),
+    ).frame;
+
+  it("keeps the shader attributes and common ones, and drops and reports the rest", () => {
+    const html =
+      '<div style="display:flex"><matter-shader type="mesh-gradient" speed="0.4" frame="1200" ' +
+      `params='{"colors":["#FF5500","rgb(0, 0, 0)"],"distortion":0.5}' ` +
+      'style="width:100%;height:400px" data-name="Glow" aria-hidden="true" id="glow" class="bg" ' +
+      'onload="steal()" src="https://evil.example/x.png" href="#top" width="200"></matter-shader></div>';
+    const { layers, notes } = agent(html);
+    expect(shaderOf(layers).attributes).toEqual({
+      type: "mesh-gradient",
+      speed: "0.4",
+      frame: "1200",
+      params: '{"colors":["#ff5500","#000000"],"distortion":0.5}',
+      style: "width:100%;height:400px",
+      "data-name": "Glow",
+      "aria-hidden": "true",
+      id: "glow",
+      class: "bg",
+    });
+    expect(shaderOf(layers).children).toEqual([]);
+    expect(notes).toEqual([
+      "Dropped link targets (links never navigate on the canvas): href on <matter-shader>",
+      "Dropped external sources (only an img src loads, and only matter-asset:ID or data:image; import files with design_import_asset): src on <matter-shader>",
+      "Dropped event handlers (scripts never run on the canvas): onload on <matter-shader>",
+      "Dropped attributes canvas layers do not keep: width on <matter-shader>",
+    ]);
+    for (const forbidden of ["steal", "evil.example", "#top", 'width="200"'])
+      expect(stored(layers), forbidden).not.toContain(forbidden);
+    // The editor's import stores the same tree, silently; the stored HTML reparses as itself.
+    expect(stored(importDesignLayers(html, ids))).toBe(stored(layers));
+    expect(stored(importDesignLayers(stored(layers), ids))).toBe(stored(layers));
+    validateDesignLayers(layers);
+  });
+
+  it("clamps and normalizes params, speed and frame, reporting each change", () => {
+    const { layers, notes } = agent(
+      `<matter-shader type="mesh-gradient" speed="9" frame="-5" params='{"swirl":2,"bogus":1,"colors":["red","#abc"]}'></matter-shader>`,
+    );
+    expect(shaderOf(layers).attributes).toEqual({
+      type: "mesh-gradient",
+      speed: "4",
+      frame: "0",
+      params: '{"colors":["#aabbcc"],"swirl":1}',
+    });
+    expect(notes).toEqual([
+      "Clamped shader speed to 4 (-4 to 4)",
+      "Clamped shader frame to 0 (0 to 10000000)",
+      "Dropped shader param bogus: Mesh gradient has no such param",
+      "Dropped 1 unreadable colour(s) in colors",
+      "Clamped shader param swirl to 1 (0 to 1)",
+    ]);
+    // Nothing usable left: the attribute goes, the shader stays with its defaults.
+    const empty = agent(
+      `<matter-shader type="waves" speed="fast" params='{"colors":["#fff"]}'></matter-shader><matter-shader type="waves" params="{oops"></matter-shader>`,
+    );
+    expect(empty.layers.nodes.map((node) => node.type === "element" && node.attributes)).toEqual([
+      { type: "waves" },
+      { type: "waves" },
+    ]);
+    expect(empty.notes).toEqual([
+      'Dropped shader speed "fast": expected a number from -4 to 4',
+      "Dropped shader param colors: Waves has no such param",
+      `Dropped shader params: not valid JSON (write params='{"colors":["#ff5500"]}')`,
+    ]);
+  });
+
+  it("removes a shader with an unknown or missing type and keeps what followed it", () => {
+    const { layers, notes } = agent(
+      '<matter-shader type="plasma"></matter-shader><matter-shader></matter-shader><p>After</p>',
+    );
+    expect(stored(layers)).toBe("<p>After</p>");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(
+      /^Dropped tags with everything inside them: <matter-shader type="plasma"> \(unknown shader type; use one of: color-panels, .*waves\), <matter-shader> \(missing shader type; use one of: /,
+    );
+    expect(stored(importDesignLayers('<matter-shader type="plasma"></matter-shader>', ids))).toBe(
+      "",
+    );
+  });
+
+  it("keeps what follows a self-closed shader as its siblings", () => {
+    const { layers, notes } = agent(
+      '<section style="position:relative"><matter-shader type="grain-gradient" style="position:absolute;inset:0" />\n  <h1>Title</h1>\n  <p>Body</p></section><p>Next</p>',
+    );
+    expect(stored(layers)).toBe(
+      '<section style="position:relative"><matter-shader type="grain-gradient" style="position:absolute;inset:0"></matter-shader><h1>Title</h1><p>Body</p></section><p>Next</p>',
+    );
+    expect(shaderOf(layers).children).toEqual([]);
+    expect(notes).toEqual([]);
+    // An unknown type removes only the shader, never what the parser put inside it.
+    expect(stored(agent('<matter-shader type="plasma" /><p>Kept</p>').layers)).toBe("<p>Kept</p>");
+  });
+
+  it("normalizes an agent's set_attributes and refuses an editor's invalid values", () => {
+    const base = withShader();
+    const shader = shaderOf(base.layers);
+    const agentEdit = edit(base, true, {
+      type: "set_attributes",
+      nodeId: shader.id,
+      attributes: { params: '{"distortion":5,"colors":["hsl(0, 100%, 50%)"]}', speed: "-7" },
+    });
+    expect(shaderOf(agentEdit.frame.layers).attributes).toMatchObject({
+      params: '{"colors":["#ff0000"],"distortion":1}',
+      speed: "-4",
+    });
+    expect(agentEdit.dropped).toEqual([
+      "Clamped shader param distortion to 1 (0 to 1) (operations[0])",
+      "Clamped shader speed to -4 (-4 to 4) (operations[0])",
+    ]);
+    // A new type keeps the params it takes and reports the rest.
+    const swapped = edit(base, true, {
+      type: "set_attributes",
+      nodeId: shader.id,
+      attributes: { type: "warp" },
+    });
+    expect(shaderOf(swapped.frame.layers).attributes).toMatchObject({
+      type: "warp",
+      params: '{"distortion":0.5}',
+    });
+    const dropped = edit(base, true, {
+      type: "set_attributes",
+      nodeId: shader.id,
+      attributes: { type: "waves" },
+    });
+    expect(shaderOf(dropped.frame.layers).attributes).not.toHaveProperty("params");
+    expect(dropped.dropped).toEqual([
+      "Dropped shader param distortion: Waves has no such param (operations[0])",
+    ]);
+    expect(() =>
+      edit(base, false, {
+        type: "set_attributes",
+        nodeId: shader.id,
+        attributes: { type: "waves" },
+      }),
+    ).toThrow("Dropped shader param distortion: Waves has no such param");
+    // Agents still cannot add what no shader keeps.
+    expect(() =>
+      edit(base, true, {
+        type: "set_attributes",
+        nodeId: shader.id,
+        attributes: { onload: "steal()" },
+      }),
+    ).toThrow(/Unsupported layer attribute: onload/);
+    expect(() =>
+      edit(base, true, { type: "set_attributes", nodeId: shader.id, attributes: { type: "x" } }),
+    ).toThrow(/Unsupported layer attribute: type/);
+
+    // The editor writes exact values: anything the agent path would change is refused.
+    const refused: Array<[Record<string, string>, RegExp]> = [
+      [{ params: '{"distortion":5}' }, /Clamped shader param distortion to 1/],
+      [{ params: '{"bogus":1}' }, /Mesh gradient has no such param/],
+      [{ params: "[]" }, /Unsupported layer attribute: params/],
+      [{ speed: "9" }, /Unsupported layer attribute: speed/],
+      [{ frame: "later" }, /Unsupported layer attribute: frame/],
+      [{ type: "plasma" }, /Unsupported layer attribute: type/],
+      [{ src: "https://evil.example/x.png" }, /Unsupported layer attribute: src/],
+      [{ width: "200" }, /Unsupported layer attribute: width/],
+    ];
+    for (const [attributes, error] of refused)
+      expect(
+        () => edit(base, false, { type: "set_attributes", nodeId: shader.id, attributes }),
+        JSON.stringify(attributes),
+      ).toThrow(error);
+    const exact = edit(base, false, {
+      type: "set_attributes",
+      nodeId: shader.id,
+      attributes: { params: '{"distortion":0.9}', speed: "0", frame: "2500" },
+    });
+    expect(shaderOf(exact.frame.layers).attributes).toMatchObject({
+      params: '{"distortion":0.9}',
+      speed: "0",
+      frame: "2500",
+    });
+    expect(exact.dropped).toEqual([]);
+    // Removing a value returns it to the shader's default, for the editor and agents alike.
+    for (const agentEdit of [false, true]) {
+      const reset = edit(exact.frame, agentEdit, {
+        type: "set_attributes",
+        nodeId: shader.id,
+        attributes: { params: null, speed: null, frame: null },
+      });
+      expect(shaderOf(reset.frame.layers).attributes).toEqual({
+        type: "mesh-gradient",
+        style: "width:100%;height:240px",
+      });
+      expect(() =>
+        edit(base, agentEdit, {
+          type: "set_attributes",
+          nodeId: shader.id,
+          attributes: { type: null },
+        }),
+      ).toThrow(/Unsupported layer attribute: type/);
+    }
+  });
+
+  it("refuses shader layers with children or invalid values on every structured write", () => {
+    const base = putDesignFrame([], putInput({ html: "" })).frame;
+    const insert = (node: Element, extra: DesignLayer[] = []) =>
+      edit(base, false, {
+        type: "insert_layers",
+        parentId: null,
+        layers: { roots: [node.id], nodes: [node, ...extra] },
+      });
+    const shader = (attributes: Record<string, string>, children: string[] = []): Element => ({
+      id: "shader",
+      type: "element",
+      tag: "matter-shader",
+      attributes,
+      children,
+    });
+    expect(
+      shaderOf(insert(shader({ type: "waves", params: '{"amplitude":0.2}' })).frame.layers)
+        .attributes,
+    ).toEqual({ type: "waves", params: '{"amplitude":0.2}' });
+    expect(() =>
+      insert(shader({ type: "waves" }, ["inside"]), [{ id: "inside", type: "text", text: "x" }]),
+    ).toThrow("A shader layer cannot contain children.");
+    expect(() => insert(shader({}))).toThrow('Unknown shader type "".');
+    expect(() => insert(shader({ type: "waves", params: '{"amplitude":3}' }))).toThrow(
+      "Clamped shader param amplitude to 1",
+    );
+    expect(() => insert(shader({ type: "waves", onclick: "x()" }))).toThrow(
+      "Unsupported layer attribute: onclick",
+    );
+  });
+});

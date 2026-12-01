@@ -171,6 +171,7 @@ const LEAF_TAGS = new Set([
   "iframe",
   "canvas",
   "svg",
+  "matter-shader",
 ]);
 
 export type InspectorTarget = {
@@ -468,14 +469,16 @@ export function selectionName(model: InspectorModel): string | null {
 }
 
 /** What the single selection is, for the header glyph and its tag ("button"). */
-export function selectionKind(
-  model: InspectorModel,
-): { kind: "frame" | "image" | "text" | "container" | "svg"; tag: string | null } | null {
+export function selectionKind(model: InspectorModel): {
+  kind: "frame" | "image" | "text" | "container" | "svg" | "shader";
+  tag: string | null;
+} | null {
   const [first] = model.targets;
   if (!first || model.targets.length > 1) return null;
   if (first.isFrame) return { kind: "frame", tag: null };
   const tag = first.element.tagName.toLowerCase();
   if (tag === "img") return { kind: "image", tag };
+  if (tag === "matter-shader") return { kind: "shader", tag: "shader" };
   if (first.svg) return { kind: "svg", tag };
   return { kind: first.container ? "container" : "text", tag };
 }

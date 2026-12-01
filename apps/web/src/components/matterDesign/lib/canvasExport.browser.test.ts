@@ -358,3 +358,55 @@ it("screenshots through drawElementImage when it paints, on white, offset to the
   expect(calls).toHaveLength(before);
   expect(document.querySelector("canvas[layoutsubtree]")).toBeNull();
 });
+
+const shaderPage: CanvasPage = {
+  ...page,
+  frames: [
+    {
+      ...page.frames[0]!,
+      style: "background:#ffffff",
+      layers: {
+        roots: ["glow"],
+        nodes: [
+          {
+            id: "glow",
+            type: "element",
+            tag: "matter-shader",
+            attributes: {
+              type: "mesh-gradient",
+              params: '{"colors":["#ff0000"]}',
+              style: "position:absolute;left:20px;top:20px;width:200px;height:120px",
+            },
+            children: [],
+          },
+        ],
+      },
+    },
+  ],
+};
+
+it("paints shader layers as still frames in SVG screenshots and page images (pixel check)", async () => {
+  const frame = await answerCanvasRenderRequest(request({ scale: 1 }), shaderPage, []);
+  if (!("png" in frame)) throw new Error("expected a PNG");
+  const image = await pixels(frame.png);
+  expect(near(image.read(120, 80), [255, 0, 0])).toBe(true);
+  expect(near(image.read(300, 250), [255, 255, 255])).toBe(true);
+  const all = await answerCanvasRenderRequest(request({ frameId: null }), shaderPage, []);
+  if (!("png" in all)) throw new Error("expected a PNG");
+  expect(near((await pixels(all.png)).read(32 + 120, 32 + 80), [255, 0, 0])).toBe(true);
+});
+
+it("hands drawElementImage shader layers that already show their still frame", async () => {
+  const surfaces: string[] = [];
+  using _api = stubDrawElementImage(function (element) {
+    const shader = element.shadowRoot?.querySelector("matter-shader");
+    surfaces.push(
+      shader?.querySelector<HTMLElement>("[data-matter-shader-surface]")?.style.backgroundImage ??
+        "",
+    );
+    this.fillRect(0, 0, 1, 1);
+  });
+  await answerCanvasRenderRequest(request({ format: "jpeg", scale: 1 }), shaderPage, []);
+  expect(surfaces).toHaveLength(1);
+  expect(surfaces[0]).toMatch(/^url\("data:image\/png;base64,/);
+});

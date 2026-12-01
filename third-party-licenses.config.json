@@ -408,6 +408,18 @@
   ],
   "packageOverrides": [
     {
+      "name": "@paper-design/shaders",
+      "version": "0.0.82",
+      "license": "Apache-2.0",
+      "sourceUrl": "https://github.com/paper-design/shaders"
+    },
+    {
+      "name": "@paper-design/shaders-react",
+      "version": "0.0.82",
+      "license": "Apache-2.0",
+      "sourceUrl": "https://github.com/paper-design/shaders"
+    },
+    {
       "name": "entities",
       "version": "8.1.0",
       "license": "BSD-2-Clause",

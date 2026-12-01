@@ -76,12 +76,14 @@ export const CanvasFrameView = memo(function CanvasFrameView({
     const element = host.current!;
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     if (renderer.current?.shadow !== shadow)
-      renderer.current = { shadow, frame: attachDesignFrameRenderer(shadow) };
+      renderer.current = { shadow, frame: attachDesignFrameRenderer(shadow, { shaders: "live" }) };
     return () => {
       registered.current = null;
       onRegister(frame.id, null);
     };
   }, [frame.id, onRegister]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- frees the WebGL contexts and still frames the frame's shader layers hold
+  useLayoutEffect(() => () => renderer.current?.frame.dispose(), []);
   const previousLayers = useRef(frame.layers);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- patches the shadow DOM by layer ID when the frame's content changes
   useLayoutEffect(() => {

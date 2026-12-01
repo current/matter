@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { FrameIcon, ImageIcon, TypeIcon } from "lucide-react";
+import { DropletsIcon, FrameIcon, ImageIcon, TypeIcon } from "lucide-react";
 import type { PointerEvent } from "react";
 
 import { cn } from "~/lib/utils";
@@ -13,6 +13,7 @@ import { FillSection } from "./FillSection";
 import { LayoutSection } from "./LayoutSection";
 import { PageSection } from "./PageSection";
 import { SelectionColorsSection } from "./SelectionColorsSection";
+import { ShaderSection } from "./ShaderSection";
 import {
   BlendingSection,
   BorderSection,
@@ -32,6 +33,7 @@ const KIND_ICONS = {
   image: ImageIcon,
   text: TypeIcon,
   svg: SvgLayerIcon,
+  shader: DropletsIcon,
 } as const;
 
 /**
@@ -124,6 +126,7 @@ export function CanvasInspector({
           <LayoutSection model={model} />
           <RadiusSection model={model} />
           <BlendingSection model={model} />
+          <ShaderSection model={model} />
           <FillSection model={model} />
           <SvgSection model={model} />
           <TextSection model={model} />

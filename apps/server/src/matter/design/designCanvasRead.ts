@@ -1,5 +1,6 @@
 import type { CanvasToken, CanvasTokenTheme, DesignFrame, DesignLayer } from "@t3tools/contracts";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { DESIGN_SHADER_TAG } from "@t3tools/shared/matterDesign/designCanvasShaders";
 import {
   designTextBlockKind,
   designTextBlockText,
@@ -200,9 +201,11 @@ export function formatDesignLayerTree(
     const more =
       line.svgLayers !== undefined
         ? ` inline SVG${node.attributes.viewBox ? ` viewBox ${preview(node.attributes.viewBox, 40)}` : ""}, ${line.svgLayers} layers inside`
-        : line.hidden > 0
-          ? ` +${line.hidden} children`
-          : "";
+        : node.tag === DESIGN_SHADER_TAG
+          ? ` shader ${preview(node.attributes.type ?? "", 40)}`
+          : line.hidden > 0
+            ? ` +${line.hidden} children`
+            : "";
     return `${indent}${node.tag}${name ? ` ${preview(name, 40)}` : ""} ${node.id} ${sizeText(sizes?.get(node.id))}${flags}${text}${more}`;
   });
   if (plan.lines.length === 0) body.push("(no layers)");
@@ -226,8 +229,8 @@ export type DesignLayerQuery = {
   theme?: CanvasTokenTheme | undefined;
 };
 
-/** SVG paint attributes count as styles, so a colour search finds icons too. */
-const PAINT_ATTRIBUTES = ["fill", "stroke", "stop-color", "color"];
+/** SVG paint attributes and shader params count as styles, so a colour search finds them too. */
+const PAINT_ATTRIBUTES = ["fill", "stroke", "stop-color", "color", "params"];
 
 /**
  * A matcher for one style value. A token matches the layers bound to it; a colour matches any
