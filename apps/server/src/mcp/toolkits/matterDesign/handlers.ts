@@ -1,0 +1,153 @@
+import { DESIGN_CANVAS_DISABLED_MESSAGE, OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+import { isDesignCanvasEnabled } from "../../../matter/design/designCanvasAccess.ts";
+import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
+import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
+import { MatterDesignScreenshotToolkit, MatterDesignToolkit } from "./tools.ts";
+
+const isFailure = Schema.is(OrchestratorMcpFailure);
+
+const toFailure = (error: unknown) =>
+  isFailure(error)
+    ? error
+    : new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: error instanceof Error && error.message ? error.message : "Matter Design failed.",
+      });
+
+const disabled = () =>
+  new OrchestratorMcpFailure({
+    code: "capability_denied",
+    message: DESIGN_CANVAS_DISABLED_MESSAGE,
+  });
+
+/** The calling thread's identity, run and checkout, plus a recheck for just before a commit. */
+const designCall = Effect.gen(function* () {
+  if (!isDesignCanvasEnabled()) return yield* disabled();
+  const loaded = yield* loadCaller().pipe(Effect.mapError(() => unavailable()));
+  const shell = loaded.caller;
+  const projects = yield* ProjectService.ProjectService;
+  const workspaceRoot =
+    shell === undefined
+      ? null
+      : (shell.worktreePath ??
+        (yield* projects.getShell(shell.projectId).pipe(
+          Effect.map(
+            Option.match({ onNone: () => null, onSome: (project) => project.workspaceRoot }),
+          ),
+          Effect.orElseSucceed(() => null),
+        )));
+  const context = yield* Effect.context<Effect.Services<ReturnType<typeof loadCaller>>>();
+  // A write commits only while the add-on is on and the caller still owns a live run.
+  const recheck = Effect.gen(function* () {
+    if (!isDesignCanvasEnabled()) return yield* disabled();
+    yield* assertLiveCaller(yield* loadCaller());
+  });
+  return {
+    threadId: shell?.id,
+    projectId: shell?.projectId ?? null,
+    runId: shell?.activeRunId ?? null,
+    workspaceRoot,
+    authorize: () => Effect.runPromiseWith(context)(recheck),
+  };
+});
+
+type Operation<A> = (operations: DesignToolOperations, call: DesignCall) => A | Promise<A>;
+
+const run = Effect.fn("MatterDesign.tool")(function* <A>(operation: Operation<A>) {
+  const design = yield* MatterDesignService.MatterDesignService;
+  const call = yield* designCall;
+  return yield* Effect.tryPromise({
+    try: async (signal) =>
+      operation(design.tools, {
+        ...call,
+        signal,
+        // A request cancelled while queued must not commit when its turn comes.
+        authorize: () => {
+          signal.throwIfAborted();
+          return call.authorize();
+        },
+      }),
+    catch: toFailure,
+  });
+});
+
+const json = <A extends object>(operation: Operation<A>) =>
+  run(operation).pipe(
+    Effect.map((result): Record<string, unknown> => Object.fromEntries(Object.entries(result))),
+  );
+
+export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
+  design_guide: McpToolAccess.reads(({ topic }) => run((tools) => tools.guide(topic))),
+  design_list: McpToolAccess.reads((args) => json((tools) => tools.list(args))),
+  design_read_canvas: McpToolAccess.reads((args) => json((tools) => tools.readCanvas(args))),
+  design_read_layers: McpToolAccess.reads((args) =>
+    run((tools, call) => tools.readLayers(args, call)),
+  ),
+  design_find_layers: McpToolAccess.reads((args) =>
+    json((tools, call) => tools.findLayers(args, call)),
+  ),
+  design_read_code: McpToolAccess.reads((args) => run((tools, call) => tools.readCode(args, call))),
+  design_read_styles: McpToolAccess.reads((args) =>
+    json((tools, call) => tools.readStyles(args, call)),
+  ),
+  design_read_selection: McpToolAccess.readsAsCaller(() =>
+    json((tools, call) => tools.readSelection(call)),
+  ),
+  design_list_comments: McpToolAccess.reads((args) => json((tools) => tools.listComments(args))),
+  design_create_canvas: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.createCanvas(args, call)),
+  ),
+  design_open_canvas: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.openCanvas(args, call)),
+  ),
+  design_create_folder: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.createFolder(args, call)),
+  ),
+  design_update_canvas: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.updateCanvas(args, call)),
+  ),
+  design_duplicate_canvas: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.duplicateCanvas(args, call)),
+  ),
+  design_update_pages: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.updatePages(args, call)),
+  ),
+  design_put_frame: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.putFrame(args, call)),
+  ),
+  design_edit_layers: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.editLayers(args, call)),
+  ),
+  design_update_layout: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.updateLayout(args, call)),
+  ),
+  design_add_font: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.addFont(args, call)),
+  ),
+  design_import_asset: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.importAsset(args, call)),
+  ),
+  design_reply_comment: McpToolAccess.actsAsCaller((args) =>
+    json((tools, call) => tools.replyComment(args, call)),
+  ),
+  design_finish: McpToolAccess.readsAsCaller(() => json((tools, call) => tools.finish(call))),
+});
+
+export const layerScreenshot = McpToolAccess.toLayer(MatterDesignScreenshotToolkit, {
+  design_screenshot: McpToolAccess.reads((args) =>
+    run((tools, call) => tools.screenshot(args, call)),
+  ),
+});
+
+/** Lists the tools only while the add-on is on, so it costs agents no context when off. */
+export const toolListCheck =
+  (design: Pick<MatterDesignService.MatterDesignService["Service"], "agentToolsListed">) =>
+  ({ method }: { readonly method: string }) =>
+    method === "tools/list" ? design.agentToolsListed : Effect.succeed(true);

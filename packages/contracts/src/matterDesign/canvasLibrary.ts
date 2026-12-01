@@ -142,8 +142,8 @@ export const CanvasPage = Schema.Struct({
   color: Schema.optional(CanvasPageColor),
 });
 export type CanvasPage = typeof CanvasPage.Type;
-/** At most this many dividers in one work's page list. */
-export const CANVAS_MAX_PAGE_DIVIDERS = CANVAS_MAX_PAGES;
+/** At most this many dividers in one work's page list (as many as pages). */
+export const CANVAS_MAX_PAGE_DIVIDERS = 32;
 /**
  * A separator line in the page list. It has no canvas, so nothing can
  * be drawn on it, and it is not a page: page lists, agents and exports never see it as one.
@@ -566,11 +566,9 @@ export const CanvasFrameDelta = Schema.Struct({
 export type CanvasFrameDelta = typeof CanvasFrameDelta.Type;
 
 /**
- * A committed change. Without a scope anything may have changed (a new subscription, lost
- * events, a folder archive). `library` changes only the list and folders. `work` changes one
- * work: its `updatedAt` after and before the commit order the events, and a layer edit names
- * its page, frame and new revision with an optional delta. A client applies the delta only
- * when it holds exactly the previous state; otherwise it refetches that one work.
+ * A committed change; no scope means anything may have changed. A `work` event's `updatedAt`
+ * pair orders events, and its optional delta applies only when the client holds exactly the
+ * previous state; otherwise the client refetches that one work.
  */
 export const CanvasChangedEvent = Schema.Struct({
   type: Schema.Literal("changed"),

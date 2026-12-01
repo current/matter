@@ -1,0 +1,182 @@
+import {
+  type CanvasAddFontInput,
+  type CanvasAssetInput,
+  type CanvasChatSelectionInput,
+  type CanvasCopyAssetsInput,
+  type CanvasImportImageInput,
+  type CanvasStreamEvent,
+  type CanvasSubmitRenderInput,
+  type CanvasTurnActivityInput,
+  type CanvasWorkInput,
+  MATTER_DESIGN_WS_METHODS,
+  MatterDesignRpcError,
+  type ProjectId,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import { canvasImageAsset } from "./canvasAssets.ts";
+import { setCanvasChatSelection } from "./canvasChatSelection.ts";
+import { makeCanvasFontService } from "./canvasFonts.ts";
+import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
+import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests.ts";
+import {
+  designCanvasDisabledError,
+  isDesignCanvasEnabled,
+  onDesignCanvasAccessChange,
+} from "./designCanvasAccess.ts";
+
+type CanvasLibraryStore = ReturnType<typeof makeCanvasLibraryStore>;
+
+/** Events a subscriber may fall behind by before its backlog becomes one full invalidation. */
+const EVENT_BUFFER = 256;
+const FAILED = "Matter Design failed.";
+
+export interface MatterDesignRpcHandlerDeps {
+  readonly stateDir: string;
+  /** Whether the project a work names exists; a missing one refuses the write. */
+  readonly projectExists: (
+    projectId: ProjectId,
+  ) => Effect.Effect<boolean, { readonly message: string }>;
+}
+
+const isRpcError = Schema.is(MatterDesignRpcError);
+
+const toMatterDesignRpcError = (cause: unknown, fallbackMessage: string) =>
+  isRpcError(cause)
+    ? cause
+    : new MatterDesignRpcError({
+        message: cause instanceof Error && cause.message ? cause.message : fallbackMessage,
+        cause,
+      });
+
+/**
+ * Every `matterDesign.*` handler, as one gated unit: each asks the add-on gate before it does
+ * any work, and the tests iterate this record, so a method added here is gated by construction.
+ */
+export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
+  const library = makeCanvasLibraryStore(deps.stateDir);
+  const fonts = makeCanvasFontService({ stateDir: deps.stateDir });
+  // Read when each request runs, so turning the add-on off applies to the next call.
+  const gate = Effect.suspend(() =>
+    isDesignCanvasEnabled() ? Effect.void : Effect.fail(designCanvasDisabledError()),
+  );
+  const attempt = <A>(run: () => Promise<A>) =>
+    Effect.tryPromise({ try: run, catch: (cause) => toMatterDesignRpcError(cause, FAILED) });
+  const rpc = <A>(run: () => Promise<A>) => gate.pipe(Effect.andThen(attempt(run)));
+  /** A work that names a project is written only while that project exists. */
+  const withProject = <A>(projectId: ProjectId | null | undefined, run: () => Promise<A>) =>
+    gate.pipe(
+      Effect.andThen(
+        projectId
+          ? deps.projectExists(projectId).pipe(
+              Effect.mapError((cause) => toMatterDesignRpcError(cause, FAILED)),
+              Effect.flatMap((exists) =>
+                exists
+                  ? attempt(run)
+                  : Effect.fail(new MatterDesignRpcError({ message: "Project not found." })),
+              ),
+            )
+          : attempt(run),
+      ),
+    );
+
+  const events = Stream.callback<CanvasStreamEvent>(
+    (queue) =>
+      Effect.gen(function* () {
+        const offer = (event: CanvasStreamEvent) => {
+          if (Queue.offerUnsafe(queue, event)) return;
+          // A subscriber that fell behind gets one full invalidation instead of the backlog.
+          // @effect-diagnostics-next-line runEffectInsideEffect:off -- a sync clear inside a plain callback
+          Effect.runSync(Queue.clear(queue));
+          Queue.offerUnsafe(queue, { type: "changed" });
+        };
+        // Turning the add-on off silences an open subscription rather than failing it.
+        const publish = (event: CanvasStreamEvent) => {
+          if (isDesignCanvasEnabled()) offer(event);
+        };
+        const unsubscribe = library.subscribe(publish);
+        // Each live editor window can answer agent screenshot and measure requests.
+        const releaseRenderer = registerCanvasRenderClient();
+        // Turning it back on repairs whatever changed meanwhile with a full refetch.
+        const unwatch = onDesignCanvasAccessChange((enabled) => {
+          if (enabled) offer({ type: "changed" });
+        });
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            unwatch();
+            unsubscribe();
+            releaseRenderer();
+          }),
+        );
+        // A fresh subscription repairs changes missed while disconnected.
+        publish({ type: "changed" });
+      }),
+    { bufferSize: EVENT_BUFFER, strategy: "dropping" },
+  );
+
+  return {
+    [MATTER_DESIGN_WS_METHODS.subscribe]: (_input: unknown) =>
+      Stream.unwrap(gate.pipe(Effect.as(events))),
+    [MATTER_DESIGN_WS_METHODS.list]: (input: Parameters<CanvasLibraryStore["list"]>[0]) =>
+      rpc(() => library.list(input)),
+    [MATTER_DESIGN_WS_METHODS.get]: (input: CanvasWorkInput) =>
+      rpc(() => library.get(input.workId)),
+    [MATTER_DESIGN_WS_METHODS.getAsset]: (input: CanvasAssetInput) =>
+      rpc(() => library.getAsset(input.workId, input.assetId)),
+    [MATTER_DESIGN_WS_METHODS.copyAssets]: (input: CanvasCopyAssetsInput) =>
+      rpc(() => library.copyAssets(input)),
+    [MATTER_DESIGN_WS_METHODS.create]: (input: Parameters<CanvasLibraryStore["create"]>[0]) =>
+      withProject(input.projectId, () => library.create(input)),
+    [MATTER_DESIGN_WS_METHODS.createFolder]: (
+      input: Parameters<CanvasLibraryStore["createFolder"]>[0],
+    ) => rpc(() => library.createFolder(input)),
+    [MATTER_DESIGN_WS_METHODS.update]: (input: Parameters<CanvasLibraryStore["update"]>[0]) =>
+      withProject(input.projectId, () => library.update(input)),
+    [MATTER_DESIGN_WS_METHODS.duplicate]: (input: Parameters<CanvasLibraryStore["duplicate"]>[0]) =>
+      rpc(() => library.duplicate(input)),
+    [MATTER_DESIGN_WS_METHODS.changePages]: (
+      input: Parameters<CanvasLibraryStore["changePages"]>[0],
+    ) => rpc(() => library.changePages(input)),
+    [MATTER_DESIGN_WS_METHODS.bindChat]: (input: Parameters<CanvasLibraryStore["bindChat"]>[0]) =>
+      rpc(() => library.bindChat(input)),
+    [MATTER_DESIGN_WS_METHODS.layout]: (input: Parameters<CanvasLibraryStore["layout"]>[0]) =>
+      rpc(() => library.layout(input)),
+    [MATTER_DESIGN_WS_METHODS.editLayers]: (
+      input: Parameters<CanvasLibraryStore["editLayers"]>[0],
+    ) =>
+      rpc(async () => {
+        const result = await library.editLayers(input);
+        return {
+          work: result.work,
+          createdNodeIds: result.createdNodeIds,
+          dropped: result.dropped,
+        };
+      }),
+    [MATTER_DESIGN_WS_METHODS.restoreFrames]: (
+      input: Parameters<CanvasLibraryStore["restoreFrames"]>[0],
+    ) => rpc(() => library.restoreFrames(input)),
+    [MATTER_DESIGN_WS_METHODS.changeComments]: (
+      input: Parameters<CanvasLibraryStore["changeComments"]>[0],
+    ) => rpc(() => library.changeComments(input, { kind: "user" })),
+    [MATTER_DESIGN_WS_METHODS.importImage]: (input: CanvasImportImageInput) =>
+      rpc(() => library.putAssets(input.workId, [canvasImageAsset(input)])),
+    [MATTER_DESIGN_WS_METHODS.fontCatalog]: (_input: unknown) => rpc(() => fonts.catalog()),
+    [MATTER_DESIGN_WS_METHODS.addFont]: (input: CanvasAddFontInput) =>
+      rpc(async () => library.putAssets(input.workId, await fonts.download(input.family))),
+    [MATTER_DESIGN_WS_METHODS.turnActivity]: (input: CanvasTurnActivityInput) =>
+      rpc(async () => ({ activities: await library.turnActivity(input.threadId) })),
+    [MATTER_DESIGN_WS_METHODS.restoreTurn]: (
+      input: Parameters<CanvasLibraryStore["restoreTurn"]>[0],
+    ) => rpc(() => library.restoreTurn(input)),
+    [MATTER_DESIGN_WS_METHODS.submitRender]: (input: CanvasSubmitRenderInput) =>
+      rpc(async () => ({ accepted: submitCanvasRender(input) })),
+    [MATTER_DESIGN_WS_METHODS.setChatSelection]: (input: CanvasChatSelectionInput) =>
+      rpc(async () => {
+        setCanvasChatSelection(input);
+        return {};
+      }),
+  };
+}

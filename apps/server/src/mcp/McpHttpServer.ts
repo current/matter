@@ -85,6 +85,14 @@ import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ClaudeCloudToolkit } from "./toolkits/claudeCloud/tools.ts";
 import * as ClaudeCloudHandlers from "./toolkits/claudeCloud/handlers.ts";
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
+import * as MatterDesignService from "../matter/design/MatterDesignService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as MatterDesignHandlers from "./toolkits/matterDesign/handlers.ts";
+import {
+  MatterDesignScreenshotTool,
+  MatterDesignScreenshotToolkit,
+  MatterDesignToolkit,
+} from "./toolkits/matterDesign/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
@@ -1915,11 +1923,56 @@ const layerClaudeCloudToolkit = toolkitRegistration(
   ),
 );
 
+const registerMatterDesignScreenshot = Effect.fn("McpHttpServer.registerMatterDesignScreenshot")(
+  function* () {
+    const design = yield* MatterDesignService.MatterDesignService;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const projects = yield* ProjectService.ProjectService;
+    const built = yield* decodeAsAdvertised(MatterDesignScreenshotToolkit);
+    yield* registerImageTool(
+      MatterDesignScreenshotTool,
+      (payload) =>
+        built
+          .handle("design_screenshot", payload)
+          .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+      (effect) =>
+        effect.pipe(
+          Effect.provideService(MatterDesignService.MatterDesignService, design),
+          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+          Effect.provideService(ProjectService.ProjectService, projects),
+        ),
+      "screenshot",
+      (error) =>
+        isOrchestratorMcpFailure(error)
+          ? error.message
+          : (parameterValidationMessage(error) ?? "Design screenshot failed."),
+    );
+  },
+);
+
+/**
+ * Matter's matter-design add-on tools. Outside layerTools: they are listed only while the add-on
+ * is on, so they cost no context otherwise.
+ */
+const layerMatterDesignToolkit = Layer.mergeAll(
+  toolkitRegistration(MatterDesignToolkit, MatterDesignHandlers.layer),
+  imageToolRegistration(registerMatterDesignScreenshot(), MatterDesignHandlers.layerScreenshot),
+).pipe(
+  Layer.provide(
+    McpServer.visibility(
+      Effect.gen(function* () {
+        return MatterDesignHandlers.toolListCheck(yield* MatterDesignService.MatterDesignService);
+      }),
+    ).layer,
+  ),
+);
+
 export const layer = layerMcpTransport(
   Layer.mergeAll(
     layerTools,
     layerToolSearch,
     layerMilestoneEvents,
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudService.layerWithRunner)),
+    layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );
