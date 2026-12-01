@@ -9,6 +9,8 @@ import type {
   CanvasPage,
   CanvasPageLayoutInput,
   CanvasRestoreFramesInput,
+  CanvasSetTokensInput,
+  CanvasToken,
   CanvasWork,
   DesignFrame,
   DesignLayer,
@@ -323,6 +325,68 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
           comments.push(thread);
       return { ...page, frames, comments };
     });
+  });
+  // Optional: only tests that mock `setTokens` get the token store.
+  native.canvas.setTokens?.mockImplementation(async (input: CanvasSetTokensInput) => {
+    let tokens: CanvasToken[] = [...(saved.tokens ?? [])];
+    let rename: { from: string; to: string } | null = null;
+    for (const operation of input.operations) {
+      if (operation.type === "delete") {
+        tokens = tokens.filter((token) => token.name !== operation.name);
+      } else if (operation.type === "rename") {
+        rename = { from: operation.name, to: operation.to };
+        tokens = tokens.map((token) =>
+          token.name === operation.name ? { ...token, name: operation.to } : token,
+        );
+      } else {
+        const existing = tokens.find((token) => token.name === operation.name);
+        if (!existing && operation.value === undefined)
+          throw new Error("A new token needs a value.");
+        const dark = operation.dark === null ? undefined : (operation.dark ?? existing?.dark);
+        const next: CanvasToken = {
+          name: operation.name,
+          kind: operation.kind ?? existing?.kind ?? "other",
+          value: operation.value ?? existing!.value,
+          ...(dark !== undefined ? { dark } : {}),
+        };
+        tokens = existing
+          ? tokens.map((token) => (token === existing ? next : token))
+          : [...tokens, next];
+      }
+    }
+    const pages = rename
+      ? saved.pages.map((page) => ({
+          ...page,
+          frames: page.frames.map((frame) => ({
+            ...frame,
+            layers: {
+              ...frame.layers,
+              nodes: frame.layers.nodes.map((node) =>
+                node.type === "element" && node.attributes.style
+                  ? {
+                      ...node,
+                      attributes: {
+                        ...node.attributes,
+                        style: node.attributes.style.replaceAll(
+                          `var(${rename.from})`,
+                          `var(${rename.to})`,
+                        ),
+                      },
+                    }
+                  : node,
+              ),
+            },
+          })),
+        }))
+      : saved.pages;
+    saved = {
+      ...saved,
+      updatedAt: at(second++),
+      pages,
+      tokens,
+      ...(input.theme ? { tokenTheme: input.theme } : {}),
+    };
+    return saved;
   });
   native.canvas.get!.mockImplementation(async () => saved);
   return {
