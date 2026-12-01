@@ -154,6 +154,18 @@
   margin-top: 18px;
 }
 
+.mtk-awaiting {
+  margin-bottom: 18px;
+}
+
+.mtk-section-head {
+  margin: 0;
+  padding: 0 15px 6px;
+  color: var(--mtk-needs);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .mtk-row {
   display: flex;
   height: 42px;
@@ -280,7 +292,8 @@
   background: var(--mtk-running);
 }
 
-[data-state="needs"] > .mtk-dot {
+[data-state="needs"] > .mtk-dot,
+[data-state="plan"] > .mtk-dot {
   background: var(--mtk-needs);
 }
 
@@ -428,6 +441,18 @@
 
 .mtk-inspector-note::placeholder {
   color: var(--mtk-muted);
+}
+
+.mtk-filed-by {
+  max-width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.mtk-filed-by-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mtk-inspector-tools {
@@ -690,7 +715,7 @@
   min-height: 0;
   min-width: 0;
   flex: 1;
-  grid-template-columns: repeat(4, minmax(232px, 1fr));
+  grid-template-columns: repeat(5, minmax(232px, 1fr));
   align-items: start;
   gap: 12px;
   overflow: auto;
@@ -742,6 +767,11 @@
 .mtk-column[data-status="in_progress"] .mtk-column-dot {
   border-color: var(--mtk-running);
   background: color-mix(in srgb, var(--mtk-running) 35%, transparent);
+}
+
+.mtk-column[data-status="awaiting"] .mtk-column-dot {
+  border-color: var(--mtk-needs);
+  background: color-mix(in srgb, var(--mtk-needs) 35%, transparent);
 }
 
 .mtk-column[data-status="in_review"] .mtk-column-dot {

@@ -5,15 +5,18 @@ import {
   type MatterTaskMove,
   type ServerProvider,
 } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { makeThreadFixture } from "../../test-fixtures";
 import "../../index.css";
 import "../../../../../matter/tasks.css";
 
 const mocks = vi.hoisted(() => ({
   config: { baseUrl: "http://server.test", headers: {} },
+  threads: [] as EnvironmentThreadShell[],
   startTaskThread: vi.fn(async (_input: unknown) => ({
     environmentId: "env-1",
     threadId: "thread-1",
@@ -76,7 +79,11 @@ vi.mock(import("../../state/environments"), async (original) => ({
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [project] as never,
-  useQuietThreadShell: () => null,
+  useQuietThreadShells: () => mocks.threads,
+  useQuietThreadShell: (ref) =>
+    mocks.threads.find(
+      (thread) => thread.environmentId === ref?.environmentId && thread.id === ref.threadId,
+    ) ?? null,
 }));
 
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
@@ -156,6 +163,7 @@ function useTasksServer(initial: ReadonlyArray<Partial<MatterTask> & { title: st
   });
   resetMatterTasksStoreForTests();
   mocks.startTaskThread.mockClear();
+  mocks.threads = [];
   vi.stubGlobal("fetch", fetchMock);
   try {
     window.localStorage.removeItem("mattr:tasks:view:v1");
@@ -287,5 +295,49 @@ describe("TasksPage", () => {
       .not.toBeInTheDocument();
     await expect.poll(() => server.patches).toContainEqual({ title: "Final title" });
     await expect.element(page.getByText("Final title")).toBeVisible();
+  });
+
+  it("holds a task whose thread waits on an approval under Awaiting you", async () => {
+    using _server = useTasksServer([
+      { title: "Plain task" },
+      {
+        title: "Approve the migration",
+        status: "in_progress",
+        linkedThreadRef: { environmentId: "env-1", threadId: "thread-approval" },
+      },
+    ]);
+    mocks.threads = [
+      makeThreadFixture({
+        environmentId: "env-1" as never,
+        id: "thread-approval" as never,
+        title: "Migration run",
+        hasPendingApprovals: true,
+      }),
+    ];
+    await using _screen = await render(<TasksPage />);
+
+    const awaitingList = page.getByRole("list", { name: "Awaiting you" });
+    await expect.element(awaitingList.getByText("Approve the migration")).toBeVisible();
+    await expect.element(awaitingList.getByText("Needs you")).toBeVisible();
+    await expect
+      .element(page.getByRole("list", { name: "To do" }).getByText("Approve the migration"))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByText("2 to do · 1 awaiting you").first()).toBeVisible();
+
+    await userEvent.click(page.getByRole("radio", { name: "Kanban" }));
+    const awaitingColumn = page.getByRole("region", { name: "Awaiting you" });
+    await expect
+      .element(awaitingColumn.getByRole("button", { name: "Approve the migration" }))
+      .toBeVisible();
+    await expect
+      .element(
+        page
+          .getByRole("region", { name: "In Progress" })
+          .getByRole("button", { name: "Approve the migration" }),
+      )
+      .not.toBeInTheDocument();
+    await expect
+      .element(awaitingColumn.getByRole("button", { name: "Add task" }))
+      .not.toBeInTheDocument();
   });
 });
