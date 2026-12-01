@@ -1,10 +1,12 @@
 import type { DesignFrame } from "@t3tools/contracts";
+import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { designPageTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { claimShortcuts } from "../lib/shortcutClaims";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Empty, EmptyDescription, EmptyHeader } from "../../ui/empty";
 import {
@@ -19,13 +21,14 @@ import { CanvasAgentReveals } from "./CanvasAgentActivity";
 import { CANVAS_FILE_DROP_HIGHLIGHT_CLASS_NAME } from "./canvasChrome";
 import { CanvasCommentLayer } from "./CanvasComments";
 import { useCanvasEditor } from "./CanvasEditorContext";
-import { CANVAS_FRAME_LABEL_HEIGHT, CanvasFrameView } from "./CanvasFrameView";
+import { CANVAS_FRAME_LABEL_HEIGHT, CanvasFrameView, frameLabelShowsSize } from "./CanvasFrameView";
+import { createCanvasFrameCuller } from "./canvasFrameCulling";
 import { CanvasOverlay, type CanvasOverlayHandle } from "./CanvasOverlay";
 import { CanvasPenLayer } from "./CanvasPenLayer";
 import { startCanvasPathEdit } from "./canvasPathEdit";
 import { CanvasPresentHost } from "./CanvasPresent";
 import { CanvasPrototypeArrows } from "./CanvasPrototypeArrows";
-import { openCanvasPresent } from "./canvasPrototype";
+import { openCanvasPresent, useCanvasPrototypeStore } from "./canvasPrototype";
 import { CanvasFloatingToolbar, CanvasZoomMenu } from "./CanvasToolbar";
 import {
   pasteIntoCanvas,
@@ -242,6 +245,29 @@ export function CanvasViewport({
   useCanvasViewportCamera({ root, world, pausedWheel: wheelPaused });
   const viewportElement = useStableCallback(() => root.current);
   const zoom = useCanvasCameraCommands(viewportElement);
+  // Frames draw their labels at the live zoom, so a camera commit renders none of them.
+  const liveZoom = useStableCallback(() => camera.get().zoom);
+  // Frames away from the camera keep their layers out of the DOM (canvasFrameCulling).
+  const [culler] = useState(createCanvasFrameCuller);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- feeds the culler the live camera and the viewport's size, which change outside React
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const measure = () =>
+      culler.update({ size: { width: element.clientWidth, height: element.clientHeight } });
+    measure();
+    culler.update({ view: camera.get() });
+    const unsubscribe = camera.subscribe((view) => culler.update({ view }));
+    const unobserve = observeResize(element, measure);
+    return () => {
+      unsubscribe();
+      unobserve();
+    };
+  }, [camera, culler]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the culler where the frames are now
+  useLayoutEffect(() => culler.update({ frames }), [culler, frames]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops the culler's queued builds when the canvas goes
+  useEffect(() => () => culler.dispose(), [culler]);
   const exports = makeCanvasExportActions(editor);
   // Choosing the Comment tool shows comments hidden with ⇧C; ⇧C while it is on still hides them.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the tool lives in the editor store and changes from many places; this un-hides comments in that store
@@ -669,6 +695,19 @@ export function CanvasViewport({
   const selectedFrames = new Set(
     selection.filter((item) => item.kind === "frame").map((item) => item.frameId),
   );
+  // Frames whose layers stay built wherever the camera is: what the selection, a text edit, an
+  // agent or the prototype arrows measure. A comment pin waits for its frame (registerFrame).
+  const prototypeShown = useCanvasPrototypeStore(
+    (state) => state.tab === "prototype" && (state.inspectors[work.id] ?? 0) > 0,
+  );
+  const pinnedFrames = new Set([
+    ...selection.map((item) => item.frameId),
+    ...(editingText ? [editingText.frameId] : []),
+    ...agentFrames,
+    ...(prototypeShown
+      ? frames.filter((frame) => designFrameLinks(frame).length > 0).map((frame) => frame.id)
+      : []),
+  ]);
   const hoveredFrame = hover?.kind === "frame" ? hover.frameId : null;
   const agentKey = [...agentFrames].join(",");
   // Built from the key, so the memoised overlay re-renders only when the active frames change.
@@ -728,7 +767,8 @@ export function CanvasViewport({
             workId={work.id}
             frame={frame}
             context={renderContext}
-            zoom={editor.viewport.zoom}
+            liveZoom={liveZoom}
+            showSize={frameLabelShowsSize(frame, editor.viewport.zoom)}
             selected={selectedFrames.has(frame.id)}
             hovered={hoveredFrame === frame.id}
             agentActive={agentFrames.has(frame.id)}
@@ -738,6 +778,8 @@ export function CanvasViewport({
             canRename={!readOnly}
             editingLayerId={editingText?.frameId === frame.id ? editingText.layerId : null}
             renaming={renaming === frame.id}
+            culler={culler}
+            pinned={pinnedFrames.has(frame.id)}
             onRename={renameFrame}
             onRenameDone={focusViewport}
             onRegister={editor.registerFrame}

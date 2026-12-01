@@ -268,6 +268,8 @@ function canvasAskChat(editor: CanvasEditorApi): ThreadId | null {
 export function revealCanvasComment(editor: CanvasEditorApi, thread: CanvasCommentThread) {
   editor.openComment({ threadId: thread.id });
   const frame = editor.frame(thread.frameId);
+  // A frame away from the camera may not hold its layers yet; the pin's layer is measured.
+  editor.buildFrame(thread.frameId);
   const root = editor.elementFor({ kind: "frame", frameId: thread.frameId });
   if (!frame || !root) return;
   const owner = root.getRootNode();

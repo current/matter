@@ -4,7 +4,7 @@ import {
   DESIGN_FRAME_MIN_SIZE,
   type CanvasFrameLayoutPatch,
 } from "@t3tools/contracts";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { selectionKey } from "../canvasStores";
 import { useCanvasLiveGeometry } from "../editor/canvasLiveGeometry";
 import { msg, useGT, useMessages } from "gt-react";
@@ -669,6 +669,9 @@ function flexState(targets: readonly InspectorTarget[]) {
   } as const;
 }
 
+/** On the document while focus is in the Flex controls: every spacing handle shows. */
+const SPACING_FOCUS_ATTRIBUTE = "data-canvas-spacing-focus";
+
 /** The Flex group inside Layout: its label row, then the alignment pad and spacing. */
 function FlexGroup({
   model,
@@ -692,9 +695,22 @@ function FlexGroup({
         : { "align-content": on ? "space-between" : null },
     );
   const crossDisabled = state.wrap !== true;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the document's mark when the controls go while they have focus
+  useLayoutEffect(
+    () => () => document.documentElement.removeAttribute(SPACING_FOCUS_ATTRIBUTE),
+    [],
+  );
   return (
-    // While focus is in here, the canvas shows the selection's padding and gap handles.
-    <div data-canvas-spacing-controls="" className="flex min-w-0 flex-col gap-1.5">
+    // While focus is in here, the canvas shows the selection's padding and gap handles. A mark on
+    // the document, not `:has()`: that would restyle the whole page on every DOM change.
+    <div
+      className="flex min-w-0 flex-col gap-1.5"
+      onFocus={() => document.documentElement.setAttribute(SPACING_FOCUS_ATTRIBUTE, "")}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          document.documentElement.removeAttribute(SPACING_FOCUS_ATTRIBUTE);
+      }}
+    >
       <InspectorSubheader title={gt("Flex")}>
         <InspectorToggleGroup<"row" | "column">
           compact

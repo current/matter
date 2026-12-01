@@ -355,7 +355,7 @@ function StopGlyph() {
  */
 function CanvasMotionControls({ refocus }: { refocus: () => void }) {
   const gt = useGT();
-  const { work, page, selection, elementFor } = useCanvasEditor();
+  const { work, page, selection, elementFor, buildFrame } = useCanvasEditor();
   const targets = canvasMotionTargets(page.frames, selection);
   const hasHover = page.frames.some(
     (frame) => frame.hidden !== true && frame.layers.nodes.some(designLayerHasHover),
@@ -398,6 +398,8 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
     let length = 0;
     let loops = false;
     for (const frameId of targets) {
+      // A frame off camera may not hold its layers, whose animations are what is measured.
+      buildFrame(frameId);
       const root = elementFor({ kind: "frame", frameId });
       if (!root) continue;
       const measured = measureDesignMotion(root);

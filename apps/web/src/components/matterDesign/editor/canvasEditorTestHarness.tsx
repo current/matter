@@ -577,10 +577,22 @@ export function serveCanvas(
   };
 }
 
-/** The editor API of the mounted canvas, for direct calls (undo, run, batch). */
-export const mounted: { editor: CanvasEditorApi | null; commits: number } = {
+/**
+ * The editor API of the mounted canvas, for direct calls (undo, run, batch); the viewport's
+ * commits; and the React render time (ms) of the viewport, layers panel and inspector so far.
+ */
+export const mounted: {
+  editor: CanvasEditorApi | null;
+  commits: number;
+  renderMs: Record<string, number>;
+} = {
   editor: null,
   commits: 0,
+  renderMs: {},
+};
+
+const rendered = (id: string, _phase: string, duration: number) => {
+  mounted.renderMs[id] = (mounted.renderMs[id] ?? 0) + duration;
 };
 
 const captureEditor = (editor: CanvasEditorApi | null) => {
@@ -599,6 +611,7 @@ function Window({
   inspector,
   toolbar,
   pages,
+  size,
   children,
 }: {
   readOnly: boolean;
@@ -606,6 +619,7 @@ function Window({
   inspector: boolean;
   toolbar: boolean;
   pages: boolean;
+  size: { width: number; height: number } | undefined;
   children?: ReactNode;
 }) {
   const { data } = useCanvasWork("work1", { enabled: false });
@@ -620,18 +634,31 @@ function Window({
     >
       <Probe />
       <div className="flex">
-        {layers && <CanvasLayersPanel className="h-[400px] w-[220px] shrink-0" />}
-        <div data-testid="viewport-box" className="relative h-[400px] w-[600px] shrink-0">
+        {layers && (
+          <Profiler id="layers" onRender={rendered}>
+            <CanvasLayersPanel className="h-[400px] w-[220px] shrink-0" />
+          </Profiler>
+        )}
+        <div
+          data-testid="viewport-box"
+          className="relative h-[400px] w-[600px] shrink-0"
+          style={size}
+        >
           <Profiler
             id="canvas-viewport"
-            onRender={() => {
+            onRender={(id, phase, duration) => {
               mounted.commits++;
+              rendered(id, phase, duration);
             }}
           >
             <CanvasViewport toolbar={toolbar} />
           </Profiler>
         </div>
-        {inspector && <CanvasInspector className="h-[400px] w-[260px] shrink-0" />}
+        {inspector && (
+          <Profiler id="inspector" onRender={rendered}>
+            <CanvasInspector className="h-[400px] w-[260px] shrink-0" />
+          </Profiler>
+        )}
       </div>
       {children}
     </CanvasEditorProvider>
@@ -654,6 +681,7 @@ export async function mountCanvas(
     inspector = false,
     toolbar = false,
     pages = false,
+    size,
     children,
   }: {
     readOnly?: boolean;
@@ -661,6 +689,8 @@ export async function mountCanvas(
     inspector?: boolean;
     toolbar?: boolean;
     pages?: boolean;
+    /** The viewport's size in CSS pixels, instead of 600×400. */
+    size?: { width: number; height: number };
     /** More editor UI, mounted inside the editor beside the viewport (a side panel). */
     children?: ReactNode;
   } = {},
@@ -675,6 +705,7 @@ export async function mountCanvas(
           inspector={inspector}
           toolbar={toolbar}
           pages={pages}
+          size={size}
         >
           {children}
         </Window>
@@ -756,4 +787,5 @@ export function resetCanvasStores() {
   select([]);
   mounted.editor = null;
   mounted.commits = 0;
+  mounted.renderMs = {};
 }

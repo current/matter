@@ -6,14 +6,21 @@
 import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { fitDesignCanvas, zoomDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
+import { holdDesignShaders } from "~/components/matterDesign/lib/designShaders";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import type { CanvasSelectionItem } from "../canvasStores";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
+import { createCanvasLevelOfDetail } from "./canvasLevelOfDetail";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
+
+/** The frame labels, which keep their screen size with the live zoom written on them. */
+const FRAME_LABEL_SELECTOR = "[data-canvas-frame-label]";
 
 /** A wheel pan or zoom is committed once the wheel has been still this long. */
 const CANVAS_WHEEL_SETTLE_MS = 150;
+/** The camera is at rest once it has not moved for this long. */
+const CANVAS_CAMERA_SETTLE_MS = 200;
 /** How long a camera move from a command takes. */
 const CANVAS_CAMERA_ANIMATION_MS = 200;
 /** Wheel zoom per pixel of delta: a pinch sends small deltas, a mouse wheel large ones. */
@@ -169,10 +176,21 @@ export function useCanvasViewportCamera({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the live camera, which changes without a render, to the world transform and canvas variables
   useLayoutEffect(() => {
+    const content = world.current;
+    if (!content) return;
+    const detail = createCanvasLevelOfDetail(content);
+    let labelZoom: number | null = null;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    // While the camera moves, shader layers neither start nor stop running (designShaders).
+    let releaseShaders: (() => void) | null = null;
+    const rest = (zoom: number) => {
+      detail.settle(zoom);
+      releaseShaders?.();
+      releaseShaders = null;
+    };
     const apply = (view: DesignViewport) => {
       const element = root.current;
-      const content = world.current;
-      if (!element || !content) return;
+      if (!element) return;
       content.style.setProperty(
         "transform",
         `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
@@ -180,9 +198,24 @@ export function useCanvasViewportCamera({
       element.style.setProperty("--canvas-x", `${view.x}px`);
       element.style.setProperty("--canvas-y", `${view.y}px`);
       element.style.setProperty("--canvas-zoom", String(view.zoom));
+      detail.zoom(view.zoom);
+      if (!releaseShaders) releaseShaders = holdDesignShaders();
+      clearTimeout(settle);
+      settle = setTimeout(() => rest(view.zoom), CANVAS_CAMERA_SETTLE_MS);
+      // The world resets the variables (design-editor.css), so the labels in it get the zoom.
+      if (view.zoom === labelZoom) return;
+      labelZoom = view.zoom;
+      for (const label of content.querySelectorAll<HTMLElement>(FRAME_LABEL_SELECTOR))
+        label.style.setProperty("--canvas-zoom", String(view.zoom));
     };
     apply(camera.get());
-    return camera.subscribe(apply);
+    const unsubscribe = camera.subscribe(apply);
+    return () => {
+      unsubscribe();
+      clearTimeout(settle);
+      releaseShaders?.();
+      detail.dispose();
+    };
   }, [camera, root, world]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native wheel listener (passive: false, to stop page zoom) and window Ctrl tracking that move the live camera

@@ -325,6 +325,8 @@ function dropStill(entry: Entry) {
 }
 
 let scheduled = false;
+/** Holds on the live mounts (the canvas camera moving): see `holdDesignShaders`. */
+let holds = 0;
 /** Decides, in one pass, which shaders run live; the rest show still frames. */
 function schedule() {
   if (scheduled) return;
@@ -338,8 +340,19 @@ function schedule() {
         releaseDesignShader(entry.element);
         continue;
       }
+      if (holds > 0) {
+        // Held: what runs keeps running; a new layer shows its colours until the hold ends.
+        if (entry.live) live++;
+        else if (!entry.still)
+          entry.surface.style.backgroundImage = designShaderFallback(entry.source);
+        continue;
+      }
       const wantsLive =
-        entry.mode === "live" && animate && entry.visible && live < MAX_LIVE_SHADERS;
+        entry.mode === "live" &&
+        animate &&
+        entry.visible &&
+        live < MAX_LIVE_SHADERS &&
+        isBigEnoughToRun(entry.element);
       if (wantsLive) {
         live++;
         if (entry.releaseTimer) clearTimeout(entry.releaseTimer);
@@ -362,6 +375,35 @@ function schedule() {
       if (entry.mode === "still" || entry.visible) showStill(entry);
     }
   });
+}
+
+/**
+ * A live layer zoomed out to under half its size, and under this many CSS pixels on a side,
+ * shows its still instead: a canvas zoomed out to many frames runs no WebGL for specks.
+ */
+const MIN_LIVE_SIZE = 64;
+const isBigEnoughToRun = (element: HTMLElement) => {
+  const box = element.getBoundingClientRect();
+  return (
+    box.width >= Math.min(MIN_LIVE_SIZE, element.offsetWidth / 2) &&
+    box.height >= Math.min(MIN_LIVE_SIZE, element.offsetHeight / 2)
+  );
+};
+
+/**
+ * Holds the live mounts while the canvas camera moves: none starts or stops (each costs a
+ * WebGL program and a React root), and which run is decided again, by their size on screen,
+ * once every hold is released.
+ */
+export function holdDesignShaders(): () => void {
+  holds++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds--;
+    if (holds === 0) schedule();
+  };
 }
 
 /**
