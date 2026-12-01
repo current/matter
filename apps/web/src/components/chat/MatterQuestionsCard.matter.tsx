@@ -2,7 +2,7 @@ import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { useGT } from "gt-react";
-import { use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type CSSProperties, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { isInSideChatPane } from "~/lib/sideChatPane";
@@ -23,6 +23,11 @@ export function matterQuestionShortcutIndex(key: string): number | null {
   if (/^[1-9]$/.test(key)) return Number(key) - 1;
   const letter = OPTION_LETTERS.indexOf(key.toUpperCase());
   return key.length === 1 && letter >= 0 ? letter : null;
+}
+
+/** Agents draw previews as ASCII mockups; only fenced markdown goes through the renderer. */
+function previewIsMarkdown(text: string): boolean {
+  return text.includes("```");
 }
 
 function clearAutoAdvance(timerRef: { current: number | null }): void {
@@ -75,6 +80,7 @@ export function MatterQuestionsCard({
   const autoAdvanceTimerRef = useRef<number | null>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
   const backgroundThread = use(BackgroundThreadContext);
+  const [previewHover, setPreviewHover] = useState<number | null>(null);
   const [optimisticSelect, setOptimisticSelect] = useState<{
     questionId: string;
     optionValue: string;
@@ -84,6 +90,7 @@ export function MatterQuestionsCard({
     direction: "none" as "none" | "forward" | "backward",
   });
   if (shownStep.index !== progress.questionIndex) {
+    setPreviewHover(null);
     setShownStep({
       index: progress.questionIndex,
       direction: progress.questionIndex > shownStep.index ? "forward" : "backward",
@@ -119,6 +126,8 @@ export function MatterQuestionsCard({
     setOptimisticSelect({ questionId, optionValue });
     onToggleOption(questionId, optionValue);
     clearAutoAdvance(autoAdvanceTimerRef);
+    // With previews, picking one shows it; Continue confirms.
+    if (activeQuestion?.options.some((option) => option.preview)) return;
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       advance();
@@ -191,6 +200,21 @@ export function MatterQuestionsCard({
       .join(" "),
   );
   const customLetterIndex = activeQuestion.options.length;
+  const hasPreviews = activeQuestion.options.some((option) => option.preview);
+  const selectedIndex = activeQuestion.options.findIndex((option) => {
+    const value = option.value ?? option.label;
+    return (
+      (optimisticSelect?.questionId === activeQuestion.id &&
+        optimisticSelect.optionValue === value) ||
+      (!customAnswerActive && progress.selectedOptionValues.includes(value))
+    );
+  });
+  const previewIndex = previewHover ?? (selectedIndex >= 0 ? selectedIndex : 0);
+  const shownPreview = hasPreviews ? activeQuestion.options[previewIndex]?.preview : undefined;
+  const previewLines = Math.max(
+    0,
+    ...activeQuestion.options.map((option) => option.preview?.split("\n").length ?? 0),
+  );
   const continueLabel = isResponding
     ? gt("Sending…")
     : isLast
@@ -239,6 +263,7 @@ export function MatterQuestionsCard({
               role="group"
               aria-label={activeQuestion.header}
               data-multi-select={activeQuestion.multiSelect ? "" : undefined}
+              onPointerLeave={() => setPreviewHover(null)}
             >
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
@@ -255,6 +280,9 @@ export function MatterQuestionsCard({
                       aria-pressed={isSelected}
                       disabled={responseDisabled}
                       onClick={() => selectOption(activeQuestion.id, optionValue)}
+                      onPointerEnter={option.preview ? () => setPreviewHover(index) : undefined}
+                      onFocus={option.preview ? () => setPreviewHover(index) : undefined}
+                      onBlur={() => setPreviewHover(null)}
                     >
                       <OptionKey index={index} />
                       <span data-matter-qp-option-text="">
@@ -267,19 +295,21 @@ export function MatterQuestionsCard({
                         <CheckIcon data-matter-qp-check="" aria-hidden />
                       ) : null}
                     </button>
-                    {option.preview ? (
-                      <div data-matter-qp-preview="">
-                        <ChatMarkdown
-                          text={option.preview}
-                          cwd={cwd}
-                          threadRef={threadRef}
-                          lineBreaks
-                        />
-                      </div>
-                    ) : null}
                   </div>
                 );
               })}
+              {shownPreview ? (
+                <div
+                  data-matter-qp-preview=""
+                  style={{ "--matter-qp-preview-lines": previewLines } as CSSProperties}
+                >
+                  {previewIsMarkdown(shownPreview) ? (
+                    <ChatMarkdown text={shownPreview} cwd={cwd} threadRef={threadRef} lineBreaks />
+                  ) : (
+                    <pre dir="ltr">{shownPreview}</pre>
+                  )}
+                </div>
+              ) : null}
               {allowsCustomAnswer ? (
                 <label
                   data-matter-qp-option=""
