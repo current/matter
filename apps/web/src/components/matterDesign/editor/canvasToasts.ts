@@ -65,7 +65,12 @@ export async function runCanvasJob<A>(
     settle(title ? { type: "success", title } : null);
     return result;
   } catch (cause) {
-    settle({ type: "error", ...outcome.failure(cause) });
+    // A job the user cancelled ends quietly.
+    settle(
+      cause instanceof DOMException && cause.name === "AbortError"
+        ? null
+        : { type: "error", ...outcome.failure(cause) },
+    );
     return null;
   }
 }

@@ -5,6 +5,7 @@ import {
   CanvasEditLayersInput,
   CanvasId,
   CanvasListInput,
+  CanvasMotionTime,
   CanvasPageChangeInput,
   CanvasPageInput,
   CanvasPageLayoutInput,
@@ -62,7 +63,7 @@ const FrameInput = Schema.Struct({ ...CanvasPageInput.fields, frameId: DesignFra
 const GuideTool = Tool.make("design_guide", {
   ...shared,
   description:
-    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from where the look comes from and the brief before the first write to the mandatory screenshot review, craft, taste defaults and the HTML the canvas accepts. On a new design on an empty canvas, write the brief (source, palette hexes with roles, type, direction) as chat text in the same response, before this call. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame. Optional style registers, loaded only when the user\'s direction or the brief calls for one, never by default: topic "tactile" (layered, quiet, hardware-like product UI).',
+    'Call this first, once per chat, before any other design tool (again if a long chat may have lost it): Matter Design\'s method, from where the look comes from and the brief before the first write to the mandatory screenshot review, craft, taste defaults and the HTML the canvas accepts. On a new design on an empty canvas, write the brief (source, palette hexes with roles, type, direction) as chat text in the same response, before this call. topic "mobile-status-bar" returns the status bar to paste at the top of a mobile frame; topic "motion" covers animation, hover states and reviewing motion, read before writing any. Optional style registers, loaded only when the user\'s direction or the brief calls for one, never by default: topic "tactile" (layered, quiet, hardware-like product UI).',
   parameters: Schema.Struct({
     topic: Schema.optional(Schema.Literals(MATTER_DESIGN_GUIDE_TOPICS)),
   }),
@@ -401,10 +402,17 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
     layerId: Schema.optional(DesignLayerId),
     scale: Schema.optional(Schema.Literals([1, 2])),
     maxSide: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 256, maximum: 2048 }))),
+    time: Schema.optional(
+      CanvasMotionTime.annotate({
+        description:
+          "Show the frame's motion paused at this many ms from its start (needs frameId); without it, the still design with no animation applied. Review motion at its key times: the start, mid-way and the end.",
+      }),
+    ),
   }),
   success: Schema.Struct({
     frameId: Schema.NullOr(Schema.String),
     layerId: Schema.NullOr(Schema.String),
+    time: Schema.optional(Schema.Finite),
     review: Schema.String,
     screenshot: Schema.Struct({
       mimeType: Schema.Literals(["image/png", "image/jpeg"]),

@@ -57,6 +57,16 @@ describe("runCanvasJob", () => {
     });
   });
 
+  it("closes the loading toast without an error when the user cancelled the job", async () => {
+    const { job, reject } = deferred();
+    const run = runCanvasJob("Exporting…", job, outcome);
+    await vi.advanceTimersByTimeAsync(CANVAS_JOB_TOAST_DELAY_MS);
+    reject(new DOMException("Export cancelled.", "AbortError"));
+    await expect(run).resolves.toBeNull();
+    expect(toasts.close).toHaveBeenCalledWith("toast1");
+    expect(toasts.update).not.toHaveBeenCalled();
+  });
+
   it("shows only the outcome of a quick job, and closes the toast when there is none", async () => {
     await expect(runCanvasJob("Exporting…", async () => 1, outcome)).resolves.toBe(1);
     await vi.advanceTimersByTimeAsync(CANVAS_JOB_TOAST_DELAY_MS * 2);

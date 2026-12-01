@@ -1,8 +1,12 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import type { CanvasExportEntry, CanvasExportFormat } from "@t3tools/contracts";
+import {
+  CANVAS_VIDEO_FPS,
+  type CanvasExportEntry,
+  type CanvasExportFormat,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, CopyIcon, EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
@@ -19,8 +23,10 @@ import {
   EXPORT_SCALE_PRESETS,
   addExportEntry,
   exportRowsState,
+  isVideoExportFormat,
   normalizeExportSuffix,
   parseExportScale,
+  parseVideoSeconds,
   preferredExportFormat,
   rememberExportFormat,
   stepExportScale,
@@ -28,6 +34,11 @@ import {
   withExportScale,
   type CanvasExportQuality,
 } from "../lib/canvasExportSettings";
+import {
+  canEncodeCanvasVideo,
+  canvasVideoExportProgress,
+  subscribeCanvasVideoExport,
+} from "../lib/canvasVideoExport";
 import { IconButton } from "../ui/icon-button";
 import {
   INSPECTOR_FIELD_CLASS_NAME,
@@ -45,7 +56,15 @@ const FORMAT_LABELS: Record<CanvasExportFormat, string> = {
   avif: "AVIF",
   webp: "WebP",
   pdf: "PDF",
+  mp4: "MP4",
+  webm: "WebM",
 };
+
+/** Formats offered only where this browser can encode them. */
+type GatedFormat = "avif" | "mp4" | "webm";
+const GATED_FORMATS: readonly GatedFormat[] = ["avif", "mp4", "webm"];
+const isGatedFormat = (format: CanvasExportFormat): format is GatedFormat =>
+  (GATED_FORMATS as readonly string[]).includes(format);
 
 export function ExportSection({ model }: { model: InspectorModel }) {
   const gt = useGT();
@@ -55,7 +74,8 @@ export function ExportSection({ model }: { model: InspectorModel }) {
   const state = exportRowsState(lists);
   const actions = makeCanvasExportActions(editor);
   const [pending, setPending] = useState<"files" | "pdf" | null>(null);
-  const avif = useAvifSupport();
+  const encodable = useEncodableFormats();
+  const video = useSyncExternalStore(subscribeCanvasVideoExport, canvasVideoExportProgress);
 
   /** Writes each node's rows; an empty list removes them, and the section dims. */
   const save = (next: (current: readonly CanvasExportEntry[]) => readonly CanvasExportEntry[]) =>
@@ -81,7 +101,12 @@ export function ExportSection({ model }: { model: InspectorModel }) {
   };
   const single = items.length === 1 ? items[0]! : null;
   const formats = (Object.keys(FORMAT_LABELS) as CanvasExportFormat[])
-    .filter((format) => format !== "avif" || avif || shared.some((row) => row.format === "avif"))
+    .filter(
+      (format) =>
+        !isGatedFormat(format) ||
+        encodable.has(format) ||
+        shared.some((row) => row.format === format),
+    )
     .map((format) => ({ value: format, label: FORMAT_LABELS[format] }));
   const hasPdf = lists.some((list) => list?.some((entry) => entry.format === "pdf"));
 
@@ -163,7 +188,8 @@ export function ExportSection({ model }: { model: InspectorModel }) {
                 options={formats}
                 disabled={readOnly}
                 onChange={(format) => {
-                  rememberExportFormat(format);
+                  // Rows added later default to images, never to a video.
+                  if (!isVideoExportFormat(format)) rememberExportFormat(format);
                   replaceRow(index, withExportFormat(entry, format));
                 }}
               />
@@ -190,19 +216,28 @@ export function ExportSection({ model }: { model: InspectorModel }) {
           disabled={pending !== null}
           onClick={() => void run("files", () => actions.exportFiles(items))}
         >
-          {pending === "files" ? <Spinner className="size-3.5" /> : null}
+          {pending === "files" || video ? <Spinner className="size-3.5" /> : null}
           <span className="truncate">
-            {name !== null
-              ? gt("Export {name}", { name })
-              : gt(
-                  "{count, plural, one {Export {count} element} other {Export {count} elements}}",
-                  { count: items.length },
-                )}
+            {video
+              ? gt("Exporting video… {percent}%", {
+                  percent: video.total > 0 ? Math.floor((video.done / video.total) * 100) : 0,
+                })
+              : name !== null
+                ? gt("Export {name}", { name })
+                : gt(
+                    "{count, plural, one {Export {count} element} other {Export {count} elements}}",
+                    { count: items.length },
+                  )}
           </span>
-          {name !== null && canvasShortcutLabelFor({ id: "export-files" }) ? (
+          {!video && name !== null && canvasShortcutLabelFor({ id: "export-files" }) ? (
             <Kbd className="shrink-0">{canvasShortcutLabelFor({ id: "export-files" })}</Kbd>
           ) : null}
         </Button>
+        {video ? (
+          <Button size="xs" variant="ghost" className="w-full" onClick={video.cancel}>
+            {gt("Cancel export")}
+          </Button>
+        ) : null}
         {items.length > 1 && hasPdf ? (
           <Button
             size="xs"
@@ -220,13 +255,17 @@ export function ExportSection({ model }: { model: InspectorModel }) {
   );
 }
 
-function useAvifSupport() {
-  const [supported, setSupported] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the browser once, asynchronously, whether its canvas can encode AVIF
+function useEncodableFormats() {
+  const [supported, setSupported] = useState<ReadonlySet<GatedFormat>>(() => new Set());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the browser once, asynchronously, whether its canvas encodes AVIF and its WebCodecs encode MP4 and WebM
   useEffect(() => {
     let live = true;
-    void canEncodeAvif().then((value) => {
-      if (live) setSupported(value);
+    void Promise.all([
+      canEncodeAvif(),
+      canEncodeCanvasVideo("mp4"),
+      canEncodeCanvasVideo("webm"),
+    ]).then((answers) => {
+      if (live) setSupported(new Set(GATED_FORMATS.filter((_, index) => answers[index])));
     });
     return () => {
       live = false;
@@ -317,7 +356,7 @@ function ExportSizeField({
 
 const QUALITIES: readonly CanvasExportQuality[] = ["high", "medium", "low"];
 
-/** A row's settings: file suffix, colour space (display only) and PDF quality. */
+/** A row's settings: file suffix, colour space (display only), PDF quality, video length and rate. */
 function ExportRowSettings({
   entry,
   disabled,
@@ -329,6 +368,15 @@ function ExportRowSettings({
 }) {
   const gt = useGT();
   const [suffix, setSuffix] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState<string | null>(null);
+  const isVideo = isVideoExportFormat(entry.format);
+  const commitSeconds = (text: string) => {
+    setSeconds(null);
+    const parsed = parseVideoSeconds(text);
+    if (parsed === "invalid" || parsed === (entry.durationMs ?? null)) return;
+    const { durationMs: _durationMs, ...rest } = entry;
+    onChange(parsed === null ? rest : { ...rest, durationMs: parsed });
+  };
   const commitSuffix = (text: string) => {
     setSuffix(null);
     const next = normalizeExportSuffix(text);
@@ -375,7 +423,7 @@ function ExportRowSettings({
           <InspectorRow label={gt("Color space")} columns={1}>
             <span className={INSPECTOR_FIELD_CLASS_NAME} data-disabled="">
               {/* oxlint-disable-next-line t3code/no-untranslated-copy -- color space names are standard identifiers */}
-              {entry.format === "pdf" ? "sRGB" : "Display P3"}
+              {entry.format === "pdf" || isVideo ? "sRGB" : "Display P3"}
             </span>
           </InspectorRow>
           {entry.format === "pdf" ? (
@@ -387,6 +435,45 @@ function ExportRowSettings({
                 onChange={(quality) => onChange({ ...entry, quality })}
               />
             </InspectorRow>
+          ) : null}
+          {isVideo ? (
+            <>
+              <InspectorRow label={gt("Duration (seconds)")} columns={1}>
+                <span className={INSPECTOR_FIELD_CLASS_NAME}>
+                  <input
+                    aria-label={gt("Duration (seconds)")}
+                    className={INSPECTOR_INPUT_CLASS_NAME}
+                    inputMode="decimal"
+                    placeholder={gt("Length of the motion")}
+                    value={
+                      seconds ??
+                      (entry.durationMs === undefined ? "" : String(entry.durationMs / 1000))
+                    }
+                    onChange={(event) => setSeconds(event.target.value)}
+                    onBlur={(event) => {
+                      if (seconds !== null) commitSeconds(event.target.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") commitSeconds(event.currentTarget.value);
+                    }}
+                  />
+                </span>
+              </InspectorRow>
+              <InspectorRow label={gt("Frame rate")} columns={1}>
+                <InspectorSelect
+                  ariaLabel={gt("Frame rate")}
+                  value={String(entry.fps ?? 30)}
+                  options={CANVAS_VIDEO_FPS.map((fps) => ({
+                    value: String(fps),
+                    label: gt("{fps} fps", { fps }),
+                  }))}
+                  onChange={(value) => {
+                    const fps = CANVAS_VIDEO_FPS.find((option) => String(option) === value);
+                    if (fps) onChange({ ...entry, fps });
+                  }}
+                />
+              </InspectorRow>
+            </>
           ) : null}
         </div>
       </PopoverPopup>

@@ -77,14 +77,43 @@ export const CanvasCommentThread = Schema.Struct({
 export type CanvasCommentThread = typeof CanvasCommentThread.Type;
 
 /** An export row: a format, a size ("2x", "512w", "512h", "1080p"), a file suffix. */
-export const CanvasExportFormat = Schema.Literals(["png", "jpg", "webp", "avif", "pdf"]);
+export const CanvasExportFormat = Schema.Literals([
+  "png",
+  "jpg",
+  "webp",
+  "avif",
+  "pdf",
+  "mp4",
+  "webm",
+]);
 export type CanvasExportFormat = typeof CanvasExportFormat.Type;
+/** Formats that export a frame's motion as video (MP4 is opaque, WebM keeps alpha). */
+export const CANVAS_VIDEO_FORMATS = ["mp4", "webm"] as const;
+export type CanvasVideoFormat = (typeof CANVAS_VIDEO_FORMATS)[number];
+export const CanvasVideoFormat = Schema.Literals(CANVAS_VIDEO_FORMATS);
+export const CANVAS_VIDEO_MIN_DURATION_MS = 100;
+export const CANVAS_VIDEO_MAX_DURATION_MS = 60_000;
+export const CANVAS_VIDEO_FPS = [24, 30, 60] as const;
+export const CanvasVideoDuration = Schema.Int.check(
+  Schema.isBetween({
+    minimum: CANVAS_VIDEO_MIN_DURATION_MS,
+    maximum: CANVAS_VIDEO_MAX_DURATION_MS,
+  }),
+);
+export const CanvasVideoFps = Schema.Literals(CANVAS_VIDEO_FPS);
+/** A moment of a frame's motion, in ms from its start, for screenshots and exports. */
+export const CanvasMotionTime = Schema.Finite.check(
+  Schema.isBetween({ minimum: 0, maximum: CANVAS_VIDEO_MAX_DURATION_MS }),
+);
 export const CanvasExportEntry = Schema.Struct({
   format: CanvasExportFormat,
   scale: Schema.String.check(Schema.isPattern(/^(?:\d+(?:\.\d+)?|\.\d+)(?:x|w|h|p)$/)),
   suffix: Schema.String.check(Schema.isMaxLength(60)),
   /** PDF only. */
   quality: Schema.optional(Schema.Literals(["high", "medium", "low"])),
+  /** Video only: length in ms (default: the frame's motion, at least 1 s) and frame rate. */
+  durationMs: Schema.optional(CanvasVideoDuration),
+  fps: Schema.optional(CanvasVideoFps),
 });
 export type CanvasExportEntry = typeof CanvasExportEntry.Type;
 /** "frame:<frameId>" or "layer:<frameId>:<layerId>". */
@@ -738,6 +767,16 @@ export const CanvasStreamEvent = Schema.Union([
     scale: Schema.optional(Schema.Literals([1, 2])),
     /** Answer with a JPEG; windows that predate it answer with a PNG. */
     format: Schema.optional(Schema.Literal("jpeg")),
+    /** Paint the frame's motion at this time (ms); without it, the still design. */
+    time: Schema.optional(CanvasMotionTime),
+    /** Answer with a video of the frame's motion (needs `frameId`) instead of an image. */
+    video: Schema.optional(
+      Schema.Struct({
+        format: CanvasVideoFormat,
+        durationMs: Schema.optional(CanvasVideoDuration),
+        fps: Schema.optional(CanvasVideoFps),
+      }),
+    ),
     /** Answer with the boxes of these layers of `frameId` instead of an image. */
     measure: Schema.optional(
       Schema.Struct({
@@ -765,6 +804,8 @@ export const CanvasMeasuredLayer = Schema.Struct({
 });
 export type CanvasMeasuredLayer = typeof CanvasMeasuredLayer.Type;
 
+/** A video answer's base64 cap (about 36 MB of video). */
+export const CANVAS_VIDEO_MAX_BASE64 = 48_000_000;
 export const CanvasSubmitRenderInput = Schema.Struct({
   requestId: CanvasId,
   result: Schema.Union([
@@ -785,6 +826,18 @@ export const CanvasSubmitRenderInput = Schema.Struct({
       height: Schema.Int,
     }),
     Schema.Struct({ error: Schema.String.check(Schema.isMaxLength(500)) }),
+    /** The answer to a `video` request. */
+    Schema.Struct({
+      video: Schema.String.check(
+        Schema.isMaxLength(CANVAS_VIDEO_MAX_BASE64),
+        Schema.isPattern(/^[A-Za-z0-9+/]+={0,2}$/),
+      ),
+      mimeType: Schema.Literals(["video/mp4", "video/webm"]),
+      width: Schema.Int,
+      height: Schema.Int,
+      durationMs: Schema.Finite,
+      frames: Schema.Int,
+    }),
     /** The answer to a `measure` request. */
     Schema.Struct({
       layers: Schema.Array(CanvasMeasuredLayer).check(

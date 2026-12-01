@@ -11,6 +11,18 @@ import {
   zoomDesignCanvas,
   type DesignRenderContext,
 } from "./designCanvas";
+import {
+  DESIGN_HOVERED_ATTRIBUTE,
+  DESIGN_HOVER_PREVIEW_ATTRIBUTE,
+  DESIGN_MOTION_ATTRIBUTE,
+  joinDesignMotion,
+  measureDesignMotion,
+  playDesignMotion,
+  restDesignMotion,
+  scopeAnimationValue,
+  seekDesignMotion,
+  seekDetachedDesignMotion,
+} from "./designMotion";
 
 const context: DesignRenderContext = {
   assetUrl: (id) => (id === "logo" ? "blob:logo" : null),
@@ -667,4 +679,203 @@ it("keeps shorthands written with var() whole", () => {
   expect(result.border).toBe("1px solid var(--sc-line)");
   expect(result.color).toBe("red");
   expect(result["padding-top"]).toBeUndefined();
+});
+
+const fadeFrame = (layerStyle: string, attributes: Record<string, string> = {}) => ({
+  keyframes: [
+    {
+      name: "fade",
+      steps: [
+        { offsets: "0%", style: "opacity:0" },
+        { offsets: "100%", style: "opacity:1" },
+      ],
+    },
+  ],
+  layers: {
+    roots: ["card"],
+    nodes: [
+      {
+        id: "card",
+        type: "element" as const,
+        tag: "div",
+        attributes: { style: layerStyle, ...attributes },
+        children: [],
+      },
+    ],
+  },
+});
+
+it("rests by default, and seeks, plays and rests a frame's keyframes", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    const renderer = attachDesignFrameRenderer(host.attachShadow({ mode: "open" }));
+    renderer.update(
+      fadeFrame("opacity:0.8;animation:fade 1000ms linear 200ms;transition:opacity 1s"),
+      context,
+    );
+    const root = renderer.root;
+    const card = renderer.element("card")!;
+    // The keyframes are scoped to this renderer, so another frame's "fade" never meets them.
+    expect(card.style.animationName).toMatch(/^mk[0-9a-z]+-fade$/);
+    // Rest: the design as written, no animation exists.
+    expect(getComputedStyle(card).opacity).toBe("0.8");
+    expect(root.getAnimations({ subtree: true })).toEqual([]);
+    expect(measureDesignMotion(root)).toEqual({ length: 1200, loops: false });
+    expect(root.hasAttribute(DESIGN_MOTION_ATTRIBUTE)).toBe(false);
+
+    // Linear 0 → 1 over 1 s after a 200 ms delay: halfway at 700 ms.
+    await seekDesignMotion(root, 700);
+    expect(Number(getComputedStyle(card).opacity)).toBeCloseTo(0.5, 2);
+    // A render that rewrote the layer keeps the paused animation where it was.
+    renderer.update(
+      fadeFrame("opacity:0.9;animation:fade 1000ms linear 200ms;transition:opacity 1s"),
+      context,
+    );
+    expect(Number(getComputedStyle(card).opacity)).toBeCloseTo(0.5, 2);
+
+    playDesignMotion(root, 0);
+    expect(root.getAttribute(DESIGN_MOTION_ATTRIBUTE)).toBe("play");
+    expect(root.getAnimations({ subtree: true }).map((item) => item.playState)).toEqual([
+      "running",
+    ]);
+
+    restDesignMotion(root);
+    expect(root.getAnimations({ subtree: true })).toEqual([]);
+    expect(getComputedStyle(card).opacity).toBe("0.9");
+  } finally {
+    host.remove();
+  }
+});
+
+it("counts a looping animation once and reports that it loops", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    const renderer = attachDesignFrameRenderer(host.attachShadow({ mode: "open" }));
+    renderer.update(fadeFrame("animation:fade 400ms infinite"), context);
+    expect(measureDesignMotion(renderer.root)).toEqual({ length: 400, loops: true });
+  } finally {
+    host.remove();
+  }
+});
+
+it("shows hover styles only under the hover preview, on the hovered chain or its group", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    const renderer = attachDesignFrameRenderer(host.attachShadow({ mode: "open" }));
+    const frame = {
+      layers: {
+        roots: ["group"],
+        nodes: [
+          {
+            id: "group",
+            type: "element" as const,
+            tag: "div",
+            attributes: { style: "padding:10px", "data-hover-group": "" },
+            children: ["button", "icon"],
+          },
+          {
+            id: "button",
+            type: "element" as const,
+            tag: "div",
+            attributes: {
+              style: "color:rgb(0, 0, 0);transition:opacity 1s",
+              "data-hover-style": "color:rgb(255, 0, 0);transition:none",
+            },
+            children: [],
+          },
+          {
+            id: "icon",
+            type: "element" as const,
+            tag: "div",
+            attributes: {
+              style: "opacity:0.2",
+              "data-group-hover-style": "opacity:1",
+            },
+            children: [],
+          },
+        ],
+      },
+    };
+    renderer.update(frame, context);
+    const root = renderer.root;
+    const button = renderer.element("button")!;
+    const icon = renderer.element("icon")!;
+    const group = renderer.element("group")!;
+    button.setAttribute(DESIGN_HOVERED_ATTRIBUTE, "");
+    group.setAttribute(DESIGN_HOVERED_ATTRIBUTE, "");
+    // Without the preview, marks change nothing.
+    expect(getComputedStyle(button).color).toBe("rgb(0, 0, 0)");
+    expect(getComputedStyle(icon).opacity).toBe("0.2");
+
+    root.setAttribute(DESIGN_HOVER_PREVIEW_ATTRIBUTE, "");
+    // The hover style beats the inline style; its own transition declaration is dropped.
+    expect(getComputedStyle(button).color).toBe("rgb(255, 0, 0)");
+    expect(getComputedStyle(button).transitionDuration).toBe("1s");
+    expect(getComputedStyle(icon).opacity).toBe("1");
+    // A render keeps the editor's mark.
+    renderer.update(
+      {
+        ...frame,
+        layers: {
+          ...frame.layers,
+          nodes: frame.layers.nodes.map((node) =>
+            node.id === "button"
+              ? { ...node, attributes: { ...node.attributes, title: "Buy" } }
+              : node,
+          ),
+        },
+      },
+      context,
+    );
+    expect(button.hasAttribute(DESIGN_HOVERED_ATTRIBUTE)).toBe(true);
+
+    group.removeAttribute(DESIGN_HOVERED_ATTRIBUTE);
+    expect(getComputedStyle(icon).opacity).toBe("0.2");
+  } finally {
+    host.remove();
+  }
+});
+
+it("points animation names at scoped keyframes, and starts a detached tree paused at a time", () => {
+  const names = new Map([["fade", "mk1-fade"]]);
+  expect(scopeAnimationValue("animation-name", "fade, spin", names)).toBe("mk1-fade, spin");
+  expect(scopeAnimationValue("animation", "fade 1s ease-in", names)).toBe("mk1-fade 1s ease-in");
+  expect(scopeAnimationValue("color", "fade", names)).toBe("fade");
+
+  const root = document.createElement("div");
+  const child = root.appendChild(document.createElement("div"));
+  child.style.setProperty("animation-name", "a, b");
+  child.style.setProperty("animation-delay", "100ms, 1s");
+  seekDetachedDesignMotion(root, 400);
+  expect(root.getAttribute(DESIGN_MOTION_ATTRIBUTE)).toBe("seek");
+  expect(child.style.animationDelay).toBe("-300ms, 600ms");
+  expect(child.style.animationPlayState).toBe("paused");
+});
+
+it("tells a joined layer (a shader) the time to show on seek, play and rest", async () => {
+  const root = document.createElement("div");
+  const layer = document.createElement("div");
+  root.append(layer);
+  document.body.append(root);
+  const calls: string[] = [];
+  const leave = joinDesignMotion(layer, {
+    seek: async (time) => {
+      calls.push(`seek ${time}`);
+    },
+    play: (from) => calls.push(`play ${from}`),
+    rest: () => calls.push("rest"),
+  });
+  try {
+    await seekDesignMotion(root, 250);
+    playDesignMotion(root, 250);
+    restDesignMotion(root);
+    leave();
+    await seekDesignMotion(root, 500);
+    expect(calls).toEqual(["seek 250", "play 250", "rest"]);
+  } finally {
+    root.remove();
+  }
 });

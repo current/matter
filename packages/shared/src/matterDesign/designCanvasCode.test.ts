@@ -3,7 +3,7 @@ import { transformWithOxc } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 import { type CanvasCodeFlavor, canvasNodeToReact } from "./designCanvasCode.ts";
 
-type Frame = Pick<DesignFrame, "width" | "height" | "style" | "layers">;
+type Frame = Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes">;
 type Rendered = { tag: string; props: Record<string, unknown>; children: Rendered[] } | string;
 
 const element = (
@@ -75,6 +75,44 @@ const at = (node: Rendered, ...path: number[]): Rendered =>
 const childCount = (node: Rendered) => (typeof node === "string" ? 0 : node.children.length);
 
 describe("canvasNodeToReact", () => {
+  it("carries keyframes, transitions and hover styles as CSS beside the JSX", () => {
+    const frame: Frame = {
+      ...frameOf(
+        ["card", "other"],
+        [
+          element(
+            "card",
+            "a",
+            {
+              style: "animation:rise .3s ease-out both;transition:background .2s",
+              "data-hover-style": "background:#eee",
+              "data-hover-group": "",
+            },
+            ["arrow"],
+          ),
+          element("arrow", "b", { "data-group-hover-style": "translate:4px 0" }, ["t"]),
+          text("t", "→"),
+          element("other", "div", { style: "animation:spin 1s linear infinite" }),
+        ],
+      ),
+      keyframes: [
+        { name: "rise", steps: [{ offsets: "0%", style: "opacity:0" }] },
+        { name: "spin", steps: [{ offsets: "100%", style: "rotate:1turn" }] },
+      ],
+    };
+    const code = exportCode(frame, "card");
+    expect(code).toContain("@keyframes rise {\n *   0% { opacity:0 }\n * }");
+    expect(code).not.toContain("@keyframes spin");
+    // Children are written before their parent, so the arrow takes the first class.
+    expect(code).toContain(".hover-group:hover .hover-1 { translate: 4px 0 !important }");
+    expect(code).toContain(".hover-2:hover { background: #eee !important }");
+    expect(code).toContain('className="hover-group hover-2"');
+    expect(code).toContain('className="hover-1"');
+    expect(code).toContain("transition: 'background .2s'");
+    expect(code).not.toContain("data-hover");
+    expect(exportCode(frame, null)).toContain("@keyframes spin");
+  });
+
   it("keeps Canvas box sizing on descendants without a global CSS reset", async () => {
     const frame = frameOf(
       ["outer"],

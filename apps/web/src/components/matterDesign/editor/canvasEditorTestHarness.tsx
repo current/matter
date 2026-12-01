@@ -242,7 +242,11 @@ export function serveCanvas(native: CanvasNativeMock, initial: CanvasWork) {
         // Like the store, inserted layers count as created (undo removes them by these IDs).
         createdNodeIds.push(...operation.layers.nodes.map((node) => node.id));
         applied = operation;
-      } else if (operation.type === "duplicate" || operation.type === "replace_html")
+      } else if (
+        operation.type === "duplicate" ||
+        operation.type === "replace_html" ||
+        operation.type === "set_keyframes"
+      )
         // Agent-only operations; the editor never sends them.
         throw new Error(`${operation.type} is not served by the editor harness.`);
       else applied = operation;

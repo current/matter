@@ -711,6 +711,10 @@
       "types": "./src/matterDesign/designCanvasLayers.ts",
       "import": "./src/matterDesign/designCanvasLayers.ts"
     },
+    "./matterDesign/designCanvasMotion": {
+      "types": "./src/matterDesign/designCanvasMotion.ts",
+      "import": "./src/matterDesign/designCanvasMotion.ts"
+    },
     "./matterDesign/designCanvasPages": {
       "types": "./src/matterDesign/designCanvasPages.ts",
       "import": "./src/matterDesign/designCanvasPages.ts"

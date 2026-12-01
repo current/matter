@@ -1,5 +1,11 @@
 import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import {
+  DESIGN_HOVER_STYLE_ATTRIBUTES,
+  designAnimations,
+  designHasTransition,
+  designKeyframesUsedBy,
+} from "@t3tools/shared/matterDesign/designCanvasMotion";
 
 type Element = Extract<DesignLayer, { type: "element" }>;
 
@@ -91,4 +97,54 @@ function isSvgChild(node: Element, parents: ReadonlyMap<string, Element>): boole
   for (let parent = parents.get(node.id); parent; parent = parents.get(parent.id))
     if (parent.tag === "svg") return true;
   return false;
+}
+
+/**
+ * Motion that will never play: an animation naming keyframes the frame does not have, or with
+ * no duration; a transition on a layer that has no hover state to move to; with `keyframes`,
+ * keyframes no layer runs. Read from declared styles, as agents write them.
+ */
+export function ineffectiveDesignMotion(
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes">,
+  layerIds: Iterable<string>,
+  options: { keyframes?: boolean; frame?: boolean } = {},
+): string[] {
+  const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
+  const defined = new Set((frame.keyframes ?? []).map((rule) => rule.name));
+  const lines: string[] = [];
+  const check = (label: string, styles: Map<string, string>, hover: boolean) => {
+    const reasons: string[] = [];
+    for (const use of designAnimations(styles)) {
+      if (!defined.has(use.name))
+        reasons.push(
+          `animation runs keyframes "${use.name}", which this frame does not have (add them with @keyframes in css or set_keyframes)`,
+        );
+      else if (use.durationMs <= 0)
+        reasons.push(`animation "${use.name}" has no duration, so it never plays`);
+    }
+    if (designHasTransition(styles) && !hover)
+      reasons.push(
+        "transition has nothing to move to: give the layer a hover state (a :hover rule or data-hover-style)",
+      );
+    if (reasons.length > 0) lines.push(`${label}: ${reasons.join("; ")}`);
+  };
+  const ids = options.keyframes ? nodes.keys() : layerIds;
+  if (options.frame || options.keyframes)
+    check("the frame", declaredStyles(frame.style ?? ""), false);
+  for (const id of new Set(ids)) {
+    if (lines.length >= MAX_REPORTED) break;
+    const node = nodes.get(id);
+    if (node?.type !== "element") continue;
+    const hover = DESIGN_HOVER_STYLE_ATTRIBUTES.some((name) => !!node.attributes[name]?.trim());
+    check(`layer ${id} (<${node.tag}>)`, declaredStyles(node.attributes.style ?? ""), hover);
+  }
+  if (options.keyframes) {
+    const used = designKeyframesUsedBy(frame, frame.layers.nodes);
+    const unused = [...defined].filter((name) => !used.has(name));
+    if (unused.length > 0)
+      lines.push(
+        `keyframes ${unused.join(", ")}: no layer runs them; name them in a layer's animation`,
+      );
+  }
+  return lines.slice(0, MAX_REPORTED);
 }

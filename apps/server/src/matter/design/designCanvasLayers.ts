@@ -11,6 +11,8 @@ import {
   DESIGN_CANVAS_MAX_DEPTH,
   DESIGN_CANVAS_MAX_LAYERS,
   DESIGN_CANVAS_MAX_SVG_LAYERS,
+  DESIGN_FRAME_MAX_KEYFRAMES,
+  type DesignKeyframes,
   type DesignLayer,
   type DesignLayerAppliedEdit,
   type DesignLayerDuplicate,
@@ -33,7 +35,12 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasSvg";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
 import {
+  DESIGN_HOVER_STYLE_ATTRIBUTES,
+  mergeDesignKeyframes,
+} from "@t3tools/shared/matterDesign/designCanvasMotion";
+import {
   inlineDesignStyles,
+  parseDesignKeyframes,
   parseDeclarations,
   sanitizeDeclarationValue,
 } from "./designCanvasInline.ts";
@@ -721,6 +728,9 @@ export function patchStyles(
   return rule.nodes.map((node) => node.toString()).join(";");
 }
 
+const isHoverStyleAttribute = (name: string) =>
+  (DESIGN_HOVER_STYLE_ATTRIBUTES as readonly string[]).includes(name);
+
 const position = (beforeId: string | undefined) => (beforeId === undefined ? {} : { beforeId });
 const newLayerId = () => `layer_${NodeCrypto.randomUUID()}`;
 
@@ -778,12 +788,19 @@ export type DesignLayerEditResult = {
   layers: DesignLayerTree;
   createdNodeIds: string[];
   frameStyle: string;
+  /** The frame's keyframes after the edit. */
+  keyframes: DesignKeyframes[];
   dropped: string[];
   applied: DesignLayerAppliedEdit[];
   duplicates: DesignLayerDuplicate[];
 };
 
-type FrameContext = { style: string; width: number; height: number };
+type FrameContext = {
+  style: string;
+  width: number;
+  height: number;
+  keyframes?: readonly DesignKeyframes[] | undefined;
+};
 
 /** "operations[2] (set_styles on layer x)": how a refusal names the operation it stopped at. */
 function describeOperation(index: number, operation: DesignLayerEdit): string {
@@ -811,6 +828,7 @@ function applyDesignLayerOperations(
   options: DesignLayerEditOptions,
 ): DesignLayerEditResult {
   let frameStyle = frame.style;
+  let keyframes = [...(frame.keyframes ?? [])];
   const dropped: string[] = [];
   const applied: DesignLayerAppliedEdit[] = [];
   const duplicates: DesignLayerDuplicate[] = [];
@@ -965,6 +983,8 @@ function applyDesignLayerOperations(
       sourceTags,
     });
     dropped.push(...inlined.dropped);
+    if (inlined.keyframes.length > 0)
+      keyframes = mergeDesignKeyframes(keyframes, inlined.keyframes);
     if (inlined.frameDeclarations)
       dropped.push("Ignored html/body/:root rules in inserted HTML; use set_frame_styles");
     return inlined.layers;
@@ -1044,11 +1064,11 @@ function applyDesignLayerOperations(
                   : `Unsupported layer attribute: ${key}`,
               );
             if (value === null) delete node.attributes[key];
-            else if (key === "style") {
+            else if (key === "style" || isHoverStyleAttribute(key)) {
               // Same value checks as set_styles; an empty result removes the attribute.
               const style = patchStyles("", Object.fromEntries(styleEntries(value)), rejected);
-              if (style) node.attributes.style = style;
-              else delete node.attributes.style;
+              if (style) node.attributes[key] = style;
+              else delete node.attributes[key];
             } else node.attributes[key] = value;
             resolved[key] = node.attributes[key] ?? null;
           }
@@ -1072,6 +1092,23 @@ function applyDesignLayerOperations(
         }
         case "set_frame_styles": {
           frameStyle = patchStyles(frameStyle, operation.styles, rejected);
+          break;
+        }
+        case "set_keyframes": {
+          const parsed = parseDesignKeyframes(operation.css ?? "");
+          if (parsed.dropped.length > 0) {
+            if (!options.agent) throw new Error(parsed.dropped[0]);
+            dropped.push(...parsed.dropped.map((line) => `${line} (operations[${index}])`));
+          }
+          const known = new Set(keyframes.map((rule) => rule.name));
+          for (const name of operation.remove ?? [])
+            if (!known.has(name))
+              dropped.push(`No keyframes named ${name} to remove (operations[${index}])`);
+          keyframes = mergeDesignKeyframes(keyframes, parsed.keyframes, operation.remove);
+          if (keyframes.length > DESIGN_FRAME_MAX_KEYFRAMES)
+            throw new Error(
+              `A frame holds at most ${DESIGN_FRAME_MAX_KEYFRAMES} keyframes rules; remove some first.`,
+            );
           break;
         }
         case "insert_html": {
@@ -1188,6 +1225,7 @@ function applyDesignLayerOperations(
     layers: tree,
     createdNodeIds: createdNodeIds.filter((id) => nodes.has(id)),
     frameStyle,
+    keyframes,
     dropped: [...new Set(dropped)],
     applied,
     duplicates,
