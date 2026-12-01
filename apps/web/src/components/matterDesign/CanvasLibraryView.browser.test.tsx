@@ -243,11 +243,11 @@ describe("canvas library", () => {
     await using _screen = await mountLibrary();
     await page.getByRole("radio", { name: "Files" }).click();
     await vi.waitFor(() => expect(shownWorks()).toEqual(["loose"]));
-    await userEvent.fill(page.getByRole("searchbox", { name: "Search works" }), "dee");
+    await userEvent.fill(page.getByRole("searchbox", { name: "Search canvases" }), "dee");
     await vi.waitFor(() => expect(shownWorks()).toEqual(["deep"]));
     expect(lastInput()).toMatchObject({ search: "dee" });
     expect(lastInput()).not.toHaveProperty("folderId");
-    await userEvent.fill(page.getByRole("searchbox", { name: "Search works" }), "zzz");
+    await userEvent.fill(page.getByRole("searchbox", { name: "Search canvases" }), "zzz");
     await expect.element(page.getByText("Nothing matches “zzz”")).toBeVisible();
   });
 
@@ -434,7 +434,7 @@ describe("canvas library", () => {
       (input: CanvasListInput) =>
         new Promise((resolve) => (gate.release = () => resolve(serve(input)))),
     );
-    await userEvent.fill(page.getByRole("searchbox", { name: "Search works" }), "dee");
+    await userEvent.fill(page.getByRole("searchbox", { name: "Search canvases" }), "dee");
     await vi.waitFor(() => expect(lastInput()).toMatchObject({ search: "dee" }));
     expect(shownWorks()).toEqual(["filed", "loose", "deep"]);
     gate.release();

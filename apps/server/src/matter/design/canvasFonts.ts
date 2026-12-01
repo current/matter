@@ -443,7 +443,7 @@ export function makeCanvasFontService(input: { stateDir: string; http?: CanvasFo
                 totalBytes += bytes.length;
                 if (totalBytes > MAX_FAMILY_BYTES) {
                   throw new Error(
-                    `${entry.family} needs more than 3 MiB of font files, which is too large to add to a work.`,
+                    `${entry.family} needs more than 3 MiB of font files, which is too large to add to a canvas.`,
                   );
                 }
                 return bytes;

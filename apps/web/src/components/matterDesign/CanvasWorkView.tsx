@@ -288,8 +288,8 @@ export default function CanvasWorkView({
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <IconButton
         size="icon-sm"
-        label={gt("All works")}
-        tooltip={gt("All works")}
+        label={gt("All canvases")}
+        tooltip={gt("All canvases")}
         tooltipSide="bottom"
         onClick={openLibrary}
       >
