@@ -44,7 +44,7 @@ export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
 
 /** The 7×7 white corner handle; the pseudo-element widens what the pointer can grab. */
 const HANDLE_CLASS_NAME =
-  "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-background after:absolute after:-inset-1 after:content-['']";
+  "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-white after:absolute after:-inset-1 after:content-['']";
 /**
  * The circular flex padding and gap handles. White in both themes: they sit on the frame's own
  * content, not on the app's surface.
