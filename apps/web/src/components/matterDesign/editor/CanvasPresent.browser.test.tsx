@@ -193,7 +193,7 @@ describe("present mode", () => {
     );
     const hint = document.querySelector("[data-canvas-inherited-link]");
     // An instance is named as the canvas labels it, not by its layer name.
-    expect(hint?.textContent).toContain("Via Button · kind=primary");
+    expect(hint?.textContent).toContain("Via Button · Kind: Primary");
     await page.getByRole("button", { name: "Select layer", exact: true }).click();
     await vi.waitFor(() =>
       expect(document.querySelector("[data-canvas-inherited-link]")).toBeNull(),

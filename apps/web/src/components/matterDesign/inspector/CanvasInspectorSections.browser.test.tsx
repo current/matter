@@ -579,4 +579,29 @@ describe("font picker", () => {
     await expect.element(page.getByRole("option", { name: "Bold", exact: true })).toBeVisible();
     await expect.element(page.getByRole("option", { name: "Bold italic" })).not.toBeInTheDocument();
   });
+
+  it("lists the layer's own family first, checked, though the canvas stores no file of it", async () => {
+    await using canvas = await mount([
+      { family: "Lora", category: "serif", weights: [400, 700], italic: false, variable: false },
+    ]);
+    const { server } = canvas;
+    native.canvas.addFont.mockImplementation(async () => server.work);
+    select([layer("label")]);
+    await page.getByRole("combobox", { name: "Font family" }).click();
+    await page.getByRole("option", { name: /Lora/ }).click();
+    await vi.waitFor(() =>
+      expect(savedStyle(server, "label")["font-family"]).toBe('"Lora", serif'),
+    );
+    await page.getByRole("combobox", { name: "Font family" }).click();
+    await vi.waitFor(() => {
+      const first = document.querySelector('[role="option"]');
+      expect(first?.textContent).toContain("Lora");
+      expect(first?.getAttribute("aria-selected")).toBe("true");
+    });
+    expect(
+      [...document.querySelectorAll('[role="option"]')].filter((option) =>
+        option.textContent?.includes("Lora"),
+      ),
+    ).toHaveLength(1);
+  });
 });

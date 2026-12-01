@@ -293,7 +293,7 @@ function TokenRow({
               >
                 <LayersIcon aria-hidden className="size-3" />
               </TooltipTrigger>
-              <TooltipPopup>{variesLabel}</TooltipPopup>
+              <TooltipPopup side="left">{variesLabel}</TooltipPopup>
             </Tooltip>
           ) : null}
           <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">

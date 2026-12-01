@@ -1,7 +1,6 @@
 import type { CanvasComponent, DesignFrame } from "@t3tools/contracts";
 import {
   DESIGN_INSTANCE_OF_ATTRIBUTE,
-  designComponentLabel,
   designComponentWouldCycle,
   designFrameNodes,
   designInstanceOverrideId,
@@ -32,6 +31,7 @@ import {
 import type { InspectorModel } from "../inspector/useInspectorModel";
 import { IconButton } from "../ui/icon-button";
 import {
+  componentLabel,
   componentRoleOf,
   countComponentInstances,
   instanceLayerFor,
@@ -99,7 +99,7 @@ function InstanceSection({
           (a, b) =>
             Number(b.name === nestedComponent?.name) - Number(a.name === nestedComponent?.name),
         )
-        .map((item) => ({ value: item.id, label: designComponentLabel(item) }))
+        .map((item) => ({ value: item.id, label: componentLabel(item) }))
     : [];
   /** A link animation as a phrase ("Slide left · 300 ms"), not its attribute value. */
   const linkTransitionLabel = (value: string | null) => {
@@ -154,7 +154,7 @@ function InstanceSection({
         const swapped = components.find((item) => item.id === override.componentId);
         return {
           title: gt("Component"),
-          detail: swapped ? designComponentLabel(swapped) : "?",
+          detail: swapped ? componentLabel(swapped) : "?",
         };
       }
     }
@@ -167,7 +167,7 @@ function InstanceSection({
       >
         <InstanceIcon className="size-3.5 shrink-0 text-(--canvas-accent)" />
         <span className="min-w-0 flex-1 truncate text-xs">
-          {component ? designComponentLabel(component) : gt("Missing component")}
+          {component ? componentLabel(component) : gt("Missing component")}
         </span>
         {component ? (
           <IconButton

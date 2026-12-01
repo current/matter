@@ -2,7 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { CanvasFontCatalog, CanvasFontFamily, CanvasWork } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { SearchIcon, StarIcon } from "lucide-react";
+import { CheckIcon, SearchIcon, StarIcon } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -22,6 +22,7 @@ import { toastManager } from "../../ui/toast";
 import { runCanvasWrite, useCanvasCache, useCanvasQuery } from "../canvasWorkCache";
 import { designFontFamily, designFontMap } from "../lib/designCanvas";
 import { SegmentedPicker } from "../ui/SegmentedPicker";
+import { INSPECTOR_POPOVER_GAP } from "./inspectorPopoverAnchor";
 import { fontFamilyValue, isMixed, searchFamilies, type MaybeMixed } from "./inspectorValues";
 import { loadedLocalFontFamilies, loadLocalFonts, localFontsSupported } from "./localFonts";
 
@@ -100,6 +101,16 @@ export function FontPicker({
     );
 
   const installed = installedFontFamilies(work);
+  const current = value === undefined || isMixed(value) ? null : value;
+  // The layer's own family leads "In this canvas" even when no file of it is stored (a catalog
+  // font named before it was added, or one this computer has), so the list shows what is in use.
+  const inUse =
+    current &&
+    !isSystemFont(current) &&
+    !installed.some((family) => family.toLowerCase() === current.toLowerCase())
+      ? current
+      : null;
+  const canvasFamilies = inUse ? [inUse, ...installed] : installed;
   const installedPreviews = designFontMap(work.assets ?? []);
   // `inherit` is not valid inside a family list, so the interface font is named instead.
   const previewFamily = (name: string) => {
@@ -114,16 +125,16 @@ export function FontPicker({
   const families = offline ? [] : (catalogData?.families ?? []);
   const byName = new Map(families.map((family) => [family.family.toLowerCase(), family]));
   const installedMatches = searchFamilies(
-    installed.map((family) => ({ family })),
+    canvasFamilies.map((family) => ({ family })),
     query,
-    installed.length,
+    canvasFamilies.length,
   );
   const systemMatches = searchFamilies(
     SYSTEM_FONTS.map((family) => ({ family })),
     query,
     SYSTEM_FONTS.length,
   );
-  const local = new Set([...installed, ...SYSTEM_FONTS].map((family) => family.toLowerCase()));
+  const local = new Set([...canvasFamilies, ...SYSTEM_FONTS].map((family) => family.toLowerCase()));
   const catalogMatches = searchFamilies(
     families.filter((family) => !local.has(family.family.toLowerCase())),
     query,
@@ -191,7 +202,10 @@ export function FontPicker({
     );
   };
 
-  const current = value === undefined || isMixed(value) ? null : value;
+  /** The listed spelling of the current family, so its row shows as picked. */
+  const selected = current
+    ? (items.find((family) => family.toLowerCase() === current.toLowerCase()) ?? current)
+    : null;
 
   const pick = async (family: string) => {
     setOpen(false);
@@ -228,6 +242,9 @@ export function FontPicker({
         {family}
       </span>
       {detail ? <span className="shrink-0 text-2xs text-muted-foreground">{detail}</span> : null}
+      {family === selected ? (
+        <CheckIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />
+      ) : null}
       {star(family)}
     </ComboboxItem>
   );
@@ -251,7 +268,7 @@ export function FontPicker({
         items={items}
         filteredItems={items}
         filter={null}
-        value={current}
+        value={selected}
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
@@ -266,7 +283,7 @@ export function FontPicker({
         inputValue={query}
         onInputValueChange={setQuery}
         onValueChange={(next) => {
-          if (typeof next === "string" && next !== current) void pick(next);
+          if (typeof next === "string" && next !== selected) void pick(next);
         }}
         autoHighlight
         disabled={disabled || busy}
@@ -285,7 +302,12 @@ export function FontPicker({
             </span>
           </span>
         </ComboboxTrigger>
-        <ComboboxPopup align="start" variant="solid" className="w-64">
+        <ComboboxPopup
+          align="start"
+          variant="solid"
+          sideOffset={INSPECTOR_POPOVER_GAP}
+          className="w-64"
+        >
           {/* Boxed, as the inspector's other search fields (tokens, layers) are. */}
           <div className="px-2 pt-2">
             <ComboboxInput

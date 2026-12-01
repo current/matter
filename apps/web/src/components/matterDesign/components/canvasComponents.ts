@@ -119,11 +119,17 @@ export const variantEntries = (component: Pick<CanvasComponent, "variant">) =>
     ([key, value]) => [capitalized(key), capitalized(value)] as const,
   );
 
-/** A variant as `size=sm, state=hover`; empty without one. */
+/** A variant as `Size: Sm, State: Hover`; empty without one. */
 export const variantLabel = (component: Pick<CanvasComponent, "variant">) =>
-  Object.entries(component.variant ?? {})
-    .map(([key, value]) => `${key}=${value}`)
+  variantEntries(component)
+    .map(([key, value]) => `${key}: ${value}`)
     .join(", ");
+
+/** A component as the editor shows it: `Button · Size: Sm` (agents read `designComponentLabel`). */
+export const componentLabel = (component: Pick<CanvasComponent, "name" | "variant">) => {
+  const variant = variantLabel(component);
+  return variant ? `${component.name} · ${variant}` : component.name;
+};
 
 /** The name a new component takes from its layer: the layer name, else the tag. */
 function componentNameFor(frame: DesignFrame, layerId: string): string | null {
