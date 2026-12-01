@@ -6,10 +6,13 @@ import * as Schema from "effect/Schema";
 import { isDesignCanvasEnabled } from "../../../matter/design/designCanvasAccess.ts";
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import type { DesignCall, DesignToolOperations } from "./canvasLibraryTools.ts";
 import { loadDesignIconSets, searchDesignIcons } from "./designIcons.ts";
+import { capturePreviewSnapshot, nextSnapshotKey } from "./previewImport.ts";
 import { MatterDesignImageToolkit, MatterDesignToolkit } from "./tools.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
@@ -154,6 +157,30 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   ),
   design_finish: McpToolAccess.readsAsCaller((args) =>
     json((tools, call) => tools.finish(args, call)),
+  ),
+  // Captured through the agent's own preview tab, then imported like the user's Snapshot.
+  design_import_preview: McpToolAccess.actsAsCaller(({ tabId, ...args }) =>
+    Effect.gen(function* () {
+      if (!isDesignCanvasEnabled()) return yield* disabled();
+      const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview").pipe(
+        Effect.mapError(toFailure),
+      );
+      const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
+      const snapshot = yield* capturePreviewSnapshot(
+        (expression, timeoutMs) =>
+          broker
+            .invoke({
+              scope,
+              operation: "evaluate",
+              input: { expression, awaitPromise: true },
+              ...(tabId === undefined ? {} : { tabId }),
+              ...(timeoutMs === undefined ? {} : { timeoutMs }),
+            })
+            .pipe(Effect.mapError(toFailure)),
+        nextSnapshotKey(),
+      );
+      return yield* json((tools, call) => tools.importPreview(args, snapshot, call));
+    }),
   ),
 });
 

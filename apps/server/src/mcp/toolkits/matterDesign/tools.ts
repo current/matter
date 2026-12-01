@@ -17,6 +17,8 @@ import {
   DesignLayerId,
   DesignLayersEditInput,
   OrchestratorMcpFailure,
+  PreviewTabId,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
@@ -25,6 +27,7 @@ import * as MatterDesignService from "../../../matter/design/MatterDesignService
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { DESIGN_TREE_MAX_DEPTH } from "../../../matter/design/designCanvasRead.ts";
 import { DEVICE_SIZES_TEXT, GUIDE_FIRST, MATTER_DESIGN_GUIDE_TOPICS } from "./guide.ts";
 import { GetTokensTool, ImportProjectTokensTool, SetTokensTool } from "./tokenTools.ts";
@@ -427,6 +430,22 @@ const FinishTool = Tool.make("design_finish", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ImportPreviewTool = Tool.make("design_import_preview", {
+  ...shared,
+  dependencies: [...shared.dependencies, PreviewAutomationBroker.PreviewAutomationBroker],
+  description: `Snapshot the page in your preview tab (preview_open it first, or name an unclaimed tab) into a new frame on a work's page: what the viewport shows, as editable layers at the viewport's size, its images stored in the work and the Google Fonts it names added. The page is read where it runs; Matter fetches nothing. The result lists what was left out (unreadable images, iframes, CSS the canvas does not keep). Use it to start from a built screen or set a design beside it. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPageInput.fields,
+    tabId: Schema.optional(PreviewTabId),
+    frameId: Schema.optional(DesignFrameId),
+    title: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(120))),
+  }),
+  success: Result,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
@@ -511,4 +530,5 @@ export const MatterDesignToolkit = Toolkit.make(
   ListCommentsTool,
   ReplyCommentTool,
   FinishTool,
+  ImportPreviewTool,
 );

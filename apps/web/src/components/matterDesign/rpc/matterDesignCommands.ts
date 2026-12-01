@@ -40,6 +40,7 @@ export const matterDesignCommands = {
   setChatSelection: command(M.setChatSelection),
   setTokens: command(M.setTokens),
   importProjectTokens: command(M.importProjectTokens),
+  importSnapshot: command(M.importSnapshot),
 };
 
 type EventSink = {
