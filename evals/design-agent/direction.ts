@@ -375,10 +375,24 @@ const READ_TOOLS = new Set([
 export const checkSeeded = (steps: ReadonlyArray<Step>, seed: Seed): ReadonlyArray<Check> => {
   const firstWrite = writes(steps)[0]?.index ?? Number.POSITIVE_INFINITY;
   const read = calls(steps).filter((call) => READ_TOOLS.has(call.tool) && call.index < firstWrite);
-  const ground = groundOf(steps);
+  // A frame duplicated with fromFrameId keeps the seeded frame's ground and fonts unless a
+  // later write changes them, so it matches without writing either.
+  const copied = calls(steps).some(
+    (call) =>
+      call.tool === "design_put_frame" &&
+      typeof call.input === "object" &&
+      call.input !== null &&
+      "fromFrameId" in call.input,
+  );
+  const ground =
+    copied && frameGround(steps) === undefined ? fromHex(seed.ground)! : groundOf(steps);
   const groundDistance = oklabDistance(ground, fromHex(seed.ground)!);
   const seedFamilies = new Set(seed.fonts.map((font) => font.family.toLowerCase()));
-  const fonts = fontUses(steps).filter((entry) => entry.uses > 0);
+  const written = fontUses(steps).filter((entry) => entry.uses > 0);
+  const fonts =
+    copied && written.length === 0
+      ? seed.fonts.map((font) => ({ family: font.family, uses: 1 }))
+      : written;
   const foreign = fonts.filter((entry) => !seedFamilies.has(entry.family.toLowerCase()));
   const accent = mainChromatic(steps);
   const accentDistance = accent === undefined ? 0 : oklabDistance(accent, fromHex(seed.accent)!);
