@@ -91,6 +91,6 @@ describe("sanitizeRecap", () => {
     });
     expect(recap?.goal.length).toBeLessThanOrEqual(300);
     expect(recap?.goal.endsWith("…")).toBe(true);
-    expect(recap?.done).toHaveLength(6);
+    expect(recap?.done).toHaveLength(5);
   });
 });

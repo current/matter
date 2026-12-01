@@ -168,13 +168,15 @@ ${fenced}
 Predict the person's next message, or null.`;
 }
 
+const PREDICTION_JSON_SCHEMA = JSON.stringify(PREDICTION_OUTPUT_JSON_SCHEMA);
+
 /** The predictor's one-shot call for this transcript. */
 export function predictionTask(transcript: string) {
   const prompt = buildPredictionPrompt(transcript);
   return {
     systemPrompt: `${PREDICTION_SYSTEM_PROMPT}\n\n${predictionFormatInstruction("suggestion")}`,
     prompt,
-    jsonSchema: PREDICTION_OUTPUT_JSON_SCHEMA,
+    jsonSchema: PREDICTION_JSON_SCHEMA,
     codexPrompt: `${PREDICTION_SYSTEM_PROMPT}\n\n${predictionFormatInstruction("transcription")}\n\n${prompt}`,
   };
 }
