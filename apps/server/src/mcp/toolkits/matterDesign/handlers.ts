@@ -141,7 +141,9 @@ export const layer = McpToolAccess.toLayer(MatterDesignToolkit, {
   design_reply_comment: McpToolAccess.actsAsCaller((args) =>
     json((tools, call) => tools.replyComment(args, call)),
   ),
-  design_finish: McpToolAccess.readsAsCaller(() => json((tools, call) => tools.finish(call))),
+  design_finish: McpToolAccess.readsAsCaller((args) =>
+    json((tools, call) => tools.finish(args, call)),
+  ),
 });
 
 export const layerScreenshot = McpToolAccess.toLayer(MatterDesignScreenshotToolkit, {

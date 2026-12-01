@@ -62,6 +62,7 @@ import { useState, type ReactNode } from "react";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
+import { CanvasWorkCrumb } from "./canvasPane";
 import { CanvasPageMenu } from "./CanvasPageMenu";
 import { CanvasPagesSection } from "./CanvasPagesSection";
 import { useCanvasActivityStore } from "./canvasStores";
@@ -514,6 +515,40 @@ describe("canvas page list", () => {
     await tooltipShows(
       second.querySelector<HTMLElement>('[aria-label="Delete page"]')!,
       "Delete page",
+    );
+  });
+});
+
+describe("full editor crumb", () => {
+  it("separates the work's title and its page with the native crumb's muted slash", async () => {
+    const work = initialWork();
+    const cache = createCanvasCache(api as unknown as MatterDesignRpcApi);
+    storeCanvasWork(cache, work);
+    await using screen = await render(
+      <CanvasCacheProvider cache={cache}>
+        <div data-testid="crumb" className="flex w-[480px] items-center gap-1">
+          <CanvasWorkCrumb
+            work={work}
+            pageId="p1"
+            editable
+            reload={async () => undefined}
+            onSelectPage={() => {}}
+          />
+        </div>
+      </CanvasCacheProvider>,
+      { router: false },
+    );
+    const crumb = screen.container.querySelector<HTMLElement>('[data-testid="crumb"]')!;
+    const separator = crumb.querySelector<HTMLElement>("[data-canvas-crumb-separator]")!;
+    expect(crumb.textContent).toBe("Work/P1");
+    expect(separator.getAttribute("aria-hidden")).toBe("true");
+    // Between the title and the page switcher, in the crumb's muted icon ink.
+    const title = crumb.querySelector("h1")!.getBoundingClientRect();
+    const box = separator.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(title.right);
+    expect(box.right).toBeLessThanOrEqual(switcher().getBoundingClientRect().left);
+    expect(getComputedStyle(separator).color).not.toBe(
+      getComputedStyle(crumb.querySelector("h1")!).color,
     );
   });
 });

@@ -10,7 +10,9 @@ import {
   CanvasPageLayoutInput,
   CanvasPutFrameInput,
   CanvasResourceUpdateInput,
+  DesignFrameHeight,
   DesignFrameId,
+  DesignFramePutInput,
   DesignLayerId,
   DesignLayersEditInput,
   OrchestratorMcpFailure,
@@ -162,8 +164,15 @@ const UpdatePagesTool = Tool.make("design_update_pages", {
 
 const PutFrameTool = Tool.make("design_put_frame", {
   ...shared,
-  description: `Create a frame (expectedRevision 0) with its size, a clear title, empty html and a frame.style holding layout and text defaults (background: the brief's ground, #FFFFFF by default for product UI); then add content one visual group per design_edit_layers call, never a whole screen here. Sizes unless the user gives one: ${DEVICE_SIZES_TEXT}. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
-  parameters: Schema.Struct({ ...CanvasPutFrameInput.fields, verdict: Verdict }),
+  description: `Create a frame (expectedRevision 0) with its width, a clear title, empty html and a frame.style holding layout and text defaults (background: the brief's ground, #FFFFFF by default for product UI); then add content one visual group per design_edit_layers call, never a whole screen here. Widths unless the user gives one: ${DEVICE_SIZES_TEXT}. Leave height out and the frame hugs its content, growing with each write; give a height only for a fixed screen (a phone viewport, a slide). Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    ...CanvasPutFrameInput.fields,
+    frame: Schema.Struct({
+      ...DesignFramePutInput.fields,
+      height: Schema.optional(DesignFrameHeight),
+    }),
+    verdict: Verdict,
+  }),
   success: Result,
 })
   .annotate(Tool.Readonly, false)
@@ -220,7 +229,7 @@ const ReadCodeTool = Tool.make("design_read_code", {
 
 const ReadStylesTool = Tool.make("design_read_styles", {
   ...shared,
-  description: `Get exact computed CSS and boxes (frame pixels) of up to ${CANVAS_MEASURE_MAX_STYLED_LAYERS} element layers, as an open Matter window lays them out: for code export and for sizing a frame to its content. ${GUIDE_FIRST}`,
+  description: `Get exact computed CSS and boxes (frame pixels) of up to ${CANVAS_MEASURE_MAX_STYLED_LAYERS} element layers, as an open Matter window lays them out: for code export and exact measurements. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...FrameInput.fields,
     layerIds: Schema.Array(DesignLayerId).check(
@@ -257,7 +266,7 @@ const AgentLayersEdit = Schema.Struct({
 
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
-  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 12 elements (an inline SVG counts as one) or 1,200 characters: a nav bar, a headline block, one list row, a button row, a card shell. Never a whole screen, card or section in one call: a new section is its container with only the heading, then each row in its own call (parentId the container), so a heading and three rows is four calls. Take design_screenshot after each section and at least every 2 writes (a third write without one is refused); the user watches each write land. For repeats, duplicate the first item, then retext copies with set_text on duplicates[].textLayers IDs. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 12 elements (an inline SVG counts as one) or 1,200 characters: a nav bar, a headline block, one list row, a button row, a card shell. Never a whole screen, card or section in one call: a new section is its container with only the heading, then each row in its own call (parentId the container), so a heading and three rows is four calls. Take design_screenshot after each section and at least every 2 writes (a third write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse it inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasEditLayersInput.fields,
     edit: AgentLayersEdit,
@@ -271,7 +280,7 @@ const EditLayersTool = Tool.make("design_edit_layers", {
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
-  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. Frames never grow to fit: set height to the last section's y + height from design_read_styles plus its padding, never a guess. ${GUIDE_FIRST}`,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. ${GUIDE_FIRST}`,
   parameters: CanvasPageLayoutInput,
   success: Result,
 })
@@ -281,7 +290,7 @@ const UpdateLayoutTool = Tool.make("design_update_layout", {
 
 const AddFontTool = Tool.make("design_add_font", {
   ...shared,
-  description: `Add a Google Fonts family (exact name, e.g. "Inter") to a work before styling text with it; returns the weights the work now has, and an error means it is not on Google Fonts. ${GUIDE_FIRST}`,
+  description: `Add a Google Fonts family (exact name, e.g. "Inter") to a work; returns the weights the work now has, and an error means it is not on Google Fonts. Optional: a Google Fonts family named in font-family is added on its first write (listed under fonts in the result); call this to see a family's weights first. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     workId: CanvasId,
     family: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
@@ -356,8 +365,10 @@ const ReplyCommentTool = Tool.make("design_reply_comment", {
 
 const FinishTool = Tool.make("design_finish", {
   ...shared,
-  description: `MUST call this when you are done creating or editing: it ends your design session and clears the working indicator on the canvas. ${GUIDE_FIRST}`,
-  parameters: NoInput,
+  description: `MUST call this when you are done creating or editing: it ends your design session and clears the working indicator on the canvas. frameIds clears only those frames (one finished while you keep working on others). ${GUIDE_FIRST}`,
+  parameters: Schema.Struct({
+    frameIds: Schema.optional(Schema.Array(DesignFrameId).check(Schema.isMaxLength(48))),
+  }),
   success: Result,
 })
   .annotate(Tool.Readonly, false)
@@ -367,7 +378,7 @@ const FinishTool = Tool.make("design_finish", {
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
-  description: `See a frame (or a section with layerId, or the whole page) as a PNG rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
+  description: `See a frame (or a section with layerId, or the whole page) as an image rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     frameId: Schema.optional(DesignFrameId),
@@ -380,7 +391,7 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
     layerId: Schema.NullOr(Schema.String),
     review: Schema.String,
     screenshot: Schema.Struct({
-      mimeType: Schema.Literal("image/png"),
+      mimeType: Schema.Literals(["image/png", "image/jpeg"]),
       data: Schema.String,
       width: Schema.Int,
       height: Schema.Int,

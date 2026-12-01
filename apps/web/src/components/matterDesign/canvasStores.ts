@@ -154,14 +154,20 @@ type ActivityState = {
 export const canvasActivityKey = (workId: string, pageId: string) => `${workId}/${pageId}`;
 const frameKey = canvasActivityKey;
 
+/** `endedFrames`: an ended event scoped to frames ends the thread's activity on those only. */
 const live = <A extends { expiresAt: number; threadId: ThreadId }>(
   entries: Readonly<Record<string, A>> | undefined,
   now: number,
   endedThread: ThreadId | null,
+  endedFrames: ReadonlySet<string> | null = null,
+  frameOf: (key: string) => string = (key) => key,
 ) =>
   Object.fromEntries(
     Object.entries(entries ?? {}).filter(
-      ([, entry]) => entry.expiresAt > now && entry.threadId !== endedThread,
+      ([key, entry]) =>
+        entry.expiresAt > now &&
+        (entry.threadId !== endedThread ||
+          (endedFrames !== null && !endedFrames.has(frameOf(key)))),
     ),
   );
 
@@ -178,12 +184,13 @@ export const useCanvasActivityStore = create<ActivityState>((set) => ({
       const key = frameKey(event.workId, event.pageId);
       const now = Date.now();
       const ended = event.ended ? event.threadId : null;
+      const endedFrames = event.ended && event.scoped ? new Set(event.frameIds) : null;
       // Expired entries go whenever the page changes, so the store stays small.
       const previous = state.frames[key];
-      const page: Record<string, Activity> = live(previous, now, ended);
+      const page: Record<string, Activity> = live(previous, now, ended, endedFrames);
       const pageLayers: Record<string, Record<string, CanvasLayerActivity>> = {};
       for (const [frameId, entries] of Object.entries(state.layers[key] ?? {})) {
-        const kept = live(entries, now, ended);
+        const kept = live(entries, now, ended, endedFrames, () => frameId);
         if (Object.keys(kept).length > 0) pageLayers[frameId] = kept;
       }
       if (!ended) {
@@ -236,7 +243,8 @@ export function canvasPaneRequestFor(
   environmentId: EnvironmentId,
 ): { request: CanvasPaneOpenRequest | null; surfaced: CanvasPaneSurfaced } {
   if (event.ended) {
-    if (!(event.threadId in surfaced)) return { request: null, surfaced };
+    // Finishing some frames is not the end of the turn: the pane stays asked for once.
+    if (event.scoped || !(event.threadId in surfaced)) return { request: null, surfaced };
     const { [event.threadId]: _ended, ...rest } = surfaced;
     return { request: null, surfaced: rest };
   }

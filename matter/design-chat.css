@@ -25,11 +25,9 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background-color: var(--card);
-  container-type: inline-size;
 }
 
-/* Title over summary on the left, the actions on the right; a narrow card (a slim design rail)
-   keeps the title beside Open and moves the summary below both. */
+/* Title over summary on the left, the actions centred on both at the right, at every width. */
 [data-matter-design-turn-card-footer] {
   display: grid;
   min-height: 40px;
@@ -54,15 +52,6 @@
 }
 [data-matter-design-turn-card-actions] {
   grid-area: actions;
-}
-@container (width < 260px) {
-  [data-matter-design-turn-card-footer] {
-    grid-template-areas:
-      "title actions"
-      "summary summary";
-    row-gap: 2px;
-    padding-block: 6px 8px;
-  }
 }
 
 [data-matter-design-turn-card]:hover [data-matter-design-turn-card-footer] {
