@@ -28,7 +28,7 @@ function evict() {
 }
 
 /** One asset's bytes, fetched once per content hash and shared by every work that has it. */
-export function loadCanvasAsset(
+function loadCanvasAsset(
   workId: string,
   asset: CanvasAsset,
   api: Pick<MatterDesignApi, "getAsset"> = ensureMatterDesignApi(),

@@ -46,7 +46,7 @@ export const TREE_ROW_REVEAL_CLASS_NAME =
   "opacity-0 group-hover/tree-row:opacity-100 group-focus-visible/tree-row:opacity-100 focus-visible:opacity-100";
 
 /** A section's title over tree rows ("Pages", "Layers"): the sidebar's muted label tone. */
-export const TREE_SECTION_LABEL_CLASS_NAME = cn(
+const TREE_SECTION_LABEL_CLASS_NAME = cn(
   "text-xs font-normal",
   SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
 );

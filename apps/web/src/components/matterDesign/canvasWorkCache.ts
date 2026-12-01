@@ -74,10 +74,7 @@ export function createCanvasCache(
 }
 
 /** The one cache of an environment; `api` is resolved lazily so tests can stand one in. */
-export function canvasCacheFor(
-  environmentId: EnvironmentId,
-  api: () => MatterDesignRpcApi,
-): CanvasCache {
+function canvasCacheFor(environmentId: EnvironmentId, api: () => MatterDesignRpcApi): CanvasCache {
   let cache = caches.get(environmentId);
   if (!cache) caches.set(environmentId, (cache = createCanvasCache(api(), environmentId)));
   return cache;
@@ -264,10 +261,7 @@ const writesChanged = () => {
  * The cached work with `event`'s delta applied, or null when the cache does not hold exactly
  * the state before it (then the caller refetches). Unchanged parts keep their identity.
  */
-export function applyCanvasFrameDelta(
-  work: CanvasWork,
-  event: CanvasChangedEvent,
-): CanvasWork | null {
+function applyCanvasFrameDelta(work: CanvasWork, event: CanvasChangedEvent): CanvasWork | null {
   const { delta, pageId, frameId, revision, updatedAt, previousUpdatedAt } = event;
   if (!delta || !pageId || !frameId || !revision || !updatedAt) return null;
   if (previousUpdatedAt !== work.updatedAt) return null;
@@ -391,11 +385,6 @@ export function useCanvasCache(): CanvasCache {
   return cache;
 }
 
-/** Like `useCanvasCache`, for surfaces that render outside a scope too (a chat card). */
-export function useOptionalCanvasCache(): CanvasCache | null {
-  return useContext(CanvasCacheContext);
-}
-
 /** Counts a reader and loads the entry on its first read; returns the release. */
 function retainEntry<A>(entry: Entry<A>): () => void {
   entry.readers++;
@@ -477,16 +466,4 @@ export function useCanvasQuery<A>(
   const enabled = options.enabled ?? true;
   const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
   return useEntry(configureQuery(cache, key, fetch, options.live ?? true), enabled);
-}
-
-/** Refetches one keyed read now (after a write the caller knows changed it). */
-export function refetchCanvasQuery(
-  cache: CanvasCache,
-  queryKey: string | readonly unknown[],
-): Promise<void> {
-  const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
-  const entry = stateOf(cache).queries.get(key);
-  if (!entry?.fetch) return Promise.resolve();
-  const fetch = entry.fetch;
-  return runFetch(entry, () => fetch(cache.api), false);
 }

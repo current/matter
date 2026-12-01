@@ -7,7 +7,7 @@ import { CanvasFramePreview } from "./editor/CanvasFramePreview";
 import type { DesignRenderContext } from "./lib/designCanvas";
 
 /** The canvas backdrop, so frames shown outside the editor sit on the same ground. */
-export const CANVAS_SURFACE_CLASS_NAME = "bg-(--canvas-backdrop)";
+const CANVAS_SURFACE_CLASS_NAME = "bg-(--canvas-backdrop)";
 
 const THUMB_HEIGHT = 112;
 const FRAME_GAP = 18;
@@ -23,7 +23,7 @@ const MAX_FITTED_ASPECT = 2.2;
  * One scale for every frame, so their relative sizes read as they do on the canvas; `reserved`
  * px of the strip's width are taken by something else (the "+N" tile and its gap).
  */
-export function canvasFrameStripScale(
+function canvasFrameStripScale(
   frames: readonly Pick<DesignFrame, "width" | "height">[],
   reserved = 0,
 ) {

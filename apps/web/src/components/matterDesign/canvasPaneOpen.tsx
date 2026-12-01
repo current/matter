@@ -73,10 +73,6 @@ export function openCanvasPane(
   );
 }
 
-export function closeCanvasPane(threadRef: ScopedThreadRef, workId: string) {
-  useRightPanelStore.getState().closeSurface(threadRef, matterDesignSurfaceId(workId));
-}
-
 /**
  * Shows the work an agent writes beside the chat that writes it: on that chat's own panel, so
  * background agent work never changes the chat on screen, and without moving focus.
