@@ -78,10 +78,29 @@ it("the fake canvas paces writes as the server does", () => {
   const frame = { id: "f", title: "F", html: "", width: 390, height: 844, expectedRevision: 0 };
   expect(canvas("design_put_frame", { ...ids, frame }).isError).toBe(false);
   expect(edit([insert, insert])).toMatchObject({ isError: true });
-  // Refused calls count too: this is the third write since the last screenshot.
+  expect(edit([insert]).isError).toBe(false);
+  // Refused calls count too: this is the fourth write since the last screenshot.
   expect(edit([insert])).toMatchObject({ isError: true });
   canvas("design_screenshot", { ...ids, frameId: "f" });
   expect(edit([insert]).isError).toBe(false);
+});
+
+it("the fake canvas copies a frame with new layer ids", () => {
+  const canvas = makeFakeCanvas({ guideTopics: { guide: "the guide" }, placeholderPng: "AAAA" });
+  const ids = { workId: "work_1", pageId: "page_1" };
+  canvas("design_create_canvas", { id: "c", title: "T" });
+  const frame = { id: "f", title: "F", html: "<h1>Hi</h1>", width: 390, expectedRevision: 0 };
+  canvas("design_put_frame", { ...ids, frame });
+  const copy = canvas("design_put_frame", {
+    ...ids,
+    fromFrameId: "f",
+    frame: { id: "g", title: "G", expectedRevision: 0 },
+  });
+  expect(copy.isError).toBe(false);
+  const [part] = copy.content;
+  const body = JSON.parse(part?.type === "text" ? part.text : "{}");
+  expect(body).toMatchObject({ frameId: "g", copiedFrom: "f", textLayers: [{ text: "Hi" }] });
+  expect(Object.values(body.elementIds)).not.toContain(Object.keys(body.elementIds)[0]);
 });
 
 it("the fake canvas answers design_icons from the bundled sets", async () => {

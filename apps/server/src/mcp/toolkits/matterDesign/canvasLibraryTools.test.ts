@@ -22,6 +22,7 @@ import {
 } from "../../../matter/design/canvasRenderRequests.ts";
 import { setDesignCanvasEnabled } from "../../../matter/design/designCanvasAccess.ts";
 import { type DesignCall, makeDesignToolOperations } from "./canvasLibraryTools.ts";
+import { GROUP_MAX_CHARS, GROUP_MAX_ELEMENTS } from "./designReview.ts";
 import {
   CANVAS_GUIDE_ROW_EXAMPLE,
   CANVAS_GUIDE_SPAN_EXAMPLE,
@@ -1356,8 +1357,8 @@ const elements = (html: string) =>
 
 it("keeps the guide's own examples within one visual group", () => {
   for (const example of [CANVAS_GUIDE_ROW_EXAMPLE, CANVAS_GUIDE_SPAN_EXAMPLE]) {
-    expect(elements(example)).toBeLessThanOrEqual(12);
-    expect(example.length).toBeLessThanOrEqual(1200);
+    expect(elements(example)).toBeLessThanOrEqual(GROUP_MAX_ELEMENTS);
+    expect(example.length).toBeLessThanOrEqual(GROUP_MAX_CHARS);
   }
 });
 
@@ -1417,15 +1418,16 @@ it("refuses two HTML writes in one batch and asks for a review every few writes"
   expect(refused.isError).toBe(true);
   expect(textOf(refused)).toContain("one visual group per call");
   expect(JSON.stringify(await store.get("work"))).toBe(before);
-  // Calls count, refused ones too: with a window open, the third write waits for a screenshot.
+  // Calls count, refused ones too: with a window open, the fourth write waits for a screenshot.
   openWindow(store, () => ({ png: pngBase64(4, 4), width: 4, height: 4 }));
-  const third = await edit("one", [insert]);
-  expect(third.isError).toBe(true);
-  expect(textOf(third)).toContain("review due");
+  expect(jsonOf(await edit("third", [insert])).next).toContain("design_screenshot next");
+  const fourth = await edit("one", [insert]);
+  expect(fourth.isError).toBe(true);
+  expect(textOf(fourth)).toContain("review due");
   expect((await invoke("design_screenshot", { ...page, frameId: "home" })).isError).not.toBe(true);
   const landed = jsonOf(await edit("one", [insert]));
   expect(Object.keys(landed).at(-1)).toBe("next");
-  expect(landed.next).toContain("design_screenshot after at most 1 more write");
+  expect(landed.next).toContain("design_screenshot after at most 2 more writes");
 });
 
 it("leads a write's result with a notice when the chat's last screenshot got no verdict", async () => {
@@ -1935,6 +1937,144 @@ describe("x-clone in insert_html", () => {
       }),
     );
     expect(unsafe.dropped.join("\n")).toContain("Dropped background on <x-clone");
+  });
+});
+
+describe("copying frames and layers across frames", () => {
+  it("duplicates a frame with design_put_frame fromFrameId, ready to retext", async () => {
+    const { store, invoke } = await setup();
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    const { height: _height, ...hugging } = frame;
+    jsonOf(await invoke("design_put_frame", { ...page, frame: { ...hugging, html: "" } }));
+    jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "hero",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: '<div data-name="Art" style="display:flex"><svg viewBox="0 0 2 2"><rect width="2" height="2"/></svg></div><h1 style="margin:0">Welcome</h1>',
+            },
+          ],
+        },
+      }),
+    );
+    const source = (await store.get("work")).pages[0]!.frames[0]!;
+    const [art, heading] = source.layers.roots;
+    const copied = jsonOf(
+      await invoke("design_put_frame", {
+        ...page,
+        fromFrameId: "home",
+        frame: { id: "step-2", title: "Step 2", expectedRevision: 0 },
+      }),
+    );
+    expect(copied).toMatchObject({
+      frameId: "step-2",
+      copiedFrom: "home",
+      revision: 1,
+      x: source.x + source.width + 80,
+      y: source.y,
+      width: source.width,
+      heightMode: "hug",
+      textLayers: [{ id: expect.any(String), text: "Welcome" }],
+    });
+    // Elements map to their copies; an SVG maps as one layer, its shapes left out.
+    expect(Object.keys(copied.elementIds)).toEqual([art, expect.any(String), heading]);
+    const stored = (await store.get("work")).pages[0]!.frames[1]!;
+    expect(stored.layers.roots).toEqual([copied.elementIds[art!], copied.elementIds[heading!]]);
+    expect(copied.next).toContain("design_screenshot");
+    const retexted = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "step-2",
+          mutationId: "retext",
+          operations: [{ type: "set_text", nodeId: copied.textLayers[0].id, text: "Step two" }],
+        },
+      }),
+    );
+    expect(retexted.revision).toBe(2);
+    const refused = await invoke("design_put_frame", {
+      ...page,
+      fromFrameId: "home",
+      frame: { id: "step-3", title: "Step 3", html: "<p>x</p>", width: 390, expectedRevision: 0 },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("not html, width");
+    const noWidth = await invoke("design_put_frame", {
+      ...page,
+      frame: { id: "bare", title: "Bare", expectedRevision: 0 },
+    });
+    expect(textOf(noWidth)).toContain("frame.width is required");
+  });
+
+  it("clones a layer of another frame and styles a lone text layer's element", async () => {
+    const { store, invoke } = await setup();
+    jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+    jsonOf(await invoke("design_put_frame", { ...page, frame: { ...frame, html: "" } }));
+    jsonOf(
+      await invoke("design_put_frame", {
+        ...page,
+        frame: { ...frame, id: "other", title: "Other", html: "" },
+      }),
+    );
+    const card = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "home",
+          mutationId: "card",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: '<div data-name="Card" style="padding:12px"><p style="margin:0">Plan</p></div>',
+            },
+          ],
+        },
+      }),
+    );
+    await invoke("design_screenshot", { ...page, frameId: "home" }).catch(() => {});
+    const cloned = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        verdict: "Verdict: fine",
+        edit: {
+          frameId: "other",
+          mutationId: "clone",
+          operations: [
+            {
+              type: "insert_html",
+              parentId: null,
+              html: `<x-clone layer-id="${card.createdNodeIds[0]}"></x-clone>`,
+            },
+          ],
+        },
+      }),
+    );
+    const [copy] = cloned.duplicates;
+    expect(copy.textLayers).toEqual([{ id: expect.any(String), text: "Plan" }]);
+    const styled = jsonOf(
+      await invoke("design_edit_layers", {
+        ...page,
+        edit: {
+          frameId: "other",
+          mutationId: "text-style",
+          operations: [
+            { type: "set_styles", nodeId: copy.textLayers[0].id, styles: { color: "#B00020" } },
+          ],
+        },
+      }),
+    );
+    expect(styled.dropped).toEqual([]);
+    const other = (await store.get("work")).pages[0]!.frames.find((item) => item.id === "other")!;
+    const paragraph = other.layers.nodes.find(
+      (node) => node.type === "element" && node.children.includes(copy.textLayers[0].id),
+    );
+    expect(paragraph?.type === "element" && paragraph.attributes.style).toContain("color:#B00020");
   });
 });
 

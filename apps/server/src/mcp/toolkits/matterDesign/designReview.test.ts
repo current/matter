@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   groupLimitError,
+  GROUP_MAX_ELEMENTS,
   htmlGroupSize,
   layoutSlips,
   makeDesignReviewTracker,
@@ -51,12 +52,14 @@ describe("htmlGroupSize", () => {
   });
 
   it("keeps the status bar paste within one group", () => {
-    expect(htmlGroupSize(CANVAS_MOBILE_STATUS_BAR).elements).toBeLessThanOrEqual(12);
+    expect(htmlGroupSize(CANVAS_MOBILE_STATUS_BAR).elements).toBeLessThanOrEqual(
+      GROUP_MAX_ELEMENTS,
+    );
   });
 });
 
 describe("makeDesignReviewTracker", () => {
-  it("refuses a third write without a screenshot while one can be taken", () => {
+  it("refuses a fourth write without a screenshot while one can be taken", () => {
     const review = makeDesignReviewTracker();
     const write = (canReview = true) => {
       const refusal = review.writeCalled("chat", canReview);
@@ -65,6 +68,7 @@ describe("makeDesignReviewTracker", () => {
     const first = write();
     expect(first).toContain("That write added 2 elements");
     expect(first).toContain(`after at most ${WRITES_PER_REVIEW - 1} more write`);
+    expect(write()).toContain("after at most 1 more write");
     expect(write()).toContain("design_screenshot next");
     expect(write()).toContain("Refused, nothing applied: review due");
     // Without a window that can render, nothing is refused.
@@ -85,9 +89,9 @@ describe("makeDesignReviewTracker", () => {
   it("flags oversized groups and layout slips in the same notice", () => {
     const review = makeDesignReviewTracker();
     const wide = row.replace("Row", "Round purchases up to the next dollar into savings");
-    const section = `<div style="display:flex;flex-direction:column;margin:0 16px">${wide.repeat(12)}</div>`;
+    const section = `<div style="display:flex;flex-direction:column;margin:0 16px">${wide.repeat(20)}</div>`;
     const { notice } = review.writeLanded("chat", undefined, [section]);
-    expect(notice).toContain("Group size: this write added 25 elements");
+    expect(notice).toContain("Group size: this write added 41 elements");
     expect(notice).toContain("margin: 0 16px");
   });
 

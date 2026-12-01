@@ -202,10 +202,52 @@ export const makeFakeCanvas = (options: {
     frameById(isRecord(input.edit) ? input.edit.frameId : undefined) ??
     frames[0];
 
+  /** design_put_frame with fromFrameId: the source's layers under new ids, as the server copies. */
+  const copyFrame = (input: Readonly<Record<string, unknown>>, spec: Record<string, unknown>) => {
+    const source = frameById(input.fromFrameId);
+    if (source === undefined)
+      return text(`No frame ${String(input.fromFrameId)}. Read the canvas for frame ids.`, true);
+    if (
+      typeof spec.id !== "string" ||
+      frameById(spec.id) !== undefined ||
+      spec.expectedRevision !== 0
+    )
+      return text(
+        "fromFrameId copies a frame into a new one: give an unused frame.id and expectedRevision 0.",
+        true,
+      );
+    const ids = new Map<string, string>();
+    const layers = source.layers.map((layer) => {
+      const id = `n${nextLayer++}`;
+      ids.set(layer.id, id);
+      return { ...layer, id, parentId: layer.parentId === null ? null : ids.get(layer.parentId)! };
+    });
+    const frame: Frame = {
+      ...source,
+      id: spec.id,
+      title: typeof spec.title === "string" ? spec.title : source.title,
+      revision: 1,
+      layers,
+      sources: [...source.sources],
+    };
+    frames.push(frame);
+    return reviewed(input.verdict, [], {
+      frameId: frame.id,
+      copiedFrom: source.id,
+      revision: 1,
+      rootNodeIds: layers.filter((layer) => layer.parentId === null).map((layer) => layer.id),
+      textLayers: layers.flatMap((layer) =>
+        layer.text === undefined ? [] : [{ id: layer.id, text: layer.text }],
+      ),
+      elementIds: Object.fromEntries(ids),
+    });
+  };
+
   const putFrame = (input: Readonly<Record<string, unknown>>): ToolResult => {
     const due = review.writeCalled(chat, true);
     if (due !== undefined) return text(due, true);
     const spec = isRecord(input.frame) ? input.frame : {};
+    if (input.fromFrameId !== undefined) return copyFrame(input, spec);
     const html = typeof spec.html === "string" ? spec.html : "";
     const existing = frameById(spec.id);
     // Matter Design takes the frame id from the agent; expectedRevision 0 creates it.

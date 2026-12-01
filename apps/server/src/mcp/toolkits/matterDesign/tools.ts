@@ -164,13 +164,24 @@ const UpdatePagesTool = Tool.make("design_update_pages", {
 
 const PutFrameTool = Tool.make("design_put_frame", {
   ...shared,
-  description: `Create a frame (expectedRevision 0) with its width, a clear title, empty html and a frame.style holding layout and text defaults (background: the brief's ground, #FFFFFF by default for product UI); then add content one visual group per design_edit_layers call, never a whole screen here. Widths unless the user gives one: ${DEVICE_SIZES_TEXT}. Leave height out and the frame hugs its content, growing with each write; give a height only for a fixed screen (a phone viewport, a slide). Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Create a frame (expectedRevision 0) with its width, a clear title, empty html and a frame.style holding layout and text defaults (background: the brief's ground, #FFFFFF by default for product UI); then add content one visual group per design_edit_layers call, never a whole screen here. Widths unless the user gives one: ${DEVICE_SIZES_TEXT}. Leave height out and the frame hugs its content, growing with each write; give a height only for a fixed screen (a phone viewport, a slide). To make the next screen of a flow, or a variant, pass fromFrameId: the new frame (only frame.id, title, expectedRevision 0 and optional x, y) copies that frame's size, style and layers with new IDs, beside it on the right; the result lists its textLayers and elementIds (source → copy), so retext and swap what differs with design_edit_layers. Replacing an existing frame (its current revision) gives every layer a new ID, so fix frames with design_edit_layers instead. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPutFrameInput.fields,
     frame: Schema.Struct({
       ...DesignFramePutInput.fields,
+      html: Schema.optional(DesignFramePutInput.fields.html),
+      width: Schema.optional(DesignFramePutInput.fields.width),
       height: Schema.optional(DesignFrameHeight),
     }),
+    fromFrameId: Schema.optional(
+      DesignFrameId.annotate({
+        description:
+          "Copy this frame (all layers, new IDs) into the new frame instead of starting empty.",
+      }),
+    ),
+    fromPageId: Schema.optional(
+      CanvasId.annotate({ description: "The page fromFrameId is on, when not pageId." }),
+    ),
     verdict: Verdict,
   }),
   success: Result,
@@ -260,13 +271,13 @@ const AgentLayersEdit = Schema.Struct({
   ...DesignLayersEditInput.fields,
   operations: DesignLayersEditInput.fields.operations.annotate({
     description:
-      "At most ONE insert_html or replace_html per call (a second is refused and nothing applies): two rows are two calls. set_text, set_styles, duplicate, move and delete batch freely.",
+      "At most ONE insert_html or replace_html per call (a second is refused and nothing applies): two groups are two calls. set_text, set_styles, duplicate, move and delete batch freely.",
   }),
 });
 
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
-  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 12 elements (an inline SVG counts as one) or 1,200 characters: a nav bar, a headline block, one list row, a button row, a card shell. Never a whole screen, card or section in one call: a new section is its container with only the heading, then each row in its own call (parentId the container), so a heading and three rows is four calls. Take design_screenshot after each section and at least every 2 writes (a third write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse it inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a nav bar, a headline block, a list row or two, a button row, a card. Never a whole screen or section in one call: a new section is its container with the heading, then its rows in following calls (parentId the container). Take design_screenshot after each section and at least every 3 writes (a fourth write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse a layer of any frame in this work inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. A whole next screen is design_put_frame with fromFrameId. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasEditLayersInput.fields,
     edit: AgentLayersEdit,
@@ -378,7 +389,7 @@ const FinishTool = Tool.make("design_finish", {
 export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
   failure: shared.failure,
   dependencies: shared.dependencies,
-  description: `See a frame (or a section with layerId, or the whole page) as an image rendered as the user sees it. MANDATORY after each section and at least every 2 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
+  description: `See a frame (or a section with layerId, or the whole page) as an image rendered as the user sees it. MANDATORY after each section and at least every 3 writes: judge it against the guide's review checkpoints, send the one-line verdict with your next write and fix what fails; scale 2 only for small text. Needs an open Matter window. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasPageInput.fields,
     frameId: Schema.optional(DesignFrameId),

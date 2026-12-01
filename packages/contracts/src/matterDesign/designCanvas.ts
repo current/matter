@@ -36,7 +36,7 @@ const LayerString = Schema.String.check(Schema.isMaxLength(DESIGN_CANVAS_MAX_SOU
 /** An agent's HTML write: its description is where agents read the size of one write. */
 const GroupHtml = LayerString.annotate({
   description:
-    "ONE visual group, at most 12 elements (an inline SVG counts as one): one row, one heading block or one button group. A new section is its container with only the heading; its first row is the next call (parentId the container), never in the same HTML.",
+    "ONE visual group, at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a heading block, a row or two, a button group or a card. A new section is its container with the heading; its rows are the next calls (parentId the container).",
 });
 /** Inline declarations of the frame itself (its fill, layout and padding). */
 export const DesignFrameStyle = Schema.String.check(Schema.isMaxLength(16 * 1024));

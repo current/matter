@@ -55,7 +55,12 @@ import {
 import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite.ts";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory.ts";
 import { requireDesignCanvas } from "./designCanvasAccess.ts";
-import { editDesignFrame, putDesignFrame, validateDesignFrame } from "./designCanvasFrames.ts";
+import {
+  copyDesignFrame,
+  editDesignFrame,
+  putDesignFrame,
+  validateDesignFrame,
+} from "./designCanvasFrames.ts";
 import type { DesignLayerEditOptions } from "./designCanvasLayers.ts";
 import { readAuthorizedFileBytes } from "./readAuthorizedFileBytes.ts";
 
@@ -1160,6 +1165,42 @@ export function makeCanvasLibraryStore(stateDir: string) {
       );
       return { work, frame: result.frame, createdNodeIds: [], dropped: result.dropped };
     },
+    /** A new frame on `pageId` copied from `fromFrameId` (on `fromPageId`, else the same page). */
+    copyFrame: async (
+      input: {
+        workId: string;
+        pageId: string;
+        fromPageId?: string | undefined;
+        fromFrameId: string;
+        frame: { id: string; title: string; x?: number | undefined; y?: number | undefined };
+      },
+      authorize?: () => Promise<void>,
+      caller?: CanvasTurnCaller,
+    ) => {
+      const { work, result } = await mutate(
+        input.workId,
+        (current) => {
+          const source = requireFrame(
+            requirePage(current, input.fromPageId ?? input.pageId),
+            input.fromFrameId,
+          );
+          const frame = copyDesignFrame(
+            requirePage(current, input.pageId).frames,
+            source,
+            input.frame,
+          );
+          return {
+            work: withPage(current, input.pageId, (item) => replaceFrame(item, frame)),
+            result: frame,
+            pageId: input.pageId,
+            detail: { frameId: frame.id, revision: frame.revision },
+          };
+        },
+        authorize,
+        caller,
+      );
+      return { work, frame: result };
+    },
     editLayers: async (
       input: CanvasEditLayersInput,
       authorize?: () => Promise<void>,
@@ -1170,11 +1211,14 @@ export function makeCanvasLibraryStore(stateDir: string) {
         input.workId,
         (current) => {
           const page = requirePage(current, input.pageId);
-          const edited = editDesignFrame(
-            requireFrame(page, input.edit.frameId),
-            input.edit,
-            options,
-          );
+          const edited = editDesignFrame(requireFrame(page, input.edit.frameId), input.edit, {
+            ...options,
+            cloneFrom: [page, ...current.pages.filter((item) => item !== page)].flatMap((item) =>
+              item.frames.flatMap((frame) =>
+                frame.id === input.edit.frameId && item === page ? [] : [frame.layers],
+              ),
+            ),
+          });
           const delta =
             edited.applied &&
             edited.frame.lastLayerEdit &&

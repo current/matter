@@ -1904,3 +1904,112 @@ describe("agent layer operations", () => {
     expect(replayed.nodes).toContain(untouched);
   });
 });
+
+describe("frame copies", () => {
+  const copy = (
+    store: Store,
+    frame: { id: string; title: string; x?: number; y?: number },
+    from = { fromFrameId: "home" } as { fromFrameId: string; fromPageId?: string },
+    pageId = "page-main",
+  ) => store.copyFrame({ workId: "work", pageId, ...from, frame });
+
+  it("copies a frame with new layer IDs, its style and height mode, at the end of its row", async () => {
+    const { store } = await setup();
+    await store.create({ id: "work", title: "Work" });
+    await store.putFrame({
+      workId: "work",
+      pageId: "page-main",
+      frame: frameInput("home", { style: "background:#FFF", heightMode: "hug" }),
+    });
+    await store.putFrame({
+      workId: "work",
+      pageId: "page-main",
+      frame: frameInput("below", { x: 0, y: 2000 }),
+    });
+    const source = frameOf(await store.get("work"), "home");
+    const first = await copy(store, { id: "step-2", title: "Step 2" });
+    expect(first.frame).toMatchObject({
+      id: "step-2",
+      title: "Step 2",
+      x: source.x + source.width + 80,
+      y: source.y,
+      width: source.width,
+      height: source.height,
+      heightMode: "hug",
+      style: source.style,
+      revision: 1,
+    });
+    const sourceIds = new Set(source.layers.nodes.map((node) => node.id));
+    expect(first.frame.layers.nodes).toHaveLength(source.layers.nodes.length);
+    for (const node of first.frame.layers.nodes) expect(sourceIds).not.toContain(node.id);
+    expect(serializeDesignLayers(first.frame.layers, false)).toBe(
+      serializeDesignLayers(source.layers, false),
+    );
+    // The next copy goes after the first, not on top of it; a frame in another row is ignored.
+    const second = await copy(store, { id: "step-3", title: "Step 3" });
+    expect(second.frame.x).toBe(first.frame.x + first.frame.width + 80);
+    // A retry answers with the same frame; another copy under a used ID is refused.
+    expect((await copy(store, { id: "step-3", title: "Step 3" })).frame).toEqual(second.frame);
+    await expect(copy(store, { id: "step-3", title: "Other" })).rejects.toThrow(
+      "Frame step-3 already exists",
+    );
+    expect(frameOf(await store.get("work"), "home")).toEqual(source);
+  });
+
+  it("copies a frame from another page of the work to where it is asked", async () => {
+    const { store } = await setup();
+    await workWithFrames(store, "home");
+    await store.changePages({
+      workId: "work",
+      operation: { type: "create", id: "second", title: "Second" },
+    });
+    const copied = await copy(
+      store,
+      { id: "away", title: "Away", x: 40, y: 60 },
+      { fromFrameId: "home", fromPageId: "page-main" },
+      "second",
+    );
+    expect(frameOf(await store.get("work"), "away", "second")).toEqual(copied.frame);
+    expect(copied.frame).toMatchObject({ x: 40, y: 60 });
+    await expect(
+      copy(store, { id: "lost", title: "Lost" }, { fromFrameId: "home" }, "second"),
+    ).rejects.toThrow("Canvas view not found.");
+  });
+
+  it("clones a layer from another frame of the work into inserted HTML", async () => {
+    const { store } = await setup();
+    const work = await workWithFrames(store, "home", "other");
+    const heading = elementNode(frameOf(work, "other"), "h1");
+    const result = await edit(store, "clone-across", [
+      {
+        type: "insert_html",
+        parentId: null,
+        html: `<x-clone layer-id="${heading.id}" style="color:#B00020"></x-clone>`,
+      },
+    ]);
+    const [clone] = result.duplicates;
+    expect(clone!.sourceId).toBe(heading.id);
+    expect(result.frame.layers.roots.at(-1)).toBe(clone!.newId);
+    const copied = result.frame.layers.nodes.find((node) => node.id === clone!.newId);
+    expect(copied).toMatchObject({ type: "element", tag: "h1" });
+    expect(copied?.type === "element" && copied.attributes.style).toContain("color:#B00020");
+    expect(frameOf(await store.get("work"), "other")).toEqual(frameOf(work, "other"));
+  });
+
+  it("styles a text layer's element when the text is its only child, else refuses", async () => {
+    const { store } = await setup();
+    const before = frameOf(await workWithFrames(store, "home"), "home");
+    const heading = elementNode(before, "h1");
+    const result = await edit(store, "text-style", [
+      { type: "set_styles", nodeId: textNode(before, "Hello").id, styles: { color: "#B00020" } },
+    ]);
+    const styled = result.frame.layers.nodes.find((node) => node.id === heading.id);
+    expect(styled?.type === "element" && styled.attributes.style).toContain("color:#B00020");
+    await expect(
+      edit(store, "busy-parent", [
+        { type: "insert_html", parentId: heading.id, html: "<span>!</span>" },
+        { type: "set_styles", nodeId: textNode(before, "Hello").id, styles: { color: "red" } },
+      ]),
+    ).rejects.toThrow(`is a text layer, which takes no styles, attributes or children`);
+  });
+});
