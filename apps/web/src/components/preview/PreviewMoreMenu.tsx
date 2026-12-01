@@ -53,6 +53,8 @@ interface Props {
   profileName: string | undefined;
   findShortcutLabel?: string | null;
   move?: { readonly label: string; readonly onMove: () => void };
+  /** Matter Design's "Snapshot to canvas"; absent while the add-on is off. */
+  snapshot?: { readonly run: () => void; readonly disabledReason: string | null } | null;
 }
 
 const MenuTriggerButton = () => {
@@ -88,6 +90,7 @@ export function PreviewMoreMenu({
   profileName,
   findShortcutLabel,
   move,
+  snapshot,
 }: Props) {
   const gt = useGT();
   const m = useMessages();
@@ -116,6 +119,20 @@ export function PreviewMoreMenu({
             {nativePictureInPicture
               ? gt("Close separate preview window")
               : gt("Open separate preview window")}
+          </MenuItem>
+        ) : null}
+        {snapshot ? (
+          <MenuItem onClick={snapshot.run} disabled={disabled || snapshot.disabledReason !== null}>
+            <span className="flex min-w-0 flex-col">
+              <span>
+                <T>Snapshot to canvas</T>
+              </span>
+              {snapshot.disabledReason ? (
+                <span className="max-w-56 text-muted-foreground text-xs">
+                  {snapshot.disabledReason}
+                </span>
+              ) : null}
+            </span>
           </MenuItem>
         ) : null}
         {move ? <MenuItem onClick={move.onMove}>{move.label}</MenuItem> : null}

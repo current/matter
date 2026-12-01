@@ -1549,6 +1549,7 @@ describe("tool surface and guide", () => {
     // Navigates and resizes the agent's preview tab.
     "design_compare",
     "design_handoff",
+    "design_import_preview",
   ]);
   // Token batches delete and rename; an import overwrites existing token values.
   const destructive = new Set([

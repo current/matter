@@ -18,6 +18,8 @@ import type {
   CanvasImportImageInput,
   CanvasImportProjectTokensInput,
   CanvasImportProjectTokensResult,
+  CanvasImportSnapshotInput,
+  CanvasImportSnapshotResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -65,6 +67,9 @@ export interface MatterDesignApi {
     input: CanvasImportProjectTokensInput,
   ) => Promise<CanvasImportProjectTokensResult>;
   readonly handoffPrompt: (input: CanvasHandoffInput) => Promise<CanvasHandoffPrompt>;
+  readonly importSnapshot: (
+    input: CanvasImportSnapshotInput,
+  ) => Promise<CanvasImportSnapshotResult>;
 }
 
 let installed: MatterDesignApi | null = null;

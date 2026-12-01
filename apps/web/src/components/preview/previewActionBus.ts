@@ -7,7 +7,8 @@ export type PreviewAction =
   | "zoom-in"
   | "zoom-out"
   | "reset-zoom"
-  | "find";
+  | "find"
+  | "snapshot-to-canvas";
 
 const EVENT_NAME = "t3code:preview-action";
 

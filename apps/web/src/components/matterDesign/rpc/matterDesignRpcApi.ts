@@ -23,6 +23,8 @@ import type {
   CanvasImportImageInput,
   CanvasImportProjectTokensInput,
   CanvasImportProjectTokensResult,
+  CanvasImportSnapshotInput,
+  CanvasImportSnapshotResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -74,6 +76,9 @@ export interface MatterDesignRpcApi {
     input: CanvasImportProjectTokensInput,
   ) => Promise<CanvasImportProjectTokensResult>;
   readonly handoffPrompt: (input: CanvasHandoffInput) => Promise<CanvasHandoffPrompt>;
+  readonly importSnapshot: (
+    input: CanvasImportSnapshotInput,
+  ) => Promise<CanvasImportSnapshotResult>;
 }
 
 type Listener = (event: CanvasStreamEvent) => void;
@@ -148,6 +153,7 @@ export function matterDesignApiFor(environmentId: EnvironmentId): MatterDesignRp
     setTokens: run(c.setTokens),
     importProjectTokens: run(c.importProjectTokens),
     handoffPrompt: run(c.handoffPrompt),
+    importSnapshot: run(c.importSnapshot),
   };
   apis.set(environmentId, api);
   return api;

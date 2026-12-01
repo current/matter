@@ -1545,6 +1545,19 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (activeThreadPreviewOpen && previewBridge && matterDesignEnabled) {
+    actionItems.push({
+      kind: "action",
+      value: "snapshot-browser-page-to-canvas",
+      title: gt("Snapshot browser page to canvas"),
+      searchTerms: ["snapshot", "capture", "import", "design", "canvas", "browser", "preview"],
+      icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        dispatchPreviewAction("snapshot-to-canvas");
+      },
+    });
+  }
+
   if (portForwardItem) actionItems.push(portForwardItem);
 
   const promptLinkTarget = paletteRouteTarget
