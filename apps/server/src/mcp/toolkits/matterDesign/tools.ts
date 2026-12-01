@@ -225,10 +225,13 @@ const ReadStylesTool = Tool.make("design_read_styles", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+// An empty Struct advertises `{"not":{"type":"null"}}`, which MCP clients and the Anthropic API reject.
+const NoInput = Schema.Record(Schema.String, Schema.Never);
+
 const ReadSelectionTool = Tool.make("design_read_selection", {
   ...shared,
   description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
-  parameters: Schema.Struct({}),
+  parameters: NoInput,
   success: Result,
 })
   .annotate(Tool.Readonly, true)
@@ -307,7 +310,7 @@ const ReplyCommentTool = Tool.make("design_reply_comment", {
 const FinishTool = Tool.make("design_finish", {
   ...shared,
   description: `MUST call this when you are done creating or editing: it ends your design session and clears the working indicator on the canvas. ${GUIDE_FIRST}`,
-  parameters: Schema.Struct({}),
+  parameters: NoInput,
   success: Result,
 })
   .annotate(Tool.Readonly, false)
