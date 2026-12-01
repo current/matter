@@ -16,7 +16,7 @@ import {
 } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
-import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useLocalStorage } from "../../../hooks/useLocalStorage";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
@@ -105,16 +105,19 @@ import {
   workspaceKind,
   type MatterTimelineSort,
 } from "./matterTimelineSidebar.logic";
-import type {
-  MatterSidebarModel,
-  MatterSidebarProject,
-  MatterThreadMenuAction,
-} from "./useMatterSidebarModel";
+import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
+import {
+  MatterRowTitle,
+  menuAnchorOf,
+  renameTriggers,
+  useMatterPinnedDrag,
+} from "./MatterSidebarActions.matter";
 import { MatterUsagePopover, usageAccountsFor } from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
+const NO_ROWS: ReadonlyArray<MatterThreadItem> = [];
 const FOLDS_STORAGE_KEY = "mattr:sidebar:timeline-folds:v1";
 const METER_LIMIT = 5;
 const Folds = Schema.Record(Schema.String, Schema.Boolean);
@@ -132,19 +135,6 @@ const PR_GLYPH: Record<MatterPullRequestState, typeof PullRequestOpenGlyph> = {
 };
 
 type GT = ReturnType<typeof useGT>;
-type MenuAnchor = MenuPrimitive.Positioner.Props["anchor"];
-
-interface WebThreadMenuState {
-  readonly item: MatterThreadItem;
-  readonly anchor: MenuAnchor;
-}
-
-function pointAnchor(x: number, y: number): MenuAnchor {
-  return {
-    getBoundingClientRect: () => DOMRect.fromRect({ x, y, width: 0, height: 0 }),
-  };
-}
-
 /** Syncs top/bottom scroll fade data attributes without React state updates during scroll. */
 function observeScrollFade(element: HTMLDivElement | null) {
   if (element === null) return;
@@ -303,7 +293,6 @@ interface TimelineRowContext {
   /** The list shows one project, so rows lead with their provider instead of its icon. */
   readonly projectScoped: boolean;
   readonly showRowMenuButton: boolean;
-  readonly openWebMenu: (item: MatterThreadItem, anchor: MenuAnchor) => void;
   readonly revealActiveRow: (row: HTMLElement | null, rowKey: string) => (() => void) | undefined;
   readonly projectByKey: ReadonlyMap<string, MatterSidebarProject>;
 }
@@ -318,30 +307,23 @@ function openRowContextMenu(
   event: ReactMouseEvent,
   model: MatterSidebarModel,
   item: MatterThreadItem,
-  openWebMenu: TimelineRowContext["openWebMenu"],
 ) {
   event.preventDefault();
-  if (hasNativeContextMenu()) {
-    model.actions.openThreadMenu(
-      item,
-      { x: event.clientX, y: event.clientY },
-      contextMenuSourceOf(event),
-    );
-    return;
-  }
-  openWebMenu(item, pointAnchor(event.clientX, event.clientY));
+  model.actions.openThreadMenu(item, menuAnchorOf(event));
 }
 
 function TimelineProjectIcon({
   project,
   onOpen,
+  onMenu,
 }: {
   project: MatterSidebarProject;
   onOpen: () => void;
+  onMenu: (event: ReactMouseEvent) => void;
 }) {
   return (
     <MatterTip label={project.name} side="top">
-      <span className="mlf-proj-icon" onClick={onOpen}>
+      <span className="mlf-proj-icon" onClick={onOpen} onContextMenu={onMenu}>
         <ProjectFavicon project={project.group} className="size-3.5" />
       </span>
     </MatterTip>
@@ -397,7 +379,7 @@ function TimelineRow({
       data-active={active || holdsActive ? "" : undefined}
       data-unread={item.unread ? "" : undefined}
       data-pinned={item.pinned ? "" : undefined}
-      onContextMenu={(event) => openRowContextMenu(event, model, item, context.openWebMenu)}
+      onContextMenu={(event) => openRowContextMenu(event, model, item)}
       onKeyDown={openContextMenuFromKeyboard}
     >
       <button
@@ -407,6 +389,7 @@ function TimelineRow({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
         {rowSummary(item, state, subagentCount, gt)}
@@ -414,14 +397,20 @@ function TimelineRow({
       <span className="mts-l1">
         <span className="mts-pi" aria-hidden>
           {project !== undefined ? (
-            <TimelineProjectIcon project={project} onOpen={() => model.actions.openThread(item)} />
+            <TimelineProjectIcon
+              project={project}
+              onOpen={() => model.actions.openThread(item)}
+              onMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                model.actions.openProjectMenu(project.key, menuAnchorOf(event));
+              }}
+            />
           ) : (
             <MatterProviderMark driver={item.driver} />
           )}
         </span>
-        <span className="mts-t" aria-hidden>
-          {item.title}
-        </span>
+        <MatterRowTitle model={model} item={item} className="mts-t" />
         {item.interactionMode === "goal" ? (
           <TargetGlyph className="mts-goal" role="img" aria-label={gt("Goal mode")} />
         ) : null}
@@ -484,7 +473,7 @@ function TimelineRow({
             aria-haspopup="menu"
             onClick={(event) => {
               event.stopPropagation();
-              context.openWebMenu(item, event.currentTarget);
+              model.actions.openThreadMenu(item, event.currentTarget);
             }}
           >
             <MoreGlyph />
@@ -580,7 +569,7 @@ function TimelineSubagent({
       className="mts-sub"
       data-matter-timeline-subagent={item.key}
       data-active={active ? "" : undefined}
-      onContextMenu={(event) => openRowContextMenu(event, model, item, context.openWebMenu)}
+      onContextMenu={(event) => openRowContextMenu(event, model, item)}
       onKeyDown={openContextMenuFromKeyboard}
     >
       <button
@@ -590,6 +579,7 @@ function TimelineSubagent({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
         {item.providerName === null ? statusText : `${statusText}, ${item.providerName}`}
@@ -598,7 +588,7 @@ function TimelineSubagent({
       <span className="mts-pi">
         <MatterProviderMark driver={item.driver} />
       </span>
-      <span className="mts-st">{item.title}</span>
+      <MatterRowTitle model={model} item={item} className="mts-st" />
       {context.showRowMenuButton ? (
         <button
           type="button"
@@ -607,7 +597,7 @@ function TimelineSubagent({
           aria-haspopup="menu"
           onClick={(event) => {
             event.stopPropagation();
-            context.openWebMenu(item, event.currentTarget);
+            model.actions.openThreadMenu(item, event.currentTarget);
           }}
         >
           <MoreGlyph />
@@ -720,6 +710,7 @@ function TimelineSection({
     ? section.items
     : section.items.filter((item) => item.key === context.openRowKey);
   const listId = `mlf-section-${section.id}`;
+  const pinnedDrag = useMatterPinnedDrag(model, section.kind === "pinned" ? rows : NO_ROWS);
   const hiddenUnread = !open && section.items.some((item) => item.unread && !rows.includes(item));
   return (
     <section aria-label={label} data-matter-timeline-section={section.id}>
@@ -752,7 +743,7 @@ function TimelineSection({
       {rows.length > 0 || (open && footer !== null) ? (
         <ul id={listId} role="list" className="mts-rows mlf-rows" data-density={section.density}>
           {rows.map((item) => (
-            <li key={item.key}>
+            <li key={item.key} {...pinnedDrag(item)}>
               <TimelineRow model={model} item={item} density={section.density} context={context} />
               <TimelineSubagents model={model} parent={item} context={context} />
             </li>
@@ -839,62 +830,6 @@ function TimelineMeters({
   );
 }
 
-function TimelineWebContextMenu({
-  menu,
-  onClose,
-  onAction,
-}: {
-  menu: WebThreadMenuState | null;
-  onClose: () => void;
-  onAction: (item: MatterThreadItem, action: MatterThreadMenuAction) => void;
-}) {
-  const gt = useGT();
-  const item = menu?.item ?? null;
-  const run = (action: MatterThreadMenuAction) => {
-    if (item === null) return;
-    onClose();
-    onAction(item, action);
-  };
-  return (
-    <MenuPrimitive.Root
-      open={menu !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <MatterMenuPopup anchor={menu?.anchor} align="start" side="bottom">
-        {item !== null ? (
-          <>
-            <MatterMenuItem label={gt("Open thread")} onClick={() => run("open")} />
-            <MenuPrimitive.Separator className="mfs-menu-sep" />
-            <MatterMenuItem
-              label={item.pinned ? gt("Unpin") : gt("Pin")}
-              onClick={() => run(item.pinned ? "unpin" : "pin")}
-            />
-            <MatterMenuItem
-              label={item.unread ? gt("Mark as read") : gt("Mark as unread")}
-              onClick={() => run(item.unread ? "mark-read" : "mark-unread")}
-            />
-            <MatterMenuItem
-              label={item.settled ? gt("Unsettle") : gt("Settle")}
-              onClick={() => run(item.settled ? "unsettle" : "settle")}
-            />
-            <MatterMenuItem label={gt("Copy link")} onClick={() => run("copy-link")} />
-            {item.projectKey !== null ? (
-              <MatterMenuItem
-                label={gt("Project settings")}
-                onClick={() => run("project-settings")}
-              />
-            ) : null}
-            <MenuPrimitive.Separator className="mfs-menu-sep" />
-            <MatterMenuItem label={gt("Archive")} onClick={() => run("archive")} />
-          </>
-        ) : null}
-      </MatterMenuPopup>
-    </MenuPrimitive.Root>
-  );
-}
-
 /**
  * The feed leads with what waits on you and what is working, rows lead with their project's icon
  * and say what they wait on or how long they have run, older threads drop to one line under dated
@@ -922,7 +857,6 @@ export function MatterTimelineSidebar({
   >(FOLDS_STORAGE_KEY, NO_FOLDS, Folds);
   const [filter, setFilter] = useState<MatterListFilter>("all");
   const [expandedSubagents, setExpandedSubagents] = useState<ReadonlySet<string>>(new Set());
-  const [webMenu, setWebMenu] = useState<WebThreadMenuState | null>(null);
   const [fallbackReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -999,7 +933,6 @@ export function MatterTimelineSidebar({
     sort,
     projectScoped: projectFilter !== null,
     showRowMenuButton: !hasNativeContextMenu() || isMobile,
-    openWebMenu: (item, anchor) => setWebMenu({ item, anchor }),
     revealActiveRow,
     projectByKey: new Map(projects.map((project) => [project.key, project])),
   };
@@ -1025,14 +958,6 @@ export function MatterTimelineSidebar({
   const newThreadHint = shortcutLabelForCommand(keybindings, "chat.new");
   const searchHint = shortcutLabelForCommand(keybindings, "commandPalette.toggle");
   const onSettings = pathname.startsWith("/settings");
-
-  const handleWebAction = (item: MatterThreadItem, action: MatterThreadMenuAction) => {
-    if (actions.runThreadAction) {
-      actions.runThreadAction(item, action);
-      return;
-    }
-    if (action === "open") actions.openThread(item);
-  };
 
   return (
     <div className="mfs mts mlf" data-matter-sidebar="timeline">
@@ -1384,12 +1309,6 @@ export function MatterTimelineSidebar({
         ) : null}
         <MatterCrew crew={crew} nowMs={nowMs} />
       </div>
-
-      <TimelineWebContextMenu
-        menu={webMenu}
-        onClose={() => setWebMenu(null)}
-        onAction={handleWebAction}
-      />
 
       <div className="mfs-notices">
         <SidebarProviderUpdatePill />

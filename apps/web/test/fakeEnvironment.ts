@@ -250,6 +250,8 @@ export interface FakeThread {
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
   /** Defaults to Default. */
   readonly interactionMode?: OrchestrationV2ThreadShell["interactionMode"];
+  /** Shell fields to seed, such as pin, snooze or settle state. */
+  readonly shell?: Partial<OrchestrationV2ThreadShell>;
 }
 
 /** A thread of `turns` user prompts, each answered in markdown with a list and inline code. */
@@ -364,6 +366,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     settledAt: thread.olderSettled ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
+    ...thread.shell,
   };
 }
 

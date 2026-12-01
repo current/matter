@@ -2,6 +2,7 @@ import { isElectron } from "../../../env";
 import type { SidebarRouteReveal } from "../routeReveal";
 import { SidebarChromeHeader } from "../SidebarChrome";
 import { MatterDefaultSidebar } from "./MatterDefaultSidebar";
+import { MatterSidebarMenus } from "./MatterSidebarActions.matter";
 import { MatterSpacesSidebar } from "./MatterSpacesSidebar";
 import { MatterStatusLine } from "./MatterStatusLine";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
@@ -31,6 +32,7 @@ export function MatterCustomSidebarHost({
       ) : (
         <MatterDefaultSidebar model={model} />
       )}
+      <MatterSidebarMenus model={model} />
     </div>
   );
 }

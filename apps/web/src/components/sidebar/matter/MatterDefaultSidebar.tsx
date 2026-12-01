@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 
-import { contextMenuSourceOf } from "../../../contextMenuSource";
+import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { IssueGlyph } from "../../issue/issuePresentation";
@@ -57,6 +57,7 @@ import {
 } from "./matterSidebarStore";
 import { MatterGoalModeGlyph } from "../../chat/MatterComposerModeControl.matter";
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
+import { MatterRowTitle, menuAnchorOf, renameTriggers } from "./MatterSidebarActions.matter";
 import { MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const SUBAGENT_PREVIEW_LIMIT = 5;
@@ -75,11 +76,7 @@ const PR_GLYPH = {
 function rowMenuHandler(model: MatterSidebarModel, item: MatterThreadItem) {
   return (event: ReactMouseEvent) => {
     event.preventDefault();
-    model.actions.openThreadMenu(
-      item,
-      { x: event.clientX, y: event.clientY },
-      contextMenuSourceOf(event),
-    );
+    model.actions.openThreadMenu(item, menuAnchorOf(event));
   };
 }
 
@@ -129,6 +126,7 @@ function SubagentRow({
         data-active={active ? "" : undefined}
         data-done={status.tone === "done" || status.tone === "failed" ? "" : undefined}
         onContextMenu={onContextMenu}
+        onKeyDown={openContextMenuFromKeyboard}
       >
         <button
           type="button"
@@ -136,11 +134,12 @@ function SubagentRow({
           aria-label={item.title}
           aria-current={active ? "page" : undefined}
           onClick={() => model.actions.openThread(item)}
+          {...renameTriggers(model, item)}
         />
         <span className="mfs-pm">
           <MatterProviderMark driver={item.driver} />
         </span>
-        <span className="mfs-t">{item.title}</span>
+        <MatterRowTitle model={model} item={item} className="mfs-t" />
         <span className="mfs-st" data-tone={status.tone}>
           {label}
         </span>
@@ -178,6 +177,7 @@ function ThreadRow({
         data-active={active ? "" : undefined}
         data-unread={item.unread || item.attention === "needs" ? "" : undefined}
         onContextMenu={onContextMenu}
+        onKeyDown={openContextMenuFromKeyboard}
       >
         <button
           type="button"
@@ -185,6 +185,7 @@ function ThreadRow({
           aria-label={item.title}
           aria-current={active ? "page" : undefined}
           onClick={() => model.actions.openThread(item)}
+          {...renameTriggers(model, item)}
         />
         <span className="mfs-pm" data-parent={hasSubagents ? "" : undefined}>
           <MatterProviderMark driver={item.driver} />
@@ -207,7 +208,7 @@ function ThreadRow({
             </button>
           ) : null}
         </span>
-        <span className="mfs-t">{item.title}</span>
+        <MatterRowTitle model={model} item={item} className="mfs-t" />
         <MatterGoalModeGlyph mode={item.interactionMode} />
         <ThreadTrailing item={item} nowMs={model.nowMs} />
       </div>
@@ -271,7 +272,19 @@ function ThreadGroup({
           type="button"
           className="mfs-lab"
           aria-expanded={!collapsed}
+          data-menu-open={
+            model.menu?.kind === "project" && model.menu.project.key === group.key ? "" : undefined
+          }
           onClick={onToggleCollapsed}
+          onContextMenu={
+            group.key === null
+              ? undefined
+              : (event) => {
+                  event.preventDefault();
+                  model.actions.openProjectMenu(group.key!, menuAnchorOf(event));
+                }
+          }
+          onKeyDown={group.key === null ? undefined : openContextMenuFromKeyboard}
         >
           <span>{name}</span>
           <em>{group.items.length}</em>
@@ -597,6 +610,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
                     className="mfs-row"
                     data-active={item.key === activeThreadKey ? "" : undefined}
                     onContextMenu={rowMenuHandler(model, item)}
+                    onKeyDown={openContextMenuFromKeyboard}
                   >
                     <button
                       type="button"
@@ -611,7 +625,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
                     <span className="mfs-pm">
                       <MatterProviderMark driver={item.driver} />
                     </span>
-                    <span className="mfs-t">{item.title}</span>
+                    <MatterRowTitle model={model} item={item} className="mfs-t" />
                     <span className="mfs-a">{compactAge(item.activityAt, nowMs)}</span>
                   </div>
                 </li>

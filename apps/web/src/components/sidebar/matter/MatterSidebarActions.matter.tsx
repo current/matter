@@ -1,0 +1,539 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { AuthOrchestrationOperateScope, type ContextMenuItem } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import {
+  ArchiveIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CopyIcon,
+  EyeOffIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  FolderTreeIcon,
+  GitBranchIcon,
+  HashIcon,
+  LaptopIcon,
+  MailIcon,
+  MailOpenIcon,
+  MessageSquareIcon,
+  MessageSquarePlusIcon,
+  PinIcon,
+  PinOffIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+  SquarePenIcon,
+  TextSearchIcon,
+  TimerIcon,
+  Trash2Icon,
+  Undo2Icon,
+  UserPlusIcon,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
+
+import { contextMenuSourceOf } from "../../../contextMenuSource";
+import { useCopyToClipboard } from "../../../hooks/useCopyToClipboard";
+import { useProjectPin } from "../../../hooks/useProjectGroupUpdate";
+import { useAcknowledgeThreadWoke } from "../../../hooks/useThreadActions";
+import { useThreadActionMenu } from "../../../hooks/useThreadActionMenu";
+import { readThreadShell, useProjects } from "../../../state/entities";
+import { readEnvironmentScope } from "../../../state/session";
+import { canShareWithGuestAtom } from "../../chat/guestShareAvailability";
+import type { ThreadActionMenuId } from "../../threadActionMenu.logic";
+import { stackedThreadToast, toastManager } from "../../ui/toast";
+import { renderClosingPositioner } from "../../ui/closing-positioner";
+import type { MatterThreadItem } from "./matterSidebar.logic";
+import type {
+  MatterMenuAnchor,
+  MatterSidebarModel,
+  MatterSidebarProject,
+} from "./useMatterSidebarModel";
+
+// Upstream's menu builders name icons for the native menu; the popover draws the same glyphs.
+const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
+  archive: ArchiveIcon,
+  clock: ClockIcon,
+  copy: CopyIcon,
+  "eye-off": EyeOffIcon,
+  folder: FolderIcon,
+  "folder-plus": FolderPlusIcon,
+  "folder-tree": FolderTreeIcon,
+  "git-branch": GitBranchIcon,
+  hash: HashIcon,
+  mail: MailIcon,
+  "mail-open": MailOpenIcon,
+  "message-square": MessageSquareIcon,
+  "message-square-plus": MessageSquarePlusIcon,
+  "monitor-up": LaptopIcon,
+  pencil: SquarePenIcon,
+  pin: PinIcon,
+  "pin-off": PinOffIcon,
+  "refresh-cw": RefreshCwIcon,
+  settings: SettingsIcon,
+  "square-pen": SquarePenIcon,
+  "text-search": TextSearchIcon,
+  timer: TimerIcon,
+  trash: Trash2Icon,
+  undo: Undo2Icon,
+  "user-plus": UserPlusIcon,
+};
+
+type PositionerAnchor = MenuPrimitive.Positioner.Props["anchor"];
+
+function toPositionerAnchor(anchor: MatterMenuAnchor): PositionerAnchor {
+  if (anchor instanceof Element) return anchor;
+  const { x, y } = anchor;
+  return { getBoundingClientRect: () => DOMRect.fromRect({ x, y, width: 0, height: 0 }) };
+}
+
+/** Where a row's context menu opens: the pointer, or the row's lower edge from the keyboard. */
+export function menuAnchorOf(event: MouseEvent<Element>): MatterMenuAnchor {
+  return contextMenuSourceOf(event) === "keyboard"
+    ? event.currentTarget
+    : { x: event.clientX, y: event.clientY };
+}
+
+function MenuEntries<Id extends string>({
+  items,
+  onSelect,
+}: {
+  items: ReadonlyArray<ContextMenuItem<Id>>;
+  onSelect: (id: Id) => void;
+}) {
+  const withIcons = items.some((item) => item.icon !== undefined || item.checked !== undefined);
+  return items.map((item, index) => {
+    const Icon = item.icon === undefined ? undefined : MENU_ICONS[item.icon];
+    const lead = !withIcons ? null : item.checked ? (
+      <CheckIcon aria-hidden className="mfs-menu-check" />
+    ) : Icon !== undefined ? (
+      <Icon aria-hidden />
+    ) : (
+      <span className="mfs-menu-gap" aria-hidden />
+    );
+    const separator =
+      item.separatorBefore && index > 0 ? (
+        <MenuPrimitive.Separator className="mfs-menu-sep" />
+      ) : null;
+    if (item.header) {
+      return (
+        <Fragment key={item.id}>
+          {separator}
+          <div className="mfs-menu-label">{item.label}</div>
+        </Fragment>
+      );
+    }
+    if (item.children !== undefined) {
+      return (
+        <Fragment key={item.id}>
+          {separator}
+          <MenuPrimitive.SubmenuRoot>
+            <MenuPrimitive.SubmenuTrigger className="mfs-menu-item" disabled={item.disabled}>
+              {lead}
+              <span className="mfs-menu-text">{item.label}</span>
+              <ChevronRightIcon aria-hidden className="mfs-menu-sub" />
+            </MenuPrimitive.SubmenuTrigger>
+            <MenuPrimitive.Portal>
+              <MenuPrimitive.Positioner
+                side="inline-end"
+                align="start"
+                alignOffset={-4}
+                sideOffset={2}
+                className="z-[130]"
+              >
+                <MenuPrimitive.Popup className="dropdown-glass mfs-menu outline-none [-webkit-app-region:no-drag]">
+                  <MenuEntries items={item.children} onSelect={onSelect} />
+                </MenuPrimitive.Popup>
+              </MenuPrimitive.Positioner>
+            </MenuPrimitive.Portal>
+          </MenuPrimitive.SubmenuRoot>
+        </Fragment>
+      );
+    }
+    return (
+      <Fragment key={item.id}>
+        {separator}
+        <MenuPrimitive.Item
+          className="mfs-menu-item"
+          disabled={item.disabled}
+          data-destructive={item.destructive ? "" : undefined}
+          onClick={() => onSelect(item.id)}
+        >
+          {lead}
+          <span className="mfs-menu-text">{item.label}</span>
+          {item.detail ? <em>{item.detail}</em> : null}
+        </MenuPrimitive.Item>
+      </Fragment>
+    );
+  });
+}
+
+/** Draws a native-menu item list as the rail's frosted popover, submenus included. */
+function MatterContextMenu<Id extends string>({
+  open,
+  anchor,
+  label,
+  items,
+  onClose,
+  onClosed,
+  onSelect,
+}: {
+  open: boolean;
+  anchor: MatterMenuAnchor;
+  label: string;
+  items: ReadonlyArray<ContextMenuItem<Id>>;
+  onClose: () => void;
+  onClosed: () => void;
+  onSelect: (id: Id) => void;
+}) {
+  return (
+    <MenuPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClosed();
+      }}
+    >
+      <MenuPrimitive.Portal>
+        <MenuPrimitive.Positioner
+          align="start"
+          side="bottom"
+          anchor={toPositionerAnchor(anchor)}
+          sideOffset={4}
+          collisionPadding={{ top: 44, right: 8, bottom: 8, left: 8 }}
+          className="z-[130]"
+          render={renderClosingPositioner}
+        >
+          <MenuPrimitive.Popup
+            aria-label={label}
+            className="dropdown-glass mfs-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
+          >
+            <MenuEntries
+              items={items}
+              onSelect={(id) => {
+                onClose();
+                onSelect(id);
+              }}
+            />
+          </MenuPrimitive.Popup>
+        </MenuPrimitive.Positioner>
+      </MenuPrimitive.Portal>
+    </MenuPrimitive.Root>
+  );
+}
+
+type MatterThreadMenuId = ThreadActionMenuId | "matter:mark-read";
+
+function ThreadMenu({
+  model,
+  item,
+  anchor,
+  open,
+  onClosed,
+}: {
+  model: MatterSidebarModel;
+  item: MatterThreadItem;
+  anchor: MatterMenuAnchor;
+  open: boolean;
+  onClosed: () => void;
+}) {
+  const gt = useGT();
+  const projects = useProjects();
+  const markThreadRead = useAcknowledgeThreadWoke();
+  const canShareWithGuest = useAtomValue(canShareWithGuestAtom(item.ref.environmentId));
+  const shell = readThreadShell(item.ref);
+  const projectCwd =
+    projects.find(
+      (project) =>
+        project.environmentId === item.ref.environmentId && project.id === shell?.projectId,
+    )?.workspaceRoot ?? null;
+  const { readMenu } = useThreadActionMenu({
+    threadRef: item.ref,
+    projectCwd,
+    onStartRename: () => model.actions.startRename(item),
+    canShareWithGuest,
+  });
+  const menu = readMenu();
+  if (menu === null) return null;
+  // Upstream offers Mark unread only; an unread row gets its reverse in the same place.
+  const markRead: ContextMenuItem<MatterThreadMenuId> = {
+    id: "matter:mark-read",
+    label: gt("Mark as read"),
+    icon: "mail",
+  };
+  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
+  const items = !item.unread
+    ? upstream
+    : upstream.some((entry) => entry.id === "mark-unread")
+      ? upstream.map((entry) => (entry.id === "mark-unread" ? markRead : entry))
+      : upstream.flatMap((entry) => (entry.id === "rename" ? [entry, markRead] : [entry]));
+  return (
+    <MatterContextMenu
+      open={open}
+      anchor={anchor}
+      label={gt("Actions for {title}", { title: item.title })}
+      items={items}
+      onClose={model.actions.closeMenu}
+      onClosed={onClosed}
+      onSelect={(id) => {
+        if (id === "matter:mark-read") {
+          markThreadRead(item.ref, new Date().toISOString());
+          return;
+        }
+        void menu.run(id);
+      }}
+    />
+  );
+}
+
+type ProjectMenuId = "new-thread" | "copy-path" | "pin" | "unpin" | "project-settings";
+
+function ProjectMenu({
+  model,
+  project,
+  anchor,
+  open,
+  onClosed,
+}: {
+  model: MatterSidebarModel;
+  project: MatterSidebarProject;
+  anchor: MatterMenuAnchor;
+  open: boolean;
+  onClosed: () => void;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
+  const { copyToClipboard } = useCopyToClipboard<{ path: string }>({
+    onError: () =>
+      toastManager.add(stackedThreadToast({ type: "error", title: gt("Failed to copy path") })),
+  });
+  const { group } = project;
+  const items: ReadonlyArray<ContextMenuItem<ProjectMenuId>> = [
+    { id: "new-thread", label: gt("New thread"), icon: "square-pen" },
+    { id: "copy-path", label: gt("Copy path"), icon: "copy" },
+    ...(canPinProjectGroup(group)
+      ? [
+          group.pinned
+            ? { id: "unpin" as const, label: gt("Unpin project"), icon: "pin-off" }
+            : { id: "pin" as const, label: gt("Pin project"), icon: "pin" },
+        ]
+      : []),
+    {
+      id: "project-settings",
+      label: gt("Project settings"),
+      icon: "settings",
+      separatorBefore: true,
+    },
+  ];
+  return (
+    <MatterContextMenu
+      open={open}
+      anchor={anchor}
+      label={gt("Actions for {project}", { project: project.name })}
+      items={items}
+      onClose={model.actions.closeMenu}
+      onClosed={onClosed}
+      onSelect={(id) => {
+        switch (id) {
+          case "new-thread":
+            model.actions.newThread(project.key);
+            return;
+          case "copy-path":
+            copyToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+            return;
+          case "pin":
+          case "unpin":
+            setProjectGroupPinned(group, id === "pin");
+            return;
+          case "project-settings":
+            void navigate({ to: "/projects/$projectKey", params: { projectKey: project.key } });
+            return;
+        }
+      }}
+    />
+  );
+}
+
+/**
+ * The one thread or project menu every Matter layout opens. It keeps the last menu drawn while
+ * the popover plays its exit, then unmounts it so no menu hooks run while nothing is open.
+ */
+export function MatterSidebarMenus({ model }: { model: MatterSidebarModel }) {
+  const [shown, setShown] = useState(model.menu);
+  if (model.menu !== null && model.menu !== shown) setShown(model.menu);
+  if (shown === null) return null;
+  const open = model.menu !== null;
+  const onClosed = () => setShown(null);
+  return shown.kind === "thread" ? (
+    <ThreadMenu
+      key={shown.item.key}
+      model={model}
+      item={shown.item}
+      anchor={shown.anchor}
+      open={open}
+      onClosed={onClosed}
+    />
+  ) : (
+    <ProjectMenu
+      key={shown.project.key}
+      model={model}
+      project={shown.project}
+      anchor={shown.anchor}
+      open={open}
+      onClosed={onClosed}
+    />
+  );
+}
+
+function canOperate(item: MatterThreadItem) {
+  return readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope);
+}
+
+/** F2 or a double-click on a row starts renaming it in place, as in the classic sidebar. */
+export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem) {
+  return {
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "F2" || event.target !== event.currentTarget || !canOperate(item)) return;
+      event.preventDefault();
+      model.actions.startRename(item);
+    },
+    onDoubleClick: (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!canOperate(item)) return;
+      event.preventDefault();
+      model.actions.startRename(item);
+    },
+  };
+}
+
+function RenameInput({ model, item }: { model: MatterSidebarModel; item: MatterThreadItem }) {
+  const gt = useGT();
+  const [title, setTitle] = useState(item.title);
+  // Enter and Escape blur the input as it unmounts; that blur must not commit again.
+  const settled = useRef(false);
+  const finish = (commit: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    if (commit) model.actions.commitRename(item, title);
+    else model.actions.cancelRename();
+  };
+  return (
+    <input
+      autoFocus
+      className="mfs-rename"
+      value={title}
+      dir="auto"
+      aria-label={gt("Thread title")}
+      onChange={(event) => setTitle(event.currentTarget.value)}
+      onFocus={(event) => event.currentTarget.select()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(true);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
+      }}
+      onBlur={() => finish(true)}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.stopPropagation()}
+    />
+  );
+}
+
+/** A row's title, or the field that edits it while the row is being renamed. */
+export function MatterRowTitle({
+  model,
+  item,
+  className,
+  labelled = true,
+}: {
+  model: MatterSidebarModel;
+  item: MatterThreadItem;
+  className: string;
+  /** False when the title is the row's accessible name rather than a copy of its label. */
+  labelled?: boolean;
+}) {
+  if (model.renamingKey === item.key) return <RenameInput model={model} item={item} />;
+  return (
+    <span className={className} aria-hidden={labelled ? true : undefined}>
+      {item.title}
+    </span>
+  );
+}
+
+const PINNED_DRAG_TYPE = "application/x-matter-pinned-thread";
+
+/**
+ * Drag to reorder inside a Pinned section, written through upstream's pin order keys. Rows from
+ * a connection that can't change threads don't drag, and a drop that changes nothing writes
+ * nothing.
+ */
+export function useMatterPinnedDrag(
+  model: MatterSidebarModel,
+  pinned: ReadonlyArray<MatterThreadItem>,
+) {
+  const [drag, setDrag] = useState<{
+    readonly key: string;
+    readonly over: string | null;
+    readonly edge: "before" | "after";
+  } | null>(null);
+  return (item: MatterThreadItem) => {
+    if (pinned.length < 2 || model.renamingKey === item.key) return {};
+    if (!pinned.some((entry) => entry.key === item.key)) return {};
+    const draggable = canOperate(item);
+    const dropping = drag !== null && drag.over === item.key && drag.key !== item.key;
+    return {
+      draggable,
+      "data-matter-pinned-drag": "",
+      "data-dragging": drag?.key === item.key ? "" : undefined,
+      "data-drop": dropping ? drag.edge : undefined,
+      onDragStart: (event: DragEvent) => {
+        if (!draggable) return;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(PINNED_DRAG_TYPE, item.key);
+        setDrag({ key: item.key, over: null, edge: "before" });
+      },
+      onDragOver: (event: DragEvent) => {
+        if (drag === null || !event.dataTransfer.types.includes(PINNED_DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const edge = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+        if (drag.over !== item.key || drag.edge !== edge) {
+          setDrag({ ...drag, over: item.key, edge });
+        }
+      },
+      onDrop: (event: DragEvent) => {
+        if (drag === null || !event.dataTransfer.types.includes(PINNED_DRAG_TYPE)) return;
+        event.preventDefault();
+        setDrag(null);
+        const current = pinned.map((entry) => entry.key);
+        const next = current.filter((key) => key !== drag.key);
+        const at = next.indexOf(item.key);
+        if (at === -1) return;
+        next.splice(drag.edge === "after" ? at + 1 : at, 0, drag.key);
+        if (next.every((key, index) => key === current[index])) return;
+        model.actions.reorderPinned(next, drag.key);
+      },
+      onDragEnd: () => setDrag(null),
+    };
+  };
+}

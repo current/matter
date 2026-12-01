@@ -11,7 +11,7 @@ import {
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
-import { contextMenuSourceOf } from "../../../contextMenuSource";
+import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { cn } from "../../../lib/utils";
 import { formatRelativeTime } from "../../../timestampFormat";
@@ -20,7 +20,13 @@ import { BOT_ACTIVITY_LABELS } from "../../bots/botActivity";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import type { MatterThreadItem } from "./matterSidebar.logic";
-import type { MatterSidebarActions } from "./useMatterSidebarModel";
+import {
+  MatterRowTitle,
+  menuAnchorOf,
+  renameTriggers,
+  type useMatterPinnedDrag,
+} from "./MatterSidebarActions.matter";
+import type { MatterSidebarModel } from "./useMatterSidebarModel";
 
 /** A hover label for an icon-only control. */
 export function MatterTip({
@@ -82,27 +88,62 @@ export function MatterThreadRow({
   meta,
   subtitle,
   trailing,
-  actions,
+  model,
+  dragProps,
 }: {
   item: MatterThreadItem;
   active: boolean;
   meta?: ReactNode;
   subtitle?: ReactNode;
   trailing?: ReactNode;
-  actions: MatterSidebarActions;
+  model: MatterSidebarModel;
+  /** Drag-to-reorder handlers, for rows in a Pinned section. */
+  dragProps?: ReturnType<ReturnType<typeof useMatterPinnedDrag>>;
 }) {
   const onContextMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
-    actions.openThreadMenu(
-      item,
-      { x: event.clientX, y: event.clientY },
-      contextMenuSourceOf(event),
-    );
+    model.actions.openThreadMenu(item, menuAnchorOf(event));
   };
   const hasTrailing = trailing !== undefined && trailing !== null;
+  const bodyClassName = cn(
+    "flex min-w-0 flex-1 cursor-pointer gap-2 rounded-md px-2 text-left text-sm leading-snug outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset",
+    subtitle ? "items-start py-1.5" : "h-7 items-center",
+    hasTrailing
+      ? "pr-1.5"
+      : active
+        ? "bg-sidebar-row-active text-sidebar-foreground transition-colors"
+        : "text-sidebar-foreground/90 transition-colors hover:bg-sidebar-row-hover",
+  );
+  const body = (
+    <>
+      <MatterStatusDot item={item} className={subtitle ? "mt-[5px]" : undefined} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <MatterRowTitle
+          model={model}
+          item={item}
+          labelled={false}
+          className={cn(
+            "truncate",
+            (item.unread || active) && "font-medium text-sidebar-foreground",
+          )}
+        />
+        {subtitle ? (
+          <span className="mt-0.5 truncate text-2xs leading-tight text-sidebar-muted-foreground">
+            {subtitle}
+          </span>
+        ) : null}
+      </span>
+      {meta ? (
+        <span className="shrink-0 text-2xs tabular-nums text-sidebar-muted-foreground/85">
+          {meta}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <li
       data-matter-thread-row={item.key}
+      {...dragProps}
       className={cn(
         "flex items-center rounded-md transition-colors",
         hasTrailing
@@ -112,43 +153,24 @@ export function MatterThreadRow({
           : undefined,
       )}
     >
-      <button
-        type="button"
-        aria-current={active ? "page" : undefined}
-        onClick={() => actions.openThread(item)}
-        onContextMenu={onContextMenu}
-        className={cn(
-          "flex min-w-0 flex-1 cursor-pointer gap-2 rounded-md px-2 text-left text-sm leading-snug outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset",
-          subtitle ? "items-start py-1.5" : "h-7 items-center",
-          hasTrailing
-            ? "pr-1.5"
-            : active
-              ? "bg-sidebar-row-active text-sidebar-foreground transition-colors"
-              : "text-sidebar-foreground/90 transition-colors hover:bg-sidebar-row-hover",
-        )}
-      >
-        <MatterStatusDot item={item} className={subtitle ? "mt-[5px]" : undefined} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cn(
-              "truncate",
-              (item.unread || active) && "font-medium text-sidebar-foreground",
-            )}
-          >
-            {item.title}
-          </span>
-          {subtitle ? (
-            <span className="mt-0.5 truncate text-2xs leading-tight text-sidebar-muted-foreground">
-              {subtitle}
-            </span>
-          ) : null}
-        </span>
-        {meta ? (
-          <span className="shrink-0 text-2xs tabular-nums text-sidebar-muted-foreground/85">
-            {meta}
-          </span>
-        ) : null}
-      </button>
+      {model.renamingKey === item.key ? (
+        <div className={bodyClassName}>{body}</div>
+      ) : (
+        <button
+          type="button"
+          aria-current={active ? "page" : undefined}
+          onClick={() => model.actions.openThread(item)}
+          onContextMenu={onContextMenu}
+          onKeyDown={(event) => {
+            openContextMenuFromKeyboard(event);
+            renameTriggers(model, item).onKeyDown(event);
+          }}
+          onDoubleClick={renameTriggers(model, item).onDoubleClick}
+          className={bodyClassName}
+        >
+          {body}
+        </button>
+      )}
       {hasTrailing ? <div className="shrink-0 pr-1.5">{trailing}</div> : null}
     </li>
   );

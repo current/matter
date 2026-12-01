@@ -120,7 +120,19 @@ function model(children: ReadonlyArray<MatterChildItem>): MatterSidebarModel {
     activeThreadKey: null,
     nowMs: Date.parse(NOW_ISO),
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
-    actions: { openThread: vi.fn(), newThread: vi.fn(), openThreadMenu: vi.fn() },
+    menu: null,
+    renamingKey: null,
+    actions: {
+      openThread: vi.fn(),
+      newThread: vi.fn(),
+      openThreadMenu: vi.fn(),
+      openProjectMenu: vi.fn(),
+      closeMenu: vi.fn(),
+      startRename: vi.fn(),
+      cancelRename: vi.fn(),
+      commitRename: vi.fn(),
+      reorderPinned: vi.fn(),
+    },
   };
 }
 

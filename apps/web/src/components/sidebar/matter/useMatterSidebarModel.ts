@@ -5,33 +5,39 @@ import {
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import type {
-  ContextMenuSource,
-  ProviderDriverKind,
-  ResolvedKeybindingsConfig,
-  ThreadId,
+import {
+  AuthOrchestrationOperateScope,
+  type ProviderDriverKind,
+  type ResolvedKeybindingsConfig,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
+import { useState } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
-import { configuredHostedAppUrl } from "../../../hostedPairing";
 import { useHandleNewThread } from "../../../hooks/useHandleNewThread";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { useSidebarProjectGroups } from "../../../hooks/useSidebarProjectGroups";
-import { useAcknowledgeThreadWoke, useThreadActions } from "../../../hooks/useThreadActions";
+import { useThreadActions } from "../../../hooks/useThreadActions";
 import { m } from "../../../i18n/messages";
-import { copyThreadReference } from "../../../lib/copyThreadReference";
-import { readLocalApi } from "../../../localApi";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../../state/entities";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
+import { readEnvironmentScope } from "../../../state/session";
+import { threadEnvironment } from "../../../state/threads";
+import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
 import { filterSidebarV2VisibleThreads } from "../../Sidebar.logic";
@@ -52,28 +58,28 @@ export interface MatterSidebarProject extends MatterProjectRef {
   readonly group: SidebarProjectSnapshot;
 }
 
-export type MatterThreadMenuAction =
-  | "open"
-  | "pin"
-  | "unpin"
-  | "mark-unread"
-  | "mark-read"
-  | "settle"
-  | "unsettle"
-  | "archive"
-  | "copy-link"
-  | "project-settings";
+/** A menu opens at a pointer position or under the button that opened it. */
+export type MatterMenuAnchor = { readonly x: number; readonly y: number } | Element;
+
+export type MatterSidebarMenu =
+  | { readonly kind: "thread"; readonly item: MatterThreadItem; readonly anchor: MatterMenuAnchor }
+  | {
+      readonly kind: "project";
+      readonly project: MatterSidebarProject;
+      readonly anchor: MatterMenuAnchor;
+    };
 
 export interface MatterSidebarActions {
   readonly openThread: (item: MatterThreadItem) => void;
   readonly newThread: (projectKey: string | null) => void;
-  readonly openThreadMenu: (
-    item: MatterThreadItem,
-    position: { x: number; y: number },
-    source: ContextMenuSource,
-  ) => void;
-  /** Runs one thread menu action directly (used by Web/PWA popover menus when no native menu exists). */
-  readonly runThreadAction?: (item: MatterThreadItem, action: MatterThreadMenuAction) => void;
+  readonly openThreadMenu: (item: MatterThreadItem, anchor: MatterMenuAnchor) => void;
+  readonly openProjectMenu: (projectKey: string, anchor: MatterMenuAnchor) => void;
+  readonly closeMenu: () => void;
+  readonly startRename: (item: MatterThreadItem) => void;
+  readonly cancelRename: () => void;
+  readonly commitRename: (item: MatterThreadItem, title: string) => void;
+  /** Writes the pinned order after a drag: `orderedKeys` is the Pinned section as dropped. */
+  readonly reorderPinned: (orderedKeys: ReadonlyArray<string>, movedKey: string) => void;
 }
 
 export interface MatterSidebarModel {
@@ -86,6 +92,10 @@ export interface MatterSidebarModel {
   readonly activeThreadKey: string | null;
   readonly nowMs: number;
   readonly keybindings: ResolvedKeybindingsConfig;
+  /** The open thread or project menu; every layout shares one. */
+  readonly menu: MatterSidebarMenu | null;
+  /** The row whose title is being edited in place. */
+  readonly renamingKey: string | null;
   readonly actions: MatterSidebarActions;
 }
 
@@ -104,9 +114,12 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   const { handleNewThread } = useHandleNewThread();
-  const { pinThread, unpinThread, settleThread, unsettleThread, markThreadUnread, archiveThread } =
-    useThreadActions();
-  const markThreadRead = useAcknowledgeThreadWoke();
+  const { reorderPinnedThread } = useThreadActions();
+  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
+    reportFailure: false,
+  });
+  const [menu, setMenu] = useState<MatterSidebarMenu | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
 
   // The minute tick is a UTC "YYYY-MM-DDTHH:MM" stamp.
   const nowMs = Date.parse(`${nowMinute}:00Z`);
@@ -182,6 +195,22 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     if (isMobile) setOpenMobile(false);
   };
 
+  /** Toasts a failed command; true when it failed. */
+  const reportFailure = (title: string, result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag !== "Failure") return false;
+    if (!isAtomCommandInterrupted(result)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title,
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+        }),
+      );
+    }
+    return true;
+  };
+
   const openThread = (item: MatterThreadItem) => {
     closeMobile();
     void router.navigate({
@@ -201,86 +230,56 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     void handleNewThread(projectRef);
   };
 
-  const reportFailure = (result: { readonly _tag: string }) => {
-    if (result._tag !== "Failure") return;
-    toastManager.add(
-      stackedThreadToast({ type: "error", title: gt("Could not update the thread") }),
-    );
+  const openThreadMenu = (item: MatterThreadItem, anchor: MatterMenuAnchor) =>
+    setMenu({ kind: "thread", item, anchor });
+  const openProjectMenu = (projectKey: string, anchor: MatterMenuAnchor) => {
+    const project = projects.find((candidate) => candidate.key === projectKey);
+    if (project !== undefined) setMenu({ kind: "project", project, anchor });
   };
 
-  const runThreadAction = (item: MatterThreadItem, action: MatterThreadMenuAction) => {
+  const startRename = (item: MatterThreadItem) => {
+    if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
+    setMenu(null);
+    setRenamingKey(item.key);
+  };
+  const commitRename = (item: MatterThreadItem, title: string) => {
+    setRenamingKey(null);
+    const trimmed = title.trim();
+    if (trimmed.length === 0) {
+      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      return;
+    }
+    if (trimmed === item.title) return;
+    if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
     void (async () => {
-      switch (action) {
-        case "open":
-          openThread(item);
-          return;
-        case "pin":
-          reportFailure(await pinThread(item.ref));
-          return;
-        case "unpin":
-          reportFailure(await unpinThread(item.ref));
-          return;
-        case "mark-unread":
-          markThreadUnread(item.ref);
-          return;
-        case "mark-read":
-          markThreadRead(item.ref, new Date().toISOString());
-          return;
-        case "settle":
-          reportFailure(await settleThread(item.ref));
-          return;
-        case "unsettle":
-          reportFailure(await unsettleThread(item.ref));
-          return;
-        case "copy-link":
-          await copyThreadReference(
-            threadChipCopyTarget(item.ref, item.title, configuredHostedAppUrl(), m),
-          );
-          return;
-        case "archive":
-          reportFailure(await archiveThread(item.ref));
-          return;
-        case "project-settings":
-          if (item.projectKey === null) return;
-          closeMobile();
-          void router.navigate({
-            to: "/projects/$projectKey",
-            params: { projectKey: item.projectKey },
-          });
-          return;
-      }
+      const result = await updateThreadMetadata({
+        environmentId: item.ref.environmentId,
+        input: { threadId: item.ref.threadId, title: trimmed },
+      });
+      reportFailure(gt("Failed to rename thread"), result);
     })();
   };
 
-  const openThreadMenu: MatterSidebarActions["openThreadMenu"] = (item, position, source) => {
+  const reorderPinned = (orderedKeys: ReadonlyArray<string>, movedKey: string) => {
+    const pinned = new Map(
+      items.filter((item) => item.pinned).map((item) => [item.key, item] as const),
+    );
+    const moved = pinned.get(movedKey);
+    if (moved === undefined) return;
+    if (!readEnvironmentScope(moved.ref.environmentId, AuthOrchestrationOperateScope)) return;
+    // Pins hidden by a project scope keep their keys reserved, so the drop never collides.
+    const writes = planPinnedReorder({
+      orderedIds: orderedKeys,
+      keysById: new Map([...pinned].map(([key, item]) => [key, item.pinOrderKey ?? null])),
+      movedId: movedKey,
+    });
     void (async () => {
-      const api = readLocalApi();
-      if (!api) return;
-      const clicked = await settlePromise(() =>
-        api.contextMenu.show<MatterThreadMenuAction>(
-          [
-            { id: "open", label: gt("Open thread") },
-            item.pinned
-              ? { id: "unpin", label: gt("Unpin"), separatorBefore: true }
-              : { id: "pin", label: gt("Pin"), separatorBefore: true },
-            item.unread
-              ? { id: "mark-read", label: gt("Mark as read") }
-              : { id: "mark-unread", label: gt("Mark as unread") },
-            item.settled
-              ? { id: "unsettle", label: gt("Unsettle") }
-              : { id: "settle", label: gt("Settle") },
-            { id: "copy-link", label: gt("Copy link") },
-            ...(item.projectKey === null
-              ? []
-              : [{ id: "project-settings" as const, label: gt("Project settings") }]),
-            { id: "archive", label: gt("Archive"), separatorBefore: true },
-          ],
-          position,
-          source,
-        ),
-      );
-      if (clicked._tag === "Failure" || clicked.value === null) return;
-      runThreadAction(item, clicked.value);
+      for (const write of writes) {
+        const target = pinned.get(write.id);
+        if (target === undefined) continue;
+        const result = await reorderPinnedThread(target.ref, write.orderKey);
+        if (reportFailure(gt("Failed to reorder pinned threads"), result)) return;
+      }
     })();
   };
 
@@ -292,6 +291,18 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     activeThreadKey: routeTarget?.kind === "server" ? scopedThreadKey(routeTarget.threadRef) : null,
     nowMs,
     keybindings,
-    actions: { openThread, newThread, openThreadMenu, runThreadAction },
+    menu,
+    renamingKey,
+    actions: {
+      openThread,
+      newThread,
+      openThreadMenu,
+      openProjectMenu,
+      closeMenu: () => setMenu(null),
+      startRename,
+      cancelRename: () => setRenamingKey(null),
+      commitRename,
+      reorderPinned,
+    },
   };
 }

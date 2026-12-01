@@ -95,6 +95,18 @@ describe("buildTimelineSections", () => {
     expect(shape(sections)).toEqual([["working", ["newer run", "older run"]]]);
   });
 
+  it("keeps Pinned in its pin order, so a drag there sticks", () => {
+    const sections = buildTimelineSections(
+      [
+        item("newest pin", { pinned: true, createdAt: local(3, 9) }),
+        item("second", { pinned: true, pinOrderKey: "n" }),
+        item("first", { pinned: true, pinOrderKey: "f", activityAt: local(2, 1) }),
+      ],
+      options,
+    );
+    expect(shape(sections)).toEqual([["pinned", ["first", "second", "newest pin"]]]);
+  });
+
   it("drops a read failure back to its day", () => {
     expect(shape(buildTimelineSections([item("failed", { failed: true })], options))).toEqual([
       ["today", ["failed"]],

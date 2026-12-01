@@ -29,6 +29,8 @@ import {
 import { MatterScopeLine } from "./MatterScopeLine";
 import { useMatterActiveSpace, useMatterEarlierExpanded } from "./matterSidebarStore";
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
+import { menuAnchorOf, useMatterPinnedDrag } from "./MatterSidebarActions.matter";
+import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 
 const MAX_FAVORITES = 8;
 
@@ -61,6 +63,7 @@ export function MatterSpacesSidebar({ model }: { model: MatterSidebarModel }) {
   const activeKey = resolveActiveSpaceKey(storedSpace, projectKeys);
   const activeProject = projects.find((project) => project.key === activeKey) ?? null;
   const sections = buildSpaceSections(items, activeKey, nowMs);
+  const pinnedDrag = useMatterPinnedDrag(model, sections.pinned);
   const favorites = projects.slice(0, MAX_FAVORITES);
   const shortcutPrefix =
     typeof navigator !== "undefined" && isMacPlatform(navigator.platform) ? "⌘" : "Ctrl+";
@@ -97,7 +100,8 @@ export function MatterSpacesSidebar({ model }: { model: MatterSidebarModel }) {
           ? gt("waiting")
           : compactAge(item.runningSince ?? item.activityAt, nowMs)
       }
-      actions={actions}
+      model={model}
+      dragProps={pinnedDrag(item)}
     />
   );
 
@@ -119,6 +123,11 @@ export function MatterSpacesSidebar({ model }: { model: MatterSidebarModel }) {
                   aria-pressed={selected}
                   aria-label={project.name}
                   onClick={() => setActiveSpace(project.key)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    actions.openProjectMenu(project.key, menuAnchorOf(event));
+                  }}
+                  onKeyDown={openContextMenuFromKeyboard}
                   className={cn(
                     "relative grid h-10 cursor-pointer place-items-center rounded-lg outline-hidden ring-1 ring-inset transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                     selected
@@ -160,7 +169,13 @@ export function MatterSpacesSidebar({ model }: { model: MatterSidebarModel }) {
       </div>
 
       {activeProject ? (
-        <div className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-1">
+        <div
+          className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-1"
+          onContextMenu={(event) => {
+            event.preventDefault();
+            actions.openProjectMenu(activeProject.key, menuAnchorOf(event));
+          }}
+        >
           <ProjectFavicon project={activeProject.group} className="size-4 shrink-0" />
           <h2 className="min-w-0 truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
             {activeProject.name}
