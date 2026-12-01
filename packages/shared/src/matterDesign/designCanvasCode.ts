@@ -1,7 +1,12 @@
 // "Copy as code" for the editor's copy menu and the agents' code read tool: pure, no DOM, and
 // every design value escaped.
 
-import { DESIGN_CANVAS_MAX_DEPTH, type DesignFrame, type DesignLayer } from "@t3tools/contracts";
+import {
+  DESIGN_CANVAS_MAX_DEPTH,
+  type CanvasToken,
+  type DesignFrame,
+  type DesignLayer,
+} from "@t3tools/contracts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
 import {
   DESIGN_SVG_TAGS,
@@ -9,6 +14,11 @@ import {
   scopeDesignSvgAttribute,
 } from "./designCanvasSvg.ts";
 import { designTextBlockKind } from "./designCanvasText.ts";
+import {
+  designTokensCss,
+  designTokensTailwindTheme,
+  designTokensUsedBy,
+} from "./designCanvasTokens.ts";
 
 /** "Copy as code": React with inline styles (⌥R) or with Tailwind classes (⌥T). */
 export type CanvasCodeFlavor = "css" | "tailwind";
@@ -720,6 +730,8 @@ export function canvasNodeToReact(input: {
   /** For the header comment. */
   title: string;
   date: Date;
+  /** The work's tokens: the ones the code reads are written out beside it. */
+  tokens?: readonly CanvasToken[] | undefined;
 }): string {
   const { frame, layerId, flavor } = input;
   const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));
@@ -984,5 +996,35 @@ export function canvasNodeToReact(input: {
   const body = lines
     ? ["  return (", ...lines.map((line) => `    ${line}`), "  );"]
     : ["  return null;"];
-  return [...header, "export default function () {", ...body, "}"].join("\n");
+  return [
+    ...header,
+    ...tokenComment(input.tokens, frame, lines),
+    "export default function () {",
+    ...body,
+    "}",
+  ].join("\n");
+}
+
+/** The tokens the exported code reads, as CSS and as a Tailwind v4 theme, in a comment. */
+function tokenComment(
+  tokens: readonly CanvasToken[] | undefined,
+  frame: Pick<DesignFrame, "style">,
+  lines: readonly string[] | null,
+): string[] {
+  if (!tokens?.length || !lines) return [];
+  const used = designTokensUsedBy(tokens, [frame.style ?? "", ...lines]);
+  if (used.length === 0) return [];
+  const comment = (text: string) =>
+    text.split("\n").map((line) => ` * ${line.replaceAll("*/", "* /")}`);
+  return [
+    "/*",
+    " * Design tokens this component reads. Plain CSS (e.g. globals.css):",
+    " *",
+    ...comment(designTokensCss(used)),
+    " *",
+    " * Or as a Tailwind v4 theme:",
+    " *",
+    ...comment(designTokensTailwindTheme(used)),
+    " */",
+  ];
 }

@@ -13,9 +13,11 @@ import {
   DESIGN_LAYER_ATTRIBUTE,
   DESIGN_VOID_TAGS,
   isDesignAttributeAllowed,
+  declaredStyles,
   designFontFamily,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
+import { withDesignTokenStyle } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import {
   DESIGN_SVG_ID_PREFIX,
   DESIGN_SVG_NAMESPACE,
@@ -80,6 +82,8 @@ export type DesignRenderContext = {
   assetUrl: (id: string) => string | null;
   /** Lower-cased family names designs use, mapped to the family registered for this canvas. */
   fonts: ReadonlyMap<string, string>;
+  /** The work's token declarations (`designTokenDeclarations`), declared first on each frame root. */
+  tokens?: string;
 };
 
 // Frames render inside Matter's own document, so anything that would reach outside the frame
@@ -160,10 +164,16 @@ export function sanitizeDesignStyle(
   probe ??= document.createElement("div");
   probe.style.cssText = style;
   const result: Array<[string, string, string]> = [];
+  const shorthands = new Set<string>();
   for (let index = 0; index < probe.style.length; index++) {
     const property = probe.style.item(index);
     if (BLOCKED_PROPERTIES.has(property)) continue;
     const raw = probe.style.getPropertyValue(property);
+    // A shorthand written with var() expands to longhands without values; it is kept whole.
+    if (raw === "" && style.includes("var(")) {
+      shorthands.add(property);
+      continue;
+    }
     const value = rewriteValue(raw, context);
     if (value === null) continue;
     result.push([
@@ -174,6 +184,15 @@ export function sanitizeDesignStyle(
       probe.style.getPropertyPriority(property),
     ]);
   }
+  if (shorthands.size > 0)
+    for (const [property, written] of declaredStyles(style)) {
+      if (property.startsWith("--") || BLOCKED_PROPERTIES.has(property)) continue;
+      if (!written.includes("var(")) continue;
+      probe.style.cssText = `${property}:${written}`;
+      const raw = probe.style.getPropertyValue(property);
+      const value = raw ? rewriteValue(raw, context) : null;
+      if (value) result.push([property, value, probe.style.getPropertyPriority(property)]);
+    }
   probe.style.cssText = "";
   return result;
 }
@@ -381,7 +400,7 @@ export function createDesignFrameRenderer(
     const released = lastSkip !== null && lastSkip !== skipLayerId ? lastSkip : null;
     if (contextChanged || frame.style !== lastStyle) {
       root.removeAttribute("style");
-      applyStyle(root, frame.style ?? "", context);
+      applyStyle(root, withDesignTokenStyle(frame, context.tokens ?? "").style ?? "", context);
       changed = true;
     }
     const nodes = new Map(frame.layers.nodes.map((node) => [node.id, node]));

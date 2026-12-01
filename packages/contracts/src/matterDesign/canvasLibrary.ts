@@ -224,6 +224,60 @@ export const CanvasCopyAssetsInput = Schema.Struct({
   workId: CanvasId,
 });
 export type CanvasCopyAssetsInput = typeof CanvasCopyAssetsInput.Type;
+/** Design tokens a work holds at most; the store refuses a batch that would exceed it. */
+export const CANVAS_MAX_TOKENS = 500;
+export const CANVAS_TOKEN_KINDS = [
+  "color",
+  "font-family",
+  "font-size",
+  "spacing",
+  "radius",
+  "shadow",
+  "other",
+] as const;
+export const CanvasTokenKind = Schema.Literals(CANVAS_TOKEN_KINDS);
+export type CanvasTokenKind = typeof CanvasTokenKind.Type;
+/** A token's CSS custom property name, `--` included. */
+export const CanvasTokenName = Schema.String.check(
+  Schema.isPattern(/^--[a-zA-Z_][a-zA-Z0-9_-]{0,79}$/),
+);
+const CanvasTokenValue = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000));
+const CanvasTokenDescription = Schema.String.check(Schema.isMaxLength(500));
+export const CanvasTokenTheme = Schema.Literals(["light", "dark"]);
+export type CanvasTokenTheme = typeof CanvasTokenTheme.Type;
+/**
+ * A design token: a CSS custom property every frame of the work declares at its root, so
+ * `var(--name)` in layer styles resolves. `value` is the light (default) value; `dark`, when
+ * set, replaces it while the work shows its dark theme. A value may alias another token with
+ * `var(--other)`.
+ */
+export const CanvasToken = Schema.Struct({
+  name: CanvasTokenName,
+  kind: CanvasTokenKind,
+  value: CanvasTokenValue,
+  dark: Schema.optional(CanvasTokenValue),
+  description: Schema.optional(CanvasTokenDescription),
+});
+export type CanvasToken = typeof CanvasToken.Type;
+/**
+ * One change in a token batch. `set` creates a token (value required) or updates the fields it
+ * names; null clears `dark` or `description`. `rename` also rewrites `var()` references to it in
+ * every frame and token.
+ */
+export const CanvasTokenOperation = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("set"),
+    name: CanvasTokenName,
+    kind: Schema.optional(CanvasTokenKind),
+    value: Schema.optional(CanvasTokenValue),
+    dark: Schema.optional(Schema.NullOr(CanvasTokenValue)),
+    description: Schema.optional(Schema.NullOr(CanvasTokenDescription)),
+  }),
+  Schema.Struct({ type: Schema.Literal("rename"), name: CanvasTokenName, to: CanvasTokenName }),
+  Schema.Struct({ type: Schema.Literal("delete"), name: CanvasTokenName }),
+]);
+export type CanvasTokenOperation = typeof CanvasTokenOperation.Type;
+
 const ResourceFields = {
   id: CanvasId,
   title: Title,
@@ -256,6 +310,10 @@ export const CanvasWork = Schema.Struct({
    * was deleted) the library falls back to the first frame, as when it is absent.
    */
   cover: Schema.optional(CanvasWorkCover),
+  /** The work's design tokens; absent when it has none. */
+  tokens: Schema.optional(Schema.Array(CanvasToken).check(Schema.isMaxLength(CANVAS_MAX_TOKENS))),
+  /** The theme frames render tokens in; absent is light. */
+  tokenTheme: Schema.optional(CanvasTokenTheme),
 });
 export type CanvasWork = typeof CanvasWork.Type;
 export const CanvasCopyAssetsResult = Schema.Struct({
@@ -438,6 +496,45 @@ export const CanvasEditResult = Schema.Struct({
   dropped: Schema.Array(Schema.String),
 });
 export type CanvasEditResult = typeof CanvasEditResult.Type;
+
+/** A token batch, all or nothing; `theme` switches the theme frames render in. */
+export const CanvasSetTokensInput = Schema.Struct({
+  workId: CanvasId,
+  operations: Schema.Array(CanvasTokenOperation).check(Schema.isMaxLength(CANVAS_MAX_TOKENS)),
+  theme: Schema.optional(CanvasTokenTheme),
+});
+export type CanvasSetTokensInput = typeof CanvasSetTokensInput.Type;
+export const CanvasImportProjectTokensInput = Schema.Struct({ workId: CanvasId });
+export type CanvasImportProjectTokensInput = typeof CanvasImportProjectTokensInput.Type;
+export const CanvasProjectTokenFormat = Schema.Literals([
+  "css",
+  "tailwind-v4",
+  "tailwind-v3",
+  "dtcg",
+]);
+export type CanvasProjectTokenFormat = typeof CanvasProjectTokenFormat.Type;
+const ReportText = Schema.String.check(Schema.isMaxLength(500));
+/** What a project token import read and changed. `found` 0 means no design system was found. */
+export const CanvasProjectTokenReport = Schema.Struct({
+  found: Schema.Int,
+  created: Schema.Array(CanvasTokenName),
+  updated: Schema.Array(CanvasTokenName),
+  unchanged: Schema.Int,
+  skipped: Schema.Array(Schema.Struct({ name: ReportText, reason: ReportText })).check(
+    Schema.isMaxLength(50),
+  ),
+  /** Project-relative files that held tokens, with how many each gave. */
+  sources: Schema.Array(
+    Schema.Struct({ path: ReportText, format: CanvasProjectTokenFormat, tokens: Schema.Int }),
+  ).check(Schema.isMaxLength(50)),
+  message: ReportText,
+});
+export type CanvasProjectTokenReport = typeof CanvasProjectTokenReport.Type;
+export const CanvasImportProjectTokensResult = Schema.Struct({
+  work: CanvasWork,
+  report: CanvasProjectTokenReport,
+});
+export type CanvasImportProjectTokensResult = typeof CanvasImportProjectTokensResult.Type;
 
 export const CanvasCommentChangeInput = Schema.Struct({
   workId: CanvasId,

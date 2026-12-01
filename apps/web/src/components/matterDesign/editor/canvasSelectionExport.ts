@@ -1,5 +1,9 @@
 import type { CanvasExportEntry } from "@t3tools/contracts";
 import type { CanvasCodeFlavor } from "@t3tools/shared/matterDesign/designCanvasCode";
+import {
+  designTokenDeclarations,
+  withDesignTokenStyle,
+} from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { downloadBlob } from "../lib/downloadBlob";
@@ -60,9 +64,11 @@ function exportNodes(
   editor: CanvasEditorApi,
   items: readonly CanvasSelectionItem[],
 ): CanvasExportNode[] {
+  const tokens = designTokenDeclarations(editor.work.tokens, editor.work.tokenTheme);
   return items.flatMap((item): CanvasExportNode[] => {
-    const frame = editor.frame(item.frameId);
-    if (!frame) return [];
+    const saved = editor.frame(item.frameId);
+    if (!saved) return [];
+    const frame = withDesignTokenStyle(saved, tokens);
     const label = exportNodeLabel(editor, item);
     if (item.kind === "frame")
       return [
@@ -206,6 +212,7 @@ async function copySelectionAsCode(
       flavor,
       title: `${editor.work.title} / ${exportNodeLabel(editor, item)}`,
       date: new Date(),
+      tokens: editor.work.tokens,
     }),
   );
   return true;

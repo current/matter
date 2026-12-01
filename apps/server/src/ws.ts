@@ -2098,6 +2098,12 @@ export const layerWsRpc = (
         ...makeMatterDesignRpcHandlers({
           stateDir: config.stateDir,
           projectExists: (id) => projectService.getShell(id).pipe(Effect.map(Option.isSome)),
+          projectRoot: (id) =>
+            projectService
+              .getShell(id)
+              .pipe(
+                Effect.map(Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot })),
+              ),
         }),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),

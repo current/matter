@@ -81,6 +81,7 @@ export const makeFakeCanvas = (options: {
   const pageId = "page_1";
   let created = options.seed !== undefined;
   let title = options.seed === undefined ? "Untitled" : "Household settings";
+  const tokens = new Map<string, Record<string, unknown>>();
   const frames: Array<Frame> = [];
   let nextLayer = 1;
   let nextFrame = 1;
@@ -457,6 +458,24 @@ export const makeFakeCanvas = (options: {
       }
       case "design_list_comments":
         return text({ comments: [] });
+      // The eval has no project folder, so an import finds nothing, as on a bare chat.
+      case "design_get_tokens":
+        return text({ workId, hash: String(tokens.size), tokens: [...tokens.values()] });
+      case "design_set_tokens": {
+        const operations = Array.isArray(input.operations) ? input.operations : [];
+        for (const operation of operations as Array<Record<string, unknown>>) {
+          const name = String(operation.name);
+          if (operation.type === "delete") tokens.delete(name);
+          else if (operation.type === "set")
+            tokens.set(name, { ...tokens.get(name), ...operation });
+        }
+        return text({ workId, hash: String(tokens.size), count: tokens.size });
+      }
+      case "design_import_project_tokens":
+        return text({
+          found: 0,
+          message: "No design system found in this project. Nothing was imported.",
+        });
       case "design_icons":
         return options.iconSets === undefined
           ? text("Icon sets are not loaded.", true)

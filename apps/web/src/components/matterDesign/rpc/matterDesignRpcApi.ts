@@ -19,6 +19,8 @@ import type {
   CanvasFolder,
   CanvasFontCatalog,
   CanvasImportImageInput,
+  CanvasImportProjectTokensInput,
+  CanvasImportProjectTokensResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -27,6 +29,7 @@ import type {
   CanvasResourceUpdateInput,
   CanvasRestoreFramesInput,
   CanvasRestoreTurnInput,
+  CanvasSetTokensInput,
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
   CanvasSubmitRenderResult,
@@ -64,6 +67,10 @@ export interface MatterDesignRpcApi {
   readonly restoreTurn: (input: CanvasRestoreTurnInput) => Promise<CanvasWork>;
   readonly submitRender: (input: CanvasSubmitRenderInput) => Promise<CanvasSubmitRenderResult>;
   readonly setChatSelection: (input: CanvasChatSelectionInput) => Promise<void>;
+  readonly setTokens: (input: CanvasSetTokensInput) => Promise<CanvasWork>;
+  readonly importProjectTokens: (
+    input: CanvasImportProjectTokensInput,
+  ) => Promise<CanvasImportProjectTokensResult>;
 }
 
 type Listener = (event: CanvasStreamEvent) => void;
@@ -135,6 +142,8 @@ export function matterDesignApiFor(environmentId: EnvironmentId): MatterDesignRp
     setChatSelection: async (input) => {
       await call(environmentId, c.setChatSelection, input);
     },
+    setTokens: run(c.setTokens),
+    importProjectTokens: run(c.importProjectTokens),
   };
   apis.set(environmentId, api);
   return api;
