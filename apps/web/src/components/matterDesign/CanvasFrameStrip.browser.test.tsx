@@ -150,6 +150,35 @@ describe("design frame strip", () => {
     expect(thumb.bottom).toBeGreaterThan(box.bottom);
   });
 
+  it("keeps equal side insets in a card narrower than 300px, as in a slim design rail", async () => {
+    const tall = { ...frame, width: 1440, height: 1178 };
+    await using screen = await render(
+      <div className="w-[252px]">
+        <CanvasFrameStrip frames={[tall]} />
+      </div>,
+    );
+    const strip = screen.container.querySelector<HTMLElement>("[data-canvas-frame-strip]")!;
+    await vi.waitFor(() => {
+      const box = strip.getBoundingClientRect();
+      const thumb = strip.querySelector("span.rounded-sm")!.getBoundingClientRect();
+      expect(thumb.left - box.left).toBeCloseTo(16, 0);
+      expect(box.right - thumb.right).toBeCloseTo(16, 0);
+    });
+  });
+
+  it("fades its bottom edge out with a mask, never a film of another colour", async () => {
+    await using screen = await render(
+      <div className="w-[300px]">
+        <CanvasFrameStrip frames={[{ ...frame, width: 1440, height: 1178 }]} />
+      </div>,
+    );
+    const strip = screen.container.querySelector<HTMLElement>("[data-canvas-frame-strip]")!;
+    const style = getComputedStyle(strip);
+    expect(style.maskImage).toMatch(/^linear-gradient\(.*rgba\(0, 0, 0, 0\)\)$/);
+    // Nothing is painted over the frames: they fade into whatever surface the card has.
+    expect(getComputedStyle(strip, "::after").content).toBe("none");
+  });
+
   it("draws a turn card's thumbnails with the work's fonts and images", async () => {
     const { api, cache } = setup();
     await using screen = await render(
@@ -223,6 +252,30 @@ describe("design selection chip", () => {
     expect(api.setChatSelection).not.toHaveBeenCalledWith(clear);
     await other.unmount();
     await vi.waitFor(() => expect(api.setChatSelection).toHaveBeenCalledWith(clear));
+  });
+
+  it("cuts a long name before its last segment, never on a dangling separator", async () => {
+    const card = {
+      kind: "layer" as const,
+      label: "Main · Analytics Overview - Desktop",
+      remove: () => {},
+    };
+    await using screen = await render(
+      <div className="w-[200px]">
+        <CanvasSelectionCard card={card} />
+      </div>,
+    );
+    const chip = screen.container.querySelector<HTMLElement>(
+      "[data-matter-design-selection-chip]",
+    )!;
+    const head = chip.querySelector<HTMLElement>("[data-matter-design-selection-chip-head]")!;
+    expect(head.textContent).toBe("Main · Analytics Overview");
+    expect(head.scrollWidth).toBeGreaterThan(head.clientWidth);
+    // The last segment stays whole after the cut.
+    await expect.element(screen.getByText("- Desktop")).toBeVisible();
+    expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(
+      200 + chip.parentElement!.getBoundingClientRect().left,
+    );
   });
 
   it("drops the chip, and the selection the agent gets, when the user removes it", async () => {

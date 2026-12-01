@@ -109,17 +109,34 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
   return card;
 }
 
+/** The text after the label's last spaced separator ("Overview - Desktop" → " - Desktop"). */
+const LABEL_TAIL = /\s[-–—·/|]\s[^-–—·/|]{1,24}$/u;
+
 /** One line: the selection's glyph and name (a layer with its frame), and ×. */
 export function CanvasSelectionCard({ card }: { card: CanvasSelectionCardData }) {
   const gt = useGT();
   const removeLabel = gt("Don't send this selection");
   const Glyph = card.kind === "frame" ? FrameIcon : LayersIcon;
+  // A long label is cut before its last segment, so it never ends on a dangling separator.
+  const tail = LABEL_TAIL.exec(card.label)?.[0] ?? "";
+  const head = card.label.slice(0, card.label.length - tail.length);
   return (
     <div data-canvas-selection-chip="" data-matter-design-selection-chip="">
       <Glyph className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-xs leading-tight text-foreground">
-        {card.label}
-      </span>
+      <SharedTooltipTrigger
+        label={card.label}
+        render={
+          <span
+            data-matter-design-selection-chip-label=""
+            className="flex min-w-0 flex-1 text-xs leading-tight whitespace-pre text-foreground"
+          />
+        }
+      >
+        <span data-matter-design-selection-chip-head="" className="min-w-0 truncate">
+          {head}
+        </span>
+        {tail && <span className="shrink-0">{tail}</span>}
+      </SharedTooltipTrigger>
       <SharedTooltipTrigger
         label={removeLabel}
         render={

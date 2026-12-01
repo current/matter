@@ -46,13 +46,15 @@ export const CANVAS_GESTURE_ATTRIBUTE = "data-canvas-gesture";
 const HANDLE_CLASS_NAME =
   "pointer-events-auto absolute size-[7px] -translate-1/2 border border-(--canvas-accent) bg-white after:absolute after:-inset-1 after:content-['']";
 /**
- * The circular flex padding and gap handles. White in both themes: they sit on the frame's own
- * content, not on the app's surface.
+ * The circular flex padding and gap handles, no bigger than the corners. White in both themes:
+ * they sit on the frame's own content, not on the app's surface.
  */
 const SPACING_HANDLE_CLASS_NAME =
-  "pointer-events-auto absolute size-[9px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-white shadow-xs/10";
+  "pointer-events-auto absolute size-[7px] -translate-1/2 rounded-full border border-(--canvas-accent) bg-white shadow-xs/10 invisible data-near:visible";
 /** A flex container needs this much room on screen before its spacing handles show. */
 const SPACING_HANDLE_MIN = 40;
+/** How close (screen px, across the edge or gap) the pointer comes before a spacing handle shows. */
+const SPACING_HANDLE_REACH = 20;
 /** Below this on-screen size an edge keeps its middle for dragging: only corners resize. */
 const EDGE_HANDLE_MIN = 24;
 /** The hover chip and measurements belong to an idle canvas. */
@@ -402,9 +404,9 @@ export const CanvasOverlay = memo(function CanvasOverlay({
   const singleLocked =
     single?.item.kind === "layer" && isLayerLocked(singleIndex, single.item.layerId);
   const showHandles = single && !editingText && !readOnly && !singleLocked;
-  // The padding and gap handles cover the content, so they wait for the pointer on the selection
-  // (hover then names it or a layer inside it); design-editor.css also shows them while the
-  // inspector's Flex controls have focus.
+  // The padding and gap handles cover the content, so each waits for the pointer on the selection
+  // (hover then names it or a layer inside it) near its own edge or gap; design-editor.css also
+  // shows them all while the inspector's Flex controls have focus.
   const pointerOnSelection =
     single !== null &&
     hover !== null &&
@@ -413,6 +415,34 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       (hover.kind === "layer" &&
         singleIndex !== undefined &&
         layerChain(singleIndex, hover.layerId).includes(single.item.layerId)));
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const revealSpacing = useStableCallback(() => {
+    const at = lastPointer.current;
+    for (const handle of container.current?.querySelectorAll<HTMLElement>(
+      "[data-canvas-spacing]",
+    ) ?? []) {
+      const box = handle.getBoundingClientRect();
+      const distance =
+        handle.dataset.canvasSpacingAxis === "x"
+          ? Math.abs(at ? at.x - (box.left + box.width / 2) : Infinity)
+          : Math.abs(at ? at.y - (box.top + box.height / 2) : Infinity);
+      handle.toggleAttribute("data-near", pointerOnSelection && distance <= SPACING_HANDLE_REACH);
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the pointer outside React, so moving it near a spacing handle re-renders nothing.
+  useLayoutEffect(() => {
+    // The viewport's own ref isn't attached yet when this first runs; the overlay's is.
+    const element = container.current?.closest("[data-canvas-viewport]");
+    if (!element) return;
+    const onMove = (event: PointerEvent) => {
+      lastPointer.current = { x: event.clientX, y: event.clientY };
+      revealSpacing();
+    };
+    element.addEventListener("pointermove", onMove as EventListener);
+    return () => element.removeEventListener("pointermove", onMove as EventListener);
+  }, [revealSpacing]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-checks the handles React just placed (or hid) against the last pointer position.
+  useLayoutEffect(() => revealSpacing());
   // Several items: each keeps its outline, and their bounds get the badge.
   const bounds =
     geometry.selection.length > 1 ? unionRect(geometry.selection.map((item) => item.bounds)) : null;
@@ -579,11 +609,11 @@ export const CanvasOverlay = memo(function CanvasOverlay({
                 key={`${spacing.handle}:${spacing.x}:${spacing.y}`}
                 data-canvas-ui=""
                 data-canvas-spacing={spacing.handle}
+                data-canvas-spacing-axis={spacing.axis}
                 data-canvas-item={single.key}
                 className={cn(
                   SPACING_HANDLE_CLASS_NAME,
                   spacing.axis === "x" ? "cursor-ew-resize" : "cursor-ns-resize",
-                  pointerOnSelection ? "visible" : "invisible",
                   HIDDEN_IN_GESTURE,
                 )}
                 style={{
