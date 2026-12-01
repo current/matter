@@ -22,6 +22,7 @@ import {
   MATTER_DESIGN_GUIDE_TOPICS,
   MATTER_DESIGN_PRIMER,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
+import { loadDesignIconSets } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import {
   MatterDesignScreenshotTool,
   MatterDesignToolkit,
@@ -29,7 +30,7 @@ import {
 import { makeFakeCanvas, type ToolResult } from "./canvas.ts";
 import { cases, type Case } from "./cases.ts";
 import { passingRun } from "./fixtures.ts";
-import { bareToolName, grade, type Step } from "./grade.ts";
+import { bareToolName, CHECK_IDS, grade, type Step } from "./grade.ts";
 
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -126,9 +127,16 @@ const placeholderPng = (() => {
   ]).toString("base64");
 })();
 
+// design_icons answers from the real bundled sets, loaded once for every sample.
+const iconSets = await loadDesignIconSets();
+
 /** One sample's canvas: schema-checked like the MCP server, then answered by the fake canvas. */
 const makeAnswer = () => {
-  const canvas = makeFakeCanvas({ guideTopics: MATTER_DESIGN_GUIDE_TOPICS, placeholderPng });
+  const canvas = makeFakeCanvas({
+    guideTopics: MATTER_DESIGN_GUIDE_TOPICS,
+    placeholderPng,
+    iconSets,
+  });
   return (tool: string, input: unknown): ToolResult => {
     const validate = validators.get(tool);
     if (validate === undefined)
@@ -304,8 +312,8 @@ if (dryRun) {
       const lines = [
         `primer ${MATTER_DESIGN_PRIMER.length} chars, ${apiTools.length} tools, ${samples} samples per case, effort ${values.effort}`,
         "",
-        "| model | case | samples passed | verdict | brief-first | small-groups | white-ground | flex-gap | finish-last | cost |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        `| model | case | samples passed | verdict | ${CHECK_IDS.join(" | ")} | cost |`,
+        `|---|---|---|---|${CHECK_IDS.map(() => "---|").join("")}---|`,
       ];
       for (const model of models) {
         for (const entry of selected) {
@@ -314,9 +322,7 @@ if (dryRun) {
           const passed = graded.filter((row) => row.pass).length;
           // A sample that errored counts as failed: half or more failing fails the case.
           const verdict = own.length - passed < own.length / 2 ? "pass" : "FAIL";
-          const perCheck = (
-            ["brief-first", "small-groups", "white-ground", "flex-gap", "finish-last"] as const
-          ).map(
+          const perCheck = CHECK_IDS.map(
             (id) =>
               `${graded.filter((row) => row.checks.some((check) => check.id === id && check.pass)).length}/${own.length}`,
           );

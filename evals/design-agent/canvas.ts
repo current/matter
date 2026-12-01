@@ -2,6 +2,11 @@ import {
   groupLimitError,
   makeDesignReviewTracker,
 } from "../../apps/server/src/mcp/toolkits/matterDesign/designReview.ts";
+import {
+  type DesignIconSets,
+  type DesignIconsInput,
+  searchDesignIcons,
+} from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import { CANVAS_SCREENSHOT_REVIEW } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import { attribute, htmlTags } from "./grade.ts";
 
@@ -56,6 +61,8 @@ const numberOr = (value: unknown, fallback: number) =>
 export const makeFakeCanvas = (options: {
   readonly guideTopics: Readonly<Record<string, string>>;
   readonly placeholderPng: string;
+  /** The real bundled icon sets, so design_icons answers as the server does. */
+  readonly iconSets?: DesignIconSets;
 }) => {
   const workId = "work_1";
   const pageId = "page_1";
@@ -329,6 +336,11 @@ export const makeFakeCanvas = (options: {
       }
       case "design_list_comments":
         return text({ comments: [] });
+      case "design_icons":
+        return options.iconSets === undefined
+          ? text("Icon sets are not loaded.", true)
+          : // The MCP server checked the input against the tool's schema first.
+            text(searchDesignIcons(options.iconSets, input as unknown as DesignIconsInput));
       case "design_finish":
         review.sessionEnded(chat);
         return text({ finished: true });

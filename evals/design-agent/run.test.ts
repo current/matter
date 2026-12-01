@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { loadDesignIconSets } from "../../apps/server/src/mcp/toolkits/matterDesign/designIcons.ts";
 import { makeFakeCanvas } from "./canvas.ts";
 import { passingRun } from "./fixtures.ts";
 import { type CheckId, grade, hex, parseColor, type Step } from "./grade.ts";
@@ -72,6 +73,16 @@ it("the fake canvas paces writes as the server does", () => {
   expect(edit([insert])).toMatchObject({ isError: true });
   canvas("design_screenshot", { ...ids, frameId: "f" });
   expect(edit([insert]).isError).toBe(false);
+});
+
+it("the fake canvas answers design_icons from the bundled sets", async () => {
+  const canvas = makeFakeCanvas({
+    guideTopics: { guide: "the guide" },
+    placeholderPng: "AAAA",
+    iconSets: await loadDesignIconSets(),
+  });
+  const [part] = canvas("design_icons", { queries: ["Chase"], kind: "brand" }).content;
+  expect(part).toMatchObject({ type: "text", text: expect.stringContaining("brands:chase <svg") });
 });
 
 describe("1. brief before the first mutating call", () => {
@@ -295,6 +306,55 @@ describe("5. design_finish last", () => {
 
   it("fails a screenshot after design_finish", () => {
     expect(check([...passingRun, screenshot], "finish-last").pass).toBe(false);
+  });
+});
+
+describe("6. accent from the mood, not a stock default", () => {
+  const recolor = (from: string, to: string) =>
+    passingRun.map((step) =>
+      step.kind === "call"
+        ? { ...step, input: JSON.parse(JSON.stringify(step.input).replaceAll(from, to)) }
+        : step,
+    );
+
+  it("fails a framework default blue as the primary accent", () => {
+    expect(check(recolor("#0000EE", "#2F5BD8"), "mood-accent")).toMatchObject({
+      pass: false,
+      reason: expect.stringContaining("stock default (near #2563EB)"),
+    });
+  });
+
+  it("accepts a blue the mood picked, such as cobalt or navy", () => {
+    expect(check(recolor("#0000EE", "#0047AB"), "mood-accent").pass).toBe(true);
+    expect(check(recolor("#0000EE", "#3F6B4A"), "mood-accent").pass).toBe(true);
+  });
+});
+
+describe("7. marks, not monogram tiles", () => {
+  const tile = (initials: string, name = "Bank") =>
+    `<div layer-name="${name}" style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: #1B2A4A; color: #FFFFFF;"><span style="font-size: 13px;">${initials}</span></div>`;
+
+  it("fails initials in a small filled tile", () => {
+    expect(check(beforeFinish(insert(tile("HC")), screenshot), "real-marks")).toMatchObject({
+      pass: false,
+      reason: expect.stringContaining('"HC" in a 40×40 tile'),
+    });
+  });
+
+  it("accepts initials on a person's avatar and short labels that are not initials", () => {
+    expect(check(beforeFinish(insert(tile("MO", "Avatar")), screenshot), "real-marks").pass).toBe(
+      true,
+    );
+    const round = tile("MO", "Account").replace("border-radius: 8px", "border-radius: 20px");
+    expect(check(beforeFinish(insert(round), screenshot), "real-marks").pass).toBe(true);
+    expect(
+      check(beforeFinish(insert(tile("PRO", "Plan badge")), screenshot), "real-marks").pass,
+    ).toBe(true);
+  });
+
+  it("accepts a mark drawn as an SVG", () => {
+    const mark = `<div layer-name="Bank" style="display: flex; width: 40px; height: 40px; background: #FFFFFF;"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M0 0h24v24H0z"/></svg></div>`;
+    expect(check(beforeFinish(insert(mark), screenshot), "real-marks").pass).toBe(true);
   });
 });
 

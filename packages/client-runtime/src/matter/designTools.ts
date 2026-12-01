@@ -183,6 +183,15 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
     },
   ],
   [
+    "design_icons",
+    {
+      row: msg(
+        "{status, select, inProgress {Finding icons} failed {Failed to find icons} other {Found icons}}",
+      ),
+      summary: msg("{count, plural, one {Found icons} other {Found icons # times}}"),
+    },
+  ],
+  [
     "design_list_comments",
     {
       row: msg(
