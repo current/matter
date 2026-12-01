@@ -1,0 +1,55 @@
+/* Matter Design (ported from Synara Design, MIT). Canvas colours: the backdrop is the theme's
+   background with a muted tint, so white frames keep their edges; selection blue and the dark
+   chips stay fixed in every theme because they draw on the user's own frame content. */
+:root {
+  --canvas-backdrop: color-mix(in srgb, var(--background) 96%, var(--foreground));
+  --canvas-accent: #1e66f5;
+  --canvas-hover: color-mix(in srgb, var(--canvas-accent) 55%, white);
+  --canvas-agent: var(--claude, #d97757);
+  --canvas-chip: #0e0e0e;
+  --canvas-chip-foreground: #f5f5f5;
+  --canvas-chip-muted: #8a8a8a;
+  --canvas-measure: #525252;
+  --canvas-drop: #171717;
+  --canvas-comment-cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 21.5V12a9.5 9.5 0 1 1 9.5 9.5z' fill='white' stroke='%230e0e0e' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E")
+      2 22,
+    crosshair;
+}
+
+/* Comment pins keep their screen size down to 50% zoom, then shrink with the canvas. */
+[data-canvas-viewport] {
+  --canvas-pin-scale: clamp(0.5, calc(var(--canvas-zoom, 1) * 2), 1);
+}
+
+/* Agent activity. Users of these keyframes bound their iteration count. */
+@keyframes canvas-agent-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes canvas-agent-rain {
+  0% {
+    opacity: 0;
+    transform: translateY(-1px);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-canvas-agent-outline],
+  [data-canvas-agent-rain],
+  [data-canvas-agent-rain] * {
+    animation: none !important;
+  }
+}

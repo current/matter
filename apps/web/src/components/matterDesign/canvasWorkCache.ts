@@ -442,12 +442,13 @@ export function useCanvasWork(
  * font catalog. `live` (default) reads refetch on change events; `live: false` never does.
  */
 export function useCanvasQuery<A>(
-  key: string,
+  queryKey: string | readonly unknown[],
   fetch: (api: MatterDesignRpcApi) => Promise<A>,
   options: { readonly enabled?: boolean; readonly live?: boolean } = {},
 ): CanvasQueryResult<A> {
   const cache = useCanvasCache();
   const enabled = options.enabled ?? true;
+  const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
   const entry = entryIn(stateOf(cache).queries, key) as Entry<A>;
   entry.fetch = fetch;
   entry.live = options.live ?? true;
@@ -460,7 +461,11 @@ export function useCanvasQuery<A>(
 }
 
 /** Refetches one keyed read now (after a write the caller knows changed it). */
-export function refetchCanvasQuery(cache: CanvasCache, key: string): Promise<void> {
+export function refetchCanvasQuery(
+  cache: CanvasCache,
+  queryKey: string | readonly unknown[],
+): Promise<void> {
+  const key = typeof queryKey === "string" ? queryKey : JSON.stringify(queryKey);
   const entry = stateOf(cache).queries.get(key);
   if (!entry?.fetch) return Promise.resolve();
   const fetch = entry.fetch;

@@ -58,7 +58,7 @@ export interface MatterDesignRpcApi {
   readonly restoreFrames: (input: CanvasRestoreFramesInput) => Promise<CanvasWork>;
   readonly changeComments: (input: CanvasCommentChangeInput) => Promise<CanvasWork>;
   readonly importImage: (input: CanvasImportImageInput) => Promise<CanvasWork>;
-  readonly fontCatalog: () => Promise<CanvasFontCatalog>;
+  readonly fontCatalog: (input?: Record<string, never>) => Promise<CanvasFontCatalog>;
   readonly addFont: (input: CanvasAddFontInput) => Promise<CanvasWork>;
   readonly turnActivity: (input: CanvasTurnActivityInput) => Promise<CanvasTurnActivityResult>;
   readonly restoreTurn: (input: CanvasRestoreTurnInput) => Promise<CanvasWork>;
