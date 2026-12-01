@@ -17,7 +17,7 @@ import { MatterQuestionsCard, matterQuestionShortcutIndex } from "./MatterQuesti
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 
-const prompt: PendingUserInput = {
+const defaultPrompt: PendingUserInput = {
   requestId: RuntimeRequestId.make("questions"),
   createdAt: "2026-11-26T00:00:00.000Z",
   dismissible: true,
@@ -59,12 +59,14 @@ const prompt: PendingUserInput = {
 
 /** Holds answers and the step the way usePendingThreadRequests does. */
 function Harness(props: {
+  readonly prompt?: PendingUserInput;
   readonly onSubmit: (answers: Record<string, PendingUserInputDraftAnswer>) => void;
   readonly onDismiss: () => void;
   readonly initialIndex?: number;
 }) {
   const [answers, setAnswers] = useState<Record<string, PendingUserInputDraftAnswer>>({});
   const [index, setIndex] = useState(props.initialIndex ?? 0);
+  const prompt = props.prompt ?? defaultPrompt;
   const question = (id: string) => prompt.questions.find((entry) => entry.id === id)!;
   return (
     <MatterQuestionsCard
@@ -97,7 +99,44 @@ function Harness(props: {
   );
 }
 
+const mockup = (title: string) =>
+  ["┌──────────┐", `│ ${title.padEnd(8)} │`, "│    │     │", "└──────────┘"].join("\n");
+
+const previewPrompt: PendingUserInput = {
+  ...defaultPrompt,
+  questions: [
+    {
+      id: "layout",
+      header: "Layout",
+      question: "Which layout?",
+      options: [
+        { label: "Tabs", description: "", preview: mockup("Tabs") },
+        { label: "Split", description: "", preview: mockup("Split") },
+      ],
+      multiSelect: false,
+    },
+  ],
+};
+
 describe("MatterQuestionsCard", () => {
+  it("shows one preview at a time, verbatim, and waits for Continue", async () => {
+    await using screen = await render(
+      <Harness prompt={previewPrompt} onSubmit={vi.fn()} onDismiss={vi.fn()} />,
+    );
+    const previews = () => screen.container.querySelectorAll("[data-matter-qp-preview] pre");
+    await expect.element(screen.getByText("Which layout?")).toBeVisible();
+    expect(previews()).toHaveLength(1);
+    expect(previews()[0]?.textContent).toBe(mockup("Tabs"));
+
+    await screen.getByRole("button", { name: "Split" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Split" }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(previews()).toHaveLength(1);
+    expect(previews()[0]?.textContent).toBe(mockup("Split"));
+    await expect.element(screen.getByRole("button", { name: /Submit/ })).toBeEnabled();
+  });
+
   it("letters each option and adds an inline Something else row", async () => {
     await using screen = await render(<Harness onSubmit={vi.fn()} onDismiss={vi.fn()} />);
     await expect.element(screen.getByText("Which auth approach should we use?")).toBeVisible();
@@ -212,7 +251,7 @@ describe("MatterQuestionsCard", () => {
     const onToggleOption = vi.fn();
     const card = () => (
       <MatterQuestionsCard
-        prompt={prompt}
+        prompt={defaultPrompt}
         cwd={undefined}
         threadRef={threadRef}
         disabled={false}
@@ -263,7 +302,7 @@ describe("MatterQuestionsCard", () => {
     const onAdvance = vi.fn();
     await using screen = await render(
       <MatterQuestionsCard
-        prompt={{ ...prompt, responseCapability: "not_resumable" }}
+        prompt={{ ...defaultPrompt, responseCapability: "not_resumable" }}
         cwd={undefined}
         threadRef={threadRef}
         disabled={false}

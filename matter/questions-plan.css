@@ -372,10 +372,31 @@ html[data-theme-id]
   opacity: 1;
 }
 
+/* One preview at a time, sized to the tallest so hovering options never moves the rows. */
 [data-matter-qp-preview] {
-  padding: 6px 12px 2px 40px;
+  height: min(calc(var(--matter-qp-preview-lines, 8) * 16px + 20px), 280px);
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--mq-row-line);
+  border-radius: 10px;
+  background: var(--mq-recess);
   color: var(--mq-ink-2);
   font-size: 12px;
+}
+
+[data-matter-qp-preview] pre {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, "SF Mono", monospace);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: pre;
+}
+
+/* Long questions scroll inside the card instead of pushing it off screen. */
+[data-matter-questions] [data-matter-height] > div {
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 [data-matter-qp-stepper] {
