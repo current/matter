@@ -41,6 +41,11 @@
   line-height: 1;
 }
 
+/* Buttons stay translucent over Transparent, Blur and Liquid Glass instead of going opaque on hover. */
+html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mfs {
+  --mfs-button-hover: color-mix(in srgb, var(--background) 88%, transparent);
+}
+
 .dark .mfs {
   /* The canvas's exact dark tokens are fallbacks; a custom theme's sidebar colors win. */
   --mfs-fg: var(--sidebar-foreground, #f1f3f7);

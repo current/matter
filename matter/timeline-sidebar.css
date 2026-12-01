@@ -13,7 +13,8 @@
   --mts-hover: color-mix(in srgb, var(--sidebar-foreground) 4.5%, transparent);
   --mts-press: color-mix(in srgb, var(--sidebar-foreground) 9%, transparent);
   --mts-active: color-mix(in srgb, var(--sidebar-foreground) 7.5%, transparent);
-  --mts-selected: var(--sidebar-row-active);
+  /* A tint, not the white row-active card: white barely parts from a light rail without a border. */
+  --mts-selected: color-mix(in srgb, var(--mts-ink) 9%, transparent);
   --mts-selected-ring: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
   --mts-selected-shadow: none;
   --mts-track: color-mix(in srgb, var(--sidebar-foreground) 9%, transparent);
@@ -60,6 +61,11 @@
 html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mts,
 html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mts {
   --mts-muted: var(--mts-secondary);
+}
+
+/* The raised card frosts instead of sitting as an opaque white slab over the material. */
+html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mts {
+  --mts-card: color-mix(in srgb, var(--sidebar-row-active) 62%, transparent);
 }
 
 /* A faint dark card disappears over a blurred wallpaper. */
