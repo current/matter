@@ -1,0 +1,80 @@
+/* Matter Design beside the chat: the run's design cards in the transcript and the selection
+   chip in the composer. Tighter look: 10px cards on the theme's card surface, hairline borders,
+   hover fills only, nothing animates while idle. */
+
+[data-matter-design-turn-cards] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-inline: 4px;
+}
+
+/* The live run's cards sit just above its working row. */
+[data-matter-design-turn-cards="live"] {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+[data-matter-design-turn-card] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 300px;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--card);
+}
+
+[data-matter-design-turn-card-footer] {
+  display: flex;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 12px 6px;
+  border-top: 1px solid var(--border);
+  transition: background-color 120ms var(--matter-cards-ease, ease);
+}
+
+[data-matter-design-turn-card]:hover [data-matter-design-turn-card-footer] {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+[data-matter-design-selection-chip] {
+  display: flex;
+  width: min(100%, 288px);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 4px 4px 4px 4px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+  transition: background-color 120ms var(--matter-cards-ease, ease);
+}
+
+[data-matter-design-selection-chip]:hover {
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+
+[data-matter-design-selection-tile] {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background-color: var(--canvas-backdrop);
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-design-turn-card-footer],
+  [data-matter-design-selection-chip] {
+    transition: none;
+  }
+}

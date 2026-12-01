@@ -149,6 +149,7 @@ import {
   MatterWorkingTimelineRow,
 } from "./MatterAiStatusIndicator";
 import { useMatterMessageReveal } from "./matterMessageReply.matter";
+import { MatterDesignTurnCards } from "../matterDesign/MatterDesignTurnCards";
 
 function timelineListStateFor(identity: string): {
   readonly identity: string;
@@ -1636,6 +1637,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       }
       data-message-role={row.kind === "message" ? row.message.role : undefined}
     >
+      <MatterDesignTurnCards row={row} placement="before" />
       {isWorkLogRow ? (
         <WorkLogBlock
           continues={row.continuesWorkLog}
@@ -1676,6 +1678,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "working" ? <MatterWorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      <MatterDesignTurnCards row={row} placement="after" />
     </div>
   );
 });
