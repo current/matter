@@ -8,17 +8,28 @@
 
 /* ---------- Page toolbar ---------- */
 
-/* Outline buttons and bordered selects in a page header become toolbar chips (kit fill and
-   hairline). A select sizes to its value, as a toolbar pop-up button does, instead of taking the
-   row's width from the title. */
+/* Outline buttons (and the menus they open) and bordered selects in a page header or a list's
+   toolbar become toolbar chips (kit fill and hairline). A select sizes to its value, as a toolbar
+   pop-up button does, instead of taking the row's width from the title. A list toolbar's chips
+   match its search field's height. */
+html[data-matter-native] :is([data-workspace-page-header], [data-matter-work-toolbar]) {
+  --mla-chip-h: 26px;
+}
+html[data-matter-native] [data-matter-work-toolbar] {
+  --mla-chip-h: 28px;
+}
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-slot="button"][data-variant="outline"],
+    [data-variant="outline"]:is(
+      [data-slot="button"],
+      [data-slot="menu-trigger"],
+      [data-slot="tooltip-trigger"]
+    ),
     [data-slot="select-trigger"][data-variant="default"]
   ) {
-  height: 26px;
-  min-height: 26px;
+  height: var(--mla-chip-h);
+  min-height: var(--mla-chip-h);
   gap: 5px;
   padding-inline: 8px;
   border: 1px solid var(--mk-line);
@@ -31,15 +42,23 @@ html[data-matter-native]
 }
 /* Icon-only buttons stay square at the chip's height. */
 html[data-matter-native]
-  [data-workspace-page-header]
-  [data-slot="button"][data-variant="outline"][data-size^="icon"] {
-  width: 26px;
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  [data-variant="outline"][data-size^="icon"]:is(
+    [data-slot="button"],
+    [data-slot="menu-trigger"],
+    [data-slot="tooltip-trigger"]
+  ) {
+  width: var(--mla-chip-h);
   padding-inline: 0;
 }
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-slot="button"][data-variant="outline"],
+    [data-variant="outline"]:is(
+      [data-slot="button"],
+      [data-slot="menu-trigger"],
+      [data-slot="tooltip-trigger"]
+    ),
     [data-slot="select-trigger"][data-variant="default"]
   ):focus-visible {
   border-color: var(--mk-field-focus);
@@ -47,7 +66,7 @@ html[data-matter-native]
   box-shadow: 0 0 0 3px var(--mk-field-ring);
 }
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   [data-slot="select-trigger"][data-variant="default"] {
   width: auto;
   min-width: 0;
@@ -55,26 +74,38 @@ html[data-matter-native]
   flex: none;
 }
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-slot="button"][data-variant="outline"],
+    [data-variant="outline"]:is(
+      [data-slot="button"],
+      [data-slot="menu-trigger"],
+      [data-slot="tooltip-trigger"]
+    ),
     [data-slot="select-trigger"][data-variant="default"]
   ):is(:hover, [data-pressed], [data-popup-open]) {
   background: var(--mk-fill-hover);
   color: var(--foreground);
 }
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-slot="button"][data-variant="outline"],
+    [data-variant="outline"]:is(
+      [data-slot="button"],
+      [data-slot="menu-trigger"],
+      [data-slot="tooltip-trigger"]
+    ),
     [data-slot="select-trigger"][data-variant="default"]
   )::before {
   display: none;
 }
 html[data-matter-native]
-  [data-workspace-page-header]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-slot="button"][data-variant="outline"],
+    [data-variant="outline"]:is(
+      [data-slot="button"],
+      [data-slot="menu-trigger"],
+      [data-slot="tooltip-trigger"]
+    ),
     [data-slot="select-trigger"][data-variant="default"]
   )
   svg {

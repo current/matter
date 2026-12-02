@@ -155,7 +155,10 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
         }
       />
       {folders.length === 0 ? (
-        <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
+        <p
+          data-matter-group-note=""
+          className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm"
+        >
           <T>
             Repositories inside this folder are part of the project as soon as they are there. Add a
             folder to bring in one from somewhere else.
