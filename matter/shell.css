@@ -43,6 +43,7 @@
 @import "./native-settings-4.css";
 @import "./native-sidebar-rows.css";
 @import "./native-settings-5.css";
+@import "./native-sharing.css";
 @import "./native-contrast.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
