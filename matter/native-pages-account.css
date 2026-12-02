@@ -404,56 +404,16 @@ html[data-matter-native] [data-matter-profile-confirm] {
 }
 
 /* ======================================================================================
-   Push buttons: a row's action in these lists, like Settings' and the approvals'
+   Push buttons: a row's action in these lists is native-mac.css's push button
    ====================================================================================== */
 
-html[data-matter-native] {
-  --mnpa-push: var(--mla-button);
-}
-/* In a dark sheet the group is a light tint, so a push button rises above it as a lighter fill. */
-html.dark[data-matter-native] :is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) {
-  --mnpa-push: color-mix(in srgb, var(--foreground) 10%, transparent);
-}
 html[data-matter-native]
   :is(
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"]
   ) {
-  height: 24px;
-  min-height: 24px;
   gap: 5px;
   padding-inline: 11px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: var(--mnpa-push);
-  box-shadow: var(--mla-button-ring);
-  color: var(--mla-ink);
-  font-size: 13px;
-  font-weight: 500;
-}
-html[data-matter-native]
-  :is(
-    [data-matter-device-list] [data-variant="outline"],
-    [data-matter-permission-checklist] [data-slot="button"]
-  )::before {
-  display: none;
-}
-html[data-matter-native]
-  :is(
-    [data-matter-device-list] [data-variant="outline"],
-    [data-matter-permission-checklist] [data-slot="button"]
-  ):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mnpa-push) 92%, var(--foreground));
-}
-html[data-matter-native]
-  :is(
-    [data-matter-device-list] [data-variant="outline"],
-    [data-matter-permission-checklist] [data-slot="button"]
-  ):focus-visible {
-  outline: none;
-  box-shadow:
-    var(--mla-button-ring),
-    0 0 0 3px var(--mla-focus);
 }
 html[data-matter-native] [data-matter-device-list] [data-variant="outline"][data-size^="icon"] {
   width: 24px;

@@ -296,57 +296,17 @@ html[data-matter-native] [data-matter-git-status-detail] {
    Default-branch confirm: a macOS alert with its three buttons stacked
    ====================================================================================== */
 
+/* native-overlays.css draws the alert; this one only stacks its three long choices full width,
+   the default on top and Abort last, as a Mac alert stacks buttons that don't fit side by side.
+   Tab order stays Abort first. */
 @media (min-width: 640px) {
-  /* native-overlays.css's alert metrics, which key on the alert-dialog slots this Dialog lacks. */
-  html[data-matter-native] [data-matter-git-alert] {
-    width: 320px;
-    max-width: 320px;
-  }
-
-  /* Abort and Esc close the alert, as in any Mac alert; it has no close box. */
-  html[data-matter-native] [data-matter-git-alert] > [data-slot="button"] {
-    display: none;
-  }
-
-  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-header"] {
-    align-items: center;
-    gap: 4px;
-    padding: 22px 20px 0;
-    text-align: center;
-  }
-  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-header"]::before {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 10px;
-    background: var(--mno-app-icon) center / contain no-repeat;
-    content: "";
-  }
-  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-title"] {
-    padding-inline-end: 0;
-    font-size: 14px;
-    line-height: 19px;
-    text-wrap: balance;
-  }
-  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-description"] {
-    color: var(--mla-ink-2);
-    font-size: 12px;
-    line-height: 16px;
-    text-wrap: pretty;
-  }
-
-  /* Three long choices stack full width, the default on top and Abort last, as a Mac alert
-     stacks buttons that don't fit side by side. Tab order stays Abort first. */
   html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-footer"] {
     display: flex;
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 8px;
-    padding: 18px 16px 16px;
-    border-top-width: 0;
     background: none;
   }
   html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-footer"] > * {
-    width: 100%;
     max-width: 100%;
     margin: 0;
   }

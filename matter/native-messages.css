@@ -39,7 +39,7 @@ html[data-matter-native] [data-matter-status]::before {
 
 /* The kit pill's warning and danger tones. */
 html[data-matter-native] [data-matter-status="interrupted"] {
-  --mk-pill: #c7782a;
+  --mk-pill: var(--mk-warning);
 }
 
 html[data-matter-native] [data-matter-status="failed"] {

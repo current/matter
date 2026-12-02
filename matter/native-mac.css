@@ -30,6 +30,8 @@ html[data-matter-native] {
   /* A push button on the card, like the composer's controls. */
   --mla-button: #ffffff;
   --mla-button-ring: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(20 22 30 / 9%);
+  /* What the shared push button fills with (Push buttons, below). */
+  --mla-push: var(--mla-button);
   --mla-col: 700px;
   /* Where a work row's text starts, past its glyph lane: expanded detail hangs here. */
   --mla-rail: 26px;
@@ -49,6 +51,14 @@ html.dark[data-matter-native] {
   --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
   --mla-button: #2a2a2a;
   --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);
+}
+
+/* In a dark dialog or sheet a grouped list is a light tint (--mnpa-group, native-pages-account.css),
+   so the push buttons on its rows rise above it as a lighter fill. */
+html.dark[data-matter-native]
+  :is([data-slot="dialog-popup"], [data-slot="sheet-popup"])
+  :is([data-matter-device-list], [data-matter-permission-checklist], [data-matter-bg-task]) {
+  --mla-push: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 /* Custom themes keep their own surfaces. */
@@ -558,25 +568,7 @@ html[data-matter-native]
   display: none;
 }
 
-/* Push buttons, primary rightmost, in timeline and child-thread approvals alike. */
-html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action] {
-  height: 24px;
-  padding: 0 12px;
-  border-radius: 6px;
-  background: var(--mla-button);
-  box-shadow: var(--mla-button-ring);
-  color: var(--mla-ink);
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none !important;
-}
-html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action]:not([data-slot="button"]):is(:hover, :focus-visible) {
-  background-color: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
-}
+/* Approvals: primary rightmost, in timeline and child-thread approvals alike. */
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action=""] {
@@ -592,6 +584,97 @@ html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"]:not([data-slot="button"]) {
   order: 3;
+}
+
+/* ======================================================================================
+   Push buttons: one Mac push button for every surface
+   ====================================================================================== */
+
+/* Every surface is listed by its own hook rather than a new one in upstream files; add new ones to
+   these lists. Each comma-separated selector keeps the specificity its area file's overrides were
+   written against, so members of one :is() must share one (all (0,2,0) in the first); a member
+   with another gets its own selector. Settings' row buttons (above) stay apart: they keep
+   upstream's size beside the field controls. */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"]
+  ),
+html[data-matter-native] [data-matter-pr-push],
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
+html[data-matter-native] [data-matter-file-unavailable] > button {
+  height: 24px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  background: var(--mla-push);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none !important;
+}
+/* Upstream Buttons: no border, no inner highlight, never shorter than the push button. */
+html[data-matter-native]
+  :is(
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"]
+  ),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]) {
+  min-height: 24px;
+  border-color: transparent;
+}
+html[data-matter-native]
+  :is(
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"]
+  )::before,
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before {
+  display: none;
+}
+html[data-matter-native] [data-matter-file-unavailable] > button {
+  border-color: transparent;
+}
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"]
+  ):is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled),
+html[data-matter-native]
+  [data-matter-file-unavailable]
+  > button:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, var(--mla-push) 92%, var(--foreground));
+}
+
+/* The default choice is the accent's. */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"]:not([data-slot="button"]),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"] {
   background: var(--mk-accent);
   box-shadow:
     inset 0 0.5px 0 rgb(255 255 255 / 18%),
@@ -601,12 +684,30 @@ html[data-matter-native]
 }
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible) {
+  [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible):not(
+    :disabled
+  ),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--mk-accent) 88%, black);
 }
+
+/* Focus: the field ring in place of the push button's own edge. */
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action]:focus-visible {
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"]
+  ):focus-visible,
+html[data-matter-native] [data-matter-pr-push]:focus-visible,
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
+html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--mla-focus);
 }

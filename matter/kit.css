@@ -19,6 +19,9 @@
   --mk-item-h: 28px;
   --mk-accent: #3478f6;
   --mk-danger: #e5484d;
+  /* Status tones; the same in both schemes. */
+  --mk-success: #2f9e5a;
+  --mk-warning: #c7782a;
 
   --mk-surface: var(--popover);
   --mk-ink: var(--popover-foreground);
@@ -441,7 +444,7 @@ label > .border-b.focus-within\:border-ring:focus-within {
 }
 
 .mk-pill[data-tone="warning"] {
-  --mk-pill: #c7782a;
+  --mk-pill: var(--mk-warning);
 }
 
 .mk-pill[data-tone="danger"] {
@@ -449,7 +452,7 @@ label > .border-b.focus-within\:border-ring:focus-within {
 }
 
 .mk-pill[data-tone="success"] {
-  --mk-pill: #2f9e5a;
+  --mk-pill: var(--mk-success);
 }
 
 /* ---------- Segmented control ---------- */

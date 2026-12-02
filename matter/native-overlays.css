@@ -119,13 +119,26 @@ html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot=
    Confirm dialog: a macOS alert
    ====================================================================================== */
 
+/* The confirm host is an AlertDialog; the git default-branch confirm (native-git.css) and the usage
+   access prompt (native-threaddetails.css) are plain Dialogs that read the same way, so the hosts
+   and slots are lists. Each host keeps its own differences beside its other rules. */
 @media (min-width: 640px) {
-  html[data-matter-native] [data-matter-alert] {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission]) {
     width: 320px;
     max-width: 320px;
   }
 
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-header"] {
+  /* An alert has no close box: Esc or its cancel button answers. */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    > :is([data-slot="dialog-close"], [data-slot="button"]) {
+    display: none;
+  }
+
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-header"], [data-slot="dialog-header"]) {
     align-items: center;
     gap: 4px;
     padding: 22px 20px 0;
@@ -133,7 +146,9 @@ html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot=
   }
 
   /* The app's icon heads the alert. */
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-header"]::before {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-header"], [data-slot="dialog-header"])::before {
     content: "";
     width: 56px;
     height: 56px;
@@ -141,13 +156,19 @@ html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot=
     background: var(--mno-app-icon) center / contain no-repeat;
   }
 
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-title"] {
+  /* With no close box, the title needs no room kept for one (kit-overlays.css). */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-title"], [data-slot="dialog-title"]) {
+    padding-inline: 0;
     font-size: 14px;
     line-height: 19px;
     text-wrap: balance;
   }
 
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-description"] {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-description"], [data-slot="dialog-description"]) {
     color: var(--mla-ink-2);
     font-size: 12px;
     line-height: 16px;
@@ -155,7 +176,9 @@ html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot=
   }
 
   /* Buttons share the width, the default on the right, with no rule above them. */
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-footer"] {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"]) {
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
@@ -164,7 +187,10 @@ html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot=
     border-top-width: 0;
   }
 
-  html[data-matter-native] [data-matter-alert] [data-slot="alert-dialog-footer"] > * {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"])
+    > * {
     width: 100%;
   }
 }
