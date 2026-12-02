@@ -30,6 +30,28 @@ html[data-matter-native]:not(.dark) {
   --contrast-muted-foreground: oklch(0.442 0.017 285.786);
 }
 
+/* The app sidebar resets its greys to zinc-500 (index.css), which undid the secondary ink above:
+   ages, counts and project names fell to 3.3–3.8:1 on the open row. Glyphs drawn in that ink
+   follow it, as they do outside the sidebar; the icon token keeps zinc-500 like --icon-muted. */
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  [data-app-sidebar] {
+  --muted-foreground: inherit;
+  --sidebar-muted-foreground: inherit;
+}
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""]))) .mfs {
+  --mfs-secondary: var(--mfs-muted);
+  --mfs-icon: var(--color-zinc-500);
+}
+/* Status words in the Default rail; --mfs-success and --mfs-warning stay bright for its dots. */
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  :is(.mfs-a, .mfs-st)[data-tone="running"] {
+  color: var(--success-foreground);
+}
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need, .mfs-cnt) {
+  color: var(--mk-warning-ink);
+}
+
 /* Faded muted words (/50 to /90) read as the secondary ink. */
 :where(html[data-matter-native])
   :is(
@@ -168,6 +190,21 @@ html[data-matter-native]:not(.dark) [data-matter-reply-header-excerpt] {
   color: var(--diff-addition-foreground);
 }
 
+/* Destructive words whose hover is the same red (inline destructive buttons, Thread Details'
+   Fix and Resolve) take the ink at rest and on hover, so this rule overrides no other state. */
+:where(html[data-matter-native])
+  :is(.text-destructive, [class~="text-destructive/80"])[class~="hover:text-destructive"]:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--destructive-foreground);
+}
+
 /* A glyph inside a status word keeps the bright token. */
 :where(html[data-matter-native]) :is(.text-destructive, .text-error) > svg:not([class*="text-"]) {
   color: var(--destructive);
@@ -226,6 +263,97 @@ html[data-matter-native]
     :not(.dark *)
   )::before {
   background: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+}
+
+/* ---------- White on the accent ---------- */
+
+/* White words on the accent were 4.07:1 (light) and 3.20:1 (dark). A fill behind white text caps
+   the accent's lightness where white reaches 4.5:1 on Matter's blue, keeping hue and chroma: a
+   step darker in light, close to the light fill in dark (a custom theme's primary only ever gets
+   darker). Rings, glyphs and tints keep --mk-accent. */
+html[data-matter-native] {
+  --mla-accent-fill: oklch(from var(--mk-accent) min(l, 0.57) c h);
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"],
+html[data-matter-native] [data-matter-feed-card="ask"] [data-slot="button"][data-variant="default"],
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"],
+html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
+  background: var(--mla-accent-fill);
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, var(--mla-accent-fill) 88%, black);
+}
+
+/* ---------- Code ---------- */
+
+/* Line numbers were 2.7:1 (light) and 3.6:1 (dark) beside the code; they take the tertiary ink
+   in light and just 4.5:1 in dark, where more would outweigh the code's own punctuation. A
+   changed line's number takes its diff ink instead of the bright marker colour (3.0:1). */
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: var(--mla-ink-3);
+}
+html.dark[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 48%, transparent);
+}
+html[data-matter-native] diffs-container {
+  --diffs-fg-number-addition-override: var(--diff-addition-foreground);
+  --diffs-fg-number-deletion-override: var(--diff-deletion-foreground);
+}
+/* Project search: the selected match's number stays a step darker than the rest. */
+html[data-matter-native] [data-matter-search-line] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-search-match="selected"] [data-matter-search-line] {
+  color: var(--mla-ink-2);
+}
+
+/* pierre-dark draws punctuation (#636363) and comments (#737373) at 3.1–4.2:1 on dark code
+   surfaces. Shiki writes them first in an inline style (`color:#636363` from HTML, `rgb()` from
+   React), so the lighter greys need !important; punctuation stays under comments. Diffs keep
+   theirs: Pierre's tokens are in its shadow root. */
+html.dark[data-matter-native]
+  span:is(
+    [style="color:#636363" i],
+    [style^="color:#636363;" i],
+    [style^="color: rgb(99, 99, 99);"]
+  ) {
+  color: #858585 !important;
+}
+html.dark[data-matter-native]
+  span:is(
+    [style="color:#737373" i],
+    [style^="color:#737373;" i],
+    [style^="color: rgb(115, 115, 115);"]
+  ) {
+  color: #8f8f8f !important;
 }
 
 /* ---------- Focus ring ---------- */
