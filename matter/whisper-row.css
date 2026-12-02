@@ -30,6 +30,19 @@ html:not([data-matter-composer-shape="floating"])
   font-variant-numeric: tabular-nums;
 }
 
+/* Commands wear the tray's 2px outline glyph rather than the icon pack's filled tile. */
+[data-matter-whisper-pill] svg.lucide-terminal {
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 11 2-2-2-2M11 13h4'/%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 11 2-2-2-2M11 13h4'/%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+[data-matter-whisper-pill] svg.lucide-terminal > * {
+  display: none;
+}
+
 /* Floating draws no shelf: the row gets the same clean surface as the floating under-tray, so the
    chat scrolling behind never shows through its words. */
 html[data-matter-composer-shape="floating"] [data-matter-whisper-pill] {
@@ -51,7 +64,6 @@ html[data-matter-composer-shape="floating"] [data-matter-whisper-pill]::before {
    MatterSmoothHeight's. */
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-whisper-pill],
-  [data-matter-live-lines],
   [data-matter-live-line],
   [data-matter-live-footer] {
     transition:
@@ -182,8 +194,10 @@ html[data-matter-composer-shape="floating"] [data-matter-whisper-pill]::before {
   font-size: 11.5px;
 }
 
-[data-matter-live-head] [data-matter-live-timer] {
-  margin-inline-end: auto;
+/* Open, the head keeps the count and chevron where the folded row had them, so the control that
+   opened the row is the one that folds it. */
+[data-matter-live-head] [data-matter-live-count] {
+  margin-inline-start: auto;
 }
 
 [data-matter-live-chevron] {

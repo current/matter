@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 
-const GLIDE_MS = 260;
-const GLIDE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const GLIDE_MS = 280;
+const GLIDE_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
 /**
  * Glides to fit its content instead of jumping: the limit band and live row appearing, folding,
