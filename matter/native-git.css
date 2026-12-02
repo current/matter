@@ -1,0 +1,353 @@
+/* Native Mac: git action dialogs (commit, publish repository, the default-branch confirm), scoped
+   under html[data-matter-native]. Groups reuse native-pages-account.css's inset-list tokens
+   (--mnpa-*) and the alert reuses native-overlays.css's app icon (--mno-app-icon). */
+
+/* ======================================================================================
+   Commit: the folder and branch, then the files, as two inset groups
+   ====================================================================================== */
+
+/* The summary is no longer a tinted box holding both; each part is its own group. */
+html[data-matter-native] [data-matter-git-commit-summary] {
+  /* A file row's inline padding; the header and totals align to its text. */
+  --mng-file-x: 10px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-matter-native]
+  :is([data-matter-git-commit-meta], [data-matter-git-files], [data-matter-git-files-empty]) {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 10px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Label and value rows, split by a hairline that runs under both cells. */
+html[data-matter-native] [data-matter-git-commit-meta] {
+  gap: 0;
+  padding-inline: 12px;
+}
+html[data-matter-native] [data-matter-git-commit-meta] > * {
+  min-height: 32px;
+  align-content: center;
+  padding-block: 6px;
+}
+html[data-matter-native] [data-matter-git-meta-label] {
+  padding-inline-end: 16px;
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-matter-git-meta-label] ~ [data-matter-git-meta-label],
+html[data-matter-native] [data-matter-git-meta-label] ~ [data-matter-git-meta-label] + * {
+  box-shadow: inset 0 1px var(--mla-line);
+}
+
+/* The Files label and its Edit button head the list like a group header, the label (or the
+   select-all box) over the rows' text: past the list's 1px edge and 4px inset. */
+html[data-matter-native] [data-matter-git-files-header] {
+  min-height: 26px;
+  padding-inline: calc(var(--mng-file-x) + 5px) 0;
+}
+
+/* No changes: the group holds one quiet row. */
+html[data-matter-native] [data-matter-git-files-empty] {
+  padding: 7px calc(var(--mng-file-x) + 4px);
+  color: var(--mla-ink-3);
+  font-weight: 400;
+}
+
+/* The list: one row per file on the group's fill, divided by hairlines that start on the path. */
+/* Five and a half rows (past the 1px edges and the 4px inset), so a cut-off row says it scrolls. */
+html[data-matter-native] [data-matter-git-files] {
+  height: calc(2px + 4px + 5.5 * 32px);
+  overflow: hidden;
+}
+html[data-matter-native] [data-matter-git-file] {
+  position: relative;
+  min-height: 32px;
+  margin: 0;
+  padding: 7px var(--mng-file-x);
+  border-radius: 7px;
+  font-size: var(--font-size-code, 12px);
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-git-file]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-git-file] + [data-matter-git-file]::before {
+  position: absolute;
+  top: 0;
+  right: var(--mng-file-x);
+  left: var(--mng-file-x);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+/* With checkboxes shown, the hairline starts past the box, on the path. */
+html[data-matter-native]
+  [data-matter-git-file]
+  + [data-matter-git-file]:has(> [data-slot="checkbox"])::before {
+  left: calc(var(--mng-file-x) + 1rem + 0.5rem);
+}
+html[data-matter-native] [data-matter-git-file]:hover::before,
+html[data-matter-native] [data-matter-git-file]:hover + [data-matter-git-file]::before {
+  opacity: 0;
+}
+
+/* The selected totals read as the list's footnote, aligned with the counts above. */
+html[data-matter-native] [data-matter-git-files-total] {
+  padding-inline: calc(var(--mng-file-x) + 5px);
+  font-size: var(--font-size-code, 12px);
+}
+
+/* ======================================================================================
+   Publish repository: radio lists, a kit field and a notification-style error
+   ====================================================================================== */
+
+/* Provider and visibility are one inset group each, the picked row tinted and checked, like the
+   MCP access levels (native-pages-account.css). */
+html[data-matter-native] [data-slot="radio-group"]:has(> [data-matter-git-option]) {
+  --mng-option-x: 10px;
+  --mng-check: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-git-option] {
+  position: relative;
+  min-height: 38px;
+  gap: var(--mnpa-gap);
+  padding: 7px calc(var(--mng-option-x) + var(--mng-check) + var(--mnpa-gap)) 7px
+    var(--mng-option-x);
+  border: 0;
+  border-radius: 9px;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  transition: none;
+}
+/* Hairlines start on the label, past the glyph. Base UI puts a hidden <input> after each radio,
+   so the general sibling combinator reaches the next row. */
+html[data-matter-native] [data-matter-git-option] ~ [data-matter-git-option]::before {
+  position: absolute;
+  top: 0;
+  right: var(--mng-option-x);
+  left: calc(var(--mng-option-x) + 20px + var(--mnpa-gap));
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-git-option]:is(:hover, [data-checked])::before,
+html[data-matter-native]
+  [data-matter-git-option]:is(:hover, [data-checked])
+  + input
+  + [data-matter-git-option]::before,
+html[data-matter-native]
+  [data-matter-git-option]:is(:hover, [data-checked])
+  + [data-matter-git-option]::before {
+  opacity: 0;
+}
+/* Unpicked rows are bare; the slot and :not() outrank kit-overlays.css's dark-sheet fill on
+   upstream's bg-background. */
+html[data-matter-native]
+  [data-slot="radio-group"]
+  > [data-matter-git-option]:not([data-checked], :hover) {
+  background: none;
+}
+html[data-matter-native]
+  [data-slot="radio-group"]
+  > [data-matter-git-option]:hover:not(
+    [data-checked],
+    [data-disabled],
+    [data-matter-git-option="unavailable"]
+  ) {
+  background: var(--mla-hover);
+}
+html[data-matter-native]
+  [data-slot="radio-group"]
+  > [data-matter-git-option]:is([data-disabled], [data-matter-git-option="unavailable"]):hover {
+  background: none;
+}
+/* An unconfigured host has no check to make room for, only its Setup Required button. */
+html[data-matter-native] [data-matter-git-option="unavailable"] {
+  padding-inline-end: var(--mng-option-x);
+}
+/* While publishing the choices are locked: tertiary ink, as for an unavailable MCP level. */
+html[data-matter-native] [data-matter-git-option][data-disabled] {
+  color: var(--mla-ink-3);
+  cursor: default;
+}
+html[data-matter-native] [data-matter-git-option][data-disabled] :is(svg, span) {
+  color: inherit;
+}
+html[data-matter-native] [data-matter-git-option][data-disabled] > svg {
+  opacity: 0.5;
+}
+html[data-matter-native] [data-matter-git-option][data-checked] {
+  background: color-mix(in srgb, var(--mk-accent) 11%, transparent);
+}
+html.dark[data-matter-native] [data-matter-git-option][data-checked] {
+  background: color-mix(in srgb, var(--mk-accent) 18%, transparent);
+}
+html[data-matter-native] [data-matter-git-option]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+html[data-matter-native] [data-matter-git-option] > svg:not([data-matter-git-check]) {
+  width: 20px;
+  height: 20px;
+}
+/* The picked glyph takes the accent; a host's logo keeps its own ink. */
+html[data-matter-native]
+  [data-matter-git-option=""][data-checked]
+  > svg:not([data-matter-git-check]) {
+  color: var(--mk-accent);
+}
+/* The picked row's trailing check, hidden outside Native Mac. */
+html[data-matter-native] [data-matter-git-check] {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--mng-option-x) + 2px);
+  display: block;
+  width: var(--mng-check);
+  height: var(--mng-check);
+  translate: 0 -50%;
+  color: var(--mk-accent);
+}
+
+/* The repository path is one kit field with its host as a quiet prefix. The popup and :not()
+   outrank kit-overlays.css's dark-sheet fill on upstream's bg-background. */
+html[data-matter-native] [data-slot="dialog-popup"] [data-matter-git-repo-field]:not([data-slot]) {
+  border-color: var(--mk-field-line);
+  border-radius: var(--mk-radius-control);
+  outline: 0;
+  background-color: var(--mk-field-bg);
+  transition:
+    border-color 120ms var(--mk-ease),
+    box-shadow 120ms var(--mk-ease);
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-matter-git-repo-field]:not([data-slot]):hover:not(:focus-within) {
+  border-color: var(--mk-field-line-hover);
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-matter-git-repo-field]:not([data-slot]):focus-within {
+  border-color: var(--mk-field-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+html[data-matter-native] [data-matter-git-repo-prefix] {
+  padding-inline: 10px 2px;
+  border-right: 0;
+  background: none;
+  color: var(--mla-ink-3);
+}
+
+/* Publishing is a quiet progress line, as at the foot of a Mac sheet. */
+html[data-matter-native] [data-matter-git-status="pending"] {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--mla-ink-2);
+  font-size: 12.5px;
+}
+
+/* A failure takes the notification banner's anatomy (native-overlays.css): the alert glyph in a
+   tinted well heads it, the copy on the rail beside it. */
+html[data-matter-native] [data-matter-git-status="error"] {
+  position: relative;
+  min-height: calc(var(--mno-well) + 20px);
+  padding: 10px 14px 10px var(--mno-rail);
+  border: 1px solid var(--mla-card-line);
+  border-radius: 10px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+  color: var(--destructive-foreground);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+html.dark[data-matter-native] [data-matter-git-status="error"] {
+  --mno-tint: 24%;
+}
+html[data-matter-native] [data-matter-git-error-glyph] {
+  position: absolute;
+  top: 10px;
+  left: var(--mno-inset);
+  display: block;
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: calc((var(--mno-well) - 16px) / 2);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
+}
+/* The message under the title, a step down in ink. */
+html[data-matter-native] [data-matter-git-status-detail] {
+  margin-top: 1px;
+  color: var(--mla-ink-2);
+}
+
+/* ======================================================================================
+   Default-branch confirm: a macOS alert with its three buttons stacked
+   ====================================================================================== */
+
+@media (min-width: 640px) {
+  /* native-overlays.css's alert metrics, which key on the alert-dialog slots this Dialog lacks. */
+  html[data-matter-native] [data-matter-git-alert] {
+    width: 320px;
+    max-width: 320px;
+  }
+
+  /* Abort and Esc close the alert, as in any Mac alert; it has no close box. */
+  html[data-matter-native] [data-matter-git-alert] > [data-slot="button"] {
+    display: none;
+  }
+
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-header"] {
+    align-items: center;
+    gap: 4px;
+    padding: 22px 20px 0;
+    text-align: center;
+  }
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-header"]::before {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 10px;
+    background: var(--mno-app-icon) center / contain no-repeat;
+    content: "";
+  }
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-title"] {
+    padding-inline-end: 0;
+    font-size: 14px;
+    line-height: 19px;
+    text-wrap: balance;
+  }
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-description"] {
+    color: var(--mla-ink-2);
+    font-size: 12px;
+    line-height: 16px;
+    text-wrap: pretty;
+  }
+
+  /* Three long choices stack full width, the default on top and Abort last, as a Mac alert
+     stacks buttons that don't fit side by side. Tab order stays Abort first. */
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-footer"] {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    padding: 18px 16px 16px;
+    border-top-width: 0;
+    background: none;
+  }
+  html[data-matter-native] [data-matter-git-alert] [data-slot="dialog-footer"] > * {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+}

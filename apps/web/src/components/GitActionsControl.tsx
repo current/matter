@@ -34,6 +34,7 @@ import { flushSync } from "react-dom";
 import {
   CheckIcon,
   ChevronDownIcon,
+  CircleAlertIcon,
   CloudDownloadIcon,
   CloudUploadIcon,
   FileDiffIcon,
@@ -659,6 +660,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   return (
                     <div
                       key={option.value}
+                      data-matter-git-option="unavailable"
                       className="relative flex cursor-not-allowed items-center gap-3 rounded-lg border border-border bg-background px-3 py-3 text-left opacity-64 dark:border-transparent dark:bg-white/[0.035]"
                     >
                       <option.Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -693,6 +695,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   <RadioPrimitive.Root
                     key={option.value}
                     value={option.value}
+                    data-matter-git-option="provider"
                     className={cn(
                       "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-left outline-none transition-[background-color,border-color,box-shadow]",
                       "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
@@ -705,6 +708,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                       {option.label}
                     </span>
+                    {isSelected ? <CheckIcon className="hidden" data-matter-git-check="" /> : null}
                   </RadioPrimitive.Root>
                 );
               })}
@@ -719,8 +723,14 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               >
                 <T>Repository</T>
               </label>
-              <div className="flex items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-                <span className="flex shrink-0 items-center gap-1.5 border-r border-input bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground">
+              <div
+                data-matter-git-repo-field=""
+                className="flex items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
+              >
+                <span
+                  data-matter-git-repo-prefix=""
+                  className="flex shrink-0 items-center gap-1.5 border-r border-input bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground"
+                >
                   <currentPublishProvider.Icon className="size-3.5" />
                   {publishHost}/
                 </span>
@@ -783,6 +793,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                     <RadioPrimitive.Root
                       key={option.value}
                       value={option.value}
+                      data-matter-git-option=""
                       className={cn(
                         "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
                         "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
@@ -800,6 +811,9 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                           {option.description}
                         </span>
                       </span>
+                      {isSelected ? (
+                        <CheckIcon className="hidden" data-matter-git-check="" />
+                      ) : null}
                     </RadioPrimitive.Root>
                   );
                 })}
@@ -865,6 +879,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               <div
                 role="status"
                 aria-live="polite"
+                data-matter-git-status="pending"
                 className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-xs text-muted-foreground dark:border-transparent dark:bg-white/[0.035]"
               >
                 <Spinner size="sm" aria-hidden />
@@ -876,12 +891,16 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
             {publishError && !publishRepositoryAction.isPending ? (
               <div
                 role="alert"
+                data-matter-git-status="error"
                 className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
               >
+                <CircleAlertIcon className="hidden" data-matter-git-error-glyph="" />
                 <p className="font-medium">
                   <T>Publish failed</T>
                 </p>
-                <p className="mt-0.5 text-destructive/90">{publishError}</p>
+                <p data-matter-git-status-detail="" className="mt-0.5 text-destructive/90">
+                  {publishError}
+                </p>
               </div>
             ) : null}
           </div>
@@ -1805,13 +1824,19 @@ function CheckoutGitActionsControl({
             <DialogDescription>{messages(COMMIT_DIALOG_DESCRIPTION)}</DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <div className="space-y-3 rounded-xl bg-zinc-25 p-3 text-sm ring-1 ring-black/5 dark:bg-white/[0.035] dark:ring-white/5">
-              <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
-                <span className="text-muted-foreground">
+            <div
+              data-matter-git-commit-summary=""
+              className="space-y-3 rounded-xl bg-zinc-25 p-3 text-sm ring-1 ring-black/5 dark:bg-white/[0.035] dark:ring-white/5"
+            >
+              <div
+                data-matter-git-commit-meta=""
+                className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1"
+              >
+                <span data-matter-git-meta-label="" className="text-muted-foreground">
                   <T context="the folder Git actions run in">Folder</T>
                 </span>
                 <span className="min-w-0 truncate font-medium">{target?.name}</span>
-                <span className="text-muted-foreground">
+                <span data-matter-git-meta-label="" className="text-muted-foreground">
                   <T context="git branch">Branch</T>
                 </span>
                 <span className="flex items-center justify-between gap-2">
@@ -1826,7 +1851,7 @@ function CheckoutGitActionsControl({
                 </span>
               </div>
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
+                <div data-matter-git-files-header="" className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     {isEditingFiles && allFiles.length > 0 && (
                       <Checkbox
@@ -1867,12 +1892,15 @@ function CheckoutGitActionsControl({
                   )}
                 </div>
                 {!gitStatusForActions || allFiles.length === 0 ? (
-                  <p className="font-medium">
+                  <p data-matter-git-files-empty="" className="font-medium">
                     <T context="no files">none</T>
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    <div className="h-44 rounded-lg bg-card ring-1 ring-black/5 dark:bg-white/[0.025] dark:ring-white/5">
+                    <div
+                      data-matter-git-files=""
+                      className="h-44 rounded-lg bg-card ring-1 ring-black/5 dark:bg-white/[0.025] dark:ring-white/5"
+                    >
                       <ScrollArea>
                         <div className="space-y-1 p-1">
                           {allFiles.map((file) => {
@@ -1880,6 +1908,7 @@ function CheckoutGitActionsControl({
                             return (
                               <div
                                 key={file.path}
+                                data-matter-git-file=""
                                 className="flex w-full items-center gap-2 rounded-md px-2 py-1 font-mono hover:bg-accent/50"
                               >
                                 {isEditingFiles && (
@@ -1934,7 +1963,7 @@ function CheckoutGitActionsControl({
                         </div>
                       </ScrollArea>
                     </div>
-                    <div className="flex justify-end font-mono">
+                    <div data-matter-git-files-total="" className="flex justify-end font-mono">
                       <span className="text-diff-addition">
                         +{formatDiffCount(selectedFiles.reduce((sum, f) => sum + f.insertions, 0))}
                       </span>
@@ -2009,7 +2038,7 @@ function CheckoutGitActionsControl({
           if (!open) setPendingDefaultBranchAction(null);
         }}
       >
-        <DialogPopup className="max-w-xl">
+        <DialogPopup data-matter-git-alert="" className="max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {pendingDefaultBranchActionCopy?.title ?? gt("Run action on default branch?")}
