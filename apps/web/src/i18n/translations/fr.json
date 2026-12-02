@@ -3396,7 +3396,7 @@
   "37bcbed7d4b38e19": "Interrupt on speech (barge-in)",
   "022586fb97d97b14": "Immediately stop Matter from speaking when you start talking in Voice Mode.",
   "a7a87210c9057af4": "Interrupt on speech",
-  "f9031501cbe475b6": "Mises à jour vocales",
+  "f9031501cbe475b6": "Annonces vocales",
   "b649fc5c61b6917c": "Proactive spoken briefings",
   "f0d2ded732e7ffca": "In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.",
   "5e5a3299d928e7aa": "Announce approvals & questions",
