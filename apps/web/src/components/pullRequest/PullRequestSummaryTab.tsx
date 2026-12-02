@@ -193,7 +193,7 @@ function CommentLocation({
         {label}
       </SharedTooltipTrigger>
       {thread?.isOutdated ? (
-        <span className="shrink-0">
+        <span className="shrink-0" data-matter-status="outdated">
           <T context="review thread state">Outdated</T>
         </span>
       ) : null}

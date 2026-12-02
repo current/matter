@@ -145,8 +145,8 @@ html[data-matter-native] [data-scroll-to-end] > svg {
 
 /* Error, provider status and merge prompt alike: the glyph sits in a round well that carries the
    tone, so the copy can read in ink instead of red or amber text. The surface keeps its tinted
-   glass and outline, and gains the popups' lift. --mno-well and --mno-tint are the toast well's
-   size and tint, declared in native-overlays.css. The well's overhang above a line of text comes
+   glass and outline, and gains the popups' lift. --mno-well is the toast well's size, declared in
+   native-overlays.css; --mla-tone-tint its tint. The well's overhang above a line of text comes
    out of upstream's 12px block padding, so a one-line banner keeps its height. */
 html[data-matter-native] .chat-banner-lane [data-slot="alert"] {
   --mcb-overhang: calc((var(--mno-well) - 1lh) / 2);
@@ -169,13 +169,10 @@ html[data-matter-native] .chat-banner-lane [data-slot="alert-icon"] > svg {
   height: 16px;
 }
 html[data-matter-native] .chat-banner-lane [data-variant="error"] [data-slot="alert-icon"] {
-  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
 }
 html[data-matter-native] .chat-banner-lane [data-variant="warning"] [data-slot="alert-icon"] {
-  background: color-mix(in srgb, var(--warning) var(--mno-tint, 15%), transparent);
-}
-html.dark[data-matter-native] .chat-banner-lane [data-slot="alert-icon"] {
-  --mno-tint: 24%;
+  background: color-mix(in srgb, var(--warning) var(--mla-tone-tint), transparent);
 }
 /* The copy's first line sits on the well's centre line, then wraps under itself. */
 html[data-matter-native] .chat-banner-lane [data-slot="alert-title"] {

@@ -82,10 +82,7 @@ html[data-matter-native] [data-matter-workflow-problem="list"]::after {
 }
 html[data-matter-native] [data-matter-workflow-problem]::before {
   border-radius: 50%;
-  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
-}
-html.dark[data-matter-native] [data-matter-workflow-problem]::before {
-  --mno-tint: 24%;
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
 }
 html[data-matter-native] [data-matter-workflow-problem]::after {
   background: var(--destructive);

@@ -76,9 +76,10 @@ html[data-matter-native] {
 html.dark[data-matter-native] {
   --mnpa-tile-fill: rgb(255 255 255 / 8%);
 }
-/* In a dark sheet the card would sit below the sheet's raised surface, so a group there is a
-   lighter tint of it instead, like the right panel's raised tab. */
-html.dark[data-matter-native] :is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) {
+/* In a dark dialog, alert or sheet the card would sit below its raised surface, so a group there
+   is a lighter tint of it instead, like the right panel's raised tab. */
+html.dark[data-matter-native]
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"]) {
   --mnpa-group: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 

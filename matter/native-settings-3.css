@@ -898,6 +898,25 @@ html[data-matter-native] [data-theme-color-well][data-popup-open] {
 
 /* ---------- Color picker popup ---------- */
 
+/* The editor floats like a dialog (upstream's glass over the page canvas), so it takes the kit
+   dialog's material: its color picker, a kit popup on the same surface, no longer reads as a
+   different tone beside it. Tooltips and the picker carry the same hook, with a data-slot. */
+html[data-matter-native] [data-theme-editor-panel]:not([data-slot]) {
+  border-color: var(--mk-pop-ring);
+  background: var(--mk-dialog-surface);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  backdrop-filter: blur(32px) saturate(1.2);
+  box-shadow: var(--mk-dialog-shadow);
+}
+html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]) {
+  background: var(--mk-surface);
+}
+html[data-matter-native][data-matter-shell-material="solid"]
+  [data-theme-editor-panel]:not([data-slot]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 html[data-matter-native] [data-theme-picker-head] {
   padding: 12px 12px 2px 14px;
   border-bottom: 0;
@@ -967,7 +986,7 @@ html.dark[data-matter-native] [data-slot="dialog-popup"] [data-theme-code-well] 
 }
 html[data-matter-native] [data-theme-code-well]:not(:focus-within) {
   border-color: var(--mla-well-line);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-depth);
 }
 html[data-matter-native] [data-theme-code-well] :is(textarea, pre) {
   font-size: var(--font-size-code, var(--text-xs));
@@ -1182,6 +1201,45 @@ html[data-matter-native] [data-mns-accent-swatch]:focus-visible {
     0 0 0 3.5px var(--ring);
 }
 
+/* The picker is a kit popup like the theme color picker: the popup's own material (the panel
+   painted it opaque), the plane (the panel's first child holds it) inset at the 12px content
+   edge with the theme picker's height and corner, and Clear color a menu row under an inset
+   separator. */
+html[data-matter-native] [data-mns-accent-panel] {
+  background: transparent;
+}
+html[data-matter-native] [data-mns-accent-panel] > :first-child {
+  padding: 12px 12px 0;
+}
+html[data-matter-native] [data-mns-accent-panel] > :first-child > * {
+  height: 128px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--mk-line);
+}
+html[data-matter-native] [data-mns-accent-clear] {
+  padding: 4px;
+  border-top-color: transparent;
+  background: linear-gradient(var(--mk-line), var(--mk-line)) 12px 0 / calc(100% - 24px) 1px
+    no-repeat;
+}
+html[data-matter-native] [data-mns-accent-clear] button {
+  height: 24px;
+  min-height: 24px;
+  gap: 7px;
+  /* Its glyph on the plane's and field's 12px edge. */
+  padding-inline: 9px 8px;
+  border-radius: var(--mk-radius-item);
+  color: var(--mk-ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+html[data-matter-native] [data-mns-accent-clear] button:hover {
+  background: var(--mk-hover);
+}
+html[data-matter-native] [data-mns-accent-clear] button > svg {
+  color: var(--mla-ink-2);
+}
+
 /* ---------- Custom model editor: a recessed well under its row, on the text rail ---------- */
 
 html[data-matter-native] [data-mns-model-editor] {
@@ -1225,9 +1283,7 @@ html[data-matter-native] [data-mns-auth-terminal] {
   border: 0;
   border-radius: 8px;
   background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-shadow);
 }
 
 /* ---------- Wizard steps made of settings rows: one grouped inset list ---------- */
