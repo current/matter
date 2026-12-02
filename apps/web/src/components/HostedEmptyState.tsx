@@ -153,7 +153,7 @@ function SetupStep({
   readonly children: ReactNode;
 }) {
   return (
-    <li className="flex gap-3">
+    <li data-matter-setup-step="" className="flex gap-3">
       <span className="w-2 shrink-0 pt-1 text-muted-foreground">{number}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </li>

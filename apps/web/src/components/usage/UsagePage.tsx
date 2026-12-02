@@ -532,6 +532,7 @@ export function UsagePage() {
   return (
     <MatterInsetPage
       label={gt("Usage")}
+      breadcrumbActions
       breadcrumb={
         <div className="@container/usage-header flex min-w-0 flex-1">{topbarContent}</div>
       }
@@ -851,7 +852,10 @@ function UsageOverview({
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+        <dl
+          data-matter-usage-totals=""
+          className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5"
+        >
           <Metric
             loading={loadingPartial}
             label={gt("Processed tokens")}
@@ -973,6 +977,7 @@ function UsageOverview({
                   return (
                     <tr
                       key={key}
+                      data-matter-usage-plain={hasBar ? undefined : ""}
                       className="relative border-b border-border/50 text-right whitespace-nowrap text-muted-foreground tabular-nums transition-colors hover:bg-muted/50 has-focus-visible:bg-muted/50"
                     >
                       <td className="py-2.5 pr-3 pl-2 text-left text-xs">{index + 1}</td>
