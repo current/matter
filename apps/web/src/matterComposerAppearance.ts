@@ -24,7 +24,9 @@ export const MATTER_COMPOSER_MATERIALS = [
 ] as const;
 export type MatterComposerMaterial = (typeof MATTER_COMPOSER_MATERIALS)[number];
 
-export const MATTER_COMPOSER_SHAPES = ["shelf", "floating", "compact", "pill"] as const;
+/** No Floating: the C+ composer is drawn as a shelf around the card, live row and tray, and a
+ * stored "floating" reads as Shelf. */
+export const MATTER_COMPOSER_SHAPES = ["shelf", "compact", "pill"] as const;
 export type MatterComposerShape = (typeof MATTER_COMPOSER_SHAPES)[number];
 
 /** How chat and pages meet the top edge as they scroll under it. Fade is upstream's mask. */

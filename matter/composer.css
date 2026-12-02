@@ -124,6 +124,168 @@ html[data-theme-id] [data-matter-composer] {
   backdrop-filter: none;
 }
 
+/* Notices (reconnecting, offline, approvals…) read as a row of the shelf, like the limit band,
+   not upstream's inset drawer tucked under the card, which reads as a card nested in the shelf.
+   The Questions card keeps its own card (questions-plan.css). */
+[data-matter-composer] [data-slot="composer-banner-attachment"]:not(:has([data-matter-questions])) {
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions])) {
+  --chat-composer-attachment-overlap: 0px;
+  padding-inline: 3px;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--mc-text);
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))::before {
+  display: none;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-actions"]
+  [data-slot="button"] {
+  height: 24px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+/* Quiet actions get the limit band's raised button so a notice row reads the same everywhere. */
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-actions"]
+  [data-slot="button"]:not([class*="bg-primary"], [class*="bg-destructive"]) {
+  padding-inline: 9px;
+  border: 1px solid var(--mc-card-line);
+  background-color: var(--mc-notice-button, var(--mc-card));
+  box-shadow: var(--mc-card-shadow);
+  color: var(--mc-text);
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-actions"]
+  [data-slot="button"]:not([class*="bg-primary"], [class*="bg-destructive"]):hover {
+  background-color: var(
+    --mc-notice-button-hover,
+    color-mix(in srgb, var(--mc-card) 92%, var(--mc-text))
+  );
+}
+
+/* Title · detail, with the glyph in the notice's colour at the tray's 13px. */
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-content"] {
+  gap: 6px;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-content"]
+  > .contents
+  + .contents
+  > .text-muted-foreground::before {
+  content: "·";
+  margin-inline-end: 6px;
+  opacity: 0.5;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  [data-slot="composer-banner-icon"]
+  > svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"][data-variant="warning"]
+  [data-slot="composer-banner-icon"] {
+  color: var(--mc-amber);
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"][data-variant="error"]
+  [data-slot="composer-banner-icon"] {
+  color: var(--mc-notice-ink);
+}
+
+/* A warning or error notice tints the whole shelf, as the limit band does. */
+[data-matter-composer]:has(
+  [data-composer-banner-surface="attached"]:is([data-variant="warning"], [data-variant="error"])
+) {
+  /* The card stays opaque over the tint, or a translucent material muddies the prompt. */
+  --mca-card-paint: var(--mc-card) !important;
+  background-color: var(--mc-notice-shelf) !important;
+  border: 1px solid var(--mc-notice-line) !important;
+  border-radius: var(--mc-radius-shelf) !important;
+}
+
+[data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="warning"]) {
+  --mc-notice-shelf: #f8ede2;
+  --mc-notice-line: rgb(199 120 42 / 20%);
+  --mc-notice-button: #ffffff;
+  --mc-notice-button-hover: #fbf6f1;
+}
+
+.dark
+  [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="warning"]) {
+  --mc-notice-shelf: #33291d;
+  --mc-notice-line: rgb(211 154 82 / 16%);
+  --mc-notice-button: #262626;
+  --mc-notice-button-hover: #2e2e2e;
+}
+
+[data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="error"]) {
+  --mc-notice-shelf: #f9e9e7;
+  --mc-notice-line: rgb(200 60 48 / 18%);
+  --mc-notice-ink: #c8412f;
+  --mc-notice-button: #ffffff;
+  --mc-notice-button-hover: #fbf3f2;
+}
+
+.dark [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="error"]) {
+  --mc-notice-shelf: #36211f;
+  --mc-notice-line: rgb(230 110 96 / 16%);
+  --mc-notice-ink: #e8796b;
+  --mc-notice-button: #262626;
+  --mc-notice-button-hover: #2e2e2e;
+}
+
+[data-matter-composer]:has(
+    [data-composer-banner-surface="attached"]:is([data-variant="warning"], [data-variant="error"])
+  )::before {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* A composer without an under-tray brings its shelf back for the notice row. */
+[data-matter-composer]:not([data-context-row]):has(
+    [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
+  ) {
+  padding: var(--mc-shelf-pad);
+  border-radius: var(--mc-radius-shelf);
+  background-color: var(--mc-shelf);
+}
+
+/* A notice tints the shelf in softly rather than flashing it (it clears at once, so material
+   changes elsewhere never animate). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-composer]:is(
+    :has(
+      [data-composer-banner-surface="attached"]:is([data-variant="warning"], [data-variant="error"])
+    ),
+    :has([data-matter-limit-band])
+  ) {
+    transition: background-color 200ms ease-out;
+  }
+}
+
 /* Prompt: 15px in from the top, two 20px lines tall at rest. */
 [data-matter-composer] [data-chat-composer-body] {
   padding: 15px 16px 7px;
@@ -562,12 +724,8 @@ html[data-theme-id] [data-matter-composer] {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 21h8M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E%3C/svg%3E");
 }
 
-/* Under-tray (C+): where the work happens on the left (project / branch), how it runs on the right
+/* Under-tray (C+): where the work happens on the left (the branch), how it runs on the right
    (workspace, then amber permissions). Same order in new-chat drafts and active threads. */
-[data-matter-composer] [data-slot="composer-context-strip"] > [data-matter-composer-project] {
-  order: -4;
-}
-
 [data-matter-composer]
   [data-slot="composer-context-strip"]
   > :has(button[data-slot="combobox-trigger"]):not(
@@ -602,56 +760,6 @@ html[data-theme-id] [data-matter-composer] {
   order: -1;
   margin-inline-start: 0;
   color: var(--mc-amber);
-}
-
-/* Where reads as one quiet path, as in the mockup: "matter / ⑂ main", 5px apart. The slash is
-   fainter than the words so it reads as a separator, not part of a branch name like "t3/fix". */
-[data-matter-composer]
-  [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
-  > [data-matter-composer-project] {
-  padding-inline-end: 0;
-}
-
-[data-matter-composer]
-  [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
-  > [data-matter-composer-project]::after {
-  content: "/";
-  font-weight: 300;
-  color: color-mix(in srgb, var(--mc-tray) 55%, transparent);
-}
-
-[data-matter-composer]
-  [data-slot="composer-context-strip"]
-  > :has(button[data-slot="combobox-trigger"])
-  button[data-slot="combobox-trigger"] {
-  /* The hover pill clears the slash, and the glyph's ink still sits 6px after it. */
-  margin-inline-start: 2px;
-  padding-inline: 3px 5px;
-}
-
-[data-matter-composer-project] {
-  display: inline-flex;
-  min-width: 0;
-  flex: none;
-  max-width: 40%;
-  height: 26px;
-  align-items: center;
-  gap: 5px;
-  padding-inline: 6px;
-  color: var(--mc-tray);
-}
-
-[data-matter-composer-project-name] {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Narrow panes drop the project name first, so Local and the branch keep their room. */
-@container composer-surface (max-width: 30rem) {
-  [data-matter-composer-project] {
-    display: none;
-  }
 }
 
 /* Gooey Dictate pop-out (libraries.dev/gooey two-layer SVG silhouette + crisp DOM): hovering the
@@ -1148,12 +1256,6 @@ html[data-theme-id] [data-matter-composer] {
    bottom and only while gliding, so the row's fade above and focus rings are never cut. */
 [data-matter-smooth-height][data-gliding] {
   clip-path: inset(-24px -4px 0 -4px);
-}
-
-/* Floating has no shelf behind the box, so while it glides it carries the row's own surface. */
-html[data-matter-composer-shape="floating"] [data-matter-smooth-height][data-gliding] {
-  border-radius: 10px;
-  background-color: var(--background);
 }
 
 [data-matter-smooth-height-content] {

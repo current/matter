@@ -54,6 +54,12 @@ describe("normalizeMatterComposerAppearance", () => {
     );
   });
 
+  it("reads a stored Floating style as Shelf and keeps the rest", () => {
+    expect(
+      normalizeMatterComposerAppearance({ shape: "floating", material: "glass", transparency: 50 }),
+    ).toEqual(appearance({ shape: "shelf", material: "glass", transparency: 50 }));
+  });
+
   it("carries the old scroll fade switch over", () => {
     expect(normalizeMatterComposerAppearance({ scrollFade: false }).scrollEdge).toBe("off");
     expect(normalizeMatterComposerAppearance({ scrollFade: true }).scrollEdge).toBe("fade");

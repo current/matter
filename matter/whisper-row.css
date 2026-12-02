@@ -4,8 +4,7 @@
 
 /* The shelf stays painted while the row shows, even without an under-tray (composer.css collapses
    a trayless shelf to the bare card). */
-html:not([data-matter-composer-shape="floating"])
-  [data-matter-composer]:not([data-context-row]):has([data-matter-whisper-pill]) {
+[data-matter-composer]:not([data-context-row]):has([data-matter-whisper-pill]) {
   background-color: var(--mc-shelf);
   border: 1px solid var(--mc-shelf-line);
   border-radius: var(--mc-radius-shelf);
@@ -41,23 +40,6 @@ html:not([data-matter-composer-shape="floating"])
 
 [data-matter-whisper-pill] svg.lucide-terminal > * {
   display: none;
-}
-
-/* Floating draws no shelf: the row gets the same clean surface as the floating under-tray, so the
-   chat scrolling behind never shows through its words. */
-html[data-matter-composer-shape="floating"] [data-matter-whisper-pill] {
-  border-radius: 10px;
-  background-color: var(--background);
-}
-
-html[data-matter-composer-shape="floating"] [data-matter-whisper-pill]::before {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 100%;
-  height: 20px;
-  background: linear-gradient(to bottom, transparent, var(--background));
-  content: "";
-  pointer-events: none;
 }
 
 /* Lines, the footer and the row itself ease in as they appear; the height glide is

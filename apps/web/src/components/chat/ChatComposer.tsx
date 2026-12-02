@@ -4471,7 +4471,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         )}
                       </>
                     ) : null}
-                    {!gooeyVoice && showVoiceModeTrigger ? (
+                    {/* With the gooey pop-out on, an unavailable Voice Mode hides rather than
+                        jumping inline as a disabled button. */}
+                    {!gooeyVoice &&
+                    showVoiceModeTrigger &&
+                    !(gooeyVoiceEnabled && voiceModeDisabled) ? (
                       <ComposerVoiceModeButton
                         disabled={voiceModeDisabled}
                         onOpen={handleOpenThreadVoiceModeStable}
