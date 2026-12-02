@@ -73,6 +73,7 @@ html[data-matter-native]:not(.dark) .mlf-menu-needs {
 html[data-matter-native].dark .mts.mlf {
   --mlf-needs-ink: var(--mts-needs);
 }
+/* The menu is portaled outside both rails, so it names the Default rail's dark --mfs-warning. */
 html[data-matter-native].dark .mlf-menu-needs {
   color: #fbbf24;
 }
@@ -339,7 +340,7 @@ html[data-matter-native]
   [data-slot="badge"][data-variant="default"]:not([data-matter-pill], [data-matter-status]) {
   --mk-pill: var(--mla-accent-fill);
 }
-/* The destructive badge's white words were 3.9:1 on --mk-danger; a step darker reaches 5.3:1. */
+/* The destructive badge's white words were 3.9:1 on --mk-danger; a step darker reaches 6.1:1. */
 html[data-matter-native]
   [data-slot="badge"][data-variant="destructive"]:not([data-matter-pill], [data-matter-status]) {
   --mk-pill: color-mix(in oklab, var(--mk-danger) 82%, black);

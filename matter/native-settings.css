@@ -490,11 +490,11 @@ html[data-matter-native] [data-mla-settings] .mla-pane-head {
   padding-inline: calc(24px + var(--app-scrollbar-width));
 }
 
-/* Destructive row actions (Forget, Revoke, Remove) take the settings rows' one push button size
-   (native-mac.css), so a Remove sits level with Add folder in the same group. */
+/* A destructive action in a settings row (Remove, Revoke others) takes the rows' push button size
+   (native-mac.css), so a Remove sits level with Add folder; item rows keep their buttons' size. */
 html[data-matter-native]
   [data-mla-settings]
-  :is([data-slot="settings-row"], [data-settings-scroll-target], [data-slot="settings-group"])
+  :is([data-slot="settings-row"], [data-settings-scroll-target])
   [data-slot="button"][data-variant="destructive-outline"]:not([data-size]) {
   height: 28px;
   min-height: 28px;
@@ -637,7 +637,10 @@ html[data-matter-native]
   html[data-matter-native] [data-mla-settings] [data-environment-status] + [aria-hidden] {
     display: none;
   }
-  html[data-matter-native] [data-mla-settings] :has(> [data-environment-status]) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]
+    span:has(> [data-environment-status]) {
     flex-wrap: wrap;
   }
 }
