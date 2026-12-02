@@ -6,6 +6,7 @@
 @import "./timeline-feed.css";
 @import "./stream-animation.css";
 @import "./composer.css";
+@import "./composer-limit-band.css";
 @import "./composer-appearance.css";
 @import "./rareui-chat.css";
 @import "./tasks.css";

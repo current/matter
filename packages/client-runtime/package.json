@@ -259,6 +259,10 @@
       "types": "./src/matter/messageReply.ts",
       "default": "./src/matter/messageReply.ts"
     },
+    "./matter/limit-band": {
+      "types": "./src/matter/limitBand.ts",
+      "default": "./src/matter/limitBand.ts"
+    },
     "./t3ToolSummary": {
       "types": "./src/t3ToolSummary.ts",
       "default": "./src/t3ToolSummary.ts"
