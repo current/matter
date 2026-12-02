@@ -52,11 +52,28 @@ export function MatterStatusBar() {
   return (
     <>
       <StatusBarLead />
-      <footer className="msb" data-matter-statusbar="" aria-label={gt("Status bar")}>
+      <footer
+        ref={markStatusBarHost}
+        className="msb"
+        data-matter-statusbar=""
+        aria-label={gt("Status bar")}
+      >
         <StatusBarItems />
       </footer>
     </>
   );
+}
+
+// Marks the sidebar wrapper while the bar is mounted, for matter/statusbar.css. Selecting it with
+// `:has(> .msb)` made the wrapper a :has() anchor, so a sidebar toggle or each frame of a panel
+// slide restyled the whole page.
+function markStatusBarHost(footer: HTMLElement | null) {
+  const host = footer?.parentElement;
+  if (!host) return;
+  host.dataset.matterStatusbarHost = "";
+  return () => {
+    delete host.dataset.matterStatusbarHost;
+  };
 }
 
 /** The bar's part under the sidebar: Settings, in place of the sidebar's footer. */

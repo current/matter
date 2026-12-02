@@ -443,8 +443,15 @@ function Sidebar({
           </div>
         </div>
       </div>
-      {offcanvasCollapsed && side === "left" && resolvedResizable?.collapseOnResize && (
-        <SidebarRestoreHandle options={resolvedResizable} />
+      {side === "left" && resolvedResizable?.collapseOnResize && (
+        // The edge stays mounted: inserting a wrapper child restyles the whole page on each toggle.
+        <div
+          className="fixed top-1/2 left-[8px] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
+          data-slot="sidebar-restore-edge"
+          hidden={!offcanvasCollapsed}
+        >
+          {offcanvasCollapsed && <SidebarRestoreHandle options={resolvedResizable} />}
+        </div>
       )}
     </SidebarInstanceContext>
   );
@@ -552,8 +559,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
   const { ref: handleRef, ...drag } = resize;
   return (
     <div
-      className="fixed top-1/2 left-[8px] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
-      data-slot="sidebar-restore-edge"
+      className="absolute inset-0"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setNear(true);
       }}
