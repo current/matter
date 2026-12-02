@@ -311,6 +311,7 @@ import {
   useThreadHistory,
   useQuietThreadShell,
   useThreadCheckpointSummaries,
+  useChildThreadInputs,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
@@ -2673,7 +2674,7 @@ export default function ChatView(props: ChatViewProps) {
   const {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
-    attentionNow,
+    attentionNow: lifecycleAttentionNow,
     workNow: lifecycleWorkNow,
     backgroundWorkNow,
     matterBackgroundWork,
@@ -2729,6 +2730,14 @@ export default function ChatView(props: ChatViewProps) {
   // The Whisper Pill lists background work, so the timeline's line for it would say it twice.
   const workNow =
     matterThreadRibbon && lifecycleWorkNow === backgroundWorkNow ? null : lifecycleWorkNow;
+  // Matter: the live row takes child approvals on its own line, so the timeline's would repeat it.
+  const matterChildInputs = useChildThreadInputs(matterWhisperRow ? activeThreadRef : null);
+  const attentionNow =
+    matterWhisperRow &&
+    lifecycleAttentionNow === childInputNow &&
+    matterChildInputs.every((child) => child.hasPendingApprovals)
+      ? null
+      : lifecycleAttentionNow;
   const activeThreadHasCompactableConversation = hasCompactableConversation({
     visibleTurnItems: serverVisibleTurnItems,
     hasMoreHistory: serverThreadHistory.hasMoreHistory,
