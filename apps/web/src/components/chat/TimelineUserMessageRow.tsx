@@ -128,10 +128,13 @@ function UserFileCard({
     gt("File", { $context: "file type badge when the name has no extension" });
   const identity = (
     <>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/60">
+      <span
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/60"
+        data-matter-file-tile=""
+      >
         <PierreEntryIcon pathValue={file.name} kind="file" theme={ctx.resolvedTheme} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1" data-matter-file-name="">
         <span className="block truncate text-sm font-medium group-hover/file:underline">
           {label}
         </span>
@@ -151,6 +154,7 @@ function UserFileCard({
   return (
     <div
       data-markdown-copy={copyMarkdown}
+      data-matter-file-card=""
       className="flex w-64 max-w-full items-center gap-1 rounded-2xl bg-message py-2 ps-2 pe-1 text-message-foreground"
     >
       {file.downloadable === false ? (
@@ -1093,7 +1097,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               </div>
             ) : null}
             {fileCardsOnly ? (
-              <div className="flex flex-col items-end gap-1" onCopyCapture={onBodyCopyCapture}>
+              <div
+                className="flex flex-col items-end gap-1"
+                onCopyCapture={onBodyCopyCapture}
+                data-matter-file-cards=""
+              >
                 {otherUserFiles.map((file) => (
                   <UserFileCard
                     key={file.id}
@@ -1107,7 +1115,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               </div>
             ) : null}
             {!fileCardsOnly && (unchippedFiles.length > 0 || unknownAttachments.length > 0) ? (
-              <div className="mb-2 flex flex-col gap-1">
+              <div className="mb-2 flex flex-col gap-1" data-matter-file-list="">
                 {unchippedFiles.map((file) => {
                   const pastedText = file.source?._tag === "pasted-text";
                   const label = userMessageFileLabel(file, m);
@@ -1118,7 +1126,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                         kind="file"
                         theme={ctx.resolvedTheme}
                       />
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1" data-matter-file-name="">
                         <span className="block truncate">{label}</span>
                         {file.downloadable === false || pastedText ? (
                           <span className="block text-xs text-muted-foreground tabular-nums">
@@ -1134,15 +1142,20 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   );
                   if (file.downloadable !== false) {
                     return (
-                      <div key={file.id} className="flex min-w-0 items-center gap-1">
+                      <div
+                        key={file.id}
+                        className="flex min-w-0 items-center gap-1"
+                        data-matter-file-row=""
+                      >
                         <button
                           type="button"
                           aria-label={gt("Preview {label}", { label })}
                           onClick={() => ctx.onFileOpen(file)}
+                          data-matter-file-open=""
                           className="focus-visible:ring-ring/70 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
                         >
                           {fileIdentity}
-                          <EyeIcon className="size-4 shrink-0" />
+                          <EyeIcon className="size-4 shrink-0" data-matter-file-eye="" />
                         </button>
                         <SharedTooltipTrigger
                           render={
@@ -1168,19 +1181,29 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   }
 
                   return (
-                    <div key={file.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+                    <div
+                      key={file.id}
+                      className="flex min-w-0 items-center gap-2 py-1 text-sm"
+                      data-matter-file-row=""
+                    >
                       {fileIdentity}
                     </div>
                   );
                 })}
                 {unknownAttachments.map((attachment) => (
-                  <div key={attachment.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+                  <div
+                    key={attachment.id}
+                    className="flex min-w-0 items-center gap-2 py-1 text-sm"
+                    data-matter-file-row=""
+                  >
                     <PierreEntryIcon
                       pathValue={attachment.name}
                       kind="file"
                       theme={ctx.resolvedTheme}
                     />
-                    <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
+                    <span className="min-w-0 flex-1 truncate" data-matter-file-name="">
+                      {attachment.name}
+                    </span>
                   </div>
                 ))}
               </div>

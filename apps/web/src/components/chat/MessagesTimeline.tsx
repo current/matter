@@ -62,6 +62,7 @@ import {
   ArrowRightIcon,
   BotIcon,
   CircleAlertIcon,
+  HistoryIcon,
   MessagesSquareIcon,
   Minimize2Icon,
   ChevronDownIcon,
@@ -1508,18 +1509,33 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
             type="button"
             disabled={props.loading}
             aria-label={gt("Load earlier turns")}
+            data-matter-history-load=""
             onClick={() => props.onLoadEarlier()}
             className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
           >
-            <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-border/70"
+              data-matter-history-rule=""
+            />
+            <HistoryIcon aria-hidden="true" className="hidden" data-matter-history-glyph="" />
             <span className="shrink-0">
               {props.loading ? gt("Loading earlier turns…") : gt("Load earlier turns")}
             </span>
-            <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-border/70"
+              data-matter-history-rule=""
+            />
           </button>
         ) : null}
         {props.error !== null ? (
-          <p role="status" className="text-center text-muted-foreground text-xs">
+          <p
+            role="status"
+            className="text-center text-muted-foreground text-xs"
+            data-matter-history-error=""
+          >
+            <CircleAlertIcon aria-hidden="true" className="hidden" data-matter-history-glyph="" />
             {threadErrorText(props.error, messages)}
           </p>
         ) : null}
@@ -1833,10 +1849,20 @@ function useDeferredWorkLoading(
 function WorkHistorySkeleton() {
   const gt = useGT();
   return (
-    <div role="status" aria-label={gt("Loading work history")} className="space-y-2 px-1 pb-1 pt-3">
+    <div
+      role="status"
+      aria-label={gt("Loading work history")}
+      className="space-y-2 px-1 pb-1 pt-3"
+      data-matter-work-skeleton=""
+    >
       {[0, 1, 2].map((index) => (
-        <div key={index} className="flex items-center gap-2" aria-hidden="true">
-          <Skeleton className="size-3 shrink-0" />
+        <div
+          key={index}
+          className="flex items-center gap-2"
+          aria-hidden="true"
+          data-matter-work-skeleton-row=""
+        >
+          <Skeleton className="size-3 shrink-0" data-matter-work-skeleton-glyph="" />
           <Skeleton
             shape="pill"
             className={index === 0 ? "h-2.5 w-2/5" : index === 1 ? "h-2.5 w-3/5" : "h-2.5 w-1/3"}

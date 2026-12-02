@@ -1,0 +1,168 @@
+/* Native Mac: the chat timeline's frame and the files sent in messages, scoped under
+   html[data-matter-native].
+
+   Load earlier turns stops being a centred divider and reads as a lifecycle row on the work
+   log's rail: its glyph on the lane, the label on the text column, and a failed load as the row
+   under it. A turn's work loading in holds the rows it becomes. Files sent together are one
+   grouped list, the way Mail and Messages list attachments: wordless ones share one bubble, ones
+   sent with words sit in an inset card at the top of the bubble, and rows split on hairlines
+   that start under the name. Builds on native-lifecycle.css's row metrics (--mnl-*),
+   native-mac.css's card and line tokens (--mla-*) and the kit's fill (--mk-fill). */
+
+html[data-matter-native] {
+  /* Files sent with words: a raised card inside the bubble, the composer card's fill. */
+  --mnt-file-card: var(--mla-card);
+  --mnt-file-card-ring: 0 0 0 0.5px var(--mla-card-line);
+}
+/* In dark the card fill sits below the bubble, so the inset card is the kit's light fill. */
+html.dark[data-matter-native] {
+  --mnt-file-card: var(--mk-fill);
+  --mnt-file-card-ring: none;
+}
+
+/* ======================================================================================
+   Load earlier turns: a lifecycle row on the rail
+   ====================================================================================== */
+
+html[data-matter-native] :is([data-matter-history-load], [data-matter-history-error]) {
+  position: relative;
+  display: block;
+  min-height: 28px;
+  padding: 4px 2px 4px var(--mnl-text);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  color: var(--muted-foreground);
+}
+html[data-matter-native] [data-matter-history-rule] {
+  display: none;
+}
+html[data-matter-native] [data-matter-history-glyph] {
+  position: absolute;
+  display: block;
+  inset-block-start: calc(4px + (20px - var(--mnl-glyph)) / 2);
+  inset-inline-start: calc(2px + var(--mnl-lane-pad));
+  width: var(--mnl-glyph);
+  height: var(--mnl-glyph);
+}
+html[data-matter-native] [data-matter-history-load]:enabled:hover {
+  background: var(--mla-hover);
+  color: var(--foreground);
+}
+/* Loading: the label says so, in the fainter ink of a row that waits. */
+html[data-matter-native] [data-matter-history-load]:disabled {
+  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
+}
+/* A failed load keeps its alert tint on the glyph. */
+html[data-matter-native] [data-matter-history-error] [data-matter-history-glyph] {
+  color: var(--destructive);
+}
+
+/* ======================================================================================
+   A turn's work loading in: placeholder rows at the work log's metrics
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-work-skeleton] {
+  padding: 0;
+}
+html[data-matter-native] [data-matter-work-skeleton-row] {
+  min-height: 28px;
+  margin-block: 0;
+  padding-inline-start: calc(2px + var(--mnl-lane-pad));
+  gap: calc(var(--mnl-text) - 2px - var(--mnl-lane-pad) - var(--mnl-glyph));
+}
+html[data-matter-native] [data-matter-work-skeleton-glyph] {
+  width: var(--mnl-glyph);
+  height: var(--mnl-glyph);
+  border-radius: 4px;
+}
+
+/* ======================================================================================
+   Files: grouped rows split by hairlines under the name
+   ====================================================================================== */
+
+html[data-matter-native] :is([data-matter-file-card], [data-matter-file-row]) {
+  position: relative;
+  anchor-scope: --mnt-file-name;
+}
+html[data-matter-native] [data-matter-file-name] {
+  anchor-name: --mnt-file-name;
+}
+html[data-matter-native]
+  :is(
+    [data-matter-file-card] + [data-matter-file-card],
+    [data-matter-file-row] + [data-matter-file-row]
+  )::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: anchor(--mnt-file-name start, 0) 0;
+  height: 1px;
+  background: var(--mla-line);
+  pointer-events: none;
+}
+
+/* Without words: the cards join into one bubble. */
+html[data-matter-native] [data-matter-file-cards] {
+  gap: 0;
+}
+html[data-matter-native] [data-matter-file-card]:not(:only-child):first-child {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+html[data-matter-native] [data-matter-file-card]:not(:only-child):last-child {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+html[data-matter-native] [data-matter-file-card]:not(:first-child, :last-child) {
+  border-radius: 0;
+}
+/* The document glyph stands on its own, without upstream's grey tile behind it. */
+html[data-matter-native] [data-matter-file-tile] {
+  width: auto;
+  background: none;
+}
+html[data-matter-native] [data-matter-file-tile] > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* With words: an inset card at the top of the bubble; a row that opens takes the hover tint. */
+html[data-matter-native] [data-matter-file-list] {
+  gap: 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--mnt-file-card);
+  box-shadow: var(--mnt-file-card-ring);
+}
+html[data-matter-native] [data-matter-file-list] [data-matter-file-row] {
+  min-height: 32px;
+  padding-inline-start: 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-file-list] [data-matter-file-row]::before {
+  inset-inline-end: 6px;
+}
+html[data-matter-native] [data-matter-file-list] [data-matter-file-row]:has(button:enabled):hover {
+  background: var(--mla-hover);
+}
+/* A hovered row's tint replaces the hairlines on both its edges. */
+html[data-matter-native]
+  [data-matter-file-list]
+  [data-matter-file-row]:has(button:enabled):hover::before,
+html[data-matter-native]
+  [data-matter-file-list]
+  [data-matter-file-row]:has(button:enabled):hover
+  + [data-matter-file-row]::before {
+  visibility: hidden;
+}
+/* The tint marks the row under the pointer, so the name drops upstream's hover underline. */
+html[data-matter-native] [data-matter-file-open] {
+  text-decoration: none;
+}
+/* The row itself opens the preview, so the eye beside the name says nothing new. */
+html[data-matter-native] [data-matter-file-eye] {
+  display: none;
+}
