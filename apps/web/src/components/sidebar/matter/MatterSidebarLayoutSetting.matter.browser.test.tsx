@@ -75,6 +75,7 @@ describe("Sidebar layout setting", () => {
   it("loads Default for a device that saved a removed layout", async () => {
     window.localStorage.clear();
     window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("spaces"));
+    using consoleError = vi.spyOn(console, "error");
     await using _screen = await render(<MatterSidebarLayoutSetting />);
     await expect
       .element(page.getByRole("button", { name: "Default" }))
@@ -82,6 +83,7 @@ describe("Sidebar layout setting", () => {
     await expect.element(page.getByText("Usage meters")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Spaces" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Classic" })).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
     window.localStorage.clear();
   });
 });

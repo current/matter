@@ -406,7 +406,7 @@ function canOperate(item: MatterThreadItem) {
   return readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope);
 }
 
-/** F2 or a double-click on a row starts renaming it in place, as in the classic sidebar. */
+/** F2 or a double-click on a row starts renaming it in place, as in upstream's sidebar. */
 export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem) {
   return {
     onKeyDown: (event: KeyboardEvent) => {
