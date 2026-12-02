@@ -3,6 +3,7 @@ import {
   DESIGN_FRAME_MAX_WIDTH,
   DESIGN_FRAME_MIN_SIZE,
   type CanvasFrameLayoutPatch,
+  type DesignFrame,
 } from "@t3tools/contracts";
 import { useLayoutEffect, useState } from "react";
 import { selectionKey } from "../canvasStores";
@@ -273,9 +274,13 @@ function AlignActions({ model }: { model: InspectorModel }) {
 
 type GeometryKey = "x" | "y" | "width" | "height";
 
-function clampGeometry(key: GeometryKey, value: number): number {
+/** A frame stays wider than its widest breakpoint. */
+const frameMinWidth = (frame: DesignFrame) =>
+  Math.max(DESIGN_FRAME_MIN_SIZE, (frame.breakpoints?.[0]?.width ?? 0) + 1);
+
+function clampGeometry(key: GeometryKey, value: number, frame: DesignFrame): number {
   if (key === "width")
-    return clamp(Math.round(value), DESIGN_FRAME_MIN_SIZE, DESIGN_FRAME_MAX_WIDTH);
+    return clamp(Math.round(value), frameMinWidth(frame), DESIGN_FRAME_MAX_WIDTH);
   if (key === "height")
     return clamp(Math.round(value), DESIGN_FRAME_MIN_SIZE, DESIGN_FRAME_MAX_HEIGHT);
   return Math.round(value);
@@ -297,7 +302,13 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
         ariaLabel={ariaLabel}
         {...merged}
         decimals={1}
-        min={sized ? DESIGN_FRAME_MIN_SIZE : -1_000_000}
+        min={
+          key === "width"
+            ? Math.max(...targets.map((target) => frameMinWidth(target.frame)))
+            : sized
+              ? DESIGN_FRAME_MIN_SIZE
+              : -1_000_000
+        }
         max={
           key === "width"
             ? DESIGN_FRAME_MAX_WIDTH
@@ -308,18 +319,22 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
         disabled={model.readOnly}
         onPreview={(value) => {
           for (const target of targets)
-            previewFrameGeometry(editor, target.frame.id, { [key]: clampGeometry(key, value) });
+            previewFrameGeometry(editor, target.frame.id, {
+              [key]: clampGeometry(key, value, target.frame),
+            });
         }}
         onCommit={(input) => {
           if (input.kind !== "length") return;
-          const value = clampGeometry(key, input.value);
-          const frames: CanvasFrameLayoutPatch[] = targets.map((target) => ({
-            id: target.frame.id,
-            ...(key === "x" ? { x: value } : {}),
-            ...(key === "y" ? { y: value } : {}),
-            ...(key === "width" ? { width: value } : {}),
-            ...(key === "height" ? { height: value } : {}),
-          }));
+          const frames: CanvasFrameLayoutPatch[] = targets.map((target) => {
+            const value = clampGeometry(key, input.value, target.frame);
+            return {
+              id: target.frame.id,
+              ...(key === "x" ? { x: value } : {}),
+              ...(key === "y" ? { y: value } : {}),
+              ...(key === "width" ? { width: value } : {}),
+              ...(key === "height" ? { height: value } : {}),
+            };
+          });
           void editor.run({ kind: "layout", frames }).then((result) => {
             if (!result) for (const target of targets) restoreFrameGeometry(editor, target.frame);
           });
