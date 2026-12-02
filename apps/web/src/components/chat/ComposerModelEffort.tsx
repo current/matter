@@ -551,8 +551,11 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
   return (
     <>
       {/* Matches the search row's box, so one rule runs across the top of the popup. */}
-      <div className="shrink-0 px-3 pt-2.5">
-        <div className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-sm">
+      <div data-model-picker-effort-heading className="shrink-0 px-3 pt-2.5">
+        <div
+          data-model-picker-effort-rule
+          className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-sm"
+        >
           <span className="text-muted-foreground">
             {controls?.effort?.descriptor.label ??
               (controls?.others.length
@@ -625,6 +628,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
       role="radiogroup"
       aria-label={speedSelect?.label ?? fastToggle?.label}
       className="flex rounded-lg bg-input/40 p-0.5"
+      data-model-picker-segments
     >
       {speedSelect
         ? selectableProviderOptionChoices(speedSelect).map((option) => (
@@ -661,7 +665,7 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
   return (
-    <div className="flex rounded-lg bg-input/40 p-0.5">
+    <div className="flex rounded-lg bg-input/40 p-0.5" data-model-picker-segments>
       <button
         type="button"
         aria-pressed={on}
@@ -731,7 +735,10 @@ export function ComposerPickerFooter(props: {
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+    <div
+      data-model-picker-footer
+      className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2"
+    >
       {props.leading}
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}

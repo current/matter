@@ -1045,6 +1045,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           }}
         >
           <div
+            data-model-picker-list
             className={cn(
               "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
               showSidebar && "border-l border-border/70",

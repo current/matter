@@ -90,8 +90,11 @@ function MenuSearchInput({
   ...props
 }: Omit<InputProps, "className" | "size" | "unstyled" | "nativeInput"> & { busy?: boolean }) {
   return (
-    <label className="block min-w-0 shrink-0 cursor-text px-2 pt-1.5 pb-1">
-      <div className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
+    <label data-slot="menu-search" className="block min-w-0 shrink-0 cursor-text px-2 pt-1.5 pb-1">
+      <div
+        data-slot="menu-search-field"
+        className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring"
+      >
         {busy ? (
           <Spinner
             aria-hidden="true"

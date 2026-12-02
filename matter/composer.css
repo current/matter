@@ -2,6 +2,7 @@
    shelf that also holds the under-tray (project, Local/Worktree, branch). Scoped to the chat
    composer by ChatView's data-matter-composer; unlayered, so it wins over Tailwind utilities
    without restyling upstream markup. */
+:root,
 [data-matter-composer] {
   --mc-shelf: #f3f3f5;
   --mc-shelf-line: rgb(0 0 0 / 6%);
@@ -25,15 +26,19 @@
   --mc-gooey-shadow: drop-shadow(0 2px 8px rgb(20 22 30 / 16%));
   --mc-gooey-label-bg: #24252a;
   --mc-gooey-label-ink: #f5f5f7;
-  /* Upstream's composer tokens, so popovers and icon rings that read them match the card. */
-  --chat-composer-glass-surface: var(--mc-card);
-  --chat-composer-outline: var(--mc-card-line);
   /* Shape tokens; Settings → Appearance → Composer style swaps them (composer-appearance.css). */
   --mc-radius-shelf: 17px;
   --mc-radius-card: 13px;
   --mc-shelf-pad: 4px;
 }
 
+/* Upstream's composer tokens, so popovers and icon rings that read them match the card. */
+[data-matter-composer] {
+  --chat-composer-glass-surface: var(--mc-card);
+  --chat-composer-outline: var(--mc-card-line);
+}
+
+.dark,
 .dark [data-matter-composer] {
   --mc-shelf: #171717;
   --mc-shelf-line: rgb(255 255 255 / 9%);
@@ -58,6 +63,7 @@
 }
 
 /* Custom themes keep their own surfaces; only the shape and controls follow the frame. */
+html[data-theme-id],
 html[data-theme-id] [data-matter-composer] {
   --mc-shelf: color-mix(in srgb, var(--app-theme-surface-raised) 55%, var(--background));
   --mc-shelf-line: var(--app-theme-toolbar-border);

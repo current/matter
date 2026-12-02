@@ -1,0 +1,425 @@
+/* Native Mac · the composer's popups and the notices above it, scoped under
+   html[data-matter-native].
+
+   The composer is a shelf holding a white card (matter/composer.css, whose --mc-* tokens live on
+   :root so these portaled popups can read them). The model picker is built the same way: the
+   shelf carries the provider rail and the footer, and the list sits on the card. */
+
+/* ======================================================================================
+   Model picker: the composer's shelf and card
+   ====================================================================================== */
+
+html[data-matter-native] [data-slot="popover-popup"]:has([data-model-picker-content]) {
+  border-color: var(--mc-shelf-line);
+  border-radius: var(--mc-radius-shelf);
+  background: color-mix(in srgb, var(--mc-shelf) var(--mk-glass), transparent);
+}
+
+html[data-matter-native]
+  [data-slot="popover-popup"]:has([data-model-picker-content])
+  > [data-slot="popover-viewport"] {
+  padding: var(--mc-shelf-pad) var(--mc-shelf-pad) 0;
+}
+/* Settings' pickers have no footer, so the shelf closes under the card itself. */
+html[data-matter-native]
+  [data-slot="popover-popup"]:has([data-model-picker-content]):not(:has([data-model-picker-footer]))
+  > [data-slot="popover-viewport"] {
+  padding-bottom: var(--mc-shelf-pad);
+}
+
+/* The provider rail sits on the shelf; the chosen provider is a raised tile, not a blue bar. */
+html[data-matter-native] [data-model-picker-content] {
+  overflow: visible;
+}
+html[data-matter-native] [data-model-picker-sidebar] {
+  background: transparent;
+}
+html[data-matter-native] [data-model-picker-selected-indicator] {
+  display: none;
+}
+html[data-matter-native] [data-model-picker-provider] button[aria-pressed="true"] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+/* The list and the effort column are one card. */
+html[data-matter-native] [data-model-picker-list] {
+  border: 1px solid var(--mc-card-line);
+  border-radius: var(--mc-radius-card);
+  background: var(--mc-card);
+  box-shadow: var(--mc-card-shadow);
+}
+html[data-matter-native]
+  [data-model-picker-content]:has(~ [data-model-picker-effort])
+  [data-model-picker-list] {
+  border-right: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  /* Neither half's shadow may fall across the seam. */
+  clip-path: inset(-4px 0 -4px -4px);
+}
+html[data-matter-native] [data-model-picker-effort] {
+  border: 1px solid var(--mc-card-line);
+  border-left-color: transparent;
+  border-start-end-radius: var(--mc-radius-card);
+  border-end-end-radius: var(--mc-radius-card);
+  background-color: var(--mc-card);
+  /* The divider between list and effort, inset like a grouped list's. */
+  background-image: linear-gradient(var(--mc-card-line), var(--mc-card-line));
+  background-origin: border-box;
+  background-position: 0 12px;
+  background-repeat: no-repeat;
+  background-size: 1px calc(100% - 24px);
+  box-shadow: var(--mc-card-shadow);
+  clip-path: inset(-4px -4px -4px 0);
+}
+/* Upstream stacks the effort column under the list at its max-sm breakpoint (Tailwind's
+   `width < 40rem`), so the card's halves follow the same query. */
+@media (width < 40rem) {
+  html[data-matter-native]
+    [data-model-picker-content]:has(~ [data-model-picker-effort])
+    [data-model-picker-list] {
+    border-right: 1px solid var(--mc-card-line);
+    border-radius: var(--mc-radius-card) var(--mc-radius-card) 0 0;
+    clip-path: inset(-4px -4px 0 -4px);
+  }
+  html[data-matter-native] [data-model-picker-effort] {
+    border-left-color: var(--mc-card-line);
+    border-top-color: transparent;
+    border-radius: 0 0 var(--mc-radius-card) var(--mc-radius-card);
+    background-image: none;
+    clip-path: inset(0 -4px -4px -4px);
+  }
+}
+
+/* Floating and Minimal composers have no shelf, so the picker drops it too: one card surface, the
+   rail and footer split off by hairlines. */
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-slot="popover-popup"]:has([data-model-picker-content]) {
+  border-color: var(--mc-card-line);
+  border-radius: var(--mc-radius-card);
+  background: color-mix(in srgb, var(--mc-card) var(--mk-glass), transparent);
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-slot="popover-popup"]:has([data-model-picker-content])
+  > [data-slot="popover-viewport"] {
+  padding: 0;
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  :is([data-model-picker-list], [data-model-picker-effort]) {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-model-picker-list] {
+  border-left-color: var(--mc-card-line);
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-model-picker-provider]
+  button[aria-pressed="true"] {
+  background: var(--mk-fill);
+  box-shadow: none;
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-model-picker-footer] {
+  border-top: 1px solid var(--mc-card-line);
+}
+
+/* Search, in every combobox and searchable menu: a filled field instead of an underlined line,
+   its edges on the row highlights'. It stays quiet on focus, as kit fields in popups do, since it
+   takes focus every time the popup opens. The effort heading drops its rule too, so the column
+   tops still line up. */
+html[data-matter-native] [data-slot="combobox-search"] {
+  padding: 8px 4px 2px;
+}
+/* The branch list pads its rows' start by another 4px and reserves a native scrollbar gutter at
+   their end, so the field reserves the same gutter and both ends line up whether scrollbars
+   overlay or take space. */
+html[data-matter-native] [data-branch-picker-popup] [data-slot="combobox-search"] {
+  overflow: hidden;
+  padding-inline-start: 8px;
+  scrollbar-gutter: stable;
+}
+html[data-matter-native] [data-slot="menu-search"] {
+  padding: 4px 0;
+}
+html[data-matter-native] [data-model-picker-list] [data-slot="combobox-search"] {
+  padding-inline: 12px;
+}
+html[data-matter-native] :is([data-slot="combobox-search-field"], [data-slot="menu-search-field"]) {
+  height: 30px;
+  padding: 0 10px 0 30px;
+  border: 0;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  transform: none;
+}
+html[data-matter-native]
+  :is([data-slot="combobox-search-field"], [data-slot="menu-search-field"])
+  > :first-child {
+  top: 8px;
+  left: 10px;
+}
+html[data-matter-native]
+  :is([data-slot="combobox-search-field"], [data-slot="menu-search-field"])
+  > svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native]
+  :is([data-slot="combobox-search-field"], [data-slot="menu-search-field"])
+  input {
+  height: 30px;
+  padding-inline-start: 0;
+  line-height: 30px;
+}
+html[data-matter-native] [data-model-picker-effort-heading] {
+  padding: 8px 12px 2px;
+}
+html[data-matter-native] [data-model-picker-effort-rule] {
+  height: 30px;
+  padding: 0 2px;
+  border-bottom: 0;
+  transform: none;
+}
+
+/* Footer: the composer's under-tray on the shelf, speed as a segmented control. */
+html[data-matter-native] [data-model-picker-footer] {
+  min-height: 38px;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+  border: 0;
+  background: transparent;
+}
+html[data-matter-native]
+  [data-model-picker-footer]
+  :is([data-matter-mode-picker-trigger], [data-composer-permissions-trigger]) {
+  height: 26px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--mc-tray);
+}
+html[data-matter-native]
+  [data-model-picker-footer]
+  :is([data-matter-mode-picker-trigger], [data-composer-permissions-trigger]):is(
+    :hover,
+    [data-popup-open]
+  ) {
+  background: var(--mc-hover);
+  color: var(--mc-text);
+}
+/* Speed and Ultracode as the kit's segmented control (.mk-seg). */
+html[data-matter-native] [data-model-picker-segments] {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+html[data-matter-native] [data-model-picker-segments] > button {
+  height: 22px;
+  padding-inline: 9px;
+  border-radius: var(--mk-radius-item);
+  color: var(--muted-foreground);
+}
+html[data-matter-native] [data-model-picker-segments] > button:hover {
+  color: var(--foreground);
+}
+html[data-matter-native] [data-model-picker-segments] > button[data-checked] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--foreground);
+}
+
+/* ======================================================================================
+   Slash, @ and stash menus: a popup above the composer, its shelf's width
+   ====================================================================================== */
+
+/* Upstream tucks these lists under the card as a drawer; here they float like a completion menu,
+   above the notices too. matterComposerMenuRect places their layer at the shelf's width, 6px above
+   it, and marks it data-matter-shelf-anchor; the menu only drops the drawer's tuck. */
+html[data-matter-native]
+  [data-matter-shelf-anchor]
+  :is([data-composer-command-drawer], [data-composer-stash-drawer]) {
+  --chat-composer-attachment-overlap: 0px;
+  border: 1px solid var(--mc-card-line);
+  border-radius: var(--mc-radius-shelf);
+  background: color-mix(in srgb, var(--mc-card) var(--mk-glass), transparent);
+  box-shadow: var(--mk-pop-shadow);
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+}
+html[data-matter-native]:is(
+    [data-matter-composer-shape="floating"],
+    [data-matter-composer-material="minimal"]
+  )
+  [data-matter-shelf-anchor]
+  :is([data-composer-command-drawer], [data-composer-stash-drawer]) {
+  border-radius: var(--mc-radius-card);
+}
+html[data-matter-shell-material="solid"][data-matter-native]
+  [data-matter-shelf-anchor]
+  :is([data-composer-command-drawer], [data-composer-stash-drawer]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-matter-native]
+  [data-matter-shelf-anchor]
+  :is([data-composer-command-drawer], [data-composer-stash-drawer])::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-shelf-anchor]
+  [data-composer-command-drawer]
+  [data-slot="command-list"] {
+  padding: 0;
+}
+html[data-matter-native]
+  [data-matter-shelf-anchor]
+  [data-composer-command-drawer]
+  [data-slot="command-list"]:not(:has([data-slot="command-list"])) {
+  padding: 5px;
+  scroll-padding-block: 5px;
+}
+
+/* ======================================================================================
+   Composer notices: rows on the shelf, above the card
+   ====================================================================================== */
+
+/* Upstream draws each notice as an inset card tucked under the prompt card. Here the shelf
+   carries them the way it carries the under-tray: full card width, a hairline between rows, the
+   glyph on the card's "+" lane, and warnings and errors on a tinted band. Rows keep upstream's
+   height. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack]):not(
+    :has([data-chat-composer-top-drawer])
+  ) {
+  width: 100%;
+  margin-bottom: var(--mc-shelf-pad);
+}
+/* With the stash tab beside them, the notices keep the shelf's full width and the tab takes its
+   own row at the end, so every row reaches both shelf edges. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack]):has(
+    > [data-composer-shoulder-tab]
+  ) {
+  flex-wrap: wrap;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > :not([data-composer-shoulder-tab]) {
+  flex-basis: 100%;
+}
+/* The stash tab drops its tucked surface and sits on the shelf like the notices' actions. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > [data-composer-shoulder-tab] {
+  --chat-composer-attachment-overlap: 0px;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > [data-composer-shoulder-tab]::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack][data-slot="composer-banner-attachment"] {
+  margin-bottom: 0;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  > [data-slot="composer-banner"] {
+  --chat-composer-attachment-overlap: 0px;
+  /* Centres upstream's 24px icon column on the card's 28px "+" button: shelf pad, card border,
+     then half the difference plus the "+" button's own inset. */
+  padding-inline: calc(var(--mc-shelf-pad) + 9px) 8px;
+}
+/* Rows meet edge to edge; only the top one follows the shelf's corner. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]:first-child
+  > [data-slot="composer-banner"] {
+  border-start-start-radius: calc(var(--mc-radius-shelf) - 1px);
+  border-start-end-radius: calc(var(--mc-radius-shelf) - 1px);
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  > [data-slot="composer-banner"]::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  + [data-composer-banner-stack]
+  > [data-slot="composer-banner"] {
+  background-image: linear-gradient(var(--mc-shelf-line), var(--mc-shelf-line));
+  background-position: 12px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 24px) 1px;
+}
+/* The tint is mixed over the card, as upstream's is, so warnings stay yellow on the grey shelf;
+   its outline sits inside the row. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  > [data-slot="composer-banner"]:is([data-variant="warning"], [data-variant="error"]) {
+  background-color: var(--mc-card);
+  background-image: linear-gradient(
+    var(--chat-composer-attached-tint),
+    var(--chat-composer-attached-tint)
+  );
+  background-position: 0 0;
+  background-size: 100% 100%;
+  box-shadow: inset 0 0 0 1px var(--chat-composer-attached-outline);
+}
+/* Tinted rows in a run share one outline. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]:has(> :is([data-variant="warning"], [data-variant="error"]))
+  + [data-composer-banner-stack]
+  > [data-slot="composer-banner"]:is([data-variant="warning"], [data-variant="error"]) {
+  box-shadow:
+    inset 1px 0 0 var(--chat-composer-attached-outline),
+    inset -1px 0 0 var(--chat-composer-attached-outline),
+    inset 0 -1px 0 var(--chat-composer-attached-outline);
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  > [data-variant="warning"]
+  [data-slot="composer-banner-icon"] {
+  color: var(--mc-amber);
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  > [data-variant="error"]
+  [data-slot="composer-banner-icon"] {
+  color: var(--mk-danger);
+}

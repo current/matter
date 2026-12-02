@@ -96,6 +96,7 @@ function Dock({ className, ...props }: ComponentProps<"div">) {
         "flex items-end gap-1 not-has-data-[composer-banner-surface=attached]:hidden",
         className,
       )}
+      data-composer-banner-dock=""
       {...props}
     />
   );
