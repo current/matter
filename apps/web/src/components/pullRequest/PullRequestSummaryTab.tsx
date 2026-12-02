@@ -135,7 +135,10 @@ function CommentIdentity({
     ? sourceControlClients.get(detail.provider).authorProfileUrl(actor, detail.url)
     : null;
   return (
-    <h2 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+    <h2
+      data-matter-pr-identity=""
+      className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs"
+    >
       <PullRequestActorLabel
         actor={actor}
         profileUrl={profileUrl}
@@ -249,7 +252,7 @@ function CommentBody({
     );
   }
   return (
-    <div className={cn("flex items-start gap-1", className)}>
+    <div data-matter-pr-comment-body="" className={cn("flex items-start gap-1", className)}>
       <PullRequestCommentBody
         key={comment.id}
         className="min-w-0 flex-1"
@@ -287,7 +290,13 @@ function chatSubject(
 
 function AddToChatButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button size="xs" variant="ghost" className="shrink-0" onClick={onClick}>
+    <Button
+      size="xs"
+      variant="ghost"
+      className="shrink-0"
+      data-matter-pr-hover-action=""
+      onClick={onClick}
+    >
       {/* Wrapped like Fix's label so both sit on the header's baseline. */}
       <span className="inline-flex items-baseline gap-1">
         <MessageSquarePlusIcon className="size-3 self-center" />
@@ -331,7 +340,10 @@ function CollapsedComment({
   const statusTriggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <article className="group rounded-lg border border-border/60 [contain-intrinsic-block-size:44px] [content-visibility:auto]">
+      <article
+        data-matter-pr-comment="finished"
+        className="group rounded-lg border border-border/60 [contain-intrinsic-block-size:44px] [content-visibility:auto]"
+      >
         <div className="p-3">
           <div className="flex flex-wrap items-baseline gap-2">
             <CommentIdentity comment={comment} detail={detail} threadRef={editing.threadRef} />
@@ -836,9 +848,13 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     return (
       <article
         key={`${detail.url}:${comment.id}`}
+        data-matter-pr-comment={reply ? "reply" : ""}
         className="group rounded-lg border border-border/60 bg-background [contain-intrinsic-block-size:160px] [content-visibility:auto]"
       >
-        <div className="flex flex-wrap items-baseline gap-2 rounded-t-lg bg-muted/25 px-3 py-2.5">
+        <div
+          data-matter-pr-comment-head=""
+          className="flex flex-wrap items-baseline gap-2 rounded-t-lg bg-muted/25 px-3 py-2.5"
+        >
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
             <CommentIdentity comment={comment} detail={detail} threadRef={threadRef} />
             {outcome ? (
@@ -847,11 +863,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               <span>{reviewStateLabel(comment.reviewState, resolve)}</span>
             ) : null}
           </div>
+          {onAddToChat && chat !== null ? (
+            <AddToChatButton onClick={() => onAddToChat(chat)} />
+          ) : null}
+          {reactionBarFor(comment)}
           {onFixFinding && finding ? (
             <Button
               size="xs"
               variant="ghost"
               className="shrink-0"
+              data-matter-pr-push=""
               disabled={pendingFinding !== null && pendingFinding !== undefined}
               onClick={() => onFixFinding(finding)}
             >
@@ -866,10 +887,6 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
             </Button>
           ) : null}
           {resolveButtonFor(thread)}
-          {onAddToChat && chat !== null ? (
-            <AddToChatButton onClick={() => onAddToChat(chat)} />
-          ) : null}
-          {reactionBarFor(comment)}
         </div>
         {reply ? null : (
           <div className="px-3">
@@ -1145,6 +1162,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                 return (
                   <div
                     key={`${index}:${check.name}:${check.url ?? ""}`}
+                    data-matter-pr-check={check.status}
                     className="group flex items-center gap-2 rounded-md pr-1 hover:bg-accent/60"
                   >
                     <button
@@ -1157,7 +1175,9 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                       )}
                     >
                       <PullRequestCheckStatusIcon status={check.status} />
-                      <span className="min-w-0 flex-1 wrap-anywhere">{check.name}</span>
+                      <span data-matter-pr-check-name="" className="min-w-0 flex-1 wrap-anywhere">
+                        {check.name}
+                      </span>
                       <span className="shrink-0 text-muted-foreground">
                         {pullRequestCheckStatusLabel(check, resolve)}
                       </span>
@@ -1167,6 +1187,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                         size="xs"
                         variant="ghost"
                         className="shrink-0"
+                        data-matter-pr-push=""
                         disabled={pendingFinding !== null && pendingFinding !== undefined}
                         onClick={() => onFixFinding(finding)}
                       >

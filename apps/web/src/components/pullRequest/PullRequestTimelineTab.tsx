@@ -130,6 +130,7 @@ function TimelineMarker({
 }) {
   return (
     <span
+      data-matter-pr-marker=""
       className={cn(
         "absolute left-0 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center bg-background",
         className,
@@ -204,6 +205,7 @@ function AddToChatButton({
           size="icon-xs"
           variant="ghost-muted"
           className="-mt-1 shrink-0"
+          data-matter-pr-hover-action=""
           aria-label={gt("Add to chat")}
           onClick={() => onAddToChat(comment)}
         />
@@ -231,6 +233,7 @@ function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnH
       size="icon-xs"
       variant="ghost-muted"
       className="-mr-1 shrink-0"
+      data-matter-pr-hover-action=""
       aria-label={gt("Open activity on host")}
       onClick={(event) => onOpen(url, event)}
     >
@@ -285,6 +288,7 @@ function ConversationCard({
 
   return (
     <article
+      data-matter-pr-message={reply ? "reply" : ""}
       {...(reactions.revealAnchor != null &&
       pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url)
         ? {
@@ -339,7 +343,6 @@ function ConversationCard({
               onClick={() => setEditing(true)}
             />
           ) : null}
-          {resolveButton}
           {event.body && event.comment && !reply ? (
             <AddToChatButton comment={event.comment} reactions={reactions} />
           ) : null}
@@ -355,6 +358,7 @@ function ConversationCard({
             />
           ) : null}
           <OpenOnHostButton url={event.url} onOpen={onOpen} />
+          {resolveButton}
         </div>
       </div>
       {editing && editable !== null ? (
@@ -421,7 +425,10 @@ function ConversationGroup({
   if (first === undefined) return null;
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-card="group"
+      className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <ActorTimelineMarker
         actors={actors}
         className="top-6"
@@ -514,7 +521,10 @@ function ReviewThreadEvent({
   const replyCount = thread.replies.length + thread.moreReplies;
 
   return (
-    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-card="thread"
+      className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <ActorTimelineMarker
         actors={event.actor ? [event.actor] : []}
         className="top-4"
@@ -540,7 +550,10 @@ function ReviewThreadEvent({
           </>
         )}
         {thread.isResolved ? (
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground">
+          <span
+            data-matter-status="resolved"
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground"
+          >
             <CircleCheckIcon aria-hidden className="size-3" />
             <T context="review thread state">Resolved</T>
           </span>
@@ -595,7 +608,10 @@ function ReviewThreadEvent({
             }
           />
           {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">
+            <div
+              data-matter-pr-replies=""
+              className="ml-2 space-y-1 border-l border-border/60 pl-3"
+            >
               {thread.replies.map((reply) => (
                 <ConversationCard
                   key={reply.id}
@@ -632,6 +648,7 @@ function CommitEvent({
   return (
     <button
       type="button"
+      data-matter-pr-event="commit"
       className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       aria-label={gt("View commit {sha}", { sha: event.id })}
       onClick={() => onOpen(event.id)}
@@ -698,7 +715,10 @@ function LifecycleEvent({
           };
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-event="lifecycle"
+      className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <IconMarker icon={presentation.icon} />
       <div className="py-1.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -750,6 +770,8 @@ function ReviewVerdictEvent({
     pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
   return (
     <div
+      data-matter-pr-card={event.body ? "verdict" : undefined}
+      data-matter-pr-event={event.body ? undefined : "verdict"}
       data-pr-link-target={isTarget ? "true" : undefined}
       tabIndex={isTarget ? -1 : undefined}
       className={cn(
@@ -773,6 +795,8 @@ function ReviewVerdictEvent({
               disabled={!stale}
               render={
                 <span
+                  data-matter-status={outcome}
+                  data-matter-pr-stale={stale ? "" : undefined}
                   className={cn(
                     "font-medium lowercase",
                     stale

@@ -1201,6 +1201,7 @@ function PullRequestCodeTab({
         variant="ghost-muted"
         aria-expanded={!collapsed}
         aria-label={collapsed ? gt("Expand diff") : gt("Collapse diff")}
+        data-matter-diff-fold=""
         className="mr-1"
         onClick={(event) => {
           event.stopPropagation();
@@ -2040,7 +2041,7 @@ function PullRequestCodeTab({
           </Collapsible>
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div data-matter-pr-code="" className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className="relative min-h-0 min-w-0 flex-1"
           onWheelCapture={codeViewReveal.cancel}

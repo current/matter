@@ -383,27 +383,27 @@ html[data-matter-native] [data-terminal-row] > button:first-child > span {
    card colour, and a pointer-transparent overlay paints the canvas outside a rounded rect that
    ends above the file's 8px tail, which becomes the gap between cards. A collapsed file has no
    tail, so its card runs to its own bottom. */
-html[data-matter-native] [data-right-panel-surface-content] {
+html[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr-code]) {
   --mnp-diff-canvas: color-mix(in srgb, var(--background) 97%, var(--foreground));
 }
-html.dark[data-matter-native] [data-right-panel-surface-content] {
+html.dark[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr-code]) {
   --mnp-diff-canvas: var(--background);
 }
 /* The gap above the first card sits outside the scroller, so scroll offsets stay the files'. */
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   :has(> .diff-render-surface:not(.file-preview-virtualizer)) {
   padding-top: 8px;
   background: var(--mnp-diff-canvas);
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer) {
   padding-inline: 10px;
   background: var(--mnp-diff-canvas);
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
   diffs-container {
   --code-background: var(--card);
@@ -413,13 +413,13 @@ html[data-matter-native]
   isolation: isolate;
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
-  diffs-container:has([data-diff-file-key][aria-expanded="false"]) {
+  diffs-container:has(:is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]) {
   --mnp-file-tail: 0px;
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
   diffs-container::after {
   position: absolute;
@@ -438,16 +438,18 @@ html[data-matter-native]
    of one grouped list, divided by a hairline that starts at the file icon: 34px is the header's
    8px start padding (StyledDiffCodeView's [data-diffs-header]) plus the collapse toggle's lane. */
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
-  diffs-container:has([data-diff-file-key][aria-expanded="false"])::after {
+  diffs-container:has(
+    :is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]
+  )::after {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
-  diffs-container:has([data-diff-file-key][aria-expanded="false"])
+  diffs-container:has(:is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"])
   + diffs-container::after {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
@@ -455,11 +457,11 @@ html[data-matter-native]
     no-repeat;
 }
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
-  diffs-container:has([data-diff-file-key][aria-expanded="false"]):not(
-    :has(+ diffs-container)
-  )::after {
+  diffs-container:has(
+    :is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]
+  ):not(:has(+ diffs-container))::after {
   border-end-start-radius: 10px;
   border-end-end-radius: 10px;
 }
@@ -521,13 +523,13 @@ html[data-matter-native] [data-matter-diff-summary] [data-stat] {
 /* Pierre mixes numbers 65% toward the theme's own background, which nearly vanishes on dark
    themes once the card replaces that background. */
 html[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   :is(.diff-render-surface, .file-preview-virtualizer)
   diffs-container {
   --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 42%, transparent);
 }
 html.dark[data-matter-native]
-  [data-right-panel-surface-content]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
   :is(.diff-render-surface, .file-preview-virtualizer)
   diffs-container {
   --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 40%, transparent);

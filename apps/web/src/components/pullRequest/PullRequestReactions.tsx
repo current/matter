@@ -110,6 +110,7 @@ export function ReactionBar({
             render={
               <button
                 type="button"
+                data-matter-pr-hover-action=""
                 aria-label={gt("Add a reaction")}
                 className={cn(
                   PILL_CLASS,
