@@ -158,7 +158,7 @@ export function BranchRestoreConfirmHost(props: {
         if (!nextOpen) closeThreadOverlay(branchRestoreConfirmAtom);
       }}
     >
-      <AlertDialogPopup>
+      <AlertDialogPopup data-matter-alert="">
         <AlertDialogHeader>
           <AlertDialogTitle>
             <T>

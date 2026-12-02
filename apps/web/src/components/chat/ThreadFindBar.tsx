@@ -4,6 +4,7 @@ import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { cn } from "~/lib/utils";
+import { MatterFindGlyphHook } from "../matter/nativeMac/MatterFindGlyph";
 import {
   formatThreadFindCount,
   nextThreadFindAnnouncement,
@@ -92,6 +93,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
         aria-busy={props.status === "loading" || props.counting === true}
         className="w-full"
       >
+        <MatterFindGlyphHook />
         <InputGroupInput
           ref={inputRef}
           type="search"
@@ -111,6 +113,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
           </span>
           <span
             aria-hidden
+            data-matter-find-count=""
             className={cn(
               "min-w-10 text-center text-xs tabular-nums",
               noResults ? "text-destructive" : "text-muted-foreground",
