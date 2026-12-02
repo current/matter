@@ -51,6 +51,7 @@ import {
   EraserIcon,
   GitForkIcon,
   MessageSquareIcon,
+  ShuffleIcon,
 } from "lucide-react";
 
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
@@ -707,6 +708,7 @@ export function ModelSwitchRow(props: {
   return (
     <TimelineSystemDivider
       label={`${describe(from, change.effort?.from)} → ${describe(to, change.effort?.to)}`}
+      icon={ShuffleIcon}
     />
   );
 }

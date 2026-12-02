@@ -276,6 +276,7 @@ export const SF_SYMBOL_FOR_LUCIDE: Readonly<Record<string, string | null>> = {
   ShieldOffIcon: "shield.slash",
   ShieldQuestionIcon: "shield",
   ShrinkIcon: "arrow.down.right.and.arrow.up.left",
+  ShuffleIcon: "shuffle",
   SlidersHorizontal: "slider.horizontal.3",
   SlidersHorizontalIcon: "slider.horizontal.3",
   Smartphone: "iphone",

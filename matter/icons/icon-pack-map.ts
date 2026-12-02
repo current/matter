@@ -3163,6 +3163,18 @@ export const PACK_ICON_NAMES: Readonly<Record<string, ReadonlyArray<string | nul
     "arrows-minimize",
     "shrink",
   ],
+  ShuffleIcon: [
+    "shuffle",
+    null,
+    "shuffle",
+    "shuffle",
+    "shuffle",
+    "arrow-shuffle",
+    "shuffle",
+    "shuffle",
+    null,
+    "shuffle",
+  ],
   SlidersHorizontal: [
     "sliders-horizontal",
     "adjustments-horizontal",
