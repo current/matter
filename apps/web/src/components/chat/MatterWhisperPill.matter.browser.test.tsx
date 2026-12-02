@@ -176,7 +176,9 @@ describe("MatterWhisperPill", () => {
     const lines = screen.container.querySelectorAll<HTMLElement>(
       "[data-matter-live-line] [data-matter-live-line-main]",
     );
-    expect(Array.from(lines, (line) => line.getBoundingClientRect().height)).toEqual([32, 32]);
+    expect(Array.from(lines, (line) => Math.round(line.getBoundingClientRect().height))).toEqual([
+      32, 32,
+    ]);
     await expect.element(page.getByText("Build a")).toBeVisible();
     await expect.element(page.getByText("Build b")).toBeVisible();
 
@@ -319,6 +321,40 @@ describe("MatterWhisperPill", () => {
         },
       },
     ]);
+  });
+
+  it("keeps a long command on one line and opens it in full on click", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2)];
+    const command =
+      "touch /private/tmp/claude-501/-Users-christopher--antimatter-worktrees-t3code-t3-5b6cf38e-2c7865d09b614cc0/scratch/approval-test.txt";
+    state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
+      {
+        thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-a") },
+        title: "Child title",
+        approval: {
+          requestId: RuntimeRequestId.make("approval"),
+          requestKind: "command",
+          detail: command,
+          createdAt: "2026-11-01T00:00:00.000Z",
+          responseCapability: "live",
+        },
+      },
+    ]);
+    await using screen = await render(shelf({ contextRow: true }));
+    const line = page.getByRole("listitem", { name: "Approval from Build a" });
+    const preview = line.getByRole("button", { name: command });
+    await expect.element(preview).toHaveAttribute("aria-expanded", "false");
+    const button = screen.container.querySelector("[data-matter-live-line-command]")!;
+    // One 16px line, cut with an ellipsis rather than wrapped.
+    expect(button.getBoundingClientRect().height).toBeLessThanOrEqual(16);
+    expect(button.scrollWidth).toBeGreaterThan(button.clientWidth);
+    expect(screen.container.querySelector("[data-matter-live-line-detail]")).toBeNull();
+    await preview.click();
+    await expect.element(preview).toHaveAttribute("aria-expanded", "true");
+    expect(screen.container.querySelector("[data-matter-live-line-detail]")?.textContent).toContain(
+      "approval-test.txt",
+    );
   });
 
   it("clears its open state once nothing runs, so a later run mounts folded", async () => {

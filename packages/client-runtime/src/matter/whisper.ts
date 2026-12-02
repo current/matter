@@ -109,7 +109,7 @@ export function deriveMatterWhisperRows(input: {
           ? input.fallbackTitle
           : task.kind === "subagent"
             ? formatSubagentDisplayTitle(description)
-            : (description.split("\n")[0] ?? description),
+            : matterCommandTitle(description),
       step: null,
       status: "running",
       driver: null,
@@ -122,6 +122,43 @@ export function deriveMatterWhisperRows(input: {
     });
   }
   return [...rows].sort((left, right) => (right.startedAtMs ?? 0) - (left.startedAtMs ?? 0));
+}
+
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/;
+const LAUNCHERS = new Set(["env", "nohup", "time", "exec"]);
+
+/**
+ * A background command as a short title: the program and its arguments, without leading
+ * environment variables, launcher wrappers (`mise exec node@26 --`, `npx`), tool paths
+ * (`node_modules/.bin/vp` → `vp`), a leading `cd`, redirections, pipes or chained commands.
+ */
+export function matterCommandTitle(command: string): string {
+  const firstLine = command.trim().split("\n")[0]?.trim() ?? "";
+  const commands = firstLine.split(/\s*(?:&&|\|\||;|\|)\s*/);
+  const firstCommand =
+    commands.find((part) => !/^(?:cd|export|source|\.)\s/.test(part)) ?? commands[0] ?? firstLine;
+  let words = firstCommand.split(/\s+/).filter((word) => word.length > 0);
+  const redirect = words.findIndex((word) => /^\d*(?:>>?|<|&>)/.test(word));
+  if (redirect >= 0) words = words.slice(0, redirect);
+  for (;;) {
+    const head = words[0];
+    if (head === undefined) break;
+    if (ENV_ASSIGNMENT.test(head) || LAUNCHERS.has(head)) {
+      words = words.slice(1);
+    } else if (head === "mise" && words[1] === "exec") {
+      const dashes = words.indexOf("--");
+      words = dashes >= 0 ? words.slice(dashes + 1) : words.slice(2);
+    } else if (head === "npx" || head === "pnpx" || head === "bunx") {
+      words = words.slice(1);
+    } else {
+      break;
+    }
+  }
+  if (words[0] !== undefined && words[0].includes("/") && words.length > 1) {
+    words = [words[0].slice(words[0].lastIndexOf("/") + 1), ...words.slice(1)];
+  }
+  const title = words.join(" ");
+  return title.length > 0 ? title : firstLine;
 }
 
 const FINISHED_STATUSES = new Set(["completed", "failed", "cancelled", "interrupted", "idle"]);
