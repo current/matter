@@ -1129,7 +1129,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                       <span className="min-w-0 flex-1" data-matter-file-name="">
                         <span className="block truncate">{label}</span>
                         {file.downloadable === false || pastedText ? (
-                          <span className="block text-xs text-muted-foreground tabular-nums">
+                          <span
+                            className="block text-xs text-muted-foreground tabular-nums"
+                            data-matter-file-meta=""
+                          >
                             {file.downloadable === false ? (
                               <T>Sending…</T>
                             ) : (
