@@ -373,6 +373,7 @@ describe("MatterWhisperPill", () => {
       {
         thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-a") },
         title: "Child title",
+        sideChat: false,
         userInput: {
           requestId: RuntimeRequestId.make("question"),
           createdAt: "2026-11-01T00:00:00.000Z",

@@ -1,6 +1,13 @@
 import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon, MessageCircleQuestionIcon } from "lucide-react";
+import {
+  BotIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MessageCircleQuestionIcon,
+  MessagesSquareIcon,
+} from "lucide-react";
 import { useGT } from "gt-react";
 import { type CSSProperties, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -231,15 +238,29 @@ export function MatterQuestionsCard({
       aria-busy={isResponding || undefined}
     >
       <header data-matter-qp-header="">
-        <span data-matter-qp-glyph="question" aria-hidden>
-          <MessageCircleQuestionIcon />
+        <span data-matter-qp-glyph={asker ? "asker" : "question"} aria-hidden>
+          {asker === undefined ? (
+            <MessageCircleQuestionIcon />
+          ) : asker.sideChat ? (
+            <MessagesSquareIcon />
+          ) : (
+            <BotIcon />
+          )}
         </span>
         {asker ? (
-          <span data-matter-qp-heading="" data-matter-qp-asker="" dir={textDirection(asker.title)}>
-            {gt("{title} asks", {
-              title: asker.title,
-              $context: "heading of a subagent's questions shown in its parent chat",
-            })}
+          <span data-matter-qp-heading="" data-matter-qp-asker="">
+            <span data-matter-qp-asker-kind="">
+              {asker.sideChat
+                ? gt("Side chat asks", {
+                    $context: "heading of a side chat's questions shown in its parent chat",
+                  })
+                : gt("Subagent asks", {
+                    $context: "heading of a subagent's questions shown in its parent chat",
+                  })}
+            </span>
+            <span data-matter-qp-asker-title="" dir={textDirection(asker.title)}>
+              {asker.title}
+            </span>
           </span>
         ) : (
           <span data-matter-qp-heading="">{gt("Questions")}</span>

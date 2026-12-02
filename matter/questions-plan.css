@@ -115,10 +115,28 @@ html[data-theme-id]
   color: var(--mq-ink);
 }
 
-/* A subagent's question in its parent chat names the subagent; a long title gives way. */
+/* A subagent's question in its parent chat says who asks, then names it; a long title gives way. */
+[data-matter-qp-glyph="asker"] {
+  background: var(--mq-quiet);
+  color: var(--mq-ink-2);
+}
+
 [data-matter-qp-heading][data-matter-qp-asker] {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+[data-matter-qp-asker-kind] {
+  flex: none;
+}
+
+[data-matter-qp-asker-title] {
   min-width: 0;
   overflow: hidden;
+  color: var(--mq-ink-2);
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

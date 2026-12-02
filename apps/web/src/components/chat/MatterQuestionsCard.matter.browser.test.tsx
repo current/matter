@@ -144,14 +144,19 @@ describe("MatterQuestionsCard", () => {
       ...defaultPrompt,
       requestId: RuntimeRequestId.make("child"),
     };
-    setMatterQuestionAsker(prompt, { thread: child, title: "Research auth options" });
+    setMatterQuestionAsker(prompt, {
+      thread: child,
+      title: "Research auth options",
+      sideChat: false,
+    });
     await using screen = await render(
       <Harness prompt={prompt} onSubmit={vi.fn()} onDismiss={vi.fn()} />,
     );
     await expect
       .element(screen.getByRole("region", { name: "Questions from Research auth options" }))
       .toBeVisible();
-    await expect.element(screen.getByText("Research auth options asks")).toBeVisible();
+    await expect.element(screen.getByText("Subagent asks")).toBeVisible();
+    await expect.element(screen.getByText("Research auth options")).toBeVisible();
     // Everything else is the thread's own card: letters, Something else, stepper, Skip.
     await expect.element(screen.getByRole("button", { name: "Session cookies" })).toBeVisible();
     await expect.element(screen.getByRole("textbox", { name: "Your own answer" })).toBeVisible();
