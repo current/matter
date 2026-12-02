@@ -6,6 +6,7 @@
 :is(
   [data-matter-questions],
   [data-matter-plan],
+  [data-matter-qa],
   [data-composer-banner-surface]:has(> [data-matter-questions])
 ) {
   --mq-card: #ffffff;
@@ -41,6 +42,7 @@
   :is(
     [data-matter-questions],
     [data-matter-plan],
+    [data-matter-qa],
     [data-composer-banner-surface]:has(> [data-matter-questions])
   ) {
   --mq-card: #161618;
@@ -60,6 +62,7 @@ html[data-theme-id]
   :is(
     [data-matter-questions],
     [data-matter-plan],
+    [data-matter-qa],
     [data-composer-banner-surface]:has(> [data-matter-questions])
   ) {
   --mq-card: var(--app-theme-surface-raised, var(--card));
@@ -462,6 +465,91 @@ html[data-theme-id]
   [data-chat-composer-form]:has([data-matter-questions]) [data-testid="composer-editor"] {
     padding-bottom: 0.25rem;
   }
+}
+
+/* ── Answered questions ──────────────────────────────────────────────────────────────────── */
+
+/* Opening the answered row in the timeline shows what the card asked and what was picked: each
+   question in the card's question type, each answer as the card's selected option row. */
+[data-matter-qa] {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 6px 30px;
+  padding: 12px 16px;
+  border: 1px solid var(--mq-line);
+  border-radius: 16px;
+  background: var(--mq-card);
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+  cursor: auto;
+  user-select: text;
+}
+
+[data-matter-qa] > :not(:last-child),
+[data-matter-qa-item] > :not(:last-child) {
+  margin-block-end: 0;
+}
+
+[data-matter-qa-item] {
+  display: grid;
+  gap: 8px;
+}
+
+[data-matter-qa-question] {
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+[data-matter-qa-answer] {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid var(--mq-row-on-line);
+  border-radius: 10px;
+  background: var(--mq-row-on);
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+/* The card's selected key, holding a check: the answer is already sent. */
+[data-matter-qa-answer] {
+  position: relative;
+}
+
+[data-matter-qa-answer]::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--mq-strong);
+}
+
+[data-matter-qa-answer]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-start: 8px;
+  width: 20px;
+  height: 20px;
+  background: var(--mq-strong-ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.4l2.6 2.6L14 7.4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+}
+
+[data-matter-qa-attachments]:empty {
+  display: none;
+}
+
+[data-matter-qa-attachments] img {
+  border: 1px solid var(--mq-row-line);
+  border-radius: 8px;
 }
 
 /* ── Plan Overview ───────────────────────────────────────────────────────────────────────── */

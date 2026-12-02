@@ -874,7 +874,7 @@ function QuestionAnswerHistory({
   }));
   const urls = useAssetUrls(activeThreadEnvironmentId, resources);
   return (
-    <div className="ms-7 mt-2 space-y-2" onClick={stopRowToggle}>
+    <div className="ms-7 mt-2 space-y-2" data-matter-qa onClick={stopRowToggle}>
       {[
         ...new Set([
           ...Object.keys(answer.questionTextById ?? {}),
@@ -882,18 +882,24 @@ function QuestionAnswerHistory({
           ...Object.keys(answer.attachmentsByQuestionId),
         ]),
       ].map((questionId) => (
-        <div key={questionId} className="space-y-1">
+        <div key={questionId} className="space-y-1" data-matter-qa-item>
           {answer.questionTextById?.[questionId] ? (
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            <p
+              className="whitespace-pre-wrap text-sm text-muted-foreground"
+              data-matter-qa-question
+            >
               {answer.questionTextById[questionId]}
             </p>
           ) : null}
           {getQuestionAnswerText(answer.answers[questionId]) ? (
-            <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">
+            <p
+              className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground"
+              data-matter-qa-answer
+            >
               {getQuestionAnswerText(answer.answers[questionId])}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" data-matter-qa-attachments>
             {(answer.attachmentsByQuestionId[questionId] ?? []).map((attachment) => {
               const url = urls[attachments.indexOf(attachment)];
               return (
