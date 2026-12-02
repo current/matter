@@ -138,4 +138,46 @@ describe("Matter shell stylesheet", () => {
     expect(running()).toEqual([]);
     expect(getComputedStyle(card()).opacity).toBe("1");
   });
+
+  it("insets the closed sidebar's page without changing the header's inset on toggle", async () => {
+    using shell = await mountShell();
+    const { wrapper } = shell;
+    wrapper.style.setProperty("--workspace-titlebar-content-left", "77px");
+    wrapper.style.setProperty("--matter-shell-gap", "9px");
+    wrapper.insertAdjacentHTML(
+      "beforeend",
+      `<main data-slot="sidebar-inset"><header data-chat-header>title</header></main>`,
+    );
+    const inset = wrapper.querySelector("main")!;
+    const insetMargin = () => {
+      for (const transition of inset.getAnimations()) transition.finish();
+      return getComputedStyle(inset).marginInlineStart;
+    };
+    const headerInset = () =>
+      getComputedStyle(wrapper.querySelector("header")!)
+        .getPropertyValue("--workspace-titlebar-content-left")
+        .trim();
+    const state = (sidebar: "expanded" | "collapsed", drag?: "expanded" | "collapsed") => {
+      wrapper.dataset.sidebarState = sidebar;
+      if (drag) wrapper.dataset.sidebarDragState = drag;
+      else delete wrapper.dataset.sidebarDragState;
+    };
+
+    state("collapsed");
+    expect(insetMargin()).toBe("9px");
+    expect(headerInset()).toBe("204px");
+    state("collapsed", "collapsed");
+    expect(headerInset()).toBe("204px");
+    state("collapsed", "expanded");
+    expect(headerInset()).toBe("204px");
+
+    // Unread while expanded, so a toggle or a resize drag leaves it alone.
+    state("expanded");
+    expect(insetMargin()).toBe("0px");
+    expect(headerInset()).toBe("204px");
+    state("expanded", "expanded");
+    expect(headerInset()).toBe("204px");
+    state("expanded", "collapsed");
+    expect(headerInset()).toBe("77px");
+  });
 });
