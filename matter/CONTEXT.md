@@ -105,7 +105,7 @@ For web-only changes Chris can skip installs: with the installed Matter open, `n
 
 When Live UI can't show the change, test in the separate **Matter (Dev)** desktop window, not the browser or the in-app preview panel:
 
-- Start it from your own shell in the checkout you changed: `vp run dev:desktop` (if `vp` is not on PATH: `mise exec node@26.13.1 -- node_modules/.bin/vp run dev:desktop`). It runs beside the live app with its own data (`~/.antimatter/dev` in the main checkout, `<worktree>/.t3/userdata` in a linked worktree) and hot-reloads web changes.
+- Start it from your own shell in the checkout you changed: `vp run dev:desktop` (if `vp` is not on PATH: `mise exec node@26.13.1 -- node_modules/.bin/vp run dev:desktop`). It runs beside the live app with its own data (`~/.t3/dev` in the main checkout, `<worktree>/.t3/userdata` in a linked worktree) and hot-reloads web changes.
 - Real chats: with the dev window stopped, `node apps/server/scripts/migrate-dev-db.ts --source ~/.antimatter/userdata/statev2.sqlite --base-dir <tmp>` makes a read-only, pruned copy of the live app's data (stopped threads only; running ones are skipped); copy `<tmp>/userdata/statev2.sqlite` over the dev data's `statev2.sqlite` (removing its `-wal`/`-shm`). Never point the dev window at `~/.antimatter/userdata` itself.
 - Tell Chris it is open and what to look at. Stop it (your harness's stop, never `pkill`) before handing back, unless Chris asks to keep it running; then give the port, PID and stop command.
 - Once Chris approves, commit and push, then install it with the local path under Releases if he wants it now.
