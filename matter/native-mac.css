@@ -789,7 +789,8 @@ html[data-matter-native]
   background: color-mix(in srgb, var(--mla-push) 92%, var(--foreground));
 }
 
-/* The default choice is the accent's. */
+/* The default choice is the accent's, in the fill white words read on (--mla-accent-fill,
+   native-contrast.css). */
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"],
@@ -802,7 +803,7 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"][data-variant="default"] {
-  background: var(--mk-accent);
+  background: var(--mla-accent-fill);
   box-shadow:
     inset 0 0.5px 0 rgb(255 255 255 / 18%),
     0 0 0 0.5px rgb(0 0 0 / 12%),
@@ -823,7 +824,7 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--mk-accent) 88%, black);
+  background: color-mix(in srgb, var(--mla-accent-fill) 88%, black);
 }
 
 /* Focus: the field ring outside the push button, 1px clear of it, so an accent button's fill keeps
