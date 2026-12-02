@@ -11,11 +11,11 @@
   /* macOS 26 rounds the window at 16pt. At 28px the end items sat down in that curve; 36px
      centres the row at least one corner radius above the bottom edge, with as much room under
      the card as above the rim. */
-  [data-slot="sidebar-wrapper"]:has(> .msb) {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] {
     --matter-statusbar-height: 36px;
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) > [data-slot="sidebar-inset"] {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] > [data-slot="sidebar-inset"] {
     anchor-name: --matter-page;
     margin-bottom: var(--matter-statusbar-height);
   }
@@ -55,22 +55,23 @@
   }
 
   /* The sidebar ends above the bar, which takes over its Settings row. */
-  [data-slot="sidebar-wrapper"]:has(> .msb)
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
     [data-slot="sidebar"][data-side="left"]
     > [data-slot="sidebar-container"] {
     height: calc(100svh - var(--matter-statusbar-height));
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot:not(:has(.mlf-foot-update > *)) {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
+    .mts-foot:not(:has(.mlf-foot-update > *)) {
     display: none;
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot :is(.mts-set, .mts-help) {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts-foot :is(.mts-set, .mts-help) {
     display: none;
   }
 
   /* Default's footer repeats the bar's meters, host and Settings; its notices stay. */
-  [data-slot="sidebar-wrapper"]:has(> .msb) .mfs-f {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mfs-f {
     display: none;
   }
 
@@ -253,6 +254,8 @@
 }
 
 /* With the bar on, usage lives there, not in the sidebar footer as well. */
-[data-slot="sidebar-wrapper"]:has(> .msb) [data-slot="sidebar"] :is(.mfs-mg, .mlf-use-row) {
+[data-slot="sidebar-wrapper"][data-matter-statusbar-host]
+  [data-slot="sidebar"]
+  :is(.mfs-mg, .mlf-use-row) {
   display: none;
 }

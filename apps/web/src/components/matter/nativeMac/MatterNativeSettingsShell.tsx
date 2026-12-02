@@ -83,6 +83,18 @@ export function MatterNativeSettingsShell({
   const closeAppModal = useCloseAppModal();
   const router = useRouter();
   const pageRef = useRef<HTMLElement>(null);
+  // Marks the sidebar wrapper for native-mac.css rather than `:has(> [data-mla-settings])`, which
+  // made the wrapper a :has() anchor: a sidebar toggle or panel slide restyled the whole page.
+  const attachPage = (page: HTMLElement | null) => {
+    pageRef.current = page;
+    const host = page?.parentElement;
+    if (!host) return;
+    host.dataset.matterSettingsHost = "";
+    return () => {
+      pageRef.current = null;
+      delete host.dataset.matterSettingsHost;
+    };
+  };
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [openerArea] = useState(() =>
     document.activeElement instanceof HTMLElement
@@ -159,7 +171,7 @@ export function MatterNativeSettingsShell({
 
   return (
     <SidebarInset
-      ref={pageRef}
+      ref={attachPage}
       data-matter-inset-page=""
       data-mla-settings=""
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"

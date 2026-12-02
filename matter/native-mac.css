@@ -86,7 +86,7 @@ html[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
 
 @media (min-width: 768px) {
   html[data-matter-native]
-    [data-slot="sidebar-wrapper"]:has(> [data-mla-settings])
+    [data-slot="sidebar-wrapper"][data-matter-settings-host]
     > :is(
       [data-slot="sidebar"],
       [data-sidebar-control],
