@@ -218,7 +218,10 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
             >
               {message}
             </SharedTooltipTrigger>
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            <div
+              className="flex flex-wrap items-center justify-end gap-3"
+              data-matter-banner-actions=""
+            >
               {onOpenProviderSetup && hasProviderSetup(status) ? (
                 <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
                   <T>Open provider setup</T>
