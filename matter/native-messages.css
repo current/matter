@@ -1,0 +1,103 @@
+/* Native Mac: chat messages and Markdown, scoped under html[data-matter-native].
+
+   The Tighter chat (chat-messages.css) already reads as Matter, so this file only fixes what
+   still looks like upstream: status words as kit pills instead of raw mono enums, context popovers
+   without a card inside the popup, unavailable context in tertiary ink, and Mermaid diagrams on
+   the same frame as the code block they toggle with. */
+
+/* ---------- Message status: the kit's status pill with a dot, not a mono enum ---------- */
+
+/* Mirrors kit.css's .mk-pill, which only a class can opt into; these spans are upstream's. */
+html[data-matter-native] [data-matter-status] {
+  --mk-pill: var(--foreground);
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mk-pill) 10%, transparent);
+  color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  /* The status is the item's raw one-word enum ("interrupted"), untranslated upstream too. */
+  text-transform: capitalize;
+}
+
+html[data-matter-native] [data-matter-status]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The kit pill's warning and danger tones. */
+html[data-matter-native] [data-matter-status="interrupted"] {
+  --mk-pill: #c7782a;
+}
+
+html[data-matter-native] [data-matter-status="failed"] {
+  --mk-pill: var(--mk-danger);
+}
+
+/* ---------- Context popovers: the details sit on the popup, not in a card inside it ---------- */
+
+/* Bleeds to the popup's edges so its own padding is the only inset. The block margin cancels
+   the viewport's py-2 from ContextChipPopover's padding="compact" (contextChipParts.tsx). */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-card] {
+  max-width: none;
+  margin: -0.5rem calc(-1 * var(--viewport-inline-padding, 0px));
+  border: 0;
+  border-radius: calc(var(--mk-radius-pop) - 1px);
+  background: transparent;
+}
+
+/* ---------- Unavailable context reads as unavailable, not as the loudest chip ---------- */
+
+html[data-matter-native] [data-timeline-row-kind] [data-context-unresolved="true"] {
+  color: var(--mla-ink-3);
+}
+
+/* ---------- Mermaid: the diagram shares its code block's frame ---------- */
+
+/* Same surface as MarkdownCodeBlockFrame (MarkdownCodeBlock.tsx) and index.css's custom-theme
+   code block. Opaque, because pele paints node and edge-label backgrounds from --pele-bg: on the
+   frame's own colour the labels sit flush instead of as page-coloured boxes. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] {
+  --matter-diagram-surface: var(--secondary);
+  overflow: hidden;
+  /* Tighter's code block rhythm (chat-messages.css). */
+  margin-block: 0.5rem;
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--matter-diagram-surface);
+}
+
+html.dark[data-matter-native] .chat-markdown [data-matter-diagram] {
+  --matter-diagram-surface: color-mix(in srgb, var(--input) 32%, var(--background));
+  border-color: transparent;
+}
+
+html[data-matter-native][data-theme-id]:not([data-theme-id=""])
+  .chat-markdown
+  [data-matter-diagram] {
+  --matter-diagram-surface: var(--code-background);
+  border-color: var(--contrast-border);
+}
+
+/* index.css sets pele's colours on its .pele root. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] .pele {
+  --pele-bg: var(--matter-diagram-surface);
+}
+
+/* The toolbar row is the frame's header, as on a code block; the diagram ends with the code
+   block's bottom inset. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] > .chat-markdown-mermaid {
+  padding-block-end: 0.75rem;
+}

@@ -21,6 +21,7 @@
 @import "./native-mac.css";
 @import "./native-settings.css";
 @import "./native-panel.css";
+@import "./native-messages.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
    others drop it. Shadow and Frost lay a sticky strip over the scroller's top edge whose net height
