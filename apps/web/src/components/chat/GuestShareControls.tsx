@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -234,12 +235,24 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
       </span>
     );
   }
+  if (share.guestName === null) {
+    return <span data-matter-status="active">{gt("Guest link active")}</span>;
+  }
+  // A long name truncates in the header, so hover or focus shows the whole of it.
+  const status = gt("{guestName} is a guest", { guestName: share.guestName });
   return (
-    <span data-matter-status="active">
-      {share.guestName !== null
-        ? gt("{guestName} is a guest", { guestName: share.guestName })
-        : gt("Guest link active")}
-    </span>
+    <SharedTooltipTrigger
+      render={
+        <span
+          data-matter-status="active"
+          tabIndex={0}
+          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        />
+      }
+      label={status}
+    >
+      {status}
+    </SharedTooltipTrigger>
   );
 }
 
