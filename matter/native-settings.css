@@ -490,6 +490,19 @@ html[data-matter-native] [data-mla-settings] .mla-pane-head {
   padding-inline: calc(24px + var(--app-scrollbar-width));
 }
 
+/* Destructive row actions (Forget, Revoke, Remove) take the settings rows' one push button size
+   (native-mac.css), so a Remove sits level with Add folder in the same group. */
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-slot="settings-row"], [data-settings-scroll-target], [data-slot="settings-group"])
+  [data-slot="button"][data-variant="destructive-outline"]:not([data-size]) {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
 /* ======================================================================================
    Environments, Sharing & access
    ====================================================================================== */
@@ -627,16 +640,17 @@ html[data-matter-native]
   html[data-matter-native] [data-mla-settings] :has(> [data-environment-status]) {
     flex-wrap: wrap;
   }
-  /* The status never shrinks while address is left; a status wider than the line truncates on
-     its own past the address's first few characters, so its " · " never leads the line. */
-  html[data-matter-native] [data-mla-settings] [data-environment-status] > :first-child {
-    min-width: 4em;
-  }
-  html[data-matter-native] [data-mla-settings] [data-environment-status] > :nth-child(2) {
-    max-width: calc(100% - 13px - 4em);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+}
+
+/* The status never shrinks while address is left; a status wider than its room truncates on its
+   own past the address's first few characters (and the dot's 13px), so its " · " never leads. */
+html[data-matter-native] [data-mla-settings] [data-environment-status] > :first-child {
+  min-width: 4em;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status] > :nth-child(2) {
+  max-width: calc(100% - 13px - 4em);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A section header's trailing text button (Add environment) gives back its padding and edge, so

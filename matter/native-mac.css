@@ -683,6 +683,7 @@ html[data-matter-native]
     [data-slot="dialog-footer"] [data-mns-cancel]
   ),
 html[data-matter-native] [data-matter-pr-push],
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
@@ -715,6 +716,7 @@ html[data-matter-native]
     [data-matter-bg-task] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel]
   ),
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
@@ -741,6 +743,10 @@ html[data-matter-native]
     [data-matter-bg-task] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel]
   )::before,
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]::before,
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
@@ -773,6 +779,10 @@ html[data-matter-native]
     [data-slot="dialog-footer"] [data-mns-cancel]
   ):is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
@@ -846,6 +856,10 @@ html[data-matter-native]
     [data-slot="dialog-footer"] [data-mns-cancel]
   ):focus-visible,
 html[data-matter-native] [data-matter-pr-push]:focus-visible,
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:focus-visible,
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
