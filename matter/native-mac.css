@@ -31,7 +31,7 @@ html[data-matter-native] {
   --mla-col: 700px;
 }
 
-html.dark[data-matter-look="a"] {
+html.dark[data-matter-native] {
   --mla-ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
   --mla-ink-3: color-mix(in srgb, var(--foreground) 52%, transparent);
   --mla-card: #1c1c1c;
@@ -213,7 +213,7 @@ html[data-matter-native] .mla-pane {
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
   outline: none;
 }
-html.dark[data-matter-look="a"] .mla-pane {
+html.dark[data-matter-native] .mla-pane {
   border-color: rgb(255 255 255 / 6%);
 }
 
