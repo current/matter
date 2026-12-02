@@ -81,6 +81,7 @@ import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampForma
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
+import { MatterDiffSummaryHook } from "./matter/nativeMac/MatterDiffSummary";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
 import { DiffFileTree } from "./diffs/DiffFileTree";
 import { FileExplorerPane } from "./files/FileExplorerPane";
@@ -1046,7 +1047,15 @@ export default function DiffPanel({
     repositorySections.length > 0 ? "@max-[30rem]/diff-header:hidden" : undefined;
   const headerRow = (
     <>
-      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      <div
+        className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]"
+        data-diff-refs-crowded={
+          headerCommitSha !== null ||
+          repositorySections.length > 0 ||
+          canSelectBranchBase ||
+          undefined
+        }
+      >
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="xs" variant="secondary" />}
@@ -1459,6 +1468,10 @@ export default function DiffPanel({
             </Combobox>
           </div>
         )}
+        <MatterDiffSummaryHook
+          files={sourceLineStat ? (selectedGitSource?.files?.length ?? 0) : renderableFiles.length}
+          stat={diffLineStat}
+        />
       </div>
       <div
         className={cn(
@@ -1467,7 +1480,7 @@ export default function DiffPanel({
         )}
       >
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
-          <span className={cn("contents", narrowHeaderHidden)}>
+          <span className={cn("contents", narrowHeaderHidden)} data-diff-header-stat>
             <DiffStatLabel
               additions={diffLineStat.additions}
               deletions={diffLineStat.deletions}
