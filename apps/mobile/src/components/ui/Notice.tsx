@@ -3,11 +3,16 @@ import { useEffect } from "react";
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { MatterNotice } from "../../features/matter/kit/MatterNotice.matter";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { GlassSurface } from "./GlassSurface";
 
-export function Notice(props: {
+export function Notice(props: Parameters<typeof UpstreamNotice>[0]) {
+  return <MatterNotice {...props} />;
+}
+
+function UpstreamNotice(props: {
   readonly message: string;
   readonly tone?: "default" | "danger";
   readonly icon?: AppSymbolName;
