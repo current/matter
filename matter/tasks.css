@@ -47,8 +47,7 @@
 }
 
 .mtk *,
-.mtk-crumb,
-.mtk-view-toggle {
+.mtk-crumb {
   font-style: normal;
 }
 
@@ -67,31 +66,6 @@
 .mtk-crumb-count {
   color: var(--muted-foreground);
   font-weight: 400;
-}
-
-.mtk-view-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-inline-end: 4px;
-}
-
-.mtk-view-toggle button {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 7px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 1;
-}
-
-.mtk-view-toggle button:hover {
-  color: var(--foreground);
-}
-
-.mtk-view-toggle button[aria-checked="true"] {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-  color: var(--foreground);
 }
 
 /* List */

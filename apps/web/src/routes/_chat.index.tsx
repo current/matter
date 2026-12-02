@@ -11,6 +11,7 @@ import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
+import { MatterContentUnavailableGlyph } from "../components/matter/nativeMac/MatterContentUnavailableGlyph";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
@@ -101,8 +102,9 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       {isElectron ? <WorkspacePageHeader electron /> : null}
-      <Empty className="flex-1">
+      <Empty className="flex-1" data-matter-content-unavailable="warning">
         <EmptyHeader className="max-w-md">
+          <MatterContentUnavailableGlyph kind="warning" />
           <EmptyTitle>
             <T>Couldn’t start a new thread</T>
           </EmptyTitle>

@@ -1,0 +1,140 @@
+/* Native Mac: page chrome and full-page empty states, scoped under html[data-matter-native].
+
+   Page headers sit in the shell's 38pt top row, like a Mac window's toolbar, beside the chat
+   header's thread ribbon; their buttons are chips of the ribbon's shape in the kit's fill, and an inset page's actions end
+   in a toolbar separator before Close, as the ribbon does before the panel toggles. A page with
+   nothing to show is a ContentUnavailableView: a large faint glyph, a title, one line of copy.
+   The first-run hero keeps the draft hero's display type, so both read as one sentence. */
+
+/* ---------- Page toolbar ---------- */
+
+/* Outline buttons and bordered selects in a page header become toolbar chips (kit fill and
+   hairline). A select sizes to its value, as a toolbar pop-up button does, instead of taking the
+   row's width from the title. */
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  ) {
+  height: 26px;
+  min-height: 26px;
+  gap: 5px;
+  padding-inline: 8px;
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+}
+/* Icon-only buttons stay square at the chip's height. */
+html[data-matter-native]
+  [data-workspace-page-header]
+  [data-slot="button"][data-variant="outline"][data-size^="icon"] {
+  width: 26px;
+  padding-inline: 0;
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  ):focus-visible {
+  border-color: var(--mk-field-focus);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  [data-slot="select-trigger"][data-variant="default"] {
+  width: auto;
+  min-width: 0;
+  max-width: 220px;
+  flex: none;
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  ):is(:hover, [data-pressed], [data-popup-open]) {
+  background: var(--mk-fill-hover);
+  color: var(--foreground);
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  )::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  )
+  svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* An empty actions slot (a canvas still loading) leaves Close alone. */
+html[data-matter-native] :empty + [data-matter-toolbar-separator] {
+  display: none;
+}
+html[data-matter-native] [data-matter-toolbar-separator] {
+  width: 1px;
+  height: 16px;
+  margin-inline: 4px 2px;
+  background: var(--mk-line);
+}
+
+/* ---------- Content unavailable ---------- */
+
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-header"] {
+  max-width: 440px;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-media"] {
+  margin-bottom: 12px;
+}
+html[data-matter-native]
+  [data-matter-content-unavailable]
+  [data-slot="empty-media"]
+  > :not([aria-hidden]) {
+  width: auto;
+  height: auto;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-media"] svg {
+  width: 34px;
+  height: 34px;
+  color: var(--mk-faint);
+}
+html[data-matter-native] [data-matter-content-unavailable="warning"] [data-slot="empty-media"] svg {
+  color: var(--warning);
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-title"] {
+  color: var(--mla-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-description"] {
+  max-width: 400px;
+  margin-top: 4px;
+  color: var(--mla-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ---------- First-run hero ---------- */
+
+/* DraftHeroProjectHeading's display type (`font-normal tracking-tight`). */
+html[data-matter-native] [data-slot="empty"][data-size="hero"] [data-slot="empty-title"] {
+  font-weight: var(--font-weight-normal, 400);
+  letter-spacing: var(--tracking-tight, -0.025em);
+}
