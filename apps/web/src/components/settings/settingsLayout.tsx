@@ -38,6 +38,7 @@ import {
   type SettingInheritanceState,
   type SettingOverridingProject,
 } from "./SettingInheritance";
+import { isMatterHiddenSetting } from "./matterHiddenSettings";
 
 const EMPTY_SETTING_KEYS: readonly (keyof ServerSettings)[] = [];
 const EMPTY_MANAGED_PATHS: readonly string[] = [];
@@ -522,6 +523,7 @@ export function SettingsRow({
     ) : null;
   const renderedStatus = status;
 
+  if (isMatterHiddenSetting(rowProps.id)) return null;
   return (
     <div
       {...rowProps}

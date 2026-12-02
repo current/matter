@@ -50,6 +50,7 @@ import {
 } from "./MatterDefaultSidebarParts";
 import { MatterDefaultCloudRunRow } from "./MatterCloudRunRows.matter";
 import { MatterTip } from "./MatterSidebarParts";
+import { StalledGlyph } from "./MatterTimelineIcons";
 import {
   useMatterCollapsedGroups,
   useMatterInboxProjectFilter,
@@ -59,6 +60,10 @@ import { MatterGoalModeGlyph } from "../../chat/MatterComposerModeControl.matter
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
 import { MatterRowTitle, menuAnchorOf, renameTriggers } from "./MatterSidebarActions.matter";
 import { MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
+import { JumpHintBadge } from "../SidebarThreadRow";
+import { defaultSubagentRows, matterNavigationOrder } from "./matterThreadNavigation.logic";
+import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
+import { useMatterNoActivity } from "./useMatterNoActivity";
 
 const SUBAGENT_PREVIEW_LIMIT = 5;
 const NO_CLOUD_RUNS: ReadonlyArray<MatterCloudRun> = [];
@@ -80,7 +85,22 @@ function rowMenuHandler(model: MatterSidebarModel, item: MatterThreadItem) {
   };
 }
 
-function ThreadTrailing({ item, nowMs }: { item: MatterThreadItem; nowMs: number }) {
+function noActivityLabel(gt: ReturnType<typeof useGT>): string {
+  return gt("No activity", { $context: "thread status: agent has sent nothing" });
+}
+
+function ThreadTrailing({
+  item,
+  nowMs,
+  quietSince,
+  onOpen,
+}: {
+  item: MatterThreadItem;
+  nowMs: number;
+  quietSince: string | null;
+  onOpen: () => void;
+}) {
+  const gt = useGT();
   const status = threadRowStatus(item, nowMs);
   const pr = item.pullRequest;
   if (status.tone === "muted" && pr !== null) {
@@ -90,6 +110,16 @@ function ThreadTrailing({ item, nowMs }: { item: MatterThreadItem; nowMs: number
         <Glyph aria-hidden />
         {`#${pr.number}`}
       </span>
+    );
+  }
+  if (quietSince !== null) {
+    return (
+      <MatterTip label={noActivityLabel(gt)} side="top">
+        <span className="mfs-a" data-tone="quiet" aria-hidden onClick={onOpen}>
+          {compactAge(quietSince, nowMs)}
+          <StalledGlyph />
+        </span>
+      </MatterTip>
     );
   }
   return (
@@ -103,10 +133,12 @@ function SubagentRow({
   model,
   item,
   nowMs,
+  jumpLabel,
 }: {
   model: MatterSidebarModel;
   item: MatterThreadItem;
   nowMs: number;
+  jumpLabel: string | undefined;
 }) {
   const gt = useGT();
   const onContextMenu = rowMenuHandler(model, item);
@@ -140,9 +172,13 @@ function SubagentRow({
           <MatterProviderMark driver={item.driver} />
         </span>
         <MatterRowTitle model={model} item={item} className="mfs-t" />
-        <span className="mfs-st" data-tone={status.tone}>
-          {label}
-        </span>
+        {jumpLabel !== undefined ? (
+          <JumpHintBadge label={jumpLabel} />
+        ) : (
+          <span className="mfs-st" data-tone={status.tone}>
+            {label}
+          </span>
+        )}
       </div>
     </li>
   );
@@ -155,6 +191,9 @@ function ThreadRow({
   cloudRuns,
   expanded,
   onToggle,
+  showAll,
+  onShowAll,
+  jumpLabels,
 }: {
   model: MatterSidebarModel;
   item: MatterThreadItem;
@@ -162,14 +201,25 @@ function ThreadRow({
   cloudRuns: ReadonlyArray<MatterCloudRun>;
   expanded: boolean;
   onToggle: () => void;
+  showAll: boolean;
+  onShowAll: () => void;
+  jumpLabels: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
   const onContextMenu = rowMenuHandler(model, item);
-  const [showAll, setShowAll] = useState(false);
   const active = item.key === model.activeThreadKey;
   const hasSubagents = subagents.length > 0 || cloudRuns.length > 0;
-  const visible = showAll ? subagents : subagents.slice(0, SUBAGENT_PREVIEW_LIMIT);
+  const visible = defaultSubagentRows(subagents, {
+    expanded: true,
+    showAll,
+    limit: SUBAGENT_PREVIEW_LIMIT,
+  });
   const hidden = subagents.length - visible.length;
+  const jumpLabel = jumpLabels?.get(item.key);
+  const quietSince = useMatterNoActivity(
+    item.ref,
+    item.attention === "running" && !item.waitsOnBackground,
+  );
   return (
     <li data-matter-thread-row={item.key}>
       <div
@@ -184,6 +234,7 @@ function ThreadRow({
           className="mfs-hit"
           aria-label={item.title}
           aria-current={active ? "page" : undefined}
+          aria-description={quietSince === null ? undefined : noActivityLabel(gt)}
           onClick={() => model.actions.openThread(item)}
           {...renameTriggers(model, item)}
         />
@@ -210,7 +261,16 @@ function ThreadRow({
         </span>
         <MatterRowTitle model={model} item={item} className="mfs-t" />
         <MatterGoalModeGlyph mode={item.interactionMode} />
-        <ThreadTrailing item={item} nowMs={model.nowMs} />
+        {jumpLabel !== undefined ? (
+          <JumpHintBadge label={jumpLabel} />
+        ) : (
+          <ThreadTrailing
+            item={item}
+            nowMs={model.nowMs}
+            quietSince={quietSince}
+            onOpen={() => model.actions.openThread(item)}
+          />
+        )}
       </div>
       {hasSubagents && expanded ? (
         <ul className="mfs-tree" aria-label={gt("Subagents of {title}", { title: item.title })}>
@@ -218,7 +278,13 @@ function ThreadRow({
             <MatterDefaultCloudRunRow key={run.id} run={run} nowMs={model.nowMs} />
           ))}
           {visible.map((child) => (
-            <SubagentRow key={child.key} model={model} item={child} nowMs={model.nowMs} />
+            <SubagentRow
+              key={child.key}
+              model={model}
+              item={child}
+              nowMs={model.nowMs}
+              jumpLabel={jumpLabels?.get(child.key)}
+            />
           ))}
           {hidden > 0 ? (
             <li>
@@ -227,7 +293,7 @@ function ThreadRow({
                   type="button"
                   className="mfs-hit"
                   aria-label={gt("Show {count} more subagents", { count: hidden })}
-                  onClick={() => setShowAll(true)}
+                  onClick={onShowAll}
                 />
                 <span className="mfs-t mfs-more">{gt("{count} more", { count: hidden })}</span>
               </div>
@@ -247,6 +313,9 @@ function ThreadGroup({
   onToggleCollapsed,
   isExpanded,
   onToggleExpanded,
+  showsAll,
+  onShowAll,
+  jumpLabels,
 }: {
   model: MatterSidebarModel;
   group: MatterThreadGroup;
@@ -259,6 +328,9 @@ function ThreadGroup({
     hasCloudRuns: boolean,
   ) => boolean;
   onToggleExpanded: (item: MatterThreadItem, expanded: boolean) => void;
+  showsAll: ReadonlySet<string>;
+  onShowAll: (item: MatterThreadItem) => void;
+  jumpLabels: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
   const name = group.name ?? gt("No project");
@@ -318,6 +390,9 @@ function ThreadGroup({
                 cloudRuns={cloudRuns}
                 expanded={expanded}
                 onToggle={() => onToggleExpanded(item, !expanded)}
+                showAll={showsAll.has(item.key)}
+                onShowAll={() => onShowAll(item)}
+                jumpLabels={jumpLabels}
               />
             );
           })}
@@ -343,6 +418,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
   const [filter, setFilter] = useState<MatterListFilter>("all");
   const [query, setQuery] = useState("");
   const [expansion, setExpansion] = useState<Readonly<Record<string, boolean>>>({});
+  const [showsAll, setShowsAll] = useState<ReadonlySet<string>>(new Set());
   const crew = useCrewBots();
 
   const closeMobile = () => {
@@ -399,6 +475,28 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
   ) => expansion[item.key] ?? (hasCloudRuns || shouldAutoExpand(item, subagents, activeThreadKey));
   const onToggleExpanded = (item: MatterThreadItem, next: boolean) =>
     setExpansion((current) => ({ ...current, [item.key]: next }));
+  const isGroupCollapsed = (group: MatterThreadGroup) =>
+    sort === "project" &&
+    filter === "all" &&
+    collapsedGroups.includes(group.key ?? NO_PROJECT_GROUP);
+  const navigationOrder = searching
+    ? results
+    : matterNavigationOrder(
+        groups.flatMap((group) => (isGroupCollapsed(group) ? [] : group.items)),
+        (row) => {
+          const subagents = childrenByParent.get(row.key) ?? [];
+          return defaultSubagentRows(subagents, {
+            expanded: isExpanded(row, subagents, (model.cloudRuns.get(row.key)?.length ?? 0) > 0),
+            showAll: showsAll.has(row.key),
+            limit: SUBAGENT_PREVIEW_LIMIT,
+          });
+        },
+      );
+  const jumpLabels = useMatterThreadShortcuts(
+    model,
+    navigationOrder,
+    children.find((child) => child.key === activeThreadKey)?.ancestorKey ?? null,
+  );
   const toggleGroup = (key: string) =>
     setCollapsedGroups((current) =>
       current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key],
@@ -604,32 +702,39 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
         {searching ? (
           <section aria-label={gt("Search results")}>
             <ul>
-              {results.map((item) => (
-                <li key={item.key}>
-                  <div
-                    className="mfs-row"
-                    data-active={item.key === activeThreadKey ? "" : undefined}
-                    onContextMenu={rowMenuHandler(model, item)}
-                    onKeyDown={openContextMenuFromKeyboard}
-                  >
-                    <button
-                      type="button"
-                      className="mfs-hit"
-                      aria-label={item.title}
-                      aria-current={item.key === activeThreadKey ? "page" : undefined}
-                      onClick={() => {
-                        actions.openThread(item);
-                        setQuery("");
-                      }}
-                    />
-                    <span className="mfs-pm">
-                      <MatterProviderMark driver={item.driver} />
-                    </span>
-                    <MatterRowTitle model={model} item={item} className="mfs-t" />
-                    <span className="mfs-a">{compactAge(item.activityAt, nowMs)}</span>
-                  </div>
-                </li>
-              ))}
+              {results.map((item) => {
+                const jumpLabel = jumpLabels?.get(item.key);
+                return (
+                  <li key={item.key}>
+                    <div
+                      className="mfs-row"
+                      data-active={item.key === activeThreadKey ? "" : undefined}
+                      onContextMenu={rowMenuHandler(model, item)}
+                      onKeyDown={openContextMenuFromKeyboard}
+                    >
+                      <button
+                        type="button"
+                        className="mfs-hit"
+                        aria-label={item.title}
+                        aria-current={item.key === activeThreadKey ? "page" : undefined}
+                        onClick={() => {
+                          actions.openThread(item);
+                          setQuery("");
+                        }}
+                      />
+                      <span className="mfs-pm">
+                        <MatterProviderMark driver={item.driver} />
+                      </span>
+                      <MatterRowTitle model={model} item={item} className="mfs-t" />
+                      {jumpLabel !== undefined ? (
+                        <JumpHintBadge label={jumpLabel} />
+                      ) : (
+                        <span className="mfs-a">{compactAge(item.activityAt, nowMs)}</span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
             {results.length === 0 ? <p className="mfs-empty">{gt("No threads match")}</p> : null}
           </section>
@@ -638,17 +743,19 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
             {groups.map((group) => {
               const key = group.key ?? NO_PROJECT_GROUP;
               const grouped = sort === "project";
-              const collapsed = grouped && filter === "all" && collapsedGroups.includes(key);
               return (
                 <ThreadGroup
                   key={key}
                   model={model}
                   group={group}
                   childrenByParent={childrenByParent}
-                  collapsed={collapsed}
+                  collapsed={isGroupCollapsed(group)}
                   onToggleCollapsed={grouped ? () => toggleGroup(key) : null}
                   isExpanded={isExpanded}
                   onToggleExpanded={onToggleExpanded}
+                  showsAll={showsAll}
+                  onShowAll={(item) => setShowsAll((current) => new Set(current).add(item.key))}
+                  jumpLabels={jumpLabels}
                 />
               );
             })}

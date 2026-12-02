@@ -1,4 +1,4 @@
-import { render } from "../../../../test/render";
+import { act, render } from "../../../../test/render";
 import {
   EnvironmentId,
   MATTER_ADDON_MANIFESTS,
@@ -10,7 +10,10 @@ import {
   type AddonEntry,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+} from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -41,6 +44,12 @@ const localApi = vi.hoisted(() => ({ current: null as object | null }));
 vi.mock(import("../../../localApi"), async (original) => ({
   ...(await original()),
   readLocalApi: (() => localApi.current) as never,
+}));
+
+const quietRun = vi.hoisted(() => ({ since: null as string | null }));
+vi.mock(import("../../../hooks/useQuietRunSince"), async (original) => ({
+  ...(await original()),
+  useQuietRunSince: () => quietRun.since,
 }));
 
 vi.mock(import("../../../state/environments"), async (original) => ({
@@ -290,6 +299,22 @@ describe("MatterTimelineSidebar", () => {
     expect(row(screen.container, today)!.querySelector(".mts-age")?.textContent).toBe("3h");
   });
 
+  it("says No activity on a working row whose agent has gone quiet", async () => {
+    using _server = useServer();
+    quietRun.since = local(20, 11, 50);
+    using _quiet = { [Symbol.dispose]: () => (quietRun.since = null) };
+    await using screen = await renderTimeline();
+    await expect.element(page.getByRole("button", { name: "Port the composer" })).toBeVisible();
+    const workingRow = row(screen.container, working)!;
+    const state = workingRow.querySelector(".mts-l2 .mlf-st");
+    expect(state?.textContent).toBe("No activity");
+    expect(state?.getAttribute("data-tone")).toBe("quiet");
+    // Line 1 counts from when the agent went quiet, not from the run's start.
+    expect(workingRow.querySelector(".mts-l1 .mlf-st")?.textContent).toBe("10m");
+    expect(workingRow.querySelector(".sr-only")?.textContent).toContain("No activity, 10m");
+    expect(row(screen.container, today)!.textContent).not.toContain("No activity");
+  });
+
   it("swaps a row's status for its actions on hover only where the actions button exists", async () => {
     using _server = useServer();
     // Desktop width, where the sidebar isn't the mobile sheet that always shows the button.
@@ -508,6 +533,51 @@ describe("MatterTimelineSidebar", () => {
     await page.getByRole("menuitemcheckbox", { name: "Active subagents" }).click();
     expect(window.localStorage.getItem(MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY)).toBe("false");
     await expect.element(page.getByRole("button", { name: "Agent one" })).not.toBeInTheDocument();
+  });
+
+  it("moves through rows in feed order with Thread Previous, Next and Jump", async () => {
+    using _server = useServer();
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const current = model({
+      children: [subagent("Audit adapters")],
+      keybindings: compileResolvedKeybindingsConfig([
+        { key: "mod+shift+[", command: "thread.previous" },
+        { key: "mod+shift+]", command: "thread.next" },
+        { key: "mod+1", command: "thread.jump.1" },
+        { key: "mod+3", command: "thread.jump.3" },
+        { key: "mod+6", command: "thread.jump.6" },
+      ]),
+    });
+    await using screen = await renderTimeline(current);
+    await expect.element(page.getByRole("button", { name: "Audit adapters" })).toBeVisible();
+    const opened = vi.mocked(current.actions.openThread);
+    const titleOfLastOpened = () => opened.mock.lastCall?.[0].title;
+
+    // Needs you, Active with its subagent, Today, then the open Previous 7 days; the folded
+    // Previous 30 days section lists nothing.
+    await userEvent.keyboard("{Control>}{Shift>}]{/Shift}{/Control}");
+    expect(titleOfLastOpened()).toBe(lastWeek.title);
+    await userEvent.keyboard("{Control>}{Shift>}[[{/Shift}{/Control}");
+    expect(titleOfLastOpened()).toBe("Audit adapters");
+    await userEvent.keyboard("{Control>}1{/Control}");
+    expect(titleOfLastOpened()).toBe(asks.title);
+    await userEvent.keyboard("{Control>}3{/Control}");
+    expect(titleOfLastOpened()).toBe("Audit adapters");
+    await userEvent.keyboard("{Control>}6{/Control}");
+    expect(opened).toHaveBeenCalledTimes(4);
+
+    // Holding the jump modifier swaps each numbered row's status for its shortcut.
+    let now = NOW_MS;
+    using _clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+    await userEvent.keyboard("{Control>}");
+    await act(() => {});
+    await vi.waitFor(() => {
+      const hints = [...screen.container.querySelectorAll("[data-jump-hint]")];
+      expect(hints.map((hint) => hint.textContent)).toEqual(["Ctrl+1", "Ctrl+3"]);
+    });
+    expect(row(screen.container, asks)!.querySelector("[data-jump-hint]")).not.toBeNull();
+    await userEvent.keyboard("{/Control}");
+    await vi.waitFor(() => expect(screen.container.querySelector("[data-jump-hint]")).toBeNull());
   });
 
   it("walks rows and folds with the arrow keys and opens the focused row", async () => {
