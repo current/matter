@@ -680,6 +680,7 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
@@ -719,6 +720,7 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
@@ -751,6 +753,7 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   )::before,
@@ -791,6 +794,7 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):is(:hover, :focus-visible):not(:disabled),
@@ -873,6 +877,7 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):focus-visible,
@@ -934,6 +939,7 @@ html[data-matter-native]
     ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ),
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"],
 html[data-matter-native] .mla-pane-back {
   border: 1px solid var(--mk-line);
   border-radius: var(--mk-radius-control);
@@ -951,6 +957,7 @@ html[data-matter-native]
     ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):is(:hover, [data-pressed], [data-popup-open]),
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:hover:not(:disabled),
 html[data-matter-native] .mla-pane-back:hover {
   background: var(--mk-fill-hover);
   color: var(--foreground);
@@ -965,6 +972,7 @@ html[data-matter-native]
     ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):focus-visible,
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:focus-visible,
 html[data-matter-native] .mla-pane-back:focus-visible {
   border-color: var(--mk-field-focus);
   outline: none;

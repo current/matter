@@ -130,7 +130,7 @@ function GuestShareDialog({
         </DialogHeader>
         <DialogPanel>
           {state.status === "created" ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" data-matter-guest-link="">
               <Input
                 readOnly
                 aria-label={gt("Guest link")}
@@ -143,14 +143,17 @@ function GuestShareDialog({
               </Button>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p
+              className="text-muted-foreground text-sm"
+              data-matter-guest-note={activeShare !== null ? "replace" : "new"}
+            >
               {activeShare !== null
                 ? gt("A new link ends the current one.")
                 : gt("The link works once and expires in 24 hours.")}
             </p>
           )}
           {state.status === "failed" ? (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-destructive text-xs" data-matter-guest-error="">
               {state.message}
             </p>
           ) : null}
@@ -165,6 +168,7 @@ function GuestShareDialog({
               <Button
                 variant="outline"
                 size="sm"
+                data-mns-cancel=""
                 onClick={onClose}
                 disabled={state.status === "creating"}
               >
@@ -194,8 +198,11 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   const [closing, setClosing] = useState(false);
   if (share === null) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
-      <UserIcon aria-hidden className="size-3.5" />
+    <div
+      className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs"
+      data-matter-guest-share=""
+    >
+      <UserIcon aria-hidden className="size-3.5" data-matter-guest-glyph="" />
       <GuestShareStatus share={share} />
       <Button
         size="xs"
@@ -222,13 +229,13 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   // The share stays on the thread after it expires, until the owner clears it.
   if (expired) {
     return (
-      <span>
+      <span data-matter-status="expired">
         <T>Guest link expired</T>
       </span>
     );
   }
   return (
-    <span>
+    <span data-matter-status="active">
       {share.guestName !== null
         ? gt("{guestName} is a guest", { guestName: share.guestName })
         : gt("Guest link active")}
