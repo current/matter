@@ -86,6 +86,7 @@ export default function WorkflowPane({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
+        data-matter-pane-bar=""
         className={cn(
           "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b ps-2 pe-2",
           electron && "drag-region wco:pr-(--workspace-native-controls-inset)",
@@ -105,6 +106,7 @@ export default function WorkflowPane({
               key={
                 "thread" in tab ? `thread:${tab.env ?? ""}:${tab.thread}` : `${tab.kind}:${tab.key}`
               }
+              ref={index === activeIndex ? revealActiveTab : undefined}
               data-matter-pane-tab={index === activeIndex ? "active" : ""}
               className={cn(
                 "flex max-w-56 min-w-0 shrink-0 items-center rounded-md text-xs",
@@ -187,6 +189,11 @@ export default function WorkflowPane({
       </div>
     </div>
   );
+}
+
+// Module-level so React calls it only when a tab becomes the open one, never on a manual scroll.
+function revealActiveTab(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function ReferenceTabLabel({

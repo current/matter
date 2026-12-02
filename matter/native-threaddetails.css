@@ -11,16 +11,118 @@
 html[data-matter-native] {
   --mtd-pr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M13 6h3a2 2 0 0 1 2 2v7'/%3E%3Cpath d='M6 9v12'/%3E%3C/svg%3E");
   --mtd-alert-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 9.75a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8ZM8 4a.75.75 0 0 0-.75.75v4a.75.75 0 0 0 1.5 0v-4A.75.75 0 0 0 8 4Z'/%3E%3C/svg%3E");
+  /* A card row's geometry, mirrored from apps/web/src/components/chat/threadDetailsPanelStyles.ts
+     (CSS can't read it); change both together. */
+  /* ThreadDetailsControl's 1px border + THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS's px-2.5. */
+  --mtd-row-x: 11px;
+  /* THREAD_DETAILS_PANEL_ICON_CLASS's size-4. */
+  --mtd-row-icon: 16px;
+  /* THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS's gap-2.5. */
+  --mtd-row-gap: 10px;
+  /* The w-8 trailing lane of THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS and the select row. */
+  --mtd-row-lane: 32px;
 }
 
 /* ======================================================================================
    Thread details: meters
    ====================================================================================== */
 
-/* Usage, context and machine load are separate grids. A shared label column starts every bar at
-   the same x, as an inspector's gauges do; values never wrap under their label. */
-html[data-matter-native] [data-thread-details-meters] {
-  grid-template-columns: minmax(4.25rem, auto) minmax(2rem, 1fr) auto;
+/* Usage, context and machine load are separate grids, so the card lays its blocks on one grid and
+   each meter block's wrappers down to its rows are subgrids of it: every bar starts and ends at the
+   same x, and the value column is as wide as the widest value present. Other units span the whole
+   grid and lay out as before. The meter blocks are named by their ids in ThreadDetailsPanel.tsx. */
+html[data-matter-native] [data-matter-blocks] {
+  /* ThreadDetailsSection.tsx's px-2, which a subgrid's edge tracks include. */
+  --mtd-section-x: 8px;
+  /* The meter grids' gap-x-3 (ThreadDetailsUsage.tsx, ThreadDetailsMachineLoad.tsx). */
+  --mtd-meter-gap: 12px;
+  display: grid;
+  /* The label minimum keeps bars from jumping when only short labels show. */
+  grid-template-columns:
+    minmax(calc(4.25rem + var(--mtd-section-x)), max-content)
+    minmax(2rem, 1fr)
+    minmax(0, max-content);
+  column-gap: var(--mtd-meter-gap);
+}
+html[data-matter-native] [data-matter-blocks] > [data-thread-details-unit],
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block],
+html[data-matter-native] [data-thread-details-block] > [data-matter-section],
+html[data-matter-native] [data-matter-section] > [data-thread-details-meters] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+html[data-matter-native]
+  [data-matter-blocks]
+  > :is([data-matter-unit="usage"], [data-matter-unit="context"], [data-matter-unit="machineLoad"]),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block],
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block]
+  > [data-matter-section],
+html[data-matter-native] [data-matter-section] > [data-thread-details-meters] {
+  grid-template-columns: subgrid;
+}
+/* Layered below Tailwind's utilities, so upstream's `hidden` on an empty unit, block or section
+   still wins. */
+@layer components {
+  html[data-matter-native]
+    [data-matter-blocks]
+    > :is(
+      [data-matter-unit="usage"],
+      [data-matter-unit="context"],
+      [data-matter-unit="machineLoad"]
+    ),
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    ),
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    )
+    > [data-thread-details-block],
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    )
+    > [data-thread-details-block]
+    > [data-matter-section] {
+    display: grid;
+  }
 }
 html[data-matter-native] [data-thread-details-meter-value] {
   min-width: 0;
@@ -30,8 +132,46 @@ html[data-matter-native] [data-thread-details-meter-value] {
 }
 
 /* ======================================================================================
+   Thread details: rows
+   ====================================================================================== */
+
+/* A task leads like the card's other rows: its 14px glyph centred in their 16px icon column, its
+   text on their text rail. */
+html[data-matter-native] [data-matter-task] {
+  column-gap: var(--mtd-row-gap);
+  padding-inline: var(--mtd-row-x);
+}
+html[data-matter-native] [data-matter-task-glyph] {
+  width: var(--mtd-row-icon);
+  justify-content: center;
+}
+
+/* The card's disclosure chevrons share one axis: the middle of the trailing lane that the workflow
+   row's split button and the branch picker already centre theirs in. */
+html[data-matter-native] [data-matter-lineage-chevron="split"] {
+  width: var(--mtd-row-icon);
+  height: var(--mtd-row-icon);
+}
+html[data-matter-native] [data-matter-lineage-chevron="row"] {
+  margin-inline-end: calc((var(--mtd-row-lane) - var(--mtd-row-icon)) / 2 - var(--mtd-row-x));
+}
+/* The Tasks toggle's 12px chevron reaches the header's content edge, which puts its centre on that
+   axis; the button's own end inset moves past the edge so its hover fill keeps its shape. 4px
+   mirrors ui/button.tsx: size "micro"'s 5px padding and 1px border, less the -mx-0.5 on its icons. */
+html[data-matter-native] [data-matter-tasks-toggle] {
+  margin-inline-end: -4px;
+}
+
+/* ======================================================================================
    Thread details: moving a block
    ====================================================================================== */
+
+/* The grip sits in the middle of the gutter between the card's edge and its content, so its focus
+   ring clears the card's border: an 18px gutter (ThreadDetailsSection's px-2 + a row's px-2.5) less
+   the grip's w-2.5 (ThreadDetailsBlocks.tsx), halved. */
+html[data-matter-native] [data-matter-block-grip] {
+  margin-inline-start: 4px;
+}
 
 /* The dragged block lifts off the card as one of its rows on a kit popup surface. */
 html[data-matter-native] [data-thread-details-drag-chip] {
@@ -91,8 +231,16 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
 
 /* Narrow windows keep upstream's bottom sheet. */
 @media (min-width: 640px) {
-  /* The field and its result fill the top; the hint and the buttons share the bottom row. */
+  /* The field and its result fill the top; the hint and the buttons share the bottom row. Glyphs,
+     text and the hint line up on the field's columns. */
   html[data-matter-native] [data-matter-link-pr] {
+    --mtd-link-glyph: 18px;
+    --mtd-link-gap: 10px;
+    --mtd-link-text: calc(var(--mk-dialog-pad) + var(--mtd-link-glyph) + var(--mtd-link-gap));
+    /* The resolved row's trailing Return glyph, a 13px box. */
+    --mtd-link-return: 13px;
+    /* The result row's inset from the dialog's edges. */
+    --mtd-link-row: 6px;
     display: grid;
     grid-template-areas:
       "panel panel"
@@ -140,7 +288,7 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
     grid-area: actions;
     flex-direction: row;
     align-items: center;
-    padding: 12px 16px 12px 12px;
+    padding: 12px var(--mk-dialog-pad) 12px 12px;
     border-top: 0;
   }
 
@@ -152,6 +300,7 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
 
   /* The field: borderless, the palette's size, led by the pull request glyph. */
   html[data-matter-native] [data-matter-link-pr] [data-slot="input-control"] {
+    border-width: 0;
     border-color: transparent;
     border-radius: 0;
     background: transparent;
@@ -161,8 +310,8 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
     display: block;
     content: "";
     inset: 50% auto auto var(--mk-dialog-pad);
-    width: 18px;
-    height: 18px;
+    width: var(--mtd-link-glyph);
+    height: var(--mtd-link-glyph);
     border-radius: 0;
     background: var(--mla-ink-3);
     box-shadow: none !important;
@@ -172,7 +321,7 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
   }
   html[data-matter-native] [data-matter-link-pr] [data-slot="input"] {
     height: 52px;
-    padding-inline: calc(var(--mk-dialog-pad) + 28px) var(--mk-dialog-pad);
+    padding-inline: var(--mtd-link-text) var(--mk-dialog-pad);
     font-size: 17px;
     line-height: 52px;
     letter-spacing: -0.005em;
@@ -181,12 +330,16 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
     color: var(--mla-ink-3);
   }
 
-  /* What the entry resolves to is the palette's highlighted row; Return links it. */
+  /* What the entry resolves to is the palette's highlighted row; Return links it. Its glyph and text
+     sit under the field's, and it clears the hairlines above and below it by the same gap. */
   html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result] {
     position: relative;
     min-height: 40px;
-    margin: 6px;
-    padding-inline: 38px 36px;
+    margin: var(--mtd-link-row) var(--mtd-link-row) calc(var(--mtd-link-row) + 1px);
+    padding-inline: calc(var(--mtd-link-text) - var(--mtd-link-row))
+      calc(
+        var(--mk-dialog-pad) - var(--mtd-link-row) + var(--mtd-link-return) + var(--mtd-link-gap)
+      );
     border-radius: 8px;
     font-size: 13.5px;
     line-height: 40px;
@@ -198,9 +351,9 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
   html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result]::before {
     position: absolute;
     top: 50%;
-    left: 12px;
-    width: 16px;
-    height: 16px;
+    left: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
+    width: var(--mtd-link-glyph);
+    height: var(--mtd-link-glyph);
     background: var(--mla-ink-3);
     content: "";
     translate: 0 -50%;
@@ -210,15 +363,17 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
   html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="resolved"]::after {
     position: absolute;
     top: 0;
-    right: 14px;
+    right: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
+    width: var(--mtd-link-return);
     color: var(--mla-ink-3);
     content: "\21A9" / "";
-    font-size: 13px;
+    font-size: var(--mtd-link-return);
+    text-align: center;
   }
 
   /* A problem keeps its red, on a warning glyph in place of the row's own. */
   html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="error"] {
-    padding-inline-end: 12px;
+    padding-inline-end: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
     line-height: 18px;
     padding-block: 11px;
     white-space: normal;
@@ -317,9 +472,24 @@ html[data-matter-native] [data-matter-bg-task] [data-slot="button"] {
     padding: 0 16px;
   }
 
-  /* The agent list is a grouped list: a light tint inside the dark alert, like native-pages-account.css. */
+  /* The agent list is a grouped list: a light tint inside the dark alert, like native-pages-account.css.
+     Hairlines run on the text rail and end at the switch's edge, as Settings' grouped lists do. */
   html[data-matter-native] [data-matter-permission] [data-slot="settings-group"] {
+    /* Mirrors UsageAccessDialog.tsx's row (px-3.5, gap-3) and ProviderInstanceIcon's size-5; change both. */
+    --mtd-perm-x: 14px;
+    --mtd-perm-rail: calc(var(--mtd-perm-x) + 1.25rem + 12px);
     background: var(--mnpa-group);
+  }
+  html[data-matter-native]
+    [data-matter-permission]
+    [data-matter-permission-row]
+    + [data-matter-permission-row] {
+    border-top-color: transparent;
+    background-image: linear-gradient(var(--mla-line), var(--mla-line));
+    background-origin: border-box;
+    background-position: var(--mtd-perm-rail) 0;
+    background-repeat: no-repeat;
+    background-size: calc(100% - var(--mtd-perm-rail) - var(--mtd-perm-x)) 1px;
   }
 
   html[data-matter-native] [data-matter-permission] [data-slot="dialog-footer"] {

@@ -481,8 +481,13 @@ export function WorkflowRunFeed({
               </T>
             </button>
           )}
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
+          <div data-matter-run-head="" className="flex items-center gap-2">
+            <h2
+              data-matter-run-title=""
+              className="min-w-0 flex-1 text-base font-semibold break-words"
+            >
+              {run.title}
+            </h2>
             <WorkflowStateWord node={node} />
             {ended ? null : (
               <Button
@@ -587,6 +592,7 @@ export function WorkflowRunFeed({
             <section
               ref={panel}
               aria-label={gt("What happened")}
+              data-matter-run-detail=""
               className="min-w-0 flex-1 border-t border-border pt-4 @2xl/feed:sticky @2xl/feed:top-4 @2xl/feed:self-stretch @2xl/feed:border-t-0 @2xl/feed:border-s @2xl/feed:ps-6 @2xl/feed:pt-1"
             >
               {shownBeat !== undefined ? (
@@ -823,8 +829,11 @@ function TimelineRow({
         <StepMark tone={tone} pulse={enters} draw={draw} />
       )}
       {/* Read left to right: the step, then what came of it. The name keeps its room. */}
-      <span className="relative flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="flex max-w-[60%] min-w-0 shrink-0 items-baseline gap-1.5">
+      <span data-matter-step-text="" className="relative flex min-w-0 flex-1 items-baseline gap-2">
+        <span
+          data-matter-step-name=""
+          className="flex max-w-[60%] min-w-0 shrink-0 items-baseline gap-1.5"
+        >
           {lead === undefined ? null : <span className="self-center">{lead}</span>}
           <span
             className={cn(
@@ -837,6 +846,7 @@ function TimelineRow({
         </span>
         {note || aside ? (
           <span
+            data-matter-step-note=""
             className={cn(
               "min-w-0 truncate text-xs",
               asideTone === "failed" ? "text-destructive" : "text-muted-foreground",
@@ -847,7 +857,10 @@ function TimelineRow({
         ) : null}
       </span>
       {verb ? (
-        <span className={cn("relative max-w-[40%] shrink-0 truncate text-xs", VERB_TONE[verbTone])}>
+        <span
+          data-matter-step-verb=""
+          className={cn("relative max-w-[40%] shrink-0 truncate text-xs", VERB_TONE[verbTone])}
+        >
           {verb}
         </span>
       ) : null}
@@ -968,7 +981,7 @@ function WorkflowTimeline({
   const m = useMessages();
   const completed = node.run.status === "completed";
   const ask = (asked: WorkflowQuestion) => (
-    <div className="ms-8 mt-1 mb-2">
+    <div data-matter-step-ask="" className="ms-8 mt-1 mb-2">
       <WorkflowQuestionCard
         environmentId={environmentId}
         question={asked}
@@ -1085,7 +1098,7 @@ function WorkflowTimeline({
               <span aria-hidden className="hidden w-3 shrink-0 @2xl/feed:block" />
             </div>
             <BranchOut />
-            <ol className="relative ms-[9px] ps-4">
+            <ol data-matter-step-branch="" className="relative ms-[9px] ps-4">
               {row.beats.map((beat, index) => {
                 const firstBeat = index === 0;
                 const lastBeat = index === row.beats.length - 1;
@@ -1990,7 +2003,7 @@ function WorkflowQuestionCard({
       )}
       <div className="mt-2.5 flex flex-wrap items-start gap-2">
         {view.choices.map((choice, index) => (
-          <div key={choice.value} className="flex flex-col items-start gap-1">
+          <div key={choice.value} data-matter-choice="" className="flex flex-col items-start gap-1">
             <Button
               size="sm"
               variant={index === 0 ? "default" : "outline"}
@@ -2000,7 +2013,9 @@ function WorkflowQuestionCard({
               {choice.value}
             </Button>
             {choice.description === null ? null : (
-              <span className="max-w-60 text-xs text-muted-foreground">{choice.description}</span>
+              <span data-matter-choice-note="" className="max-w-60 text-xs text-muted-foreground">
+                {choice.description}
+              </span>
             )}
           </div>
         ))}

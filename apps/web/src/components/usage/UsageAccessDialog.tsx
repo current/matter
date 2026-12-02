@@ -164,7 +164,11 @@ function UsageAccessRows({
             ) : null}
             <SettingsGroup>
               {group.map(({ prompt, key, label, accentColor }) => (
-                <div key={key} className="flex items-center gap-3 px-3.5 py-3">
+                <div
+                  key={key}
+                  className="flex items-center gap-3 px-3.5 py-3"
+                  data-matter-permission-row
+                >
                   <ProviderInstanceIcon
                     driverKind={prompt.driver}
                     displayName={label}

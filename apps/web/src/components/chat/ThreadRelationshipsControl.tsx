@@ -205,6 +205,7 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
           )}
           <ChevronDownIcon
             aria-hidden
+            data-matter-lineage-chevron="row"
             className={cn(
               THREAD_DETAILS_PANEL_CHEVRON_CLASS,
               "transition-transform",

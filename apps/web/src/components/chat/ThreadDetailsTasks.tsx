@@ -67,6 +67,7 @@ export function ThreadDetailsTasks({
         <Button
           variant="ghost-muted"
           size="micro"
+          data-matter-tasks-toggle
           aria-expanded={expanded}
           aria-label={
             expanded
@@ -91,12 +92,15 @@ export function ThreadDetailsTasks({
     >
       <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
         {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt("All done")}</li>
+          <li className="px-2.5 py-1 text-muted-foreground/60" data-matter-task>
+            {gt("All done")}
+          </li>
         ) : null}
         {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-          <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
+          <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1" data-matter-task>
             <span
               aria-hidden
+              data-matter-task-glyph
               className={cn(
                 "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
                 step.status === "completed"

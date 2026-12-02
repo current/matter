@@ -641,9 +641,11 @@ function ConnectStep({
         {message ? (
           <CopyRow label={gt("Message", { $context: "message to send" })} value={message} />
         ) : null}
-        <ol className="list-decimal space-y-1 ps-5 text-sm">
+        <ol className="list-decimal space-y-1 ps-5 text-sm" data-matter-mcp-steps="">
           {(app?.steps ?? OTHER_MCP_APP_STEPS).map((step) => (
-            <li key={step}>{m(step)}</li>
+            <li key={step} data-matter-mcp-step="">
+              {m(step)}
+            </li>
           ))}
         </ol>
         {app === null ? (
@@ -927,6 +929,7 @@ function ManageAccessButton({
   return (
     <Button
       variant="ghost"
+      data-matter-text-actions=""
       onClick={() => {
         close();
         void navigate({ to: "/settings/access", search: { machine: environment.environmentId } });

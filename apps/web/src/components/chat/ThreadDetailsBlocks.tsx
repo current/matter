@@ -149,7 +149,7 @@ export function ThreadDetailsBlocks(props: {
         // shifting blocks across sections cannot show. A line marks where the block lands.
         strategy={() => null}
       >
-        <div ref={listRef} className="contents">
+        <div ref={listRef} className="contents" data-matter-blocks>
           {runs.map((run, index) => {
             const group = run[0]!.group;
             const rows = run.map((block) => (
@@ -177,6 +177,7 @@ export function ThreadDetailsBlocks(props: {
                     : `${group}-${runs.slice(0, index).filter((other) => other[0]!.group === group).length}`
                 }
                 data-thread-details-unit
+                data-matter-unit={run[0]!.id}
                 // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
                 className={cn(
                   "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
@@ -265,6 +266,7 @@ const BlockGrip = memo(function BlockGrip(props: {
           setNodeRef(node?.parentElement ?? null);
         }}
         data-dragging={isDragging || undefined}
+        data-matter-block-grip
         // Inline: the grip must stay out of flow even without styles, or it skews the card's measured height.
         style={{ position: "absolute" }}
         {...attributes}
