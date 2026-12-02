@@ -10,7 +10,7 @@ import {
 import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@t3tools/shared/preview";
-import { EyeIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, EyeIcon, type LucideIcon } from "lucide-react";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -469,6 +469,7 @@ export function AccessOption({
   return (
     <RadioPrimitive.Root
       value={access}
+      data-matter-access-option=""
       disabled={disabledReason !== undefined}
       className={cn(
         "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
@@ -491,6 +492,7 @@ export function AccessOption({
           <span className="block text-xs text-muted-foreground">{detail}</span>
         )}
       </span>
+      {selected ? <CheckIcon aria-hidden className="hidden" data-matter-access-check="" /> : null}
     </RadioPrimitive.Root>
   );
 }

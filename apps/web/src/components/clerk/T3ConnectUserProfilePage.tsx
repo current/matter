@@ -92,6 +92,7 @@ function T3ConnectEnvironmentRow(props: {
           <div className="pt-3">
             <div
               className="rounded-lg border border-input bg-muted/32 px-5 py-4 shadow-xs/5"
+              data-matter-profile-confirm=""
               role="group"
               aria-label={gt("Confirm deregistration of {environment}", {
                 environment: environment.label,
@@ -310,7 +311,7 @@ export function T3ConnectUserProfilePage() {
             <T>Loading environments…</T>
           </p>
         ) : environments.length > 0 ? (
-          <ul className="border-t">
+          <ul className="border-t" data-matter-profile-list="">
             {environments.map((environment) => (
               <T3ConnectEnvironmentRow
                 key={environment.environmentId}

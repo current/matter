@@ -49,6 +49,7 @@ import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { MatterContentUnavailableGlyph } from "../matter/nativeMac/MatterContentUnavailableGlyph";
 import {
   applyGuestStreamEvent,
   formatGuestExpiry,
@@ -341,9 +342,19 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
 function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
   return (
-    <div className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center">
-      <p className="text-sm font-medium">{title}</p>
-      {detail ? <p className="text-xs text-muted-foreground">{detail}</p> : null}
+    <div
+      className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center"
+      data-matter-content-unavailable={detail ? "" : undefined}
+    >
+      {detail ? <MatterContentUnavailableGlyph kind="linkOff" /> : null}
+      <p className="text-sm font-medium" data-slot="empty-title">
+        {title}
+      </p>
+      {detail ? (
+        <p className="text-xs text-muted-foreground" data-slot="empty-description">
+          {detail}
+        </p>
+      ) : null}
     </div>
   );
 }

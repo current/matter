@@ -59,6 +59,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
+import { MatterContentUnavailableGlyph } from "../matter/nativeMac/MatterContentUnavailableGlyph";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "./botActivity";
@@ -393,8 +394,9 @@ function BotUnavailable({
   const gt = useGT();
   const disconnected = provider !== undefined && provider.status.kind !== "connected";
   return (
-    <Empty className="flex-1">
+    <Empty className="flex-1" data-matter-content-unavailable={disconnected ? "warning" : ""}>
       <EmptyHeader>
+        <MatterContentUnavailableGlyph kind="warning" />
         <EmptyTitle>
           {disconnected
             ? gt("{name} isn't connected", { name: provider.displayName })
@@ -639,7 +641,7 @@ function BotConversationBody({
                 onStop={() => void conversation.stop()}
               />
             ) : (
-              <ComposerSurface.Shell>
+              <ComposerSurface.Shell data-matter-composer="">
                 <ComposerSurface.Host>
                   <ComposerBanner.Dock>
                     <ComposerBanner.Column>
@@ -1266,7 +1268,7 @@ function BotComposer({
   };
 
   return (
-    <ComposerSurface.Shell>
+    <ComposerSurface.Shell data-matter-composer="">
       <ComposerSurface.Host>
         <form
           onSubmit={submit}

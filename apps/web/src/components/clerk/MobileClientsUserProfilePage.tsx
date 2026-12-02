@@ -79,7 +79,12 @@ function MobileClientRow({ device }: { readonly device: RelayClientDeviceRecord 
 function MobileClientsSkeleton() {
   const gt = useGT();
   return (
-    <div aria-label={gt("Loading mobile clients")} className="divide-y border-t" role="status">
+    <div
+      aria-label={gt("Loading mobile clients")}
+      className="divide-y border-t"
+      data-matter-profile-list="loading"
+      role="status"
+    >
       {MOBILE_CLIENT_SKELETON_ROWS.map((row) => (
         <div key={row} className="py-4">
           <div className="flex gap-3">
@@ -160,7 +165,7 @@ export function MobileClientsUserProfilePage() {
         {isInitialLoad ? (
           <MobileClientsSkeleton />
         ) : hasErrorWithoutData ? null : devices.length > 0 ? (
-          <ul className="border-t">
+          <ul className="border-t" data-matter-profile-list="">
             {devices.map((device) => (
               <MobileClientRow key={device.deviceId} device={device} />
             ))}

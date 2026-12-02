@@ -569,6 +569,7 @@ function AppStep({
             key={app.id}
             type="button"
             aria-pressed={choice === app}
+            data-matter-app-tile=""
             onClick={() => onChoose(app)}
             className="flex min-w-0 flex-col items-center gap-2 rounded-lg border border-transparent px-1 py-3 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/8"
           >
@@ -586,6 +587,7 @@ function AppStep({
       <button
         type="button"
         aria-pressed={choice === "other"}
+        data-matter-app-other=""
         onClick={() => onChoose("other")}
         className="w-full rounded-lg border border-border px-3 py-2.5 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/8"
       >
