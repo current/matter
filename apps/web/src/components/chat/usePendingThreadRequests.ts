@@ -66,11 +66,11 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
+import { matterAnsweredThreadId, useMatterChildUserInputs } from "./matterChildQuestions.matter";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 const NO_PENDING_REQUESTS = { approvals: [], userInputs: [] } as const;
 const NO_PENDING_APPROVALS: ReturnType<typeof derivePendingApprovals> = [];
-const NO_PENDING_USER_INPUTS: ReturnType<typeof derivePendingUserInputs> = [];
 
 interface PendingUserInputDraftScope {
   readonly environmentId: EnvironmentId;
@@ -329,9 +329,11 @@ export function usePendingThreadRequests(input: {
     pendingRequests.approvals.length === 0
       ? NO_PENDING_APPROVALS
       : derivePendingApprovals(pendingRequests.approvals);
+  // Matter: with no question of its own, the thread answers its children's.
+  const matterChildUserInputs = useMatterChildUserInputs(environmentId, activeThreadId);
   const pendingUserInputs =
     pendingRequests.userInputs.length === 0
-      ? NO_PENDING_USER_INPUTS
+      ? matterChildUserInputs
       : derivePendingUserInputs(pendingRequests.userInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activePendingRequestKey = userInputDraftKey(
@@ -476,7 +478,7 @@ export function usePendingThreadRequests(input: {
       const result = await respondToThreadUserInput({
         environmentId,
         input: {
-          threadId: activeThreadId,
+          threadId: matterAnsweredThreadId(pendingInput, activeThreadId),
           requestId,
           answers: providerAnswers,
           ...(attachmentsByQuestionId.size > 0
@@ -507,7 +509,13 @@ export function usePendingThreadRequests(input: {
     );
     const result = await dismissThreadUserInput({
       environmentId,
-      input: { threadId: activeThreadId, requestId },
+      input: {
+        threadId: matterAnsweredThreadId(
+          pendingUserInputs.find((input) => input.requestId === requestId),
+          activeThreadId,
+        ),
+        requestId,
+      },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);

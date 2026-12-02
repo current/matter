@@ -18,6 +18,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   type ChildThreadApproval,
+  type ChildThreadUserInput,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
@@ -61,6 +62,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { useMatterChildQuestions } from "./matterChildQuestions.matter";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -684,6 +686,37 @@ function LiveApprovalLine(props: {
   );
 }
 
+/** A child waiting on a question: its line turns amber and points to the composer that answers it. */
+function LiveQuestionLine(props: {
+  readonly entry: ChildThreadUserInput;
+  readonly row: MatterWhisperRow | null;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+}) {
+  const gt = useGT();
+  const title = props.row?.title ?? props.entry.title;
+  const question = props.entry.userInput.questions[0]?.question.replace(/\s+/gu, " ").trim();
+  return (
+    <li data-matter-live-line data-needs="" aria-label={gt("Question from {title}", { title })}>
+      <div data-matter-live-line-main>
+        <LiveAgentGlyph
+          row={props.row}
+          providers={props.providers}
+          providerEntries={props.providerEntries}
+        />
+        <span data-matter-live-line-title>{title}</span>
+        <span data-matter-live-line-ask>
+          {gt("asks", { $context: "a subagent asks the user something, shown before it" })}
+        </span>
+        {question ? <span data-matter-live-line-step>{question}</span> : null}
+        <span data-matter-live-line-actions data-tone="needs">
+          <T>Answer below</T>
+        </span>
+      </div>
+    </li>
+  );
+}
+
 function LiveLine(props: {
   readonly row: MatterWhisperRow;
   readonly environmentId: EnvironmentId;
@@ -859,6 +892,8 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   });
   const automations = useMatterThreadAutomationCounts(props.environmentId, props.threadId);
   const approvals = useAtomValue(childThreadApprovalsAtom(model.ref));
+  // Answered in the composer below, so they mark their line but don't force the row open.
+  const questions = useMatterChildQuestions(props.environmentId, props.threadId);
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(props.environmentId);
   const providerEntries = deriveProviderInstanceEntries(providers ?? []);
@@ -870,6 +905,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const runningCount = rows.length + cloudRuns.length;
   const active =
     approvals.length > 0 ||
+    questions.length > 0 ||
     isMatterWhisperActive({
       rowCount: runningCount,
       serverCount: servers.length,
@@ -891,7 +927,9 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     .filter((start): start is number => start !== null && Number.isFinite(start))
     .reduce<number | null>((min, start) => (min === null || start < min ? start : min), null);
   const needsYouCount =
-    approvals.length + cloudRuns.filter((run) => run.state === "needs_input").length;
+    approvals.length +
+    new Set(questions.map((entry) => entry.thread.threadId)).size +
+    cloudRuns.filter((run) => run.state === "needs_input").length;
   const othersRunning = Math.max(0, runningCount - needsYouCount);
   const serverLabel =
     servers.length > 0
@@ -944,7 +982,8 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     const cloudLead =
       cloudRuns.find((run) => run.state === "needs_input") ??
       (rows.length === 0 ? cloudRuns[0] : undefined);
-    const lead = cloudLead === undefined ? (rows[0] ?? null) : null;
+    const questionLead = questions[0];
+    const lead = cloudLead === undefined && questionLead === undefined ? (rows[0] ?? null) : null;
     const avatars = stackMatterWhisperAvatars(
       uniqueMatterWhisperAgents(rows, (row) =>
         row.kind === "subagent"
@@ -1001,7 +1040,14 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             </span>
           ) : null}
           <span data-matter-live-lead aria-hidden>
-            {lead !== null ? (
+            {questionLead !== undefined ? (
+              <>
+                <span data-matter-live-line-title>{questionLead.title}</span>
+                <span data-matter-live-line-step data-tone="needs">
+                  <T>Asks you</T>
+                </span>
+              </>
+            ) : lead !== null ? (
               <>
                 <span data-matter-live-line-title>{lead.title}</span>
                 {lead.step !== null ? <span data-matter-live-line-step>{lead.step}</span> : null}
@@ -1041,10 +1087,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     entry.thread.environmentId === props.environmentId
       ? (rows.find((row) => row.childThreadId === entry.thread.threadId) ?? null)
       : null;
+  const askingChildren = new Set(questions.map((entry) => entry.thread.threadId));
   const linesWithoutApproval = rows.filter(
     (row) =>
       row.childThreadId === null ||
-      !approvalByChild.has(`${props.environmentId}:${row.childThreadId}`),
+      (!approvalByChild.has(`${props.environmentId}:${row.childThreadId}`) &&
+        !askingChildren.has(row.childThreadId)),
   );
   const headContent = (
     <>
@@ -1069,7 +1117,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           <ChevronDownIcon aria-hidden data-matter-live-chevron />
         </button>
       )}
-      {approvals.length > 0 || runningCount > 0 ? (
+      {approvals.length > 0 || questions.length > 0 || runningCount > 0 ? (
         <ul data-matter-live-lines aria-label={gt("Running agents")}>
           {approvals.map((entry) => (
             <LiveApprovalLine
@@ -1080,6 +1128,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
               ])}
               entry={entry}
               row={rowForApproval(entry)}
+              providers={providers}
+              providerEntries={providerEntries}
+            />
+          ))}
+          {questions.map((entry) => (
+            <LiveQuestionLine
+              key={JSON.stringify([entry.thread.threadId, entry.userInput.requestId])}
+              entry={entry}
+              row={rows.find((row) => row.childThreadId === entry.thread.threadId) ?? null}
               providers={providers}
               providerEntries={providerEntries}
             />

@@ -12,6 +12,7 @@ import type { PendingUserInput } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { matterAnimatedHeightRef } from "./matterCardMotion.matter";
+import { matterQuestionAsker } from "./matterChildQuestions.matter";
 
 const OPTION_LETTERS = "ABCDEFGHI";
 const SINGLE_SELECT_ADVANCE_DELAY_MS = 200;
@@ -194,6 +195,7 @@ export function MatterQuestionsCard({
   if (!activeQuestion) return null;
 
   const total = prompt.questions.length;
+  const asker = matterQuestionAsker(prompt);
   const promptDirection = markdownProseDirection(
     prompt.questions
       .flatMap((question) => [question.question, ...question.options.map((option) => option.label)])
@@ -225,14 +227,23 @@ export function MatterQuestionsCard({
     <section
       data-matter-questions=""
       dir={promptDirection}
-      aria-label={gt("Questions")}
+      aria-label={asker ? gt("Questions from {title}", { title: asker.title }) : gt("Questions")}
       aria-busy={isResponding || undefined}
     >
       <header data-matter-qp-header="">
         <span data-matter-qp-glyph="question" aria-hidden>
           <MessageCircleQuestionIcon />
         </span>
-        <span data-matter-qp-heading="">{gt("Questions")}</span>
+        {asker ? (
+          <span data-matter-qp-heading="" data-matter-qp-asker="" dir={textDirection(asker.title)}>
+            {gt("{title} asks", {
+              title: asker.title,
+              $context: "heading of a subagent's questions shown in its parent chat",
+            })}
+          </span>
+        ) : (
+          <span data-matter-qp-heading="">{gt("Questions")}</span>
+        )}
         {activeQuestion.header.trim().toLowerCase() !== "questions" ? (
           <span data-matter-qp-pill="" dir={textDirection(activeQuestion.header)}>
             {activeQuestion.header}
