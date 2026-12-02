@@ -24,6 +24,116 @@ html[data-matter-native] [data-matter-status="failed"] {
   --mk-pill: var(--mk-danger);
 }
 
+/* ---------- Labels beside a user bubble: on its text edge ---------- */
+
+/* Tighter's bubble pads 12px inline (chat-messages.css), so the time and actions under it, the
+   Steer and guest labels above it and the status pill under it end where its text does. */
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is(
+    [data-matter-actions-below],
+    [data-user-message-intent],
+    [data-user-message-attribution],
+    :has(> [data-matter-guest-name], > [data-matter-status])
+  ) {
+  padding-inline-end: 12px;
+}
+
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is([data-user-message-intent], [data-user-message-attribution], :has(> [data-matter-status])),
+html[data-matter-native] [data-matter-user-row] [data-matter-guest-name] {
+  margin-inline-end: 0;
+}
+
+/* A bubble grouped with the next one floats its actions beside it when there is room. When there
+   isn't, upstream puts them on a row under it, holding the pair 32px apart at rest. Here they float
+   as a toolbar in the bubble's bottom trailing corner (a 4px concentric inset), where the ragged
+   last line usually leaves room, so grouped bubbles sit 4px apart as they do wide and hovering
+   never moves the list (it keeps its bottom pinned, so a row opening under the pointer would lift
+   the bubble). List rows paint-contain, so the toolbar can't hang outside the bubble. Touch keeps
+   the row. */
+@media (hover: hover) and (pointer: fine) {
+  @container (width < 37rem) {
+    html[data-matter-native]
+      [data-matter-user-row]
+      > [data-matter-actions-below][data-matter-actions-float] {
+      display: none;
+    }
+
+    html[data-matter-native] [data-matter-user-row] [data-matter-actions-overlay] {
+      display: flex;
+      inset-inline: auto 4px;
+      top: auto;
+      bottom: 4px;
+      z-index: 1;
+      max-width: none;
+      margin: 0;
+      padding: 2px 8px 2px 3px;
+      translate: none;
+      border: 1px solid var(--mk-pop-ring);
+      border-radius: 10px;
+      /* Concentric with the bubble's grouped corner (rounded-br-md) beside it. */
+      border-end-end-radius: max(4px, calc(var(--radius-md) - 4px));
+      background: color-mix(in srgb, var(--mk-surface) var(--mk-glass), transparent);
+      -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+      backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+      box-shadow: var(--mk-tip-shadow);
+    }
+
+    /* At rest it is invisible, so it must not catch clicks or selection on the bubble's text. */
+    html[data-matter-native]
+      [data-matter-user-row]:not(:hover, :focus-within)
+      [data-matter-actions-overlay] {
+      pointer-events: none;
+    }
+  }
+}
+
+/* The sent-reply header is a hover pill (6px inline padding): its text lands on the same edge. */
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
+  margin-inline-end: 6px;
+}
+
+/* ---------- A quoted response: its text on the bubble's text edge ---------- */
+
+/* The card bleeds to a 4px concentric inset of the bubble (Tighter's 10px × 12px padding), so
+   its text sits on the bubble's own edges instead of a second padding inside it. */
+html[data-matter-native] [data-user-message-bubble] [data-matter-response-quote] > a {
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: calc(var(--radius-2xl) - 4px);
+}
+
+/* Upstream's muted ink is 3.3:1 on the card in light; the kit's secondary ink keeps 4.5:1. Set on
+   the preview itself, because the link's colour is a layered !important utility. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  [data-matter-response-quote]
+  > a
+  > span:last-child {
+  color: var(--mla-ink-2);
+}
+
+/* At the top or bottom of the bubble it bleeds there too, keeping the inset concentric. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  .chat-markdown
+  > :first-child
+  [data-matter-response-quote~="leading"]
+  > a {
+  margin-block-start: -6px;
+}
+
+html[data-matter-native]
+  [data-user-message-bubble]
+  .chat-markdown
+  > :last-child
+  [data-matter-response-quote~="trailing"]
+  > a:last-child {
+  margin-block-end: -6px;
+}
+
 /* ---------- Context popovers: the details sit on the popup, not in a card inside it ---------- */
 
 /* Bleeds to the popup's edges so its own padding is the only inset. The block margin cancels
@@ -34,6 +144,45 @@ html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-card] 
   border: 0;
   border-radius: calc(var(--mk-radius-pop) - 1px);
   background: transparent;
+}
+
+/* The header's hairline starts and ends on its text (its own 12px inline padding), not on the
+   popup's edges. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-head] {
+  border-bottom: 0;
+  background: linear-gradient(
+      color-mix(in srgb, var(--border) 70%, transparent),
+      color-mix(in srgb, var(--border) 70%, transparent)
+    )
+    center bottom / calc(100% - 24px) 1px no-repeat;
+}
+
+/* Code wells hug their source instead of holding a fixed, mostly empty height. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-code-well] {
+  height: auto;
+  max-height: 10rem;
+}
+
+/* The virtualizer reserves its rows without Pierre's 8px code tail, so a hugging well gives it
+   back or the last line sits on the well's edge. */
+html[data-matter-native]
+  [data-slot="popover-popup"]
+  [data-matter-code-well]
+  .file-preview-virtualizer {
+  padding-block-end: 8px;
+}
+
+/* ---------- Citation comment editor: one inset on every side ---------- */
+
+/* The compact popup gives 1px of border plus 8px block and 12px inline padding. With the
+   textarea's own padding gone, the text's ink, the buttons and the popup's edges keep 14px on
+   every side (the first line's half-leading makes up the top). */
+html[data-matter-native] [data-citation-comment-editor] {
+  padding: 1px 1px 5px 0;
+}
+
+html[data-matter-native] [data-citation-comment-editor] textarea {
+  padding: 0;
 }
 
 /* ---------- Unavailable context reads as unavailable, not as the loudest chip ---------- */
