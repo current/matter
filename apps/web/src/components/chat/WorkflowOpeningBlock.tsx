@@ -210,7 +210,7 @@ function WorkflowMemberRow(props: {
   );
 }
 
-function WorkflowScript(props: { readonly script: string }) {
+export function WorkflowScript(props: { readonly script: string }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
