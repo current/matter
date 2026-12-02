@@ -181,6 +181,7 @@ export function ThreadAutomationsPanel(props: {
         {boundTasks.map((task) => (
           <li
             key={task.id}
+            data-matter-automation-row=""
             className={cn(
               "group flex items-center rounded-lg py-1.5",
               THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
@@ -221,6 +222,7 @@ export function ThreadAutomationsPanel(props: {
                   size="icon-xs"
                   variant="ghost"
                   part="icon"
+                  data-matter-row-action=""
                   aria-label={gt("Edit {title}", { title: task.title })}
                   onClick={() =>
                     void navigate({
@@ -246,6 +248,7 @@ export function ThreadAutomationsPanel(props: {
                     size="icon-xs"
                     variant="ghost"
                     part="icon"
+                    data-matter-row-action=""
                     aria-label={gt("Run {title} now", { title: task.title })}
                     disabled={
                       !canOperate || busyTaskId !== null || task.lastRunStatus === "running"

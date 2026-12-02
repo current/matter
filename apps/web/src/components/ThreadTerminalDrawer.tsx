@@ -2022,9 +2022,15 @@ export default function ThreadTerminalDrawer({
               data-terminal-sidebar
               className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10"
             >
-              <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
+              <div
+                data-terminal-sidebar-toolbar=""
+                className="flex h-[22px] items-stretch justify-end border-b border-border/70"
+              >
                 {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
-                <div className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30">
+                <div
+                  data-terminal-sidebar-actions=""
+                  className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30"
+                >
                   <TerminalActionButton
                     disabled={!canOperateTerminal}
                     className={`inline-flex h-full items-center px-1 text-foreground/90 transition-colors ${
@@ -2068,7 +2074,10 @@ export default function ThreadTerminalDrawer({
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1">
+              <div
+                data-terminal-sidebar-list=""
+                className="min-h-0 flex-1 overflow-y-auto px-1 py-1"
+              >
                 {resolvedTerminalGroups.map((terminalGroup) => (
                   <TerminalSidebarGroup
                     key={terminalGroup.id}

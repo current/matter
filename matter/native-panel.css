@@ -24,11 +24,14 @@ html[data-matter-native] {
   --mnp-card-shadow: var(--mla-card-shadow);
   --mnp-well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
   --mnp-focus: var(--mla-focus);
+  /* The edge of an image or page on a viewer's canvas. */
+  --mnp-sheet-shadow: 0 0 0 1px var(--mnp-card-line), 0 2px 8px rgb(0 0 0 / 8%);
 }
 
 html.dark[data-matter-native] {
   --mnp-raised-edge: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 30%);
   --mnp-well: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mnp-sheet-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 4px 14px rgb(0 0 0 / 45%);
 }
 
 /* ======================================================================================
@@ -173,7 +176,10 @@ html[data-matter-native] [data-surface-launcher-keys] h3 {
   text-align: left;
 }
 
-html[data-matter-native] [data-surface-launcher-keys] h3 + div {
+html[data-matter-native] [data-surface-launcher-list] {
+  --mnp-launcher-pad: 8px;
+  --mnp-launcher-glyph: 16px;
+  --mnp-launcher-gap: 10px;
   gap: 0;
   padding: 4px;
   border: 1px solid var(--mnp-card-line);
@@ -182,34 +188,37 @@ html[data-matter-native] [data-surface-launcher-keys] h3 + div {
   box-shadow: var(--mnp-card-shadow);
 }
 
-/* Rows divide with inset hairlines on the label's rail. */
-html[data-matter-native] [data-surface-launcher-keys] h3 + div > * + * {
+/* Rows divide with inset hairlines on the label's rail: the row's start padding, glyph and gap. */
+html[data-matter-native] [data-surface-launcher-list] > * + * {
+  --mnp-launcher-rail: calc(
+    var(--mnp-launcher-pad) + var(--mnp-launcher-glyph) + var(--mnp-launcher-gap)
+  );
   background-image: linear-gradient(var(--mnp-line), var(--mnp-line));
-  background-position: 36px 0;
+  background-position: var(--mnp-launcher-rail) 0;
   background-repeat: no-repeat;
-  background-size: calc(100% - 46px) 1px;
+  background-size: calc(100% - var(--mnp-launcher-rail) - var(--mnp-launcher-pad)) 1px;
 }
 
-html[data-matter-native] [data-surface-launcher-keys] h3 + div :is(button, [aria-disabled]) {
+html[data-matter-native] [data-surface-launcher-list] :is(button, [aria-disabled]) {
   height: 34px;
-  gap: 10px;
-  padding-inline: 8px 10px;
+  gap: var(--mnp-launcher-gap);
+  padding-inline: var(--mnp-launcher-pad) 10px;
   border-radius: 9px;
   color: var(--mnp-ink);
   font-size: 13px;
 }
-html[data-matter-native] [data-surface-launcher-keys] h3 + div [aria-disabled] {
+html[data-matter-native] [data-surface-launcher-list] [aria-disabled] {
   opacity: 1;
   color: var(--mnp-ink-3);
 }
-html[data-matter-native] [data-surface-launcher-keys] h3 + div button:not([data-slot]) svg {
-  width: 16px;
-  height: 16px;
+html[data-matter-native] [data-surface-launcher-list] button:not([data-slot]) svg {
+  width: var(--mnp-launcher-glyph);
+  height: var(--mnp-launcher-glyph);
   color: var(--mnp-ink-2);
 }
-html[data-matter-native] [data-surface-launcher-keys] h3 + div [aria-disabled] svg {
-  width: 16px;
-  height: 16px;
+html[data-matter-native] [data-surface-launcher-list] [aria-disabled] svg {
+  width: var(--mnp-launcher-glyph);
+  height: var(--mnp-launcher-glyph);
 }
 
 /* The shortcut reads as the menu's own hint, not a keycap. */
@@ -281,17 +290,17 @@ html[data-matter-native] [data-terminal-sidebar] {
   border-inline-start: 1px solid var(--mnp-line);
   background: var(--mnp-well);
 }
-html[data-matter-native] [data-terminal-sidebar] > :first-child {
+html[data-matter-native] [data-terminal-sidebar-toolbar] {
   height: 32px;
   align-items: center;
   padding-inline: 4px;
   border-bottom: 0;
 }
-html[data-matter-native] [data-terminal-sidebar] > :first-child > div {
+html[data-matter-native] [data-terminal-sidebar-actions] {
   align-items: center;
   gap: 1px;
 }
-html[data-matter-native] [data-terminal-sidebar] > :first-child button {
+html[data-matter-native] [data-terminal-sidebar-toolbar] button {
   display: grid;
   width: 24px;
   height: 24px;
@@ -301,18 +310,15 @@ html[data-matter-native] [data-terminal-sidebar] > :first-child button {
   border-radius: 7px;
   color: var(--mnp-ink-2);
 }
-html[data-matter-native]
-  [data-terminal-sidebar]
-  > :first-child
-  button:not([aria-disabled="true"]):hover {
+html[data-matter-native] [data-terminal-sidebar-toolbar] button:not([aria-disabled="true"]):hover {
   background: var(--mnp-hover);
   color: var(--mnp-ink);
 }
-html[data-matter-native] [data-terminal-sidebar] > :first-child button svg {
+html[data-matter-native] [data-terminal-sidebar-toolbar] button svg {
   width: 14px;
   height: 14px;
 }
-html[data-matter-native] [data-terminal-sidebar] > :last-child {
+html[data-matter-native] [data-terminal-sidebar-list] {
   padding: 0 6px 6px;
 }
 
@@ -371,7 +377,8 @@ html[data-matter-native] [data-terminal-row] > button:first-child > span {
    Diff: one inset card per changed file under a summary of the change
    ====================================================================================== */
 
-/* Pierre's virtualizer places files from exact heights (32px header, 8px tail, no gap), so the
+/* Pierre's virtualizer places files from exact heights (StyledDiffCodeView's itemMetrics: a 32px
+   header and an 8px paddingBottom tail, no gap), so the
    cards change no geometry: the scroller only gains side insets, each file fills with the raised
    card colour, and a pointer-transparent overlay paints the canvas outside a rounded rect that
    ends above the file's 8px tail, which becomes the gap between cards. A collapsed file has no
@@ -400,6 +407,7 @@ html[data-matter-native]
   .diff-render-surface:not(.file-preview-virtualizer)
   diffs-container {
   --code-background: var(--card);
+  /* itemMetrics.paddingBottom in StyledDiffCodeView.tsx. */
   --mnp-file-tail: 8px;
   position: relative;
   isolation: isolate;
@@ -427,7 +435,8 @@ html[data-matter-native]
 }
 
 /* Collapsed files have no tail to gap them, so a run of them joins the next file's card as rows
-   of one grouped list, divided by a hairline that starts at the file icon. */
+   of one grouped list, divided by a hairline that starts at the file icon: 34px is the header's
+   8px start padding (StyledDiffCodeView's [data-diffs-header]) plus the collapse toggle's lane. */
 html[data-matter-native]
   [data-right-panel-surface-content]
   .diff-render-surface:not(.file-preview-virtualizer)
@@ -468,6 +477,14 @@ html[data-matter-native] [data-matter-diff-summary] {
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
+}
+/* A toolbar separator keeps the summary apart from a commit SHA or ref beside the picker. */
+html[data-matter-native] [data-matter-diff-summary]::before {
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  background: var(--mnp-line);
+  content: "";
 }
 html[data-matter-native] [data-matter-diff-summary] [data-stat] {
   font-family: var(--font-mono);
@@ -519,4 +536,460 @@ html.dark[data-matter-native]
 /* A short file's code surface ends at its last line; the scroller carries it to the panel's foot. */
 html[data-matter-native] [data-right-panel-surface-content] .file-preview-virtualizer {
   background: var(--code-background);
+}
+
+/* ======================================================================================
+   Browser preview: Safari's start page and error page, a Mac find bar
+   ====================================================================================== */
+
+/* Recently used and local servers are grouped inset lists like the empty panel's: a titled card of
+   rows divided on the label's rail. Scoped to the start page: the Device panel draws its own
+   DiscoveryList rows. */
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-title] {
+  padding-inline: 2px;
+  color: var(--mnp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-title] > svg {
+  display: none;
+}
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-footer] {
+  margin-top: -4px;
+  padding-inline: 2px;
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] {
+  --mnp-row-pad: 8px;
+  --mnp-row-glyph: 20px;
+  --mnp-row-gap: 10px;
+  --mnp-row-rail: calc(var(--mnp-row-pad) + var(--mnp-row-glyph) + var(--mnp-row-gap));
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mnp-card-line);
+  border-radius: 13px;
+  background: var(--mnp-card);
+  box-shadow: var(--mnp-card-shadow);
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] > * {
+  border-width: 0;
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] > * + * {
+  background-image: linear-gradient(var(--mnp-line), var(--mnp-line));
+  background-position: var(--mnp-row-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnp-row-rail) - var(--mnp-row-pad)) 1px;
+}
+/* A highlighted row drops the hairlines on both of its edges. */
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list"]
+  > :is(:hover, :focus-within, :hover + *, :focus-within + *) {
+  background-image: none;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list-row"] {
+  gap: var(--mnp-row-gap);
+  min-height: 44px;
+  padding-block: 6px;
+  padding-inline: var(--mnp-row-pad) 10px;
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list-row"]:hover {
+  background-color: var(--mnp-hover);
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > :first-child {
+  width: var(--mnp-row-glyph);
+  height: var(--mnp-row-glyph);
+  border-radius: 5px;
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > div
+  > :first-child {
+  color: var(--mnp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > div
+  > :last-child {
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A recent URL's row keeps room for its remove button (right-3, a 22px hit area) at its end. */
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-matter-recent-url]
+  > [data-slot="discovery-list-row"] {
+  padding-inline-end: 40px;
+}
+
+/* Nothing to show: a ContentUnavailableView (matter/native-pages.css) through its attribute. */
+
+/* The error page is Safari's: centred, a faint glyph, a short title, the reason, then the buttons
+   under it rather than pinned to the panel's foot. */
+html[data-matter-native] [data-matter-preview-error] > div {
+  max-width: 440px;
+  align-items: center;
+  justify-content: center;
+  padding-block: 32px;
+  text-align: center;
+}
+html[data-matter-native] [data-matter-preview-error-glyph] {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
+  color: var(--mk-faint);
+}
+html[data-matter-native] [data-matter-preview-error] h1 {
+  margin-bottom: 4px;
+  color: var(--mnp-ink);
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+}
+html[data-matter-native] [data-matter-preview-error] h1 + p {
+  max-width: 360px;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-preview-error-host] {
+  color: var(--mnp-ink-2);
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-preview-error-code] {
+  margin-top: 8px;
+  color: var(--mnp-ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+html[data-matter-native] [data-matter-preview-error-details] {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--mnp-card-line);
+  border-radius: 10px;
+  background: var(--mnp-card);
+  box-shadow: var(--mnp-card-shadow);
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+  text-align: left;
+}
+html[data-matter-native] [data-matter-preview-error-actions] {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 0;
+}
+html[data-matter-native] [data-matter-preview-error-spacer] {
+  display: none;
+}
+
+/* Find in page floats like a Mac find bar: the kit's popup surface holding a search field. */
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group"] {
+  height: 34px;
+  border-color: var(--mk-pop-ring);
+  border-radius: var(--mk-radius-pop);
+  background: color-mix(in srgb, var(--popover) var(--mk-glass), transparent);
+  box-shadow: var(--mk-pop-shadow);
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group"]::before {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 13px;
+  height: 13px;
+  translate: 0 -50%;
+  background: var(--mnp-ink-3);
+  content: "";
+  pointer-events: none;
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-find-bar] input {
+  padding-inline-start: 31px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group-addon"] {
+  gap: 1px;
+}
+html[data-matter-native] [data-matter-find-bar] [aria-live] {
+  min-width: 36px;
+  margin-inline-end: 3px;
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="button"] {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="button"]:not(:disabled):hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+
+/* ======================================================================================
+   File viewers: Preview's toolbar and canvas for images and PDFs; framed media
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-viewer-bar] {
+  color: var(--mnp-ink-2);
+  font-size: 12px;
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is([data-slot="button"], [data-slot="toggle"]):not(
+    :has(+ [data-matter-zoom-label]),
+    [data-matter-zoom-label] + *
+  ) {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--mk-radius-control);
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is([data-slot="button"], [data-slot="toggle"]):not(:disabled):hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-slot="toggle"][data-pressed] {
+  background: var(--mnp-press);
+  color: var(--mnp-ink);
+}
+
+/* Zoom out, the zoom level and zoom in are one segmented control. Both bars space their items
+   with gap-1 (4px); the label's -4px margins cancel it so the three read as one track. */
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]),
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label],
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  height: 24px;
+  background: var(--mnp-track);
+}
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]),
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  width: 26px;
+  min-width: 26px;
+  padding: 0;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]) {
+  border-radius: var(--mk-radius-control) 0 0 var(--mk-radius-control);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  border-radius: 0 var(--mk-radius-control) var(--mk-radius-control) 0;
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is(:has(+ [data-matter-zoom-label]), [data-matter-zoom-label] + *):not(:disabled):hover {
+  background: var(--mk-fill-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  color: var(--mnp-ink);
+  font-size: 11.5px;
+  line-height: 24px;
+}
+
+/* Find in PDF is the toolbar's search field (see the surface toolbars above). */
+html[data-matter-native] [data-matter-viewer-find] {
+  width: 150px;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"] {
+  height: 26px;
+  border-color: transparent;
+  border-radius: var(--mk-radius-control);
+  background: var(--mnp-well);
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]::before {
+  inset: 50% auto auto 8px;
+  width: 12px;
+  height: 12px;
+  translate: 0 -50%;
+  border-radius: 0;
+  background: var(--mnp-ink-3);
+  box-shadow: none;
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-viewer-find] input {
+  height: 26px;
+  padding-inline-start: 26px;
+  font-size: 12px;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]:focus-within {
+  box-shadow: 0 0 0 3px var(--mnp-focus);
+}
+
+/* Images and pages sit on a recessed canvas, each with a sheet's edge. */
+html[data-matter-native] [data-right-panel-surface-content] [data-matter-viewer-canvas] {
+  background: var(--mnp-diff-canvas);
+}
+html[data-matter-native] [data-matter-viewer-canvas] img,
+html[data-matter-native] [data-matter-pdf-page] {
+  box-shadow: var(--mnp-sheet-shadow);
+}
+
+/* A video plays in a rounded frame; one that can't load is a ContentUnavailableView. */
+html[data-matter-native] [data-matter-video-preview] video {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--mnp-card-line);
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed] {
+  gap: 16px;
+  border: 0;
+  background: none;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed-message] {
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed-message] svg {
+  width: 34px;
+  height: 34px;
+  color: var(--mk-faint);
+}
+
+/* Audio plays on a card, not Chromium's grey control strip. */
+html[data-matter-native] [data-matter-audio-preview] audio {
+  border-radius: 13px;
+  background: var(--mnp-card);
+  box-shadow:
+    0 0 0 1px var(--mnp-card-line),
+    var(--mnp-card-shadow);
+}
+html[data-matter-native] [data-matter-audio-preview] audio::-webkit-media-controls-enclosure {
+  border-radius: 13px;
+  background: transparent;
+}
+html[data-matter-native] [data-matter-audio-preview] audio::-webkit-media-controls-panel {
+  background: transparent;
+}
+
+/* ======================================================================================
+   Project search: Spotlight rows for matches, files as section headers
+   ====================================================================================== */
+
+/* Match case, whole word and regex are one segmented control (the kit's .mk-seg track). */
+html[data-matter-native] [data-matter-search-options] {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+html[data-matter-native] [data-matter-search-status] {
+  height: 30px;
+  padding-inline: 18px;
+  border-bottom-color: var(--mla-line);
+  color: var(--mnp-ink-3);
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-search-file] {
+  height: 30px;
+  gap: 7px;
+  padding-inline: 18px;
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+}
+html[data-matter-native] [data-matter-search-file-name] {
+  color: var(--mnp-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-search-count] {
+  min-width: 18px;
+  padding: 0 6px;
+  background: var(--mk-fill);
+  color: var(--mnp-ink-3);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+/* Matches are the palette's rows: inset and rounded, the highlight the kit's hover fill. */
+html[data-matter-native] [data-matter-search-match] {
+  width: calc(100% - 16px);
+  height: 26px;
+  gap: 10px;
+  margin-inline: 8px;
+  padding-inline: 2px 10px;
+  border-radius: 6px;
+}
+html[data-matter-native] [data-matter-search-match]:hover,
+html[data-matter-native] [data-matter-search-match="selected"] {
+  background: var(--mk-hover);
+  color: inherit;
+}
+html[data-matter-native] [data-matter-search-line] {
+  width: 38px;
+  color: var(--mk-faint);
+  font-size: 11px;
+}
+html[data-matter-native] [data-matter-search-match="selected"] [data-matter-search-line] {
+  color: var(--mnp-ink-3);
+}
+/* No results or no query yet: Spotlight's quiet glyph over one line. */
+html[data-matter-native] [data-matter-search-empty] {
+  flex-direction: column;
+  gap: 10px;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-search-empty]::before {
+  width: 28px;
+  height: 28px;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+
+/* ======================================================================================
+   Automations: row actions appear on hover or focus, as Servers' do
+   ====================================================================================== */
+
+/* Edit and Run take the title's room only while the row is pointed at or holds focus; touch keeps
+   them. Collapsed, they stay in the tab order, so Tab reaches them and focus-within opens them.
+   The -10px margin cancels the row's gap-2.5 (THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS). */
+@media (hover: hover) and (pointer: fine) {
+  html[data-matter-native]
+    [data-matter-automation-row]:not(:hover, :focus-within)
+    [data-matter-row-action] {
+    width: 0;
+    min-width: 0;
+    margin-inline-start: -10px;
+    padding: 0;
+    overflow: hidden;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+/* The mini switch. switch.tsx sizes its track and thumb from --thumb-size. */
+html[data-matter-native] [data-matter-automation-row] [data-slot="switch"] {
+  --thumb-size: 14px;
+  margin-inline-start: 4px;
 }

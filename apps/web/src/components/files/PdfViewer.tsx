@@ -490,7 +490,10 @@ export default function PdfViewer(props: {
   }, [pdf, query]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-1 text-xs">
+      <div
+        data-matter-viewer-bar=""
+        className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-1 text-xs"
+      >
         <span className="mr-auto px-1 tabular-nums" aria-live="polite">
           {pdf
             ? gt(
@@ -523,7 +526,7 @@ export default function PdfViewer(props: {
         >
           <MinusIcon className="size-3.5" />
         </FileSurfaceAction>
-        <span className="min-w-14 text-center tabular-nums">
+        <span data-matter-zoom-label="" className="min-w-14 text-center tabular-nums">
           {zoom === null ? gt("Fit width") : `${Math.round(scale * 100)}%`}
         </span>
         <FileSurfaceAction
@@ -542,7 +545,7 @@ export default function PdfViewer(props: {
         >
           <ScanIcon className="size-3.5" />
         </FileSurfaceAction>
-        <div className="w-28">
+        <div data-matter-viewer-find="" className="w-28">
           {/* Native search inputs clear on Escape even during IME composition. */}
           <Input
             ref={find}
@@ -593,6 +596,7 @@ export default function PdfViewer(props: {
         role="region"
         aria-label={props.title}
         tabIndex={0}
+        data-matter-viewer-canvas=""
         className="relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40"
         onScroll={(event) => {
           setScrolled({ top: event.currentTarget.scrollTop, width, pdf });
@@ -638,6 +642,7 @@ export default function PdfViewer(props: {
             {visible.map(({ index, ratio }) => (
               <div
                 key={index}
+                data-matter-pdf-page=""
                 className="absolute bg-white shadow-sm"
                 style={
                   {
