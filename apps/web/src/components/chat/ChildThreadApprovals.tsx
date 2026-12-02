@@ -57,7 +57,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           {fullAccessOverrideExplanation(approval.fullAccessOverride, messages)}
         </p>
       ) : null}
-      <div className="mt-1 flex flex-wrap gap-2">
+      <div className="mt-1 flex flex-wrap gap-2" data-matter-child-approval-actions="">
         <ComposerPendingApprovalActions
           presentation="inline"
           requestId={approval.requestId}
