@@ -46,7 +46,7 @@ export function ThreadLinkPicker({
   return (
     <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt("Choose a thread")}>
       <CommandInput placeholder={gt("Search threads or projects...")} disabled={pending} />
-      <CommandList className="max-h-80 overflow-y-auto">
+      <CommandList className="max-h-80 overflow-y-auto" data-matter-link-picker="">
         {candidates.length === 0 ? (
           <div className="px-3 py-6 text-center text-sm text-muted-foreground">
             <T>No active threads found.</T>
