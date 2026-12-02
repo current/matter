@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
-import { render } from "../../../../test/render";
+import { act, render } from "../../../../test/render";
 import {
   EnvironmentId,
   MATTER_ADDON_MANIFESTS,
@@ -29,8 +29,14 @@ import { SidebarProvider } from "../../ui/sidebar";
 
 const config = vi.hoisted(() => ({ baseUrl: "http://server.test", headers: {} }));
 
-// Thread jump shortcuts only bind in the desktop app, where Spaces reuses them.
+// Thread jump shortcuts only bind in the desktop app.
 vi.mock(import("../../../env"), async (original) => ({ ...(await original()), isElectron: true }));
+
+const quietRun = vi.hoisted(() => ({ since: null as string | null }));
+vi.mock(import("../../../hooks/useQuietRunSince"), async (original) => ({
+  ...(await original()),
+  useQuietRunSince: () => quietRun.since,
+}));
 
 vi.mock(import("../../../addons/matterApi"), async (original) => ({
   ...(await original()),
@@ -286,6 +292,86 @@ describe("MatterDefaultSidebar", () => {
     await expect.poll(() => server.addonCalls().length).toBeGreaterThan(0);
     expect(screen.container.querySelector('section[aria-label="Crew"]')).toBeNull();
     expect(server.botsCalls()).toEqual([]);
+  });
+
+  it("walks the rows it draws with Thread Previous, Next and Jump", async () => {
+    using _server = useServer(false);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const current = model();
+    await using screen = await render(
+      <SidebarProvider>
+        <MatterDefaultSidebar model={current} />
+      </SidebarProvider>,
+    );
+    await expect
+      .element(page.getByRole("list", { name: "Subagents of Muse provider matrix" }))
+      .toBeVisible();
+    const drawn = () =>
+      [
+        ...screen.container.querySelectorAll(
+          "[data-matter-thread-row] > .mfs-row > .mfs-hit, [data-matter-subagent] > .mfs-sub > .mfs-hit",
+        ),
+      ].map((hit) => hit.getAttribute("aria-label"));
+    const rows = drawn();
+    const parent = rows.indexOf("Muse provider matrix");
+    expect(rows.slice(parent, parent + 3)).toEqual([
+      "Muse provider matrix",
+      "Audit adapters",
+      "Write matrix doc",
+    ]);
+    const opened = vi.mocked(current.actions.openThread);
+    const titleOfLastOpened = () => opened.mock.lastCall?.[0].title;
+
+    for (const [index, title] of rows.slice(0, 9).entries()) {
+      await userEvent.keyboard(`{Control>}${index + 1}{/Control}`);
+      expect(titleOfLastOpened()).toBe(title);
+    }
+    const open = rows.indexOf("Island spring morphs");
+    await userEvent.keyboard("{Control>}{Shift>}]{/Shift}{/Control}");
+    expect(titleOfLastOpened()).toBe(rows[open + 1]);
+    await userEvent.keyboard("{Control>}{Shift>}[[{/Shift}{/Control}");
+    expect(titleOfLastOpened()).toBe(rows[open - 1]);
+
+    // A folded project drops out of the order.
+    await page
+      .getByRole("region", { name: "Matter" })
+      .getByRole("button", { name: /^Matter/ })
+      .click();
+    await userEvent.keyboard("{Control>}1{/Control}");
+    expect(titleOfLastOpened()).toBe("Onboarding copy pass");
+
+    // Holding the jump modifier swaps each numbered row's age for its shortcut.
+    let now = Date.parse(NOW_ISO);
+    using _clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+    await userEvent.keyboard("{Control>}");
+    await act(() => {});
+    await vi.waitFor(() => {
+      const hints = [...screen.container.querySelectorAll("[data-jump-hint]")];
+      expect(hints[0]?.textContent).toBe("Ctrl+1");
+      expect(
+        hints[0]?.closest(".mfs-row")?.querySelector(".mfs-hit")?.getAttribute("aria-label"),
+      ).toBe("Onboarding copy pass");
+    });
+    await userEvent.keyboard("{/Control}");
+    await vi.waitFor(() => expect(screen.container.querySelector("[data-jump-hint]")).toBeNull());
+  });
+
+  it("says No activity, with the quiet time, on a working row whose agent has gone quiet", async () => {
+    using _server = useServer(false);
+    quietRun.since = new Date(Date.parse(NOW_ISO) - 12 * 60_000).toISOString();
+    using _quiet = { [Symbol.dispose]: () => (quietRun.since = null) };
+    await using screen = await render(
+      <SidebarProvider>
+        <MatterDefaultSidebar model={model()} />
+      </SidebarProvider>,
+    );
+    await expect.element(page.getByRole("button", { name: "Island spring morphs" })).toBeVisible();
+    const quiet = screen.container.querySelector('.mfs-a[data-tone="quiet"]');
+    expect(quiet?.textContent).toBe("12m");
+    const hit = quiet?.closest(".mfs-row")?.querySelector(".mfs-hit");
+    expect(hit?.getAttribute("aria-label")).toBe("Island spring morphs");
+    expect(hit?.getAttribute("aria-description")).toBe("No activity");
+    expect(screen.container.querySelectorAll('.mfs-a[data-tone="quiet"]')).toHaveLength(1);
   });
 
   it("nests subagents under their parent with live status and toggles the tree", async () => {
