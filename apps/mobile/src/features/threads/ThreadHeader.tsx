@@ -69,7 +69,7 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={[...matter.actions, ...actions]}
+      actions={actions}
       menus={menus}
       hideBottomBorder
     />
