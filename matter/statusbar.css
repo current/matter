@@ -68,6 +68,11 @@
     display: none;
   }
 
+  /* Default's footer repeats the bar's meters, host and Settings; its notices stay. */
+  [data-slot="sidebar-wrapper"]:has(> .msb) .mfs-f {
+    display: none;
+  }
+
   .msb-lead .msb-i {
     gap: 9px;
   }
