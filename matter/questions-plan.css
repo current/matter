@@ -116,7 +116,9 @@ html[data-theme-id]
 }
 
 /* A subagent's question in its parent chat says who asks, then names it; a long title gives way. */
+/* Round, so it never reads as one more option letter tile. */
 [data-matter-qp-glyph="asker"] {
+  border-radius: 999px;
   background: var(--mq-quiet);
   color: var(--mq-ink-2);
 }
