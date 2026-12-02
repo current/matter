@@ -4298,7 +4298,10 @@ export default function ChatView(props: ChatViewProps) {
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
-                        <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
+                        <div
+                          data-matter-notice-list=""
+                          className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static"
+                        >
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
                       ) : null}

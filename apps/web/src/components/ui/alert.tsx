@@ -86,6 +86,7 @@ function Alert({
       {...props}
     >
       <div
+        data-slot="alert-row"
         className={cn(
           "flex flex-wrap gap-2",
           controlAlignment === "first-line" ? "items-start" : "items-center",
@@ -96,6 +97,7 @@ function Alert({
       >
         {icon.length > 0 && (
           <div
+            data-slot="alert-icon"
             className={cn(
               "flex shrink-0 items-center justify-center",
               controlAlignment === "first-line"
