@@ -386,11 +386,13 @@ html[data-matter-native]
   display: none;
 }
 
-html[data-matter-native] [data-mla-settings] [data-slot="button"]:is(.border-input, .bg-background),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive-outline"]),
 html[data-matter-native] [data-mla-settings] [data-mns-push] {
   border-color: transparent;
   border-radius: 6px;
-  background: var(--mla-button);
+  background: var(--mla-push);
   box-shadow: var(--mla-button-ring);
 }
 
@@ -666,7 +668,7 @@ html[data-matter-native]
    ====================================================================================== */
 
 /* Every surface is listed by its own hook rather than a new one in upstream files; add new ones to
-   these lists. Each comma-separated selector keeps the specificity its area file's overrides were
+   every list below (rest, ::before, hover hold, pressed, focus). Each comma-separated selector keeps the specificity its area file's overrides were
    written against, so members of one :is() must share one (all (0,2,0) in the first); a member
    with another gets its own selector. Settings' row buttons (above) stay apart: they take
    the settings fields' 28px. */
@@ -784,6 +786,8 @@ html[data-matter-native]
 html[data-matter-native] [data-matter-file-unavailable] > button {
   border-color: transparent;
 }
+/* Like macOS, hover and keyboard focus leave the fill as it is (focus shows only its ring, below);
+   these hold it over the area files' own hover tints (chat-cards.css). */
 html[data-matter-native]
   :is(
     :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -824,7 +828,81 @@ html[data-matter-native]
 html[data-matter-native]
   [data-matter-file-unavailable]
   > button:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--mla-push) 92%, var(--foreground));
+  background: var(--mla-push);
+}
+
+/* Pressed: the fill steps toward the ink while the button is held (darker in light, lighter in
+   dark), as an NSButton's bezel does, and a pull-down stays pressed while its menu is open. Settings'
+   row buttons (above) join here. */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native] [data-matter-pr-push]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-file-unavailable]
+  > button:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive-outline"]),
+    [data-mns-push],
+    [data-slot="settings-row"]
+      :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"]
+  ):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action][data-popup-open]:not(:disabled),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"][data-popup-open] {
+  background: color-mix(in srgb, var(--mla-push) 88%, var(--foreground));
+  /* The bezel changes, the button doesn't move: no press shrink (button.tsx). */
+  scale: none;
+}
+/* Approvals too: the fill switches rather than fades, and the press doesn't shrink (chat-cards.css). */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action] {
+  transition-property: border-color, color, opacity;
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:active:not(:disabled, [aria-disabled="true"]) {
+  transform: none;
 }
 
 /* The default choice is the accent's, in the fill white words read on (--mla-accent-fill,
@@ -862,7 +940,72 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--mla-accent-fill) 88%, black);
+  background: var(--mla-accent-fill);
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]) {
+  /* Darker only, so white words gain contrast while held. */
+  background: color-mix(in srgb, var(--mla-accent-fill) 84%, black);
+  scale: none;
+}
+/* A dialog footer's or Settings' primary (default or destructive) keeps upstream's fill and follows
+   the same rule beside its push buttons: hover and focus hold it, pressed darkens it. */
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="default"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="default"] {
+  --mla-primary-fill: var(--primary);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="destructive"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="destructive"] {
+  --mla-primary-fill: var(--destructive);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ :is([data-variant="default"], [data-variant="destructive"]):is(:hover, :focus-visible):not(
+    :disabled
+  ),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled) {
+  background-color: var(--mla-primary-fill);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ :is([data-variant="default"], [data-variant="destructive"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  border-color: color-mix(in srgb, var(--mla-primary-fill) 84%, black);
+  background-color: color-mix(in srgb, var(--mla-primary-fill) 84%, black);
+  scale: none;
 }
 
 /* Focus: the field ring outside the push button, 1px clear of it, so an accent button's fill keeps

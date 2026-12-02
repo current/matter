@@ -62,6 +62,13 @@ html[data-matter-native]
   margin-block: -4px;
 }
 
+/* Providers' refresh wraps its ghost button in a wrapper that already pulls its words to the edge
+   (-me-2), and native-settings.css pulls the ghost too, so the words ran past the group. The
+   wrapper gives its pull back; a ghost placed directly in the action keeps that rule's pull. */
+html[data-matter-native] [data-mla-settings] [data-settings-header-action] > * {
+  margin-inline-end: 0;
+}
+
 /* Focus: the push button's ring outside the button (native-mac.css), which the settings push
    button's unconditional ring would otherwise hide. The primary keeps its own. */
 html[data-matter-native]
