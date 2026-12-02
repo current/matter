@@ -15,7 +15,7 @@ import { createCanvasLevelOfDetail } from "./canvasLevelOfDetail";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
 
 /** The frame labels, which keep their screen size with the live zoom written on them. */
-const FRAME_LABEL_SELECTOR = "[data-canvas-frame-label]";
+const FRAME_LABEL_SELECTOR = "[data-canvas-frame-label],[data-canvas-breakpoint-label]";
 
 /** A wheel pan or zoom is committed once the wheel has been still this long. */
 const CANVAS_WHEEL_SETTLE_MS = 150;

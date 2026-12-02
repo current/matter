@@ -23,6 +23,7 @@ import { CanvasCommentLayer } from "./CanvasComments";
 import { useCanvasEditor } from "./CanvasEditorContext";
 import { CANVAS_FRAME_LABEL_HEIGHT, CanvasFrameView, frameLabelShowsSize } from "./CanvasFrameView";
 import { createCanvasFrameCuller } from "./canvasFrameCulling";
+import { canvasBreakpointViewRects } from "./canvasBreakpointViews";
 import { CanvasOverlay, type CanvasOverlayHandle } from "./CanvasOverlay";
 import { CanvasPenLayer } from "./CanvasPenLayer";
 import { startCanvasPathEdit } from "./canvasPathEdit";
@@ -264,8 +265,20 @@ export function CanvasViewport({
       unobserve();
     };
   }, [camera, culler]);
+  // Breakpoint views cull on their own, under their view keys.
+  // oxlint-disable-next-line t3code/no-manual-memo -- the culler's frames must stay one array while the frames do
+  const cullRects = useMemo(
+    () =>
+      frames.some((frame) => frame.breakpoints?.length)
+        ? frames.flatMap((frame) => [
+            frame,
+            ...canvasBreakpointViewRects(frame).map((view) => ({ ...view, id: view.key })),
+          ])
+        : frames,
+    [frames],
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the culler where the frames are now
-  useLayoutEffect(() => culler.update({ frames }), [culler, frames]);
+  useLayoutEffect(() => culler.update({ frames: cullRects }), [culler, cullRects]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops the culler's queued builds when the canvas goes
   useEffect(() => () => culler.dispose(), [culler]);
   const exports = makeCanvasExportActions(editor);
@@ -780,6 +793,9 @@ export function CanvasViewport({
             renaming={renaming === frame.id}
             culler={culler}
             pinned={pinnedFrames.has(frame.id)}
+            activeBreakpoint={
+              editor.breakpoint?.frameId === frame.id ? editor.breakpoint.width : null
+            }
             onRename={renameFrame}
             onRenameDone={focusViewport}
             onRegister={editor.registerFrame}
