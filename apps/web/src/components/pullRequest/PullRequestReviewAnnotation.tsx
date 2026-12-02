@@ -495,7 +495,13 @@ export function ReviewThreadCard({
                 )}
               </SpeechTextField>
             ) : (
-              <Button size="xs" variant="ghost" className="mt-2" onClick={() => setReplying(true)}>
+              <Button
+                size="xs"
+                variant="ghost"
+                className="mt-2"
+                data-matter-pr-reply=""
+                onClick={() => setReplying(true)}
+              >
                 <T context="verb, button">Reply</T>
               </Button>
             )
