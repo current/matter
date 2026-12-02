@@ -819,17 +819,27 @@ function DeviceSourceRow(props: { row: SourceRow }) {
   const problems = issues.filter((environment) => environment.status.tone !== "pending");
   const pending = issues.find((environment) => environment.status.tone === "pending");
   return (
-    <div className="flex items-center gap-3 border-t border-border/60 px-3 py-3 first:border-t-0 sm:px-4">
+    <div
+      data-mns-device-source=""
+      className="flex items-center gap-3 border-t border-border/60 px-3 py-3 first:border-t-0 sm:px-4"
+    >
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <p className="truncate text-sm font-medium">{row.title}</p>
+        <div data-mns-device-head="" className="flex min-w-0 items-center gap-1.5">
+          <p data-mns-device-title="" className="truncate text-sm font-medium">
+            {row.title}
+          </p>
           {row.kind ? (
-            <span className="shrink-0 rounded border border-border px-1 text-3xs uppercase tracking-wide text-muted-foreground">
+            <span
+              data-mns-device-kind=""
+              className="shrink-0 rounded border border-border px-1 text-3xs uppercase tracking-wide text-muted-foreground"
+            >
               {row.kind}
             </span>
           ) : null}
         </div>
-        <p className="truncate text-xs text-muted-foreground">{row.description}</p>
+        <p data-mns-device-description="" className="truncate text-xs text-muted-foreground">
+          {row.description}
+        </p>
         {problems.map((environment) => (
           <p
             key={environment.environmentId}

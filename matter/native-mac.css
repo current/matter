@@ -64,7 +64,12 @@ html.dark[data-matter-native] {
    so the push buttons on its rows rise above it as a lighter fill. */
 html.dark[data-matter-native]
   :is([data-slot="dialog-popup"], [data-slot="sheet-popup"])
-  :is([data-matter-device-list], [data-matter-permission-checklist], [data-matter-bg-task]) {
+  :is(
+    [data-matter-device-list],
+    [data-matter-permission-checklist],
+    [data-matter-bg-task],
+    [data-mns-host-check]
+  ) {
   --mla-push: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
@@ -607,6 +612,7 @@ html[data-matter-native]
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ),
@@ -630,6 +636,7 @@ html[data-matter-native]
   :is(
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ),
@@ -643,6 +650,7 @@ html[data-matter-native]
   :is(
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   )::before,
@@ -661,6 +669,7 @@ html[data-matter-native]
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ):is(:hover, :focus-visible):not(:disabled),
@@ -710,6 +719,7 @@ html[data-matter-native]
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
     [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ):focus-visible,

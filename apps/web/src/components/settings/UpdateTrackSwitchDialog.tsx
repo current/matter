@@ -57,7 +57,7 @@ export function UpdateTrackSwitchDialog({
   const label = channelSwitchLabel(channel, m);
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogPopup>
+      <AlertDialogPopup data-matter-alert="">
         <AlertDialogHeader>
           <AlertDialogTitle>
             <T>

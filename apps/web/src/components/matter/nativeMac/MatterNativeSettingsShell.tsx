@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mla-*` classes come from matter/native-mac.css, which loads outside Tailwind. */
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, SearchIcon, XIcon } from "lucide-react";
@@ -32,7 +32,11 @@ import { useSettingsSectionPrefetch } from "../../settings/useSettingsSectionPre
 import { useCloseAppModal } from "../../sidebar/mainAppLocation";
 import { SidebarInset } from "../../ui/sidebar";
 import type { ReactNode } from "react";
-import { NATIVE_SECTION_ICONS, NATIVE_SECTION_SUBTITLES } from "./nativeSettingsCopy";
+import {
+  NATIVE_DETAIL_PAGE_COPY,
+  NATIVE_SECTION_ICONS,
+  NATIVE_SECTION_SUBTITLES,
+} from "./nativeSettingsCopy";
 
 // Same layers MatterInsetPage leaves Escape to.
 const ESCAPE_LAYER_SELECTOR =
@@ -146,6 +150,12 @@ export function MatterNativeSettingsShell({
   }, []);
 
   const titlePath = isSettingsPath(pathname) ? pathname : null;
+  const detailCopy = NATIVE_DETAIL_PAGE_COPY[pathname];
+  const subtitle = titlePath ? NATIVE_SECTION_SUBTITLES[titlePath] : detailCopy?.subtitle;
+  const parentPath = DETAIL_PAGE_PARENTS[pathname];
+  const backLabel = parentPath
+    ? gt("Back to {section}", { section: m(SETTINGS_SECTION_LABELS[parentPath]) })
+    : undefined;
 
   return (
     <SidebarInset
@@ -165,13 +175,25 @@ export function MatterNativeSettingsShell({
           className="mla-pane"
         >
           <header className="mla-pane-head">
+            {parentPath ? (
+              <Link
+                to={parentPath}
+                className="mla-pane-back"
+                aria-label={backLabel}
+                title={backLabel}
+              >
+                <ChevronLeftIcon aria-hidden />
+              </Link>
+            ) : null}
             <div className="mla-pane-titles">
               <h1 className="mla-pane-title">
-                {titlePath ? m(SETTINGS_SECTION_LABELS[titlePath]) : breadcrumb}
+                {titlePath
+                  ? m(SETTINGS_SECTION_LABELS[titlePath])
+                  : detailCopy
+                    ? m(detailCopy.title)
+                    : breadcrumb}
               </h1>
-              {titlePath ? (
-                <p className="mla-pane-subtitle">{m(NATIVE_SECTION_SUBTITLES[titlePath])}</p>
-              ) : null}
+              {subtitle ? <p className="mla-pane-subtitle">{m(subtitle)}</p> : null}
             </div>
             {actions ? <div className="mla-pane-actions">{actions}</div> : null}
           </header>

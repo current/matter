@@ -40,6 +40,7 @@
 @import "./native-sidebar.css";
 @import "./native-timeline.css";
 @import "./native-subagents.css";
+@import "./native-settings-4.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
    others drop it. Shadow and Frost lay a sticky strip over the scroller's top edge whose net height

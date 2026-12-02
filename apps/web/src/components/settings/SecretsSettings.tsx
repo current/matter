@@ -1,5 +1,5 @@
 import type { EnvironmentId, SecretProviderConfig, SecretProviderId } from "@t3tools/contracts";
-import { PlusIcon } from "lucide-react";
+import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
@@ -136,19 +136,19 @@ function EnvironmentSecretProviders({
               classified.kind === "unsupported"
                 ? undefined
                 : SECRET_PROVIDER_KINDS[classified.kind];
+            // An unsupported provider has no mark of its own.
+            const KindIcon = kind?.icon ?? KeyRoundIcon;
             return (
               <SettingsRow
                 key={id}
                 data-mns-secret-row=""
                 title={
                   <span className="flex min-w-0 items-center gap-2">
-                    {kind ? (
-                      <kind.icon
-                        data-mns-secret-icon=""
-                        className="size-4.5 shrink-0 text-foreground/80"
-                        aria-hidden
-                      />
-                    ) : null}
+                    <KindIcon
+                      data-mns-secret-icon=""
+                      className="size-4.5 shrink-0 text-foreground/80"
+                      aria-hidden
+                    />
                     <span className="min-w-0 wrap-anywhere">{config.label}</span>
                   </span>
                 }

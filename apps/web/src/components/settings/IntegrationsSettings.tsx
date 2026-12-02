@@ -1468,7 +1468,10 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         </Menu>
       }
     >
-      <div className="mt-2 mb-2 overflow-hidden rounded-lg border border-border/60">
+      <div
+        data-mns-browser-profiles=""
+        className="mt-2 mb-2 overflow-hidden rounded-lg border border-border/60"
+      >
         {listedProfiles.map((profile, index) => {
           const builtIn = isBuiltInBrowserProfileId(profile.id);
           const isDefault = profile.id === resolvedDefaultId;
@@ -1483,6 +1486,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {builtIn ? (
                   <span
+                    data-mns-profile-name=""
                     className={cn(
                       "truncate text-sm text-foreground",
                       profileWritesDisabled && "opacity-64",

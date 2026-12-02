@@ -157,7 +157,7 @@ export function SimlockDeviceHostEditor(props: {
                   )}
             </DialogDescription>
           </DialogHeader>
-          <DialogPanel>
+          <DialogPanel data-mns-form="">
             <label className="block space-y-1.5 text-sm">
               <span>
                 <T>Name</T>
@@ -190,7 +190,7 @@ export function SimlockDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <div className="space-y-3">
+            <div data-mns-form-block="" data-mns-form="" className="space-y-3">
               {props.environments.map((environment) => (
                 <SimlockTokenField
                   key={environment.environmentId}
@@ -218,7 +218,7 @@ export function SimlockDeviceHostEditor(props: {
                   }
                 />
               ))}
-              <p className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 {several ? (
                   <T>
                     Leases, drives, and streams devices. Create one per environment with{" "}
@@ -238,11 +238,11 @@ export function SimlockDeviceHostEditor(props: {
                 )}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
+            <div data-mns-form-rows="" className="grid grid-cols-2 gap-3 text-sm">
               {limit("maxLeases", gt("Devices at once"), 1, 20)}
               {limit("maxLeaseMinutes", gt("Lease minutes"), 5, 240)}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p data-mns-form-note="" className="text-xs text-muted-foreground">
               {props.isNew
                 ? gt("A lease ends after the lease minutes even while in use.")
                 : gt(
@@ -250,7 +250,7 @@ export function SimlockDeviceHostEditor(props: {
                   )}
             </p>
             {problem === null || !gatewayUrl ? null : (
-              <p className="text-xs text-destructive" role="alert">
+              <p data-mns-form-note="error" className="text-xs text-destructive" role="alert">
                 {problem}
               </p>
             )}
@@ -331,11 +331,11 @@ function SimlockTokenField(props: {
       </span>
     ) : null;
   return (
-    <div className="space-y-1.5 text-sm">
+    <div data-mns-form-stacked="" className="space-y-1.5 text-sm">
       <label htmlFor={id} className="block">
         {props.label}
       </label>
-      <div className="flex items-center gap-2">
+      <div data-mns-form-field="" className="flex items-center gap-2">
         <SecretSourceInput
           key={inputKey}
           id={id}
