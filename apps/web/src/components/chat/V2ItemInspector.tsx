@@ -217,7 +217,7 @@ export function FetchedToolOutput(props: {
 }) {
   const { output } = useFetchedTurnItem(props.projectedItem, props.environmentId, props.source);
   return (
-    <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
+    <div className={cn("mt-1.5 space-y-1.5", monoClassName)} data-matter-tool-body="">
       <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
       <ToolOutput {...output} onImageExpand={props.onImageExpand} />
     </div>
@@ -271,7 +271,7 @@ function ToolCallBody(
 ) {
   const call = toolCallLines({ command: props.command, args: props.args });
   return (
-    <div className={cn("space-y-1.5", monoClassName)}>
+    <div className={cn("space-y-1.5", monoClassName)} data-matter-tool-body="">
       <ToolOutputImages {...props} />
       {call.command ? <ShellCommandBlock command={call.command} /> : null}
       {call.args ? (

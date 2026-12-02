@@ -1,0 +1,116 @@
+/* Native Mac: the chat work log's tool bodies and child-thread approvals, scoped under
+   html[data-matter-native]. Builds on native-mac.css's text rail, approval panel and buttons. */
+
+/* ---------- Tool bodies: a command or path heads its output in one recessed well ---------- */
+
+/* Read and skill rows render their body outside the inspector; hang it on the same rail. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > :is(pre, [data-matter-tool-body]) {
+  margin-inline-start: var(--mla-rail);
+}
+
+html[data-matter-native]
+  [data-work-entry-id]
+  :is([data-matter-wl-details="panel"] > pre, [data-matter-tool-body]:not(:empty)) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow:
+    inset 0 0 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+}
+html[data-matter-native]
+  [data-work-entry-id]
+  :is(
+    [data-matter-wl-details="panel"] > pre,
+    [data-matter-tool-body],
+    [data-matter-tool-body] > pre
+  ) {
+  /* Typography's code size, as upstream's tool bodies use. */
+  font-size: var(--font-size-code, var(--text-2xs));
+  line-height: 1.5;
+}
+
+/* The command heads its output, like a terminal's prompt line. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-tool-body]
+  > [data-matter-shell-command]:not(:last-child) {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--mla-well-line);
+}
+
+/* Read's path line and its fetched output join into one well with the same header rule. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > pre:has(+ [data-matter-tool-body]:not(:empty)) {
+  padding-bottom: 6px;
+  border-radius: 8px 8px 0 0;
+  background:
+    linear-gradient(var(--mla-well-line), var(--mla-well-line)) center bottom / calc(100% - 20px)
+      1px no-repeat,
+    var(--mla-well);
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+}
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > pre
+  + [data-matter-tool-body]:not(:empty) {
+  margin-top: 0;
+  padding-top: 6px;
+  border-radius: 0 0 8px 8px;
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 -1px var(--mla-well-line);
+}
+
+/* ---------- Timeline approvals: stacked panels keep their own edges ---------- */
+
+/* Each list item is absolutely positioned, so this margin stays inside its measured box. */
+html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] {
+  margin-block-start: 8px;
+}
+
+/* ---------- Child-thread approvals: the same panel as the timeline's ---------- */
+
+html[data-matter-native] [data-matter-child-approval] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-matter-child-approval] > * {
+  margin-block: 0;
+}
+html[data-matter-native] [data-matter-child-approval] [data-approval-detail] {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--mla-well);
+  box-shadow:
+    inset 0 0 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+  line-height: 18px;
+}
+
+/* native-mac.css draws the push buttons; a child card has no status text to sit beside. */
+html[data-matter-native] [data-matter-child-approval-actions] {
+  justify-content: flex-end;
+  gap: 8px;
+}
+html[data-matter-native] [data-matter-child-approval-actions] [data-matter-approval-action] {
+  margin-inline-start: 0;
+}

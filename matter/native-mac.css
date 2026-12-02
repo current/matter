@@ -29,6 +29,8 @@ html[data-matter-native] {
   --mla-button: #ffffff;
   --mla-button-ring: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(20 22 30 / 9%);
   --mla-col: 700px;
+  /* Where a work row's text starts, past its glyph lane: expanded detail hangs here. */
+  --mla-rail: 26px;
 }
 
 html.dark[data-matter-native] {
@@ -489,21 +491,9 @@ html[data-matter-native] [data-timeline-row-kind="work"] [data-tool-group-scroll
   border-radius: 0;
 }
 
-/* Expanded detail hangs on the row's text rail; command output sits in a recessed well. */
+/* Expanded detail hangs on the row's text rail; native-worklog.css wells tool bodies. */
 html[data-matter-native] [data-work-entry-id] [data-v2-item-inspector] {
-  margin-inline-start: 26px;
-}
-html[data-matter-native] [data-v2-item-inspector] > .font-mono:has(> pre) {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
-}
-html[data-matter-native] [data-v2-item-inspector] > .font-mono > pre {
-  font-size: 11.5px;
-  line-height: 17px;
+  margin-inline-start: var(--mla-rail);
 }
 
 /* ---------- Request and approval cards: grouped panels ---------- */
@@ -565,8 +555,10 @@ html[data-matter-native]
   display: none;
 }
 
-/* Push buttons, primary rightmost. */
-html[data-matter-native] [data-v2-item-type="approval_request"] [data-matter-approval-action] {
+/* Push buttons, primary rightmost, in timeline and child-thread approvals alike. */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action] {
   height: 24px;
   padding: 0 12px;
   border-radius: 6px;
@@ -578,19 +570,23 @@ html[data-matter-native] [data-v2-item-type="approval_request"] [data-matter-app
   text-decoration: none !important;
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action]:not([data-slot="button"]):is(:hover, :focus-visible) {
   background-color: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
 }
-html[data-matter-native] [data-matter-approval-action=""] {
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action=""] {
   order: 1;
   margin-inline-start: auto;
 }
-html[data-matter-native] [data-matter-approval-action="decline"] {
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="decline"] {
   order: 2;
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"]:not([data-slot="button"]) {
   order: 3;
   background: var(--mk-accent);
@@ -601,12 +597,12 @@ html[data-matter-native]
   color: #fff;
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--mk-accent) 88%, black);
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action]:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--mla-focus);

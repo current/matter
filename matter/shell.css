@@ -25,6 +25,7 @@
 @import "./native-overlays.css";
 @import "./native-pages.css";
 @import "./native-chatchrome.css";
+@import "./native-worklog.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
    others drop it. Shadow and Frost lay a sticky strip over the scroller's top edge whose net height
