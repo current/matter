@@ -41,7 +41,7 @@ export function ProviderWizardAuthenticationStep({
   return (
     <>
       <WizardPanel className="min-h-72">
-        <SettingsGroup data-mns-row-group="" variant="plain">
+        <SettingsGroup data-mns-row-group="signin" variant="plain">
           {provider && (canAuthenticate || signedIn) ? (
             <ProviderAuthenticationSection
               environmentId={environmentId}

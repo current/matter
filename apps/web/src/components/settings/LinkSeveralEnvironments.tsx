@@ -294,7 +294,7 @@ export function LinkSeveralEnvironmentsDialog({
                   </div>
                 )}
                 <ul
-                  data-mns-list=""
+                  data-mns-list="icons"
                   className="max-h-72 divide-y overflow-y-auto rounded-lg border"
                 >
                   {candidates.map(({ machine, blocked }) => {

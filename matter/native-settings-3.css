@@ -378,8 +378,6 @@ html[data-matter-native] [data-mns-form]:has(+ [data-mns-form-note]) {
           [aria-expanded]
         )
     ) {
-    /* Pop-ups pad 9 or 11px; pinning it to the field's 11 puts every one's text on the edge. */
-    padding-inline-start: 11px;
     margin-inline-start: -12px;
   }
   html[data-matter-native]
@@ -392,9 +390,9 @@ html[data-matter-native] [data-mns-form]:has(+ [data-mns-form-note]) {
     width: calc(100% + 12px);
     max-width: none;
   }
-  /* Flush picker buttons give back their 8px padding and edge the same way. */
+  /* Flush picker buttons give back their text inset the same way. */
   html[data-matter-native] [data-mns-form] [data-mns-pickers] {
-    margin-inline-start: -9px;
+    margin-inline-start: -12px;
   }
   /* Captions under a stacked field start there too (the rule below is later, so this doubles up). */
   html[data-matter-native]
@@ -522,6 +520,43 @@ html[data-matter-native]
   ):not(:focus-visible, [data-popup-open])::before {
   display: none;
 }
+/* A row's pop-ups pad 8, 9 or 11px; pinning them to the text field's 11 puts every value (and a
+   picker's leading glyph) on one column edge, which captions share. */
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > *
+  > :is(
+    [data-slot="select-trigger"]:not([data-variant="ghost"]),
+    :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+        [aria-haspopup],
+        [aria-expanded]
+      )
+  ),
+html[data-matter-native] [data-mns-form] [data-mns-pickers] > button:first-child {
+  padding-inline-start: 11px;
+}
+/* A button-built pop-up (the destination thread) reads as the select beside it: regular weight,
+   its chevron on the select's trailing inset and in its tone. */
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > *
+  > :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+    [aria-haspopup],
+    [aria-expanded]
+  ) {
+  font-weight: 400;
+}
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > *
+  > :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+    [aria-haspopup],
+    [aria-expanded]
+  )
+  > svg:last-child:not(:first-child) {
+  margin-inline-end: -4px;
+  opacity: 0.7;
+}
 /* A pop-up's leading glyph starts on its text edge (upstream nudges button glyphs 2px out). */
 html[data-matter-native]
   [data-mns-form]
@@ -556,8 +591,9 @@ html[data-matter-native]
   )
   > :nth-child(n + 3) {
   margin-top: 0;
-  /* On the field's text: the kit field's 11px padding plus its 1px edge. */
-  padding: 0 0 6px 12px;
+  /* On the field's text: the kit field's 11px padding plus its 1px edge. It ends where the
+     hairlines do, 14px in from the group's edge (the row pads 6). */
+  padding: 0 8px 6px 12px;
   color: var(--mla-ink-3);
   font-size: 11.5px;
   line-height: 15px;
@@ -628,6 +664,12 @@ html[data-matter-native] [data-mns-list] > * + * {
   background-position: 42px 0;
   background-repeat: no-repeat;
   background-size: calc(100% - 56px) 1px;
+}
+/* A list whose rows lead with a machine glyph after the box divides on the name, past the glyph
+   (16px) and its 10px gap too. */
+html[data-matter-native] [data-mns-list="icons"] > * + * {
+  background-position: 66px 0;
+  background-size: calc(100% - 80px) 1px;
 }
 html[data-matter-native] [data-mns-list] > :first-child {
   border-top-left-radius: var(--mns-form-radius);
@@ -1715,6 +1757,19 @@ html[data-matter-native]
   :is([data-mns-stepper] [data-slot="number-field-input"], [data-slot="input-control"]) {
   background-color: var(--mla-button);
 }
+/* One control height per option row: the pop-ups and time fields take the stepper's small size
+   (the settings rows' 28px pop-ups stood 4px over it), centred in the 36px row. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-snooze-option]
+  :is([data-slot="select-trigger"], [data-slot="input-control"]) {
+  height: 24px;
+  min-height: 24px;
+}
+html[data-matter-native] [data-mns-snooze-option] [data-slot="input-control"] > input {
+  height: 22px;
+  min-height: 0;
+}
 /* Remove stays in the row, quiet until pointed at, so the previews line up at rest. */
 html[data-matter-native] [data-mns-snooze-option] [data-size="icon-sm"] {
   color: var(--mla-ink-3);
@@ -1936,4 +1991,51 @@ html[data-matter-native] [data-model-slug] > :first-child {
    on a light group, where white on white would leave only the code's ink. */
 html[data-matter-native] [data-mns-qr] {
   box-shadow: 0 0 0 1px var(--mla-line);
+}
+
+/* Upstream keeps a 6px lane for a classic scrollbar on the body's right; overlay bars take none,
+   so the groups end on the footer buttons' 12px edge like they start. */
+html[data-matter-native] [data-theme-editor-body] {
+  padding-inline-end: 12px;
+}
+
+/* The sign-in step is one row: the sheet hugs it instead of holding an empty well open. */
+html[data-matter-native] [data-slot="dialog-panel"]:has([data-mns-row-group="signin"]) {
+  min-height: 0;
+}
+/* "Signed in as" keeps the address on its line and truncates it, as an account row does. */
+html[data-matter-native] [data-mns-account-email] {
+  display: flex;
+  min-width: 0;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mns-account-email] > * {
+  min-width: 0;
+}
+
+/* The wizard's first-step Cancel is a push button like Back and its neighbours, not a bare word. */
+html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"] {
+  border-color: var(--input);
+  background-color: var(--popover);
+  color: var(--foreground);
+}
+html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:focus-visible) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:disabled)::before {
+  box-shadow: 0 1px rgb(0 0 0 / 4%);
+}
+html.dark[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:disabled)::before {
+  box-shadow: 0 -1px rgb(255 255 255 / 6%);
+}
+html.dark[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"] {
+  background-color: color-mix(in srgb, var(--input) 32%, transparent);
+}
+html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:is(:hover, [data-pressed]) {
+  background-color: color-mix(in srgb, var(--accent) 50%, var(--popover));
+}
+html.dark[data-matter-native]
+  [data-mns-cancel][data-variant="ghost-muted"]:is(:hover, [data-pressed]) {
+  background-color: color-mix(in srgb, var(--input) 64%, transparent);
 }

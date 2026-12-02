@@ -517,6 +517,7 @@ html[data-matter-native] [data-mla-settings] [data-environment-status]::before {
   border-radius: 50%;
   background: color-mix(in srgb, var(--foreground) 28%, transparent);
   vertical-align: 0.5px;
+  flex-shrink: 0;
 }
 html[data-matter-native] [data-mla-settings] [data-environment-status="connected"]::before {
   background: var(--success);
@@ -534,6 +535,65 @@ html[data-matter-native] [data-mla-settings] [data-environment-status="error"]::
 }
 html[data-matter-native] [data-mla-settings] [data-environment-status="unsupported"]::before {
   background: var(--warning);
+}
+
+/* Saved machines divide on their text rail (the tile's 32px and its 12px gap past the row's 14px),
+   and the row's trailing menu gives back its padding so its glyph closes on the tile's inset. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > [data-environment-row]
+  + [data-environment-row] {
+  background-position: 58px 0;
+  background-size: calc(100% - 72px) 1px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-row]
+  [data-slot="menu-trigger"][data-size^="icon"]:last-child {
+  margin-inline-end: -8px;
+}
+
+/* A section header's trailing text button (Add environment) gives back its padding and edge, so
+   its words end on the headings' lane as the title's begin on it. */
+html[data-matter-native]
+  [data-mla-settings]
+  section
+  > [data-settings-scroll-target]
+  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not([data-size]):last-child {
+  margin-inline-end: -8px;
+}
+
+/* Rows whose title leads with a status dot (linked environments, authorized clients): the lines
+   under the title start on its text, past the dot's 12px box and 6px gap, and rows divide there. */
+html[data-matter-native]
+  [data-mla-settings]
+  :has(> [data-matter-status-dot]:first-child + h3)
+  ~ :is(p, div) {
+  padding-inline-start: 18px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > :has([data-matter-status-dot]:first-child + h3) {
+  padding-inline: 14px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > :has([data-matter-status-dot]:first-child + h3)
+  + :has([data-matter-status-dot]:first-child + h3) {
+  background-position: 32px 0;
+  background-size: calc(100% - 46px) 1px;
+}
+/* On phones the actions stack under the text, so they start on its rail too. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    :has(> div > [data-matter-status-dot]:first-child + h3)
+    + div {
+    padding-inline-start: 18px;
+  }
 }
 
 /* "Showing access for" is a page-level line in the section headings' lane. */
@@ -592,4 +652,61 @@ html[data-matter-native]
   [data-source-control-details]
   [data-slot="settings-row"] {
   padding-inline: 0;
+}
+
+/* ======================================================================================
+   Row buttons that open a menu or a dialog
+   ====================================================================================== */
+
+/* A Button rendered as a Menu or Dialog trigger carries the trigger's data-slot, so the settings
+   rows' button rules (native-mac.css) miss it. It takes the same 13px button; a menu trigger reads
+   as the row's other pop-ups (Thread details' count), with their regular weight and small chevron. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"] {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"]:not(
+    :focus-visible
+  ) {
+  box-shadow: var(--mla-button-ring);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"] {
+  padding-inline: 9px 6px;
+  font-weight: 400;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"]
+  > svg {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: -4px;
+  opacity: 0.7;
+}
+
+/* A borderless text button in a row's control column (Usage providers' Remove) gives back its
+   padding and edge, so its words end where the row's switches and pop-ups do. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-row-text]
+  + *
+  > [data-slot="button"][data-variant="ghost"]:not([data-size]):last-child {
+  margin-inline-end: -8px;
+  font-size: 13px;
 }

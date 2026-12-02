@@ -179,7 +179,7 @@ export function ProviderAuthenticationSection({
       title={gt("Account")}
       description={
         signedIn && !active && provider.auth.email?.trim() ? (
-          <span>
+          <span data-mns-account-email="">
             <T>
               Signed in as{" "}
               <RedactedSensitiveText
