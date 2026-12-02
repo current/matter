@@ -666,6 +666,7 @@ export function createChildThreadApprovalsAtom(input: {
 export interface ChildThreadUserInput {
   readonly thread: ScopedThreadRef;
   readonly title: string;
+  readonly sideChat: boolean;
   readonly userInput: ThreadPendingUserInput;
 }
 
@@ -686,6 +687,7 @@ export function createChildThreadUserInputsAtom(input: {
         return (get(input.pendingRequestsAtom(thread))?.userInputs ?? []).map((userInput) => ({
           thread,
           title: child.title,
+          sideChat: child.lineage.sideChat === true,
           userInput,
         }));
       });

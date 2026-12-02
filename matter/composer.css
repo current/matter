@@ -215,6 +215,44 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-notice-ink);
 }
 
+/* A question is the prompt card's top section: full width, the card's own surface and line, and
+   a hairline above the prompt, so the two read as one card rather than a card inset in the shelf. */
+[data-matter-composer] [data-slot="composer-banner-attachment"]:has([data-matter-questions]) {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* The two meet at the hairline instead of overlapping: a translucent material would paint the
+   overlap twice and show it as a lighter band. */
+[data-matter-composer] [data-composer-banner-surface="attached"]:has(> [data-matter-questions]) {
+  --chat-composer-attachment-overlap: 0px;
+}
+
+[data-matter-composer]
+  [data-composer-banner-surface="attached"]:has(> [data-matter-questions])::before {
+  border-color: var(--mc-card-line);
+  border-bottom-width: 0;
+  border-top-left-radius: var(--mc-radius-card);
+  border-top-right-radius: var(--mc-radius-card);
+  background: var(--mc-card);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+[data-matter-composer]:has([data-composer-banner-surface="attached"] > [data-matter-questions])
+  [data-chat-composer-main-surface] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  /* The card's drop shadow stays below; nothing casts over the question. */
+  clip-path: inset(0 -24px -24px -24px);
+}
+
+[data-matter-composer]:has([data-composer-banner-surface="attached"] > [data-matter-questions])
+  [data-chat-composer-main-surface]::after {
+  border-color: var(--mc-card-line);
+  border-top-color: color-mix(in srgb, var(--mc-card-line) 70%, transparent);
+}
+
 /* A warning or error notice tints the whole shelf, as the limit band does. */
 [data-matter-composer]:has(
   [data-composer-banner-surface="attached"]:is([data-variant="warning"], [data-variant="error"])

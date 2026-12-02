@@ -740,7 +740,9 @@ it("loads only child questions and keeps the array while they are unchanged", ()
   const registry = AtomRegistry.make();
   const unmount = registry.mount(questionsAtom(parent));
   const pending = registry.get(questionsAtom(parent));
-  expect(pending).toEqual([{ thread: asking, title: "Research", userInput: question }]);
+  expect(pending).toEqual([
+    { thread: asking, title: "Research", sideChat: false, userInput: question },
+  ]);
   // The approving child never gets a detail subscription.
   expect(readDetails.mock.calls.map(([ref]) => ref)).toEqual([asking]);
   registry.set(details(threadKey(asking)), { approvals: [], userInputs: [question] });

@@ -16,6 +16,7 @@ const childThreadUserInputsAtom = createChildThreadUserInputsAtom({
 export interface MatterQuestionAsker {
   readonly thread: ScopedThreadRef;
   readonly title: string;
+  readonly sideChat: boolean;
 }
 
 const NO_CHILD_QUESTIONS: ReadonlyArray<ChildThreadUserInput> = [];
@@ -55,8 +56,8 @@ export function useMatterChildUserInputs(
   const questions = useMatterChildQuestions(environmentId, threadId);
   let inputs = asPendingUserInputs.get(questions);
   if (inputs === undefined) {
-    for (const { thread, title, userInput } of questions) {
-      setMatterQuestionAsker(userInput, { thread, title });
+    for (const { thread, title, sideChat, userInput } of questions) {
+      setMatterQuestionAsker(userInput, { thread, title, sideChat });
     }
     inputs =
       questions.length === 0
