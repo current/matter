@@ -24,6 +24,8 @@ html[data-matter-native] {
   --mla-well: #f3f3f5;
   --mla-well-line: rgb(0 0 0 / 6%);
   --mla-hover: rgb(0 0 0 / 5%);
+  /* A selected list row: the Timeline sidebar's tint. */
+  --mla-selected: color-mix(in srgb, var(--foreground) 9%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
   /* A push button on the card, like the composer's controls. */
   --mla-button: #ffffff;
@@ -43,6 +45,7 @@ html.dark[data-matter-native] {
   --mla-well: #101010;
   --mla-well-line: rgb(255 255 255 / 6%);
   --mla-hover: rgb(255 255 255 / 6%);
+  --mla-selected: color-mix(in srgb, var(--foreground) 11%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
   --mla-button: #2a2a2a;
   --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);

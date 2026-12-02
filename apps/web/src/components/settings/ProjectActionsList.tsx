@@ -21,7 +21,10 @@ export function ProjectActionsList({
   const gt = useGT();
   if (scripts.length === 0)
     return (
-      <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
+      <p
+        data-matter-group-note="empty"
+        className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm"
+      >
         <T>No actions configured.</T>
       </p>
     );

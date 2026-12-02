@@ -78,7 +78,9 @@ export function PullRequestRowLines({
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-1.5">
         {number}
-        <span className="min-w-0 truncate text-sm">{title}</span>
+        <span data-matter-work-title="" className="min-w-0 truncate text-sm">
+          {title}
+        </span>
         {signals ? (
           <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
@@ -87,6 +89,7 @@ export function PullRequestRowLines({
         ) : null}
       </span>
       <span
+        data-matter-work-meta=""
         className={cn(
           "flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground",
           metaClassName,

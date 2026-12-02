@@ -461,7 +461,7 @@ function ProjectDetail({
   );
   const checkoutChoices = (
     <SettingsSection title={gt("Checkouts")}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+      <p data-matter-group-note="" className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         <T>
           Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
           can move a checkout to a different project.
