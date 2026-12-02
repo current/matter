@@ -168,6 +168,7 @@ export function ComposerSpeechButton(props: {
       size={props.size === "compact" ? "icon-xs" : "icon-sm"}
       variant="ghost"
       aria-label={label}
+      data-composer-dictate=""
       disabled={props.disabled}
       onPointerDown={startHold}
       onClick={(event) => {

@@ -46,12 +46,14 @@ function Composer(props: {
   readonly onSubmit?: () => void;
   readonly onDictate?: () => void;
   readonly onVoiceMode?: () => void;
+  readonly voiceSend?: "voice" | "send";
 }) {
   const [gooeyVoice] = useMatterGooeyVoiceSetting();
   const mic = (
     <button
       type="button"
       aria-label="Start voice input"
+      data-composer-dictate=""
       onPointerDown={(event) => {
         if (event.button === 0) props.onDictate?.();
       }}
@@ -72,7 +74,11 @@ function Composer(props: {
             <ComposerSurface.Main>
               <div data-chat-composer-surface="true">
                 <div data-chat-composer-body="true" />
-                <div data-chat-composer-footer="true" className="flex items-center">
+                <div
+                  data-chat-composer-footer="true"
+                  data-matter-voice-send={props.voiceSend}
+                  className="flex items-center"
+                >
                   <div className="me-2">
                     <MatterComposerAttachButton onOpenPicker={() => {}} />
                   </div>
@@ -169,7 +175,7 @@ const style = (element: Element) => getComputedStyle(element);
 const shell = () => document.querySelector("[data-matter-composer]")!;
 
 describe("final choice composer", () => {
-  it("wraps the card and under-tray in one shelf with identical order in drafts and active threads", async () => {
+  it("puts where the work happens on the left of the tray and how it runs on the right", async () => {
     await using screen = await render(<Composer sendDisabled contextRow />, { router: false });
     const assertTrayLayout = (workspaceSelector: string) => {
       expect(style(shell()).borderTopLeftRadius).toBe("17px");
@@ -186,14 +192,15 @@ describe("final choice composer", () => {
       )!;
       const branch = document.querySelector('button[data-slot="combobox-trigger"]')!;
       expect(project.getBoundingClientRect().right).toBeLessThanOrEqual(
-        workspace.getBoundingClientRect().left + 1,
+        branch.getBoundingClientRect().left + 1,
+      );
+      expect(branch.getBoundingClientRect().right).toBeLessThan(
+        workspace.getBoundingClientRect().left,
       );
       expect(workspace.getBoundingClientRect().right).toBeLessThanOrEqual(
         permissions.getBoundingClientRect().left + 1,
       );
-      expect(permissions.getBoundingClientRect().right).toBeLessThan(
-        branch.getBoundingClientRect().left,
-      );
+      expect(getComputedStyle(project, "::after").content).toBe('"/"');
     };
 
     assertTrayLayout('[data-composer-shortcut="composer.workspace"]');
@@ -213,7 +220,7 @@ describe("final choice composer", () => {
   it("draws send as a red circle once there is something to send", async () => {
     await using _ = await render(<Composer sendDisabled={false} contextRow />, { router: false });
     const send = document.querySelector('button[type="submit"]')!;
-    expect(style(send).width).toBe("28px");
+    expect(style(send).width).toBe("32px");
     expect(style(send).backgroundColor).toBe("rgb(229, 72, 77)");
   });
 
@@ -221,6 +228,34 @@ describe("final choice composer", () => {
     await using _ = await render(<Composer sendDisabled contextRow />, { router: false });
     const send = document.querySelector('button[type="submit"]')!;
     expect(style(send).backgroundColor).not.toBe("rgb(229, 72, 77)");
+  });
+
+  it("shows the mic alone while the prompt is empty, and send alone once there is text", async () => {
+    await using screen = await render(<Composer sendDisabled contextRow voiceSend="voice" />, {
+      router: false,
+    });
+    const mic = () => document.querySelector("[data-composer-dictate]")!;
+    const send = () => document.querySelector('button[type="submit"]')!;
+    expect(style(send()).display).toBe("none");
+    expect(style(mic()).width).toBe("32px");
+    expect(style(mic()).borderTopLeftRadius).toBe("999px");
+
+    await screen.rerender(<Composer sendDisabled={false} contextRow voiceSend="send" />);
+    expect(style(send()).display).not.toBe("none");
+    expect(style(mic()).display).toBe("none");
+  });
+
+  it("puts the model on the left of the bar, beside +", async () => {
+    await using _ = await render(<Composer sendDisabled contextRow />, { router: false });
+    const plus = document.querySelector("[data-matter-composer-attach]")!;
+    const picker = document.querySelector("[data-chat-provider-model-picker]")!;
+    const send = document.querySelector('button[type="submit"]')!;
+    expect(picker.getBoundingClientRect().left - plus.getBoundingClientRect().right).toBeLessThan(
+      120,
+    );
+    expect(
+      send.getBoundingClientRect().left - picker.getBoundingClientRect().right,
+    ).toBeGreaterThan(200);
   });
 
   it("moves permissions to the left of the footer", async () => {
