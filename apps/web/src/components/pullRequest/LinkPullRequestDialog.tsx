@@ -133,7 +133,7 @@ function LinkPullRequestDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
-      <DialogPopup className="max-w-xl" initialFocus={inputRef}>
+      <DialogPopup className="max-w-xl" initialFocus={inputRef} data-matter-link-pr="">
         <DialogHeader>
           <DialogTitle>
             <T>Link pull request</T>
@@ -169,12 +169,17 @@ function LinkPullRequestDialog({
             }}
           />
           {resolved !== null && "link" in resolved ? (
-            <p className="truncate text-muted-foreground text-xs">
+            <p
+              className="truncate text-muted-foreground text-xs"
+              data-matter-link-pr-result="resolved"
+            >
               {resolved.link.host}/{resolved.link.repository} #{resolved.link.number}
             </p>
           ) : null}
           {(validation ?? submitError) ? (
-            <p className="text-destructive text-xs">{validation ?? submitError}</p>
+            <p className="text-destructive text-xs" data-matter-link-pr-result="error">
+              {validation ?? submitError}
+            </p>
           ) : null}
         </DialogPanel>
         <DialogFooter>

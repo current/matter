@@ -264,7 +264,7 @@ export function UsageAccessDialog({
   const choices = useUsageAccessChoices(prompts, () => onOpenChange(false));
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-md">
+      <DialogPopup className="max-w-md" data-matter-permission="">
         <DialogHeader>
           <DialogTitle>
             <UsageAccessTitle />

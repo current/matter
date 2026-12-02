@@ -81,7 +81,10 @@ export function ThreadDetailsUsage({
       title={gt("Usage limits")}
       showHeading={false}
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div
+        className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs"
+        data-thread-details-meters
+      >
         {resolved?.kind === "pool" ? (
           resolved.windows.map((window) => <PoolRow key={window.id} window={window} now={now} />)
         ) : resolved?.limits.needsUsageAccess && providerInstanceId !== null ? (
@@ -199,7 +202,10 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       title={gt("Context window")}
       showHeading={false}
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div
+        className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs"
+        data-thread-details-meters
+      >
         <UsageRow
           label={gt("Context", { $context: "context window row label" })}
           fill={used}
@@ -426,6 +432,7 @@ export function UsageRow({
           </span>
         ) : null}
         <span
+          data-thread-details-meter-value
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
             "text-end font-medium tabular-nums",
