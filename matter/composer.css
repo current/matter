@@ -1144,10 +1144,16 @@ html[data-theme-id] [data-matter-composer] {
   }
 }
 
-/* Band and live row share one box whose height glides (MatterSmoothHeight); it clips only while
-   gliding so popovers and focus rings are never cut. */
+/* Band and live row share one box whose height glides (MatterSmoothHeight). It clips only its
+   bottom and only while gliding, so the row's fade above and focus rings are never cut. */
 [data-matter-smooth-height][data-gliding] {
-  overflow: clip;
+  clip-path: inset(-24px -4px 0 -4px);
+}
+
+/* Floating has no shelf behind the box, so while it glides it carries the row's own surface. */
+html[data-matter-composer-shape="floating"] [data-matter-smooth-height][data-gliding] {
+  border-radius: 10px;
+  background-color: var(--background);
 }
 
 [data-matter-smooth-height-content] {
