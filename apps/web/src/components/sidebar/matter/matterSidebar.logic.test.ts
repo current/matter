@@ -2,16 +2,9 @@ import { ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contrac
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
-import {
-  buildSpaceSections,
-  filterThreadsByQuery,
-  resolveActiveSpaceKey,
-  resolveProjectAttention,
-  toMatterThreadItem,
-} from "./matterSidebar.logic";
+import { filterThreadsByQuery, toMatterThreadItem } from "./matterSidebar.logic";
 
 const NOW_ISO = "2026-03-10T15:00:00.000Z";
-const NOW_MS = Date.parse(NOW_ISO);
 const MATTER = { key: "env:matter", name: "Matter" };
 const LILT = { key: "env:lilt", name: "Lilt" };
 
@@ -115,54 +108,6 @@ describe("toMatterThreadItem", () => {
       }),
     ).toMatchObject({ attention: "idle", waitsOnBackground: false });
     expect(item("r", { runtime: runtime("running") }).waitsOnBackground).toBe(false);
-  });
-});
-
-describe("resolveProjectAttention", () => {
-  const needs = item("needs", { hasPendingApprovals: true, settledOverride: "settled" });
-  const running = item("running", { runtime: runtime("running") });
-  const quiet = item("quiet");
-  const settled = item("settled", { settledOverride: "settled" });
-  const lilt = item("lilt", {}, LILT);
-
-  it("finds the most urgent tile dot", () => {
-    const items = [quiet, settled, running, lilt];
-    expect(resolveProjectAttention(items, MATTER.key)).toBe("running");
-    expect(resolveProjectAttention([...items, needs], MATTER.key)).toBe("needs");
-    expect(resolveProjectAttention(items, LILT.key)).toBeNull();
-  });
-});
-
-describe("buildSpaceSections", () => {
-  it("keeps pinned threads up top, today in the middle, and older or settled ones folded", () => {
-    const pinned = item("pinned", { pinnedAt: "2026-03-01T00:00:00.000Z" });
-    const today = item("today");
-    const yesterday = item("yesterday", { latestUserMessageAt: "2026-03-08T10:00:00.000Z" });
-    const oldRunning = item("old-running", {
-      latestUserMessageAt: "2026-03-01T10:00:00.000Z",
-      runtime: runtime("running"),
-    });
-    const settled = item("settled", { settledOverride: "settled" });
-    const elsewhere = item("elsewhere", {}, LILT);
-    const sections = buildSpaceSections(
-      [pinned, today, yesterday, oldRunning, settled, elsewhere],
-      MATTER.key,
-      NOW_MS,
-    );
-    expect(sections.pinned.map((entry) => entry.key)).toEqual([pinned.key]);
-    expect(sections.today.map((entry) => entry.key).toSorted()).toEqual(
-      [today.key, oldRunning.key].toSorted(),
-    );
-    expect(sections.earlier.map((entry) => entry.key)).toEqual([yesterday.key, settled.key]);
-    expect(sections.liveCount).toBe(4);
-  });
-});
-
-describe("resolveActiveSpaceKey", () => {
-  it("keeps a stored space that still exists and otherwise falls back to the first", () => {
-    expect(resolveActiveSpaceKey(LILT.key, [MATTER.key, LILT.key])).toBe(LILT.key);
-    expect(resolveActiveSpaceKey("gone", [MATTER.key, LILT.key])).toBe(MATTER.key);
-    expect(resolveActiveSpaceKey(null, [])).toBeNull();
   });
 });
 

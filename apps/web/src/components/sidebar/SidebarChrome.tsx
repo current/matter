@@ -1,20 +1,10 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  ListChecksIcon,
-  PaletteIcon,
-  RadioIcon,
-  SettingsIcon,
-} from "lucide-react";
-import { setVoiceModeOpen } from "../../island/voiceAssistantStore";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -22,7 +12,6 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
-import { useMatterDesignEnabled, useOpenMatterDesign } from "../matterDesign/matterDesignEntry";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -210,27 +199,16 @@ function SidebarUtilityItem({
   icon,
   label,
   onClick,
-  isActive = false,
-  compact = false,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
-  isActive?: boolean;
-  compact?: boolean;
 }) {
   return (
-    <SidebarMenuItem className={compact ? "shrink-0" : "flex-1"}>
+    <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton
-            aria-label={label}
-            aria-current={isActive ? "page" : undefined}
-            className={compact ? undefined : "w-full justify-center"}
-            isActive={isActive}
-            onClick={onClick}
-            size="icon"
-          >
+          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
             {icon}
           </SidebarMenuButton>
         }
@@ -240,23 +218,13 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
-  hideVoice = false,
-}: {
-  hideVoice?: boolean;
-}) {
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const hasUndoNotice = useThreadUndoNotice((state) => state.notice !== null);
-  const designEnabled = useMatterDesignEnabled();
-  const openDesign = useOpenMatterDesign();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
-  });
-  const isOnSettingsPage = useLocation({
-    select: (location) => location.pathname.startsWith("/settings"),
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
@@ -310,15 +278,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
             icon={<SettingsIcon />}
             label={gt("Settings")}
             onClick={handleSettingsClick}
-            isActive={isOnSettingsPage}
-            compact={hasUndoNotice}
           />
           {pullRequestsSupported ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt("Pull requests")}
               onClick={handlePullRequestsClick}
-              compact={hasUndoNotice}
             />
           ) : null}
           {issuesSupported ? (
@@ -326,46 +291,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
               icon={<IssueGlyph.issue />}
               label={gt("Issues", { $context: "sidebar link to the list of issues" })}
               onClick={handleIssuesClick}
-              compact={hasUndoNotice}
-            />
-          ) : null}
-          <SidebarUtilityItem
-            icon={<ListChecksIcon />}
-            label={gt("Tasks")}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/tasks" });
-            }}
-            compact={hasUndoNotice}
-          />
-          {designEnabled ? (
-            <SidebarUtilityItem
-              icon={<PaletteIcon />}
-              label={gt("Design", { $context: "sidebar link to Matter Design, the design canvas" })}
-              onClick={() => {
-                closeMobileSidebar();
-                openDesign();
-              }}
-              compact={hasUndoNotice}
             />
           ) : null}
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIcon />}
             label={gt("Usage")}
             onClick={handleUsageClick}
-            compact={hasUndoNotice}
           />
-          {hideVoice ? null : (
-            <SidebarUtilityItem
-              icon={<RadioIcon />}
-              label={gt("Voice Mode")}
-              onClick={() => {
-                closeMobileSidebar();
-                setVoiceModeOpen(true);
-              }}
-              compact={hasUndoNotice}
-            />
-          )}
         </>
       )}
       <SidebarThreadUndoNotice />
@@ -374,17 +306,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
   );
 });
 
-export const SidebarChromeFooter = memo(function SidebarChromeFooter({
-  hideVoice = false,
-}: {
-  hideVoice?: boolean;
-} = {}) {
+export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   return (
     <SidebarFooter>
       <SidebarHostPressureWarning />
       <SidebarProviderUpdatePill />
       <SidebarUpdateArchitectureWarning />
-      <SidebarUtilityMenu hideVoice={hideVoice} />
+      <SidebarUtilityMenu />
     </SidebarFooter>
   );
 });

@@ -22,7 +22,7 @@ import {
 export const useMatterDesignEnabled = () => useIsAddonEnabled(MATTER_DESIGN_ADDON_ID);
 
 /** Opens the library; entry points call it after their own closing (mobile sheet, menu). */
-export function useOpenMatterDesign() {
+function useOpenMatterDesign() {
   const navigate = useNavigate();
   return () => void navigate({ to: MATTER_DESIGN_PATH });
 }
@@ -79,20 +79,6 @@ export function MatterDesignNavItem({
       {icon ?? <PaletteIcon aria-hidden />}
       <span>{gt("Design", { $context: "sidebar link to Matter Design, the design canvas" })}</span>
     </button>
-  );
-}
-
-/** Spaces' Matter menu row for the library; nothing while the add-on is off. */
-export function MatterDesignMenuItem({ go }: { go: (to: () => void) => void }) {
-  const gt = useGT();
-  const enabled = useMatterDesignEnabled();
-  const open = useOpenMatterDesign();
-  if (!enabled) return null;
-  return (
-    <MenuItem onClick={() => go(open)}>
-      <PaletteIcon />
-      {gt("Design", { $context: "sidebar link to Matter Design, the design canvas" })}
-    </MenuItem>
   );
 }
 

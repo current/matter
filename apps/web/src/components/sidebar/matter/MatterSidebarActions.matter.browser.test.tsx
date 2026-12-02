@@ -79,7 +79,7 @@ const THREADS = [
 /** Renders the app with a Matter layout on `first`, every command accepted. */
 async function openApp(
   first: FakeThread,
-  layout: "timeline" | "inbox" | "spaces" = "timeline",
+  layout: "timeline" | "inbox" = "timeline",
   settings: Partial<ClientSettings> = {},
 ): Promise<AsyncDisposable & { readonly router: ReturnType<typeof getRouter> }> {
   const style = document.createElement("style");
@@ -110,13 +110,12 @@ async function openApp(
   };
 }
 
-/** The element that carries a row's menu in Timeline, Default or Spaces. */
+/** The element that carries a row's menu in Timeline or Default. */
 function rowOf(thread: FakeThread): HTMLElement {
   const key = `${ENVIRONMENT_ID}:${thread.id}`;
   const row =
     document.querySelector<HTMLElement>(`[data-matter-timeline-row="${key}"]`) ??
-    document.querySelector<HTMLElement>(`[data-matter-thread-row="${key}"] > .mfs-row`) ??
-    document.querySelector<HTMLElement>(`[data-matter-thread-row="${key}"] > button`);
+    document.querySelector<HTMLElement>(`[data-matter-thread-row="${key}"] > .mfs-row`);
   if (row === null) throw new Error(`No row for ${thread.id}`);
   return row;
 }

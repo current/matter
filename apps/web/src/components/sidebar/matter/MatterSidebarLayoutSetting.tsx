@@ -29,7 +29,7 @@ export function MatterSidebarLayoutSetting() {
         id="matter-sidebar-layout"
         title={gt("Sidebar layout")}
         description={gt(
-          "The default groups threads by project with their subagents nested. Spaces shows one project at a time. Timeline lists threads by day with their branch and pull request. Classic keeps the original sidebar.",
+          "The default groups threads by project with their subagents nested. Timeline lists threads by day with their branch and pull request.",
         )}
         devicePreference
         resetAction={
@@ -51,9 +51,7 @@ export function MatterSidebarLayoutSetting() {
             }}
           >
             <Toggle value="inbox">{gt("Default")}</Toggle>
-            <Toggle value="spaces">{gt("Spaces")}</Toggle>
             <Toggle value="timeline">{gt("Timeline")}</Toggle>
-            <Toggle value="classic">{gt("Classic")}</Toggle>
           </ToggleGroup>
         }
       />
@@ -82,7 +80,7 @@ export function MatterSidebarLayoutSetting() {
           }
         />
       ) : null}
-      {layout === "inbox" || layout === "timeline" ? <MatterUsageMetersSetting /> : null}
+      <MatterUsageMetersSetting />
     </>
   );
 }
