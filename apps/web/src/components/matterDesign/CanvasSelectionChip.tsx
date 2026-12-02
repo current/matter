@@ -5,7 +5,11 @@ import { useEffect } from "react";
 
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { selectionSignature, useCanvasEditorStore } from "./canvasStores";
+import {
+  type CanvasBreakpointView,
+  selectionSignature,
+  useCanvasEditorStore,
+} from "./canvasStores";
 import { useCanvasCache, useCanvasWork } from "./canvasWorkCache";
 import { indexLayers, layerLabel } from "./editor/canvasSelection";
 import { MatterDesignScope } from "./MatterDesignScope";
@@ -16,6 +20,17 @@ export type CanvasSelectionCardData = {
   label: string;
   remove: () => void;
 };
+
+/** The breakpoint view an item is in (null: the frame's own width). */
+const breakpointOf = (
+  item: { frameId: string; breakpoint?: number | null | undefined },
+  active: CanvasBreakpointView | undefined,
+) =>
+  item.breakpoint !== undefined
+    ? item.breakpoint
+    : active?.frameId === item.frameId
+      ? active.width
+      : null;
 
 type SelectionPublication = { surfaces: number; clear?: () => void };
 const selectionPublications = new Map<ThreadId, SelectionPublication>();
@@ -31,6 +46,9 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
   const beside = useCanvasEditorStore((state) => state.shownBeside[threadId]);
   const selection = useCanvasEditorStore((state) =>
     beside ? state.selection[beside.workId] : undefined,
+  );
+  const activeBreakpoint = useCanvasEditorStore((state) =>
+    beside ? state.breakpoints[beside.workId] : undefined,
   );
   const dismissed = useCanvasEditorStore((state) => state.dismissedChip[threadId]);
   const dismiss = useCanvasEditorStore((state) => state.dismissChip);
@@ -50,12 +68,18 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
       selection.items.length > 1
         ? gt("{name} + {count} more", { name, count: selection.items.length - 1 })
         : name;
+    const width = breakpointOf(first, activeBreakpoint);
+    const breakpoint = frame.breakpoints?.find((item) => item.width === width);
     return {
       kind: first.kind,
-      label:
+      label: [
         first.kind === "frame"
           ? shown
           : gt("{selection} · {frame}", { selection: shown, frame: frame.title }),
+        breakpoint?.name,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       remove: () => dismiss(threadId, signature),
     };
   })();
@@ -92,10 +116,14 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
     const timer = setTimeout(() => {
       const items =
         active && selection
-          ? selection.items.slice(0, 50).map((item) => ({
-              frameId: item.frameId,
-              layerId: item.kind === "layer" ? item.layerId : null,
-            }))
+          ? selection.items.slice(0, 50).map((item) => {
+              const breakpoint = breakpointOf(item, activeBreakpoint);
+              return {
+                frameId: item.frameId,
+                layerId: item.kind === "layer" ? item.layerId : null,
+                ...(breakpoint === null ? {} : { breakpoint }),
+              };
+            })
           : [];
       if (items.length)
         publication.clear = () => {
@@ -105,7 +133,7 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
       void api.setChatSelection({ ...target, items }).catch(() => {});
     }, 40);
     return () => clearTimeout(timer);
-  }, [active, api, beside, selection, threadId, work]);
+  }, [active, activeBreakpoint, api, beside, selection, threadId, work]);
   return card;
 }
 

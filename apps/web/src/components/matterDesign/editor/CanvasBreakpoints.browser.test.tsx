@@ -213,7 +213,7 @@ describe("breakpoints", () => {
     expect(getComputedStyle(presented()!).width).toBe("160px");
     expect(getComputedStyle(box()!).width).toBe("60px");
     await page.getByRole("button", { name: "Width", exact: true }).click();
-    await page.getByRole("menuitem", { name: /Full width/ }).click();
+    await page.getByRole("menuitemradio", { name: /240/ }).click();
     await vi.waitFor(() => expect(getComputedStyle(presented()!).width).toBe("240px"));
     expect(getComputedStyle(box()!).width).toBe("100px");
     useCanvasPrototypeStore.getState().stopPresenting();

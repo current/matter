@@ -328,7 +328,7 @@ const NoInput = Schema.Record(Schema.String, Schema.Never);
 
 const ReadSelectionTool = Tool.make("design_read_selection", {
   ...shared,
-  description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
+  description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags, and the breakpoint width when they selected in a breakpoint view), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
   parameters: NoInput,
   success: Result,
 })

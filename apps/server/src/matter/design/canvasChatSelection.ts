@@ -20,8 +20,16 @@ export function readCanvasChatSelection(threadId: ThreadId) {
   return selection;
 }
 
-/** A selected frame (`layerId` null) or element layer, as identifiers and a tag only. */
-export type CanvasSelectedItem = { frameId: string; layerId: string | null; tag: string | null };
+/**
+ * A selected frame (`layerId` null) or element layer, as identifiers and a tag only, with the
+ * breakpoint width it was selected at (null: the frame's own width).
+ */
+export type CanvasSelectedItem = {
+  frameId: string;
+  layerId: string | null;
+  tag: string | null;
+  breakpoint: number | null;
+};
 
 /**
  * The selection's items that still exist in `work`, reduced to IDs and element tags: names
@@ -35,10 +43,12 @@ export function canvasSelectedItems(
   return selection.items.flatMap((item): CanvasSelectedItem[] => {
     const frame = page?.frames.find((candidate) => candidate.id === item.frameId);
     if (!frame) return [];
-    if (item.layerId === null) return [{ frameId: frame.id, layerId: null, tag: null }];
+    const breakpoint =
+      frame.breakpoints?.find((candidate) => candidate.width === item.breakpoint)?.width ?? null;
+    if (item.layerId === null) return [{ frameId: frame.id, layerId: null, tag: null, breakpoint }];
     const layer = frame.layers.nodes.find((node) => node.id === item.layerId);
     return layer?.type === "element"
-      ? [{ frameId: frame.id, layerId: layer.id, tag: layer.tag }]
+      ? [{ frameId: frame.id, layerId: layer.id, tag: layer.tag, breakpoint }]
       : [];
   });
 }
