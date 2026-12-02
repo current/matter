@@ -241,6 +241,7 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
           ? "border-destructive/20 bg-error-surface text-destructive-foreground"
           : "border-border bg-code text-muted-foreground",
       )}
+      data-matter-setup-tail=""
     >
       {rows.map(({ slot, line }) => (
         <div key={slot} className="truncate whitespace-pre">

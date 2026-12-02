@@ -11,6 +11,7 @@ export function StartTruncatedPath({ path, className }: { path: string; classNam
             className,
           )}
           dir="rtl"
+          data-matter-start-truncated-path=""
         />
       }
       label={path}

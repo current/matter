@@ -3,6 +3,7 @@ import {
   withEmbeddedScripts,
   type SyntaxToken,
 } from "@t3tools/client-runtime/work-log/embedded-scripts";
+import { withJoinedWordInk } from "@t3tools/client-runtime/matter/command-ink";
 import type { T3Highlights } from "@t3tools/mobile-highlights-native";
 import { NitroModules } from "react-native-nitro-modules";
 
@@ -100,7 +101,7 @@ export function highlightCommand(
   };
   const embedded = language === "shellscript" ? embeddedScripts(code) : [];
   return withEmbeddedScripts(code, tokenize(code, language), embedded, tokenize).map((line) =>
-    line.map((token) => ({
+    withJoinedWordInk(line, HIGHLIGHTS_THEME_STYLES[scheme][0]?.[0]).map((token) => ({
       content: token.content,
       color: token.color ?? null,
       fontStyle: token.fontStyle ?? null,
