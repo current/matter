@@ -31,11 +31,11 @@ html[data-matter-native]
   line-height: 1.5;
 }
 
-/* The command heads its output, like a terminal's prompt line. */
+/* The command or a tool call's arguments head its output, like a terminal's prompt line. */
 html[data-matter-native]
   [data-work-entry-id]
   [data-matter-tool-body]
-  > [data-matter-shell-command]:not(:last-child) {
+  > :is([data-matter-shell-command], [data-matter-tool-args]):not(:last-child) {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--mla-well-line);
 }
@@ -69,6 +69,51 @@ html[data-matter-native]
     inset 1px 0 var(--mla-well-line),
     inset -1px 0 var(--mla-well-line),
     inset 0 -1px var(--mla-well-line);
+}
+
+/* Images a turn viewed start on its work rows' text edge: the rail plus the row's 6px gap. */
+html[data-matter-native] [data-timeline-row-kind="viewed-images"] [data-image-gallery] {
+  padding-inline-start: calc(var(--mla-rail) + 6px);
+}
+
+/* Worktree setup: the header's title and hairline start on the step rows' glyphs and end on
+   their times. */
+html[data-matter-native] [data-matter-setup-header] {
+  margin-inline: calc(var(--spacing) * 1.5) calc(var(--spacing) / 2);
+  border-bottom-color: var(--mla-line);
+}
+html[data-matter-native] [data-matter-setup-header] > * {
+  padding-inline: 0;
+}
+
+/* ---------- Request cards: one body size, content on the title's text edge ---------- */
+
+html[data-matter-native] [data-matter-request-head] > :not(:first-child) {
+  font-size: 13px;
+  line-height: 18px;
+}
+/* A title led by a glyph hangs the rest of its card on the title's text, as approvals do. */
+html[data-matter-native] [data-matter-request-head]:has(> h3 > svg) > :not(h3),
+html[data-matter-native]
+  [data-v2-item-type]:has(> [data-matter-request-head] > h3 > svg)
+  > :not([data-matter-request-head]) {
+  /* The title's size-3.5 glyph and gap-1.5; full-width fields shrink by as much. */
+  --mnw-request-hang: calc(var(--spacing) * 5);
+  max-inline-size: calc(100% - var(--mnw-request-hang));
+  margin-inline-start: var(--mnw-request-hang);
+}
+/* A button beside a field keeps the field's height, as Settings' row buttons do. */
+html[data-matter-native]
+  [data-v2-item-type="secret_request"]
+  [data-slot="button"][type="submit"]:not([data-variant="ghost-muted"] + *) {
+  align-self: stretch;
+  height: auto;
+}
+
+/* Link a machine: a choice without a machine glyph keeps its name in the glyphs' column. */
+html[data-matter-native] [data-matter-machine-other] {
+  /* The rows' size-4 glyph and gap-2.5. */
+  margin-inline-start: calc(var(--spacing) * 6.5);
 }
 
 /* ---------- Timeline approvals: stacked panels keep their own edges ---------- */
