@@ -139,7 +139,8 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-placeholder);
 }
 
-/* Footer bar: 44px, +, permissions on the left; model, mic, send on the right. */
+/* Footer bar (C+ variant 3): 44px; +, mode and the model on the left, one talk-or-send button on
+   the right. */
 [data-matter-composer] [data-chat-composer-footer] {
   min-height: 44px;
   padding: 0 8px 0 10px;
@@ -157,11 +158,11 @@ html[data-theme-id] [data-matter-composer] {
 
 [data-matter-composer] [data-chat-composer-footer-controls] {
   gap: 2px;
+  justify-content: flex-start;
 }
 
 [data-matter-composer] [data-chat-composer-footer-controls] > [data-resting-block="mode"] {
   order: -1;
-  margin-inline-end: auto;
 }
 
 /* Footer buttons: 28px, 8px corners, 14-15px solid glyphs in the icon gray. */
@@ -361,11 +362,11 @@ html[data-theme-id] [data-matter-composer] {
   }
 }
 
-/* Send: a 28px signal-red circle with a white arrow; a quiet gray one while there is nothing
-   to send. Stop shares the red circle. */
+/* Send: a 32px signal-red circle with a white arrow; a quiet gray one while there is nothing
+   to send and no mic to take its place. Stop shares the red circle. */
 [data-matter-composer] [data-chat-composer-footer] button[type="submit"] {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   margin-inline-start: 4px;
   background-color: var(--mc-send);
   color: #ffffff;
@@ -401,11 +402,52 @@ html[data-theme-id] [data-matter-composer] {
 
 [data-matter-composer] [data-chat-composer-footer] button[aria-label="Stop generation"],
 [data-matter-composer] [data-chat-composer-footer] button[aria-label="Stopping"] {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   margin-inline-start: 4px;
   background-color: var(--mc-send);
   box-shadow: none;
+}
+
+/* One talk-or-send button (matterVoiceSendFooterAttributes): with nothing typed the mic takes the
+   send circle's place as a 32px ink disc; once there is something to send, the mic and Voice Mode
+   step aside. */
+[data-matter-composer]
+  [data-chat-composer-footer][data-matter-voice-send="voice"]
+  button[type="submit"]:disabled:not([aria-busy]):not([data-pending-question-action]) {
+  display: none;
+}
+
+[data-matter-composer]
+  [data-chat-composer-footer][data-matter-voice-send="voice"]
+  button[data-composer-dictate] {
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  border-radius: 999px;
+  background-color: var(--mc-text);
+  color: var(--mc-card);
+}
+
+[data-matter-composer]
+  [data-chat-composer-footer][data-matter-voice-send="voice"]
+  button[data-composer-dictate]:hover {
+  background-color: color-mix(in srgb, var(--mc-text) 86%, var(--mc-card));
+  color: var(--mc-card);
+}
+
+[data-matter-composer]
+  [data-chat-composer-footer][data-matter-voice-send="voice"]
+  button[data-composer-dictate]
+  svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+[data-matter-composer]
+  [data-chat-composer-footer][data-matter-voice-send="send"]
+  :is([data-matter-gooey-anchor], button[data-composer-dictate], button[data-composer-voice-mode]) {
+  display: none;
 }
 
 /* Under-tray: 38px, project name first, Local/Worktree beside it, branch on the right. */
@@ -447,10 +489,21 @@ html[data-theme-id] [data-matter-composer] {
   height: 13px;
 }
 
-/* Under-tray order is identical in new-chat drafts and active threads: project, workspace
-   (picker button or locked label), amber permissions, and branch pinned to the right edge. */
+/* Under-tray (C+): where the work happens on the left (project / branch), how it runs on the right
+   (workspace, then amber permissions). Same order in new-chat drafts and active threads. */
 [data-matter-composer] [data-slot="composer-context-strip"] > [data-matter-composer-project] {
+  order: -4;
+}
+
+[data-matter-composer]
+  [data-slot="composer-context-strip"]
+  > :has(button[data-slot="combobox-trigger"]):not(
+    :has([data-composer-shortcut~="composer.workspace"])
+  ) {
   order: -3;
+  min-width: 0;
+  margin-inline-start: -6px;
+  justify-content: flex-start;
 }
 
 [data-matter-composer]
@@ -467,6 +520,7 @@ html[data-theme-id] [data-matter-composer] {
   > :is([data-composer-shortcut~="composer.workspace"], span[data-composer-context-control]) {
   order: -2;
   flex: 0 1 auto;
+  margin-inline-start: auto;
 }
 
 [data-matter-composer]
@@ -477,29 +531,14 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-amber);
 }
 
+/* A slash joins the project to its branch, read as one path. */
 [data-matter-composer]
-  [data-slot="composer-context-strip"]
-  > button[aria-haspopup="menu"][data-composer-context-control]:not([data-composer-shortcut])
-  > svg {
-  display: none;
-}
-
-[data-matter-composer]
-  [data-slot="composer-context-strip"]
-  > :has(button[data-slot="combobox-trigger"]):not(
-    :has([data-composer-shortcut~="composer.workspace"])
-  ) {
-  margin-inline-start: auto;
-}
-
-/* The tray reads as words: no folder glyph before the workspace (the project has none either). */
-[data-matter-composer]
-  [data-slot="composer-context-strip"]
-  :is([class~="lucide-folder"], [class*="lucide-folder-git"]),
-[data-matter-composer]
-  [data-slot="composer-context-strip"]
-  span.inline-flex:has(> :is([class~="lucide-folder"], [class*="lucide-folder-git"]):only-child) {
-  display: none;
+  [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
+  > [data-matter-composer-project]::after {
+  content: "/";
+  padding-inline-start: 6px;
+  color: var(--mc-placeholder);
+  font-weight: 400;
 }
 
 [data-matter-composer-project] {
@@ -525,13 +564,6 @@ html[data-theme-id] [data-matter-composer] {
 @container composer-surface (max-width: 30rem) {
   [data-matter-composer-project] {
     display: none;
-  }
-
-  [data-matter-composer]
-    [data-slot="composer-context-strip"]
-    > button[aria-haspopup="menu"][data-composer-context-control]:not([data-composer-shortcut])
-    > svg {
-    display: revert-layer;
   }
 }
 

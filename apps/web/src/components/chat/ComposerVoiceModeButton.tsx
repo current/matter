@@ -26,6 +26,7 @@ export function ComposerVoiceModeButton(props: {
             size={props.size === "compact" ? "icon-xs" : "icon-sm"}
             variant="ghost"
             aria-label={label}
+            data-composer-voice-mode=""
             disabled={props.disabled}
             onPointerDown={keepFocus}
             onClick={() => {

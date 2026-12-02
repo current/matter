@@ -127,6 +127,21 @@ export function shouldShowMatterComposerContextStrip(input: {
   });
 }
 
+/**
+ * One button for talk and send (C+ variant 3): with nothing typed the mic is the bar's last
+ * button and the idle send circle is hidden; once there is something to send, the mic steps aside.
+ * A running turn keeps upstream's mic beside Stop.
+ */
+export function matterVoiceSendFooterAttributes(input: {
+  readonly hasContent: boolean;
+  readonly dictationAvailable: boolean;
+  readonly stopShown: boolean;
+}): { "data-matter-voice-send"?: "voice" | "send" } {
+  if (input.hasContent) return { "data-matter-voice-send": "send" };
+  if (input.dictationAvailable && !input.stopShown) return { "data-matter-voice-send": "voice" };
+  return {};
+}
+
 export function useMatterComposerContextStrip(
   input: Omit<Parameters<typeof shouldShowMatterComposerContextStrip>[0], "shelfStyle">,
 ): boolean {
