@@ -20,6 +20,7 @@ import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixture
 import {
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
+  createChildThreadUserInputsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   APPROVAL_TEXT_LIMIT,
@@ -698,6 +699,55 @@ it("loads only child approvals and retains their destination across environments
   );
   expect(registry.get(approvalsAtom(parent))).toEqual([]);
   expect(readDetails).not.toHaveBeenCalled();
+  unmount();
+  registry.dispose();
+});
+
+it("loads only child questions and keeps the array while they are unchanged", () => {
+  const environmentId = EnvironmentId.make("local");
+  const parent = { environmentId, threadId: ThreadId.make("parent") };
+  const asking = { environmentId, threadId: ThreadId.make("asking") };
+  const approving = { environmentId, threadId: ThreadId.make("approving") };
+  const children = Atom.make([
+    {
+      ...presentThreadShell(environmentId, v2ThreadShell),
+      id: asking.threadId,
+      title: "Research",
+      hasPendingUserInput: true,
+    },
+    {
+      ...presentThreadShell(environmentId, v2ThreadShell),
+      id: approving.threadId,
+      title: "Build",
+      hasPendingApprovals: true,
+    },
+  ]);
+  const question = {
+    requestId: RuntimeRequestId.make("question"),
+    createdAt: "2026-10-19T00:00:00Z",
+    questions: [],
+    responseCapability: "live",
+    dismissible: false,
+  } as const;
+  const details = Atom.family((_key: string) =>
+    Atom.make<PendingThreadRequests | null>({ approvals: [], userInputs: [question] }),
+  );
+  const readDetails = vi.fn((ref: ScopedThreadRef) => details(threadKey(ref)));
+  const questionsAtom = createChildThreadUserInputsAtom({
+    childThreadInputsAtom: () => children,
+    pendingRequestsAtom: readDetails,
+  });
+  const registry = AtomRegistry.make();
+  const unmount = registry.mount(questionsAtom(parent));
+  const pending = registry.get(questionsAtom(parent));
+  expect(pending).toEqual([{ thread: asking, title: "Research", userInput: question }]);
+  // The approving child never gets a detail subscription.
+  expect(readDetails.mock.calls.map(([ref]) => ref)).toEqual([asking]);
+  registry.set(details(threadKey(asking)), { approvals: [], userInputs: [question] });
+  expect(registry.get(questionsAtom(parent))).toBe(pending);
+  registry.set(details(threadKey(asking)), { approvals: [], userInputs: [] });
+  expect(registry.get(questionsAtom(parent))).toEqual([]);
+  expect(registry.get(questionsAtom(null))).toEqual([]);
   unmount();
   registry.dispose();
 });
