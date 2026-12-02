@@ -1,0 +1,755 @@
+/* Native Mac: Settings, the chat work log, approvals, menus and the palette, scoped under
+   html[data-matter-native] (set by matter/shell.ts outside tests).
+
+   Not a new identity: Matter's own language (the Timeline sidebar's rows and raised card, the
+   composer's card and shelf, the kit's popups, the inset page card on the Shell material) carried
+   into the surfaces that still read as upstream, arranged the way a macOS app arranges them.
+   Settings takes the window like System Settings; grouped lists use the composer's card; menus
+   highlight in the kit accent like NSMenus; the palette is a Spotlight field. Structure lives in
+   apps/web/src/components/matter/look/a/. */
+
+/* ---------- Tokens: aliases of Matter's own ---------- */
+
+html[data-matter-native] {
+  /* Ink levels: the composer's text, the kit's muted and faint. */
+  --mla-ink: var(--foreground);
+  --mla-ink-2: color-mix(in srgb, var(--foreground) 72%, transparent);
+  --mla-ink-3: color-mix(in srgb, var(--foreground) 50%, transparent);
+  /* The composer card: raised surface, hairline, one soft shadow. */
+  --mla-card: var(--card);
+  --mla-card-line: rgb(0 0 0 / 7.5%);
+  --mla-card-shadow: 0 1px 2px rgb(20 22 30 / 5%);
+  --mla-line: rgb(0 0 0 / 7%);
+  /* The composer shelf, used as the recessed well. */
+  --mla-well: #f3f3f5;
+  --mla-well-line: rgb(0 0 0 / 6%);
+  --mla-hover: rgb(0 0 0 / 5%);
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
+  /* A push button on the card, like the composer's controls. */
+  --mla-button: #ffffff;
+  --mla-button-ring: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(20 22 30 / 9%);
+  --mla-col: 700px;
+}
+
+html.dark[data-matter-look="a"] {
+  --mla-ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
+  --mla-ink-3: color-mix(in srgb, var(--foreground) 52%, transparent);
+  --mla-card: #1c1c1c;
+  --mla-card-line: rgb(255 255 255 / 6%);
+  --mla-card-shadow: none;
+  --mla-line: rgb(255 255 255 / 7%);
+  --mla-well: #101010;
+  --mla-well-line: rgb(255 255 255 / 6%);
+  --mla-hover: rgb(255 255 255 / 6%);
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
+  --mla-button: #2a2a2a;
+  --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);
+}
+
+/* Custom themes keep their own surfaces. */
+html[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
+  --mla-card: var(--app-theme-surface-raised, var(--card));
+  --mla-card-line: var(--app-theme-toolbar-border, var(--border));
+}
+
+/* ======================================================================================
+   Settings: takes the window like System Settings
+   ====================================================================================== */
+
+@media (min-width: 768px) {
+  html[data-matter-native]
+    [data-slot="sidebar-wrapper"]:has(> [data-mla-settings])
+    > :is(
+      [data-slot="sidebar"],
+      [data-sidebar-control],
+      [data-matter-collapsed-header],
+      [data-matter-statusbar]
+    ) {
+    display: none !important;
+  }
+
+  html[data-matter-native] [data-slot="sidebar-wrapper"] > [data-mla-settings] {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    overflow: hidden;
+  }
+}
+
+html[data-matter-native] .mla-settings {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ---------- Source list: the Timeline sidebar's own card, rows and section labels ---------- */
+
+html[data-matter-native] .mla-nav {
+  display: flex;
+  width: 248px;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: var(--matter-frame-titlebar, 38px);
+}
+
+html[data-matter-native] .mla-nav .mla-nav-search {
+  cursor: text;
+}
+html[data-matter-native] .mla-nav .mla-nav-search:focus-within {
+  background: var(--mts-active);
+}
+html[data-matter-native] .mla-nav .mla-nav-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--mts-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+html[data-matter-native] .mla-nav .mla-nav-search input::placeholder {
+  color: var(--mts-muted);
+}
+html[data-matter-native] .mla-nav .mla-nav-search .mts-kbd {
+  opacity: 1;
+}
+html[data-matter-native] .mla-nav .mla-nav-search-clear {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mts-muted);
+  color: var(--sidebar);
+}
+html[data-matter-native] .mla-nav .mla-nav-search-clear svg {
+  width: 10px;
+  height: 10px;
+  color: inherit;
+  stroke-width: 3;
+}
+html[data-matter-native] .mla-nav .mla-nav-search-clear:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+html[data-matter-native] .mla-nav-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  scrollbar-width: none;
+}
+
+/* Rows sit on the sidebar's 16px icon rail and 38px text rail. */
+html[data-matter-native] .mla-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 11px;
+}
+html[data-matter-native] .mla-nav-group + .mla-nav-group:has(> .sr-only) {
+  margin-top: 14px;
+}
+html[data-matter-native] .mla-nav .mts-ni {
+  width: 100%;
+  flex: none;
+  cursor: default;
+}
+html[data-matter-native] .mla-nav .mts-ni[aria-current="page"] svg {
+  color: var(--mts-ink);
+}
+html[data-matter-native] .mla-nav .mla-nav-result {
+  height: auto;
+  min-height: 40px;
+  padding-block: 4px;
+}
+html[data-matter-native] .mla-nav .mla-nav-result[aria-selected="true"] {
+  background: var(--mts-active);
+  color: var(--mts-ink);
+}
+html[data-matter-native] .mla-nav-result-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+html[data-matter-native] .mla-nav-result-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-matter-native] .mla-nav-sub {
+  color: var(--mts-muted);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] .mla-nav-empty {
+  padding: 24px 16px;
+  color: var(--mts-muted);
+  text-align: center;
+}
+
+/* ---------- Content pane ---------- */
+
+html[data-matter-native] .mla-pane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  margin: var(--matter-frame-titlebar, 38px) var(--matter-shell-gap, 8px)
+    var(--matter-shell-gap, 8px) 0;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--matter-shell-radius, 10px);
+  background: var(--matter-canvas, var(--background));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  outline: none;
+}
+html.dark[data-matter-look="a"] .mla-pane {
+  border-color: rgb(255 255 255 / 6%);
+}
+
+html[data-matter-native] .mla-pane-head {
+  display: flex;
+  width: 100%;
+  max-width: calc(var(--mla-col) + 48px);
+  align-items: flex-end;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 30px 24px 6px;
+}
+html[data-matter-native] .mla-pane-titles {
+  min-width: 0;
+  flex: 1;
+}
+html[data-matter-native] .mla-pane-title {
+  color: var(--mla-ink);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 26px;
+}
+html[data-matter-native] .mla-pane-subtitle {
+  margin-top: 2px;
+  color: var(--mla-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+html[data-matter-native] .mla-pane-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 1px;
+}
+
+html[data-matter-native] [data-mla-settings] [data-settings-page-scroll] > div {
+  max-width: calc(var(--mla-col) + 48px);
+  gap: 28px;
+  padding: 16px 24px 72px;
+}
+
+/* Page-level lines (the scope sentence) share the section headings' lane. */
+html[data-matter-native] [data-mla-settings] [data-settings-page-scroll] > div > p.px-3 {
+  padding-inline: 2px;
+}
+
+/* ---------- Grouped inset lists ---------- */
+
+/* Section headings sit just above their group, in the group's lane. */
+html[data-matter-native] [data-mla-settings] section:has(> [data-slot="settings-group"]) {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+html[data-matter-native] [data-mla-settings] section > div[data-settings-scroll-target] {
+  min-height: 20px;
+  padding-inline: 2px;
+}
+html[data-matter-native] [data-mla-settings] [data-settings-page-scroll] h3.text-base.font-semibold,
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-page-scroll]
+  div:has(> h3.text-base.font-semibold) {
+  padding-inline: 2px;
+}
+html[data-matter-native] [data-mla-settings] [data-settings-page-scroll] h3.text-base.font-semibold,
+html[data-matter-native] [data-mla-settings] section > div[data-settings-scroll-target] h2 {
+  min-height: 20px;
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-mla-settings] section > div[data-settings-scroll-target] > * {
+  min-height: 20px;
+}
+
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"].rounded-xl {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Rows divide with inset hairlines, like a grouped form. */
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"].rounded-xl > * + * {
+  border-top-color: transparent !important;
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-origin: border-box;
+  background-position: 14px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 28px) 1px;
+}
+
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] {
+  padding-inline: 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].py-3 {
+  padding-block: 10px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] h3 {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] h3 + * {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] p.text-xs {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* Value controls on the right: popup buttons and push buttons. */
+html[data-matter-native] [data-mla-settings] [data-slot="select-trigger"]:not(.border-transparent) {
+  min-height: 24px;
+  height: 24px;
+  padding-inline: 9px 6px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="select-trigger"]:not(.border-transparent)::before {
+  display: none;
+}
+
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is(.border-input, .bg-background) {
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+}
+
+/* Folded sections: a disclosure row. */
+html[data-matter-native] [data-mla-settings] [data-slot="collapsible-trigger"] {
+  font-size: 13px;
+}
+
+/* ---------- Appearance: theme preview tiles ---------- */
+
+html[data-matter-native] [data-theme-mode-tiles] {
+  gap: 20px;
+  padding: 4px 2px 6px;
+}
+html[data-matter-native] [data-theme-mode-tiles] > button {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000;
+}
+html[data-matter-native] [data-theme-mode-tiles] > button > :first-child {
+  overflow: hidden;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px var(--mla-line),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+  transition: box-shadow 160ms ease;
+}
+html[data-matter-native] [data-theme-mode-tiles] > button[aria-pressed="true"] > :first-child {
+  box-shadow:
+    0 0 0 2px var(--matter-canvas, var(--background)),
+    0 0 0 5px var(--mk-accent),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+html[data-matter-native] [data-theme-mode-tiles] > button:focus-visible {
+  outline: none;
+}
+html[data-matter-native] [data-theme-mode-tiles] > button:focus-visible > :first-child {
+  box-shadow:
+    0 0 0 2px var(--matter-canvas, var(--background)),
+    0 0 0 5px var(--mla-focus);
+}
+html[data-matter-native] [data-theme-mode-tiles] > button > span {
+  font-size: 12px;
+  font-weight: 400;
+}
+html[data-matter-native] [data-theme-mode-tiles] > button[aria-pressed="true"] > span {
+  color: var(--mla-ink);
+  font-weight: 600;
+}
+
+/* Narrow windows: the source list becomes an icon rail. */
+@media (max-width: 767px) {
+  html[data-matter-native] .mla-nav {
+    width: 56px;
+  }
+  html[data-matter-native] .mla-nav :is(.mla-nav-search, .mts-sec, .mts-ni > span, .mts-kbd) {
+    display: none;
+  }
+  html[data-matter-native] .mla-nav .mts-ni {
+    justify-content: center;
+  }
+  html[data-matter-native] .mla-nav .mts-ni[data-primary] {
+    margin-bottom: 0;
+  }
+  html[data-matter-native] .mla-nav .mts-ni[data-primary]::after {
+    display: none;
+  }
+  html[data-matter-native] .mla-nav-list {
+    padding: 0 8px;
+  }
+  html[data-matter-native] .mla-pane {
+    margin: 0;
+    border-radius: 0;
+  }
+  html[data-matter-native] .mla-pane-head {
+    padding-top: 20px;
+  }
+}
+
+/* ======================================================================================
+   Chat timeline
+   ====================================================================================== */
+
+/* Quiet single lines: glyph, secondary ink, tertiary detail. */
+html[data-matter-native]
+  :is(
+    [data-timeline-row-kind="work"],
+    [data-timeline-row-kind="work-live"],
+    [data-timeline-row-kind="work-toggle"],
+    [data-timeline-row-kind="thinking"]
+  )
+  :is([data-work-entry-id], [data-matter-wl-group])
+  > :first-child,
+html[data-matter-native] [data-timeline-row-kind="work-toggle"] [data-matter-wl-group] {
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-matter-wl-verb] {
+  color: var(--mla-ink-2);
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-wl-target] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native]
+  :is([data-work-entry-id], [data-matter-wl-group], [data-v2-item-type="approval_request"])
+  .size-6
+  svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-wl-duration] {
+  color: var(--mla-ink-3);
+  opacity: 1;
+}
+
+/* The group summary and "Worked for" read as a muted disclosure line. */
+html[data-matter-native] [data-timeline-row-kind="work-toggle"] [data-matter-wl-group] .truncate,
+html[data-matter-native] [data-timeline-row-kind="turn-fold"] button {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-timeline-row-kind="working"] {
+  color: var(--mla-ink-3);
+}
+
+/* An open group hangs its rows off a hairline in the glyph lane, like a disclosure tree. */
+html[data-matter-native] [data-timeline-row-kind="work"] [data-tool-group-scroll] {
+  margin-inline-start: 13px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--mla-line);
+  border-radius: 0;
+}
+
+/* Expanded detail hangs on the row's text rail; command output sits in a recessed well. */
+html[data-matter-native] [data-work-entry-id] [data-v2-item-inspector] {
+  margin-inline-start: 26px;
+}
+html[data-matter-native] [data-v2-item-inspector] > .font-mono:has(> pre) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow:
+    inset 0 0 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+}
+html[data-matter-native] [data-v2-item-inspector] > .font-mono > pre {
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+/* ---------- Request and approval cards: grouped panels ---------- */
+
+html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:first-child {
+  align-items: center;
+}
+html[data-matter-native] [data-v2-item-type="approval_request"] [data-approval-detail] {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--mla-well);
+  box-shadow:
+    inset 0 0 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:last-child {
+  gap: 10px;
+  margin-inline-start: 30px;
+  padding-bottom: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]
+  > div:last-child
+  > span {
+  color: var(--mla-ink-2);
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]
+  > div:last-child
+  > div {
+  gap: 8px;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]
+  > div:last-child
+  > div
+  > span:first-child {
+  font-size: 12px;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]
+  > div:last-child
+  > div
+  > span[aria-hidden] {
+  display: none;
+}
+
+/* Push buttons, primary rightmost. */
+html[data-matter-native] [data-v2-item-type="approval_request"] [data-matter-approval-action] {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none !important;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"]
+  [data-matter-approval-action]:not([data-slot="button"]):is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
+}
+html[data-matter-native] [data-matter-approval-action=""] {
+  order: 1;
+  margin-inline-start: auto;
+}
+html[data-matter-native] [data-matter-approval-action="decline"] {
+  order: 2;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"]
+  [data-matter-approval-action="accept"]:not([data-slot="button"]) {
+  order: 3;
+  background: var(--mk-accent);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 18%),
+    0 0 0 0.5px rgb(0 0 0 / 12%),
+    0 1px 1px rgb(0 0 0 / 10%);
+  color: #fff;
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"]
+  [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--mk-accent) 88%, black);
+}
+html[data-matter-native]
+  [data-v2-item-type="approval_request"]
+  [data-matter-approval-action]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* ======================================================================================
+   Menus: NSMenu rhythm on the kit's own surfaces and highlight
+   ====================================================================================== */
+
+html[data-matter-native]
+  :is(
+    [data-slot="menu-popup"],
+    [data-slot="select-popup"],
+    [data-slot="combobox-popup"],
+    [data-slot="popover-popup"]:not([data-variant="panel"]),
+    .mk-menu
+  ) {
+  --mk-glass-blur: 36px;
+  font-size: 13px;
+}
+
+html[data-matter-native] :is([data-slot="menu-popup"], .mk-menu) > *,
+html[data-matter-native] [data-slot="select-list"] {
+  padding: 5px;
+}
+
+html[data-matter-native]
+  :is(
+    [data-slot="menu-item"],
+    [data-slot="menu-checkbox-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-sub-trigger"],
+    [data-slot="select-item"],
+    .mk-menu-item
+  ) {
+  min-height: 24px;
+  gap: 7px;
+  padding-block: 2px;
+  font-size: 13px;
+}
+
+/* Icon column: 16px glyphs in the label's ink, muted. */
+html[data-matter-native]
+  :is(
+    [data-slot="menu-item"],
+    [data-slot="menu-checkbox-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-sub-trigger"],
+    .mk-menu-item
+  )
+  > svg:first-child {
+  width: 15px;
+  height: 15px;
+  color: var(--mla-ink-2);
+}
+
+html[data-matter-native] :is([data-slot="menu-shortcut"], .mk-menu-hint) {
+  margin-inline-start: auto;
+  padding-inline-start: 16px;
+  color: var(--mla-ink-3);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+}
+
+html[data-matter-native]
+  :is(
+    .mk-menu-sep,
+    [data-slot="menu-popup"] [data-slot="separator"],
+    [data-slot="menu-separator"]
+  ) {
+  margin: 5px 10px;
+  background: var(--mla-line);
+}
+
+html[data-matter-native]
+  :is(.mk-menu-label, [data-slot="menu-label"], [data-slot="menu-group-label"]) {
+  padding: 4px 8px 2px;
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ======================================================================================
+   Command palette: Spotlight
+   ====================================================================================== */
+
+html[data-matter-native] [data-slot="command-dialog-popup"] {
+  max-width: 680px;
+}
+
+/* The field is the hero: big, bare, with a large glyph. */
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="autocomplete-input"] {
+  height: 52px;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+html[data-matter-native]
+  [data-slot="command-dialog-popup"]
+  [data-slot="autocomplete-start-addon"]
+  svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-matter-native]
+  [data-slot="command-dialog-popup"]
+  > div:first-child:has([data-slot="autocomplete-input"]),
+html[data-matter-native]
+  [data-slot="command-dialog-popup"]
+  div:has(> [data-slot="autocomplete-input"], > div > [data-slot="autocomplete-input"]) {
+  border-bottom-color: var(--mla-line);
+}
+
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="command-group-label"] {
+  padding: 10px 10px 4px;
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="command-item"] {
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="command-item"] .text-sm {
+  font-size: 14px;
+}
+/* Spotlight's field is bare: no focus ring inside the panel. */
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="input-control"] {
+  box-shadow: none !important;
+}
+html[data-matter-native] [data-slot="command-dialog-popup"] [data-slot="command-shortcut"] {
+  color: var(--mla-ink-3);
+  font-size: 12.5px;
+}
+html[data-matter-native] [data-slot="command-footer"] {
+  font-size: 11.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-theme-mode-tiles] > button > :first-child {
+    transition: none;
+  }
+}

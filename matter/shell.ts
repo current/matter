@@ -14,6 +14,7 @@ export function matterShellPlugin(): Plugin {
         code:
           `import { startMatterUiFont } from "./matterUiFont";\nstartMatterUiFont();\n` +
           `import { startMatterComposerAppearance } from "./matterComposerAppearance";\nstartMatterComposerAppearance();\n` +
+          `document.documentElement.dataset.matterNative = "";\n` +
           `${code}\nimport "../../../matter/shell.css";\n`,
         map: null,
       };
