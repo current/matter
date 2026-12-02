@@ -554,6 +554,91 @@ html[data-matter-native]
   margin-inline-end: -8px;
 }
 
+/* Phones: the icon menu is 28px there (upstream's touch size), so it gives back 2px more to keep
+   its glyph on the same 14px inset. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]
+    [data-slot="menu-trigger"][data-size^="icon"]:last-child {
+    margin-inline-end: -10px;
+  }
+}
+
+/* Phones leave a saved machine's text ~130px beside its switch and menu, too little for the
+   address, status, Routes and Permissions on one line: the controls sit on the title's line and
+   the subtitle runs under them in two lines, the status line truncating the address first. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status]) {
+    align-items: start;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > svg:first-child {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2) {
+    display: contents;
+  }
+  /* display: contents drops the text column's own dimming, so its lines take it. */
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div.opacity-60:nth-child(2)
+    > * {
+    opacity: 0.6;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2)
+    > p {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2)
+    > :not(p) {
+    grid-column: 2 / 4;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(3) {
+    grid-area: 1 / 3;
+    align-self: center;
+    margin-block: -4px;
+  }
+  html[data-matter-native] [data-mla-settings] [data-environment-status] {
+    flex: 1 0 100%;
+  }
+  html[data-matter-native] [data-mla-settings] [data-environment-status] + [aria-hidden] {
+    display: none;
+  }
+  html[data-matter-native] [data-mla-settings] :has(> [data-environment-status]) {
+    flex-wrap: wrap;
+  }
+  /* The status never shrinks while address is left; a status wider than the line truncates on
+     its own past the address's first few characters, so its " · " never leads the line. */
+  html[data-matter-native] [data-mla-settings] [data-environment-status] > :first-child {
+    min-width: 4em;
+  }
+  html[data-matter-native] [data-mla-settings] [data-environment-status] > :nth-child(2) {
+    max-width: calc(100% - 13px - 4em);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 /* A section header's trailing text button (Add environment) gives back its padding and edge, so
    its words end on the headings' lane as the title's begin on it. */
 html[data-matter-native]

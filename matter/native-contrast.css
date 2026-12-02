@@ -61,10 +61,20 @@ html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] {
 html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] > svg {
   color: var(--mfs-warning);
 }
-/* Timeline's amber words (Approval, No activity, the Needs you header) were 4.2:1 on a selected
-   row; leaning further toward the ink keeps 4.8:1 there and the theme's own hue. */
+/* Timeline's amber words (Approval, No activity, the Needs you header and pill) take the same
+   ink as the Default rail's, which holds 4.9:1 on a selected row; dark keeps the bright amber the
+   Default rail draws. */
 html[data-matter-native]:not(.dark) .mts.mlf {
-  --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 62%, var(--mts-ink));
+  --mlf-needs-ink: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark) .mlf-menu-needs {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native].dark .mts.mlf {
+  --mlf-needs-ink: var(--mts-needs);
+}
+html[data-matter-native].dark .mlf-menu-needs {
+  color: #fbbf24;
 }
 
 /* Faded muted words (/50 to /90) read as the secondary ink. */

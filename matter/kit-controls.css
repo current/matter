@@ -447,7 +447,12 @@ html[data-matter-native]
   filter: brightness(0.97);
 }
 
-.dark :is(a, button)[data-slot="badge"]:hover {
+/* White words on a solid badge lose contrast as its fill brightens, so those keep the darkening. */
+.dark
+  :is(a, button)[data-slot="badge"]:not(
+    [data-variant="default"],
+    [data-variant="destructive"]
+  ):hover {
   filter: brightness(1.15);
 }
 

@@ -2014,28 +2014,13 @@ html[data-matter-native] [data-mns-account-email] > * {
   min-width: 0;
 }
 
-/* The wizard's first-step Cancel is a push button like Back and its neighbours, not a bare word. */
-html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"] {
-  border-color: var(--input);
-  background-color: var(--popover);
-  color: var(--foreground);
-}
-html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:focus-visible) {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-}
-html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:disabled)::before {
-  box-shadow: 0 1px rgb(0 0 0 / 4%);
-}
-html.dark[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:not(:disabled)::before {
-  box-shadow: 0 -1px rgb(255 255 255 / 6%);
-}
-html.dark[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"] {
-  background-color: color-mix(in srgb, var(--input) 32%, transparent);
-}
-html[data-matter-native] [data-mns-cancel][data-variant="ghost-muted"]:is(:hover, [data-pressed]) {
-  background-color: color-mix(in srgb, var(--accent) 50%, var(--popover));
-}
-html.dark[data-matter-native]
-  [data-mns-cancel][data-variant="ghost-muted"]:is(:hover, [data-pressed]) {
-  background-color: color-mix(in srgb, var(--input) 64%, transparent);
+/* The wizard's Cancel and Back are the shared push button (native-mac.css); in the footer they keep
+   their neighbours' upstream size, so Next and Configure manually stay level with them. The extra
+   [data-slot] outranks kit-overlays.css's outline for the button beside the primary. */
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel][data-slot="button"] {
+  border-color: transparent;
+  height: revert-layer;
+  padding-inline: revert-layer;
+  border-radius: revert-layer;
+  font-size: revert-layer;
 }
