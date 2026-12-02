@@ -458,7 +458,7 @@ function DevicesStep() {
   );
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-lg border" data-matter-onboarding-devices="">
       <CloudEnvironmentConnectRows
         primaryEnvironmentId={primaryEnvironment?.environmentId ?? null}
         savedEnvironments={savedEnvironments}

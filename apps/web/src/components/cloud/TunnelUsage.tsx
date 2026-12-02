@@ -133,7 +133,7 @@ export function TunnelLimitAlert({
       </Button>
     ) : null;
   return (
-    <Alert variant="warning">
+    <Alert variant="warning" data-matter-tunnel-limit="">
       <TriangleAlertIcon />
       <AlertTitle>
         <T>You&apos;re out of tunnels (they cost us money).</T>

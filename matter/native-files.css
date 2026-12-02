@@ -46,6 +46,43 @@ html[data-matter-native] [data-matter-ref-chip]:focus-visible {
 }
 
 /* ======================================================================================
+   Workflows: the run's header and step rows
+   ====================================================================================== */
+
+/* The title keeps a readable line: in a feed too narrow to leave it about 15em beside the state and
+   Stop, the title takes the whole line and they move under it together. */
+html[data-matter-native] [data-matter-run-head] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+@container feed (width < 26rem) {
+  html[data-matter-native] [data-matter-run-title] {
+    flex-basis: 100%;
+  }
+}
+
+/* A step's name keeps its room: the verb gives way first, then the name, and the note beside the
+   name only fills what is left. The name and note start from the name's own width (at most 60% of
+   the row), and the note counts for nothing in it, so a long note never pushes the verb out.
+   Upstream's 60% cap on the name only stops a long name from hiding its note. */
+html[data-matter-native] [data-matter-step-text] {
+  flex-basis: calc-size(max-content, min(size, 60%));
+}
+html[data-matter-native] [data-matter-step-name] {
+  flex-shrink: 1;
+  max-width: max(60%, 12em);
+}
+html[data-matter-native] [data-matter-step-note] {
+  flex: 1 1 0;
+  contain: inline-size;
+}
+/* So large that the name gives up no fraction of a pixel (an ellipsis) while the verb has any. */
+html[data-matter-native] [data-matter-step-verb] {
+  flex-shrink: 100000;
+  min-width: 0;
+}
+
+/* ======================================================================================
    Workflows: a question that waits on you is the timeline's approval panel
    ====================================================================================== */
 
@@ -54,6 +91,49 @@ html[data-matter-native] [data-matter-ref-chip]:focus-visible {
 html[data-matter-native] [data-matter-feed-card="ask"] {
   border-radius: 13px;
   box-shadow: var(--mla-card-shadow);
+}
+
+/* Under its step, the card runs from the step's name to the durations' edge. The step row
+   (TimelineRow) starts its name past the mark's `size-5` and its `gap-2.5` (30px), a branch's rows
+   add their `ps-1` (34px), and the durations end inside the row's `pe-2` (8px), plus the pointer's
+   `w-3` and its `gap-2.5` once the feed is wide (`@2xl/feed`, 30px). */
+html[data-matter-native] [data-matter-step-ask] {
+  margin-inline: 30px 8px;
+}
+html[data-matter-native] [data-matter-step-branch] [data-matter-step-ask] {
+  margin-inline-start: 34px;
+}
+@container feed (min-width: 42rem) {
+  html[data-matter-native] [data-matter-step-ask] {
+    margin-inline-end: 30px;
+  }
+}
+
+/* Under the steps (below @2xl/feed), What happened's hairline ends where the step rows' durations
+   do, inside the rows' `pe-2`, not at the column's outer edge. */
+@container feed (width < 42rem) {
+  html[data-matter-native] [data-matter-run-detail] {
+    border-top-color: transparent;
+    background: linear-gradient(var(--border), var(--border)) 0 0 / calc(100% - 8px) 1px no-repeat
+      border-box;
+  }
+}
+
+/* A choice's description sits beside its own button, in its own column, so it never reads as
+   another choice's. A choice that doesn't fit beside the one before wraps whole to the card's
+   edge; only a line too short for 12em of description puts it under its button. */
+html[data-matter-native] [data-matter-choice] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-matter-native] [data-matter-choice-note] {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-width: none;
 }
 
 /* A definitions problem leads with the timeline banners' round glyph well (native-chatheader.css),
@@ -94,17 +174,92 @@ html[data-matter-native] [data-matter-workflow-problem]::after {
    Workflows: the pane beside a run has the right panel's segmented tab track
    ====================================================================================== */
 
+/* Its 2px rim is a transparent border on the track's fill rather than padding, so a tab cut by
+   scrolling is clipped inside the rim, on the tabs' own 7px corner. */
 html[data-matter-native] [data-matter-pane-tabs] {
   gap: 2px;
-  padding: 2px;
+  border: 2px solid transparent;
   border-radius: 9px;
   background: var(--mnp-track);
 }
-/* The track is the tab list, which is also its scroller, so its tabs shrink like Safari's
-   rather than scroll and cut a tab at its rounded ends: the label gives way first, then the glyph,
-   and the close button always stays. */
+/* Tabs past the track's ends fade as the right panel's do (native-panel.css): over up to 4rem, as
+   far as the strip scrolls that way, the outer third clear. The tab list is its own scroller, so a
+   scroll timeline drives the fade, and the fill moves to a box anchored behind it (the bar's
+   ::before) so the mask leaves the rounded ends whole. The open tab scrolls in clear of a fade. */
+@property --mnf-tab-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --mnf-tab-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes mnf-tab-fade-start {
+  from {
+    --mnf-tab-fade-start: 0px;
+  }
+  to {
+    --mnf-tab-fade-start: 4rem;
+  }
+}
+@keyframes mnf-tab-fade-end {
+  from {
+    --mnf-tab-fade-end: 4rem;
+  }
+  to {
+    --mnf-tab-fade-end: 0px;
+  }
+}
+@supports (anchor-name: --a) and (animation-timeline: scroll()) {
+  html[data-matter-native] [data-matter-pane-bar] {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --mnf-pane-tabs;
+  }
+  html[data-matter-native] [data-matter-pane-bar]::before {
+    position: absolute;
+    position-anchor: --mnf-pane-tabs;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    z-index: -1;
+    border-radius: 9px;
+    background: var(--mnp-track);
+    content: "";
+    pointer-events: none;
+  }
+  html[data-matter-native] [data-matter-pane-tabs] {
+    anchor-name: --mnf-pane-tabs;
+    scroll-padding-inline: 4rem;
+    background: none;
+    animation:
+      mnf-tab-fade-start linear both,
+      mnf-tab-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 4rem,
+      calc(100% - 4rem) 100%;
+    mask-image: linear-gradient(
+      to right,
+      transparent calc(var(--mnf-tab-fade-start) / 3),
+      black var(--mnf-tab-fade-start),
+      black calc(100% - var(--mnf-tab-fade-end)),
+      transparent calc(100% - var(--mnf-tab-fade-end) / 3)
+    );
+  }
+  html[data-matter-native] [data-matter-pane-tabs]:focus-visible {
+    mask-image: none;
+  }
+}
+/* The track is the tab list, which is also its scroller. Its tabs shrink like Safari's, the label
+   giving way first but never below a few letters (a shorter tab keeps its own width); past that
+   the track scrolls. */
 html[data-matter-native] [data-matter-pane-tab] {
   flex-shrink: 1;
+  min-width: calc-size(max-content, min(size, 7.5em));
   height: 24px;
   border-radius: 7px;
   color: var(--mnp-ink-2);

@@ -467,7 +467,7 @@ function GuestThread({
           }}
         >
           {({ scrollToEnd }) => (
-            <div className={cn(LANE, "shrink-0 pb-4")}>
+            <div className={cn(LANE, "shrink-0 pb-4")} data-matter-guest-composer="">
               <GuestComposer shareId={shareId} model={model} onSent={scrollToEnd} />
             </div>
           )}

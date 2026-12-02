@@ -208,6 +208,7 @@ export function ThreadLineageWorkflowRow({
         >
           <ChevronDownIcon
             aria-hidden
+            data-matter-lineage-chevron="split"
             className={cn(
               "size-3.5 text-muted-foreground transition-transform",
               expanded && "rotate-180",

@@ -456,10 +456,14 @@ export function CloudEnvironmentConnectRows({
       );
     }
     return (
-      <div key={environment.environmentId} className={ITEM_ROW_CLASSNAME}>
+      <div
+        key={environment.environmentId}
+        className={ITEM_ROW_CLASSNAME}
+        data-matter-env-connect-row=""
+      >
         <div className={ITEM_ROW_INNER_CLASSNAME}>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0" data-matter-env-connect-text="">
+            <div className="flex items-center gap-2" data-matter-env-connect-title="">
               <ConnectionStatusDot
                 dotClassName={dotClassName}
                 pingClassName={
@@ -489,10 +493,14 @@ export function CloudEnvironmentConnectRows({
                 aria-hidden
                 kind={machineKind}
                 className="size-4 shrink-0 text-muted-foreground"
+                data-matter-env-connect-icon=""
               />
-              <p className="truncate text-sm font-medium">{environment.label}</p>
+              <p className="truncate text-sm font-medium" data-matter-env-connect-name="">
+                {environment.label}
+              </p>
             </div>
             <p
+              data-matter-env-connect-status=""
               className={cn(
                 "mt-1 truncate text-xs",
                 savedConnection?.tone === "error" ||
