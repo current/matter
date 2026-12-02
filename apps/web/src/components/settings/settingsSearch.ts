@@ -365,7 +365,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island",
     title: msg("Matter Island"),
-    to: "/settings/voice",
+    to: "/settings/general",
     targetId: "matter-island",
     desktopOnly: true,
     searchTerms: [

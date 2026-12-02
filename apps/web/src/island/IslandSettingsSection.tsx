@@ -98,7 +98,7 @@ const TTS_PROVIDER_OPTIONS: ReadonlyArray<{
   readonly value: VoiceTtsProvider;
   readonly label: string;
 }> = [
-  { value: "auto", label: msg("Auto (ElevenLabs, Deepgram, OpenAI, macOS, Browser)") },
+  { value: "auto", label: msg("Auto") },
   { value: "elevenlabs", label: msg("ElevenLabs") },
   { value: "deepgram", label: msg("Deepgram Aura-2") },
   { value: "openai", label: msg("OpenAI TTS") },
@@ -254,10 +254,125 @@ async function fetchAndPlayVoicePreview(
   }
 }
 
+/** Settings → General: the notch island, desktop only. */
 export function IslandSettingsSection() {
   const gt = useGT();
   const messages = useMessages();
   const islandBridge = window.desktopBridge?.island;
+  const settings = useIslandSettings();
+  const [previewListening, setPreviewListening] = useState(false);
+  if (!islandBridge) return null;
+  const activeShortcut =
+    SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
+
+  return (
+    <SettingsSection id="matter-island" title={gt("Matter Island")}>
+      <SettingsRow
+        title={gt("Notch island")}
+        description={gt(
+          "Answer agents, capture a prompt or task, and drop files at the notch without leaving the app you are in.",
+        )}
+        control={
+          <Switch
+            checked={settings.enabled}
+            onCheckedChange={(checked) => updateIslandSettings({ enabled: checked })}
+            aria-label={gt("Enable Matter Island")}
+          />
+        }
+      />
+
+      {settings.enabled ? (
+        <>
+          <SettingsRow
+            title={gt("Global shortcut")}
+            description={gt(
+              "Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.",
+            )}
+            control={
+              <Select
+                value={settings.shortcut}
+                onValueChange={(value) => {
+                  if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt("Island global shortcut")}>
+                  <SelectValue>{messages(activeShortcut.label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {SHORTCUT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <span className="flex flex-col">
+                        <span>{messages(option.label)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {messages(option.hint)}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+
+          <SettingsRow
+            title={gt("Agent status at the notch")}
+            description={gt(
+              "Show who is working beside the notch, and peek for a moment when an agent needs you.",
+            )}
+            control={
+              <Switch
+                checked={settings.showNotifications}
+                onCheckedChange={(checked) => updateIslandSettings({ showNotifications: checked })}
+                aria-label={gt("Enable notch notifications")}
+              />
+            }
+          />
+
+          <SettingsRow
+            title={gt("Voice visual")}
+            description={gt(
+              "The wave in the notch while you dictate or Voice Mode is listening or speaking.",
+            )}
+            control={
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setPreviewListening((prev) => !prev)}
+                >
+                  {previewListening ? <T>Idle</T> : <T>Preview active</T>}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => void islandBridge.openPanel({ startVoice: false })}
+                >
+                  <T>Open Island</T>
+                </Button>
+              </div>
+            }
+          >
+            <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-border/70 bg-popover">
+              <SiriWaveVisual
+                state={previewListening ? "listening" : "idle"}
+                level={previewListening ? 0.65 : 0.15}
+                width={180}
+                height={72}
+              />
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+/** Settings → Voice: Voice Assistant, Voice Mode and spoken replies. */
+export function VoiceAssistantSettingsSections() {
+  const gt = useGT();
+  const messages = useMessages();
   const settings = useIslandSettings();
   const va = settings.voiceAssistant;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -265,7 +380,6 @@ export function IslandSettingsSection() {
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
 
-  const [previewListening, setPreviewListening] = useState(false);
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
   const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
@@ -428,8 +542,6 @@ export function IslandSettingsSection() {
     }
   };
 
-  const activeShortcut =
-    SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
   const activeDefaultMode =
     DEFAULT_MODE_OPTIONS.find((item) => item.value === va.defaultMode) ?? DEFAULT_MODE_OPTIONS[0]!;
   const activeTtsProvider =
@@ -481,111 +593,6 @@ export function IslandSettingsSection() {
 
   return (
     <>
-      {islandBridge ? (
-        <SettingsSection id="matter-island" title={gt("Matter Island")}>
-          <SettingsRow
-            title={gt("Notch island")}
-            description={gt(
-              "Answer agents, capture a prompt or task, and drop files at the notch without leaving the app you are in.",
-            )}
-            control={
-              <Switch
-                checked={settings.enabled}
-                onCheckedChange={(checked) => updateIslandSettings({ enabled: checked })}
-                aria-label={gt("Enable Matter Island")}
-              />
-            }
-          />
-
-          {settings.enabled ? (
-            <>
-              <SettingsRow
-                title={gt("Global shortcut")}
-                description={gt(
-                  "Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.",
-                )}
-                control={
-                  <Select
-                    value={settings.shortcut}
-                    onValueChange={(value) => {
-                      if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
-                    }}
-                  >
-                    <SelectTrigger size="sm" aria-label={gt("Island global shortcut")}>
-                      <SelectValue>{messages(activeShortcut.label)}</SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup align="end" alignItemWithTrigger={false}>
-                      {SHORTCUT_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          <span className="flex flex-col">
-                            <span>{messages(option.label)}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {messages(option.hint)}
-                            </span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                }
-              />
-
-              <SettingsRow
-                title={gt("Agent status at the notch")}
-                description={gt(
-                  "Show who is working beside the notch, and peek for a moment when an agent needs you.",
-                )}
-                control={
-                  <Switch
-                    checked={settings.showNotifications}
-                    onCheckedChange={(checked) =>
-                      updateIslandSettings({ showNotifications: checked })
-                    }
-                    aria-label={gt("Enable notch notifications")}
-                  />
-                }
-              />
-
-              <SettingsRow
-                title={gt("Voice visual")}
-                description={gt(
-                  "The wave in the notch while you dictate or Voice Mode is listening or speaking.",
-                )}
-                control={
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => setPreviewListening((prev) => !prev)}
-                    >
-                      {previewListening ? <T>Idle</T> : <T>Preview active</T>}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => void islandBridge.openPanel({ startVoice: false })}
-                    >
-                      <T>Open Island</T>
-                    </Button>
-                  </div>
-                }
-              >
-                <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-border/70 bg-popover">
-                  <SiriWaveVisual
-                    state={previewListening ? "listening" : "idle"}
-                    level={previewListening ? 0.65 : 0.15}
-                    width={180}
-                    height={72}
-                  />
-                </div>
-              </SettingsRow>
-            </>
-          ) : null}
-        </SettingsSection>
-      ) : null}
-
       <SettingsSection id="matter-voice-assistant" title={gt("Voice Assistant & Voice Mode")}>
         <SettingsRow
           title={gt("Hands-Free Voice Mode")}
@@ -643,28 +650,30 @@ export function IslandSettingsSection() {
             "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.",
           )}
           control={
-            <Select
-              value={va.ttsProvider}
-              onValueChange={(value) => {
-                if (value) {
-                  updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt("Spoken voice provider")}>
-                <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {TTS_PROVIDER_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {messages(option.label)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+            <div className="flex items-center gap-2">
+              {testVoiceButton}
+              <Select
+                value={va.ttsProvider}
+                onValueChange={(value) => {
+                  if (value) {
+                    updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt("Spoken voice provider")}>
+                  <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {TTS_PROVIDER_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {messages(option.label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
           }
         >
-          <div className="mt-3 flex items-center gap-2">{testVoiceButton}</div>
           {credentialFeedbackLine}
         </SettingsRow>
 

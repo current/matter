@@ -1465,7 +1465,7 @@ export function MatterIslandHost() {
         return;
       }
       case "open-island-settings": {
-        void navigate({ to: "/settings/voice", hash: "matter-island" });
+        void navigate({ to: "/settings/general", hash: "matter-island" });
         return;
       }
       case "submit-capture": {

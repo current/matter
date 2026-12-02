@@ -188,9 +188,8 @@ describe("AddonsSettingsPanel", () => {
     await expect
       .element(page.getByRole("switch", { name: "Enable Voice Assistant" }))
       .not.toBeChecked();
-    expect(screen.container.querySelectorAll("[data-addon-status]")).toHaveLength(
-      MATTER_ADDON_MANIFESTS.length,
-    );
+    // Off add-ons show only their switch; a status appears once one is on.
+    expect(screen.container.querySelectorAll("[data-addon-status]")).toHaveLength(0);
   });
 
   it("turns an add-on on, shows its server status, and offers its settings", async () => {

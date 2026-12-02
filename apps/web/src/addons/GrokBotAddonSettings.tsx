@@ -93,7 +93,8 @@ export function GrokBotAddonSettings({
   const statusText = busy
     ? gt("Testing the connection…")
     : connected
-      ? (status.detail ?? gt("Grok Bot is ready."))
+      ? // The row's status already says Connected; only a detail adds anything.
+        (status.detail ?? null)
       : status.kind === "connecting"
         ? gt("Connecting to Grok Bot…")
         : status.kind === "app_unavailable"
@@ -104,24 +105,26 @@ export function GrokBotAddonSettings({
 
   return (
     <div className="flex flex-col gap-3 pb-3 text-sm" data-grok-bot-settings="">
-      <p
-        role="status"
-        data-grok-bot-status={status.kind}
-        className={cn("flex min-w-0 items-center gap-2", "text-muted-foreground")}
-      >
-        {busy ? (
-          <Spinner size="xs" aria-hidden="true" />
-        ) : connected ? null : (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              STATUS_DOT[status.kind] ?? "bg-warning",
-            )}
-          />
-        )}
-        <span className="min-w-0">{statusText}</span>
-      </p>
+      {statusText === null ? null : (
+        <p
+          role="status"
+          data-grok-bot-status={status.kind}
+          className={cn("flex min-w-0 items-center gap-2", "text-muted-foreground")}
+        >
+          {busy ? (
+            <Spinner size="xs" aria-hidden="true" />
+          ) : connected ? null : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                STATUS_DOT[status.kind] ?? "bg-warning",
+              )}
+            />
+          )}
+          <span className="min-w-0">{statusText}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">
