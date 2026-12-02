@@ -1068,11 +1068,12 @@ export function makeDesignToolOperations(input: {
         selection: {
           workId: selection.workId,
           pageId: selection.pageId,
-          items: items.map((item) =>
-            item.layerId === null
+          items: items.map(({ breakpoint, ...item }) => ({
+            ...(item.layerId === null
               ? { kind: "frame", frameId: item.frameId }
-              : { kind: "layer", frameId: item.frameId, layerId: item.layerId, tag: item.tag },
-          ),
+              : { kind: "layer", frameId: item.frameId, layerId: item.layerId, tag: item.tag }),
+            ...(breakpoint === null ? {} : { breakpoint }),
+          })),
         },
       };
     },

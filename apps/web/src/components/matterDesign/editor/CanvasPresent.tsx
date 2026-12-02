@@ -24,7 +24,15 @@ import { createPortal } from "react-dom";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
-import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../../ui/menu";
+import {
+  Menu,
+  MenuItemDetail,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuTrigger,
+} from "../../ui/menu";
 import { useCanvasAssetUrls } from "../canvasAssets";
 import { designFrameAtWidth } from "../lib/designBreakpoints";
 import {
@@ -135,6 +143,7 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
   // A frame deleted or hidden while presenting gives way to the page's start.
   const stored = frames.find((item) => item.id === step.frameId) ?? designFlowStart(frames);
   const frame = stored ? presentedAt(stored, width) : undefined;
+  const breakpointName = stored?.breakpoints?.find((item) => item.width === frame?.width)?.name;
   const leavingStored = move ? frames.find((item) => item.id === move.from) : undefined;
   const leavingFrame = leavingStored ? presentedAt(leavingStored, width) : undefined;
   const links = frame
@@ -216,6 +225,8 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
 
   const onKey = useStableCallback((event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // An open width menu has focus and handles its own Esc and arrows.
+    if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
     if (event.key === "Escape") close();
     else if (event.key === "ArrowLeft" || event.key === "Backspace") back();
     // → has no "next" to follow: a prototype moves through its links only.
@@ -358,6 +369,7 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
           </IconButton>
           <span className="min-w-0 truncate px-2 text-xs text-muted-foreground">
             {frame?.title}
+            {breakpointName ? ` · ${breakpointName}` : null}
           </span>
           {stored?.breakpoints?.length ? (
             <PresentWidthMenu
@@ -390,23 +402,31 @@ function PresentWidthMenu({
     <Menu>
       <MenuTrigger
         render={
-          <Button variant="ghost" size="sm" aria-label={gt("Width")}>
+          <Button variant="ghost" size="xs" aria-label={gt("Width")}>
             <span className="tabular-nums">{shown}</span>
             <ChevronDownIcon />
           </Button>
         }
       />
-      <MenuPopup side="top" align="center">
-        <MenuItem onClick={() => onPick(null)}>
-          <span className="min-w-0 flex-1 truncate">{gt("Full width")}</span>
-          <MenuItemDetail>{frame.width}</MenuItemDetail>
-        </MenuItem>
-        {(frame.breakpoints ?? []).map((breakpoint) => (
-          <MenuItem key={breakpoint.width} onClick={() => onPick(breakpoint.width)}>
-            <span className="min-w-0 flex-1 truncate">{breakpoint.name}</span>
-            <MenuItemDetail>{breakpoint.width}</MenuItemDetail>
-          </MenuItem>
-        ))}
+      <MenuPopup side="top" align="end">
+        <MenuRadioGroup
+          value={shown}
+          onValueChange={(value: number) => onPick(value === frame.width ? null : value)}
+        >
+          {[{ name: frame.title, width: frame.width }, ...(frame.breakpoints ?? [])].map(
+            (option) => (
+              <MenuRadioItem key={option.width} value={option.width}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-3.5 shrink-0">
+                    <MenuRadioItemIndicator />
+                  </span>
+                  <span className="max-w-48 min-w-0 flex-1 truncate">{option.name}</span>
+                  <MenuItemDetail>{option.width}</MenuItemDetail>
+                </span>
+              </MenuRadioItem>
+            ),
+          )}
+        </MenuRadioGroup>
       </MenuPopup>
     </Menu>
   );

@@ -1114,7 +1114,12 @@ export const CanvasChatSelectionInput = Schema.Struct({
   workId: CanvasId,
   pageId: CanvasId,
   items: Schema.Array(
-    Schema.Struct({ frameId: DesignFrameId, layerId: Schema.NullOr(DesignLayerId) }),
+    Schema.Struct({
+      frameId: DesignFrameId,
+      layerId: Schema.NullOr(DesignLayerId),
+      /** The breakpoint view it was selected in; absent for the frame's own width. */
+      breakpoint: Schema.optional(DesignFrameWidth),
+    }),
   ).check(Schema.isMaxLength(50)),
 });
 export type CanvasChatSelectionInput = typeof CanvasChatSelectionInput.Type;

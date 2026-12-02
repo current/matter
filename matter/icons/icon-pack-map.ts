@@ -3392,6 +3392,18 @@ export const PACK_ICON_NAMES: Readonly<Record<string, ReadonlyArray<string | nul
     "table",
     "table",
   ],
+  TabletIcon: [
+    "device-tablet",
+    "device-tablet",
+    "tablet",
+    "tablet",
+    "pad",
+    "tablet",
+    "tablet-portrait",
+    "tablet",
+    "device-tablet",
+    "tablet-01",
+  ],
   TagIcon: ["tag", "tag", "price-tag-3", "tag", "tag", "tag", "pricetag", "sell", "tag", "tag-01"],
   TargetIcon: [
     "target",

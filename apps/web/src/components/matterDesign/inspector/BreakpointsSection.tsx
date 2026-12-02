@@ -13,7 +13,7 @@ import {
   designBreakpointsProblem,
 } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { useGT } from "gt-react";
-import { MinusIcon, MonitorSmartphoneIcon, PlusIcon, XIcon } from "lucide-react";
+import { MinusIcon, MonitorIcon, PlusIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 
 import { Button } from "../../ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../../ui/menu";
@@ -24,7 +24,6 @@ import {
   INSPECTOR_FIELD_CLASS_NAME,
   INSPECTOR_INPUT_CLASS_NAME,
   InspectorNumberField,
-  InspectorRow,
   InspectorSection,
   InspectorSubheader,
 } from "./InspectorControls";
@@ -32,6 +31,10 @@ import { parseInlineStyle } from "./inspectorValues";
 import type { InspectorModel } from "./useInspectorModel";
 
 type Entry = NonNullable<CanvasFrameLayoutPatch["breakpoints"]>[number];
+
+/** The device a breakpoint's width suggests. */
+export const BreakpointDeviceIcon = ({ width }: { width: number }) =>
+  width < 600 ? <SmartphoneIcon /> : width < 1100 ? <TabletIcon /> : <MonitorIcon />;
 
 /** The frame's breakpoints as patch entries, each keeping its width so its overrides stay. */
 const entriesOf = (frame: DesignFrame): Entry[] =>
@@ -156,10 +159,14 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
                 label={editLabel}
                 tooltip={editLabel}
                 aria-pressed={isActive}
-                className={isActive ? "-ms-1 text-primary" : "-ms-1 text-muted-foreground"}
+                className={
+                  isActive
+                    ? "-ms-1 bg-accent text-(--canvas-accent)"
+                    : "-ms-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                }
                 onClick={() => editor.setBreakpoint(frame.id, isActive ? null : breakpoint.width)}
               >
-                <MonitorSmartphoneIcon />
+                <BreakpointDeviceIcon width={breakpoint.width} />
               </IconButton>
               <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
                 <label
@@ -265,33 +272,53 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
       ],
     });
   };
-  const backLabel = gt("Back to the base frame");
+  // Not an InspectorSection: a tinted block with the view's device and the canvas label's
+  // accent, so editing at a width reads as a mode, with Done as the way out.
   return (
-    <InspectorSection
-      title={`${breakpoint.name} · ${width}`}
-      headerAction={
-        <IconButton
-          label={backLabel}
-          tooltip={backLabel}
-          className="-me-1"
+    <section
+      data-canvas-section=""
+      data-canvas-breakpoint-overrides={width}
+      className="border-b border-border bg-(--canvas-accent)/7 text-foreground"
+    >
+      <header className="flex h-8 items-center gap-1.5 px-3">
+        <span className="flex shrink-0 text-(--canvas-accent) [&_svg]:size-3.5">
+          <BreakpointDeviceIcon width={width} />
+        </span>
+        <h3 className="min-w-0 flex-1 truncate pb-px text-xs font-medium text-(--canvas-accent)">
+          {breakpoint.name} · {width}
+        </h3>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="-me-1.5"
           onClick={() => editor.setBreakpoint(frame.id, null)}
         >
-          <XIcon />
-        </IconButton>
-      }
-    >
-      <p className="text-2xs text-muted-foreground">
-        {gt("Style changes apply at {width}px and narrower. Text is shared by every width.", {
-          width,
-        })}
-      </p>
-      <InspectorSubheader title={gt("Overrides")} dimmed={overrides.length === 0}>
-        <span className="text-2xs text-muted-foreground tabular-nums">{overrides.length}</span>
-      </InspectorSubheader>
-      {overrides.length === 0 ? (
-        <p className="text-2xs text-muted-foreground">{gt("Same as the wider layout.")}</p>
-      ) : (
-        <>
+          {gt("Done")}
+        </Button>
+      </header>
+      <div className="flex flex-col gap-2 px-3 pt-1 pb-4">
+        <p className="text-2xs text-muted-foreground">
+          {gt("Changes here apply at {width}px and below. Text edits apply to every width.", {
+            width,
+          })}
+        </p>
+        <InspectorSubheader title={gt("Overrides")} dimmed={overrides.length === 0}>
+          {overrides.length > 0 && !readOnly ? (
+            <Button
+              variant="ghost-muted"
+              size="xs"
+              className="-me-1.5"
+              onClick={() => reset(overrides.map((declaration) => declaration.property))}
+            >
+              {gt("Reset all")}
+            </Button>
+          ) : (
+            <span className="text-2xs text-muted-foreground tabular-nums">{overrides.length}</span>
+          )}
+        </InspectorSubheader>
+        {overrides.length === 0 ? (
+          <p className="text-2xs text-muted-foreground">{gt("Same as the wider layout.")}</p>
+        ) : (
           <ul className="flex min-w-0 flex-col gap-1" aria-label={gt("Overrides")}>
             {overrides.map((declaration) => (
               <li
@@ -300,8 +327,8 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
                 className="flex min-w-0 items-center gap-1"
               >
                 <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                  <span className="shrink-0 text-xs">{declaration.property}</span>
-                  <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
+                  <span className="shrink-0 font-mono text-2xs">{declaration.property}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
                     {declaration.value}
                   </span>
                 </span>
@@ -318,19 +345,8 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
               </li>
             ))}
           </ul>
-          {readOnly ? null : (
-            <InspectorRow columns={1}>
-              <Button
-                variant="secondary"
-                size="xs"
-                onClick={() => reset(overrides.map((declaration) => declaration.property))}
-              >
-                {gt("Reset all")}
-              </Button>
-            </InspectorRow>
-          )}
-        </>
-      )}
-    </InspectorSection>
+        )}
+      </div>
+    </section>
   );
 }

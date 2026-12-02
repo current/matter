@@ -296,6 +296,7 @@ export const SF_SYMBOL_FOR_LUCIDE: Readonly<Record<string, string | null>> = {
   SwatchBookIcon: "swatchpalette",
   Table2Icon: "tablecells",
   TableIcon: "tablecells",
+  TabletIcon: "ipad.landscape",
   TagIcon: "tag",
   TargetIcon: "target",
   TerminalIcon: "terminal",

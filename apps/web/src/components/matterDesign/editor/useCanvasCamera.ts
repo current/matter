@@ -11,6 +11,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import type { CanvasSelectionItem } from "../canvasStores";
 import { useCanvasEditor, type CanvasEditorApi } from "./CanvasEditorContext";
+import { canvasBreakpointViewRects } from "./canvasBreakpointViews";
 import { createCanvasLevelOfDetail } from "./canvasLevelOfDetail";
 import { elementBox, screenToWorldRect, type WorldRect } from "./canvasMeasure";
 
@@ -81,9 +82,9 @@ const FIT_MAX_ZOOM = 2;
  */
 export const CANVAS_FIRST_FIT_SETTLE_MS = 800;
 
-/** The frames on the canvas: hidden ones (the layers panel's eye) are not on it. */
-const shownFrames = (frames: readonly DesignFrame[]) =>
-  frames.filter((frame) => frame.hidden !== true);
+/** Frames on the canvas and their breakpoint views (hidden frames, the layers eye, are not). */
+const shownFrames = (frames: readonly DesignFrame[]): WorldRect[] =>
+  frames.flatMap((frame) => (frame.hidden ? [] : [frame, ...canvasBreakpointViewRects(frame)]));
 
 const sameView = (a: DesignViewport, b: DesignViewport) =>
   Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 1e-6;

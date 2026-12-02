@@ -1004,6 +1004,27 @@ it("reads the chat's selection as IDs and tags, only on a canvas linked to the c
   });
   expect(JSON.stringify(selected)).not.toMatch(/Upgrade|Primary|Pro plan/);
 
+  // A layer picked in a breakpoint view carries that width; an unknown width is dropped.
+  await invoke("design_update_layout", {
+    ...page,
+    frames: [{ id: "card", breakpoints: [{ name: "Narrow", width: 200 }] }],
+  });
+  setCanvasChatSelection({
+    threadId,
+    ...page,
+    items: [
+      { frameId: "card", layerId: button.id, breakpoint: 200 },
+      { frameId: "card", layerId: null, breakpoint: 150 },
+    ],
+  });
+  expect((await read()).selection).toEqual({
+    ...page,
+    items: [
+      { kind: "layer", frameId: "card", layerId: button.id, tag: "button", breakpoint: 200 },
+      { kind: "frame", frameId: "card" },
+    ],
+  });
+
   // A canvas the chat is not linked to stays out of reach, whatever the window shows.
   await store.create({ id: "other", title: "Other" });
   setCanvasChatSelection({

@@ -10,6 +10,7 @@ import { CanvasAgentLiveRain } from "./CanvasAgentLiveRain";
 import { canvasBreakpointViewRects, type CanvasBreakpointViewRect } from "./canvasBreakpointViews";
 import type { FrameDom } from "./CanvasEditorContext";
 import type { CanvasFrameCuller } from "./canvasFrameCulling";
+import { BreakpointDeviceIcon } from "../inspector/BreakpointsSection";
 import { FRAME_HOST_ATTRIBUTE } from "./canvasSelection";
 import { useCanvasAgentProvider } from "./useCanvasAgentProvider";
 import { useCanvasFrameRendering } from "./useCanvasFrameRendering";
@@ -296,7 +297,7 @@ const CanvasBreakpointView = memo(function CanvasBreakpointView({
         ref={label}
         data-canvas-breakpoint-label={frame.id}
         data-canvas-breakpoint-width={width}
-        className="absolute bottom-full flex origin-bottom-left cursor-default items-center pb-0.75 whitespace-nowrap select-none"
+        className="@container absolute bottom-full flex origin-bottom-left cursor-default items-center pb-0.75 whitespace-nowrap select-none"
         style={{
           left: `calc(${-LABEL_INSET}px / ${zoom})`,
           width: `calc(100% * ${zoom} + ${LABEL_INSET * 2}px)`,
@@ -309,10 +310,29 @@ const CanvasBreakpointView = memo(function CanvasBreakpointView({
             active ? "text-(--canvas-accent)" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <span className="truncate">
-            {name} · {width}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="flex shrink-0 [&_svg]:size-3">
+              <BreakpointDeviceIcon width={width} />
+            </span>
+            <span className="truncate">{name}</span>
           </span>
         </div>
+        {/* Its size, from the on-screen width the frame label shows its own at (160px + insets). */}
+        <span className="ms-auto hidden shrink-0 pe-1.5 text-2xs text-muted-foreground/72 tabular-nums @min-[172px]:inline">
+          {width} × {Math.round(view.height)}
+        </span>
+        {/* The view being edited: a 1px screen-space outline, drawn in the label's unscaled space. */}
+        {active && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute top-full border border-(--canvas-accent)"
+            style={{
+              left: LABEL_INSET,
+              right: LABEL_INSET,
+              height: `calc(${view.height}px * ${zoom})`,
+            }}
+          />
+        )}
       </div>
       <div ref={host} data-canvas-breakpoint-view={view.key} className="size-full" />
     </div>
