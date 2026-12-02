@@ -990,6 +990,11 @@ export const CanvasStreamEvent = Schema.Union([
     format: Schema.optional(Schema.Literal("jpeg")),
     /** Paint the frame's motion at this time (ms); without it, the still design. */
     time: Schema.optional(CanvasMotionTime),
+    /**
+     * Lay `frameId` out at this width, one of its breakpoints (screenshots, measures, exports
+     * and video alike); without it, the frame's own width.
+     */
+    width: Schema.optional(DesignFrameWidth),
     /** Answer with a video of the frame's motion (needs `frameId`) instead of an image. */
     video: Schema.optional(
       Schema.Struct({
