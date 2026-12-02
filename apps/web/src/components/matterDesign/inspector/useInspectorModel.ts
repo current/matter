@@ -530,7 +530,7 @@ export function collectFrameColors(root: HTMLElement, limit = 14): string[] {
 
 /** The positioned wrapper of a frame on the board, for live geometry previews. */
 function frameWrapper(editor: CanvasEditorApi, frameId: string): HTMLElement | null {
-  const root = editor.elementFor({ kind: "frame", frameId });
+  const root = editor.elementFor({ kind: "frame", frameId, breakpoint: null });
   const host =
     root?.getRootNode() instanceof ShadowRoot ? (root.getRootNode() as ShadowRoot).host : null;
   return host instanceof HTMLElement ? host.parentElement : null;

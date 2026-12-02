@@ -2,10 +2,17 @@ import type { CanvasStreamEvent, EnvironmentId, ThreadId } from "@t3tools/contra
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
-/** One selected object on a page: a whole frame, or a layer inside it. */
+/**
+ * One selected object on a page: a whole frame, or a layer inside it. `breakpoint` names the
+ * rendering it is in (a breakpoint view's width, null for the frame itself) where that matters
+ * (a hover); without it the item is in the work's active breakpoint view, if any.
+ */
 export type CanvasSelectionItem =
-  | { kind: "frame"; frameId: string }
-  | { kind: "layer"; frameId: string; layerId: string };
+  | { kind: "frame"; frameId: string; breakpoint?: number | null | undefined }
+  | { kind: "layer"; frameId: string; layerId: string; breakpoint?: number | null | undefined };
+
+/** The breakpoint view the user works in: edits of its frame go to that width's overrides. */
+export type CanvasBreakpointView = { frameId: string; width: number };
 
 export const selectionKey = (item: CanvasSelectionItem) =>
   item.kind === "frame" ? `frame:${item.frameId}` : `layer:${item.frameId}:${item.layerId}`;
@@ -37,6 +44,9 @@ type CanvasEditorState = {
   tool: CanvasTool;
   setSelection: (workId: string, pageId: string, items: readonly CanvasSelectionItem[]) => void;
   setTool: (tool: CanvasTool) => void;
+  /** The active breakpoint view per work (absent: the frames themselves). */
+  breakpoints: Readonly<Record<string, CanvasBreakpointView>>;
+  setBreakpoint: (workId: string, view: CanvasBreakpointView | null) => void;
   /** Chats that should not show the chip for this exact selection (the user removed it). */
   dismissedChip: Readonly<Record<string, string>>;
   dismissChip: (threadId: ThreadId, signature: string) => void;
@@ -89,6 +99,16 @@ export const useCanvasEditorStore = create<CanvasEditorState>((set) => ({
       return { selection: { ...state.selection, [workId]: { workId, pageId, items } } };
     }),
   setTool: (tool) => set({ tool }),
+  breakpoints: {},
+  setBreakpoint: (workId, view) =>
+    set((state) => {
+      const current = state.breakpoints[workId];
+      if (current?.frameId === view?.frameId && current?.width === view?.width) return state;
+      const breakpoints = { ...state.breakpoints };
+      if (view) breakpoints[workId] = view;
+      else delete breakpoints[workId];
+      return { breakpoints };
+    }),
   dismissChip: (threadId, signature) =>
     set((state) => ({ dismissedChip: { ...state.dismissedChip, [threadId]: signature } })),
   panelHover: null,

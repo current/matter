@@ -26,7 +26,12 @@ import {
 import { randomUUID } from "~/lib/utils";
 import { toastManager } from "../../ui/toast";
 import { useCanvasAssetUrls, useCanvasFonts } from "../canvasAssets";
-import { selectionKey, useCanvasEditorStore, type CanvasSelectionItem } from "../canvasStores";
+import {
+  selectionKey,
+  useCanvasEditorStore,
+  type CanvasBreakpointView,
+  type CanvasSelectionItem,
+} from "../canvasStores";
 import { getCanvasWork, runCanvasWrite, useCanvasCache } from "../canvasWorkCache";
 import {
   boundCamera,
@@ -54,6 +59,7 @@ import {
   type CanvasChange,
   type CanvasHistoryStep,
 } from "./canvasHistory";
+import { canvasViewKey } from "./canvasBreakpointViews";
 import { indexLayers, type LayerIndex } from "./canvasSelection";
 import { runCanvasJob, showHiddenCanvasComments } from "./canvasToasts";
 
@@ -89,16 +95,29 @@ export type CanvasEditorApi = {
   ) => void;
   frame: (frameId: string) => DesignFrame | undefined;
   layers: (frameId: string) => LayerIndex | undefined;
+  /**
+   * The breakpoint view the user works in (one of a frame's breakpoints), or null. Elements of
+   * that frame resolve in the view, and style edits on it go to that width's overrides.
+   */
+  breakpoint: CanvasBreakpointView | null;
+  /** Makes a frame's breakpoint view active (null: the frame itself). */
+  setBreakpoint: (frameId: string, width: number | null) => void;
+  /**
+   * The width an item's element and edits are at: its own `breakpoint` when it names one, else
+   * the active view's when it is on that frame, else null (the frame itself).
+   */
+  breakpointOf: (item: CanvasSelectionItem) => number | null;
   /** Live element of a selection item: the frame root for frames, an `SVGElement` for an SVG. */
   elementFor: {
     (item: Extract<CanvasSelectionItem, { kind: "frame" }>): HTMLElement | null;
     (item: CanvasSelectionItem): DesignLayerElement | null;
   };
   /**
-   * A frame's DOM was (re)built or patched (null: it is gone). A `quiet` build (the canvas's
-   * culler) bumps `domVersion` only if something looked for one of its layers before.
+   * A frame's DOM was (re)built or patched (null: it is gone), under `canvasViewKey`. A `quiet`
+   * build (the canvas's culler) bumps `domVersion` only if something looked for one of its
+   * layers before.
    */
-  registerFrame: (frameId: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
+  registerFrame: (key: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
   /**
    * Puts a frame's layers in the DOM now, so they can be measured: frames away from the camera
    * hold only their root until they near it (canvasFrameCulling).
@@ -344,18 +363,43 @@ export function CanvasEditorProvider({
     [showBeside, threadId, work.id],
   );
 
+  const storedBreakpoint = useCanvasEditorStore((state) => state.breakpoints[work.id]);
+  const hasBreakpoint = (view: CanvasBreakpointView | undefined): view is CanvasBreakpointView =>
+    view !== undefined &&
+    frameById.get(view.frameId)?.breakpoints?.some((item) => item.width === view.width) === true;
+  const breakpoint = hasBreakpoint(storedBreakpoint) ? storedBreakpoint : null;
+  const setBreakpoint: CanvasEditorApi["setBreakpoint"] = (frameId, width) =>
+    useCanvasEditorStore
+      .getState()
+      .setBreakpoint(work.id, width === null ? null : { frameId, width });
+  // Read at call time: a press activates a view and hit-tests in it before the next render.
+  const breakpointOf: CanvasEditorApi["breakpointOf"] = (item) => {
+    if (item.breakpoint !== undefined) return item.breakpoint;
+    const active = useCanvasEditorStore.getState().breakpoints[work.id];
+    return active?.frameId === item.frameId && hasBreakpoint(active) ? active.width : null;
+  };
+  /** The registered DOM an item is in, under its key (a view falls back to the frame's own). */
+  const domOf = (item: CanvasSelectionItem) => {
+    const width = breakpointOf(item);
+    const key = canvasViewKey(item.frameId, width);
+    const view = width === null ? undefined : frames.current.get(key);
+    return view
+      ? { dom: view, key, width }
+      : { dom: frames.current.get(item.frameId), key: item.frameId, width: null };
+  };
+
   const elementFor = ((item: CanvasSelectionItem) => {
-    const dom = frames.current.get(item.frameId);
+    const { dom, key } = domOf(item);
     if (!dom) return null;
     if (item.kind === "frame") return dom.root;
-    if (!dom.built) missed.current.add(item.frameId);
+    if (!dom.built) missed.current.add(key);
     return dom.layer(item.layerId);
   }) as CanvasEditorApi["elementFor"];
 
-  const registerFrame: CanvasEditorApi["registerFrame"] = (frameId, dom, options) => {
-    if (dom) frames.current.set(frameId, dom);
-    else frames.current.delete(frameId);
-    if (!options?.quiet || missed.current.delete(frameId)) bumpDom();
+  const registerFrame: CanvasEditorApi["registerFrame"] = (key, dom, options) => {
+    if (dom) frames.current.set(key, dom);
+    else frames.current.delete(key);
+    if (!options?.quiet || missed.current.delete(key)) bumpDom();
   };
 
   const fail = (cause: unknown) =>
@@ -520,21 +564,22 @@ export function CanvasEditorProvider({
     for (const item of items) {
       const element = elementFor(item);
       if (!element) continue;
+      // In a breakpoint view, the view's override rules are `!important`: a preview must be too.
+      const view = domOf(item).width !== null;
       for (const [property, value] of Object.entries(patch)) {
         if (value === null) {
           element.style.removeProperty(property);
           continue;
         }
         for (const [name, safe, priority] of sanitizeDesignStyle(`${property}:${value}`, context))
-          element.style.setProperty(name, safe, priority);
+          element.style.setProperty(name, safe, view ? "important" : priority);
       }
     }
     if (!options?.quiet) bumpDom();
   };
 
   const discardPreview = (items: readonly CanvasSelectionItem[]) => {
-    for (const item of items)
-      frames.current.get(item.frameId)?.restore(item.kind === "frame" ? null : item.layerId);
+    for (const item of items) domOf(item).dom?.restore(item.kind === "frame" ? null : item.layerId);
   };
 
   const commitStyles = async (items: readonly CanvasSelectionItem[], patch: StylePatch) => {
@@ -548,10 +593,13 @@ export function CanvasEditorProvider({
     for (const item of items) {
       const operations = byFrame.get(item.frameId) ?? [];
       byFrame.set(item.frameId, operations);
+      // In a breakpoint view the change is that width's override.
+      const width = breakpointOf(item);
+      const at = width === null ? {} : { breakpoint: width };
       operations.push(
         item.kind === "frame"
-          ? { type: "set_frame_styles", styles: { ...patch } }
-          : { type: "set_styles", nodeId: item.layerId, styles: { ...patch } },
+          ? { type: "set_frame_styles", styles: { ...patch }, ...at }
+          : { type: "set_styles", nodeId: item.layerId, styles: { ...patch }, ...at },
       );
     }
     return batch(async () => {
@@ -606,9 +654,16 @@ export function CanvasEditorProvider({
     select,
     frame: (frameId) => frameById.get(frameId),
     layers: (frameId) => indexes.get(frameId),
+    breakpoint,
+    setBreakpoint,
+    breakpointOf,
     elementFor,
     registerFrame,
-    buildFrame: (frameId) => frames.current.get(frameId)?.build(),
+    buildFrame: (frameId) => {
+      frames.current.get(frameId)?.build();
+      const { dom, width } = domOf({ kind: "frame", frameId });
+      if (width !== null) dom?.build();
+    },
     domVersion,
     bumpDom,
     fonts,

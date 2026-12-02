@@ -55,6 +55,7 @@ import {
 } from "./canvasLayoutGrid";
 import { startCanvasPathEdit } from "./canvasPathEdit";
 import { canvasLiveGeometry, type LiveGeometry } from "./canvasLiveGeometry";
+import { canvasRenderingAt } from "./canvasBreakpointViews";
 import {
   CANVAS_CLICK_DRAW_SIZE,
   drawnRect,
@@ -194,9 +195,15 @@ type Gesture =
     }
   | { type: "comment"; pointer: number; x: number; y: number; pending: CanvasPendingComment };
 
+/** A hit item as it is selected: in the active breakpoint view, not a named one. */
+const withoutBreakpoint = (item: CanvasSelectionItem): CanvasSelectionItem =>
+  item.kind === "frame"
+    ? { kind: "frame", frameId: item.frameId }
+    : { kind: "layer", frameId: item.frameId, layerId: item.layerId };
+
 /** The element that positions a frame on the world (its label and shadow host live in it). */
 function frameWrapper(editor: Pick<CanvasEditorApi, "elementFor">, frameId: string) {
-  const root = editor.elementFor({ kind: "frame", frameId });
+  const root = editor.elementFor({ kind: "frame", frameId, breakpoint: null });
   const owner = root?.getRootNode();
   return owner instanceof ShadowRoot ? (owner.host.parentElement as HTMLElement | null) : null;
 }
@@ -357,9 +364,15 @@ export function useCanvasGestures(input: {
    * The hit test at a client point in one frame: every layer within the tolerance, deepest
    * last (`orderHitStack`), and the layer a click acts on.
    */
-  const stackAt = (frameId: string, clientX: number, clientY: number) => {
+  const stackAt = (
+    frameId: string,
+    clientX: number,
+    clientY: number,
+    /** The rendering hit: a breakpoint view's width, or null for the frame itself. */
+    breakpoint: number | null = null,
+  ) => {
     const current = latest().editor;
-    const frameRoot = current.elementFor({ kind: "frame", frameId });
+    const frameRoot = current.elementFor({ kind: "frame", frameId, breakpoint });
     const index = current.layers(frameId);
     const frame = current.frame(frameId);
     const shadow = frameRoot?.getRootNode();
@@ -371,7 +384,7 @@ export function useCanvasGestures(input: {
     });
     // Layers within the tolerance, inside the topmost one under the pointer (or the frame).
     const scope = exact[0]
-      ? current.elementFor({ kind: "layer", frameId, layerId: exact[0] })
+      ? current.elementFor({ kind: "layer", frameId, layerId: exact[0], breakpoint })
       : frameRoot;
     const near: string[] = [];
     let checked = 0;
@@ -397,7 +410,7 @@ export function useCanvasGestures(input: {
     const element = root.current;
     if (!element) return null;
     const box = element.getBoundingClientRect();
-    const located = frameAtPoint(
+    const located = canvasRenderingAt(
       current.frames,
       screenToWorld(camera.get(), clientX - box.left, clientY - box.top),
     );
@@ -406,7 +419,10 @@ export function useCanvasGestures(input: {
     const frame = located.frame;
     const index = current.editor.layers(frame.id);
     if (!index) return null;
-    const stack = stackAt(frame.id, clientX, clientY);
+    const { breakpoint } = located;
+    // Items of a frame with breakpoints say which rendering they are in (a hover outlines it).
+    const at = frame.breakpoints?.length ? { breakpoint } : {};
+    const stack = stackAt(frame.id, clientX, clientY, breakpoint);
     const target = stack?.target ? unlockedHitLayer(index, stack.target) : null;
     const item = resolveClickSelection({
       frame,
@@ -415,7 +431,12 @@ export function useCanvasGestures(input: {
       selection: current.editor.selection,
       deep,
       measure: (layerId) => {
-        const node = current.editor.elementFor({ kind: "layer", frameId: frame.id, layerId });
+        const node = current.editor.elementFor({
+          kind: "layer",
+          frameId: frame.id,
+          layerId,
+          breakpoint,
+        });
         return node ? layoutSize(node) : null;
       },
       depthOf: (item) => {
@@ -425,10 +446,11 @@ export function useCanvasGestures(input: {
     });
     return {
       frameId: frame.id,
+      breakpoint,
       stack: stack?.stack ?? [],
       target,
       raw: stack?.target ?? null,
-      item,
+      item: item ? { ...item, ...at } : null,
     };
   };
 
@@ -493,11 +515,16 @@ export function useCanvasGestures(input: {
 
   // Work that reads layout runs at most once per frame, with the newest pointer position.
   const hoverTask = useStableCallback((client: Point, label: string | null, deep: boolean) => {
-    const next = label
-      ? ({ kind: "frame", frameId: label } as const)
+    const next: CanvasSelectionItem | null = label
+      ? { kind: "frame", frameId: label }
       : (resolveHit(client.x, client.y, deep)?.item ?? null);
     setHover((previous) =>
-      previous && next && selectionKey(previous) === selectionKey(next) ? previous : next,
+      previous &&
+      next &&
+      selectionKey(previous) === selectionKey(next) &&
+      previous.breakpoint === next.breakpoint
+        ? previous
+        : next,
     );
   });
   const marqueeTask = useStableCallback((rect: ScreenRect, deep: boolean, pointer: Point) => {
@@ -789,8 +816,11 @@ export function useCanvasGestures(input: {
         return;
       }
     }
+    const breakpointLabel = target.closest<HTMLElement>("[data-canvas-breakpoint-label]");
     const labelled =
-      target.closest<HTMLElement>("[data-canvas-frame-label]")?.dataset.canvasFrameLabel ?? null;
+      target.closest<HTMLElement>("[data-canvas-frame-label]")?.dataset.canvasFrameLabel ??
+      breakpointLabel?.dataset.canvasBreakpointLabel ??
+      null;
     const label = labelled && !frameById.get(labelled)?.locked ? labelled : null;
     const additive = event.shiftKey;
     const deep = isMac ? event.metaKey : event.ctrlKey;
@@ -863,9 +893,22 @@ export function useCanvasGestures(input: {
         if (doubleClick(event, label)) return;
       } else lastClick.current = click;
     }
+    const hit = label ? null : resolveHit(event.clientX, event.clientY, deep);
     const pressed: CanvasSelectionItem | null = label
       ? { kind: "frame", frameId: label }
-      : (resolveHit(event.clientX, event.clientY, deep)?.item ?? null);
+      : hit?.item
+        ? withoutBreakpoint(hit.item)
+        : null;
+    // A press in a breakpoint view works in that view; one in the frame itself leaves it.
+    if (pressed)
+      editor.setBreakpoint(
+        pressed.frameId,
+        label
+          ? breakpointLabel
+            ? Number(breakpointLabel.dataset.canvasBreakpointWidth)
+            : null
+          : (hit?.breakpoint ?? null),
+      );
     if (!pressed) {
       // The net change of the marquee is one undo step.
       const before = selection;
@@ -985,6 +1028,23 @@ export function useCanvasGestures(input: {
       minSize: DESIGN_FRAME_MIN_SIZE,
     });
     const { snap, origin, handle } = current;
+    // A frame stays wider than its widest breakpoint.
+    const widest =
+      current.item.kind === "frame"
+        ? Math.max(
+            0,
+            ...(frameById.get(current.item.frameId)?.breakpoints ?? []).map((b) => b.width),
+          )
+        : 0;
+    if (widest > 0 && result.width <= widest) {
+      const width = widest + 1;
+      const x = last.modifiers.alt
+        ? origin.x + (origin.width - width) / 2
+        : /w/.test(handle)
+          ? origin.x + origin.width - width
+          : result.x;
+      return { ...result, x, width, changed: { ...result.changed, width: width !== origin.width } };
+    }
     if (!snap || last.modifiers.alt || last.modifiers.shift) return result;
     if (!current.free && /[nw]/.test(handle)) return result;
     const offset = { x: snap.box.x - origin.x, y: snap.box.y - origin.y };
@@ -1557,9 +1617,16 @@ export function useCanvasGestures(input: {
       throttled.hover.cancel();
       setHover(null);
     },
-    /** What a press at this point would select (the context menu's right-click). */
-    hitAt: (clientX: number, clientY: number, deep: boolean) =>
-      resolveHit(clientX, clientY, deep)?.item ?? null,
+    /**
+     * What a press at this point would select (the context menu's right-click); a hit in a
+     * breakpoint view makes that view active, as a press does.
+     */
+    hitAt: (clientX: number, clientY: number, deep: boolean) => {
+      const hit = resolveHit(clientX, clientY, deep);
+      if (!hit?.item) return null;
+      latest().editor.setBreakpoint(hit.frameId, hit.breakpoint);
+      return withoutBreakpoint(hit.item);
+    },
     /** Every layer under a point, deepest last (the context menu's "Select layer…"). */
     layersAt: (clientX: number, clientY: number) => {
       const hit = resolveHit(clientX, clientY, true);
