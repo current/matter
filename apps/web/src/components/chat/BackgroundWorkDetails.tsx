@@ -81,7 +81,7 @@ export function BackgroundWorkDetails(props: {
       <DialogTrigger render={<InlineButton />}>
         <T>Details</T>
       </DialogTrigger>
-      <DialogPopup>
+      <DialogPopup data-matter-bg-work="">
         <DialogHeader>
           <DialogTitle>
             <T>Background work</T>
@@ -113,17 +113,20 @@ export function BackgroundWorkDetails(props: {
                   ? item.remoteChild
                   : undefined;
               return (
-                <section key={task.taskId} className="space-y-2 text-sm">
+                <section key={task.taskId} className="space-y-2 text-sm" data-matter-bg-task="">
                   <div className="flex items-baseline justify-between gap-3">
                     <h3 className="font-medium">{title}</h3>
-                    <span className="shrink-0 text-xs text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground" data-matter-status="">
                       {backgroundWorkHoldsCompletion([task])
                         ? gt("Waiting", { $context: "status of background work" })
                         : gt("Running", { $context: "status of background work" })}
                     </span>
                   </div>
                   {command ? (
-                    <div className="rounded-md border border-border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+                    <div
+                      className="rounded-md border border-border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words"
+                      data-matter-bg-command=""
+                    >
                       <ShellCommandBlock command={command} />
                     </div>
                   ) : null}

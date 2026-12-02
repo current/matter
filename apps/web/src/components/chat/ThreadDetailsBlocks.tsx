@@ -206,6 +206,7 @@ export function ThreadDetailsBlocks(props: {
         <DragOverlay dropAnimation={null} zIndex={100} modifiers={[restrictToVerticalAxis]}>
           {dragged ? (
             <div
+              data-thread-details-drag-chip
               className={cn(
                 THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
                 "flex w-fit items-center border-border/65 bg-popover shadow-md",
@@ -247,7 +248,7 @@ const BlockGrip = memo(function BlockGrip(props: {
     <>
       {isOver && !isDragging ? (
         <div
-          data-thread-details-drop-line
+          data-thread-details-drop-line={activeIndex < index ? "after" : "before"}
           aria-hidden
           // A block moved down lands after its target, and one moved up lands before it.
           className={cn(
