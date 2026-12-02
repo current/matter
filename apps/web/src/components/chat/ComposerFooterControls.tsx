@@ -136,6 +136,7 @@ export function ComposerPermissionsSection(props: {
           if (value !== props.runtimeMode) props.onRuntimeModeChange(value);
         }}
         className="flex rounded-lg bg-input/40 p-0.5"
+        data-composer-permissions-modes=""
         // Menus navigate with Up/Down only; the row reads horizontally, so Left/Right move too.
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

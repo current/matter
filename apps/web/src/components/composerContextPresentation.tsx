@@ -414,7 +414,10 @@ function previewAnnotationTooltip(
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
   return (
-    <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
+    <div
+      className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3"
+      data-matter-context-card=""
+    >
       <div className="space-y-1">
         <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
         <div className="text-secondary-label text-2xs">
@@ -424,7 +427,10 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       </div>
       {comment.text.trim() ? <ChatMarkdown text={comment.text.trim()} cwd={undefined} /> : null}
       {comment.diff.trim() ? (
-        <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
+        <div
+          className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border"
+          data-matter-code-well=""
+        >
           <ReadOnlySourcePreview name="review.diff" text={comment.diff} />
         </div>
       ) : null}
@@ -467,7 +473,10 @@ function ComposerPreviewAnnotationDetails({
   const summary = previewAnnotationTooltip(annotation, m);
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div
+      className="overflow-hidden rounded-lg border border-border/70 bg-background/70"
+      data-matter-context-card=""
+    >
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
@@ -475,7 +484,10 @@ function ComposerPreviewAnnotationDetails({
           className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
         />
       ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div
+          className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs"
+          data-matter-context-head=""
+        >
           <T>Screenshot unavailable</T>
         </div>
       )}

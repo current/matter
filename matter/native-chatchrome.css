@@ -152,13 +152,20 @@ html[data-matter-native]:is(
 html[data-matter-native] [data-slot="combobox-search"] {
   padding: 8px 4px 2px;
 }
-/* The branch list pads its rows' start by another 4px and reserves a native scrollbar gutter at
-   their end, so the field reserves the same gutter and both ends line up whether scrollbars
-   overlay or take space. */
+/* The branch list drops its own extra start inset and 8px block padding, so its
+   rows share the field's 4px insets and sit 8px under it, as every other combobox list does. */
+html[data-matter-native] [data-branch-picker-popup] [data-branch-picker-list] {
+  padding: 1px 0 0;
+}
+/* The list keeps a stable scrollbar gutter (none with overlay scrollbars), so the field reserves
+   the same one and both still end together when scrollbars take space. */
 html[data-matter-native] [data-branch-picker-popup] [data-slot="combobox-search"] {
   overflow: hidden;
-  padding-inline-start: 8px;
   scrollbar-gutter: stable;
+}
+/* Upstream fades the badge to 45%, under 2:1 on light. */
+html[data-matter-native] [data-branch-picker-badge] {
+  color: var(--muted-foreground);
 }
 html[data-matter-native] [data-slot="menu-search"] {
   padding: 4px 0;
@@ -301,6 +308,15 @@ html[data-matter-native]
   scroll-padding-block: 5px;
 }
 
+/* The stash menu's count ends on its entries' time column, not centred under it. */
+html[data-matter-native]
+  [data-matter-shelf-anchor]
+  [data-composer-stash-drawer]
+  > [data-composer-banner-row]
+  [data-slot="composer-banner-count"] {
+  justify-content: flex-end;
+}
+
 /* ======================================================================================
    Composer notices: rows on the shelf, above the card
    ====================================================================================== */
@@ -345,6 +361,45 @@ html[data-matter-native]
   > [data-composer-shoulder-tab]::before {
   display: none;
 }
+/* Under the notices the stash tab is one more row: full width with their insets, a rule above it
+   unless a tinted band ends the run, and its count ending on the dismiss glyphs' edge. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > [data-composer-shoulder-tab] {
+  flex-basis: 100%;
+  width: 100%;
+  --matter-notice-start: calc(var(--mc-shelf-pad) + 9px);
+  --matter-notice-end: calc(
+    var(--matter-notice-start) + (var(--composer-banner-icon-column) - 12px) / 2
+  );
+  padding-inline: var(--matter-notice-start) var(--matter-notice-end);
+  background-image: linear-gradient(var(--mc-shelf-line), var(--mc-shelf-line));
+  background-position: calc(var(--matter-notice-start) + var(--composer-banner-icon-column) + 4px) 0;
+  background-repeat: no-repeat;
+  background-size: calc(
+      100% - var(--matter-notice-start) - var(--composer-banner-icon-column) - 4px -
+        var(--matter-notice-end)
+    )
+    1px;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]
+  > :has(
+    > [data-composer-banner-stack]:last-child
+      > :is([data-variant="warning"], [data-variant="error"])
+  )
+  + [data-composer-shoulder-tab] {
+  background-image: none;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > [data-composer-shoulder-tab]
+  [data-slot="composer-banner-count"] {
+  justify-content: flex-end;
+}
 html[data-matter-native]
   [data-matter-composer]
   [data-composer-banner-stack][data-slot="composer-banner-attachment"] {
@@ -356,8 +411,14 @@ html[data-matter-native]
   > [data-slot="composer-banner"] {
   --chat-composer-attachment-overlap: 0px;
   /* Centres upstream's 24px icon column on the card's 28px "+" button: shelf pad, card border,
-     then half the difference plus the "+" button's own inset. */
-  padding-inline: calc(var(--mc-shelf-pad) + 9px) 8px;
+     then half the difference plus the "+" button's own inset. The end matches it, less the
+     dismiss button's inset to its ink, so the trailing glyph sits as far in as the leading one. */
+  --matter-notice-start: calc(var(--mc-shelf-pad) + 9px);
+  --matter-notice-end: calc(
+    var(--matter-notice-start) + (var(--composer-banner-icon-column) - 12px) / 2 - 8px
+  );
+  --matter-notice-rule: linear-gradient(var(--mc-shelf-line), var(--mc-shelf-line));
+  padding-inline: var(--matter-notice-start) var(--matter-notice-end);
 }
 /* Rows meet edge to edge; only the top one follows the shelf's corner. */
 html[data-matter-native]
@@ -378,13 +439,26 @@ html[data-matter-native]
   [data-composer-banner-stack]
   + [data-composer-banner-stack]
   > [data-slot="composer-banner"] {
-  background-image: linear-gradient(var(--mc-shelf-line), var(--mc-shelf-line));
-  background-position: 12px 0;
+  /* From the text column to the trailing glyph's edge. */
+  background-image: var(--matter-notice-rule);
+  background-position: calc(var(--matter-notice-start) + var(--composer-banner-icon-column) + 4px) 0;
   background-repeat: no-repeat;
-  background-size: calc(100% - 24px) 1px;
+  background-size: calc(
+      100% - var(--matter-notice-start) - var(--composer-banner-icon-column) - 4px -
+        var(--matter-notice-end) - 8px
+    )
+    1px;
 }
-/* The tint is mixed over the card, as upstream's is, so warnings stay yellow on the grey shelf;
-   its outline sits inside the row. */
+/* A tinted band is its own edge, so the row after one needs no rule. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]:has(> :is([data-variant="warning"], [data-variant="error"]))
+  + [data-composer-banner-stack]
+  > [data-slot="composer-banner"]:not([data-variant="warning"], [data-variant="error"]) {
+  background-image: none;
+}
+/* The tint is mixed over the card, as upstream's is, so warnings stay yellow on the grey shelf.
+   The band carries no outline: beside the shelf's own edge an outline read as a second border. */
 html[data-matter-native]
   [data-matter-composer]
   [data-composer-banner-stack]
@@ -396,18 +470,28 @@ html[data-matter-native]
   );
   background-position: 0 0;
   background-size: 100% 100%;
-  box-shadow: inset 0 0 0 1px var(--chat-composer-attached-outline);
+  box-shadow: none;
 }
-/* Tinted rows in a run share one outline. */
+/* Two bands in a row are split by the shelf's rule, since dark tints barely differ. */
 html[data-matter-native]
   [data-matter-composer]
   [data-composer-banner-stack]:has(> :is([data-variant="warning"], [data-variant="error"]))
   + [data-composer-banner-stack]
   > [data-slot="composer-banner"]:is([data-variant="warning"], [data-variant="error"]) {
-  box-shadow:
-    inset 1px 0 0 var(--chat-composer-attached-outline),
-    inset -1px 0 0 var(--chat-composer-attached-outline),
-    inset 0 -1px 0 var(--chat-composer-attached-outline);
+  background-image:
+    var(--matter-notice-rule),
+    linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint));
+  background-position:
+    calc(var(--matter-notice-start) + var(--composer-banner-icon-column) + 4px) 0,
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    calc(
+        100% - var(--matter-notice-start) - var(--composer-banner-icon-column) - 4px -
+          var(--matter-notice-end) - 8px
+      )
+      1px,
+    100% 100%;
 }
 html[data-matter-native]
   [data-matter-composer]
