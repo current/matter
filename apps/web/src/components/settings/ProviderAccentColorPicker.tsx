@@ -124,6 +124,7 @@ function ProviderCustomColorPicker(props: {
       <PopoverTrigger
         render={
           <Button
+            data-mns-accent-swatch=""
             type="button"
             size="icon-sm"
             variant="ghost-muted"

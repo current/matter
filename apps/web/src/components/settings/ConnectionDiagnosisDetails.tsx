@@ -162,11 +162,12 @@ export function ConnectionDiagnosisPanel({
       ),
   });
   return (
-    <div className="mt-2 grid gap-3 border-t border-border/50 pt-2 text-xs">
+    <div data-mns-diagnosis="" className="mt-2 grid gap-3 border-t border-border/50 pt-2 text-xs">
       <ol className="grid gap-0.5">
         {diagnosis.hops.map((hop) => (
           <li
             key={hop.hop}
+            data-mns-hop={hop.result}
             className={cn(
               "flex gap-2",
               hop.result === "failed" ? "text-destructive" : "text-muted-foreground",
@@ -200,7 +201,10 @@ export function ConnectionDiagnosisPanel({
           </a>
         ) : null}
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 font-mono text-muted-foreground">
+      <dl
+        data-mns-facts=""
+        className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 font-mono text-muted-foreground"
+      >
         {diagnosis.facts.map(([label, value]) => (
           <div key={label} className="contents">
             <dt>{label}</dt>

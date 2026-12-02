@@ -1420,10 +1420,33 @@ export function ProviderInstanceCard({
     />
   );
 
+  // Native Mac shows a plain status as the header's caption and hides the Status row
+  // (matter/native-settings-3.css), so this is true only when statusContent renders nothing but
+  // editorStatusNode: keep it in step with statusContent's optional parts (needsAttention gates its
+  // diagnostic).
+  const statusIsPlain =
+    !needsAttention && !restartNotice && !(versionAdvisory && onRunVersionAction) && !urlAuthAction;
+
   return (
     <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
-        <SettingsRow title={gt("Status")} status={statusContent} />
+      <SettingsSection
+        data-mns-provider-head=""
+        title={displayName}
+        icon={titleIconNode}
+        headerAction={editorHeaderAction}
+        titleAction={
+          statusIsPlain ? (
+            <span data-mns-provider-caption="" className="hidden">
+              {editorStatusNode}
+            </span>
+          ) : undefined
+        }
+      >
+        <SettingsRow
+          data-mns-provider-status={statusIsPlain ? "plain" : undefined}
+          title={gt("Status")}
+          status={statusContent}
+        />
         <SettingsRow
           title={gt("Display name")}
           control={

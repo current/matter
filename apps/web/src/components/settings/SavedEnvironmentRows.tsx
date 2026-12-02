@@ -246,8 +246,9 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
-  const subtitleText = [
-    environmentTransportLabel(environment, connectedTarget, messages),
+  const subtitleAddress = environmentTransportLabel(environment, connectedTarget, messages);
+  // The address truncates; the status after it stays whole, clipped only once the address is gone.
+  const subtitleStatus = [
     // The headline below names the failure in full.
     diagnosis ? null : resumingServerUpdate ? gt("Restarting") : status.text,
     enabled && versionMismatch ? serverVersion : null,
@@ -295,7 +296,7 @@ export function SavedBackendListRow({
                     enabled || unsupported ? environment.connection.phase : "off"
                   }
                   className={cn(
-                    "min-w-0 truncate",
+                    "flex min-w-0 items-center overflow-hidden whitespace-nowrap",
                     enabled &&
                       status.tone === "error" &&
                       !resumingServerUpdate &&
@@ -305,7 +306,10 @@ export function SavedBackendListRow({
                 />
               }
             >
-              {subtitleText}
+              <span className="min-w-0 truncate">{subtitleAddress}</span>
+              {subtitleStatus ? (
+                <span className="shrink-0 whitespace-pre">{` · ${subtitleStatus}`}</span>
+              ) : null}
             </TooltipTrigger>
             <TooltipPopup side="top" className="whitespace-pre-wrap">
               {statusTooltip}

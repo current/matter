@@ -904,6 +904,7 @@ function KeybindingKeyControl({
       {showPill ? (
         <button
           ref={pillRef}
+          data-keybinding-pill=""
           type="button"
           onClick={() => setDraft({ isRecording: true })}
           aria-label={gt("Edit shortcut for {command}: {shortcut}", {
@@ -1482,7 +1483,12 @@ function BrowserKeybindingNotice() {
       <TooltipTrigger
         delay={200}
         render={
-          <Button size="icon-micro" variant="ghost-muted" aria-label={message}>
+          <Button
+            data-keybindings-notice=""
+            size="icon-micro"
+            variant="ghost-muted"
+            aria-label={message}
+          >
             <TriangleAlertIcon className="size-3.5 text-warning" />
           </Button>
         }
@@ -1703,7 +1709,10 @@ export function KeybindingsSettingsPanel() {
         {...searchableSetting("keybindings")}
         headerAction={!isElectron ? <BrowserKeybindingNotice /> : null}
       >
-        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+        <div
+          data-keybindings-toolbar=""
+          className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4"
+        >
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
           <Button
             type="button"

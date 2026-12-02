@@ -977,7 +977,11 @@ function ManagedCodexSetup({
   }
 
   return (
-    <section aria-label={gt("Codex setup")} className="divide-y divide-border/50">
+    <section
+      data-mns-row-group=""
+      aria-label={gt("Codex setup")}
+      className="divide-y divide-border/50"
+    >
       {accountPicker}
       <SettingsRow
         title={gt("ChatGPT account")}

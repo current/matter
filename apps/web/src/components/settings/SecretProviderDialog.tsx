@@ -85,6 +85,7 @@ export function SecretProviderDialog({
         <DialogPanel>
           <form
             id="secret-provider-form"
+            data-mns-form=""
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();

@@ -509,6 +509,7 @@ export function LinkEnvironmentDialog({
         <DialogPanel>
           <form
             id={formId}
+            data-mns-form="conn"
             className="space-y-4"
             autoComplete="off"
             onSubmit={(event) => {
@@ -529,12 +530,12 @@ export function LinkEnvironmentDialog({
               />
             ) : null}
             {machine?.linked ? (
-              <p className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 <T>Already linked. Linking again renews it with the access you pick.</T>
               </p>
             ) : null}
             {through !== null ? (
-              <p className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 {gt(
                   "{via} links to {target} at full access, so it gets the pairing code. No code to paste.",
                   { via: via?.label ?? "", target: through.label },
@@ -602,7 +603,10 @@ export function LinkEnvironmentDialog({
             )}
             <LinkAccessPicker value={access} onChange={setAccess} disabled={busy} />
             {machine === null || source === null ? null : backOffer.kind === "offered" ? (
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default">
+              <label
+                data-mns-form-check=""
+                className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default"
+              >
                 <Checkbox
                   checked={alsoLinkBack}
                   disabled={busy}
@@ -624,7 +628,7 @@ export function LinkEnvironmentDialog({
                 </span>
               </label>
             ) : backOffer.kind === "blocked" ? (
-              <p className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 {linkBackBlockLabel(
                   backOffer.reason,
                   { source: source.label, target: machine.label },

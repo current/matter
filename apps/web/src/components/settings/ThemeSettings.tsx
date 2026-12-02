@@ -164,7 +164,7 @@ function ThemeLibraryCard({
           onClick={onUse}
           style={isActive ? { boxShadow: "inset 0 0 0 1px var(--ring)" } : undefined}
         >
-          <div className="relative">
+          <div className="relative" data-theme-card-preview="">
             {variantNavigation ? (
               <div
                 aria-label={gt("Light and dark theme variants")}
@@ -341,8 +341,8 @@ function ThemeLibraryCard({
               />
             )}
           </div>
-          <div className="flex items-center gap-2 px-3 pb-3 pt-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 px-3 pb-3 pt-2" data-theme-card-label="">
+            <div className="min-w-0 flex-1" data-theme-card-name="">
               <div className="flex items-center gap-1.5">
                 <button
                   aria-label={
@@ -373,7 +373,7 @@ function ThemeLibraryCard({
               </div>
             </div>
             {onEdit || onDuplicate || onDownload || onRemove ? (
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1" data-theme-card-actions="">
                 {onDuplicate ? (
                   <SharedTooltipTrigger
                     render={

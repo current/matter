@@ -412,6 +412,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           <div className="min-w-0 flex-1 space-y-3">
             {endpointCopyOptions.length > 1 ? (
               <div
+                data-mns-radio-list=""
                 className="space-y-1.5"
                 role="radiogroup"
                 aria-label={gt("Endpoint the pairing QR code and URL use")}
@@ -451,7 +452,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 })}
               </div>
             ) : null}
-            <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
+            <div
+              data-mns-url=""
+              className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5"
+            >
               <SharedTooltipTrigger
                 render={
                   <code className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
@@ -723,7 +727,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
               </T>
             </DialogDescription>
           </DialogHeader>
-          <DialogPanel>
+          <DialogPanel data-mns-form="conn">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-foreground">
                 <T>Client label (optional)</T>
@@ -742,7 +746,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                 }}
               />
             </label>
-            <section className="space-y-3">
+            <section data-mns-form-block="" className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-xs font-medium text-foreground">
@@ -786,11 +790,15 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                   </Button>
                 </div>
               </div>
-              <div className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25">
+              <div
+                data-mns-list=""
+                className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25"
+              >
                 {PAIRING_SCOPE_OPTIONS.filter(({ scope }) => delegatableScopes.includes(scope)).map(
                   ({ scope, title, description }) => (
                     <label
                       key={scope}
+                      data-mns-list-row=""
                       className="flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40"
                     >
                       <Checkbox
@@ -824,11 +832,11 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
                 )}
               </div>
               {selectedScopes.length === 0 ? (
-                <p className="text-xs text-destructive">
+                <p data-mns-form-note="error" className="text-xs text-destructive">
                   <T>Select at least one permission.</T>
                 </p>
               ) : selectedScopes.includes(AuthAccessWriteScope) ? (
-                <p className="text-xs text-warning">
+                <p data-mns-form-note="warning" className="text-xs text-warning">
                   <T>This client can create or revoke access for other devices.</T>
                 </p>
               ) : null}

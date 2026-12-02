@@ -112,6 +112,7 @@ export function AddCodexAccountDialog({
           ) : (
             <form
               id="add-codex-account"
+              data-mns-row-group=""
               className="grid gap-3"
               onSubmit={(event) => {
                 event.preventDefault();
