@@ -4,20 +4,22 @@
    Load earlier turns stops being a centred divider and reads as a lifecycle row on the work
    log's rail: its glyph on the lane, the label on the text column, and a failed load as the row
    under it. A turn's work loading in holds the rows it becomes. Files sent together are one
-   grouped list, the way Mail and Messages list attachments: wordless ones share one bubble, ones
-   sent with words sit in an inset card at the top of the bubble, and rows split on hairlines
-   that start under the name. Builds on native-lifecycle.css's row metrics (--mnl-*),
-   native-mac.css's card and line tokens (--mla-*) and the kit's fill (--mk-fill). */
+   grouped list, the way Mail lists attachments: on the bubble's own padding, never in a second
+   box, with rows split on hairlines that start under the name and end on the text edge.
+   Builds on native-lifecycle.css's row metrics (--mnl-*) and native-mac.css's line and hover
+   tokens (--mla-*). */
 
 html[data-matter-native] {
-  /* Files sent with words: a raised card inside the bubble, the composer card's fill. */
-  --mnt-file-card: var(--mla-card);
-  --mnt-file-card-ring: 0 0 0 0.5px var(--mla-card-line);
-}
-/* In dark the card fill sits below the bubble, so the inset card is the kit's light fill. */
-html.dark[data-matter-native] {
-  --mnt-file-card: var(--mk-fill);
-  --mnt-file-card-ring: none;
+  /* The bubble's own padding (Tighter's 10px by 12px, chat-messages.css): every file glyph,
+     line and hairline lands on it. */
+  --mnt-inset: 12px;
+  --mnt-inset-block: 10px;
+  /* A one-line file row: the name's line (text-sm) with half of a padding above and below,
+     so names step 12px apart like the bubble's padding. */
+  --mnt-row-pad: 6px;
+  --mnt-row: calc(20px + var(--mnt-row-pad) * 2);
+  /* A two-line file row (name over type and size) is padded a little more. */
+  --mnt-card-pad: 8px;
 }
 
 /* ======================================================================================
@@ -79,7 +81,7 @@ html[data-matter-native] [data-matter-work-skeleton-glyph] {
 }
 
 /* ======================================================================================
-   Files: grouped rows split by hairlines under the name
+   Files: rows on the bubble's own padding, split by hairlines under the name
    ====================================================================================== */
 
 html[data-matter-native] :is([data-matter-file-card], [data-matter-file-row]) {
@@ -89,6 +91,7 @@ html[data-matter-native] :is([data-matter-file-card], [data-matter-file-row]) {
 html[data-matter-native] [data-matter-file-name] {
   anchor-name: --mnt-file-name;
 }
+/* A hairline runs from the name to the bubble's text edge, where the row's content ends. */
 html[data-matter-native]
   :is(
     [data-matter-file-card] + [data-matter-file-card],
@@ -97,26 +100,33 @@ html[data-matter-native]
   content: "";
   position: absolute;
   inset-block-start: 0;
-  inset-inline: anchor(--mnt-file-name start, 0) 0;
+  inset-inline: anchor(--mnt-file-name start, 0) var(--mnt-file-end, 0);
   height: 1px;
   background: var(--mla-line);
   pointer-events: none;
 }
+/* The download glyph sits as far from the end as the file glyph from the start. icon-xs is a
+   24px box around a 14px glyph, so it gives back the 5px either side. */
+html[data-matter-native]
+  :is([data-matter-file-card], [data-matter-file-row])
+  > :is([data-slot="button"], [data-slot="tooltip-trigger"]) {
+  margin-inline-end: -5px;
+}
 
-/* Without words: the cards join into one bubble. */
+/* Without words: the files are the bubble. The bubble itself takes the message fill, so its
+   grouped corners hold, and every row sits on its padding with type and size under the name. */
+html[data-matter-native] [data-user-message-bubble]:has([data-matter-file-cards]) {
+  background: var(--message-surface);
+}
 html[data-matter-native] [data-matter-file-cards] {
   gap: 0;
+  padding-block: calc(var(--mnt-inset-block) - var(--mnt-card-pad));
 }
-html[data-matter-native] [data-matter-file-card]:not(:only-child):first-child {
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-}
-html[data-matter-native] [data-matter-file-card]:not(:only-child):last-child {
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
-}
-html[data-matter-native] [data-matter-file-card]:not(:first-child, :last-child) {
+html[data-matter-native] [data-matter-file-card] {
+  --mnt-file-end: var(--mnt-inset);
+  padding: var(--mnt-card-pad) var(--mnt-inset);
   border-radius: 0;
+  background: none;
 }
 /* The document glyph stands on its own, without upstream's grey tile behind it. */
 html[data-matter-native] [data-matter-file-tile] {
@@ -128,39 +138,64 @@ html[data-matter-native] [data-matter-file-tile] > svg {
   height: 20px;
 }
 
-/* With words: an inset card at the top of the bubble; a row that opens takes the hover tint. */
+/* With words: the rows sit on the bubble's padding above the text, one line each, and a
+   hairline across the text column closes them off a padding away from the words. */
 html[data-matter-native] [data-matter-file-list] {
   gap: 0;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--mnt-file-card);
-  box-shadow: var(--mnt-file-card-ring);
+  margin-block-end: var(--mnt-inset-block);
+  padding-block-end: calc(var(--mnt-inset-block) - var(--mnt-row-pad));
+  border-block-end: 1px solid var(--mla-line);
+}
+html[data-matter-native] [data-matter-file-list]:first-child {
+  margin-block-start: calc(var(--mnt-row-pad) * -1);
+}
+/* Under images or audio, whose 8px bottom margin collapses with this, the first name still
+   starts a block padding below them. */
+html[data-matter-native] [data-matter-file-list]:not(:first-child) {
+  margin-block-start: calc(var(--mnt-inset-block) - var(--mnt-row-pad) - 8px);
 }
 html[data-matter-native] [data-matter-file-list] [data-matter-file-row] {
-  min-height: 32px;
-  padding-inline-start: 6px;
+  min-height: var(--mnt-row);
+  padding-block: 0;
+}
+/* Sending… and a pasted text's size follow the name on its line, so every row is one line. */
+html[data-matter-native]
+  [data-matter-file-list]
+  [data-matter-file-name]:has(> [data-matter-file-meta]) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+html[data-matter-native] [data-matter-file-meta] {
+  flex: none;
+}
+/* A row that opens tints on hover. Row and button reach half the bubble's padding past the
+   glyphs, so the tint and focus ring clear them while nothing moves; the tint replaces the
+   hairlines on both its edges. */
+html[data-matter-native] [data-matter-file-list] [data-matter-file-row] {
+  --mnt-file-end: calc(var(--mnt-inset) / 2);
+  margin-inline: calc(var(--mnt-inset) / -2);
+  padding-inline: calc(var(--mnt-inset) / 2);
   border-radius: 6px;
-  font-size: 13px;
 }
-html[data-matter-native] [data-matter-file-list] [data-matter-file-row]::before {
-  inset-inline-end: 6px;
+html[data-matter-native] [data-matter-file-list] [data-matter-file-open] {
+  margin-inline-start: calc(var(--mnt-inset) / -2);
+  padding-inline-start: calc(var(--mnt-inset) / 2);
+  text-decoration: none;
 }
-html[data-matter-native] [data-matter-file-list] [data-matter-file-row]:has(button:enabled):hover {
+html[data-matter-native]
+  [data-matter-file-list]
+  [data-matter-file-row]:has([data-matter-file-open]):hover {
   background: var(--mla-hover);
 }
-/* A hovered row's tint replaces the hairlines on both its edges. */
 html[data-matter-native]
   [data-matter-file-list]
-  [data-matter-file-row]:has(button:enabled):hover::before,
+  [data-matter-file-row]:has([data-matter-file-open]):hover::before,
 html[data-matter-native]
   [data-matter-file-list]
-  [data-matter-file-row]:has(button:enabled):hover
+  [data-matter-file-row]:has([data-matter-file-open]):hover
   + [data-matter-file-row]::before {
   visibility: hidden;
-}
-/* The tint marks the row under the pointer, so the name drops upstream's hover underline. */
-html[data-matter-native] [data-matter-file-open] {
-  text-decoration: none;
 }
 /* The row itself opens the preview, so the eye beside the name says nothing new. */
 html[data-matter-native] [data-matter-file-eye] {
