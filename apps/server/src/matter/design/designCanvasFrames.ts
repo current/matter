@@ -25,13 +25,17 @@ import {
   reportTo,
   type DesignLayerEditOptions,
 } from "./designCanvasLayers.ts";
+import { assertDesignBreakpoints, withDesignBreakpoints } from "./canvasBreakpoints.ts";
 
 const FRAME_GAP = 80;
 
-function assertSourceSize(frame: Pick<DesignFrame, "layers" | "style" | "keyframes">) {
+function assertSourceSize(
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints">,
+) {
   const bytes =
     Buffer.byteLength(serializeDesignLayers(frame.layers, false)) +
     Buffer.byteLength(frame.style ?? "") +
+    Buffer.byteLength((frame.breakpoints ?? []).map((item) => item.style ?? "").join("")) +
     Buffer.byteLength(frame.keyframes ? JSON.stringify(frame.keyframes) : "");
   if (bytes > DESIGN_CANVAS_MAX_SOURCE_BYTES)
     throw new Error(
@@ -66,6 +70,7 @@ function importDesignFrameSource(input: {
   style?: string | undefined;
   width: number;
   height: number;
+  breakpoints: readonly number[];
 }) {
   const sheets = input.css ? [input.css] : [];
   // Frames are put by agents only, so SVG parts outside the subset are reported, not refused,
@@ -90,10 +95,12 @@ function importDesignFrameSource(input: {
     width: input.width,
     height: input.height,
     sourceTags,
+    breakpoints: input.breakpoints,
   });
   return {
     layers: inlined.layers,
     style: mergeFrameStyle(inlined.frameDeclarations, input.style),
+    breakpointStyles: inlined.frameBreakpointDeclarations,
     keyframes: inlined.keyframes,
     dropped: [...new Set([...svgDropped, ...inlined.dropped])],
   };
@@ -121,7 +128,25 @@ export function putDesignFrame(
     );
   if (!previous && frames.length >= DESIGN_CANVAS_MAX_FRAMES)
     throw new Error(`Canvas page has reached its ${DESIGN_CANVAS_MAX_FRAMES}-view limit.`);
-  const imported = importDesignFrameSource(source);
+  // A replaced frame keeps its breakpoints; html/body rules under a max-width query restyle them.
+  assertDesignBreakpoints(source.width, previous?.breakpoints);
+  const imported = importDesignFrameSource({
+    ...source,
+    breakpoints: (previous?.breakpoints ?? []).map((item) => item.width),
+  });
+  const breakpointDropped: string[] = [];
+  const breakpoints = (previous?.breakpoints ?? []).map((breakpoint) => {
+    const fromRules = imported.breakpointStyles.find((item) => item.width === breakpoint.width);
+    if (!fromRules) return breakpoint;
+    const style = mergeFrameStyle(breakpoint.style ?? "", fromRules.style);
+    const { style: _previous, ...rest } = breakpoint;
+    return style ? { ...rest, style } : rest;
+  });
+  for (const item of imported.breakpointStyles)
+    if (!breakpoints.some((breakpoint) => breakpoint.width === item.width))
+      breakpointDropped.push(
+        `Dropped html/body/:root rules under a ${item.width}px max-width query: this frame has no ${item.width}px breakpoint; add it with design_update_layout`,
+      );
   const revision = expectedRevision + 1;
   const hug = (source.heightMode ?? previous?.heightMode) === "hug";
   const frame: DesignFrame = {
@@ -145,8 +170,9 @@ export function putDesignFrame(
     layers: imported.layers,
     lastLayerEdit: { mutationId: `put_${revision}`, fingerprint, createdNodeIds: [] },
   };
-  assertSourceSize(frame);
-  return { frame, dropped: imported.dropped };
+  const withBreakpoints = withDesignBreakpoints(frame, breakpoints);
+  assertSourceSize(withBreakpoints);
+  return { frame: withBreakpoints, dropped: [...imported.dropped, ...breakpointDropped] };
 }
 
 /**
@@ -187,6 +213,7 @@ export function copyDesignFrame(
     ...(source.layoutGrid ? { layoutGrid: source.layoutGrid } : {}),
     ...(source.style ? { style: source.style } : {}),
     ...(source.keyframes?.length ? { keyframes: source.keyframes } : {}),
+    ...(source.breakpoints?.length ? { breakpoints: source.breakpoints } : {}),
     layers: copyDesignLayers(
       new Map(source.layers.nodes.map((node) => [node.id, node])),
       source.layers.roots,
@@ -207,7 +234,7 @@ export function editDesignFrame(
   createdNodeIds: string[];
   dropped: string[];
   duplicates: DesignLayerDuplicate[];
-  /** Null for a retry, and when the keyframes changed (a delta does not carry them). */
+  /** Null for a retry, and when keyframes or breakpoint styles changed (a delta carries neither). */
   applied: DesignLayerAppliedEdit[] | null;
 } {
   const fingerprint = NodeCrypto.createHash("sha256")
@@ -236,14 +263,18 @@ export function editDesignFrame(
       width: frame.width,
       height: frame.height,
       keyframes: frame.keyframes,
+      breakpoints: frame.breakpoints,
     },
     options,
   );
-  const { style: _style, keyframes: _keyframes, ...rest } = frame;
-  const keyframesChanged =
-    stableJsonStringify(edited.keyframes) !== stableJsonStringify(frame.keyframes ?? []);
+  const { style: _style, keyframes: _keyframes, breakpoints: _breakpoints, ...rest } = frame;
+  // A delta carries neither keyframes nor breakpoint styles: clients refetch instead.
+  const refetch =
+    stableJsonStringify(edited.keyframes) !== stableJsonStringify(frame.keyframes ?? []) ||
+    stableJsonStringify(edited.breakpoints) !== stableJsonStringify(frame.breakpoints ?? []);
   const next: DesignFrame = {
     ...rest,
+    ...(edited.breakpoints.length > 0 ? { breakpoints: edited.breakpoints } : {}),
     ...(edited.frameStyle ? { style: edited.frameStyle } : {}),
     ...(edited.keyframes.length > 0 ? { keyframes: edited.keyframes } : {}),
     layers: edited.layers,
@@ -262,6 +293,6 @@ export function editDesignFrame(
     createdNodeIds: edited.createdNodeIds,
     dropped: edited.dropped,
     duplicates: edited.duplicates,
-    applied: keyframesChanged ? null : edited.applied,
+    applied: refetch ? null : edited.applied,
   };
 }
