@@ -7,6 +7,7 @@ import type {
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "../state/subagentDisplay.ts";
+import { matterSubagentDetail } from "./subagentRows.ts";
 
 const ACTIVE_STATUSES = new Set(["pending", "running", "waiting"]);
 
@@ -16,6 +17,8 @@ export interface MatterWhisperRow {
   readonly key: string;
   readonly kind: MatterWhisperRowKind;
   readonly title: string;
+  /** What it is doing now, as one plain line; null when unknown or it only restates the title. */
+  readonly step: string | null;
   readonly status: "pending" | "running" | "waiting";
   readonly driver: ProviderDriverKind | null;
   readonly providerInstanceId: string | null;
@@ -44,6 +47,7 @@ export type MatterWhisperSubagent = Pick<
   | "title"
   | "status"
   | "startedAt"
+  | "progress"
 >;
 
 /** Same rule the lineage panel uses: app-owned agents, and Claude tasks it can address by id. */
@@ -74,10 +78,12 @@ export function deriveMatterWhisperRows(input: {
     if (!ACTIVE_STATUSES.has(agent.status)) continue;
     if (agent.childThreadId !== null) childThreadIds.add(agent.childThreadId);
     if (agent.nativeTaskRef?.nativeId) nativeIds.add(agent.nativeTaskRef.nativeId);
+    const title = formatSubagentDisplayTitle(agent.title?.trim() || input.fallbackTitle);
     rows.push({
       key: `subagent:${agent.id}`,
       kind: "subagent",
-      title: formatSubagentDisplayTitle(agent.title?.trim() || input.fallbackTitle),
+      title,
+      step: matterSubagentDetail(agent.progress, title),
       status: agent.status as MatterWhisperRow["status"],
       driver: agent.driver,
       providerInstanceId: agent.providerInstanceId,
@@ -104,6 +110,7 @@ export function deriveMatterWhisperRows(input: {
           : task.kind === "subagent"
             ? formatSubagentDisplayTitle(description)
             : (description.split("\n")[0] ?? description),
+      step: null,
       status: "running",
       driver: null,
       providerInstanceId:

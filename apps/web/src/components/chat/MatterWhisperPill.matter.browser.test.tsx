@@ -1,4 +1,6 @@
-import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts";
+import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
+import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -10,6 +12,7 @@ const state = vi.hoisted(() => ({
   providers: [] as unknown[],
   interrupts: [] as unknown[],
   cloudRuns: [] as unknown[],
+  approvalsAtom: null as unknown,
 }));
 
 vi.mock(import("~/state/environments"), async (importOriginal) => ({
@@ -35,6 +38,14 @@ vi.mock(import("~/state/query"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentQuery: (() => ({ data: { tasks: [] }, error: null })) as never,
 }));
+vi.mock(import("~/state/threads"), async (importOriginal) => {
+  const { Atom } = await import("effect/reactivity");
+  const empty = Atom.make<ReadonlyArray<ChildThreadApproval>>([]);
+  return {
+    ...(await importOriginal()),
+    childThreadApprovalsAtom: (() => state.approvalsAtom ?? empty) as never,
+  };
+});
 vi.mock(import("~/state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: (() => true) as never,
@@ -80,6 +91,22 @@ function agent(id: string, minutesAgo: number, status = "running") {
   };
 }
 
+/** A plain function, not a component, so the compiler never caches the row between rerenders. */
+function shelf(
+  props: { readonly contextRow?: boolean; readonly work?: MatterBackgroundWork } = {},
+) {
+  return (
+    <div data-matter-composer="" data-context-row={props.contextRow || undefined}>
+      <MatterWhisperPill
+        environmentId={ENVIRONMENT}
+        threadId={THREAD}
+        backgroundWork={props.work ?? idleWork}
+      />
+      <div data-slot="composer-host" style={{ height: 80 }} />
+    </div>
+  );
+}
+
 /** The fork's styles, a fixed clock and empty fixtures, all undone when the test ends. */
 function withStyles() {
   const style = document.createElement("style");
@@ -97,6 +124,7 @@ function withStyles() {
       state.providers = [];
       state.interrupts = [];
       state.cloudRuns = [];
+      state.approvalsAtom = null;
       document.documentElement.classList.remove("dark");
     },
   };
@@ -105,77 +133,53 @@ function withStyles() {
 const idleWork: MatterBackgroundWork = { tasks: [], onStop: null, stopping: false };
 
 describe("MatterWhisperPill", () => {
-  it("renders nothing while idle", async () => {
+  it("renders nothing while idle, leaving a trayless composer bare", async () => {
     using _styles = withStyles();
     state.subagents = [agent("done", 30, "completed")];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
-    expect(screen.container.querySelector("[data-matter-whisper-pill-row]")).toBeNull();
+    await using screen = await render(shelf());
+    expect(screen.container.querySelector("[data-matter-whisper-pill]")).toBeNull();
+    const composer = screen.container.querySelector<HTMLElement>("[data-matter-composer]")!;
+    expect(getComputedStyle(composer).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
-  it("shows one avatar per agent, the running count and the oldest timer as a 28px pill", async () => {
+  it("folds into one 28px shelf row: agents, the newest one's step, the count and the oldest timer", async () => {
     using _styles = withStyles();
     state.subagents = [
-      agent("a", 2),
+      { ...agent("a", 2), title: "Audit composer tokens", progress: "Running tests" },
       agent("b", 18),
       { ...agent("c", 26), driver: "codex", providerInstanceId: "codex" },
       agent("d", 29),
     ];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
-    const pill = page.getByRole("button", { name: "Lineage: 4 running" });
-    await expect.element(pill).toBeVisible();
+    await using screen = await render(shelf());
+    const toggle = page.getByRole("button", { name: "Lineage: 4 running" });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Audit composer tokens")).toBeVisible();
+    await expect.element(screen.getByText("tests", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("29m")).toBeVisible();
-    const element = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
-    expect(element.getBoundingClientRect().height).toBe(28);
-    expect(getComputedStyle(element).borderRadius).toBe("10px");
-    expect(getComputedStyle(element).fontStyle).toBe("normal");
+    const row = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
+    expect(row.getBoundingClientRect().height).toBe(28);
+    expect(getComputedStyle(row).fontStyle).toBe("normal");
     const avatars = screen.container.querySelectorAll<HTMLElement>("[data-matter-whisper-avatar]");
     expect(Array.from(avatars, (avatar) => avatar.style.zIndex)).toEqual(["2", "1"]);
+    // A trayless composer keeps its shelf painted while the row shows.
+    const composer = screen.container.querySelector<HTMLElement>("[data-matter-composer]")!;
+    expect(getComputedStyle(composer).backgroundColor).toBe("rgb(243, 243, 245)");
   });
 
-  it("takes the composer's outer edge: the card's alone, the shelf's under an under-tray", async () => {
-    using _styles = withStyles();
-    document.documentElement.classList.add("dark");
-    state.subagents = [agent("a", 2)];
-    const edge = () =>
-      getComputedStyle(document.querySelector<HTMLElement>("[data-matter-whisper-pill]")!)
-        .borderTopColor;
-    for (const contextRow of [false, true]) {
-      await using _screen = await render(
-        <div>
-          <MatterWhisperPill
-            environmentId={ENVIRONMENT}
-            threadId={THREAD}
-            backgroundWork={idleWork}
-          />
-          <div>
-            <div data-matter-composer="" data-context-row={contextRow || undefined} />
-          </div>
-        </div>,
-      );
-      await expect.element(page.getByRole("button", { name: "Lineage: 1 running" })).toBeVisible();
-      expect(edge()).toBe(contextRow ? "rgba(255, 255, 255, 0.09)" : "rgba(255, 255, 255, 0.05)");
-    }
-  });
-
-  it("opens the frosted Lineage popover with rows, Stop and Stop all", async () => {
+  it("opens into one line per run, with Stop, Stop all, and folds back", async () => {
     using _styles = withStyles();
     state.subagents = [agent("a", 2), agent("b", 18)];
-    await using _screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await using screen = await render(shelf({ contextRow: true }));
     await page.getByRole("button", { name: "Lineage: 2 running" }).click();
-    await expect.element(page.getByText("Lineage · 2 running")).toBeVisible();
-    const popup = document.querySelector<HTMLElement>("[data-matter-lineage-popup='pill']")!;
-    expect(popup.hasAttribute("data-matter-frosted")).toBe(true);
-    expect(getComputedStyle(popup).borderRadius).toBe("12px");
+    const head = page.getByRole("button", { name: "Lineage: 2 running" });
+    await expect.element(head).toHaveAttribute("aria-expanded", "true");
+    const lines = screen.container.querySelectorAll<HTMLElement>(
+      "[data-matter-live-line] [data-matter-live-line-main]",
+    );
+    expect(Array.from(lines, (line) => line.getBoundingClientRect().height)).toEqual([32, 32]);
     await expect.element(page.getByText("Build a")).toBeVisible();
     await expect.element(page.getByText("Build b")).toBeVisible();
 
-    // Stop appears on hover, as in the details card.
     await page.getByText("Build a").hover();
     await page.getByRole("button", { name: "Stop Build a" }).click();
     expect(state.interrupts).toEqual([
@@ -188,42 +192,45 @@ describe("MatterWhisperPill", () => {
     state.interrupts = [];
     await page.getByRole("button", { name: "Stop all" }).click();
     expect(state.interrupts).toHaveLength(2);
+
+    await head.click();
+    await expect
+      .element(page.getByRole("button", { name: "Lineage: 2 running" }))
+      .toHaveAttribute("aria-expanded", "false");
+    expect(screen.container.querySelector("[data-matter-live-line]")).toBeNull();
   });
 
-  it("drills into previous agents and back", async () => {
+  it("opens previous agents from the footer in a popover", async () => {
     using _styles = withStyles();
     state.subagents = [agent("a", 2), agent("old", 90, "completed")];
-    await using _screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await using _screen = await render(shelf());
     await page.getByRole("button", { name: "Lineage: 1 running" }).click();
-    await page.getByRole("button", { name: /Previous agents/ }).click();
+    await page.getByRole("button", { name: "Previous agents 1" }).click();
     await expect.element(page.getByText("Lineage panel")).toBeVisible();
-    await page.getByRole("button", { name: "Back to lineage" }).click();
-    await expect.element(page.getByText("Lineage · 1 running")).toBeVisible();
+    expect(readMatterLineagePopover()).toMatchObject({ anchor: "pill", view: "previous" });
+    await page.getByRole("button", { name: "Side chats 0" }).click();
+    await expect.element(page.getByText("Side chats panel")).toBeVisible();
   });
 
   it("lists background commands too, and Stop all stops the background work", async () => {
     using _styles = withStyles();
     const onStop = vi.fn(async () => {});
     await using _screen = await render(
-      <MatterWhisperPill
-        environmentId={ENVIRONMENT}
-        threadId={THREAD}
-        backgroundWork={{
+      shelf({
+        work: {
           tasks: [{ taskId: "t", kind: "command", description: "vp run dev" } as never],
           onStop,
           stopping: false,
-        }}
-      />,
+        },
+      }),
     );
-    await page.getByRole("button", { name: "Lineage: 1 running" }).click();
     await expect.element(page.getByText("vp run dev")).toBeVisible();
+    await page.getByRole("button", { name: "Lineage: 1 running" }).click();
     await page.getByRole("button", { name: "Stop all" }).click();
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
-  it("lists the chat's live cloud runs, waiting ones first, each opening its session page", async () => {
+  it("lists the chat's live cloud runs, leading with one that needs you", async () => {
     using _styles = withStyles();
     const cloudRun = (id: string, title: string, state: string, threadId = THREAD) => ({
       id,
@@ -240,19 +247,17 @@ describe("MatterWhisperPill", () => {
       cloudRun("cse_ask", "Schema question", "needs_input"),
       cloudRun("cse_other", "Another chat's run", "running", ThreadId.make("other")),
     ];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await using screen = await render(shelf());
     await expect.element(screen.getByText("7m")).toBeVisible();
+    await expect.element(screen.getByText("Schema question")).toBeVisible();
     const avatar = screen.container.querySelector<HTMLElement>("[data-matter-whisper-avatar]");
     expect(avatar?.hasAttribute("data-cloud")).toBe(true);
     expect(avatar?.hasAttribute("data-needs")).toBe(true);
     await page.getByRole("button", { name: "Lineage: 1 needs you · 1 running" }).click();
     const ask = page.getByRole("link", { name: "Schema question, cloud run, needs you" });
     await expect.element(ask).toHaveAttribute("href", "/cloud/cse_ask?instanceId=claudeAgent");
-    await expect.element(page.getByText("Needs you")).toBeVisible();
-    const rows = document.querySelectorAll("[data-matter-lineage-row][data-kind='cloud']");
-    expect(Array.from(rows, (row) => row.getAttribute("data-state"))).toEqual([
+    const lines = document.querySelectorAll("[data-matter-live-line][data-kind='cloud']");
+    expect(Array.from(lines, (line) => line.getAttribute("data-state"))).toEqual([
       "needs_input",
       "running",
     ]);
@@ -260,65 +265,82 @@ describe("MatterWhisperPill", () => {
     expect(readMatterLineagePopover().threadKey).toBeNull();
   });
 
-  it("marks running dev servers with a globe and keeps their ports for screen readers, in dark mode too", async () => {
+  it("shows running dev servers by port, in dark mode too", async () => {
     using _styles = withStyles();
     document.documentElement.classList.add("dark");
-    state.servers = [{ pid: 1, port: 5173, terminal: null, processName: "node" }];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
-    await expect.element(screen.getByText("Servers on ports 5173")).toBeInTheDocument();
-    const chip = screen.container.querySelector<HTMLElement>("[data-matter-whisper-server]")!;
-    expect(chip.querySelector("svg")).not.toBeNull();
-    expect(chip.querySelector("[data-matter-whisper-server-count]")).toBeNull();
-    const pill = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
-    expect(getComputedStyle(pill).backgroundColor).toBe("rgb(28, 28, 28)");
-  });
-
-  it("counts servers on the globe once more than one runs", async () => {
-    using _styles = withStyles();
     state.servers = [
       { pid: 1, port: 5173, terminal: null, processName: "node" },
       { pid: 2, port: 5799, terminal: null, processName: "node" },
     ];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await using screen = await render(shelf({ contextRow: true }));
     await expect.element(screen.getByText("Servers on ports 5173, 5799")).toBeInTheDocument();
-    const count = screen.container.querySelector("[data-matter-whisper-server-count]");
-    expect(count?.textContent).toBe("2");
+    const chip = screen.container.querySelector<HTMLElement>("[data-matter-live-server]")!;
+    expect(chip.textContent).toBe(":5173+1");
+    const composer = screen.container.querySelector<HTMLElement>("[data-matter-composer]")!;
+    expect(getComputedStyle(composer).backgroundColor).toBe("rgb(23, 23, 23)");
+    await page.getByRole("button", { name: "Lineage: 2 servers" }).click();
+    await page.getByRole("button", { name: "Servers on ports 5173, 5799" }).click();
+    expect(readMatterLineagePopover().view).toBe("servers");
   });
 
-  it("clears popover state when transitioning from active to idle so future runs stay closed", async () => {
+  it("answers a subagent's approval on its own amber line and opens the row for it", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2), agent("b", 5)];
+    state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
+      {
+        thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-a") },
+        title: "Child title",
+        approval: {
+          requestId: RuntimeRequestId.make("approval"),
+          requestKind: "command",
+          detail: "pnpm add -D expo-blur",
+          createdAt: "2026-11-01T00:00:00.000Z",
+          responseCapability: "live",
+        },
+      },
+    ]);
+    await using screen = await render(shelf({ contextRow: true }));
+    await expect.element(page.getByText("1 needs you")).toBeVisible();
+    const line = page.getByRole("listitem", { name: "Approval from Build a" });
+    await expect.element(line).toBeVisible();
+    await expect.element(line.getByText("wants to run")).toBeVisible();
+    await expect.element(line.getByText("pnpm add -D expo-blur")).toBeVisible();
+    // The approving child gets no second, plain line.
+    expect(screen.container.querySelectorAll("[data-matter-live-line]")).toHaveLength(2);
+    expect(screen.container.querySelector("[data-matter-live-toggle]")).toBeNull();
+    await line.getByRole("button", { name: "Approve", exact: true }).click();
+    expect(state.interrupts).toEqual([
+      {
+        environmentId: ENVIRONMENT,
+        input: {
+          threadId: ThreadId.make("child-a"),
+          requestId: RuntimeRequestId.make("approval"),
+          decision: "accept",
+        },
+      },
+    ]);
+  });
+
+  it("clears its open state once nothing runs, so a later run mounts folded", async () => {
     using _styles = withStyles();
     state.subagents = [agent("a", 2)];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await using screen = await render(shelf());
     await page.getByRole("button", { name: "Lineage: 1 running" }).click();
-    await expect.element(page.getByText("Lineage · 1 running")).toBeVisible();
     expect(readMatterLineagePopover().threadKey).not.toBeNull();
 
-    // Transition active -> idle while the popover is open.
     state.subagents = [agent("a", 2, "completed")];
-    await screen.rerender(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
+    await screen.rerender(shelf());
     await expect.poll(() => readMatterLineagePopover().threadKey).toBeNull();
-    expect(screen.container.querySelector("[data-matter-whisper-pill-row]")).toBeNull();
-    expect(document.querySelector("[data-matter-lineage-popup='pill']")).toBeNull();
+    expect(screen.container.querySelector("[data-matter-whisper-pill]")).toBeNull();
 
-    // Starting a new subagent later must mount the pill closed, not spontaneously open the popover.
     state.subagents = [agent("b", 1)];
-    await screen.rerender(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
-    await expect.element(page.getByRole("button", { name: "Lineage: 1 running" })).toBeVisible();
-    expect(readMatterLineagePopover().threadKey).toBeNull();
-    expect(document.querySelector("[data-matter-lineage-popup='pill']")).toBeNull();
+    await screen.rerender(shelf());
+    await expect
+      .element(page.getByRole("button", { name: "Lineage: 1 running" }))
+      .toHaveAttribute("aria-expanded", "false");
   });
 
-  it("shows bare agent logos in the pill and multi-instance badges in the Lineage rows", async () => {
+  it("shows bare agent logos when folded and multi-instance badges on the open lines", async () => {
     using _styles = withStyles();
     state.providers = [
       {
@@ -343,18 +365,14 @@ describe("MatterWhisperPill", () => {
       },
     ];
     state.subagents = [agent("main", 2), { ...agent("alt", 5), providerInstanceId: "claude-alt" }];
-    await using screen = await render(
-      <MatterWhisperPill environmentId={ENVIRONMENT} threadId={THREAD} backgroundWork={idleWork} />,
-    );
-    const pill = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
-    expect(pill.textContent).not.toContain("CL");
-    expect(pill.textContent).not.toContain("CA");
-    expect(pill.querySelectorAll("[data-matter-whisper-avatar]")).toHaveLength(1);
+    await using screen = await render(shelf());
+    const avatars = screen.container.querySelector<HTMLElement>("[data-matter-whisper-avatars]")!;
+    expect(avatars.textContent).not.toContain("CL");
+    expect(avatars.querySelectorAll("[data-matter-whisper-avatar]")).toHaveLength(1);
 
     await page.getByRole("button", { name: "Lineage: 2 running" }).click();
-    await expect.element(page.getByText("Lineage · 2 running")).toBeVisible();
-    const popup = document.querySelector<HTMLElement>("[data-matter-lineage-popup='pill']")!;
-    expect(popup.textContent).toContain("CL");
-    expect(popup.textContent).toContain("CA");
+    const lines = screen.container.querySelector<HTMLElement>("[data-matter-live-lines]")!;
+    expect(lines.textContent).toContain("CL");
+    expect(lines.textContent).toContain("CA");
   });
 });
