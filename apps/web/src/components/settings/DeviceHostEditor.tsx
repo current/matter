@@ -117,7 +117,7 @@ function DeviceHostEditorForm({
           <T>Hosts on the same machine are skipped.</T>
         </DialogDescription>
       </DialogHeader>
-      <DialogPanel>
+      <DialogPanel data-mns-form="">
         <label className="block space-y-1.5 text-sm">
           <span>
             <T>Name</T>
@@ -150,13 +150,15 @@ function DeviceHostEditorForm({
           />
         </label>
         <details
+          data-mns-form-block=""
+          data-mns-host-options=""
           open={host.port !== undefined || host.identityFile !== undefined || undefined}
           className="text-sm"
         >
           <summary className="cursor-pointer text-muted-foreground">
             <T>SSH options</T>
           </summary>
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <div data-mns-form="" className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
             <label className="block space-y-1.5">
               <span>
                 <T>Identity file</T>
@@ -195,14 +197,20 @@ function DeviceHostEditorForm({
               />
             </label>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p data-mns-form-note="" className="mt-2 text-xs text-muted-foreground">
             <T>Optional. Resolved separately on each environment.</T>
           </p>
         </details>
         <Collapsible
           open={checksOpen}
           onOpenChange={(open) => setExpandedChecks({ key: connectionKey, open })}
-          render={<div className="rounded-lg border border-border/60" />}
+          render={
+            <div
+              data-mns-form-block=""
+              data-mns-host-check=""
+              className="rounded-lg border border-border/60"
+            />
+          }
         >
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
             {targets.length === 1 ? (

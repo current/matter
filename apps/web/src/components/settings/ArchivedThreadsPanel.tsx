@@ -287,7 +287,7 @@ export function ArchivedThreadsPanel() {
           </span>
         }
         control={
-          <div className="flex shrink-0 items-center gap-2">
+          <div data-mns-row-actions="" className="flex shrink-0 items-center gap-2">
             {ARCHIVE_ACTIONS.map(({ action, label, threadLabel, Icon }) => (
               <SharedTooltipTrigger
                 key={action}

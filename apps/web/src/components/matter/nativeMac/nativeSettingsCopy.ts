@@ -57,6 +57,16 @@ export const NATIVE_SECTION_ICONS: Readonly<
   "/settings/archived": EyeOffIcon,
 };
 
+/** Drill-in pages that are not sections of their own (Diagnostics is one), titled like one. */
+export const NATIVE_DETAIL_PAGE_COPY: Readonly<
+  Record<string, { readonly title: string; readonly subtitle: string }>
+> = {
+  "/settings/open-source-licenses": {
+    title: msg("Open source licenses"),
+    subtitle: msg("Notices for dependencies, assets, and optional tools used by T3 Code."),
+  },
+};
+
 /** One line under each page title, saying what the page is for. */
 export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": msg("Notifications, Matter Island, and how this device behaves."),

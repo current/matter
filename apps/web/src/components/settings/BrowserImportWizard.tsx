@@ -387,9 +387,15 @@ function ConfigureStep({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <section className="flex-1 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <div
+          data-mns-import=""
+          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
+        >
+          <section data-mns-import-list="" className="flex-1 space-y-2">
+            <p
+              data-mns-import-label=""
+              className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            >
               {gt("From", { $context: "source browser profile" })}
             </p>
             {source.profiles.map((profile) => (
@@ -406,8 +412,11 @@ function ConfigureStep({
             <ArrowDownIcon className="size-4 sm:hidden" />
             <ArrowRightIcon className="hidden size-4 sm:block" />
           </div>
-          <section className="flex-1 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <section data-mns-import-list="" className="flex-1 space-y-2">
+            <p
+              data-mns-import-label=""
+              className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            >
               {gt("Into", { $context: "destination profile" })}
             </p>
             {canCreateProfile ? (
@@ -464,6 +473,7 @@ function SelectableTile({
   return (
     <button
       type="button"
+      data-mns-import-option=""
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
@@ -474,14 +484,23 @@ function SelectableTile({
       )}
     >
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium text-foreground">{title}</span>
+        <span
+          data-mns-import-title=""
+          className="block truncate text-sm font-medium text-foreground"
+        >
+          {title}
+        </span>
         {subtitle ? (
-          <span className="block truncate text-xs tabular-nums text-muted-foreground">
+          <span
+            data-mns-import-detail=""
+            className="block truncate text-xs tabular-nums text-muted-foreground"
+          >
             {subtitle}
           </span>
         ) : null}
       </span>
       <span
+        data-mns-import-check=""
         className={cn(
           "grid size-4 shrink-0 place-items-center rounded-full border",
           selected ? "border-primary bg-primary text-primary-foreground" : "border-input",
@@ -604,7 +623,10 @@ function DoneStep({
       </DialogHeader>
       {skippedDomains.length > 0 ? (
         <DialogPanel>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p
+            data-mns-import-label=""
+            className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+          >
             {gt("Skipped", { $context: "heading, cookie domains that were skipped" })}
           </p>
           <p className="mt-1 text-sm text-foreground">{formatSkippedDomains(skippedDomains, m)}</p>

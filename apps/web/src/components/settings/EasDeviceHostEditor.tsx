@@ -189,7 +189,7 @@ export function EasDeviceHostEditor(props: {
               </T>
             </DialogDescription>
           </DialogHeader>
-          <DialogPanel>
+          <DialogPanel data-mns-form="">
             <label className="block space-y-1.5 text-sm">
               <span>
                 <T>Name</T>
@@ -209,7 +209,7 @@ export function EasDeviceHostEditor(props: {
               <label htmlFor={tokenId} className="block">
                 <T>Expo access token</T>
               </label>
-              <div className="flex items-center gap-2">
+              <div data-mns-form-field="" className="flex items-center gap-2">
                 <SecretSourceInput
                   key={tokenInputKey}
                   id={tokenId}
@@ -267,7 +267,11 @@ export function EasDeviceHostEditor(props: {
                 ) : null}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
+            <div
+              data-mns-form-block=""
+              data-mns-host-check=""
+              className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5"
+            >
               <p role="status" className="min-w-0 text-xs text-muted-foreground">
                 {account.status === "signed-in"
                   ? m(SIGNED_IN_MESSAGES[account.account.credentialSource], {
@@ -334,12 +338,12 @@ export function EasDeviceHostEditor(props: {
                 </T>
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-sm">
+            <div data-mns-form-rows="" className="grid grid-cols-3 gap-3 text-sm">
               {limit("maxConcurrentSessions", gt("Sessions at once"), 20)}
               {limit("maxSessionMinutes", gt("Session minutes"), 115)}
               {limit("idleMinutes", gt("Idle minutes"), 60)}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p data-mns-form-note="" className="text-xs text-muted-foreground">
               <T>
                 Expo Simulators needs a paid Expo account. A session runs for up to 115 minutes and
                 stops early when it is idle for the idle minutes, so idle minutes must be less than
@@ -353,7 +357,7 @@ export function EasDeviceHostEditor(props: {
               )}
             </p>
             {problem === null ? null : (
-              <p className="text-xs text-destructive" role="alert">
+              <p data-mns-form-note="error" className="text-xs text-destructive" role="alert">
                 {problem}
               </p>
             )}
