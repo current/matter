@@ -683,7 +683,12 @@ export function AddEnvironmentDialog({
         render={
           <DialogTrigger
             render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt("Add environment")}>
+              <Button
+                data-mns-push=""
+                size="xs"
+                variant="ghost-muted"
+                aria-label={gt("Add environment")}
+              >
                 <PlusIcon className="size-3" />
                 <span>
                   <T>Add environment</T>

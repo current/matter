@@ -287,7 +287,7 @@ function ProjectIconPickerBody({
         )}
       </DialogPanel>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button data-mns-cancel="" variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button onClick={save} disabled={mode === "monogram" && !validMonogram}>

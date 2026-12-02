@@ -639,7 +639,11 @@ export function LinkEnvironmentDialog({
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <DialogClose disabled={busy} render={<Button variant="outline" type="button" />}>
+          <DialogClose
+            data-mns-cancel=""
+            disabled={busy}
+            render={<Button variant="outline" type="button" />}
+          >
             <T>Cancel</T>
           </DialogClose>
           <Button form={formId} type="submit" disabled={busy || !ready}>

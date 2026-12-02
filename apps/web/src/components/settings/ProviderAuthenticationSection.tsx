@@ -289,6 +289,7 @@ export function ProviderAuthenticationSection({
               </Button>
             ) : active && auth?.flowId ? (
               <Button
+                data-mns-push=""
                 size="sm"
                 variant="ghost-muted"
                 aria-label={gt("Cancel sign-in")}
@@ -333,6 +334,7 @@ export function ProviderAuthenticationSection({
             ) : null}
             {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
               <Button
+                data-mns-push=""
                 size="sm"
                 variant="ghost"
                 disabled={disabled || !auth}

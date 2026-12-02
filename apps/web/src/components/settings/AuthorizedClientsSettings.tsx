@@ -383,7 +383,11 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 ) : null}
               </DialogPanel>
               <DialogFooter variant="bare">
-                <Button variant="outline" onClick={() => setIsRevealDialogOpen(false)}>
+                <Button
+                  data-mns-cancel=""
+                  variant="outline"
+                  onClick={() => setIsRevealDialogOpen(false)}
+                >
                   <T>Done</T>
                 </Button>
                 {canCopyToClipboard ? (
@@ -847,6 +851,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button
+              data-mns-cancel=""
               variant="outline"
               disabled={isCreatingPairingLink}
               onClick={() => setDialogOpen(false)}

@@ -215,7 +215,7 @@ function ReclaimRow({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>
+                <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
                   <T>Cancel</T>
                 </AlertDialogClose>
                 <Button onClick={() => void start()}>

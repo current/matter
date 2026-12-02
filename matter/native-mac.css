@@ -386,9 +386,8 @@ html[data-matter-native]
   display: none;
 }
 
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="button"]:is(.border-input, .bg-background) {
+html[data-matter-native] [data-mla-settings] [data-slot="button"]:is(.border-input, .bg-background),
+html[data-matter-native] [data-mla-settings] [data-mns-push] {
   border-color: transparent;
   border-radius: 6px;
   background: var(--mla-button);
@@ -404,7 +403,8 @@ html[data-matter-native]
     [data-variant="outline"],
     [data-variant="default"],
     [data-variant="secondary"]
-  ):not([data-size]) {
+  ):not([data-size]),
+html[data-matter-native] [data-mla-settings] [data-mns-push] {
   height: 28px;
   min-height: 28px;
   gap: 6px;
@@ -680,10 +680,15 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
-    [data-slot="dialog-footer"] [data-mns-cancel]
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
 html[data-matter-native] [data-matter-pr-push],
 html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"],
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
@@ -714,9 +719,14 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
-    [data-slot="dialog-footer"] [data-mns-cancel]
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
 html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"],
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
@@ -741,10 +751,15 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
-    [data-slot="dialog-footer"] [data-mns-cancel]
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
   )::before,
 html[data-matter-native]
   [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]::before,
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
   [data-mns-cancel]
   ~ [data-variant="outline"]::before,
 html[data-matter-native]
@@ -776,11 +791,16 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
-    [data-slot="dialog-footer"] [data-mns-cancel]
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
   [data-mns-cancel]
   ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
@@ -853,11 +873,16 @@ html[data-matter-native]
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
-    [data-slot="dialog-footer"] [data-mns-cancel]
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):focus-visible,
 html[data-matter-native] [data-matter-pr-push]:focus-visible,
 html[data-matter-native]
   [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:focus-visible,
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
   [data-mns-cancel]
   ~ [data-variant="outline"]:focus-visible,
 html[data-matter-native]

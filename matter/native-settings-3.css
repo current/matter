@@ -2014,12 +2014,16 @@ html[data-matter-native] [data-mns-account-email] > * {
   min-width: 0;
 }
 
-/* The wizard's Cancel, Back and Configure manually are the shared push button (native-mac.css); in
-   the footer they keep upstream's size, so Next stays level with them. The extra [data-slot]
-   outranks kit-overlays.css's outline for the button beside the primary. */
+/* A Settings dialog's Cancel and other secondary actions (data-mns-cancel) are the shared push
+   button (native-mac.css); in the footer they keep upstream's size, so the primary stays level with
+   them. The slot list outranks kit-overlays.css's outline for the button beside the primary. */
 html[data-matter-native]
-  [data-slot="dialog-footer"]
-  :is([data-mns-cancel], [data-mns-cancel] ~ [data-variant="outline"])[data-slot="button"] {
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  :is([data-mns-cancel], [data-mns-cancel] ~ [data-variant="outline"]):is(
+    [data-slot="button"],
+    [data-slot="dialog-close"],
+    [data-slot="alert-dialog-close"]
+  ) {
   border-color: transparent;
   height: revert-layer;
   padding-inline: revert-layer;

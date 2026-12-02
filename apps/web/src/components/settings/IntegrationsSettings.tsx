@@ -1610,6 +1610,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose
+              data-mns-cancel=""
               disabled={profileRemovalInFlight}
               render={<Button variant="outline" disabled={profileRemovalInFlight} />}
             >
@@ -1649,7 +1650,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

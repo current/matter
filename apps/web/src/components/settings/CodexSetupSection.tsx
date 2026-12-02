@@ -1048,6 +1048,7 @@ function ManagedCodexSetup({
                   <T>Change account</T>
                 </Button>
                 <Button
+                  data-mns-push=""
                   size="sm"
                   variant="ghost"
                   disabled={unavailable || busy}
