@@ -310,6 +310,7 @@ export function ReviewThreadCard({
 
   return (
     <div
+      data-matter-pr-annotation=""
       className={cn(CARD_CLASS, !expanded && "py-1")}
       contentEditable={false}
       onPointerDown={(event) => event.stopPropagation()}
@@ -344,6 +345,7 @@ export function ReviewThreadCard({
             size="compact"
             variant="ghost"
             className="ml-auto"
+            data-matter-pr-push=""
             disabled={pending || fixPending}
             onClick={onFix}
           >
@@ -367,6 +369,7 @@ export function ReviewThreadCard({
             size="compact"
             variant="ghost"
             className={onFix || onAddToChat ? undefined : "ml-auto"}
+            data-matter-pr-push=""
             disabled={pending}
             onClick={onToggleResolved}
           >

@@ -451,7 +451,12 @@ export function PullRequestReviewOutcomeBadge({
   const m = useMessages();
   const presentation = REVIEW_OUTCOME_PRESENTATION[outcome];
   return (
-    <Badge size="sm" variant={presentation.badgeVariant} className={className}>
+    <Badge
+      size="sm"
+      variant={presentation.badgeVariant}
+      className={className}
+      data-matter-status={outcome}
+    >
       <span className="inline-flex items-baseline gap-1">
         <presentation.Icon aria-hidden className="size-3 self-center" />
         <span>{m(presentation.label)}</span>
