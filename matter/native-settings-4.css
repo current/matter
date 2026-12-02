@@ -8,7 +8,7 @@
    ====================================================================================== */
 
 /* Diagnostics and Licenses open from a row of another page; the chip returns there, as System
-   Settings' toolbar back button does. It is the page toolbar's chip, square, on the title line. */
+   Settings' toolbar back button does. It is the toolbar chip (native-mac.css), square, on the title line. */
 html[data-matter-native] .mla-pane-back {
   display: grid;
   flex: none;
@@ -17,19 +17,6 @@ html[data-matter-native] .mla-pane-back {
   height: var(--mla-chip-h, 26px);
   margin-inline-end: -6px;
   place-items: center;
-  border: 1px solid var(--mk-line);
-  border-radius: var(--mk-radius-control);
-  outline: none;
-  background: var(--mk-fill);
-  color: color-mix(in srgb, var(--foreground) 86%, transparent);
-}
-html[data-matter-native] .mla-pane-back:hover {
-  background: var(--mk-fill-hover);
-  color: var(--foreground);
-}
-html[data-matter-native] .mla-pane-back:focus-visible {
-  border-color: var(--mk-field-focus);
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
 }
 html[data-matter-native] .mla-pane-back > svg {
   width: 14px;
@@ -82,17 +69,6 @@ html[data-matter-native] [data-mla-settings] [data-mns-browser-profiles] > * + *
   background-position: 10px 0;
   background-repeat: no-repeat;
   background-size: calc(100% - 20px) 1px;
-}
-/* The kit's neutral .mk-pill (a Badge can't take the class without restyling upstream's). */
-html[data-matter-native] [data-mla-settings] [data-mns-browser-profiles] [data-slot="badge"] {
-  height: 20px;
-  padding-inline: 8px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--foreground) 10%, transparent);
-  color: var(--foreground);
-  font-size: 11.5px;
-  font-weight: 500;
 }
 /* The built-in names match the custom ones' fields, at the settings row's 13px. */
 html[data-matter-native]

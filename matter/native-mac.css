@@ -60,10 +60,11 @@ html.dark[data-matter-native] {
   --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);
 }
 
-/* In a dark dialog or sheet a grouped list is a light tint (--mnpa-group, native-pages-account.css),
-   so the push buttons on its rows rise above it as a lighter fill. */
+/* In a dark dialog, alert or sheet a grouped list is a light tint of its surface (--mnpa-group,
+   native-pages-account.css, over the same popups), so the push buttons on its rows take a lighter
+   fill to rise above it. */
 html.dark[data-matter-native]
-  :is([data-slot="dialog-popup"], [data-slot="sheet-popup"])
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"])
   :is(
     [data-matter-device-list],
     [data-matter-permission-checklist],
@@ -825,7 +826,8 @@ html[data-matter-native]
   background: color-mix(in srgb, var(--mk-accent) 88%, black);
 }
 
-/* Focus: the field ring in place of the push button's own edge. */
+/* Focus: the field ring outside the push button, 1px clear of it, so an accent button's fill keeps
+   its edge and no button looks wider or narrower than its neighbour. */
 html[data-matter-native]
   :is(
     :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -850,8 +852,78 @@ html[data-matter-native]
   )
   [data-slot="button"]:not([data-size]):focus-visible,
 html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
+  outline: 3px solid var(--mla-focus);
+  outline-offset: 1px;
+}
+/* A Mac alert's buttons (native-overlays.css) take the same ring in place of upstream's, which
+   drew inside, so the focused button's fill looked narrower than its neighbour's. */
+@media (min-width: 640px) {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"])
+    :is(
+      [data-slot="button"],
+      [data-slot="dialog-close"],
+      [data-slot="alert-dialog-close"]
+    ):focus-visible {
+    outline: 3px solid var(--mla-focus);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+}
+
+/* ======================================================================================
+   Toolbar chips: one Mac toolbar button for page headers, list toolbars and Settings' back
+   ====================================================================================== */
+
+/* The kit's fill and hairline at the toolbar's height (--mla-chip-h, set per toolbar). Surfaces
+   join these lists by their own hooks; their area files keep only size and type: page headers and
+   list toolbars in native-pages.css, the drill-in pages' back chip in native-settings-4.css. */
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ),
+html[data-matter-native] .mla-pane-back {
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ):is(:hover, [data-pressed], [data-popup-open]),
+html[data-matter-native] .mla-pane-back:hover {
+  background: var(--mk-fill-hover);
+  color: var(--foreground);
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ):focus-visible,
+html[data-matter-native] .mla-pane-back:focus-visible {
+  border-color: var(--mk-field-focus);
   outline: none;
-  box-shadow: 0 0 0 3px var(--mla-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
 }
 
 /* ======================================================================================

@@ -982,25 +982,6 @@ html[data-matter-native] [data-theme-color-well][data-popup-open] {
 
 /* ---------- Color picker popup ---------- */
 
-/* The editor floats like a dialog (upstream's glass over the page canvas), so it takes the kit
-   dialog's material: its color picker, a kit popup on the same surface, no longer reads as a
-   different tone beside it. Tooltips and the picker carry the same hook, with a data-slot. */
-html[data-matter-native] [data-theme-editor-panel]:not([data-slot]) {
-  border-color: var(--mk-pop-ring);
-  background: var(--mk-dialog-surface);
-  -webkit-backdrop-filter: blur(32px) saturate(1.2);
-  backdrop-filter: blur(32px) saturate(1.2);
-  box-shadow: var(--mk-dialog-shadow);
-}
-html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]) {
-  background: var(--mk-surface);
-}
-html[data-matter-native][data-matter-shell-material="solid"]
-  [data-theme-editor-panel]:not([data-slot]) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 html[data-matter-native] [data-theme-picker-head] {
   padding: 12px 12px 2px 14px;
   border-bottom: 0;
