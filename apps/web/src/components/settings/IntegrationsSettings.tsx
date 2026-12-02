@@ -1508,7 +1508,9 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 )}
                 {isDefault ? (
                   <span className={cn("flex", profileWritesDisabled && "opacity-64")}>
-                    <Badge>{gt("Default", { $context: "default browser profile badge" })}</Badge>
+                    <Badge data-matter-pill="">
+                      {gt("Default", { $context: "default browser profile badge" })}
+                    </Badge>
                   </span>
                 ) : null}
               </span>

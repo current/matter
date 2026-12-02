@@ -37,10 +37,12 @@ html[data-matter-native] [data-matter-blocks] {
   /* The meter grids' gap-x-3 (ThreadDetailsUsage.tsx, ThreadDetailsMachineLoad.tsx). */
   --mtd-meter-gap: 12px;
   display: grid;
-  /* The label minimum keeps bars from jumping when only short labels show. */
+  /* The label minimum (machine load's widest English label, Memory) keeps bars from jumping when
+     only short labels show, without holding space the bars need. A bar never drops below 4rem:
+     past that a long value (Memory's used / total) truncates instead. */
   grid-template-columns:
-    minmax(calc(4.25rem + var(--mtd-section-x)), max-content)
-    minmax(2rem, 1fr)
+    minmax(calc(3.5rem + var(--mtd-section-x)), max-content)
+    minmax(4rem, 1fr)
     minmax(0, max-content);
   column-gap: var(--mtd-meter-gap);
 }

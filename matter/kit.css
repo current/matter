@@ -137,7 +137,19 @@ html[data-matter-shell-material="solid"] {
 }
 
 html[data-matter-shell-material="solid"]
-  :is(.mk-pop, .mk-menu, .dropdown-glass:not([data-slot="input-group"])) {
+  :is(
+    .mk-pop,
+    .mk-menu,
+    .dropdown-glass:not([data-slot="input-group"]),
+    .mk-dialog,
+    :is(
+      [data-slot="dialog-popup"],
+      [data-slot="alert-dialog-popup"],
+      [data-slot="command-dialog-popup"]
+    ).dialog-glass
+  ),
+html[data-matter-native][data-matter-shell-material="solid"]
+  [data-theme-editor-panel]:not([data-slot]) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -444,8 +456,11 @@ label > .border-b.focus-within\:border-ring:focus-within {
 
 /* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). Upstream
    status words opt in with data-matter-status (its value names the state, which area files tone);
-   they always take the dot form, a leading dot in the pill's ink, as .mk-pill[data-dot] does. */
+   they always take the dot form, a leading dot in the pill's ink, as .mk-pill[data-dot] does.
+   An upstream Badge that is a plain label opts in with data-matter-pill, whose extra [data-slot]
+   keeps it above kit-controls.css's badge variants. */
 .mk-pill,
+html[data-matter-native] [data-slot][data-matter-pill],
 html[data-matter-native] [data-matter-status] {
   --mk-pill: var(--foreground);
   display: inline-flex;

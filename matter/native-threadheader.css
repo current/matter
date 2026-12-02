@@ -46,9 +46,11 @@ html[data-matter-native] [data-matter-workflow-name] {
   padding-inline-start: 0.3em;
   text-overflow: ellipsis;
 }
-/* The agent count never truncates: the name gives way first, and below 480px the routine counts
-   (running, done, idle; also on every row and phase heading) step aside, kept for screen readers.
-   Failed and stopped stay in sight. */
+/* The tally never truncates: the name gives way first, and below 480px the routine counts (running,
+   done, idle; also on every row and phase heading) step aside. Below 260px the name does too,
+   rather than leave a letter or two, and below 300px a failure or stop takes the name's and the
+   agent total's room, so the tally never runs into the duration column. All stay for screen
+   readers. */
 html[data-matter-native] [data-workflow-opening] {
   container: matter-workflow / inline-size;
 }
@@ -66,6 +68,34 @@ html[data-matter-native] [data-matter-workflow-tally] {
     clip-path: inset(50%);
     white-space: nowrap;
     animation: none;
+  }
+}
+@container matter-workflow (max-width: 300px) {
+  html[data-matter-native]
+    [data-matter-workflow-name]:has(
+      ~ [data-matter-workflow-tally] > :is([data-tone="failed"], [data-tone="stopped"])
+    ),
+  html[data-matter-native]
+    [data-matter-workflow-tally]:has(> :is([data-tone="failed"], [data-tone="stopped"]))
+    > [data-matter-subagent-count]:not([data-tone]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container matter-workflow (max-width: 260px) {
+  html[data-matter-native] [data-matter-workflow-name] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 html[data-matter-native] [data-workflow-opening] [data-matter-subagent-mark][data-live] {

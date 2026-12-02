@@ -153,6 +153,7 @@ html[data-matter-native] [data-scroll-to-end] > svg {
    padding matches the leading one, so a bordered action ends where the well begins. */
 html[data-matter-native] .chat-banner-lane [data-slot="alert"] {
   --mcb-overhang: calc((var(--mno-well) - 1lh) / 2);
+  --mcb-close: 20px;
   padding: calc(12px - var(--mcb-overhang)) 12px;
   border-radius: var(--mk-radius-pop);
   box-shadow: var(--mk-pop-shadow);
@@ -171,10 +172,20 @@ html[data-matter-native] .chat-banner-lane [data-slot="alert-icon"] > svg {
   width: 16px;
   height: 16px;
 }
-/* Close is a bare glyph at rest, so its ink, not its 24px hover square, takes the trailing inset:
-   the 14px xmark's ink sits 8px inside the button (5px centring, 3px in the glyph). */
-html[data-matter-native] .chat-banner-lane [data-matter-banner-dismiss] {
-  margin-inline-end: -8px;
+/* Close is a bare glyph at rest, so its ink, not its hover fill, takes the trailing inset: the 14px
+   xmark's ink sits 6px inside the 20px button (3px centring, 3px in the glyph). The fill is a
+   circle around the glyph, as a Mac banner's close is, not a square pressed against the edge. */
+html[data-matter-native] .chat-banner-lane [data-slot="button"][data-matter-banner-dismiss] {
+  width: var(--mcb-close);
+  min-width: var(--mcb-close);
+  height: var(--mcb-close);
+  margin-inline-end: -6px;
+  border-radius: 50%;
+}
+html[data-matter-native]
+  .chat-banner-lane
+  [data-slot="button"][data-matter-banner-dismiss]::before {
+  border-radius: 50%;
 }
 /* The actions beside the copy sit on its first line, which the overhang moved down. */
 html[data-matter-native]
@@ -184,10 +195,10 @@ html[data-matter-native]
   margin-block-start: var(--mcb-overhang);
 }
 /* A row of actions under the copy reaches the trailing inset under Close (its 11px column gap and
-   the 24px button less its 8px pull) and keeps the same inset below. */
+   the button less its 6px pull) and keeps the same inset below. */
 html[data-matter-native] .chat-banner-lane [data-matter-banner-actions] {
   margin-block-end: 4px;
-  margin-inline-end: calc(8px - 11px - 24px);
+  margin-inline-end: calc(6px - 11px - var(--mcb-close));
 }
 html[data-matter-native] .chat-banner-lane [data-variant="error"] [data-slot="alert-icon"] {
   background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);

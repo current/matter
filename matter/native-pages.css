@@ -9,7 +9,7 @@
 /* ---------- Page toolbar ---------- */
 
 /* Outline and text ghost buttons (and the menus they open) and selects in a page header or a
-   list's toolbar become toolbar chips (kit fill and hairline), so every page's actions share one
+   list's toolbar become toolbar chips (native-mac.css draws them), so every page's actions share one
    style; icon-only ghost buttons (Close, Refresh) stay bare, and tinted ghosts keep their tone.
    A select sizes to its value, as a toolbar pop-up button does, instead of taking the row's
    width from the title. A list toolbar's chips match its search field's height. */
@@ -33,11 +33,6 @@ html[data-matter-native]
   min-height: var(--mla-chip-h);
   gap: 5px;
   padding-inline: 8px;
-  border: 1px solid var(--mk-line);
-  border-radius: var(--mk-radius-control);
-  background: var(--mk-fill);
-  box-shadow: none;
-  color: color-mix(in srgb, var(--foreground) 86%, transparent);
   font-size: 12px;
   font-weight: 500;
 }
@@ -54,38 +49,11 @@ html[data-matter-native]
 }
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
-  :is(
-    :is(
-      [data-variant="outline"],
-      [data-variant="ghost"]:not([data-size]),
-      [data-variant="ghost-muted"]:not([data-size])
-    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
-    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
-  ):focus-visible {
-  border-color: var(--mk-field-focus);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
-}
-html[data-matter-native]
-  :is([data-workspace-page-header], [data-matter-work-toolbar])
   [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"]) {
   width: auto;
   min-width: 0;
   max-width: 220px;
   flex: none;
-}
-html[data-matter-native]
-  :is([data-workspace-page-header], [data-matter-work-toolbar])
-  :is(
-    :is(
-      [data-variant="outline"],
-      [data-variant="ghost"]:not([data-size]),
-      [data-variant="ghost-muted"]:not([data-size])
-    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
-    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
-  ):is(:hover, [data-pressed], [data-popup-open]) {
-  background: var(--mk-fill-hover);
-  color: var(--foreground);
 }
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])

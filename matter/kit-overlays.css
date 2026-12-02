@@ -47,17 +47,28 @@
 
 /* ---------- Dialog surface ---------- */
 
+/* The theme editor floats like a dialog (upstream's glass panel, no data-slot of its own; its
+   popups carry the same hook with one), so under Native Mac it takes this material too, keeping
+   its own type. */
 :is(
   [data-slot="dialog-popup"],
   [data-slot="alert-dialog-popup"],
   [data-slot="command-dialog-popup"]
 ).dialog-glass,
+html[data-matter-native] [data-theme-editor-panel]:not([data-slot]),
 .mk-dialog {
   border-color: var(--mk-pop-ring);
   background: var(--mk-dialog-surface);
   -webkit-backdrop-filter: blur(32px) saturate(1.2);
   backdrop-filter: blur(32px) saturate(1.2);
   box-shadow: var(--mk-dialog-shadow);
+}
+:is(
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"],
+  [data-slot="command-dialog-popup"]
+).dialog-glass,
+.mk-dialog {
   color: var(--mk-ink);
   font-size: 13px;
   line-height: 18px;
@@ -70,6 +81,7 @@
     [data-slot="alert-dialog-popup"],
     [data-slot="command-dialog-popup"]
   ).dialog-glass,
+html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]),
 :root:not(.dark) .mk-dialog {
   background: var(--mk-surface);
 }
@@ -80,6 +92,7 @@
     [data-slot="alert-dialog-popup"],
     [data-slot="command-dialog-popup"]
   ).dialog-glass,
+  html[data-matter-native] [data-theme-editor-panel]:not([data-slot]),
   .mk-dialog {
     background: var(--mk-surface) !important;
   }
