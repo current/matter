@@ -531,14 +531,19 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-amber);
 }
 
-/* A slash joins the project to its branch, read as one path. */
+/* A slash joins the project to its branch, read as one quiet path: "matter / main". */
+[data-matter-composer]
+  [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
+  > [data-matter-composer-project] {
+  padding-inline-end: 0;
+}
+
 [data-matter-composer]
   [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
   > [data-matter-composer-project]::after {
   content: "/";
   padding-inline-start: 6px;
   color: var(--mc-placeholder);
-  font-weight: 400;
 }
 
 [data-matter-composer-project] {
@@ -556,8 +561,6 @@ html[data-theme-id] [data-matter-composer] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
-  color: var(--mc-text);
 }
 
 /* Narrow panes drop the project name first, so Local and the branch keep their room. */
