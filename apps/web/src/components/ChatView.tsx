@@ -1782,6 +1782,7 @@ export default function ChatView(props: ChatViewProps) {
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
+  const matterWhisperRow = matterThreadRibbon && !isDraftHeroState && isServerThread;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -4009,14 +4010,8 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
-                    {matterThreadRibbon && !isDraftHeroState && isServerThread ? (
-                      <MatterWhisperPill
-                        environmentId={activeThread.environmentId}
-                        threadId={activeThread.id}
-                        backgroundWork={matterBackgroundWork}
-                      />
-                    ) : null}
-                    <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {/* Matter: the Whisper Pill's live row answers child approvals itself. */}
+                    {matterWhisperRow ? null : <ChildThreadApprovals threadRef={activeThreadRef} />}
                     <div className="relative">
                       <ComposerSurface.Shell
                         data-matter-composer=""
@@ -4047,6 +4042,13 @@ export default function ChatView(props: ChatViewProps) {
                                 provider.driver === modelPickerLockedProvider)
                             }
                             onSwitch={onProviderModelSelectStable}
+                          />
+                        ) : null}
+                        {matterWhisperRow ? (
+                          <MatterWhisperPill
+                            environmentId={activeThread.environmentId}
+                            threadId={activeThread.id}
+                            backgroundWork={matterBackgroundWork}
                           />
                         ) : null}
                         <ComposerSurface.Host
