@@ -61,11 +61,7 @@ export function MatterNotice(props: MatterNoticeProps) {
           hitSlop={10}
           className="min-h-6 min-w-6 items-center justify-center active:opacity-60"
         >
-          <SymbolView
-            name="xmark"
-            size={14}
-            tintColorClassName={danger ? "accent-danger-foreground" : "accent-icon-muted"}
-          />
+          <SymbolView name="xmark" size={14} tintColorClassName="accent-icon-muted" />
         </Pressable>
       ) : null}
     </View>
