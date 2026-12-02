@@ -202,7 +202,7 @@ function PendingSecretRequestForm(props: {
         document.getElementById(inputId(Math.max(empty, 0)))?.focus();
       }}
     >
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1" data-matter-request-head="">
         {multiple ? (
           <p className="text-sm font-medium text-foreground">{item.label}</p>
         ) : (

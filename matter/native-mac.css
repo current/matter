@@ -533,6 +533,14 @@ html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] {
   background: var(--mla-card);
   box-shadow: var(--mla-card-shadow);
 }
+/* The glyph's ink keeps the trailing 14px inset: the 14px glyph is centred in a size-6 slot
+   and lucide leaves 3 of its 24 units (stroke included) blank at the edge. */
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]:has(
+    > div:first-child > div:first-child > span:first-child
+  ) {
+  padding-inline-start: calc(14px - (var(--spacing) * 6 - 14px) / 2 - 14px * 3 / 24);
+}
 html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:first-child {
   align-items: center;
 }
@@ -545,7 +553,9 @@ html[data-matter-native] [data-v2-item-type="approval_request"] [data-approval-d
   line-height: 18px;
 }
 html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:last-child {
+  container: mla-approval / inline-size;
   gap: 10px;
+  margin-block-start: 0;
   margin-inline-start: 30px;
   padding-bottom: 0;
   font-size: 13px;
@@ -578,6 +588,32 @@ html[data-matter-native]
   display: none;
 }
 
+/* Too narrow for the status and every choice: the status takes its own line and the choices
+   stay together on the trailing edge. */
+@container mla-approval (max-width: 380px) {
+  html[data-matter-native]
+    [data-v2-item-type="approval_request"][role="group"]
+    > div:last-child
+    > div {
+    justify-content: flex-end;
+  }
+  html[data-matter-native]
+    [data-v2-item-type="approval_request"][role="group"]
+    > div:last-child
+    > div
+    > span:first-child {
+    flex-basis: 100%;
+  }
+}
+
+/* An icon-only choice (the composer's More) is a square push button. */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action][data-size="icon-xs"] {
+  inline-size: 24px;
+  padding-inline: 0;
+}
+
 /* Approvals: primary rightmost, in timeline and child-thread approvals alike. */
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -592,7 +628,7 @@ html[data-matter-native]
 }
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"]:not([data-slot="button"]) {
+  [data-matter-approval-action="accept"] {
   order: 3;
 }
 
@@ -620,6 +656,14 @@ html[data-matter-native] [data-matter-pr-push],
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]),
 html[data-matter-native] [data-matter-file-unavailable] > button {
   height: 24px;
   padding-inline: 12px;
@@ -642,7 +686,18 @@ html[data-matter-native]
   ),
 html[data-matter-native]
   [data-matter-feed-card="ask"]
-  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]) {
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]) {
   min-height: 24px;
   border-color: transparent;
 }
@@ -656,7 +711,18 @@ html[data-matter-native]
   )::before,
 html[data-matter-native]
   [data-matter-feed-card="ask"]
-  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before {
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"])::before,
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size])::before {
   display: none;
 }
 html[data-matter-native] [data-matter-file-unavailable] > button {
@@ -681,6 +747,14 @@ html[data-matter-native]
     :focus-visible
   ):not(:disabled),
 html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
   [data-matter-file-unavailable]
   > button:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--mla-push) 92%, var(--foreground));
@@ -689,9 +763,15 @@ html[data-matter-native]
 /* The default choice is the accent's. */
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"]:not([data-slot="button"]),
+  [data-matter-approval-action="accept"],
+html[data-matter-native] [data-matter-feed-card="ask"] [data-slot="button"][data-variant="default"],
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
   [data-slot="button"][data-variant="default"] {
   background: var(--mk-accent);
   box-shadow:
@@ -702,11 +782,17 @@ html[data-matter-native]
 }
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible):not(
-    :disabled
-  ),
+  [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--mk-accent) 88%, black);
 }
@@ -727,6 +813,14 @@ html[data-matter-native] [data-matter-pr-push]:focus-visible,
 html[data-matter-native]
   [data-matter-feed-card="ask"]
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):focus-visible,
 html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--mla-focus);

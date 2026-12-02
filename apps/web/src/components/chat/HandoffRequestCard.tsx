@@ -195,7 +195,7 @@ function PendingHandoffRequest(props: {
       aria-label={m(TITLE)}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
     >
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1" data-matter-request-head="">
         <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
           <MonitorUpIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
           <T>Move this thread to another machine?</T>

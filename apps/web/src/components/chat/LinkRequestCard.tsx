@@ -128,7 +128,7 @@ function PendingLinkRequest(props: {
       data-v2-item-type={item.type}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
     >
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1" data-matter-request-head="">
         <p className="text-sm font-medium text-foreground">
           {item.url === undefined
             ? gt("Link a machine to this environment")
@@ -530,7 +530,7 @@ function MachinePicker(props: {
         ))}
         <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm">
           <Radio value={ANOTHER_ADDRESS} />
-          <span className="min-w-0 flex-1 font-medium">
+          <span className="min-w-0 flex-1 font-medium" data-matter-machine-other="">
             <T>Another address…</T>
           </span>
         </label>

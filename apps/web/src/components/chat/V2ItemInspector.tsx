@@ -275,7 +275,7 @@ function ToolCallBody(
       <ToolOutputImages {...props} />
       {call.command ? <ShellCommandBlock command={call.command} /> : null}
       {call.args ? (
-        <div className="text-foreground/85">
+        <div className="text-foreground/85" data-matter-tool-args="">
           {call.args.map((argument) => {
             const { key, text, inlineJson } = argument;
             const language = toolArgumentLanguage(argument, props.tool);
