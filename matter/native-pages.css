@@ -142,6 +142,12 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
   html[data-matter-native] [data-matter-usage-filter-glyph="environment"] {
     display: block;
   }
+  /* The crumb's 40px floor would leave a gap after the glyph button, before the separator. */
+  html[data-matter-native]
+    [data-slot="workspace-breadcrumb"]
+    li:has([data-matter-usage-filter-glyph="environment"]) {
+    min-width: 0;
+  }
   html[data-matter-native] [data-matter-usage-filter-label="environment"] {
     position: absolute;
     overflow: hidden;
@@ -154,7 +160,7 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
 /* With both pop-ups down to glyphs, the path is two glyph buttons, so its separators go. */
 @container style(--mla-usage-provider: collapse) {
   html[data-matter-native] [data-slot="workspace-breadcrumb"] > ol {
-    gap: 4px;
+    gap: 12px;
   }
   html[data-matter-native] [data-slot="workspace-breadcrumb"] li {
     min-width: 0;

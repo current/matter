@@ -1461,15 +1461,22 @@ function UsageProviderFilter({
 function UsageSkeleton() {
   const gt = useGT();
   return (
-    <>
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1">
+    <div data-matter-usage-overview="" data-matter-usage-skeleton="" className="contents">
+      <section
+        data-matter-usage-summary=""
+        className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+      >
+        <div
+          data-matter-usage-headline=""
+          data-matter-usage-providers-label={gt("Providers")}
+          className="flex flex-col gap-5"
+        >
+          <div data-matter-usage-total="" className="flex flex-col gap-1">
             <Skeleton className="h-10 w-36" />
             <Skeleton className="h-4 w-32" />
           </div>
           {PROVIDER_ORDER.map((provider) => (
-            <div key={provider} className="flex flex-col gap-1">
+            <div key={provider} data-matter-usage-provider="" className="flex flex-col gap-1">
               <div className="flex min-h-5 items-center justify-between gap-4">
                 <span className="flex items-center gap-2">
                   <Skeleton shape="pill" className="size-2 shrink-0" />
@@ -1483,7 +1490,7 @@ function UsageSkeleton() {
           ))}
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div data-matter-usage-chart="" className="flex flex-col gap-3">
           <Skeleton className="h-5 w-24" />
           <div className="flex flex-col gap-1">
             <Skeleton className="ml-16 h-56" />
@@ -1492,7 +1499,7 @@ function UsageSkeleton() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section data-matter-usage-section="totals" className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
@@ -1507,7 +1514,7 @@ function UsageSkeleton() {
         />
       </section>
 
-      <section className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+      <section data-matter-usage-section="shares" className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
         <div className="flex flex-col gap-2.5">
           <Skeleton className="h-5 w-28" />
           <Skeleton className="h-2" />
@@ -1515,7 +1522,7 @@ function UsageSkeleton() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section data-matter-usage-section="breakdown" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium text-foreground">
             <T>Breakdown</T>
@@ -1524,13 +1531,16 @@ function UsageSkeleton() {
         </div>
         <Skeleton className="h-44" />
       </section>
-    </>
+    </div>
   );
 }
 
 function MetricSkeletons({ labels }: { readonly labels: readonly string[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+    <div
+      data-matter-usage-totals=""
+      className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5"
+    >
       {labels.map((label) => (
         <div key={label} className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{label}</span>
