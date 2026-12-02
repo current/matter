@@ -1,4 +1,7 @@
-import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  ChildThreadApproval,
+  ChildThreadUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
@@ -13,6 +16,7 @@ const state = vi.hoisted(() => ({
   interrupts: [] as unknown[],
   cloudRuns: [] as unknown[],
   approvalsAtom: null as unknown,
+  questions: [] as ReadonlyArray<ChildThreadUserInput>,
 }));
 
 vi.mock(import("~/state/environments"), async (importOriginal) => ({
@@ -46,6 +50,10 @@ vi.mock(import("~/state/threads"), async (importOriginal) => {
     childThreadApprovalsAtom: (() => state.approvalsAtom ?? empty) as never,
   };
 });
+vi.mock(import("./matterChildQuestions.matter"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useMatterChildQuestions: (() => state.questions) as never,
+}));
 vi.mock(import("~/state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: (() => true) as never,
@@ -125,6 +133,7 @@ function withStyles() {
       state.interrupts = [];
       state.cloudRuns = [];
       state.approvalsAtom = null;
+      state.questions = [];
       document.documentElement.classList.remove("dark");
     },
   };
@@ -355,6 +364,45 @@ describe("MatterWhisperPill", () => {
     expect(screen.container.querySelector("[data-matter-live-line-detail]")?.textContent).toContain(
       "approval-test.txt",
     );
+  });
+
+  it("marks a subagent's question as needing you and points to the composer below", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2), agent("b", 5)];
+    state.questions = [
+      {
+        thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-a") },
+        title: "Child title",
+        userInput: {
+          requestId: RuntimeRequestId.make("question"),
+          createdAt: "2026-11-01T00:00:00.000Z",
+          responseCapability: "live",
+          dismissible: false,
+          questions: [
+            {
+              id: "auth",
+              header: "Auth",
+              question: "Which auth\napproach?",
+              options: [],
+              multiSelect: false,
+            },
+          ],
+        },
+      },
+    ];
+    await using screen = await render(shelf({ contextRow: true }));
+    // Folded: the question leads, and the row stays folded since the composer answers it.
+    await expect.element(page.getByText("Asks you")).toBeVisible();
+    await expect.element(page.getByText("1 needs you")).toBeVisible();
+    await page.getByRole("button", { name: /^Lineage:/ }).click();
+    const line = page.getByRole("listitem", { name: "Question from Build a" });
+    await expect.element(line).toBeVisible();
+    await expect.element(line.getByText("asks", { exact: true })).toBeVisible();
+    await expect.element(line.getByText("Which auth approach?")).toBeVisible();
+    await expect.element(line.getByText("Answer below")).toBeVisible();
+    expect(line.element().hasAttribute("data-needs")).toBe(true);
+    // The asking child gets no second, plain line.
+    expect(screen.container.querySelectorAll("[data-matter-live-line]")).toHaveLength(2);
   });
 
   it("clears its open state once nothing runs, so a later run mounts folded", async () => {
