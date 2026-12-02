@@ -189,7 +189,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
               folder.discovered === true ? null : (
                 <Button
                   size="xs"
-                  variant="ghost"
+                  variant="destructive-outline"
                   disabled={disabled}
                   aria-label={gt("Remove {name} from the project", { name: folder.name })}
                   onClick={() => void save({ untrack: folder.path }, gt("Failed to remove folder"))}

@@ -679,7 +679,8 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"]
+    [data-matter-bg-task] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel]
   ),
 html[data-matter-native] [data-matter-pr-push],
 html[data-matter-native]
@@ -711,7 +712,8 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"]
+    [data-matter-bg-task] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel]
   ),
 html[data-matter-native]
   [data-matter-feed-card="ask"]
@@ -736,7 +738,8 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"]
+    [data-matter-bg-task] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel]
   )::before,
 html[data-matter-native]
   [data-matter-feed-card="ask"]
@@ -766,7 +769,8 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"]
+    [data-matter-bg-task] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel]
   ):is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
@@ -838,7 +842,8 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"]
+    [data-matter-bg-task] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel]
   ):focus-visible,
 html[data-matter-native] [data-matter-pr-push]:focus-visible,
 html[data-matter-native]
