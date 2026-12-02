@@ -5,6 +5,7 @@ interface InkToken {
 
 const SPACE = /\s/u;
 const SYMBOLS = /^[^\p{L}\p{N}\s]+$/u;
+const WORD = /[\p{L}\p{N}]/u;
 
 /**
  * The shell lexer leaves `@`, `:` and `*` inside a word unscoped, so `@t3tools/web` draws its `@`
@@ -25,7 +26,7 @@ export function withJoinedWordInk<Token extends InkToken>(
   const joined = tokens.map(() => false);
   const join = (index: number, from: number) => {
     const source = tokens[from];
-    if (!source || unscoped[from] || (!joined[from] && SYMBOLS.test(source.content))) return;
+    if (!source || unscoped[from] || !(joined[from] || WORD.test(source.content))) return;
     const edge = from < index ? source.content.at(-1) : source.content[0];
     if (edge === undefined || SPACE.test(edge)) return;
     tokens[index] = { ...tokens[index]!, color: source.color };

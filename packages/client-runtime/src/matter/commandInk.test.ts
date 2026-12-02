@@ -90,6 +90,22 @@ describe("withJoinedWordInk", () => {
     ]);
   });
 
+  it("leaves an @ between brackets alone", () => {
+    expect(
+      colors([
+        { content: "echo ", color: CMD },
+        { content: "(", color: PUNCT },
+        { content: "@", color: FG },
+        { content: ") [", color: PUNCT },
+      ]),
+    ).toEqual([
+      ["echo ", CMD],
+      ["(", PUNCT],
+      ["@", FG],
+      [") [", PUNCT],
+    ]);
+  });
+
   it("keeps unscoped words, such as a PowerShell path, in the foreground", () => {
     expect(
       colors([
