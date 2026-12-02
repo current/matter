@@ -482,3 +482,94 @@ html[data-matter-native]
 html[data-matter-native] [data-mla-settings] section[id^="keybindings-"] [data-keybinding-capture] {
   width: 9rem;
 }
+
+/* The page title sits above the scroller, so it adds the scroller's both-edge gutter to line up with the groups. */
+html[data-matter-native] [data-mla-settings] .mla-pane-head {
+  max-width: calc(var(--mla-col) + 48px + 2 * var(--app-scrollbar-width));
+  padding-inline: calc(24px + var(--app-scrollbar-width));
+}
+
+/* ======================================================================================
+   Environments, Sharing & access
+   ====================================================================================== */
+
+/* Every environment row (saved machines, load balancing, PR sharing, scheduled tasks, the map's
+   details) puts its icon on a tile like an add-on's; a saved machine's status line leads with a dot. */
+html[data-matter-native] [data-mla-settings] [data-environment-row] {
+  column-gap: 12px;
+  padding: 8px 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-row] > svg:first-child {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--mns-tile);
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--foreground) 28%, transparent);
+  vertical-align: 0.5px;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="connected"]::before {
+  background: var(--success);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-status]:is(
+    [data-environment-status="connecting"],
+    [data-environment-status="reconnecting"]
+  )::before {
+  background: var(--info);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="error"]::before {
+  background: var(--destructive);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="unsupported"]::before {
+  background: var(--warning);
+}
+
+/* "Showing access for" is a page-level line in the section headings' lane. */
+html[data-matter-native] [data-mla-settings] [data-access-scope] {
+  padding-inline: 2px;
+}
+
+/* ======================================================================================
+   Projects
+   ====================================================================================== */
+
+/* Importing sits in the page column as its own inset group, not a full-width band. It sits above
+   the scroller, so it adds the scroller's both-edge gutter to line up with the groups below. */
+html[data-matter-native] [data-mla-settings] [data-project-import] {
+  width: 100%;
+  max-width: calc(var(--mla-col) + 48px + 2 * var(--app-scrollbar-width));
+  margin-inline: auto;
+  padding: 16px calc(24px + var(--app-scrollbar-width)) 12px;
+  border: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-project-import] > [data-slot="settings-row"] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* ======================================================================================
+   Source control & issues
+   ====================================================================================== */
+
+/* A host's or tracker's own settings open under its row, on the text rail, in a recessed well
+   like an add-on's. The rail is the row's padding plus the 20px mark and its 8px gap. */
+html[data-matter-native] [data-mla-settings] [data-source-control-details] {
+  margin: 0 16px 14px 44px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}

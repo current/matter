@@ -291,6 +291,9 @@ export function SavedBackendListRow({
               payload={statusTooltip}
               render={
                 <span
+                  data-environment-status={
+                    enabled || unsupported ? environment.connection.phase : "off"
+                  }
                   className={cn(
                     "min-w-0 truncate",
                     enabled &&

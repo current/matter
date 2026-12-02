@@ -229,7 +229,7 @@ function TrackerRow({
         <CollapsibleContent keepMounted>
           {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
           <fieldset disabled={!canEdit || busy} className="contents">
-            <div className="px-3 pb-4 pt-1 sm:px-4">
+            <div data-source-control-details="" className="px-3 pb-4 pt-1 sm:px-4">
               <CredentialFieldRows
                 tracker={tracker}
                 inputId={inputId}
