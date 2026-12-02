@@ -20,6 +20,15 @@ import { IconButton } from "../../components/ui/IconButton";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { SearchField } from "../../components/ui/SearchField";
 import { Notice } from "../../components/ui/Notice";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { FormField, FormSection } from "../../components/ui/FormSection";
+import { SheetIntro } from "../../components/ui/SheetIntro";
+import { StatusPill } from "../../components/StatusPill";
+import { connectionTone } from "../connection/connectionTone";
+import { MatterToneGlyph } from "../matter/kit/MatterToneGlyph.matter";
+import type { MatterKitTone } from "../matter/kit/matterKitTones";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { NumberField } from "../../components/ui/NumberField";
 import { AppBar } from "../../components/ui/AppBar";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -28,6 +37,17 @@ import { SliderRow } from "../../components/ui/SliderRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
+
+const KIT_TONES: readonly MatterKitTone[] = ["neutral", "info", "success", "warning", "danger"];
+const CONNECTION_STATES = [
+  "connected",
+  "reconnecting",
+  "connecting",
+  "unsupported",
+  "error",
+  "offline",
+  "available",
+] as const;
 
 const CHOICES = [
   { value: "overview", label: "Overview" },
@@ -94,6 +114,7 @@ export function ComponentCatalogScreen() {
             { value: "controls", label: "Controls" },
             { value: "forms", label: "Forms" },
             { value: "feedback", label: "Feedback" },
+            { value: "kit", label: "Kit" },
           ]}
           selected={page}
           onSelect={setPage}
@@ -271,6 +292,7 @@ export function ComponentCatalogScreen() {
             </View>
           </View>
         ) : null}
+        {page === "kit" ? <KitCatalog onAction={announceAction} /> : null}
       </ScreenScrollView>
       {page === "feedback" && notice ? (
         <View
@@ -315,6 +337,136 @@ export function ComponentCatalogScreen() {
           </ScreenScrollView>
         </Sheet>
       ) : null}
+    </View>
+  );
+}
+
+function KitCatalog(props: { readonly onAction: () => void }) {
+  const [branch, setBranch] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <View className="gap-6">
+      <View className="gap-3">
+        <AppText className="text-lg font-t3-semibold">Content unavailable</AppText>
+        <View className="rounded-3xl border border-dashed border-border">
+          <EmptyState
+            variant="plain"
+            symbol={PullRequestGlyph.pullRequest}
+            title="No pull requests"
+            detail="Pull requests you open or review on this host show up here."
+          />
+        </View>
+        <View className="rounded-3xl border border-dashed border-border">
+          <EmptyState
+            variant="plain"
+            title="Nothing here yet"
+            detail="A plain empty state without a symbol."
+            actionLabel="Refresh"
+            onAction={props.onAction}
+          />
+        </View>
+        <EmptyState
+          symbol="folder"
+          title="No projects"
+          detail="Add a project from this host to start threads in it."
+          actionLabel="Add project"
+          onAction={props.onAction}
+        />
+        <EmptyState
+          symbol="terminal"
+          title="No terminals"
+          detail="A card empty state with a custom action node."
+          action={<Button label="Open terminal" onPress={props.onAction} />}
+        />
+        <EmptyState
+          title="No saved machines"
+          detail="A card empty state without a symbol, with a long detail that wraps onto several lines at larger text sizes."
+        />
+      </View>
+      <View className="gap-3">
+        <AppText className="text-lg font-t3-semibold">Notices</AppText>
+        <Notice message="Connected through Tailscale. Pairing links use your tailnet address." />
+        {dismissed ? null : (
+          <Notice
+            message="Your next message starts a fresh session."
+            icon="arrow.clockwise"
+            onDismiss={() => setDismissed(true)}
+          />
+        )}
+        <Notice tone="danger" message="This connection cannot browse host folders." />
+        <ErrorBanner message="The clone failed: repository not found. Check the URL and that this host can reach it." />
+        <Notice
+          floating
+          icon="exclamationmark.circle"
+          iconTone="danger"
+          message="The message couldn't be sent. Try again."
+          onDismiss={props.onAction}
+          dismissLabel="Dismiss error"
+        />
+        <Notice
+          floating
+          tone="danger"
+          message="The thread couldn't load. Pull to retry."
+          onDismiss={props.onAction}
+        />
+        <Notice
+          floating
+          icon="arrow.clockwise"
+          message="Your next message starts a fresh session. The agent won't see earlier messages in this thread."
+          onDismiss={props.onAction}
+        />
+      </View>
+      <View className="gap-3">
+        <AppText className="text-lg font-t3-semibold">Status pills</AppText>
+        <View className="flex-row flex-wrap gap-2">
+          {CONNECTION_STATES.map((state) => (
+            <StatusPill key={state} {...connectionTone(state)} size="compact" />
+          ))}
+          <StatusPill {...connectionTone("reconnecting", true)} size="compact" />
+        </View>
+        <View className="flex-row flex-wrap gap-2">
+          {CONNECTION_STATES.map((state) => (
+            <StatusPill key={state} {...connectionTone(state)} />
+          ))}
+        </View>
+      </View>
+      <View className="gap-3">
+        <AppText className="text-lg font-t3-semibold">Tone glyphs</AppText>
+        <View className="flex-row flex-wrap gap-3">
+          {KIT_TONES.map((tone) => (
+            <MatterToneGlyph key={tone} tone={tone} symbol="bell.badge" />
+          ))}
+          {KIT_TONES.map((tone) => (
+            <MatterToneGlyph key={`${tone}-tile`} tone={tone} shape="tile" symbol="checklist" />
+          ))}
+        </View>
+      </View>
+      <View className="gap-3">
+        <AppText className="text-lg font-t3-semibold">Form group and sheet intro</AppText>
+        <FormSection title="New branch">
+          <FormField
+            value={branch}
+            onChangeText={setBranch}
+            placeholder="feature/mobile-polish"
+            accessibilityLabel="New branch name"
+          />
+          <Button label="Create & checkout" tone="primary" fullWidth onPress={props.onAction} />
+        </FormSection>
+        <FormSection title="New worktree">
+          <FormField placeholder="main" accessibilityLabel="Worktree base branch" />
+          <FormField
+            placeholder="feature/mobile-thread"
+            accessibilityLabel="Worktree branch name"
+          />
+          <Button label="Create worktree" tone="primary" fullWidth onPress={props.onAction} />
+        </FormSection>
+        <SheetIntro
+          eyebrow="Confirm"
+          title="Push to origin?"
+          description="Pushes 3 commits on feature/mobile-polish to origin."
+        />
+        <SheetIntro title="Discard changes?" description="A sheet intro without an eyebrow." />
+      </View>
     </View>
   );
 }

@@ -2,6 +2,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "./ui/AppText";
 import { cn } from "../lib/cn";
+import { MatterStatusPill } from "../features/matter/kit/MatterStatusPill.matter";
 
 export interface StatusTone {
   readonly label: string;
@@ -9,7 +10,11 @@ export interface StatusTone {
   readonly textClassName: string;
 }
 
-export function StatusPill(
+export function StatusPill(props: Parameters<typeof UpstreamStatusPill>[0]) {
+  return <MatterStatusPill {...props} />;
+}
+
+function UpstreamStatusPill(
   props: StatusTone & {
     readonly size?: "default" | "compact";
   },

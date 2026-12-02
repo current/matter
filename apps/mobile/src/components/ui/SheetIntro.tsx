@@ -8,7 +8,7 @@ export function SheetIntro(props: SheetIntroProps) {
   return (
     <View className="items-center gap-1 pt-2 pb-1">
       {props.eyebrow ? (
-        <Text className="text-xs font-t3-bold tracking-[1px] uppercase text-foreground-muted">
+        <Text textRole="footnote" className="font-t3-medium text-foreground-secondary">
           {props.eyebrow}
         </Text>
       ) : null}
