@@ -112,13 +112,6 @@ html[data-matter-native]
   max-inline-size: calc(100% - var(--mnw-request-hang));
   margin-inline-start: var(--mnw-request-hang);
 }
-/* Show/hide sits as far in from the field's end as the text is from its start. The addon's
-   -me-2 button left the eye's ink 4px closer to the edge than the text's first letter. */
-html[data-matter-native]
-  [data-v2-item-type="secret_request"]
-  [data-slot="input-group-addon"][data-align="inline-end"]:has(> [data-slot="button"]) {
-  margin-inline-end: -4px;
-}
 /* A button beside a field keeps the field's height, as Settings' row buttons do. */
 html[data-matter-native]
   [data-v2-item-type="secret_request"]
