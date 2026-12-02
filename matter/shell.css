@@ -511,18 +511,30 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     inset-inline-end: max(0px, 100% - var(--chat-lane-clamp-width));
   }
 
-  [data-sidebar-state="collapsed"] > [data-slot="sidebar-inset"] {
+  /* `main:where()`, not a bare [data-slot]: Blink invalidates by the subject's attribute name, so
+     that would restyle every [data-slot] element on each sidebar toggle. */
+  [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"]) {
     margin-inline-start: var(--matter-shell-gap);
   }
 
-  /* Clear traffic lights (89pt inset) + sidebar toggle + Matter wordmark + history chevrons (~194pt).
-     Set on the headers that read it, not the inset: a custom property changed on the inset restyles
-     every element of the page on each sidebar toggle. A new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS
-     element inside the inset needs its attribute added here. */
-  [data-sidebar-state="collapsed"]
-    > [data-slot="sidebar-inset"]
+  /* Clear traffic lights + toggle + wordmark + history chevrons (~194pt) on the headers that read
+     it (a new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS element needs adding). */
+  [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"])
     :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
     --workspace-titlebar-content-left: 204px;
+  }
+
+  /* Held while expanded too, where the headers don't read it, so a toggle doesn't change it: a
+     changed custom property restyles each header's subtree. 48rem because their max-md read is
+     rem-based (a larger browser font size moves it past 768px). */
+  @media (min-width: 48rem) {
+    [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
+      > main:where([data-slot="sidebar-inset"])
+      :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+      --workspace-titlebar-content-left: 204px;
+    }
   }
 
   /* The closed sidebar's titlebar row (MatterCollapsedSidebarHeader). Narrow when closed so it
