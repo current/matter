@@ -92,53 +92,12 @@ html[data-matter-composer-shape="pill"]
   padding: 0 12px;
 }
 
-/* Floating and Minimal drop the visible shelf. Solid and Minimal keep the page color underneath so
-   chat scrolling behind the under-tray never shows through its labels. */
-html:is([data-matter-composer-shape="floating"], [data-matter-composer-material="minimal"])
-  [data-matter-composer][data-context-row] {
+/* Minimal drops the visible shelf and keeps the page color underneath, so chat scrolling behind
+   the under-tray never shows through its labels. */
+html[data-matter-composer-material="minimal"] [data-matter-composer][data-context-row] {
   background-color: var(--background);
   border-color: transparent;
   padding: 0;
-}
-
-html[data-matter-composer-shape="floating"]:not(
-    [data-matter-composer-material="minimal"],
-    [data-matter-composer-material="glass"]
-  )
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"],
-html[data-matter-composer-shape="floating"]:not(
-    [data-matter-composer-material="minimal"],
-    [data-matter-composer-material="glass"]
-  )
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface] {
-  box-shadow:
-    0 1px 2px rgb(20 22 30 / 6%),
-    0 14px 34px -16px rgb(20 22 30 / 30%);
-}
-
-html.dark[data-matter-composer-shape="floating"]:not(
-    [data-matter-composer-material="minimal"],
-    [data-matter-composer-material="glass"]
-  )
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"],
-html.dark[data-matter-composer-shape="floating"]:not(
-    [data-matter-composer-material="minimal"],
-    [data-matter-composer-material="glass"]
-  )
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface] {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 4%),
-    0 16px 36px -14px rgb(0 0 0 / 70%);
-}
-
-html[data-matter-composer-shape="floating"]
-  [data-matter-composer]
-  [data-slot="composer-context-strip"] {
-  margin-top: 4px;
 }
 
 /* Minimal: one flat card with a hairline, no shadow. */
@@ -169,32 +128,10 @@ html:is(
     [data-matter-composer-material="frosted"],
     [data-matter-composer-material="glass"],
     [data-matter-composer-material="tinted"]
-  ):not([data-matter-composer-shape="floating"])
+  )
   [data-matter-composer][data-context-row] {
   --mca-card-paint: color-mix(in srgb, var(--mc-card) var(--mca-card-lift, 100%), transparent);
   background-color: var(--mca-shelf-paint);
-}
-
-/* Floating translucent leaves the outer wrapper unpainted so the card blurs and paints once at its
-   own radius, while the under-tray sits on its own clean surface behind its labels. */
-html[data-matter-composer-shape="floating"]:is(
-    [data-matter-composer-material="frosted"],
-    [data-matter-composer-material="glass"],
-    [data-matter-composer-material="tinted"]
-  )
-  [data-matter-composer][data-context-row] {
-  background-color: transparent;
-}
-
-html[data-matter-composer-shape="floating"]:is(
-    [data-matter-composer-material="frosted"],
-    [data-matter-composer-material="glass"],
-    [data-matter-composer-material="tinted"]
-  )
-  [data-matter-composer]
-  [data-slot="composer-context-strip"] {
-  background-color: var(--background);
-  border-radius: 10px;
 }
 
 html:is(
@@ -215,11 +152,10 @@ html:is(
 }
 
 /* Backdrop blur rides a pseudo-element, as upstream's composer glass does, so the composer never
-   becomes a containing block for fixed descendants. Non-floating shelves blur once on the shell;
-   floating and trayless composers blur directly on the card (or main surface when a banner is
+   becomes a containing block for fixed descendants. Shelves blur once on the shell; trayless
+   composers blur directly on the card (or main surface when a banner is
    attached so side gutters next to the inset banner stay clean). */
-html[data-matter-composer-blur="on"]:not([data-matter-composer-shape="floating"])
-  [data-matter-composer][data-context-row] {
+html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row] {
   background-color: transparent;
   border-color: transparent;
 }
@@ -229,33 +165,20 @@ html[data-matter-composer-blur="on"]
     :has([data-composer-banner-surface="attached"])
   )
   [data-slot="composer-host"],
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"],
 html[data-matter-composer-blur="on"]
   [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface],
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
   [data-chat-composer-main-surface] {
   background-color: transparent;
 }
 
-html[data-matter-composer-blur="on"]:not([data-matter-composer-shape="floating"])
-  [data-matter-composer][data-context-row]::before,
+html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row]::before,
 html[data-matter-composer-blur="on"]
   [data-matter-composer]:not([data-context-row]):not(
     :has([data-composer-banner-surface="attached"])
   )
   [data-slot="composer-host"]::before,
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"]::before,
 html[data-matter-composer-blur="on"]
   [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface]::before,
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
   [data-chat-composer-main-surface]::before {
   content: "";
   display: block;
@@ -269,8 +192,7 @@ html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
 }
 
 /* Covers the border too (a negative z-index paints above it), so it redraws the line once. */
-html[data-matter-composer-blur="on"]:not([data-matter-composer-shape="floating"])
-  [data-matter-composer][data-context-row]::before {
+html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row]::before {
   inset: -1px;
   background-color: var(--mca-shelf-paint);
   box-shadow: inset 0 0 0 1px var(--mc-shelf-line);
@@ -281,14 +203,8 @@ html[data-matter-composer-blur="on"]
     :has([data-composer-banner-surface="attached"])
   )
   [data-slot="composer-host"]::before,
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"]::before,
 html[data-matter-composer-blur="on"]
   [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface]::before,
-html[data-matter-composer-blur="on"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
   [data-chat-composer-main-surface]::before {
   background-color: var(--mca-card-paint);
 }
@@ -305,8 +221,7 @@ html.dark[data-matter-composer-material="glass"] [data-matter-composer] {
   --mca-depth: 0 12px 32px -14px rgb(0 0 0 / 62%);
 }
 
-html[data-matter-composer-material="glass"]:not([data-matter-composer-shape="floating"])
-  [data-matter-composer][data-context-row] {
+html[data-matter-composer-material="glass"] [data-matter-composer][data-context-row] {
   box-shadow: var(--mca-specular), var(--mca-depth);
 }
 
@@ -324,14 +239,8 @@ html[data-matter-composer-material="glass"]
     :has([data-composer-banner-surface="attached"])
   )
   [data-slot="composer-host"],
-html[data-matter-composer-material="glass"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"],
 html[data-matter-composer-material="glass"]
   [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface],
-html[data-matter-composer-material="glass"][data-matter-composer-shape="floating"]
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
   [data-chat-composer-main-surface] {
   box-shadow: var(--mca-specular), var(--mca-depth);
 }

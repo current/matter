@@ -69,8 +69,6 @@ function Composer({
 const shell = () => document.querySelector<HTMLElement>("[data-matter-composer]")!;
 const host = () => document.querySelector<HTMLElement>('[data-slot="composer-host"]')!;
 const main = () => document.querySelector<HTMLElement>("[data-chat-composer-main-surface]")!;
-const contextStrip = () =>
-  document.querySelector<HTMLElement>('[data-slot="composer-context-strip"]')!;
 const scroller = () => document.querySelector<HTMLElement>('[data-testid="scroller"]')!;
 const css = (element: Element, pseudo?: string) => getComputedStyle(element, pseudo);
 /** The backdrop filter actually painted: a hidden pseudo-element keeps upstream's value but no layer. */
@@ -245,25 +243,6 @@ describe("composer appearance CSS", () => {
     expect(backdrop(host(), "::before")).toBe("none");
   });
 
-  it("blurs Floating translucent once on the card without wrapping the under-tray", async () => {
-    using _styles = shellStyles();
-    await using _screen = await render(<Composer contextRow />, { router: false });
-    apply({ material: "frosted", shape: "floating", transparency: 30, blur: 20 });
-    expect(css(shell()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(backdrop(shell(), "::before")).toBe("none");
-    expect(css(host()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(backdrop(host(), "::before")).toContain("blur(20px)");
-    expect(css(host(), "::before").backgroundColor).toMatch(/0\.7\)$/);
-    expect(css(host(), "::before").borderTopLeftRadius).toBe("13px");
-    expect(css(contextStrip()).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-
-    apply({ material: "glass", shape: "floating", blur: 16 });
-    expect(backdrop(shell(), "::before")).toBe("none");
-    expect(backdrop(host(), "::before")).toMatch(/blur\(16px\) saturate\(1\.4\)/);
-    expect(css(shell()).boxShadow).toBe("none");
-    expect(css(host()).boxShadow).toContain("inset");
-  });
-
   it("clears upstream backdrop-filter on attached banners and keeps side gutters clean", async () => {
     using _styles = shellStyles();
     await using _screen = await render(<Composer contextRow attachedBanner />, { router: false });
@@ -290,15 +269,6 @@ describe("composer appearance CSS", () => {
     expect(backdrop(main(), "::before")).toBe("none");
     expect(css(host()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(css(main()).backgroundColor).toMatch(/0\.35\)$/);
-
-    apply({ material: "frosted", shape: "floating", transparency: 30, blur: 20 });
-    expect(backdrop(shell(), "::before")).toBe("none");
-    expect(backdrop(host(), "::before")).toBe("none");
-    expect(backdrop(main())).toBe("none");
-    expect(backdrop(main(), "::before")).toContain("blur(20px)");
-    expect(css(host()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(css(main()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(css(main(), "::before").backgroundColor).toMatch(/0\.7\)$/);
   });
 
   it("moves blur to the main surface for trayless composers with attached banners", async () => {
@@ -351,10 +321,6 @@ describe("composer appearance CSS", () => {
     expect(css(shell()).borderTopLeftRadius).toBe("13px");
     expect(css(host()).borderTopLeftRadius).toBe("10px");
     expect(css(shell()).paddingTop).toBe("3px");
-    apply({ shape: "floating" });
-    expect(css(shell()).paddingTop).toBe("0px");
-    expect(css(shell()).borderTopColor).toBe("rgba(0, 0, 0, 0)");
-    expect(css(host()).boxShadow).not.toBe("none");
   });
 
   it("paints a custom tint per scheme and flattens Minimal", async () => {

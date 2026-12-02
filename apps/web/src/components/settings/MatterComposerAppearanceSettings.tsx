@@ -47,7 +47,6 @@ const SCROLL_EDGE_LABELS: Record<MatterScrollEdge, string> = {
 
 const SHAPE_LABELS: Record<MatterComposerShape, string> = {
   shelf: msg("Shelf", { $context: "chat composer style" }),
-  floating: msg("Floating", { $context: "chat composer style" }),
   compact: msg("Compact", { $context: "chat composer style" }),
   pill: msg("Pill", { $context: "chat composer style" }),
 };
@@ -277,7 +276,6 @@ export function MatterComposerAppearanceSettings() {
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="shelf">{gt("Shelf (default)")}</SelectItem>
-                <SelectItem value="floating">{m(SHAPE_LABELS.floating)}</SelectItem>
                 <SelectItem value="compact">{m(SHAPE_LABELS.compact)}</SelectItem>
                 <SelectItem value="pill">{m(SHAPE_LABELS.pill)}</SelectItem>
               </SelectPopup>

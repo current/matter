@@ -13,7 +13,6 @@ import {
 import { ComposerSurface } from "./ComposerSurface";
 import {
   MatterComposerAttachButton,
-  MatterComposerProjectLabel,
   MatterDictateIcon,
   MatterGooeyAnchor,
   MatterVoiceModeIcon,
@@ -136,7 +135,6 @@ function Composer(props: {
           </ComposerSurface.Host>
           {props.contextRow ? (
             <ComposerSurface.ContextStrip>
-              <MatterComposerProjectLabel title="Matter" />
               <div className="flex flex-1 items-center">
                 {props.activeThread ? (
                   <span data-composer-context-control="">t3-gooey</span>
@@ -185,22 +183,17 @@ describe("final choice composer", () => {
       expect(style(host).borderTopLeftRadius).toBe("13px");
       const strip = document.querySelector('[data-slot="composer-context-strip"]')!;
       expect(style(strip).minHeight).toBe("38px");
-      const project = document.querySelector("[data-matter-composer-project]")!;
       const workspace = document.querySelector(workspaceSelector)!;
       const permissions = document.querySelector(
         '[data-slot="composer-context-strip"] button[aria-haspopup="menu"]',
       )!;
       const branch = document.querySelector('button[data-slot="combobox-trigger"]')!;
-      expect(project.getBoundingClientRect().right).toBeLessThanOrEqual(
-        branch.getBoundingClientRect().left + 1,
-      );
       expect(branch.getBoundingClientRect().right).toBeLessThan(
         workspace.getBoundingClientRect().left,
       );
       expect(workspace.getBoundingClientRect().right).toBeLessThanOrEqual(
         permissions.getBoundingClientRect().left + 1,
       );
-      expect(getComputedStyle(project, "::after").content).toBe('"/"');
     };
 
     assertTrayLayout('[data-composer-shortcut="composer.workspace"]');

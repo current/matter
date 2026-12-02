@@ -93,14 +93,6 @@ export function MatterComposerAttachButton({
 }
 
 /** The project name leading the composer's under-tray. */
-export function MatterComposerProjectLabel({ title }: { readonly title: string }) {
-  return (
-    <span data-matter-composer-project="">
-      <span data-matter-composer-project-name="">{title}</span>
-    </span>
-  );
-}
-
 /**
  * Unifies the under-tray across new-chat drafts and active threads for real projects, while
  * collapsing the outer cradle cleanly when a thread has no project (or in scratch active threads).
