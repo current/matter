@@ -47,9 +47,24 @@ html[data-matter-native]:not(.dark) {
   :is(.mfs-a, .mfs-st)[data-tone="running"] {
   color: var(--success-foreground);
 }
-:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+/* Waiting words take the kit's warning ink in every light theme, custom ones included (amber-700
+   was 4.1:1 on a selected row), as kit.css's do; it assumes a light sidebar surface. */
+:where(html[data-matter-native]:not(.dark))
   :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need, .mfs-cnt) {
   color: var(--mk-warning-ink);
+}
+/* A quiet run's age too (native-sidebar-rows.css sets it amber, at 4.1:1 selected); its glyph
+   keeps the bright amber. Not under :where(): it has to outrank that file's rule. */
+html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] > svg {
+  color: var(--mfs-warning);
+}
+/* Timeline's amber words (Approval, No activity, the Needs you header) were 4.2:1 on a selected
+   row; leaning further toward the ink keeps 4.8:1 there and the theme's own hue. */
+html[data-matter-native]:not(.dark) .mts.mlf {
+  --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 62%, var(--mts-ink));
 }
 
 /* Faded muted words (/50 to /90) read as the secondary ink. */
@@ -265,18 +280,68 @@ html[data-matter-native]
   background: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
 }
 
+/* Project icons, wherever they show: a monogram's letters drew in the tile's own *-600 colour over
+   a 14% tint of it, 2.1–2.5:1 on a selected sidebar row (yellow, emerald), and a chosen Lucide icon
+   in the bare *-600 (2.3:1 for yellow). Leaning both toward the ink keeps every colour over 3:1;
+   :where() leaves theme CSS on the monogram hook free to win. */
+:where(html[data-matter-native]:not(.dark)) [data-slot="project-monogram"] text {
+  fill: color-mix(in srgb, currentColor 72%, var(--foreground));
+}
+:where(html[data-matter-native]:not(.dark)) [data-matter-project-icon] > svg {
+  color: color-mix(in srgb, currentColor 72%, var(--foreground));
+}
+
 /* ---------- White on the accent ---------- */
 
 /* White words on the accent were 4.07:1 (light) and 3.20:1 (dark). A fill behind white text caps
    the accent's lightness where white reaches 4.5:1 on Matter's blue, keeping hue and chroma: a
-   step darker in light, close to the light fill in dark (a custom theme's primary only ever gets
-   darker). Rings, glyphs and tints keep --mk-accent. */
+   step darker in light, close to the light fill in dark. A lightness cap alone leaves greens, teals
+   and greys at 3.6–4.5:1 (their luminance sits higher at the same L), so the capped colour is
+   clipped to sRGB and then scaled in linear light until its luminance is at most 0.175 (white
+   4.6:1 or more on any accent). A custom theme's primary only ever gets darker. Rings, glyphs and
+   tints keep --mk-accent. */
 html[data-matter-native] {
-  --mla-accent-fill: oklch(from var(--mk-accent) min(l, 0.57) c h);
+  --mla-accent-fill: color(
+    from
+      color(
+        from oklab(from var(--mk-accent) min(l, 0.57) a b) srgb clamp(0, r, 1) clamp(0, g, 1)
+          clamp(0, b, 1)
+      )
+      xyz-d65 calc(x * min(1, 0.175 / y)) calc(y * min(1, 0.175 / y)) calc(z * min(1, 0.175 / y))
+  );
+}
+/* Where relative colour or its number channels in calc() are missing (Safari before 18), the fill
+   would be invalid and the button bare. */
+@supports not (
+  (color: oklab(from red min(l, 0.57) a b)) and
+    (color: color(from red xyz-d65 calc(x * min(1, 0.175 / y)) y z))
+) {
+  html[data-matter-native] {
+    --mla-accent-fill: var(--mk-accent);
+  }
 }
 /* The push buttons' accent default takes it in native-mac.css. */
 html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
   background: var(--mla-accent-fill);
+}
+/* The default badge set white words on the bare accent (kit-controls.css). */
+html[data-matter-native]
+  [data-slot="badge"][data-variant="default"]:not([data-matter-pill], [data-matter-status]) {
+  --mk-pill: var(--mla-accent-fill);
+}
+
+/* ---------- Snap Shot tiles ---------- */
+
+/* The app name and window title sit on a scrim over the capture. It was 55% black under the name
+   (3.3:1 for white over a white window, 4.0:1 for the 70% title); holding 62% to the name's line
+   keeps both over 5:1 on any capture, in the composer and in a sent message alike (one component). */
+html[data-matter-native] [data-matter-snapshot-details] {
+  background-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 85%),
+    rgb(0 0 0 / 62%) 60%,
+    rgb(0 0 0 / 0%)
+  );
 }
 
 /* ---------- Code ---------- */

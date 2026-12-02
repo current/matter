@@ -68,7 +68,7 @@ export function ProjectFavicon(input: {
       input.className,
     );
     return (
-      <span aria-hidden="true" className={iconClassName}>
+      <span aria-hidden="true" data-matter-project-icon="" className={iconClassName}>
         <Suspense fallback={<DynamicProjectIconFallback />}>
           <LucideProjectIcon
             name={project.projectIcon.name}
