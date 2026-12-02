@@ -77,14 +77,20 @@ export function SidebarUpdateReleaseNotes({
 
   return (
     <div className="flex max-h-[calc(var(--available-height)-0.5rem)] min-h-0 w-fit max-w-[min(24rem,calc(100vw-2rem))] flex-col text-left text-pretty">
-      <div className="shrink-0 px-1">
+      <div className="shrink-0 px-1" data-matter-release-notes-head>
         {state.status === "available" ? (
           <div>
-            <div className="whitespace-nowrap text-sm leading-5 font-medium">
+            <div
+              className="whitespace-nowrap text-sm leading-5 font-medium"
+              data-matter-release-notes-title
+            >
               <T>Update ready to download</T>
             </div>
             {state.availableVersion ? (
-              <div className="mt-0.5 text-xs leading-4 text-muted-foreground">
+              <div
+                className="mt-0.5 text-xs leading-4 text-muted-foreground"
+                data-matter-release-notes-subtitle
+              >
                 {releasedAt
                   ? `${state.availableVersion} · ${formatReleaseAge(releasedAt, m)}`
                   : state.availableVersion}
@@ -92,7 +98,9 @@ export function SidebarUpdateReleaseNotes({
             ) : null}
           </div>
         ) : (
-          <div className="text-sm leading-5 font-medium">{tooltip}</div>
+          <div className="text-sm leading-5 font-medium" data-matter-release-notes-title>
+            {tooltip}
+          </div>
         )}
       </div>
       <div className="min-h-0 max-h-[min(28rem,calc(100vh-6rem))] overflow-y-auto px-1 pt-3 pb-1">

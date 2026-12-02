@@ -601,6 +601,7 @@ html[data-matter-native]
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ),
@@ -623,6 +624,7 @@ html[data-matter-native] [data-matter-file-unavailable] > button {
 html[data-matter-native]
   :is(
     [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ),
@@ -635,6 +637,7 @@ html[data-matter-native]
 html[data-matter-native]
   :is(
     [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   )::before,
@@ -652,6 +655,7 @@ html[data-matter-native]
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ):is(:hover, :focus-visible):not(:disabled),
@@ -700,6 +704,7 @@ html[data-matter-native]
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"]
   ):focus-visible,

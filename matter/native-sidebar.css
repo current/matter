@@ -1,0 +1,419 @@
+/* Native Mac: the update surfaces of the custom sidebar layouts (Default, Spaces, Timeline),
+   scoped under html[data-matter-native]. Notices and a running update are rows on the
+   Timeline's raised card with the toasts' tinted glyph well (native-overlays.css: --mno-tint),
+   release notes and the Update Everything sheet are headed by the app icon like Software Update,
+   and its machine table is an inset group. Every sidebar rule sits under the custom layouts'
+   notice and footer containers, so Classic keeps upstream's look. */
+
+/* Declared on the containers, not on html: the Timeline's --mts-* tokens live on .mts, so they
+   resolve here inside the Timeline and fall back to the inset-list card in Default and Spaces. */
+html[data-matter-native] {
+  --mns-radius: 10px;
+  --mns-well: 20px;
+}
+
+html[data-matter-native] :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line]) {
+  --mns-card: var(--mts-card, var(--mla-card));
+  /* Only the line: --mla-card-shadow is `none` in dark, which can't sit in a shadow list. */
+  --mns-card-edge: var(--mts-card-edge, 0 0 0 1px var(--mla-card-line));
+  --mns-ink: var(--mts-ink, var(--mla-ink));
+  /* A tone's ring on a card, and its share of the card's fill. */
+  --mns-ring-tint: 34%;
+  --mns-fill-tint: 7%;
+}
+
+html.dark[data-matter-native] :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line]) {
+  --mns-ring-tint: 42%;
+  --mns-fill-tint: 10%;
+  /* The toasts' dark well tint (native-overlays.css sets it per toast, not globally). */
+  --mno-tint: 24%;
+}
+
+/* ======================================================================================
+   Provider update notice: a notification row on the raised card
+   ====================================================================================== */
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update] {
+  --mns-tone: var(--mla-ink-2);
+  min-height: 36px;
+  margin-inline: 0;
+  border-radius: var(--mns-radius);
+  background-color: var(--mns-card);
+  box-shadow: var(--mns-card-edge);
+  color: var(--mns-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update="warning"] {
+  --mns-tone: var(--warning);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update="error"] {
+  --mns-tone: var(--destructive);
+}
+
+/* Warnings and failures keep their tone on the card itself: a faint fill and a ring. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  :is([data-matter-provider-update="warning"], [data-matter-provider-update="error"]) {
+  background-color: color-mix(in srgb, var(--mns-tone) var(--mns-fill-tint), var(--mns-card));
+  box-shadow:
+    var(--mns-card-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--mns-tone) var(--mns-ring-tint), transparent);
+}
+
+/* Hover lays the list's hover fill over the card instead of swapping its fill. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]:has([data-provider-update-main]:hover) {
+  background-image: linear-gradient(var(--mla-hover), var(--mla-hover));
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  [data-provider-update-main] {
+  gap: 9px;
+  padding: 7px 8px 7px 7px;
+  border-radius: var(--mns-radius);
+  outline: none;
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  [data-provider-update-main]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* The status glyph sits in a tinted well, as on toasts and banners; the text stays in ink. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  [data-provider-update-main]
+  > svg {
+  box-sizing: border-box;
+  width: var(--mns-well);
+  height: var(--mns-well);
+  padding: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mns-tone) var(--mno-tint, 15%), transparent);
+  color: var(--mns-tone);
+}
+
+/* The dismiss button is the toasts' quiet close glyph. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  [data-provider-update-main]
+  ~ button {
+  margin-inline-end: 6px;
+  color: var(--mla-ink-3);
+  opacity: 1;
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  [data-provider-update-main]
+  ~ button:is(:hover, :focus-visible) {
+  color: var(--mns-ink);
+}
+
+/* ======================================================================================
+   Intel build warning: the same notification row
+   ====================================================================================== */
+
+html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert"] {
+  --mns-tone: var(--warning);
+  padding: 8px 10px 8px 7px;
+  border: 0;
+  border-radius: var(--mns-radius);
+  background-color: color-mix(in srgb, var(--mns-tone) var(--mns-fill-tint), var(--mns-card));
+  box-shadow:
+    var(--mns-card-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--mns-tone) var(--mns-ring-tint), transparent);
+  color: var(--mns-ink);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert-row"] {
+  column-gap: 9px;
+}
+
+/* The well heads the copy rather than centring on a wrapped description. */
+html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert-icon"] {
+  align-self: flex-start;
+  width: var(--mns-well);
+  height: var(--mns-well);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mns-tone) var(--mno-tint, 15%), transparent);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-slot="alert-icon"]
+  > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mns-tone);
+}
+
+html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert-title"] {
+  padding-top: 2px;
+  color: var(--mns-ink);
+  font-weight: 500;
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-slot="alert-description"] {
+  color: var(--mla-ink-2);
+}
+
+/* ======================================================================================
+   A running update: the capsule widens into a row and says how far it has got
+   ====================================================================================== */
+
+/* Upstream sizes the capsule from its own container, which a right-aligned or shrink-wrapped
+   slot leaves 32px wide, so its label never showed in the custom layouts. */
+html[data-matter-native] .mfs-notices > [data-matter-update-capsule] {
+  align-self: stretch;
+  margin-inline-start: 0;
+}
+
+html[data-matter-native] .mts .mlf-foot-update:has(> [data-matter-update-capsule]) {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin-inline-start: 8px;
+}
+
+/* The capsule keeps upstream's 32px height and round ends, so collapsed it is still a circle. */
+html[data-matter-native]
+  :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+  [data-matter-update-capsule-body] {
+  background-color: var(--mns-card);
+  box-shadow: var(--mns-card-edge);
+  color: var(--mns-ink);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+  [data-matter-update-capsule-body="slow"] {
+  --mns-tone: var(--warning);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+  [data-matter-update-capsule-body="failed"] {
+  --mns-tone: var(--destructive);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+  :is([data-matter-update-capsule-body="slow"], [data-matter-update-capsule-body="failed"]) {
+  background-color: color-mix(in srgb, var(--mns-tone) var(--mns-fill-tint), var(--mns-card));
+  box-shadow:
+    var(--mns-card-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--mns-tone) var(--mns-ring-tint), transparent);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+  [data-matter-update-capsule-label] {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* A slow machine's elapsed time is the signal, so the name truncates and the time stays. The
+   query is upstream's: the label shows from 5rem, and a slow run never counts down. */
+@container sidebar-update (min-width: 5rem) {
+  html[data-matter-native]
+    :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+    [data-matter-update-capsule-label]:has(> [data-matter-update-capsule-elapsed]) {
+    display: flex;
+  }
+}
+
+html[data-matter-native] [data-matter-update-capsule-name] {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+html[data-matter-native] [data-matter-update-capsule-elapsed] {
+  flex: none;
+  padding-inline-start: 4px;
+}
+
+/* Later / Retry / Dismiss: an inline action, not an underlined link. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-update-capsule-action] {
+  margin-inline-end: 4px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  color: var(--mla-ink-2);
+  font-weight: 500;
+  text-decoration: none;
+  outline: none;
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-update-capsule-action]:hover {
+  background-color: var(--mla-hover);
+  color: var(--mns-ink);
+}
+
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-update-capsule-action]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+  color: var(--mns-ink);
+}
+
+/* Beside Timeline's Settings the row has room for the label only: Retry, Dismiss and Later stay
+   one click away in the popover, so the label is never cut short to fit them. */
+html[data-matter-native] .mts .mlf-foot-update [data-matter-update-capsule-action] {
+  display: none;
+}
+
+/* Its popover: one row per machine on hairlines, statuses on a quiet trailing column. */
+html[data-matter-native] [data-matter-update-run] {
+  gap: 0;
+}
+
+html[data-matter-native] [data-matter-update-run-row] {
+  min-height: 28px;
+  padding-block: 5px;
+}
+
+html[data-matter-native] [data-matter-update-run-row] + [data-matter-update-run-row] {
+  box-shadow: inset 0 1px var(--mla-line);
+}
+
+html[data-matter-native] [data-matter-update-run-actions] {
+  margin-top: 4px;
+  padding-top: 10px;
+  gap: 8px;
+  box-shadow: inset 0 1px var(--mla-line);
+}
+
+/* Its outline buttons are the shared push button (native-mac.css); a ghost button stays quiet. */
+
+/* ======================================================================================
+   Release notes: headed by the app icon, like Software Update
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-release-notes-head] {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  padding-bottom: 10px;
+  box-shadow: inset 0 -1px var(--mla-line);
+}
+
+html[data-matter-native] [data-matter-release-notes-head]::before {
+  width: 32px;
+  height: 32px;
+  background: var(--mno-app-icon) center / contain no-repeat;
+  content: "";
+}
+
+html[data-matter-native] [data-matter-release-notes-title] {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+html[data-matter-native] [data-matter-release-notes-subtitle] {
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ======================================================================================
+   Update Everything: a Software Update sheet over an inset table
+   ====================================================================================== */
+
+/* A sheet listing what will change, not a yes/no alert, so the icon leads the title as in
+   macOS's update and install sheets; phones keep upstream's centred header. */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-matter-update-everything-head] {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 2px;
+  }
+
+  html[data-matter-native] [data-matter-update-everything-head]::before {
+    grid-row: span 2;
+    align-self: center;
+    width: 44px;
+    height: 44px;
+    background: var(--mno-app-icon) center / contain no-repeat;
+    content: "";
+  }
+}
+
+html[data-matter-native] [data-matter-update-everything-head] [data-slot="alert-dialog-title"] {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+html[data-matter-native]
+  [data-matter-update-everything-head]
+  [data-slot="alert-dialog-description"] {
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+html[data-matter-native] [data-matter-update-table] {
+  padding-inline: 12px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: var(--mns-radius);
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* native-pages-account.css lightens the group inside dark dialogs and sheets; an alert dialog
+   is the same raised surface. */
+/* Phones give the providers column the width the inset would take. */
+@media (max-width: 639px) {
+  html[data-matter-native] [data-matter-update-table] {
+    padding-inline: 8px;
+  }
+}
+
+html.dark[data-matter-native] [data-slot="alert-dialog-popup"] [data-matter-update-table] {
+  background: var(--mk-fill);
+}
+
+/* Column headers, NSTableView's: small, quiet, over a hairline. */
+html[data-matter-native] [data-matter-update-table-head] {
+  padding-block: 8px 6px;
+  border-bottom-color: var(--mla-line);
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+html[data-matter-native] [data-matter-update-table-row] {
+  padding-block: 8px;
+  border-bottom-color: var(--mla-line);
+}
