@@ -1,0 +1,371 @@
+/* Native Mac: the chat timeline's lifecycle rows and frame, scoped under html[data-matter-native].
+
+   Lifecycle rows (interrupt, compaction, handoff, fork, new session, model switch, thread moved,
+   the parent link) stop being centered dividers between hairlines and read as the work log's
+   one-line rows: glyph on its 24px lane, label like a verb, detail like a target, so a run of
+   them stacks as a list instead of a ladder of rules. The superseded-attempt fold reads like the
+   turn fold; media dialogs carry their caption and controls on one HUD capsule. Builds on
+   native-mac.css's --mla-* tokens and chat-worklog.css's row metrics. */
+
+html[data-matter-native] {
+  /* A work row: 2px inset, the glyph's 24px lane, a 6px gap, then text. */
+  --mnl-glyph: 14px;
+  --mnl-lane-pad: calc((24px - var(--mnl-glyph)) / 2);
+  --mnl-text: calc(var(--mla-rail) + 6px);
+  /* The HUD capsule of Quick Look and Preview, over the media scrim in both schemes. */
+  --mnl-hud: rgb(30 30 32 / 72%);
+  --mnl-hud-line: rgb(255 255 255 / 14%);
+  --mnl-hud-ring: 0 0 0 0.5px var(--mnl-hud-line), 0 8px 24px -8px rgb(0 0 0 / 50%);
+  --mnl-hud-hover: rgb(255 255 255 / 12%);
+  --mnl-hud-ink: rgb(255 255 255 / 88%);
+  --mnl-hud-ink-1: #fff;
+  --mnl-hud-ink-2: rgb(255 255 255 / 62%);
+}
+
+/* ======================================================================================
+   Lifecycle rows: one line on the work log's rail
+   ====================================================================================== */
+
+html[data-matter-native] :is([data-matter-system-divider], [data-matter-compaction-divider]) {
+  justify-content: flex-start;
+  gap: 0;
+  min-height: 28px;
+  padding-block: 2px;
+  font-size: 13px;
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-system-divider-rule] {
+  display: none;
+}
+/* New session and a model switch stack above their prompt inside one row; give them the gap
+   separate rows get, and the bubble below the same. */
+html[data-matter-native] [data-matter-system-divider]:not(:last-child) {
+  margin-block-end: 8px;
+}
+/* The compaction row takes an event row's gap, not a message's, so a run of rows keeps one
+   rhythm. */
+html[data-matter-native] [data-timeline-row-kind="context-compaction"] {
+  padding-bottom: 8px;
+}
+
+/* The pill (a span, or the button of a row that opens a thread) becomes the row: its text flows
+   on the work log's text column and wraps under itself, with the glyph pinned on the lane. */
+html[data-matter-native] [data-matter-system-divider] > :not([data-matter-system-divider-rule]) {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1;
+  padding: 2px 2px 2px var(--mnl-text);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: inherit;
+  text-align: start;
+}
+html[data-matter-native] [data-matter-system-divider-label] {
+  display: inline;
+  white-space: normal;
+}
+html[data-matter-native] [data-matter-system-divider-label] > svg {
+  position: absolute;
+  inset-block-start: calc(2px + (20px - var(--mnl-glyph)) / 2);
+  inset-inline-start: calc(2px + var(--mnl-lane-pad));
+  width: var(--mnl-glyph);
+  height: var(--mnl-glyph);
+}
+/* The space sits on the label's end, so a detail that wraps whole starts on the column. */
+html[data-matter-native] [data-matter-system-divider-label]:not(:last-child) {
+  margin-inline-end: 0.3em;
+}
+html[data-matter-native] [data-matter-system-divider-detail] {
+  display: inline;
+  max-width: none;
+  margin-inline-start: 0;
+  overflow: visible;
+  white-space: normal;
+}
+html[data-matter-native] [data-matter-system-divider-detail="wrap"] {
+  white-space: pre-wrap;
+}
+/* Handoff and thread-moved endpoints: the model chips wrap as one block on the text column. */
+html[data-matter-native] [data-matter-system-divider-detail]:has(> span) {
+  display: inline-flex;
+}
+html[data-matter-native] [data-matter-system-divider-detail] > span {
+  justify-content: flex-start;
+  row-gap: 0;
+}
+
+/* A row that opens a thread takes the work log's hover fill. */
+html[data-matter-native] [data-matter-system-divider-pill] {
+  cursor: default;
+}
+html[data-matter-native] [data-matter-system-divider-pill]:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  color: inherit;
+}
+
+/* Compaction: the same row; the live shimmer copy keeps the same glyph lane. */
+html[data-matter-native] [data-matter-compaction-divider] {
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 2px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-compaction-text] {
+  flex: 0 1 auto;
+}
+/* Its sentence flows as text on the column, like the other rows, instead of one flex item per
+   word, so a failure wraps rather than splitting "412K" from its label. */
+html[data-matter-native] [data-matter-compaction-text] :has(> [data-matter-compaction-glyph]) {
+  position: relative;
+  display: block;
+  padding-inline-start: calc(var(--mnl-text) - 2px);
+}
+html[data-matter-native] [data-matter-compaction-glyph] {
+  position: absolute;
+  inset-block-start: calc((20px - var(--mnl-glyph)) / 2);
+  inset-inline-start: var(--mnl-lane-pad);
+  width: var(--mnl-glyph);
+  height: var(--mnl-glyph);
+}
+html[data-matter-native]
+  [data-matter-compaction-text]
+  :has(> [data-matter-compaction-glyph])
+  > svg:not([data-matter-compaction-glyph]) {
+  display: inline;
+  margin-inline: 0.25em;
+  vertical-align: -1px;
+}
+html[data-matter-native]
+  [data-matter-compaction-text]
+  :has(> [data-matter-compaction-glyph])
+  > span {
+  margin-inline-start: 0.3em;
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* A thread this turn created, as a resource: the approval panel's raised card, its glyph on the
+   rows' lane instead of a grey tile (the card hangs 3px out on the left so the lane lines up), and the
+   panel's push button. */
+html[data-matter-native] [data-v2-item-type="thread_created"]:has(> [data-matter-resource-tile]) {
+  gap: 6px;
+  margin-inline-start: -3px;
+  padding: 12px 10px 12px 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  font-size: 13px;
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-resource-tile] {
+  width: 24px;
+  height: 20px;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-matter-native] [data-v2-item-type="thread_created"] [data-slot="button"] {
+  height: 24px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-v2-item-type="thread_created"] [data-slot="button"]:hover {
+  background: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
+}
+html[data-matter-native] [data-v2-item-type="thread_created"] [data-slot="button"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* ======================================================================================
+   Superseded attempt: folded like the turn fold
+   ====================================================================================== */
+
+/* No card: the label, then "Cut off by a steer" as its target, then the chevron, as "Worked
+   for 2s ›" reads. */
+html[data-matter-native] [data-superseded-attempt-id] {
+  min-height: 28px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  line-height: 20px;
+}
+html[data-matter-native] [data-superseded-attempt-id]:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+html[data-matter-native] [data-superseded-attempt-id] > svg {
+  order: 1;
+  width: var(--mnl-glyph);
+  height: var(--mnl-glyph);
+}
+html[data-matter-native] [data-superseded-attempt-id] > span {
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--muted-foreground);
+}
+html[data-matter-native] [data-superseded-attempt-id] > span:not([data-matter-attempt-note]) {
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-attempt-note] {
+  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
+}
+html[data-matter-native] [data-matter-attempt-note]::before {
+  content: "·";
+  margin-inline-end: 0.3em;
+}
+
+/* ======================================================================================
+   Media dialogs: the caption and its controls on one HUD capsule
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-media-caption] {
+  width: max-content;
+  max-width: min(100%, var(--media-width, 100%));
+  min-height: 32px;
+  margin-inline: auto;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 10px;
+  background: var(--mnl-hud);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--mnl-hud-ring);
+  color: var(--mnl-hud-ink);
+  font-size: 12px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-matter-media-caption] > :first-child {
+  padding-inline-end: 6px;
+}
+/* With no controls after the name, the capsule closes evenly around it. */
+html[data-matter-native] [data-matter-media-caption]:not(:has(> :nth-child(2))) {
+  padding-inline-end: 12px;
+}
+html[data-matter-native] [data-matter-media-caption]:not(:has(> :nth-child(2))) > :first-child {
+  padding-inline-end: 0;
+}
+html[data-matter-native]
+  [data-matter-media-caption]
+  :is(
+    [data-slot="button"]:is([data-variant="overlay"], [data-variant="ghost-muted"]),
+    [data-matter-media-zoom] [data-slot="button"]
+  ) {
+  min-width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mnl-hud-ink-2);
+}
+html[data-matter-native]
+  [data-matter-media-caption]
+  :is(
+    [data-slot="button"]:is([data-variant="overlay"], [data-variant="ghost-muted"]),
+    [data-matter-media-zoom] [data-slot="button"]
+  ):is(:hover, [data-pressed], [aria-pressed="true"]) {
+  background: var(--mnl-hud-hover);
+  color: var(--mnl-hud-ink-1);
+}
+/* Zoom out · 100% · Zoom in: one segment group after a separator, as in Preview's toolbar. */
+html[data-matter-native] [data-matter-media-zoom] {
+  gap: 0;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid var(--mnl-hud-line);
+}
+html[data-matter-native] [data-matter-media-zoom] [data-slot="button"]:not([data-size]) {
+  min-width: 44px;
+  padding-inline: 4px;
+  color: var(--mnl-hud-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Close and previous/next: round HUD buttons of the same material. */
+html[data-matter-native]
+  [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]) {
+  border: 0;
+  border-radius: 999px;
+  background: var(--mnl-hud);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--mnl-hud-ring);
+  color: var(--mnl-hud-ink);
+}
+html[data-matter-native]
+  [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]):is(
+    :hover,
+    [data-pressed]
+  ) {
+  background: color-mix(in srgb, var(--mnl-hud), #fff 12%);
+  color: var(--mnl-hud-ink-1);
+}
+html[data-matter-native]
+  [data-slot="button"]:is(
+    [data-variant="media-close"],
+    [data-variant="media-navigation"]
+  ):focus-visible {
+  outline: 2px solid var(--mk-accent);
+  outline-offset: 2px;
+}
+html[data-matter-native]
+  [data-slot="button"]:is(
+    [data-variant="media-close"],
+    [data-variant="media-navigation"]
+  ):disabled {
+  opacity: 0.4;
+}
+
+/* kit-overlays.css places a dialog's corner close button by `> [data-slot="button"]`, which also
+   catches the media dialog's previous/next buttons and stacks Next on Close; put them back on
+   the popup's sides (bottom corners on phones, as upstream lays them out), at the close
+   button's size so the three HUD buttons match. */
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] {
+  top: auto;
+}
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="previous"] {
+  inset-inline: 0 auto;
+}
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="next"] {
+  inset-inline: auto 0;
+}
+/* Upstream's `sm:` breakpoint, where the buttons move from the bottom corners to the sides. */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] {
+    top: 50%;
+  }
+}
+/* On phones the capsule sits between the bottom-corner buttons; keep upstream's px-10 gutter. */
+@media (max-width: 639px) {
+  html[data-matter-native] [data-matter-media-caption] {
+    max-width: calc(100% - 5rem);
+  }
+}
+
+/* Solid Shell material: the HUD keeps its tint without the blur, as the quit HUD does. */
+html[data-matter-native][data-matter-shell-material="solid"]
+  :is(
+    [data-matter-media-caption],
+    [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"])
+  ) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-matter-native] {
+    --mnl-hud: rgb(36 36 38);
+  }
+}

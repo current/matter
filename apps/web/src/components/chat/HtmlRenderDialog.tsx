@@ -72,9 +72,12 @@ export function HtmlRenderDialog(props: {
               </div>
             </div>
           </div>
-          <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
+          <div
+            data-matter-media-caption=""
+            className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80"
+          >
             <span className="truncate">{title}</span>
-            <div className="flex shrink-0 items-center gap-1">
+            <div data-matter-media-zoom="" className="flex shrink-0 items-center gap-1">
               <Button
                 aria-label={gt("Zoom out")}
                 size="icon-sm"

@@ -1725,9 +1725,13 @@ function ContextCompactionTimelineRow({
   const content = (
     <span className="flex min-w-0 items-center gap-1.5">
       {row.failed ? (
-        <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
+        <CircleAlertIcon
+          aria-hidden="true"
+          data-matter-compaction-glyph=""
+          className="size-3 shrink-0"
+        />
       ) : (
-        <Minimize2Icon aria-hidden="true" className="size-3" />
+        <Minimize2Icon aria-hidden="true" data-matter-compaction-glyph="" className="size-3" />
       )}
       {row.tokenCounts ? (
         <>
@@ -1764,7 +1768,10 @@ function ContextCompactionTimelineRow({
         row.failed ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      <span
+        data-matter-system-divider-rule=""
+        className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")}
+      />
       <span
         key={stateTrack.state}
         data-matter-compaction-text=""
@@ -1775,7 +1782,10 @@ function ContextCompactionTimelineRow({
         {content}
         {row.active ? <ActivityShimmerOverlay>{content}</ActivityShimmerOverlay> : null}
       </span>
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      <span
+        data-matter-system-divider-rule=""
+        className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")}
+      />
     </div>
   );
 }
@@ -1901,7 +1911,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
           {row.label}
           {error ? ` · ${error}` : ""}
         </span>
-        <span className="text-2xs text-muted-foreground">
+        <span data-matter-attempt-note="" className="text-2xs text-muted-foreground">
           <T>Cut off by a steer</T>
         </span>
       </button>
