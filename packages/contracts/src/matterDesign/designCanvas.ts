@@ -131,6 +131,22 @@ export const DesignLayoutGrid = Schema.Struct({
   visible: Schema.Boolean,
 });
 export type DesignLayoutGrid = typeof DesignLayoutGrid.Type;
+/** Breakpoints one frame may hold besides its own width. */
+export const DESIGN_FRAME_MAX_BREAKPOINTS = 6;
+/**
+ * A narrower width the frame also designs for. Desktop-first: the frame's own width is the base,
+ * and a layer's override at a breakpoint (`data-bp-style-<width>`) applies wherever the frame
+ * renders at that width or narrower, the narrowest matching override winning.
+ */
+export const DesignFrameBreakpoint = Schema.Struct({
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  width: DesignFrameWidth,
+  /** The frame root's declarations at this width and narrower, over the frame's `style`. */
+  style: Schema.optional(DesignFrameStyle),
+  /** A hugging frame's last measured content height at this width. */
+  height: Schema.optional(DesignFrameHeight),
+});
+export type DesignFrameBreakpoint = typeof DesignFrameBreakpoint.Type;
 export const DesignFrame = Schema.Struct({
   id: DesignFrameId,
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
@@ -157,6 +173,10 @@ export const DesignFrame = Schema.Struct({
   flowStart: Schema.optional(Schema.Boolean),
   /** The running app's page this frame is built as (a URL or a route), for Compare with build. */
   liveUrl: Schema.optional(DesignFrameLiveUrl),
+  /** Narrower widths the frame also designs for, widest first. Absent means none. */
+  breakpoints: Schema.optional(
+    Schema.Array(DesignFrameBreakpoint).check(Schema.isMaxLength(DESIGN_FRAME_MAX_BREAKPOINTS)),
+  ),
 });
 export type DesignFrame = typeof DesignFrame.Type;
 /**
@@ -207,8 +227,18 @@ const DeleteEdit = Schema.Struct({ type: Schema.Literal("delete"), nodeId: Desig
 export const DesignLayerEdit = Schema.Union([
   SetTextEdit,
   SetAttributesEdit,
-  Schema.Struct({ type: Schema.Literal("set_styles"), nodeId: DesignLayerId, styles: StylePatch }),
-  Schema.Struct({ type: Schema.Literal("set_frame_styles"), styles: StylePatch }),
+  /** With `breakpoint` (one of the frame's breakpoint widths), patches that width's override. */
+  Schema.Struct({
+    type: Schema.Literal("set_styles"),
+    nodeId: DesignLayerId,
+    styles: StylePatch,
+    breakpoint: Schema.optional(DesignFrameWidth),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("set_frame_styles"),
+    styles: StylePatch,
+    breakpoint: Schema.optional(DesignFrameWidth),
+  }),
   /**
    * Adds or replaces the frame's `@keyframes` rules written in `css` (by name) and removes
    * those `remove` names.
