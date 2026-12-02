@@ -99,7 +99,7 @@ export interface MatterSidebarModel {
   readonly actions: MatterSidebarActions;
 }
 
-/** Everything the custom sidebars read, derived from the same stores the classic sidebar uses. */
+/** Everything the custom sidebars read, derived from the same stores upstream's sidebar uses. */
 export function useMatterSidebarModel(): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();

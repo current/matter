@@ -15030,7 +15030,7 @@
   "6fe2a58e5a5d26b4": "{host}, {status}",
   "b8736743b1ab48f3": "Marcar como lido",
   "c44d616520084310": "Ações de {project}",
-  "2fd4547130564543": "O padrão agrupa as conversas por projeto, com seus subagentes aninhados. Timeline lista as conversas por dia com o branch e o pull request de cada uma.",
+  "2fd4547130564543": "O padrão agrupa as threads por projeto, com seus subagentes aninhados. Timeline lista as threads por dia com o branch e o pull request de cada uma.",
   "7286a277a8a3cd5f": "Reset sidebar layout to default",
   "a706372494f5b265": "Nest a thread's running subagents under it. Each one leaves the list when it finishes.",
   "10c4970b73547ddc": "Reset show active subagents to default",

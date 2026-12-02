@@ -533,7 +533,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   [data-slot="sidebar-inner"]
-    :is([data-matter-sidebar-layout="inbox"], [data-matter-sidebar-layout="timeline"])
+    [data-matter-sidebar-layout]
     .drag-region
     div:has(> button > svg.lucide-arrow-left) {
     margin-inline-start: var(--workspace-titlebar-content-left);

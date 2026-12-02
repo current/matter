@@ -21,7 +21,7 @@ import {
 
 export const useMatterDesignEnabled = () => useIsAddonEnabled(MATTER_DESIGN_ADDON_ID);
 
-/** Opens the library; entry points call it after their own closing (mobile sheet, menu). */
+/** Opens the library; the sidebar row calls it after its own closing. */
 function useOpenMatterDesign() {
   const navigate = useNavigate();
   return () => void navigate({ to: MATTER_DESIGN_PATH });
