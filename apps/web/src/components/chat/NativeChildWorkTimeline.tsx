@@ -128,7 +128,10 @@ export function NativeChildWorkTimeline(props: {
             className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5"
             data-matter-child-work-header
           >
-            <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <div
+              className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              data-matter-child-work-title
+            >
               {isLive ? (
                 <Spinner className="size-3 shrink-0" />
               ) : (

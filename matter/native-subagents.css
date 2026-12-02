@@ -7,7 +7,7 @@
 
 /* A subagent's title is its task, often a sentence: two lines before it truncates. */
 html[data-matter-native]
-  [data-slot="thread-hover-card"]:has(> * > [data-matter-subagent-hc])
+  [data-slot="thread-hover-card"]:has([data-matter-subagent-hc])
   > :first-child {
   display: -webkit-box;
   overflow: hidden;
@@ -116,9 +116,17 @@ html[data-matter-native] [data-matter-child-work-group] > [data-matter-child-wor
 html[data-matter-native] [data-matter-child-work-rows] [data-matter-child-work-message]:last-child {
   margin-bottom: 0;
 }
-/* Glyphs on the text edge; trailing state on the same inset at the right. */
+/* Glyphs on the text edge. The rows' insets match, so a focused row's ring sits evenly; the
+   chevron takes the glyph's lane padding back to end on the text edge's mirror. */
 html[data-matter-native] [data-matter-child-work-rows] {
-  padding-inline: calc(var(--mnsa-x) - var(--mnsa-glyph)) calc(var(--mnsa-x) - 2px);
+  padding-inline: calc(var(--mnsa-x) - var(--mnsa-glyph));
+}
+/* In a bordered group the work log's hover-only chevron would leave its slot as a gap at the
+   right edge, so a disclosure row shows it at rest, like a source list's. */
+html[data-matter-native] [data-matter-child-work-rows] [data-matter-wl-chevron] {
+  margin-inline-end: var(--mnl-lane-pad);
+  opacity: 1;
+  color: var(--mla-ink-3);
 }
 
 /* Loading, empty and failed reads: a panel-scale ContentUnavailableView (native-files.css). */
@@ -160,7 +168,7 @@ html[data-matter-native] [data-matter-child-work-header] {
   padding-inline-start: var(--mnsa-glyph);
   border-bottom: 0;
 }
-html[data-matter-native] [data-matter-child-work-header] > :first-child {
+html[data-matter-native] [data-matter-child-work-title] {
   gap: calc(var(--mnl-lane-pad) + 6px);
 }
 /* A child's role and brief, and the list's notes, start where the rows' glyphs do. */
@@ -194,13 +202,13 @@ html[data-matter-native] [data-matter-child-work-well] {
   font-size: var(--font-size-code, var(--text-2xs));
   line-height: 1.5;
 }
-/* A failed read: an alert glyph on the lane and the reason in ink, beside Refresh. */
+/* A failed read is a work row too: the alert glyph on the rows' glyph lane, the reason (keeping
+   its red) on their text rail, Refresh at the end. */
 html[data-matter-native] [data-matter-child-work-error] {
-  gap: 8px;
-  padding: 0;
+  gap: calc(var(--mnl-lane-pad) + 6px);
+  padding: 0 0 0 var(--mnsa-glyph);
   border: 0;
   background: none;
-  color: var(--mla-ink-2);
 }
 html[data-matter-native] [data-matter-child-work-error]::before {
   width: 14px;
