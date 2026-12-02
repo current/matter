@@ -11,12 +11,13 @@ import type { EnvironmentId, MatterThreadRecap, ThreadId } from "@t3tools/contra
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../../components/ui/AppBar";
 import type { AppBarAction } from "../../../components/ui/AppBar.types";
+import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import * as Dialog from "../../../components/ui/Dialog";
@@ -111,7 +112,6 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
       : [];
 
   const title = gt("Recap");
-  const subtitle = thread?.title || undefined;
   const content = (
     <ScrollView
       className="flex-1"
@@ -126,13 +126,8 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
   if (Platform.OS === "ios") {
     return (
       <View collapsable={false} className="flex-1 bg-sheet">
-        <SheetHeader
-          presentation="native"
-          title={title}
-          {...(subtitle === undefined ? {} : { subtitle })}
-          onClose={close}
-          actions={actions}
-        />
+        {/* No subtitle: a long thread title pushes UIKit's title off centre at large text sizes. */}
+        <SheetHeader presentation="native" title={title} onClose={close} actions={actions} />
         {content}
       </View>
     );
@@ -140,14 +135,7 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
   return (
     <View collapsable={false} className="flex-1 bg-header">
       <NativeStackScreenOptions options={{ sheetCornerRadius: 28 }} />
-      <AppBar
-        sheet
-        title={title}
-        subtitle={subtitle}
-        actions={actions}
-        hideBottomBorder
-        onBack={close}
-      />
+      <AppBar sheet title={title} actions={actions} hideBottomBorder onBack={close} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );
@@ -175,16 +163,16 @@ function RecapBody(props: {
   const shown = view.phase === "ready" ? view.recap : view.stale;
   if (shown === null) {
     return view.phase === "error" ? (
-      <RecapProblem problem={view.problem} onRetry={props.onRetry} />
+      <RecapProblem problem={view.problem} onRetry={props.onRetry} centred />
     ) : (
       <View
-        className="flex-1 items-center justify-center gap-3 py-10"
+        className="flex-1 items-center justify-center gap-3 px-8 py-10"
         accessible
         accessibilityLabel={gt("Reading the thread…")}
         accessibilityState={{ busy: true }}
       >
         <AppActivityIndicator />
-        <Text textRole="footnote" className="text-foreground-muted">
+        <Text textRole="footnote" className="text-center text-foreground-muted">
           {gt("Reading the thread…")}
         </Text>
       </View>
@@ -267,22 +255,61 @@ function RecapStatus(props: { readonly view: MatterRecapView }) {
 function RecapProblem(props: {
   readonly problem: MatterRecapProblem;
   readonly onRetry: () => void;
+  readonly centred?: boolean;
 }) {
   const gt = useGT();
-  const message =
+  const { fontScale } = useWindowDimensions();
+  const title = gt("Couldn't make a recap");
+  const detail =
     props.problem === "no_account"
       ? gt(
           "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
         )
       : props.problem === "offline"
         ? gt("Couldn't reach the server this thread runs on.")
-        : gt("Couldn't make a recap. Try again.");
-  return (
-    <View className="gap-3">
-      <Notice tone="danger" icon="exclamationmark.triangle" message={message} />
-      <View className="self-start">
-        <Button label={gt("Try again")} onPress={props.onRetry} />
+        : null;
+  const retry = <Button tone="primary" label={gt("Try again")} onPress={props.onRetry} />;
+  if (!props.centred) {
+    return (
+      <View className="gap-3">
+        <Notice tone="danger" icon="exclamationmark.circle" message={detail ?? title} />
+        {retry}
       </View>
+    );
+  }
+  // Where the spinner was, as a ContentUnavailableView: the kit's danger glyph well over the words.
+  const well = Math.round(48 * Math.min(Math.max(fontScale, 1), 1.6));
+  return (
+    <View
+      className="flex-1 items-center justify-center px-8 py-10"
+      accessibilityLiveRegion="polite"
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        className="mb-4 items-center justify-center bg-danger-foreground/15"
+        style={{ width: well, height: well, borderRadius: well / 2 }}
+      >
+        <SymbolView
+          name="exclamationmark.circle"
+          size={Math.round(well * 0.55)}
+          tintColorClassName="accent-danger-foreground"
+          type="monochrome"
+        />
+      </View>
+      <Text
+        accessibilityRole="header"
+        textRole="headline"
+        className="text-center font-t3-bold text-foreground"
+      >
+        {title}
+      </Text>
+      {detail === null ? null : (
+        <Text textRole="body" className="mt-2 text-center leading-normal text-foreground-muted">
+          {detail}
+        </Text>
+      )}
+      <View className="mt-5">{retry}</View>
     </View>
   );
 }

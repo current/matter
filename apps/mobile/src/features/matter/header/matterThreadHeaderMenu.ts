@@ -1,29 +1,47 @@
 import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";
 
+export interface MatterThreadMenuTitles {
+  /** The git menu's title once it carries thread actions; its git rows keep their own heading. */
+  readonly thread: string;
+  readonly more: string;
+}
+
 /**
- * The phone's git button carries desktop's ribbon (diff, PR, Agents), so the ribbon's More items
- * (Recap) close that section. A thread with no git menu gets them under a More menu instead.
+ * Thread actions (Next that needs you, Recap) lead the phone's git menu in their own untitled
+ * section, so no git heading sits over them; the menu takes the thread's title and its git rows
+ * move under their own. A thread with no git menu, or one that isn't a repository, gets a More
+ * menu instead, keeping the ribbon's items (its Agents row) rather than a block of disabled rows.
  */
 export function withMatterThreadMenuItems(
   gitMenu: AppBarMenu | null,
   items: ReadonlyArray<AppBarMenuItem>,
-  moreTitle: string,
+  titles: MatterThreadMenuTitles,
+  notARepo: boolean,
 ): { readonly gitMenu: AppBarMenu | null; readonly moreMenu: AppBarMenu | null } {
   if (items.length === 0) return { gitMenu, moreMenu: null };
-  if (gitMenu === null) {
-    return { gitMenu, moreMenu: { title: moreTitle, icon: "ellipsis.circle", items } };
-  }
-  const [first, ...rest] = gitMenu.items;
-  if (first !== undefined && first.id === "matter-ribbon" && "items" in first) {
+  const threadSection: AppBarMenuItem = { id: "matter-thread", inline: true, items };
+  const [first, ...rest] = gitMenu?.items ?? [];
+  const ribbon = first !== undefined && first.id === "matter-ribbon" ? first : null;
+  if (gitMenu === null || notARepo) {
     return {
-      gitMenu: { ...gitMenu, items: [{ ...first, items: [...first.items, ...items] }, ...rest] },
-      moreMenu: null,
+      gitMenu: null,
+      moreMenu: {
+        title: titles.more,
+        icon: "ellipsis.circle",
+        items: ribbon === null ? items : [threadSection, ribbon],
+      },
     };
   }
+  const gitItems = ribbon === null ? gitMenu.items : rest;
   return {
     gitMenu: {
       ...gitMenu,
-      items: [{ id: "matter-ribbon", inline: true, items }, ...gitMenu.items],
+      title: titles.thread,
+      items: [
+        threadSection,
+        ...(ribbon === null ? [] : [ribbon]),
+        { id: "matter-git", inline: true, title: gitMenu.title, items: gitItems },
+      ],
     },
     moreMenu: null,
   };

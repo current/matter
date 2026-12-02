@@ -187,7 +187,8 @@ function MatterTimelineRowContent(
       className={cn(
         "flex-row gap-2.5",
         full ? "items-start py-[7px]" : "min-h-[40px] items-center py-1.5",
-        sidebarPane ? "px-3" : "px-5",
+        // The trailing inset is the status light's slot on every row (see StatusColumn).
+        sidebarPane ? "pl-3 pr-5" : "px-5",
       )}
     >
       <View
@@ -309,8 +310,27 @@ function StatusColumn(props: {
         {props.timeText}
       </Text>
     );
+  const light =
+    info.tone === "needs" ? (
+      <Light tone="needs" />
+    ) : info.tone === "running" && props.quiet ? (
+      <MatterStillArc />
+    ) : info.tone === "running" ? (
+      <Light tone="running" />
+    ) : info.tone === "background" ? (
+      <SymbolView
+        name="circle.dashed"
+        size={10}
+        type="monochrome"
+        tintColorClassName={props.secondaryTint}
+      />
+    ) : info.tone === "failed" ? (
+      <Light tone="failed" />
+    ) : info.unread ? (
+      <Light tone="unread" />
+    ) : null;
   return (
-    <View className="flex-row items-center gap-1.5">
+    <View className="flex-row items-center">
       {info.tone === "failed" && !props.full ? (
         <Text className={cn("text-2xs font-t3-medium", props.stateTextClass)}>
           {props.stateLabel}
@@ -318,24 +338,12 @@ function StatusColumn(props: {
       ) : (
         time
       )}
-      {info.tone === "needs" ? (
-        <Light tone="needs" />
-      ) : info.tone === "running" && props.quiet ? (
-        <MatterStillArc />
-      ) : info.tone === "running" ? (
-        <Light tone="running" />
-      ) : info.tone === "background" ? (
-        <SymbolView
-          name="circle.dashed"
-          size={10}
-          type="monochrome"
-          tintColorClassName={props.secondaryTint}
-        />
-      ) : info.tone === "failed" ? (
-        <Light tone="failed" />
-      ) : info.unread ? (
-        <Light tone="unread" />
-      ) : null}
+      {/* Centred in the row's trailing inset, so a light never moves the time's right edge. */}
+      {light === null ? null : (
+        <View className="absolute inset-y-0 left-full w-5 items-center justify-center">
+          {light}
+        </View>
+      )}
     </View>
   );
 }

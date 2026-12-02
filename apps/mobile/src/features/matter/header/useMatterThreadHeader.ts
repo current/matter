@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 
-import type { AppBarAction, AppBarMenu } from "../../../components/ui/AppBar.types";
+import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";
 import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
 import type { ThreadGitMenuProps } from "../../threads/ThreadGitControls";
 import {
@@ -13,18 +13,18 @@ import {
 import { withMatterThreadMenuItems } from "./matterThreadHeaderMenu";
 
 /**
- * Matter's additions to the thread header: a Next button while another chat needs you (never
- * for the open one), and Recap thread… beside the ribbon's items in the git menu.
+ * Matter's additions to the thread header's menu: Next that needs you while another chat waits
+ * (never for the open one) and Recap thread…, in their own section ahead of the git rows. They
+ * live in the menu so the header never grows a button that squeezes the title.
  */
 export function useMatterThreadHeader(
   gitMenu: AppBarMenu | null,
-  git: Pick<ThreadGitMenuProps, "environmentId" | "threadId" | "hasThread">,
+  git: Pick<
+    ThreadGitMenuProps,
+    "environmentId" | "threadId" | "hasThread" | "gitStatus" | "tracksRepositories"
+  >,
   draft: boolean,
-): {
-  readonly actions: ReadonlyArray<AppBarAction>;
-  readonly gitMenu: AppBarMenu | null;
-  readonly moreMenu: AppBarMenu | null;
-} {
+): { readonly gitMenu: AppBarMenu | null; readonly moreMenu: AppBarMenu | null } {
   const gt = useGT();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -36,14 +36,13 @@ export function useMatterThreadHeader(
         }
       : null;
   const waiting = useMatterAttentionWaiting(target);
-  if (target === null) return { actions: [], gitMenu, moreMenu: null };
-  const actions: AppBarAction[] =
-    waiting > 0
+  if (target === null) return { gitMenu, moreMenu: null };
+  const items: AppBarMenuItem[] = [
+    ...(waiting > 0
       ? [
           {
-            accessibilityLabel: gt("Next thread that needs you, {count} waiting", {
-              count: waiting,
-            }),
+            id: "matter-next-attention",
+            title: gt("Next that needs you ({count})", { count: waiting }),
             icon: "bell.badge",
             onPress: () => {
               const { next } = readMatterNextAttention(target);
@@ -51,20 +50,21 @@ export function useMatterThreadHeader(
             },
           },
         ]
-      : [];
-  return {
-    actions,
-    ...withMatterThreadMenuItems(
-      gitMenu,
-      [
-        {
-          id: "matter-recap",
-          title: gt("Recap thread…"),
-          icon: "text.alignleft",
-          onPress: () => navigation.navigate("MatterThreadRecap", target),
-        },
-      ],
-      gt("More", { $context: "thread header menu of more actions" }),
-    ),
-  };
+      : []),
+    {
+      id: "matter-recap",
+      title: gt("Recap thread…"),
+      icon: "text.alignleft",
+      onPress: () => navigation.navigate("MatterThreadRecap", target),
+    },
+  ];
+  return withMatterThreadMenuItems(
+    gitMenu,
+    items,
+    {
+      thread: gt("Thread", { $context: "thread header menu of thread and git actions" }),
+      more: gt("More", { $context: "thread header menu of more actions" }),
+    },
+    git.gitStatus?.isRepo === false && git.tracksRepositories !== true,
+  );
 }
