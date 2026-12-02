@@ -14,6 +14,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import { MatterQuestionsCard, matterQuestionShortcutIndex } from "./MatterQuestionsCard.matter";
+import { matterAnsweredThreadId, setMatterQuestionAsker } from "./matterChildQuestions.matter";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 
@@ -135,6 +136,35 @@ describe("MatterQuestionsCard", () => {
     expect(previews()).toHaveLength(1);
     expect(previews()[0]?.textContent).toBe(mockup("Split"));
     await expect.element(screen.getByRole("button", { name: /Submit/ })).toBeEnabled();
+  });
+
+  it("names the subagent that asks and sends its answers to that subagent", async () => {
+    const child = { environmentId: threadRef.environmentId, threadId: ThreadId.make("child") };
+    const prompt: PendingUserInput = {
+      ...defaultPrompt,
+      requestId: RuntimeRequestId.make("child"),
+    };
+    setMatterQuestionAsker(prompt, { thread: child, title: "Research auth options" });
+    await using screen = await render(
+      <Harness prompt={prompt} onSubmit={vi.fn()} onDismiss={vi.fn()} />,
+    );
+    await expect
+      .element(screen.getByRole("region", { name: "Questions from Research auth options" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Research auth options asks")).toBeVisible();
+    // Everything else is the thread's own card: letters, Something else, stepper, Skip.
+    await expect.element(screen.getByRole("button", { name: "Session cookies" })).toBeVisible();
+    await expect.element(screen.getByRole("textbox", { name: "Your own answer" })).toBeVisible();
+    await expect.element(screen.getByText("1/3")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Skip" })).toBeVisible();
+    expect(matterAnsweredThreadId(prompt, threadRef.threadId)).toBe(child.threadId);
+    expect(matterAnsweredThreadId(defaultPrompt, threadRef.threadId)).toBe(threadRef.threadId);
+  });
+
+  it("keeps the Questions heading for the thread's own question", async () => {
+    await using screen = await render(<Harness onSubmit={vi.fn()} onDismiss={vi.fn()} />);
+    await expect.element(screen.getByRole("region", { name: "Questions" })).toBeVisible();
+    expect(screen.container.querySelector("[data-matter-qp-asker]")).toBeNull();
   });
 
   it("letters each option and adds an inline Something else row", async () => {

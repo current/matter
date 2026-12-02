@@ -115,6 +115,14 @@ html[data-theme-id]
   color: var(--mq-ink);
 }
 
+/* A subagent's question in its parent chat names the subagent; a long title gives way. */
+[data-matter-qp-heading][data-matter-qp-asker] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 [data-matter-qp-pill] {
   min-width: 0;
   overflow: hidden;
