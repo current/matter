@@ -86,6 +86,9 @@ function ResponseCard({
     // One copy boundary for the card and its comment, so a copied card carries the comment once.
     <span
       data-markdown-copy={copyMarkdown}
+      data-matter-response-quote={[leading && "leading", trailing && "trailing"]
+        .filter(Boolean)
+        .join(" ")}
       className={cn("block", !leading && "mt-[0.65rem]", !trailing && "mb-[0.65rem]")}
     >
       <Link

@@ -35,6 +35,7 @@ import type { ComposerContextId, KnownComposerContextRecord } from "@t3tools/con
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
+import { MATTER_DIFF_HEADER_INLINE_CSS } from "./matterDiffHeaderInset.matter";
 import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
@@ -187,7 +188,10 @@ function UserMessagePreviewAnnotationDetails(props: {
           />
         </button>
       ) : (
-        <div className="border-b border-border/70 bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div
+          className="border-b border-border/70 bg-muted/40 px-3 py-2 text-secondary-label text-xs"
+          data-matter-context-head=""
+        >
           <T>Screenshot unavailable</T>
         </div>
       )}
@@ -257,7 +261,7 @@ function UserMessageElementDetails({
       className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70"
       data-matter-context-card=""
     >
-      <div className="border-b border-border/70 px-3 py-2.5">
+      <div className="border-b border-border/70 px-3 py-2.5" data-matter-context-head="">
         <div className="truncate text-message-foreground text-xs font-medium">
           {record.pageTitle?.trim() || record.pageUrl}
         </div>
@@ -273,12 +277,18 @@ function UserMessageElementDetails({
           ) : null}
         </div>
         {record.htmlPreview?.trim() ? (
-          <div className="flex h-40 flex-col overflow-hidden rounded border border-border">
+          <div
+            className="flex h-40 flex-col overflow-hidden rounded border border-border"
+            data-matter-code-well=""
+          >
             <ReadOnlySourcePreview name="element.html" text={record.htmlPreview} />
           </div>
         ) : null}
         {record.styles?.trim() ? (
-          <div className="flex h-32 flex-col overflow-hidden rounded border border-border">
+          <div
+            className="flex h-32 flex-col overflow-hidden rounded border border-border"
+            data-matter-code-well=""
+          >
             <ReadOnlySourcePreview name="styles.css" text={record.styles} />
           </div>
         ) : null}
@@ -661,6 +671,7 @@ function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentConte
                 diffStyle: "unified",
                 theme: resolveDiffThemeName(renderedAppearance),
                 preferredHighlighter: PREFERRED_HIGHLIGHTER,
+                unsafeCSS: MATTER_DIFF_HEADER_INLINE_CSS,
               }}
             />
           ))}

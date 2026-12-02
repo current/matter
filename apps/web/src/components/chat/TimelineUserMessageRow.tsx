@@ -1230,6 +1230,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
               ACTIONS_REVEAL_CLASS_NAME,
             )}
+            data-matter-actions-overlay=""
           >
             {messageActions}
           </div>
@@ -1244,6 +1245,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             ACTIONS_REVEAL_CLASS_NAME,
           )}
           data-matter-actions-below=""
+          data-matter-actions-float={floatActions ? "" : undefined}
         >
           {messageActions}
         </div>
