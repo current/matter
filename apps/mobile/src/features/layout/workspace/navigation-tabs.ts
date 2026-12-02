@@ -32,6 +32,7 @@ export const NAVIGATION_TAB_ICONS = {
   issues: "git.issue",
   workflows: "point.3.connected.trianglepath.dotted",
   usage: "chart.bar.xaxis",
+  tasks: "checklist",
 } as const satisfies Readonly<Record<NavigationTab, AppSymbolName>>;
 
 export function useNavigationTabOrder() {
@@ -51,6 +52,8 @@ export function useHiddenNavigationTabs() {
       ? resolveHiddenNavigationTabs(saved?.hiddenNavigationTabs)
       : []),
     sharedSlotAbsentee(selected, saved?.sharedSlotTab),
+    // Android's native tab bar has no Tasks glyph yet.
+    ...(Platform.OS === "android" ? (["tasks"] as const) : []),
   ];
 }
 

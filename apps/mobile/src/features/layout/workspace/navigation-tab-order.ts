@@ -1,9 +1,22 @@
 import { msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+export const NAVIGATION_TAB_ORDER = [
+  "threads",
+  "pullRequests",
+  "issues",
+  "usage",
+  "tasks",
+] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
+
+const PAGE_TABS = ["usage", "workflows", "tasks"] as const;
+
+/** Tabs that are one page, with no list search or detail column. */
+export function isWorkspacePageTab(tab: unknown): tab is (typeof PAGE_TABS)[number] {
+  return PAGE_TABS.some((candidate) => candidate === tab);
+}
 
 const SHARED_SLOT_TABS = ["pullRequests", "issues"] as const;
 export type SharedSlotTab = (typeof SHARED_SLOT_TABS)[number];
@@ -33,6 +46,7 @@ export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string>> = {
   issues: msg("Issues", { $context: "navigation tab, issues from an issue tracker" }),
   workflows: msg("Workflows", { $context: "navigation tab, durable workflow runs" }),
   usage: msg("Usage", { $context: "navigation tab, provider usage limits" }),
+  tasks: msg("Tasks", { $context: "navigation tab, Matter task list" }),
 };
 
 function isNavigationTab(value: unknown): value is NavigationTab {
