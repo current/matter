@@ -1,0 +1,724 @@
+/* Native Mac: the pages inside Settings (Providers, Appearance, Add-ons, Keybindings,
+   Connections, Voice), scoped under html[data-matter-native] [data-mla-settings].
+
+   The shell (matter/native-mac.css) gives Settings the window, the source list and grouped
+   inset lists. This file carries the pages' own controls into the same language: text fields
+   are recessed wells like the composer shelf, choice tiles select with the theme tiles' ring,
+   and master-detail pages (Providers) split into a source list and an inspector. */
+
+/* native-mac.css keys its dark tokens to html[data-matter-look="a"], which nothing sets any more,
+   so dark Settings painted white push buttons with light labels. Same values, on the live key. */
+html.dark[data-matter-native] {
+  --mla-ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
+  --mla-ink-3: color-mix(in srgb, var(--foreground) 52%, transparent);
+  --mla-card: #1c1c1c;
+  --mla-card-line: rgb(255 255 255 / 6%);
+  --mla-card-shadow: none;
+  --mla-line: rgb(255 255 255 / 7%);
+  --mla-well: #101010;
+  --mla-well-line: rgb(255 255 255 / 6%);
+  --mla-hover: rgb(255 255 255 / 6%);
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
+  --mla-button: #2a2a2a;
+  --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);
+}
+html.dark[data-matter-native] .mla-pane {
+  border-color: rgb(255 255 255 / 6%);
+}
+
+html[data-matter-native] [data-mla-settings] {
+  /* A selected choice: the theme tiles' ring. */
+  --mns-pick-ring: 0 0 0 2px var(--mla-card), 0 0 0 4px var(--mk-accent);
+  --mns-field: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --mns-field-line: inset 0 0 0 0.5px rgb(0 0 0 / 10%);
+  --mns-tile: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+html.dark[data-matter-native] [data-mla-settings] {
+  --mns-field: rgb(255 255 255 / 6%);
+  --mns-field-line: inset 0 0 0 0.5px rgb(255 255 255 / 8%);
+  --mns-tile: rgb(255 255 255 / 8%);
+}
+
+/* ======================================================================================
+   Fields: recessed wells, like the composer shelf
+   ====================================================================================== */
+
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="number-field-group"]
+  ) {
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mns-field);
+  box-shadow: var(--mns-field-line);
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="number-field-group"]
+  )::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="number-field-group"]
+  ):focus-within {
+  box-shadow:
+    var(--mns-field-line),
+    0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native] [data-mla-settings] [data-slot="input-control"][data-size="sm"] input {
+  height: 26px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="number-field-input"] {
+  font-size: 13px;
+}
+
+/* ======================================================================================
+   Providers: a source list beside an inspector
+   ====================================================================================== */
+
+/* The split only opens past 48rem, so the page takes the pane's width, like System Settings'
+   account panes. */
+html[data-matter-native] .mla-pane:has([data-mns-providers]) {
+  --mla-col: 1000px;
+}
+
+/* No outer card: the list is its own card and the inspector is the page. One scroll, with the
+   list pinned while the inspector scrolls past it. */
+html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] > * {
+  background-image: none;
+}
+@container providers (min-width: 48rem) {
+  html[data-matter-native] [data-mla-settings] [data-mns-providers] {
+    grid-template-columns: 248px minmax(0, 1fr) !important;
+    gap: 28px;
+    align-items: start;
+  }
+  html[data-matter-native] [data-mla-settings] [data-mns-provider-list] {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 140px);
+  }
+}
+
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] {
+  overflow: hidden;
+  padding: 5px;
+  border: 1px solid var(--mla-card-line) !important;
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .divide-y > * {
+  border: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .divide-y {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Rows: the Timeline sidebar's rows. */
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="settings-row"] {
+  min-height: 46px;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]:has([aria-pressed="true"]) {
+  background: var(--mts-active, color-mix(in srgb, var(--foreground) 7.5%, transparent));
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]
+  > div:first-child {
+  align-items: center;
+  gap: 10px;
+}
+/* The provider glyph sits on a small tile, like an account icon. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]
+  > div:first-child
+  > span:first-of-type {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--mns-tile);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .text-sm.font-medium {
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] code {
+  font-size: 11px;
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .mt-0\.5.text-xs {
+  margin-top: 0;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="switch"] {
+  --thumb-size: 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .divide-y > button {
+  min-height: 34px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--mla-ink-2);
+  font-size: 13px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .divide-y > button svg {
+  width: 28px;
+  height: 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] .divide-y > button:hover {
+  background: var(--mla-hover);
+}
+
+/* The inspector: the selected provider's own page. */
+html[data-matter-native] [data-mla-settings] [data-provider-detail] > [role="presentation"] > div {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+html[data-matter-native] [data-mla-settings] [data-provider-detail] .space-y-6.py-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-provider-detail] .space-y-6.py-4 > * {
+  margin-block: 0;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-provider-detail]
+  .space-y-6.py-4
+  > :first-child
+  > section:first-child
+  > div[data-settings-scroll-target]
+  h2,
+html[data-matter-native]
+  [data-mla-settings]
+  [data-provider-detail]
+  .space-y-6.py-4
+  > section:first-child
+  > div[data-settings-scroll-target]
+  h2 {
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Inspector header: the version rides beside the name. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-provider-detail]
+  .space-y-6.py-4
+  > section:first-child
+  > div[data-settings-scroll-target] {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-provider-detail]
+  .space-y-6.py-4
+  > section:first-child
+  > div[data-settings-scroll-target]
+  code {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+}
+
+/* ======================================================================================
+   Appearance
+   ====================================================================================== */
+
+/* ---------- Themes: thumbnails under a label, like the color scheme tiles ---------- */
+
+html[data-matter-native] [data-mla-settings] div:has(> [data-theme-library-card]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 18px 20px;
+  padding: 4px 2px 6px;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: visible;
+  border: 0;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :first-child {
+  display: flex;
+  height: 96px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--mla-card);
+  box-shadow:
+    0 0 0 1px var(--mla-line),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+  transition: box-shadow 160ms ease;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:has(> :first-child [aria-pressed="true"])
+  > :first-child {
+  box-shadow:
+    0 0 0 2px var(--matter-canvas, var(--background)),
+    0 0 0 5px var(--mk-accent),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+html[data-matter-native] [data-mla-settings] [data-theme-library-card]:hover > :first-child {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+/* The mode rings inside a picked theme: the accent, not upstream's ring color. */
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] .ring-ring {
+  --tw-ring-color: var(--mk-accent);
+}
+/* Name centered under the thumbnail; its actions show on hover, like Finder's icon labels. */
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :last-child {
+  position: relative;
+  justify-content: center;
+  padding: 0 2px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]
+  > :last-child
+  > :first-child {
+  flex: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]
+  > :last-child
+  button.text-sm {
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:has(> :first-child [aria-pressed="true"])
+  > :last-child
+  button.text-sm {
+  color: var(--mla-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :last-child > .shrink-0 {
+  position: absolute;
+  top: -40px;
+  right: 6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:is(:hover, :focus-within)
+  > :last-child
+  > .shrink-0 {
+  opacity: 1;
+}
+
+/* ---------- Choice tiles (UI font, AI status, streaming text): one selection language ---------- */
+
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-matter-ui-font-option], [data-matter-ai-status-option], [data-matter-stream-option]) {
+  border-radius: 9px;
+  background: var(--mns-tile-surface, var(--mla-card)) !important;
+  box-shadow:
+    0 0 0 1px var(--mla-line),
+    0 1px 2px rgb(0 0 0 / 4%);
+  --tw-ring-shadow: 0 0 #0000;
+  transition: box-shadow 160ms ease;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-matter-ui-font-option],
+    [data-matter-ai-status-option],
+    [data-matter-stream-option]
+  ):not([data-checked]):hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 1px 2px rgb(0 0 0 / 4%);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-matter-ui-font-option],
+    [data-matter-ai-status-option],
+    [data-matter-stream-option]
+  )[data-checked] {
+  box-shadow:
+    0 0 0 1px var(--mla-card),
+    0 0 0 3px var(--mk-accent);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-matter-ui-font-option],
+    [data-matter-ai-status-option],
+    [data-matter-stream-option]
+  ):focus-visible {
+  box-shadow:
+    0 0 0 1px var(--mla-card),
+    0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-matter-ui-font-option], [data-matter-ai-status-option], [data-matter-stream-option])
+  .bg-primary {
+  background: var(--mk-accent);
+  color: #fff;
+}
+/* Tiles sit on a recessed well inside the card, so they don't read as cards on a card. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="radio-group"]:has(
+    > :is([data-matter-ui-font-option], [data-matter-ai-status-option], [data-matter-stream-option])
+  ) {
+  gap: 10px;
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+html.dark[data-matter-native] [data-mla-settings] {
+  --mns-tile-surface: #222;
+}
+
+/* ---------- Interface: one long list, split into untitled groups like System Settings ---------- */
+
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"].rounded-xl:has(> #setting-appearance-contrast) {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > * {
+  background-color: var(--mla-card);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(:first-child, #matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  border-radius: 13px 13px 0 0;
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  margin-top: 20px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(
+    :last-child,
+    :has(+ #matter-ui-font),
+    :has(+ #matter-ai-status),
+    :has(+ #matter-scroll-fade),
+    :has(+ #chat-width)
+  ) {
+  border-radius: 0 0 13px 13px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line),
+    var(--mla-card-shadow);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width):is(
+    :last-child,
+    :has(+ #matter-ui-font),
+    :has(+ #matter-ai-status),
+    :has(+ #matter-scroll-fade),
+    :has(+ #chat-width)
+  ) {
+  border-radius: 13px;
+  box-shadow:
+    inset 0 0 0 1px var(--mla-card-line),
+    var(--mla-card-shadow);
+}
+html[data-matter-native] [data-mla-settings] #matter-ui-font,
+html[data-matter-native] [data-mla-settings] #matter-ai-status,
+html[data-matter-native] [data-mla-settings] #matter-stream-animation {
+  padding-bottom: 12px;
+}
+
+/* Previews inside rows (scroll edge, composer) sit in the same well as the tiles. */
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-matter-scroll-edge-preview], [data-matter-composer-preview]) {
+  border-color: var(--mla-well-line);
+  border-radius: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :first-child,
+  html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :last-child > .shrink-0,
+  html[data-matter-native]
+    [data-mla-settings]
+    :is([data-matter-ui-font-option], [data-matter-ai-status-option], [data-matter-stream-option]) {
+    transition: none;
+  }
+}
+
+/* ======================================================================================
+   Add-ons: one grouped list per category, each add-on an icon row with a switch
+   ====================================================================================== */
+
+html[data-matter-native] [data-mla-settings] .mns-addons-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addons-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-inline: 2px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addons-head h2 {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addons-head p,
+html[data-matter-native] [data-mla-settings] .mns-addons-note {
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The icon hangs left of the title and description, on a tile like an app's. */
+html[data-matter-native] [data-mla-settings] [data-mns-addon] > div:first-child > div:first-child {
+  position: relative;
+  min-height: 34px;
+  padding-inline-start: 44px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-icon {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--mns-tile);
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-icon svg {
+  width: 17px;
+  height: 17px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-addon-on] .mns-addon-icon {
+  background: color-mix(in srgb, var(--mk-accent) 14%, transparent);
+  color: var(--mk-accent);
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-tag {
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-tag::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-detail {
+  display: block;
+  margin-top: 2px;
+}
+
+/* Status: a dot and a word beside the switch, only while the add-on is on. */
+html[data-matter-native] [data-mla-settings] .mns-addon-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-status[data-kind="connected"]::before {
+  background: var(--success);
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-status[data-kind="connecting"]::before {
+  background: var(--info);
+}
+html[data-matter-native] [data-mla-settings] .mns-addon-status[data-kind="error"]::before {
+  background: var(--destructive);
+}
+
+/* An add-on's own settings open under its row, on the text rail, in a recessed well. */
+html[data-matter-native] [data-mla-settings] .mns-addon-settings {
+  margin: 4px 0 12px 44px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+/* Inside the recessed well, fields rise to the card so they don't read as grey on grey. */
+html[data-matter-native] [data-mla-settings] .mns-addon-settings {
+  --mns-field: var(--mla-card);
+  font-size: 13px;
+}
+
+/* ── Keybindings ──────────────────────────────────────────────────────────
+ * The search and its buttons are a toolbar, not a one-row card, and each shortcut sits in a
+ * recessed shortcut field with plain glyphs (⌘K), as System Settings → Keyboard Shortcuts draws it.
+ * Clicking the field still records; the recording input is the same field with a focus ring. */
+html[data-matter-native] [data-mla-settings] section#keybindings > [data-slot="settings-group"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings
+  > [data-slot="settings-group"]
+  > div {
+  padding: 0;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings
+  > [data-slot="settings-group"]
+  button {
+  height: 28px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings
+  > [data-slot="settings-group"]
+  button[aria-label] {
+  width: 28px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [id^="keybinding-"]
+  button[aria-label^="Edit shortcut for"] {
+  height: 24px;
+  min-width: 56px;
+  justify-content: center;
+  margin-inline-end: 0;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mns-field);
+  box-shadow: var(--mns-field-line);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [id^="keybinding-"]
+  button[aria-label^="Edit shortcut for"]:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [id^="keybinding-"]
+  button[aria-label^="Edit shortcut for"]:focus-visible {
+  box-shadow:
+    var(--mns-field-line),
+    0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [id^="keybinding-"]
+  button[aria-label^="Edit shortcut for"]
+  [data-slot="kbd-group"] {
+  gap: 1px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [id^="keybinding-"]
+  button[aria-label^="Edit shortcut for"]
+  [data-slot="kbd"] {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mla-ink-2);
+  font-size: 12.5px;
+}
+html[data-matter-native] [data-mla-settings] [id^="keybinding-"] [data-keybinding-capture] {
+  width: 9rem;
+}

@@ -365,7 +365,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island",
     title: msg("Matter Island"),
-    to: "/settings/general",
+    to: "/settings/voice",
     targetId: "matter-island",
     desktopOnly: true,
     searchTerms: [
@@ -385,7 +385,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-voice-assistant",
     title: msg("Voice Assistant & Voice Mode"),
-    to: "/settings/general",
+    to: "/settings/voice",
     targetId: "matter-voice-assistant",
     searchTerms: [
       msg(

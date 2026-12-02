@@ -635,7 +635,8 @@ export function IslandSettingsSection() {
             </Select>
           }
         />
-
+      </SettingsSection>
+      <SettingsSection title={gt("Speech")}>
         <SettingsRow
           title={gt("Spoken voice (TTS)")}
           description={gt(
@@ -1087,7 +1088,8 @@ export function IslandSettingsSection() {
             ) : null}
           </div>
         </SettingsRow>
-
+      </SettingsSection>
+      <SettingsSection title={gt("Conversation")}>
         <SettingsRow
           title={gt("Voice & dictation sound cues")}
           description={gt(
@@ -1149,7 +1151,8 @@ export function IslandSettingsSection() {
             />
           }
         />
-
+      </SettingsSection>
+      <SettingsSection title={gt("Spoken updates")}>
         <SettingsRow
           title={gt("Proactive spoken briefings")}
           description={gt(
