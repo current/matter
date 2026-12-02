@@ -1508,6 +1508,7 @@ function TerminalSidebarGroup({
       {showHeader && (
         <button
           type="button"
+          data-terminal-group={isGroupActive ? "active" : ""}
           className={`flex h-[22px] w-full cursor-pointer items-center gap-1 rounded px-1.5 text-2xs ${
             isGroupActive
               ? "bg-accent/50 text-foreground"
@@ -1535,6 +1536,7 @@ function TerminalSidebarGroup({
           return (
             <div
               key={terminalId}
+              data-terminal-row={isActive ? "active" : ""}
               className={cn(
                 "group/tab flex h-6 w-full items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
                 isActive
@@ -2016,7 +2018,10 @@ export default function ThreadTerminalDrawer({
           </div>
 
           {hasTerminalSidebar && (
-            <aside className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10">
+            <aside
+              data-terminal-sidebar
+              className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10"
+            >
               <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
                 {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
                 <div className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30">
