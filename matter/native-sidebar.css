@@ -75,14 +75,37 @@ html[data-matter-native]
   background-image: linear-gradient(var(--mla-hover), var(--mla-hover));
 }
 
+/* The glyph and title sit on the Timeline card's icon column and text edge (16px and 38px from
+   the rail: 8px margin, 3px card pad, 5px row pad, 16px icon, 6px gap), each within 1px, so the
+   20px well keeps 6px of air before the title. */
+html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) {
+  --mns-lead: 5px;
+  --mns-gap: 6px;
+}
+
 html[data-matter-native]
   :is(.mfs-notices, [data-matter-status-line])
   [data-matter-provider-update]
   [data-provider-update-main] {
-  gap: 9px;
-  padding: 7px 8px 7px 7px;
+  gap: var(--mns-gap);
+  padding: 7px 8px 7px var(--mns-lead);
   border-radius: var(--mns-radius);
   outline: none;
+}
+
+/* A finished update's auto-dismiss countdown: a quiet line along the card's foot, not a fill
+   that leaves half the card a different colour. */
+html[data-matter-native]
+  :is(.mfs-notices, [data-matter-status-line])
+  [data-matter-provider-update]
+  > [data-provider-update-progress] {
+  inset: auto 10px 3px;
+  width: auto;
+  height: 2px;
+  border: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--mns-tone) 40%, transparent);
+  box-shadow: none;
 }
 
 html[data-matter-native]
@@ -113,7 +136,8 @@ html[data-matter-native]
   [data-matter-provider-update]
   [data-provider-update-main]
   ~ button {
-  margin-inline-end: 6px;
+  /* The X sits as far in from the trailing edge as the leading glyph from the leading one. */
+  margin-inline-end: 3px;
   color: var(--mla-ink-3);
   opacity: 1;
 }
@@ -132,7 +156,8 @@ html[data-matter-native]
 
 html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert"] {
   --mns-tone: var(--warning);
-  padding: 8px 10px 8px 7px;
+  /* On the provider notice's columns: glyph on the card's icon column, copy on its text edge. */
+  padding: 8px 10px 8px var(--mns-lead);
   border: 0;
   border-radius: var(--mns-radius);
   background-color: color-mix(in srgb, var(--mns-tone) var(--mns-fill-tint), var(--mns-card));
@@ -145,7 +170,7 @@ html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot
 }
 
 html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot="alert-row"] {
-  column-gap: 9px;
+  column-gap: var(--mns-gap);
 }
 
 /* The well heads the copy rather than centring on a wrapped description. */
@@ -253,6 +278,33 @@ html[data-matter-native] [data-matter-update-capsule-elapsed] {
   padding-inline-start: 4px;
 }
 
+/* Expanded, the status glyph (and a download's ring) sits concentric in the capsule's round end,
+   4px in, with air between it and the elapsed time. Collapsed, the capsule is the 32px circle. */
+@container sidebar-update (min-width: 5rem) {
+  html[data-matter-native]
+    :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+    [data-matter-update-capsule-label] {
+    padding-inline-end: 8px;
+  }
+
+  html[data-matter-native]
+    :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+    [data-matter-update-capsule-icon] {
+    width: 24px;
+    height: 24px;
+    margin-inline-end: 4px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  html[data-matter-native]
+    :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line])
+    [data-matter-update-capsule-icon]
+    > * {
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
 /* Later / Retry / Dismiss: an inline action, not an underlined link. */
 html[data-matter-native]
   :is(.mfs-notices, [data-matter-status-line])
@@ -313,13 +365,21 @@ html[data-matter-native] [data-matter-update-run-actions] {
    Release notes: headed by the app icon, like Software Update
    ====================================================================================== */
 
+/* The icon sits 12px below the popover's edge, as the notes sit from its other edges, and as
+   far above the hairline as the notes start below it; the hairline spans the content box, from
+   the icon to the text's right edge. */
 html[data-matter-native] [data-matter-release-notes-head] {
+  --mns-notes-gap: 12px;
+  padding-top: 7px;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
-  padding-bottom: 10px;
-  box-shadow: inset 0 -1px var(--mla-line);
+  padding-bottom: var(--mns-notes-gap);
+  background: linear-gradient(var(--mla-line), var(--mla-line)) no-repeat;
+  background-origin: content-box;
+  background-position: 0 calc(100% + var(--mns-notes-gap));
+  background-size: 100% 1px;
 }
 
 html[data-matter-native] [data-matter-release-notes-head]::before {
@@ -376,6 +436,11 @@ html[data-matter-native]
   color: var(--mla-ink-2);
   font-size: 12px;
   line-height: 16px;
+}
+
+/* The table's column follows the header's and footer's inset, not the scroller's 24px. */
+html[data-matter-native] [data-slot="alert-dialog-popup"] :has(> [data-matter-update-table]) {
+  padding-inline: var(--mk-dialog-pad);
 }
 
 html[data-matter-native] [data-matter-update-table] {

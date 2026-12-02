@@ -180,6 +180,7 @@ export function SidebarUpdateCapsule({
           </button>
         ) : null}
         <span
+          data-matter-update-capsule-icon
           className={cn(
             "pointer-events-none relative grid size-8 shrink-0 place-items-center",
             view.action !== null &&

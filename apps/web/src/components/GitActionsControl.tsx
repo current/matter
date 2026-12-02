@@ -857,6 +857,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <T>Protocol</T>
                     </span>
                     <ToggleGroup
+                      data-matter-git-protocol=""
                       value={[publishProtocol]}
                       onValueChange={(next) => {
                         const protocol = next[0];
@@ -929,7 +930,10 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                         )}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 py-2 dark:border-transparent dark:bg-white/[0.035]">
+                <div
+                  data-matter-git-published=""
+                  className="flex items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 py-2 dark:border-transparent dark:bg-white/[0.035]"
+                >
                   <currentPublishProvider.Icon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
                     {publishResult.repository.nameWithOwner}
@@ -1977,7 +1981,7 @@ function CheckoutGitActionsControl({
               </div>
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium">
+              <p data-matter-git-message-label="" className="text-sm font-medium">
                 <T>Commit message (optional)</T>
               </p>
               <Textarea
@@ -1985,6 +1989,7 @@ function CheckoutGitActionsControl({
                 onChange={(event) => setDialogCommitMessage(event.target.value)}
                 placeholder={gt("Leave empty to auto-generate")}
                 size="sm"
+                data-matter-git-message=""
               />
             </div>
           </DialogPanel>

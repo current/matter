@@ -87,11 +87,14 @@ function Item({
   onClick,
   children,
   current,
+  fill,
 }: {
   label: string;
   onClick: () => void;
   children: ReactNode;
   current?: boolean;
+  /** Takes the row's free width, truncating only past it. */
+  fill?: boolean;
 }) {
   return (
     <MatterTip label={label} side="top">
@@ -100,6 +103,7 @@ function Item({
         className="msb-i"
         aria-label={label}
         aria-pressed={current}
+        data-fill={fill ? "" : undefined}
         onClick={onClick}
       >
         {children}
@@ -179,6 +183,7 @@ function BranchItem({ shown }: { shown: ShownThread }) {
     <Item
       label={diffOpen ? gt("Hide changes") : gt("View changes on {branch}", { branch })}
       current={diffOpen}
+      fill
       onClick={() => useRightPanelStore.getState().toggle(shown.ref, "diff")}
     >
       <GitBranchIcon aria-hidden />

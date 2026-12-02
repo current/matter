@@ -6,10 +6,14 @@
    Commit: the folder and branch, then the files, as two inset groups
    ====================================================================================== */
 
+html[data-matter-native] {
+  /* A file row's inline padding; the meta rows, the header, the totals and the message's label
+     and field align to its text. */
+  --mng-file-x: 10px;
+}
+
 /* The summary is no longer a tinted box holding both; each part is its own group. */
 html[data-matter-native] [data-matter-git-commit-summary] {
-  /* A file row's inline padding; the header and totals align to its text. */
-  --mng-file-x: 10px;
   padding: 0;
   border-radius: 0;
   background: none;
@@ -24,14 +28,19 @@ html[data-matter-native]
   box-shadow: var(--mla-card-shadow);
 }
 
-/* Label and value rows, split by a hairline that runs under both cells. */
+/* Label and value rows, split by a hairline that runs under both cells. The text sits on the
+   files' text edge (past the list's 1px edge and 4px inset). Cells fill their row and set the
+   text from the top, so a value that wraps keeps its label on the first line and the hairline
+   runs straight across. */
 html[data-matter-native] [data-matter-git-commit-meta] {
   gap: 0;
-  padding-inline: 12px;
+  padding-inline: calc(var(--mng-file-x) + 4px);
 }
 html[data-matter-native] [data-matter-git-commit-meta] > * {
   min-height: 32px;
-  align-content: center;
+  align-self: stretch;
+  align-content: start;
+  align-items: first baseline;
   padding-block: 6px;
 }
 html[data-matter-native] [data-matter-git-meta-label] {
@@ -47,7 +56,16 @@ html[data-matter-native] [data-matter-git-meta-label] ~ [data-matter-git-meta-la
    select-all box) over the rows' text: past the list's 1px edge and 4px inset. */
 html[data-matter-native] [data-matter-git-files-header] {
   min-height: 26px;
-  padding-inline: calc(var(--mng-file-x) + 5px) 0;
+  /* Edit's label ends on the counts' edge: less the ghost button's own 8px inline padding. */
+  padding-inline: calc(var(--mng-file-x) + 5px) calc(var(--mng-file-x) + 5px - 8px);
+}
+
+/* The message's label and its text sit on the same edge as Files and the paths. */
+html[data-matter-native] [data-matter-git-message-label] {
+  padding-inline-start: calc(var(--mng-file-x) + 5px);
+}
+html[data-matter-native] [data-slot="textarea"][data-matter-git-message] {
+  padding-inline: calc(var(--mng-file-x) + 4px);
 }
 
 /* No changes: the group holds one quiet row. */
@@ -96,9 +114,12 @@ html[data-matter-native] [data-matter-git-file]:hover + [data-matter-git-file]::
 }
 
 /* The selected totals read as the list's footnote, aligned with the counts above. */
+/* Inline, not flex, so the " / " keeps its spaces as in the rows. */
 html[data-matter-native] [data-matter-git-files-total] {
+  display: block;
   padding-inline: calc(var(--mng-file-x) + 5px);
   font-size: var(--font-size-code, 12px);
+  text-align: end;
 }
 
 /* ======================================================================================
@@ -106,9 +127,10 @@ html[data-matter-native] [data-matter-git-files-total] {
    ====================================================================================== */
 
 /* Provider and visibility are one inset group each, the picked row tinted and checked, like the
-   MCP access levels (native-pages-account.css). */
+   MCP access levels (native-pages-account.css). The glyphs sit 11px in from the group's edge, on
+   the same column as the repository field's globe and the Remote field's text. */
 html[data-matter-native] [data-slot="radio-group"]:has(> [data-matter-git-option]) {
-  --mng-option-x: 10px;
+  --mng-option-x: 6px;
   --mng-check: 14px;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -241,11 +263,36 @@ html[data-matter-native]
   border-color: var(--mk-field-focus);
   box-shadow: 0 0 0 3px var(--mk-field-ring);
 }
+/* The path continues the host on one line, in the same face and size. */
 html[data-matter-native] [data-matter-git-repo-prefix] {
-  padding-inline: 10px 2px;
+  padding-inline: 10px 0;
   border-right: 0;
   background: none;
   color: var(--mla-ink-3);
+  font-size: inherit;
+}
+html[data-matter-native] [data-matter-git-repo-field]:not([data-slot]) {
+  font-size: 14px;
+}
+html[data-matter-native] [data-matter-git-repo-prefix] + input {
+  padding-inline-start: 0;
+  font-size: inherit;
+}
+
+/* The protocol switch stands as tall as the Remote field beside it. */
+html[data-matter-native] [data-matter-git-protocol] {
+  height: 32px;
+}
+html[data-matter-native] [data-matter-git-protocol] > [data-slot="toggle"] {
+  height: 28px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+/* The published repository is a row of the same height as Open on GitHub under it. */
+html[data-matter-native] [data-matter-git-published] {
+  min-height: 28px;
+  padding-block: 4px;
 }
 
 /* Publishing is a quiet progress line, as at the foot of a Mac sheet. */
