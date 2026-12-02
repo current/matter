@@ -306,6 +306,20 @@ html[data-matter-native] [data-mns-form-note="error"] {
 html[data-matter-native] [data-mns-form-note="warning"] {
   color: var(--warning);
 }
+/* An error drawn as an Alert reads as the same footnote. */
+html[data-matter-native] [data-slot="alert"][data-mns-form-note] {
+  display: block;
+  padding-block: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native] [data-slot="alert"][data-mns-form-note] [data-slot="alert-description"] {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
 /* A note right under a form closes up to it (upstream spaces the wrapper's children). */
 html[data-matter-native] [data-mns-form]:has(+ [data-mns-form-note]) {
   margin-block-end: 0;
@@ -339,6 +353,62 @@ html[data-matter-native] [data-mns-form]:has(+ [data-mns-form-note]) {
     )
     > :nth-child(n + 3) {
     grid-column: 1;
+  }
+  /* Stacked, a flush field's text starts on its label's edge: the field gives back its own
+     text inset (the kit field's 11px padding plus its 1px edge). Bezeled fields keep theirs. */
+  html[data-matter-native]
+    :is(
+      :is([data-mns-form], [data-mns-form-rows]) > * > [data-slot="input-control"],
+      :is([data-mns-form], [data-mns-form-rows])
+        > *
+        > *
+        > [data-slot="input-control"]:has([data-slot="autocomplete-input"])
+    ):not(:has([aria-invalid="true"], input:is([type="time"], [type="date"], [type="number"]))) {
+    width: calc(100% + 12px);
+    max-width: none;
+    margin-inline-start: -12px;
+  }
+  html[data-matter-native]
+    :is([data-mns-form], [data-mns-form-rows])
+    > *
+    > :is(
+      [data-slot="select-trigger"]:not([data-variant="ghost"]),
+      :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+          [aria-haspopup],
+          [aria-expanded]
+        )
+    ) {
+    /* Pop-ups pad 9 or 11px; pinning it to the field's 11 puts every one's text on the edge. */
+    padding-inline-start: 11px;
+    margin-inline-start: -12px;
+  }
+  html[data-matter-native]
+    :is([data-mns-form], [data-mns-form-rows])
+    > *
+    > :is(
+      [data-slot="select-trigger"]:not([data-variant="ghost"]),
+      [data-slot="combobox-trigger"]
+    ) {
+    width: calc(100% + 12px);
+    max-width: none;
+  }
+  /* Flush picker buttons give back their 8px padding and edge the same way. */
+  html[data-matter-native] [data-mns-form] [data-mns-pickers] {
+    margin-inline-start: -9px;
+  }
+  /* Captions under a stacked field start there too (the rule below is later, so this doubles up). */
+  html[data-matter-native]
+    [data-mns-form][data-mns-form]
+    > :not(
+      [data-mns-form-rows],
+      [data-mns-action],
+      [data-mns-form-note],
+      [data-slot="alert"],
+      [data-mns-form-block],
+      [data-mns-form-check]
+    )
+    > :nth-child(n + 3) {
+    padding-inline-start: 0;
   }
 }
 
@@ -443,6 +513,24 @@ html[data-matter-native]
   border-color: transparent;
   background-color: transparent;
   box-shadow: none;
+}
+html[data-matter-native]
+  [data-mns-form]
+  :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+    [aria-haspopup],
+    [aria-expanded]
+  ):not(:focus-visible, [data-popup-open])::before {
+  display: none;
+}
+/* A pop-up's leading glyph starts on its text edge (upstream nudges button glyphs 2px out). */
+html[data-matter-native]
+  [data-mns-form]
+  :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+    [aria-haspopup],
+    [aria-expanded]
+  )
+  > svg:first-child {
+  margin-inline-start: 0;
 }
 html[data-matter-native]
   [data-mns-form]
@@ -564,50 +652,33 @@ html[data-matter-native] [data-mns-list-row]:has([data-slot="checkbox"][data-dis
   background-color: transparent;
 }
 
-/* Where a pairing link's QR code points: one inset group of rows, the chosen one checked. */
+/* Where a pairing link's QR code points: rows of the expanded link on its own text edge (it is
+   already a row of the page's group, so no card inside it), split by hairlines, the chosen one
+   checked. */
 html[data-matter-native] [data-mns-radio-list] > * {
   margin-block: 0;
 }
 html[data-matter-native] [data-mns-radio-list] > p {
-  padding: 0 0 6px 2px;
+  padding: 0 0 2px;
 }
 html[data-matter-native] [data-mns-radio-list] > [role="radio"] {
   align-items: center;
-  min-height: 34px;
-  padding: 6px 12px;
+  min-height: 32px;
+  padding: 6px 0;
   border: 0;
   border-radius: 0;
-  background-color: var(--mnpa-group);
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line);
+  background: none;
 }
 html[data-matter-native] [data-mns-radio-list] > [role="radio"] + [role="radio"] {
   background-image: linear-gradient(var(--mla-line), var(--mla-line));
-  background-position: 12px 0;
   background-repeat: no-repeat;
-  background-size: calc(100% - 24px) 1px;
+  background-size: 100% 1px;
 }
-html[data-matter-native] [data-mns-radio-list] > [role="radio"]:first-of-type {
-  border-top-left-radius: var(--mns-form-radius);
-  border-top-right-radius: var(--mns-form-radius);
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line),
-    inset 0 1px var(--mla-card-line);
-}
-html[data-matter-native] [data-mns-radio-list] > [role="radio"]:last-child {
-  border-bottom-left-radius: var(--mns-form-radius);
-  border-bottom-right-radius: var(--mns-form-radius);
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line),
-    inset 0 -1px var(--mla-card-line);
-}
-html[data-matter-native] [data-mns-radio-list] > [role="radio"]:hover {
-  background-color: color-mix(in srgb, var(--mnpa-group), var(--foreground) 5%);
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]:hover > :first-child {
+  color: var(--mla-ink);
 }
 html[data-matter-native] [data-mns-radio-list] > [role="radio"]:focus-visible {
+  border-radius: 4px;
   outline: 1.5px solid var(--ring);
   outline-offset: -1.5px;
 }
@@ -623,13 +694,26 @@ html[data-matter-native] [data-mns-radio-list] > [role="radio"][aria-checked="tr
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.4 4.8 9 10 3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
-/* The pairing URL with its copy button sits in the same well. */
+/* The pairing URL is the next row, its copy button trailing; Copy code only is a text button on
+   the same edge (its own 7px padding plus its edge given back). */
 html[data-matter-native] [data-mns-url] {
-  min-height: 34px;
+  min-height: 32px;
+  padding-inline: 0;
   border: 0;
-  border-radius: var(--mns-form-radius);
-  background: var(--mnpa-group);
-  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+  border-radius: 0;
+  background: linear-gradient(var(--mla-line), var(--mla-line)) top / 100% 1px no-repeat;
+}
+html[data-matter-native] [data-mns-radio-list]:has(+ [data-mns-url]) {
+  margin-block-end: 0;
+}
+html[data-matter-native] [data-mns-radio-list] + [data-mns-url] {
+  margin-top: 0;
+}
+html[data-matter-native] [data-mns-url] > [data-slot="button"]:last-child {
+  margin-inline-end: -8px;
+}
+html[data-matter-native] [data-mns-url] + [data-slot="button"][data-variant="ghost"] {
+  margin-inline-start: -8px;
 }
 
 /* A failed connection's details open on the row's text rail in a recessed well, like an add-on's
@@ -1262,12 +1346,30 @@ html[data-matter-native] [data-mns-model-editor-name] > label {
   color: var(--mla-ink);
   font-size: 13px;
 }
-/* Each option is a raised card inside the well, like the add-on cards. */
+/* Each option is a row of the well on its text edge, split by hairlines (a card inside the well
+   would double its inset). */
 html[data-matter-native] [data-mns-model-option] {
-  border: 1px solid var(--mla-card-line);
-  border-radius: 8px;
-  background: var(--mla-card);
-  box-shadow: var(--mla-card-shadow);
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--mla-line), var(--mla-line)) top / 100% 1px no-repeat;
+}
+html[data-matter-native] [data-mns-model-option] + [data-mns-model-option] {
+  margin-top: -8px;
+}
+/* The buttons that add an option: the first one's glyph on the text edge too (its 7px padding
+   plus its edge given back), on a hairline closing the last option. */
+html[data-matter-native]
+  [data-mns-model-editor-name]
+  + *
+  > :last-child:has(> [data-slot="button"]) {
+  margin-inline-start: -8px;
+}
+html[data-matter-native] [data-mns-model-option] + :last-child:has(> [data-slot="button"]) {
+  margin-top: -8px;
+  padding-top: 8px;
+  background: linear-gradient(var(--mla-line), var(--mla-line)) 8px 0 / calc(100% - 8px) 1px
+    no-repeat;
 }
 /* Cancel, then the default Save, at the trailing edge. */
 html[data-matter-native] [data-mns-model-editor-actions] {
@@ -1505,18 +1607,8 @@ html[data-matter-native] [data-mns-icon-well] button[aria-pressed]:focus-visible
   outline-offset: -2px;
 }
 
-/* ---------- Project settings: row buttons at one size, like Add action ---------- */
+/* ---------- Project settings: row buttons take settings' push size (native-mac.css) ---------- */
 
-html[data-matter-native]
-  [data-mla-settings]
-  section:is(#project-overview, #project-actions, [data-mns-project-section])
-  [data-slot="settings-row"]
-  [data-slot="button"]:not([data-size]) {
-  height: 24px;
-  gap: 5px;
-  padding-inline: 8px;
-  font-size: 12px;
-}
 html[data-matter-native]
   [data-mla-settings]
   section:is(#project-overview, #project-actions, [data-mns-project-section])
@@ -1529,13 +1621,22 @@ html[data-matter-native]
 
 /* ---------- Secrets: each provider leads with its mark on a tile, like an add-on ---------- */
 
+/* An unsupported provider leads with a key, so every row has the icon column and hairlines start
+   on the text edge, past the tile. */
 html[data-matter-native] [data-mla-settings] [data-mns-secret-row] {
   position: relative;
   min-height: 54px;
 }
-/* An unsupported provider has no mark, so its row keeps the page's own inset. */
 html[data-matter-native] [data-mla-settings] [data-mns-secret-row]:has([data-mns-secret-icon]) {
   padding-inline-start: 58px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > [data-mns-secret-row]
+  + [data-mns-secret-row]:has([data-mns-secret-icon]) {
+  background-position: 58px 0;
+  background-size: calc(100% - 72px) 1px;
 }
 html[data-matter-native]
   [data-mla-settings]
@@ -1782,6 +1883,17 @@ html[data-matter-native] [data-mns-schedule] > * > :first-child > [data-slot="la
     min-width: var(--mns-form-label);
   }
 }
+/* A label and its field share the form's 12px column gap; the time field fits its value at any
+   text size (a phone's 16px included) instead of upstream's fixed width. */
+html[data-matter-native]
+  [data-mns-schedule]
+  > *
+  > :first-child:has(> [data-slot="label"]:first-child) {
+  column-gap: 12px;
+}
+html[data-matter-native] [data-mns-schedule] [data-slot="input-control"]:has(> input[type="time"]) {
+  width: auto;
+}
 /* "At a time": the time and its zone on the row, the weekdays always on a line of their own in
    the controls' lane, so "on" (which only joins them on one line) steps aside for sighted users. */
 html[data-matter-native]
@@ -1817,3 +1929,30 @@ html[data-matter-native] [data-mns-form] > [data-mns-form-check] [data-slot="lab
 }
 
 /* ====================== (end Projects, secrets, scheduled tasks, maintenance) ====================== */
+
+/* The map's details panel keeps its height so selecting a link doesn't jump the page; a short
+   summary centres in it instead of leaving the space under it. */
+html[data-matter-native] [data-mns-map-details] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* A heading with nothing under it doesn't keep its gap. */
+html[data-matter-native] [data-mns-map-details] > * > :is(.mb-1, .mb-2):last-child {
+  margin-bottom: 0;
+}
+
+/* A provider's model list starts on the group's text edge: the bulk toggle and each row's star
+   give back their ghost padding. */
+html[data-matter-native] [data-mns-models-bulk] {
+  margin-inline-start: -8px;
+}
+html[data-matter-native] [data-model-slug] > :first-child {
+  margin-inline-start: -4px;
+}
+
+/* A pairing QR's white card ends on the row's button edge; a hairline keeps that edge visible
+   on a light group, where white on white would leave only the code's ink. */
+html[data-matter-native] [data-mns-qr] {
+  box-shadow: 0 0 0 1px var(--mla-line);
+}

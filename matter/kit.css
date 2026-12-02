@@ -22,6 +22,9 @@
   /* Status tones; the same in both schemes. */
   --mk-success: #2f9e5a;
   --mk-warning: #c7782a;
+  /* Warning text in light mode: amber glyphs read on white, amber words don't (2.2:1), so words
+     take a darker ink (5.2:1 even on a warning tint). Dark keeps the theme's ambers. */
+  --mk-warning-ink: #9a5200;
 
   --mk-surface: var(--popover);
   --mk-ink: var(--popover-foreground);
@@ -679,4 +682,33 @@ html[data-matter-native] [data-matter-status]::before {
   :is(.mk-slider, .settings-slider)::-webkit-slider-thumb {
     transition: none;
   }
+}
+
+/* Light mode: warning words take the warning ink, their glyphs keep the tint. Settings, dialogs,
+   sheets and approval rows; the composer and its banners are left alone. */
+html[data-matter-native]:not(.dark)
+  :is(
+    [data-mla-settings],
+    [data-slot="dialog-popup"],
+    [data-slot="sheet-popup"],
+    [data-v2-item-type="approval_request"]
+  )
+  .text-warning:not(svg),
+html[data-matter-native]:not(.dark) [data-mns-form-note="warning"][data-mns-form-note],
+html[data-matter-native]:not(.dark)
+  :is([data-mla-settings], [data-slot="dialog-popup"], [data-slot="sheet-popup"])
+  [data-slot="alert"][data-variant="warning"]
+  :is([data-slot="alert-title"], [data-slot="alert-description"]) {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark)
+  :is(
+    [data-mla-settings],
+    [data-slot="dialog-popup"],
+    [data-slot="sheet-popup"],
+    [data-v2-item-type="approval_request"]
+  )
+  .text-warning
+  > svg:not([class*="text-"]) {
+  color: var(--warning);
 }

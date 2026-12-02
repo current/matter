@@ -655,7 +655,7 @@ export function AddEnvironmentDialog({
           </label>
         </div>
         {error || discoveredSshHostsError ? (
-          <Alert variant="error">
+          <Alert variant="error" data-mns-form-note="error">
             <AlertDescription>{error ?? discoveredSshHostsError}</AlertDescription>
           </Alert>
         ) : null}

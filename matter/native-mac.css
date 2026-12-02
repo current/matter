@@ -343,6 +343,17 @@ html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] {
 html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].py-3 {
   padding-block: 10px;
 }
+/* A row carrying a block under it (a preview, an inline field) closes on the block with the
+   row's side inset. */
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 {
+  padding-block: 10px 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 > .pb-2:last-child {
+  padding-bottom: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 > .mb-2:last-child {
+  margin-bottom: 0;
+}
 html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] h3 {
   font-size: 13px;
   font-weight: 400;
@@ -359,8 +370,8 @@ html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] p.text-x
 
 /* Value controls on the right: popup buttons and push buttons. */
 html[data-matter-native] [data-mla-settings] [data-slot="select-trigger"]:not(.border-transparent) {
-  min-height: 24px;
-  height: 24px;
+  min-height: 28px;
+  height: 28px;
   padding-inline: 9px 6px;
   border-color: transparent;
   border-radius: 6px;
@@ -381,6 +392,23 @@ html[data-matter-native]
   border-radius: 6px;
   background: var(--mla-button);
   box-shadow: var(--mla-button-ring);
+}
+
+/* One push button size across settings rows and section headers, whatever size upstream picked:
+   the pop-ups' and fields' 28px. */
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-slot="settings-row"], [data-settings-scroll-target])
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="default"],
+    [data-variant="secondary"]
+  ):not([data-size]) {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
 }
 
 /* Folded sections: a disclosure row. */
@@ -639,8 +667,8 @@ html[data-matter-native]
 /* Every surface is listed by its own hook rather than a new one in upstream files; add new ones to
    these lists. Each comma-separated selector keeps the specificity its area file's overrides were
    written against, so members of one :is() must share one (all (0,2,0) in the first); a member
-   with another gets its own selector. Settings' row buttons (above) stay apart: they keep
-   upstream's size beside the field controls. */
+   with another gets its own selector. Settings' row buttons (above) stay apart: they take
+   the settings fields' 28px. */
 html[data-matter-native]
   :is(
     :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
