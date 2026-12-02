@@ -349,6 +349,7 @@ import {
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
+import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
 import { MatterComposerLimitBand } from "./chat/MatterComposerLimitBand.matter";
 import {
@@ -4017,40 +4018,42 @@ export default function ChatView(props: ChatViewProps) {
                         data-matter-composer=""
                         contextRow={showComposerContextStrip}
                       >
-                        {!embedded &&
-                        multipleModelSelections === null &&
-                        activePendingApproval === null &&
-                        activePendingUserInput === null ? (
-                          <MatterComposerLimitBand
-                            providers={providerStatuses}
-                            entries={providerInstanceEntries}
-                            selection={
-                              activeProviderInstanceId === null
-                                ? null
-                                : {
-                                    instanceId: activeProviderInstanceId,
-                                    model: activeUsageModel ?? "",
-                                  }
-                            }
-                            settings={settings}
-                            projectId={activeProject?.id ?? null}
-                            nowMs={Date.parse(`${nowMinute}:00Z`)}
-                            timestampFormat={timestampFormat}
-                            canSwitchTo={(provider) =>
-                              (activeRuntime === null || supportsProviderSwitchingViaHandoff) &&
-                              (modelPickerLockedProvider === null ||
-                                provider.driver === modelPickerLockedProvider)
-                            }
-                            onSwitch={onProviderModelSelectStable}
-                          />
-                        ) : null}
-                        {matterWhisperRow ? (
-                          <MatterWhisperPill
-                            environmentId={activeThread.environmentId}
-                            threadId={activeThread.id}
-                            backgroundWork={matterBackgroundWork}
-                          />
-                        ) : null}
+                        <MatterSmoothHeight>
+                          {!embedded &&
+                          multipleModelSelections === null &&
+                          activePendingApproval === null &&
+                          activePendingUserInput === null ? (
+                            <MatterComposerLimitBand
+                              providers={providerStatuses}
+                              entries={providerInstanceEntries}
+                              selection={
+                                activeProviderInstanceId === null
+                                  ? null
+                                  : {
+                                      instanceId: activeProviderInstanceId,
+                                      model: activeUsageModel ?? "",
+                                    }
+                              }
+                              settings={settings}
+                              projectId={activeProject?.id ?? null}
+                              nowMs={Date.parse(`${nowMinute}:00Z`)}
+                              timestampFormat={timestampFormat}
+                              canSwitchTo={(provider) =>
+                                (activeRuntime === null || supportsProviderSwitchingViaHandoff) &&
+                                (modelPickerLockedProvider === null ||
+                                  provider.driver === modelPickerLockedProvider)
+                              }
+                              onSwitch={onProviderModelSelectStable}
+                            />
+                          ) : null}
+                          {matterWhisperRow ? (
+                            <MatterWhisperPill
+                              environmentId={activeThread.environmentId}
+                              threadId={activeThread.id}
+                              backgroundWork={matterBackgroundWork}
+                            />
+                          ) : null}
+                        </MatterSmoothHeight>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
                           aria-busy={queuedRunEdit.isSaving}

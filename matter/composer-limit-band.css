@@ -1,7 +1,7 @@
 /* Limit band (MatterComposerLimitBand.matter.tsx): while it shows, the whole shelf turns amber.
    The shelf rules here use !important because a usage warning outranks every composer material,
    shape and tint in composer-appearance.css; the card keeps its own paint. */
-[data-matter-composer]:has(> [data-matter-limit-band]) {
+[data-matter-composer]:has([data-matter-limit-band]) {
   --mc-limit-shelf: #f8ede2;
   --mc-limit-line: rgb(199 120 42 / 20%);
   --mc-limit-dot: #e5892c;
@@ -12,7 +12,7 @@
   border-radius: var(--mc-radius-shelf) !important;
 }
 
-.dark [data-matter-composer]:has(> [data-matter-limit-band]) {
+.dark [data-matter-composer]:has([data-matter-limit-band]) {
   --mc-limit-shelf: #33291d;
   --mc-limit-line: rgb(211 154 82 / 16%);
   --mc-limit-dot: #e0a052;
@@ -21,11 +21,11 @@
 }
 
 /* A composer without an under-tray drops its shelf; the band brings it back. */
-[data-matter-composer]:not([data-context-row]):has(> [data-matter-limit-band]) {
+[data-matter-composer]:not([data-context-row]):has([data-matter-limit-band]) {
   padding: var(--mc-shelf-pad);
 }
 
-[data-matter-composer]:has(> [data-matter-limit-band])::before {
+[data-matter-composer]:has([data-matter-limit-band])::before {
   background-color: transparent !important;
   box-shadow: none !important;
 }
