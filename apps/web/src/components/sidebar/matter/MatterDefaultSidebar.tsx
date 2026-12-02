@@ -59,6 +59,7 @@ import {
 import { MatterGoalModeGlyph } from "../../chat/MatterComposerModeControl.matter";
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
 import { MatterRowTitle, menuAnchorOf, renameTriggers } from "./MatterSidebarActions.matter";
+import { warmThreadOnPress } from "./matterThreadPressPrefetch";
 import { MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 import { JumpHintBadge } from "../SidebarThreadRow";
 import { defaultSubagentRows, matterNavigationOrder } from "./matterThreadNavigation.logic";
@@ -166,6 +167,7 @@ function SubagentRow({
           aria-label={item.title}
           aria-current={active ? "page" : undefined}
           onClick={() => model.actions.openThread(item)}
+          onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
           {...renameTriggers(model, item)}
         />
         <span className="mfs-pm">
@@ -236,6 +238,7 @@ function ThreadRow({
           aria-current={active ? "page" : undefined}
           aria-description={quietSince === null ? undefined : noActivityLabel(gt)}
           onClick={() => model.actions.openThread(item)}
+          onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
           {...renameTriggers(model, item)}
         />
         <span className="mfs-pm" data-parent={hasSubagents ? "" : undefined}>

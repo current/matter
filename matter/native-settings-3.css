@@ -1381,14 +1381,17 @@ html[data-matter-native] [data-mns-model-option] + [data-mns-model-option] {
   margin-top: -8px;
 }
 /* The buttons that add an option: the first one's glyph on the text edge too (its 7px padding
-   plus its edge given back), on a hairline closing the last option. */
+   plus its edge given back), on a hairline closing the last option. :where() keeps Chrome from
+   testing :has() on every element (see CONTEXT.md, CSS :has()). */
 html[data-matter-native]
   [data-mns-model-editor-name]
   + *
-  > :last-child:has(> [data-slot="button"]) {
+  > :where([data-mns-model-editor-name] + * > *):last-child:has(> [data-slot="button"]) {
   margin-inline-start: -8px;
 }
-html[data-matter-native] [data-mns-model-option] + :last-child:has(> [data-slot="button"]) {
+html[data-matter-native]
+  [data-mns-model-option]
+  + :where([data-mns-model-option] + *):last-child:has(> [data-slot="button"]) {
   margin-top: -8px;
   padding-top: 8px;
   background: linear-gradient(var(--mla-line), var(--mla-line)) 8px 0 / calc(100% - 8px) 1px

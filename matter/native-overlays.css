@@ -32,8 +32,13 @@ html[data-matter-native] [data-slot="toast-content"]:has([data-slot="toast-icon"
 
 /* Upstream pads the text clear of a close button on the trailing corner; it now sits on the
    leading one. */
-html[data-matter-native] [data-slot="toast-content"] > :has([data-slot="toast-title"]),
-html[data-matter-native] [data-slot="toast-content"] :has(> [data-slot="toast-title"]) {
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
+html[data-matter-native]
+  [data-slot="toast-content"]
+  > :where([data-slot="toast-content"] > *):has([data-slot="toast-title"]),
+html[data-matter-native]
+  [data-slot="toast-content"]
+  :where([data-slot="toast-content"] *):has(> [data-slot="toast-title"]) {
   padding-inline-end: 0;
 }
 
@@ -268,7 +273,7 @@ html[data-matter-native]
 /* The divider rides the field's row: the list sits in a scroll area whose edge fade would mask it. */
 html[data-matter-native]
   [data-slot="dialog-popup"]:has([data-matter-link-picker])
-  > :has([data-slot="input-control"]) {
+  > :where([data-slot="dialog-popup"] > *):has([data-slot="input-control"]) {
   border-bottom: 1px solid var(--mla-line);
 }
 

@@ -404,7 +404,9 @@ html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]),
 }
 
 /* Each hint is label plus keys; centre them on one line. */
-[data-slot="command-footer"] :has(> [data-slot="kbd-group"], > [data-slot="kbd"]) {
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
+[data-slot="command-footer"]
+  :where([data-slot="command-footer"] *):has(> [data-slot="kbd-group"], > [data-slot="kbd"]) {
   display: inline-flex;
   align-items: center;
 }

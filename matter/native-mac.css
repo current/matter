@@ -1250,12 +1250,16 @@ html[data-matter-native]
   width: 20px;
   height: 20px;
 }
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
 html[data-matter-native]
   [data-slot="command-dialog-popup"]
   > div:first-child:has([data-slot="autocomplete-input"]),
 html[data-matter-native]
   [data-slot="command-dialog-popup"]
-  div:has(> [data-slot="autocomplete-input"], > div > [data-slot="autocomplete-input"]) {
+  div:where([data-slot="command-dialog-popup"] *):has(
+    > [data-slot="autocomplete-input"],
+    > div > [data-slot="autocomplete-input"]
+  ) {
   border-bottom-color: var(--mla-line);
 }
 
