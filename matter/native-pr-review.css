@@ -10,6 +10,20 @@ html[data-matter-native] {
   /* The rail lane rows hang their content past (the rows' pl-12). */
   --mprr-lane: 48px;
   --mprr-pad: 6px;
+  /* The comment button floats 12px above the panel's bottom (bottom-3) and is 32px tall
+     (Button size="icon"): a band the tabs end above, keeping their own end padding over it. */
+  --mprr-fab-clear: calc(32px + 12px);
+}
+
+/* ---------- The comment button never covers the last row ---------- */
+
+/* The timeline and summary keep their own end padding above the button's band; the diff has none,
+   so it also takes the 12px gap the button keeps below it. */
+html[data-matter-native] [data-matter-pr-body] [data-workspace-focus-default] {
+  padding-bottom: var(--mprr-fab-clear);
+}
+html[data-matter-native] [data-matter-pr-body] .diff-render-surface {
+  padding-bottom: calc(var(--mprr-fab-clear) + 12px);
 }
 
 /* ---------- Timeline: message cards ---------- */
@@ -251,10 +265,36 @@ html[data-matter-native]
   > [data-matter-pr-marker] {
   left: 0;
 }
-html[data-matter-native] [data-matter-pr-card="verdict"][data-pr-link-target]::before {
+/* A linked verdict without words is drawn as the card it is linked to: the same frame and ring as a
+   linked verdict card, its text on the cards' text edge instead of upstream's inset ring. */
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target] {
+  isolation: isolate;
+  margin-inline-start: 0;
+  padding: 0 calc(var(--mprr-pad) + 8px) 4px calc(var(--mprr-lane) + var(--mprr-pad) + 8px);
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-matter-pr-event="verdict"][data-pr-link-target]
+  > [data-matter-pr-marker] {
+  left: 0;
+}
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 var(--mprr-lane);
+  border: 1px solid var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mla-card);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-pr-card="verdict"][data-pr-link-target]::before,
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target]::before {
   border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  /* Inside the frame: an outer ring is cut off where the frame meets the list's edges. */
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent),
     var(--mla-card-shadow);
 }
 
@@ -267,4 +307,38 @@ html[data-matter-native] [data-matter-pr-annotation] {
   border-radius: 8px;
   background: var(--mla-well);
   box-shadow: none;
+}
+
+/* A file header sits on the right panel's insets: the fold toggle hangs 2px into the header's
+   padding as DiffPanel's does, and the Viewed word ends on the end padding, as the panel's counts
+   do, with its checkbox beside it (the counts keep the fixed column's start). */
+html[data-matter-native] [data-matter-diff-fold] {
+  margin-inline-start: -2px;
+}
+html[data-matter-native] [data-viewed-toggle] {
+  justify-content: flex-end;
+}
+
+/* Reply starts on the messages' text edge: the ghost button's 8px padding hangs outside it. */
+html[data-matter-native] [data-matter-pr-reply] {
+  margin-inline-start: -8px;
+}
+
+/* ---------- Popovers: checks, stack and the review composer ---------- */
+
+/* Show all is a text button on the check names' edge, its padding hanging outside it; below, the
+   4px its 24px box adds under the word too, so the popover's bottom inset matches its top. */
+html[data-matter-native] [data-matter-pr-checks-more] {
+  margin-inline-start: -8px;
+  margin-block-end: -4px;
+}
+/* A stack's layers are listed, not offered, where they can't be opened from here: full-strength
+   rows rather than the disabled item's 64% fade, which took their subtitles to 2.5:1. */
+html[data-matter-native] [data-matter-pr-stack-layer][data-disabled] {
+  opacity: 1;
+}
+/* The composer's close button puts its glyph on the popover's content edge, as the buttons below
+   end on it: the icon button's 5px inset hangs outside. */
+html[data-matter-native] [data-matter-pr-composer-close] {
+  margin-inline-end: -5px;
 }

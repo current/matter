@@ -158,6 +158,7 @@ export function ThreadAutomationsPanel(props: {
               size="icon-xs"
               variant="ghost"
               part="icon"
+              data-matter-automations-manage=""
               aria-label={gt("Manage scheduled tasks")}
               onClick={() =>
                 void navigate({

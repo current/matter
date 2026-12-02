@@ -2112,6 +2112,7 @@ export function PullRequestDetailPanel({
         className="border-b border-border/60"
       />
       <div
+        data-matter-pr-body=""
         className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         onScrollCapture={(event) => {
           const scroller = scrollerByTab.current[tab];
@@ -2295,7 +2296,7 @@ export function PullRequestDetailPanel({
       </div>
 
       {detail ? (
-        <div className="absolute right-4 bottom-3 z-20">
+        <div data-matter-pr-fab="" className="absolute right-4 bottom-3 z-20">
           <PullRequestComposer
             key={JSON.stringify([
               environmentId,

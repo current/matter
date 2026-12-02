@@ -389,6 +389,19 @@ html[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr
 html.dark[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr-code]) {
   --mnp-diff-canvas: var(--background);
 }
+/* A folded file's hairline runs from its name to the end of its header's trailing content, as a
+   grouped list's does. The name sits past the header's 8px padding, the fold toggle and the change
+   icon; the trailing content ends at the header's 12px end padding (StyledDiffCodeView). */
+html[data-matter-native] [data-right-panel-surface-content] {
+  --mnp-fold-rule-start: 58px;
+  --mnp-fold-rule-end: 12px;
+}
+/* The Code tab's toggle carries a 4px end margin (its header insets match the panel's through
+   native-pr-review.css). */
+html[data-matter-native] [data-matter-pr-code] {
+  --mnp-fold-rule-start: 62px;
+  --mnp-fold-rule-end: 12px;
+}
 /* The gap above the first card sits outside the scroller, so scroll offsets stay the files'. */
 html[data-matter-native]
   :is([data-right-panel-surface-content], [data-matter-pr-code])
@@ -435,8 +448,7 @@ html[data-matter-native]
 }
 
 /* Collapsed files have no tail to gap them, so a run of them joins the next file's card as rows
-   of one grouped list, divided by a hairline that starts at the file icon: 34px is the header's
-   8px start padding (StyledDiffCodeView's [data-diffs-header]) plus the collapse toggle's lane. */
+   of one grouped list, divided by a hairline under the names (--mnp-fold-rule-*). */
 html[data-matter-native]
   :is([data-right-panel-surface-content], [data-matter-pr-code])
   .diff-render-surface:not(.file-preview-virtualizer)
@@ -453,8 +465,8 @@ html[data-matter-native]
   + diffs-container::after {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-  background: linear-gradient(var(--mnp-card-line), var(--mnp-card-line)) 34px 0 / auto 1px
-    no-repeat;
+  background: linear-gradient(var(--mnp-card-line), var(--mnp-card-line)) var(--mnp-fold-rule-start)
+    0 / calc(100% - var(--mnp-fold-rule-start) - var(--mnp-fold-rule-end)) 1px no-repeat;
 }
 html[data-matter-native]
   :is([data-right-panel-surface-content], [data-matter-pr-code])
@@ -899,6 +911,8 @@ html[data-matter-native] [data-matter-audio-preview] audio::-webkit-media-contro
 
 /* Match case, whole word and regex are one segmented control (the kit's .mk-seg track). */
 html[data-matter-native] [data-matter-search-options] {
+  /* On the rows' 18px trailing inset, as the leading glyph and the count badges are. */
+  inset-inline-end: 18px;
   gap: 2px;
   padding: 2px;
   border: 0;
@@ -990,8 +1004,34 @@ html[data-matter-native] [data-matter-search-empty]::before {
     opacity: 0;
   }
 }
+/* Manage sits with its glyph on the switches' trailing edge: the icon button's 5px inset
+   (24px around a 14px glyph) hangs past the header's padding. */
+html[data-matter-native] [data-matter-automations-manage] {
+  margin-inline-end: -5px;
+}
 /* The mini switch. switch.tsx sizes its track and thumb from --thumb-size. */
 html[data-matter-native] [data-matter-automation-row] [data-slot="switch"] {
   --thumb-size: 14px;
   margin-inline-start: 4px;
+}
+
+/* ======================================================================================
+   Diff comparison picker: the column header on the rows' edges
+   ====================================================================================== */
+
+/* Native Mac rows carry no check column (it trails the row), so the header drops the 1rem column
+   it reserves for one and puts its labels and rule on the rows' text edges (4px row inset + 8px
+   padding). The Remote column grows to its word, which outruns upstream's 2rem in capitals. */
+html[data-matter-native] [data-matter-diff-ref-head] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 12px;
+  border-bottom: 0;
+  background: linear-gradient(var(--mk-line), var(--mk-line)) 12px 100% / calc(100% - 24px) 1px
+    no-repeat;
+}
+html[data-matter-native] [data-matter-diff-ref-head] > :not([aria-hidden="true"]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+html[data-matter-native] [data-matter-diff-ref-head] > [aria-hidden="true"] {
+  display: none;
 }

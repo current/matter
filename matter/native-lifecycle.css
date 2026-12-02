@@ -307,9 +307,17 @@ html[data-matter-native]
 }
 
 /* Previous/next at the corner close button's size, so the three HUD buttons match. */
+/* They also sit on its column: the close button is inset 16px from the popup's corner
+   (kit-overlays.css), so previous and next take the same 16px from the sides. */
 html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] {
   width: 28px;
   height: 28px;
+}
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="previous"] {
+  left: 16px;
+}
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="next"] {
+  right: 16px;
 }
 html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] > svg {
   width: 15px;
@@ -318,6 +326,17 @@ html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] > 
 /* On phones the capsule sits between the bottom-corner buttons; keep upstream's px-10 gutter. */
 @media (max-width: 639px) {
   html[data-matter-native] [data-matter-media-caption] {
-    max-width: calc(100% - 5rem);
+    /* Clear of the bottom-corner buttons: 16px inset, 28px wide, an 8px gap, each side. */
+    max-width: calc(100% - 2 * (16px + 28px + 8px));
   }
+}
+
+/* ======================================================================================
+   Read-only bar: a linked thread's stand-in for the composer
+   ====================================================================================== */
+
+/* The eye and the trailing Connect button sit on one inset, the 10px the button keeps from the
+   bar's top and bottom, instead of upstream's 20px lead against an 8px trail. */
+html[data-matter-native] [data-matter-readonly-bar] {
+  padding-inline: 10px;
 }

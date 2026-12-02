@@ -131,6 +131,7 @@ function ChecksBody({
         <Button
           variant="ghost"
           size="xs"
+          data-matter-pr-checks-more=""
           aria-expanded={showAll}
           onClick={() => setShowAll(!showAll)}
         >

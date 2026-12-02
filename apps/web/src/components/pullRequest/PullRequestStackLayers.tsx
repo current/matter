@@ -24,6 +24,7 @@ export function PullRequestStackLayers({
               onSelect?.({ ...reference, number: layer.number });
             }}
             disabled={!onSelect || pending}
+            data-matter-pr-stack-layer=""
             aria-current={layer.number === reference.number ? "true" : undefined}
           >
             <PullRequestStackLayerContent layer={layer} />

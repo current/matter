@@ -170,6 +170,7 @@ export function PullRequestComposer({
             ) : null}
             <PopoverClose
               render={<Button size="icon-xs" variant="ghost" />}
+              data-matter-pr-composer-close=""
               aria-label={gt("Close composer")}
             >
               <XIcon className="size-3.5" />
