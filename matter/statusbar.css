@@ -8,8 +8,11 @@
 }
 
 @media (min-width: 768px) {
+  /* macOS 26 rounds the window at 16pt. At 28px the end items sat down in that curve; 36px
+     centres the row at least one corner radius above the bottom edge, with as much room under
+     the card as above the rim. */
   [data-slot="sidebar-wrapper"]:has(> .msb) {
-    --matter-statusbar-height: 28px;
+    --matter-statusbar-height: 36px;
   }
 
   [data-slot="sidebar-wrapper"]:has(> .msb) > [data-slot="sidebar-inset"] {
