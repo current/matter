@@ -1,0 +1,103 @@
+/* Limit band (MatterComposerLimitBand.matter.tsx): while it shows, the whole shelf turns amber.
+   The shelf rules here use !important because a usage warning outranks every composer material,
+   shape and tint in composer-appearance.css; the card keeps its own paint. */
+[data-matter-composer]:has(> [data-matter-limit-band]) {
+  --mc-limit-shelf: #f8ede2;
+  --mc-limit-line: rgb(199 120 42 / 20%);
+  --mc-limit-dot: #e5892c;
+  --mc-limit-button: #ffffff;
+  --mc-limit-button-hover: #fbf6f1;
+  background-color: var(--mc-limit-shelf) !important;
+  border: 1px solid var(--mc-limit-line) !important;
+  border-radius: var(--mc-radius-shelf) !important;
+}
+
+.dark [data-matter-composer]:has(> [data-matter-limit-band]) {
+  --mc-limit-shelf: #33291d;
+  --mc-limit-line: rgb(211 154 82 / 16%);
+  --mc-limit-dot: #e0a052;
+  --mc-limit-button: #262626;
+  --mc-limit-button-hover: #2e2e2e;
+}
+
+/* A composer without an under-tray drops its shelf; the band brings it back. */
+[data-matter-composer]:not([data-context-row]):has(> [data-matter-limit-band]) {
+  padding: var(--mc-shelf-pad);
+}
+
+[data-matter-composer]:has(> [data-matter-limit-band])::before {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-matter-limit-band] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  margin-bottom: 2px;
+  padding-left: 9px;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--mc-text);
+}
+
+[data-matter-limit-band-dot] {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--mc-limit-dot);
+}
+
+[data-matter-limit-band-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+[data-matter-limit-band-title] {
+  flex: none;
+  font-weight: 500;
+}
+
+[data-matter-limit-band-reset] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--mc-tray);
+}
+
+[data-matter-limit-band-reset]::before {
+  content: "·";
+  padding: 0 0.35em;
+}
+
+[data-matter-limit-band-switch] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--mc-card-line);
+  border-radius: 8px;
+  background-color: var(--mc-limit-button);
+  box-shadow: var(--mc-card-shadow);
+  font-size: 12.5px;
+  color: var(--mc-text);
+  cursor: pointer;
+}
+
+[data-matter-limit-band-switch]:hover {
+  background-color: var(--mc-limit-button-hover);
+}
+
+[data-matter-limit-band-switch]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
