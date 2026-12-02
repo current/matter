@@ -113,6 +113,20 @@ html[data-matter-native] [data-matter-git-file]:hover + [data-matter-git-file]::
   opacity: 0;
 }
 
+/* A path cut at its start ends on whole characters, so its "…" lands on the text edge instead of
+   up to a character inside it: a start-side float takes the width's remainder of one character
+   (less a hair for the glyphs' subpixel advances) off the line. A path that fits still fits,
+   unless it holds glyphs wider than 1ch (CJK, emoji), which may then lose up to one character. */
+html[data-matter-native] [data-matter-git-file] [data-matter-start-truncated-path] {
+  container-type: inline-size;
+}
+html[data-matter-native] [data-matter-git-file] [data-matter-start-truncated-path]::before {
+  float: inline-start;
+  width: max(0px, mod(100cqi, 1ch) - 0.5px);
+  height: 1px;
+  content: "";
+}
+
 /* The selected totals read as the list's footnote, aligned with the counts above. */
 /* Inline, not flex, so the " / " keeps its spaces as in the rows. */
 html[data-matter-native] [data-matter-git-files-total] {

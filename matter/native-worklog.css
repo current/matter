@@ -85,8 +85,9 @@ html[data-matter-native] [data-matter-setup-header] {
 html[data-matter-native] [data-matter-setup-header] > * {
   padding-inline: 0;
 }
-/* The failed script's output ends where the hairline and the step times do. */
-html[data-matter-native] [data-worktree-setup-stage="setup-script"] + pre {
+/* The setup script's output (failed, or still running) ends where the hairline and the step
+   times do. */
+html[data-matter-native] [data-matter-setup-tail] {
   margin-inline-end: calc(var(--spacing) / 2);
 }
 /* Details' closed chevron draws its stroke on the text column the output and error start on

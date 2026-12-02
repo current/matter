@@ -239,6 +239,10 @@
       "types": "./src/matter/cloudRuns.ts",
       "default": "./src/matter/cloudRuns.ts"
     },
+    "./matter/command-ink": {
+      "types": "./src/matter/commandInk.ts",
+      "default": "./src/matter/commandInk.ts"
+    },
     "./matter/whisper": {
       "types": "./src/matter/whisper.ts",
       "default": "./src/matter/whisper.ts"
