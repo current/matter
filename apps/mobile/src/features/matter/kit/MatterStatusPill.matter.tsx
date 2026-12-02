@@ -25,7 +25,10 @@ export function MatterStatusPill(props: {
         testID="matter-status-dot"
         className={cn("h-1.5 w-1.5 rounded-full", matterStatusDotClass(props.textClassName))}
       />
-      <Text className={cn("font-t3-medium", compact ? "text-2xs" : "text-xs", props.textClassName)}>
+      <Text
+        className={cn("font-t3-medium", compact ? "text-2xs" : "text-xs", props.textClassName)}
+        maxFontSizeMultiplier={2}
+      >
         {props.label}
       </Text>
     </View>
