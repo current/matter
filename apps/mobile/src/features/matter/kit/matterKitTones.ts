@@ -30,6 +30,13 @@ export const MATTER_KIT_TONES = {
   },
 } as const satisfies Record<MatterKitTone, { glyph: string; tile: string; dot: string }>;
 
+// iOS's tertiary system fill: a neutral pill on a grouped page still reads as a capsule. Themes
+// don't carry it, so it is picked by appearance.
+export const MATTER_NEUTRAL_PILL_FILL = {
+  light: "rgba(118,118,128,0.12)",
+  dark: "rgba(118,118,128,0.24)",
+} as const;
+
 export const MATTER_NOTICE_SYMBOL = {
   neutral: "info.circle",
   info: "info.circle",

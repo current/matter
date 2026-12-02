@@ -6,6 +6,7 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import { cn } from "../../../lib/cn";
 import { MOBILE_SHAPE } from "../../../lib/designTokens";
+import { useMatterTextScale } from "./useMatterTextScale";
 
 export interface MatterContentUnavailableProps {
   readonly title: string;
@@ -23,6 +24,7 @@ export interface MatterContentUnavailableProps {
  */
 export function MatterContentUnavailable(props: MatterContentUnavailableProps) {
   const plain = props.variant === "plain";
+  const scale = useMatterTextScale();
   const action =
     props.action ??
     (props.actionLabel && props.onAction ? (
@@ -39,7 +41,7 @@ export function MatterContentUnavailable(props: MatterContentUnavailableProps) {
         >
           <SymbolView
             name={props.symbol}
-            size={plain ? 44 : 36}
+            size={Math.round((plain ? 44 : 36) * scale)}
             tintColorClassName="accent-icon-muted"
             type="monochrome"
           />

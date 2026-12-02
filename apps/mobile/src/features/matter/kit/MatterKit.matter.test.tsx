@@ -8,15 +8,20 @@ type Box = Children & { className?: string; testID?: string; accessibilityRole?:
 
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
+  fontScale: 1,
+  appearance: "light" as "light" | "dark",
 }));
 
 vi.mock("react-native", () => ({
-  View: ({ children, className, testID, style }: Box & { style?: Record<string, number> }) => (
+  View: ({ children, className, testID, style }: Box & { style?: Record<string, unknown> }) => (
     <div
       className={className}
       data-testid={testID}
       data-radius={style?.borderRadius}
       data-padding={style?.padding}
+      data-width={style?.width}
+      data-gap={style?.gap}
+      data-fill={style?.backgroundColor}
     >
       {children}
     </div>
@@ -34,6 +39,10 @@ vi.mock("react-native", () => ({
   // The test build inlines Platform.OS for its platform (iOS by default).
   Platform: { OS: "ios" },
   AccessibilityInfo: { announceForAccessibility: mocks.announce },
+  useWindowDimensions: () => ({ fontScale: mocks.fontScale }),
+}));
+vi.mock("../../settings/appearance/AppearancePreferencesProvider", () => ({
+  useAppearancePreferences: () => ({ themeAppearance: mocks.appearance }),
 }));
 vi.mock("../../../components/ui/AppSymbol", () => ({
   SymbolView: ({
@@ -63,13 +72,6 @@ vi.mock("../../../components/ui/Button", () => ({
     </button>
   ),
 }));
-vi.mock("../../../components/ui/GlassSurface", () => ({
-  GlassSurface: ({ children, style }: Children & { style?: Record<string, number> }) => (
-    <div data-testid="glass" data-radius={style?.borderRadius} data-padding={style?.padding}>
-      {children}
-    </div>
-  ),
-}));
 vi.mock("../../../components/ui/ListSection", () => ({
   ListSection: ({ title, children }: Children & { title?: string }) => (
     <section>
@@ -86,7 +88,7 @@ import { MatterFormField, MatterFormGroup } from "./MatterFormGroup.matter";
 import { MatterNotice } from "./MatterNotice.matter";
 import { MatterStatusPill } from "./MatterStatusPill.matter";
 import { MatterToneGlyph } from "./MatterToneGlyph.matter";
-import { MATTER_KIT_TONES, type MatterKitTone } from "./matterKitTones";
+import { MATTER_KIT_TONES, MATTER_NEUTRAL_PILL_FILL, type MatterKitTone } from "./matterKitTones";
 
 const roots: Array<ReturnType<typeof createRoot>> = [];
 
@@ -102,6 +104,8 @@ async function render(node: ReactNode) {
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
   mocks.announce.mockClear();
+  mocks.fontScale = 1;
+  mocks.appearance = "light";
 });
 
 const byTestId = (container: HTMLElement, id: string) =>
@@ -139,6 +143,18 @@ describe("MatterContentUnavailable", () => {
     expect(container.querySelector("[data-symbol]")?.getAttribute("data-size")).toBe("36");
   });
 
+  it("grows the symbol with Dynamic Type, capped at 2x", async () => {
+    mocks.fontScale = 2.5;
+    const container = await render(
+      <MatterContentUnavailable
+        variant="plain"
+        symbol="folder"
+        title="No projects"
+        detail="Add one."
+      />,
+    );
+    expect(container.querySelector("[data-symbol]")?.getAttribute("data-size")).toBe("88");
+  });
   it("leaves the symbol out when none is given and prefers a custom action", async () => {
     const container = await render(
       <MatterContentUnavailable
@@ -185,7 +201,7 @@ describe("MatterNotice", () => {
     expect(words?.className).not.toContain("text-danger-foreground");
   });
 
-  it("floats on glass on iOS with the caller's icon and dismisses", async () => {
+  it("draws floating notices on the same borderless fill, with the caller's icon, and dismisses", async () => {
     const onDismiss = vi.fn();
     const container = await render(
       <MatterNotice
@@ -197,14 +213,56 @@ describe("MatterNotice", () => {
         dismissLabel="Dismiss error"
       />,
     );
-    expect(byTestId(container, "glass")?.getAttribute("data-padding")).toBe("12");
+    const notice = container.firstElementChild as HTMLElement;
+    expect(notice.className).toContain("bg-grouped-card");
+    expect(notice.className).not.toMatch(/(^|\s)border(\s|$)|border-border/);
+    expect(notice.getAttribute("data-padding")).toBe("12");
     expect(byTestId(container, "matter-tone-glyph")?.className).toContain(
       MATTER_KIT_TONES.danger.tile,
     );
+    expect(
+      container
+        .querySelector('[aria-label="Dismiss error"] [data-symbol]')
+        ?.getAttribute("data-tint"),
+    ).toBe("accent-icon-muted");
     await act(async () =>
       (container.querySelector('[aria-label="Dismiss error"]') as HTMLElement).click(),
     );
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+  it("grows the well and glyph with Dynamic Type, capped at 2x, keeping the inset", async () => {
+    mocks.fontScale = 3.1;
+    const container = await render(<MatterNotice message="Saved." />);
+    expect(byTestId(container, "matter-tone-glyph")?.getAttribute("data-width")).toBe("48");
+    expect(container.querySelector("[data-symbol]")?.getAttribute("data-size")).toBe("28");
+    expect((container.firstElementChild as HTMLElement).getAttribute("data-padding")).toBe("12");
+  });
+  it("carries a title, the message and trailing actions, as the clone failure does", async () => {
+    const onRetry = vi.fn();
+    const container = await render(
+      <MatterNotice
+        tone="danger"
+        title="Failed to clone nope"
+        message="Could not resolve host."
+        actions={
+          <button type="button" onClick={onRetry}>
+            Retry
+          </button>
+        }
+      />,
+    );
+    expect(container.textContent).toContain("Failed to clone nope");
+    expect(container.textContent).toContain("Could not resolve host.");
+    await act(async () => container.querySelector("button")?.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(mocks.announce).toHaveBeenCalledWith("Failed to clone nope. Could not resolve host.");
+  });
+  it("gives warning its own fill and glyph", async () => {
+    const container = await render(<MatterNotice tone="warning" message="Cancelled." />);
+    expect((container.firstElementChild as HTMLElement).className).toContain("bg-warning");
+    expect(container.querySelector("[data-symbol]")?.getAttribute("data-symbol")).toBe(
+      "exclamationmark.triangle",
+    );
   });
 });
 
@@ -223,7 +281,12 @@ describe("MatterStatusPill", () => {
       const tone = connectionTone(state);
       const container = await render(<MatterStatusPill {...tone} size="compact" />);
       const pill = container.firstElementChild as HTMLElement;
-      expect(pill.className).toContain(tone.pillClassName);
+      if (tone.textClassName === "text-foreground-secondary") {
+        expect(pill.getAttribute("data-fill")).toBe(MATTER_NEUTRAL_PILL_FILL.light);
+        expect(pill.className).not.toContain(tone.pillClassName);
+      } else {
+        expect(pill.className).toContain(tone.pillClassName);
+      }
       expect(byTestId(container, "matter-status-dot")?.className).toMatch(/\bbg-/);
       const words = container.querySelector("span");
       expect(words?.textContent).toBe(tone.label);
@@ -238,6 +301,19 @@ describe("MatterStatusPill", () => {
     expect(byTestId(container, "matter-status-dot")?.className).toContain(
       "bg-adaptive-emerald-600-400",
     );
+  });
+  it("fills a neutral pill with the tertiary fill in dark too", async () => {
+    mocks.appearance = "dark";
+    const container = await render(<MatterStatusPill {...connectionTone("available")} />);
+    expect((container.firstElementChild as HTMLElement).getAttribute("data-fill")).toBe(
+      MATTER_NEUTRAL_PILL_FILL.dark,
+    );
+  });
+  it("scales the dot and its gap with the words, stopping at 2x", async () => {
+    mocks.fontScale = 3;
+    const container = await render(<MatterStatusPill {...connectionTone("connected")} />);
+    expect(byTestId(container, "matter-status-dot")?.getAttribute("data-width")).toBe("12");
+    expect((container.firstElementChild as HTMLElement).getAttribute("data-gap")).toBe("10");
   });
 });
 

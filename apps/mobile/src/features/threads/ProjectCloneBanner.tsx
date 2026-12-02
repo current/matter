@@ -5,7 +5,7 @@ import { T, useGT, useMessages, Var } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { cn } from "../../lib/cn";
+import { MatterNotice } from "../matter/kit/MatterNotice.matter";
 import { AppText as Text } from "../../components/ui/AppText";
 
 export function ProjectCloneBanner(props: {
@@ -38,33 +38,22 @@ export function ProjectCloneBanner(props: {
   }
   const cancelled = clone.phase === "cancelled";
   return (
-    <View
-      className={cn(
-        "rounded-2xl border px-3.5 py-3",
-        cancelled ? "border-warning-border bg-warning" : "border-danger-border bg-danger",
-      )}
-    >
-      <Text
-        className={cn(
-          "font-t3-medium text-sm",
-          cancelled ? "text-warning-foreground" : "text-danger-foreground",
-        )}
-        numberOfLines={1}
-      >
-        {cancelled
+    <MatterNotice
+      tone={cancelled ? "warning" : "danger"}
+      title={
+        cancelled
           ? gt("Cancelled cloning {name}", { name })
-          : gt("Failed to clone {name}", { name })}
-      </Text>
-      {clone.error ? (
-        <Text className="mt-0.5 text-xs text-danger-foreground" numberOfLines={3}>
-          {clone.error}
-        </Text>
-      ) : null}
-      <View className="mt-2 flex-row justify-end gap-2">
-        <BannerAction label={gt("Remove project")} onPress={props.onRemove} />
-        <BannerAction label={gt("Retry")} onPress={props.onRetry} />
-      </View>
-    </View>
+          : gt("Failed to clone {name}", { name })
+      }
+      message={clone.error ?? ""}
+      messageNumberOfLines={3}
+      actions={
+        <>
+          <BannerAction label={gt("Remove project")} onPress={props.onRemove} />
+          <BannerAction label={gt("Retry")} onPress={props.onRetry} />
+        </>
+      }
+    />
   );
 }
 
