@@ -376,6 +376,7 @@ function MatterTaskRow(props: {
       </Pressable>
       <Menu
         shouldOpenOnLongPress
+        style={{ flex: 1, minWidth: 0 }}
         title={task.title}
         actions={actions}
         onPressAction={({ nativeEvent }) => onMenu(nativeEvent.event)}
