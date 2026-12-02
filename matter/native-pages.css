@@ -83,15 +83,49 @@ html[data-matter-native]
   color: var(--mla-ink-2);
 }
 
-/* When Usage's header is too narrow for its crumbs and pop-ups, the path drops its leading
-   crumb (the page title, kept for screen readers), as NSPathControl collapses leading items,
-   instead of running the pop-up crumbs under the filled chips. The clip is a backstop; its
-   margin keeps crumb focus rings. */
+/* Usage's header collapses its path the way NSPathControl does, leading items first, so neither
+   pop-up is ever cut to "All en…": the page crumb goes (kept for screen readers), then the
+   environment pop-up shows only its glyph, then the provider pop-up does too, its value kept as
+   the button's name. Each width is the path's natural width plus the controls after it; Cost and
+   Tokens add a period pop-up, so their steps come sooner. The clip is a backstop; its margin
+   keeps crumb focus rings. */
 html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-breadcrumb"] {
   overflow: clip;
   overflow-clip-margin: 3px;
 }
-@container usage-header (width < 24rem) {
+@container usage-header (width < 31.25rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-crumb: collapse;
+  }
+}
+@container usage-header (width < 27.5rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-environment: collapse;
+  }
+}
+@container usage-header (width < 21.75rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-provider: collapse;
+    column-gap: 8px;
+  }
+}
+@container usage-header (width < 26.75rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-crumb: collapse;
+  }
+}
+@container usage-header (width < 22.75rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-environment: collapse;
+  }
+}
+@container usage-header (width < 17.25rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-provider: collapse;
+    column-gap: 8px;
+  }
+}
+@container style(--mla-usage-crumb: collapse) {
   html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child:not(:only-child) {
     position: absolute;
     overflow: hidden;
@@ -103,6 +137,46 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
   html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child + li[aria-hidden] {
     display: none;
   }
+}
+@container style(--mla-usage-environment: collapse) {
+  html[data-matter-native] [data-matter-usage-filter-glyph="environment"] {
+    display: block;
+  }
+  html[data-matter-native] [data-matter-usage-filter-label="environment"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* With both pop-ups down to glyphs, the path is two glyph buttons, so its separators go. */
+@container style(--mla-usage-provider: collapse) {
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] > ol {
+    gap: 4px;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li {
+    min-width: 0;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li[aria-hidden] {
+    display: none;
+  }
+  html[data-matter-native] [data-matter-usage-filter-glyph="provider"] {
+    display: block;
+  }
+  html[data-matter-native] [data-matter-usage-filter-label="provider"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+html[data-matter-native] [data-matter-usage-filter-glyph] {
+  flex: none;
+  color: var(--mla-ink-2);
 }
 
 /* An empty actions slot (a canvas still loading) leaves Close alone. */
