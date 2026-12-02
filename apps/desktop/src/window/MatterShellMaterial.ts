@@ -51,8 +51,8 @@ const NS_WINDOW_BELOW = -1;
 const NS_GLASS_EFFECT_STYLE: Record<ShellGlassStyle, number> = { regular: 0, clear: 1 };
 const DEFAULT_BLUR_RADIUS = 38;
 
-// NSGlassEffectView draws a specular rim along its own rounded edge. Flush with the content view
-// at 16pt it sat inside the window's own 10pt corner as a second, mismatched corner. Square and
+// NSGlassEffectView draws a specular rim along its own rounded edge. Flush with the content view,
+// that rim sat inside the window's own corner as a second, mismatched corner. Square and
 // past every window edge, only its body shows and the window's rounded clip draws the one corner.
 const LIQUID_GLASS_EDGE_OUTSET = 24;
 export const LIQUID_GLASS_EDGE_CONSTRAINTS = [
@@ -354,7 +354,7 @@ function loadMacShellNative(): Promise<MacShellNative | null> {
           });
           if (error !== 0) return false;
           // The blur fills the WindowServer's own corner (~4pt unless set) while the content keeps
-          // the window's 10pt corner, so the backdrop leaked between them as a second corner.
+          // the window's corner (16pt on macOS 26), so the backdrop leaked out as a second corner.
           tryNative(() => {
             matchWindowServerCornerRadius(nsWindow, connection, windowNumber, radius > 0);
             return true;

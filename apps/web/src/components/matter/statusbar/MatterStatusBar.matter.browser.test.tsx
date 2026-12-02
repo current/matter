@@ -218,7 +218,7 @@ it("sits under the card and shows the chat's branch, context and each account's 
 
   const barRect = bar()!.getBoundingClientRect();
   const cardRect = card()!.getBoundingClientRect();
-  expect(barRect.height).toBe(28);
+  expect(barRect.height).toBe(36);
   expect(Math.round(barRect.bottom)).toBe(window.innerHeight);
   expect(Math.round(barRect.top)).toBe(Math.round(cardRect.bottom));
   expect(Math.round(barRect.left)).toBe(Math.round(cardRect.left));

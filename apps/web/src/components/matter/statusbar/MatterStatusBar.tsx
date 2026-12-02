@@ -52,7 +52,7 @@ export function MatterStatusBar() {
   return (
     <>
       <StatusBarLead />
-      <footer className="msb" aria-label={gt("Status bar")}>
+      <footer className="msb" data-matter-statusbar="" aria-label={gt("Status bar")}>
         <StatusBarItems />
       </footer>
     </>
@@ -67,7 +67,7 @@ function StatusBarLead() {
     select: (location) => location.pathname.startsWith("/settings"),
   });
   return (
-    <div className="msb msb-lead">
+    <div className="msb msb-lead" data-matter-statusbar="">
       <Item
         label={gt("Settings")}
         current={onSettings}
