@@ -7,6 +7,8 @@
 :root {
   --matter-wl-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --matter-wl-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* A row's trailing 16px chevron and the 6px gap before it: times without one keep the slot. */
+  --matter-wl-chevron-slot: 22px;
 }
 
 /* ---------- rows ---------- */
@@ -46,9 +48,9 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* Rows without a chevron keep its 16px slot and the 6px gap, so durations share one column. */
+/* Rows without a chevron keep its slot, so durations share one column. */
 [data-matter-wl-duration]:last-child {
-  margin-inline-end: 22px;
+  margin-inline-end: var(--matter-wl-chevron-slot);
 }
 
 /* Chevrons show on hover, focus or while open; touch has no hover, so they stay. */
@@ -112,6 +114,10 @@
 /* "Worked for" sits in the flow like any work row, without upstream's rule under it. */
 [data-timeline-row-kind="turn-fold"] .border-b {
   border-bottom-width: 0;
+}
+/* Its timestamp ends on the rows' time column, keeping the chevron slot the rows reserve. */
+[data-timeline-row-kind="turn-fold"] [data-slot="tooltip-trigger"] {
+  margin-inline-end: var(--matter-wl-chevron-slot);
 }
 /* "Working for" heads the live turn with no rule, and its rows sit right under it. */
 [data-timeline-row-kind="working"] > .border-b {
@@ -348,7 +354,7 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 }
 /* Rows without a chevron keep its slot, so times share one column. */
 [data-matter-subagent-state]:last-child {
-  margin-inline-end: 22px;
+  margin-inline-end: var(--matter-wl-chevron-slot);
 }
 [data-matter-subagent-text] ~ [data-matter-wl-chevron] {
   display: flex;

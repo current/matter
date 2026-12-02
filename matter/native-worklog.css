@@ -85,6 +85,16 @@ html[data-matter-native] [data-matter-setup-header] {
 html[data-matter-native] [data-matter-setup-header] > * {
   padding-inline: 0;
 }
+/* The failed script's output ends where the hairline and the step times do. */
+html[data-matter-native] [data-worktree-setup-stage="setup-script"] + pre {
+  margin-inline-end: calc(var(--spacing) / 2);
+}
+/* Details' closed chevron draws its stroke on the text column the output and error start on
+   (their ml-8): the column less the xs button's 6px inset to its glyph and the right chevron's
+   5px side bearing. The open, down chevron lands 2px earlier. */
+html[data-matter-native] [data-matter-setup-actions] {
+  margin-inline-start: calc(var(--spacing) * 8 - 6px - 5px);
+}
 
 /* ---------- Request cards: one body size, content on the title's text edge ---------- */
 
@@ -102,6 +112,13 @@ html[data-matter-native]
   max-inline-size: calc(100% - var(--mnw-request-hang));
   margin-inline-start: var(--mnw-request-hang);
 }
+/* Show/hide sits as far in from the field's end as the text is from its start. The addon's
+   -me-2 button left the eye's ink 4px closer to the edge than the text's first letter. */
+html[data-matter-native]
+  [data-v2-item-type="secret_request"]
+  [data-slot="input-group-addon"][data-align="inline-end"]:has(> [data-slot="button"]) {
+  margin-inline-end: -4px;
+}
 /* A button beside a field keeps the field's height, as Settings' row buttons do. */
 html[data-matter-native]
   [data-v2-item-type="secret_request"]
@@ -110,10 +127,41 @@ html[data-matter-native]
   height: auto;
 }
 
-/* Link a machine: a choice without a machine glyph keeps its name in the glyphs' column. */
+/* Link a machine: the choices are one grouped radio list (native-settings-3.css's data-mns-list).
+   A row is its 14px padding, radio, machine glyph and name; hairlines start on the name. The
+   radio is size-4.5 on phones and sm:size-4 above. */
+html[data-matter-native] [data-matter-link-machines] {
+  --mnw-radio: 18px;
+  --mnw-machine-name: calc(14px + var(--mnw-radio) + var(--mnpa-gap) + 16px + var(--mnpa-gap));
+}
+@media (min-width: 640px) {
+  html[data-matter-native] [data-matter-link-machines] {
+    --mnw-radio: 16px;
+  }
+}
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row] {
+  gap: var(--mnpa-gap);
+}
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row] + [data-mns-list-row] {
+  background-position: var(--mnw-machine-name) 0;
+  background-size: calc(100% - var(--mnw-machine-name) - 14px) 1px;
+}
+/* The chosen machine keeps the selection fill; a filled row has no hairline across its edges. */
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row]:has([data-checked]) {
+  background-color: var(--mla-selected);
+}
+html[data-matter-native]
+  [data-matter-link-machines]
+  > [data-mns-list-row]:is(:hover, :has([data-checked])),
+html[data-matter-native]
+  [data-matter-link-machines]
+  > [data-mns-list-row]:is(:hover, :has([data-checked]))
+  + [data-mns-list-row] {
+  background-image: none;
+}
+/* A choice without a machine glyph keeps its name on the others' names. */
 html[data-matter-native] [data-matter-machine-other] {
-  /* The rows' size-4 glyph and gap-2.5. */
-  margin-inline-start: calc(var(--spacing) * 6.5);
+  margin-inline-start: calc(16px + var(--mnpa-gap));
 }
 
 /* ---------- Timeline approvals: stacked panels keep their own edges ---------- */
