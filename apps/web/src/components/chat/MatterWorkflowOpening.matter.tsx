@@ -1,0 +1,252 @@
+import { useAtomValue } from "@effect/atom-react";
+import { matterSubagentDetail } from "@t3tools/client-runtime/matter/subagent-rows";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import {
+  isTerminalSubagentStatus,
+  workflowMemberModelSelection,
+  workflowOpeningHeadline,
+  type RuntimeSubagent,
+} from "@t3tools/client-runtime/state/subagentRuntime";
+import type {
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ServerProvider,
+} from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react";
+import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
+import { use, useState } from "react";
+
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { ThreadHoverCardPopup } from "../ThreadHoverCard";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Tooltip, TooltipTrigger } from "../ui/tooltip";
+import { AgentElapsed } from "./AgentElapsed";
+import { findRevealRef, MarkdownFindContext } from "./markdownFindContext";
+import {
+  MATTER_SUBAGENT_ROWS,
+  MatterSubagentRowContent,
+  MatterSubagentTally,
+} from "./MatterSubagentRows.matter";
+import { SubagentTooltipContent } from "./SubagentTooltipContent";
+import { TimelineRowCtx } from "./timelineRowContext";
+import { WorkflowOpeningBlock, WorkflowScript } from "./WorkflowOpeningBlock";
+
+type Props = Parameters<typeof WorkflowOpeningBlock>[0] & { readonly anchorKey: string };
+
+/** Matter's workflow opening outside tests; upstream's block under them. */
+export function MatterWorkflowOpening({ anchorKey, ...props }: Props) {
+  return MATTER_SUBAGENT_ROWS ? (
+    <MatterWorkflowOpeningBlock anchorKey={anchorKey} {...props} />
+  ) : (
+    <WorkflowOpeningBlock {...props} />
+  );
+}
+
+/**
+ * The workflow thread's opening read like a subagent batch: one work row (workflow glyph, name,
+ * agent count and tally, duration) that opens to its phases' one-line agent rows and the script.
+ * It starts open, since it is the thread's plan; a fold is remembered while the row remounts.
+ */
+function MatterWorkflowOpeningBlock(props: Props) {
+  const gt = useGT();
+  const m = useMessages();
+  const ctx = use(TimelineRowCtx);
+  const { opening } = props;
+  const providers = useAtomValue(providersIgnoringCheckedAtAtom(props.environmentId));
+  const headline = workflowOpeningHeadline(opening, m);
+  const searching = use(MarkdownFindContext);
+  // The opening starts open, so the shared view state records a fold rather than an expansion.
+  const foldKey = `workflow-opening-folded:${opening.messageId}`;
+  const [expanded, setExpanded] = useState(
+    () => !ctx.workGroupViewState.expandedEntries.has(foldKey),
+  );
+  const toggleExpanded = (open: boolean) => {
+    ctx.onToggleWorkEntry(props.anchorKey);
+    if (open) ctx.workGroupViewState.expandedEntries.delete(foldKey);
+    else ctx.workGroupViewState.expandedEntries.add(foldKey);
+    setExpanded(open);
+  };
+  const revealRef = findRevealRef(() => toggleExpanded(true));
+  const group = opening.group;
+  const phases = group?.phases.filter((phase) => phase.members.length > 0) ?? [];
+  const members = group
+    ? [...phases.flatMap((phase) => phase.members), ...group.unphasedMembers]
+    : [];
+  const live = group !== null && !isTerminalSubagentStatus(group.workflow.status);
+  // The name already heads the row; a description that only repeats it adds nothing.
+  const description = headline.description === headline.title ? null : headline.description;
+  // "Workflow" is the row's verb; a workflow with neither name nor description has no target.
+  const target = opening.name ?? opening.description;
+  const memberRow = (member: RuntimeSubagent) =>
+    opening.providerInstanceId === null ? null : (
+      <MatterWorkflowMemberRow
+        key={member.id}
+        member={member}
+        environmentId={props.environmentId}
+        providerInstanceId={opening.providerInstanceId}
+        providers={providers}
+        driver={opening.driver ?? undefined}
+        onOpenThread={props.onOpenThread}
+      />
+    );
+  return (
+    <section
+      aria-label={gt("Workflow started: {title}", { title: headline.title })}
+      className="pb-2"
+      data-workflow-opening
+    >
+      <Collapsible open={expanded} onOpenChange={toggleExpanded} data-subagent-group>
+        <CollapsibleTrigger>
+          <span data-matter-subagent-marks>
+            <span aria-hidden data-matter-subagent-mark data-live={live || undefined}>
+              <WorkflowIcon className="size-3.5" />
+            </span>
+          </span>
+          <span data-matter-subagent-heading>
+            <span data-matter-wl-verb>{gt("Workflow")}</span>
+            {target === null ? null : (
+              <span data-matter-wl-target data-matter-workflow-name data-thread-find-text="true">
+                {target}
+              </span>
+            )}
+            {members.length > 0 ? (
+              <span aria-live="polite" data-matter-workflow-tally>
+                <span data-matter-subagent-count>
+                  {gt("{count, plural, one {{count} agent} other {{count} agents}}", {
+                    count: members.length,
+                  })}
+                </span>
+                <MatterSubagentTally statuses={members.map((member) => member.status)} />
+              </span>
+            ) : null}
+            <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
+          </span>
+          <span data-matter-wl-duration>
+            {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
+          </span>
+        </CollapsibleTrigger>
+        {/* Virtualized rows must settle before disclosure scroll anchoring resumes. */}
+        <CollapsiblePanel animate={false} ref={revealRef} hiddenUntilFound={searching}>
+          {expanded || searching ? (
+            <>
+              {description ? (
+                <p data-matter-workflow-lane data-thread-find-text="true">
+                  {description}
+                </p>
+              ) : null}
+              {members.length > 0 ? (
+                <div data-matter-workflow-steps>
+                  {phases.map((phase) => (
+                    <section
+                      key={phase.index}
+                      aria-label={gt("{title} phase", { title: phase.title })}
+                      data-matter-workflow-phase
+                    >
+                      <h4 data-matter-workflow-phase-heading>
+                        <span data-matter-workflow-phase-title data-thread-find-text="true">
+                          {phase.title}
+                        </span>
+                        <span data-matter-workflow-phase-count>
+                          {phase.settledCount}/{phase.members.length}
+                        </span>
+                      </h4>
+                      <ul role="list">{phase.members.map(memberRow)}</ul>
+                    </section>
+                  ))}
+                  {group && group.unphasedMembers.length > 0 ? (
+                    <ul role="list">{group.unphasedMembers.map(memberRow)}</ul>
+                  ) : null}
+                </div>
+              ) : null}
+              <div data-matter-workflow-lane data-matter-workflow-script>
+                <WorkflowScript script={opening.script} />
+              </div>
+            </>
+          ) : null}
+        </CollapsiblePanel>
+      </Collapsible>
+    </section>
+  );
+}
+
+function MatterWorkflowMemberRow(props: {
+  readonly member: RuntimeSubagent;
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly onOpenThread: (threadId: string, intent?: SideThreadOpenIntent) => void;
+}) {
+  const gt = useGT();
+  const trigger = useSideThreadTrigger();
+  const { member } = props;
+  const threadId = member.childThreadId;
+  const settled = isTerminalSubagentStatus(member.status);
+  const content = (
+    <MatterSubagentRowContent
+      environmentId={props.environmentId}
+      providerInstanceId={props.providerInstanceId}
+      driver={props.driver}
+      remote={undefined}
+      title={member.title}
+      detail={matterSubagentDetail(
+        settled ? (member.error ?? member.result ?? member.progress) : member.progress,
+        settled ? undefined : member.title,
+      )}
+      status={member.status}
+      elapsed={member.startedAt ? <AgentElapsed agent={member} /> : null}
+      openable={threadId !== null}
+    />
+  );
+  return (
+    <li>
+      <Tooltip>
+        <TooltipTrigger
+          delay={200}
+          render={
+            threadId === null ? (
+              <div
+                data-v2-item-type="subagent"
+                aria-description={member.status}
+                className="group/subagent"
+              >
+                {content}
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-v2-item-type="subagent"
+                aria-label={gt("Open {title}", { title: member.title })}
+                aria-description={member.status}
+                {...trigger((intent) => props.onOpenThread(threadId, intent))}
+                className="group/subagent cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+              >
+                {content}
+              </button>
+            )
+          }
+        />
+        <ThreadHoverCardPopup>
+          <SubagentTooltipContent
+            title={member.title}
+            model={member.model}
+            providerInstanceId={props.providerInstanceId}
+            origin="provider_native"
+            modelSelection={workflowMemberModelSelection(member, props.providerInstanceId)}
+            provider={props.providers.find(
+              (provider) => provider.instanceId === props.providerInstanceId,
+            )}
+            providers={props.providers}
+            driver={props.driver}
+            elapsed={<AgentElapsed agent={member} />}
+            status={member.status}
+            result={member.result ?? member.error}
+            progress={member.progress}
+          />
+        </ThreadHoverCardPopup>
+      </Tooltip>
+    </li>
+  );
+}

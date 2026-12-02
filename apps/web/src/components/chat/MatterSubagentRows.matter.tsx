@@ -165,25 +165,10 @@ function HeaderMark(props: {
   return <MatterSubagentMark driver={provider.driver} live={props.live} />;
 }
 
-export function MatterSubagentGroupHeader(props: {
-  readonly environmentId: EnvironmentId;
-  readonly agents: ReadonlyArray<{
-    readonly item: Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
-    readonly status: Status;
-  }>;
-  readonly label: string;
-  readonly elapsed: ReactNode;
-}) {
+/** A batch's counts after its label: "· 2 running · 1 done", none once every agent is done. */
+export function MatterSubagentTally(props: { readonly statuses: ReadonlyArray<Status> }) {
   const gt = useGT();
-  const counts = matterSubagentCounts(props.agents.map(({ status }) => status));
-  const live = counts.running > 0;
-  // One mark per provider: three identical glyphs say less than one.
-  const marks = props.agents.filter(
-    (agent, index) =>
-      props.agents.findIndex(
-        (other) => other.item.providerInstanceId === agent.item.providerInstanceId,
-      ) === index,
-  );
+  const counts = matterSubagentCounts(props.statuses);
   const parts = [
     counts.running > 0
       ? { tone: "running", text: gt("{count} running", { count: counts.running }) }
@@ -199,6 +184,37 @@ export function MatterSubagentGroupHeader(props: {
   ].filter((part) => part !== null);
   // "2 subagents · 2 done" says the count twice; a settled batch needs no tally.
   const tally = parts.length === 1 && parts[0]?.tone === "done" ? [] : parts;
+  return tally.map((part) => (
+    <span
+      key={part.tone}
+      ref={part.tone === "running" ? observeVisibleAnimation : undefined}
+      data-matter-subagent-count
+      data-tone={part.tone}
+      data-matter-pulse={part.tone === "running" || undefined}
+    >
+      {part.text}
+    </span>
+  ));
+}
+
+export function MatterSubagentGroupHeader(props: {
+  readonly environmentId: EnvironmentId;
+  readonly agents: ReadonlyArray<{
+    readonly item: Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
+    readonly status: Status;
+  }>;
+  readonly label: string;
+  readonly elapsed: ReactNode;
+}) {
+  const statuses = props.agents.map(({ status }) => status);
+  const live = statuses.some((status) => matterSubagentTone(status) === "running");
+  // One mark per provider: three identical glyphs say less than one.
+  const marks = props.agents.filter(
+    (agent, index) =>
+      props.agents.findIndex(
+        (other) => other.item.providerInstanceId === agent.item.providerInstanceId,
+      ) === index,
+  );
   return (
     <>
       <span data-matter-subagent-marks>
@@ -215,17 +231,7 @@ export function MatterSubagentGroupHeader(props: {
       </span>
       <span data-matter-subagent-heading>
         <span data-matter-wl-verb>{props.label}</span>
-        {tally.map((part) => (
-          <span
-            key={part.tone}
-            ref={part.tone === "running" ? observeVisibleAnimation : undefined}
-            data-matter-subagent-count
-            data-tone={part.tone}
-            data-matter-pulse={part.tone === "running" || undefined}
-          >
-            {part.text}
-          </span>
-        ))}
+        <MatterSubagentTally statuses={statuses} />
         <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
       </span>
       <span data-matter-wl-duration>{props.elapsed}</span>
