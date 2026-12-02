@@ -18,3 +18,11 @@ it.each(["light", "dark"] as const)(
     expect(line[at]!.color).toBe(line[at + 1]!.color);
   },
 );
+
+it("keeps a PowerShell path in the theme's foreground", () => {
+  const [line = []] = highlightCommand("cd C:\\Users\\me; ls", "powershell", "dark");
+  const path = line.filter((token) => /Users|me/u.test(token.content));
+
+  expect(path.length).toBeGreaterThan(0);
+  expect(path.map((token) => token.color)).toEqual(path.map(() => "#fafafa"));
+});
