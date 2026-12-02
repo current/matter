@@ -1052,7 +1052,7 @@ export function ThemeLibrary({
             </div>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

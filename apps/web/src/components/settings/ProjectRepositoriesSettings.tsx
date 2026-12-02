@@ -371,7 +371,7 @@ function AddTrackedFolderDialog(props: {
             </div>
           </DialogPanel>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={props.onClose}>
+            <Button data-mns-cancel="" type="button" variant="outline" onClick={props.onClose}>
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={folder === null || props.busy}>

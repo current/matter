@@ -425,7 +425,11 @@ export function LinkSeveralEnvironmentsDialog({
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <DialogClose disabled={busy} render={<Button variant="outline" type="button" />}>
+          <DialogClose
+            data-mns-cancel=""
+            disabled={busy}
+            render={<Button variant="outline" type="button" />}
+          >
             {outcomes.size > 0 ? gt("Done") : gt("Cancel")}
           </DialogClose>
           {outcomes.size > 0 && !busy && chosen.length === 0 ? null : (

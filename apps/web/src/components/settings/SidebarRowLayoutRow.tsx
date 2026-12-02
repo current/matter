@@ -160,6 +160,7 @@ export function SidebarRowLayoutRow() {
             </DialogPanel>
             <DialogFooter variant="bare">
               <Button
+                data-mns-cancel=""
                 type="button"
                 variant="ghost"
                 disabled={isDefault}

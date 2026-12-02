@@ -1555,6 +1555,7 @@ function ConnectionsSettingsContent({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
+                  data-mns-cancel=""
                   disabled={isUpdatingDesktopServerExposure}
                   render={<Button variant="outline" disabled={isUpdatingDesktopServerExposure} />}
                 >
@@ -1633,6 +1634,7 @@ function ConnectionsSettingsContent({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
+                  data-mns-cancel=""
                   disabled={isUpdatingWslBackend}
                   render={<Button variant="outline" disabled={isUpdatingWslBackend} />}
                 >
@@ -1721,6 +1723,7 @@ function ConnectionsSettingsContent({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
+                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >
@@ -1804,6 +1807,7 @@ function ConnectionsSettingsContent({
               </DialogPanel>
               <DialogFooter>
                 <DialogClose
+                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >

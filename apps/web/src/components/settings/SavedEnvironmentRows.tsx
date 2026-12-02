@@ -256,6 +256,8 @@ export function SavedBackendListRow({
     .filter((value): value is string => value !== null)
     .join(" · ");
 
+  const statusIsError = enabled && status.tone === "error" && !resumingServerUpdate && !diagnosis;
+
   const showUpdateAction =
     enabled &&
     isConnected &&
@@ -295,20 +297,22 @@ export function SavedBackendListRow({
                   data-environment-status={
                     enabled || unsupported ? environment.connection.phase : "off"
                   }
+                  data-environment-status-error={statusIsError ? "" : undefined}
                   className={cn(
                     "flex min-w-0 items-center overflow-hidden whitespace-nowrap",
-                    enabled &&
-                      status.tone === "error" &&
-                      !resumingServerUpdate &&
-                      !diagnosis &&
-                      "text-destructive",
+                    statusIsError && "text-destructive",
                   )}
                 />
               }
             >
-              <span className="min-w-0 truncate">{subtitleAddress}</span>
+              <span data-environment-address="" className="min-w-0 truncate">
+                {subtitleAddress}
+              </span>
               {subtitleStatus ? (
-                <span className="shrink-0 whitespace-pre">{` · ${subtitleStatus}`}</span>
+                <span className="shrink-0 whitespace-pre">
+                  <span data-environment-status-separator="">{" · "}</span>
+                  {subtitleStatus}
+                </span>
               ) : null}
             </TooltipTrigger>
             <TooltipPopup side="top" className="whitespace-pre-wrap">

@@ -464,6 +464,7 @@ export function CloudVoiceConfiguration({
           {connected && canManage && saved && (active || routed) && !remove && (
             <div className="sm:mr-auto">
               <Button
+                data-mns-cancel="destructive"
                 type="button"
                 size="sm"
                 variant="ghost"
@@ -474,7 +475,14 @@ export function CloudVoiceConfiguration({
               </Button>
             </div>
           )}
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={close}>
+          <Button
+            data-mns-cancel=""
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={close}
+          >
             <T>Cancel</T>
           </Button>
           {connected &&

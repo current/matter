@@ -255,7 +255,12 @@ export function SettingsSection({
             {titleAction}
           </div>
           {headerAction ? (
-            <div className="flex min-h-7 min-w-7 items-center justify-end">{headerAction}</div>
+            <div
+              data-settings-header-action=""
+              className="flex min-h-7 min-w-7 items-center justify-end"
+            >
+              {headerAction}
+            </div>
           ) : null}
         </div>
       )}

@@ -363,7 +363,13 @@ export function EasDeviceHostEditor(props: {
             )}
           </DialogPanel>
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={props.busy} onClick={props.onClose}>
+            <Button
+              data-mns-cancel=""
+              type="button"
+              variant="ghost"
+              disabled={props.busy}
+              onClick={props.onClose}
+            >
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={props.busy || !valid}>

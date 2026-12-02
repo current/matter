@@ -662,7 +662,10 @@ html[data-matter-native]
   [data-mla-settings]
   section
   > [data-settings-scroll-target]
-  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not([data-size]):last-child {
+  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not(
+    [data-size],
+    [data-mns-push]
+  ):last-child {
   margin-inline-end: -8px;
 }
 

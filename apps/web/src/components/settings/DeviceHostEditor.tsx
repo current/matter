@@ -304,7 +304,7 @@ function DeviceHostEditorForm({
         </Collapsible>
       </DialogPanel>
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+        <Button data-mns-cancel="" type="button" variant="ghost" disabled={busy} onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button type="submit" disabled={busy || checking || !valid || !draft.label.trim()}>
