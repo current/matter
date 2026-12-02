@@ -113,6 +113,26 @@ html[data-matter-native]
    Appearance
    ====================================================================================== */
 
+/* A section with a hidden title hands its group the heading's scroll target, and with it the
+   heading's 2px inset: the group keeps the page edge. Color scheme and Themes are headings in the
+   group labels' lane, so the library's wrapper adds no inset either. */
+html[data-matter-native]
+  [data-mla-settings]
+  section
+  > [data-slot="settings-group"][data-settings-scroll-target],
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-page-scroll]
+  div:has(> h3.text-base.font-semibold):has(> [data-theme-mode-tiles]),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-page-scroll]
+  [data-theme-mode-tiles]
+  + div
+  > h3.text-base.font-semibold {
+  padding-inline: 0;
+}
+
 /* ---------- Themes: thumbnails under a label, like the color scheme tiles ---------- */
 
 html[data-matter-native] [data-mla-settings] div:has(> [data-theme-library-card]) {
@@ -363,13 +383,25 @@ html[data-matter-native] [data-mla-settings] section#keybindings > [data-slot="s
 html[data-matter-native] [data-mla-settings] [data-keybindings-toolbar] {
   padding: 0;
 }
-html[data-matter-native] [data-mla-settings] [data-keybindings-toolbar] [data-slot="button"] {
+/* Search, Add keybinding and the file button share one 28px height (the file button renders as
+   its tooltip's trigger). */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-keybindings-toolbar]
+  > :is([data-slot="input-group"], [data-slot="button"], [data-slot="tooltip-trigger"]) {
   height: 28px;
+  min-height: 28px;
 }
 html[data-matter-native]
   [data-mla-settings]
   [data-keybindings-toolbar]
-  [data-slot="button"][data-size] {
+  > :is([data-slot="button"], [data-slot="tooltip-trigger"]) {
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-keybindings-toolbar]
+  > :is([data-slot="button"], [data-slot="tooltip-trigger"])[data-size] {
   width: 28px;
 }
 /* The browser's shortcut notice sits at the toolbar's trailing end instead of on a row above it. */
@@ -541,4 +573,23 @@ html[data-matter-native] [data-mla-settings] [data-source-control-details] {
   border-radius: 8px;
   background: var(--mla-well);
   box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+
+/* Sharing & access ends in a Permissions disclosure: its title is a row title on the rows' edge. */
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"] > details {
+  padding-inline: 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"] > details > summary {
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+/* The well's own padding is the inset: a tracker's settings rows inside it add none. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-source-control-details]
+  [data-slot="settings-row"] {
+  padding-inline: 0;
 }

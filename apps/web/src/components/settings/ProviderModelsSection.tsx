@@ -375,6 +375,7 @@ export function ProviderModelsSection({
               type="button"
               size="xs"
               variant="ghost-muted"
+              data-mns-models-bulk=""
               onClick={() => {
                 setHeldPlacements(new Map());
                 onHiddenModelsChange(

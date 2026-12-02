@@ -79,15 +79,15 @@ function ScrollEdgePreview() {
     <div
       aria-hidden
       data-matter-scroll-edge-preview=""
-      className="pointer-events-none relative mt-3 h-28 overflow-hidden rounded-xl border border-border/60 bg-background select-none"
+      className="pointer-events-none relative mt-3 h-36 overflow-hidden rounded-xl border border-border/60 bg-background select-none"
     >
       <div
         ref={(element) => {
-          if (element) element.scrollTop = 44;
+          if (element) element.scrollTop = element.scrollHeight;
         }}
         className="topbar-scroll-fade h-full overflow-y-auto [scrollbar-width:none]"
       >
-        <div className="space-y-2.5 px-6 pt-6 pb-16 text-sm leading-5 text-foreground/80">
+        <div className="space-y-2.5 px-6 py-6 text-sm leading-5 text-foreground/80">
           <p>{gt("Reconnects now keep their queue. The change in the session store:")}</p>
           <div className="overflow-hidden rounded-lg border border-border/60 font-mono text-xs leading-6">
             {PREVIEW_DIFF.map((line) => (
