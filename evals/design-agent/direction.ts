@@ -9,6 +9,7 @@ import {
   briefText,
   calls,
   type Check,
+  checkBreakpoints,
   checkBriefFirst,
   checkFlexGap,
   checkRealMarks,
@@ -604,6 +605,7 @@ export const gradeCase = (
     readonly kind: "full" | "directed" | "seeded" | "diversity";
     readonly direction?: Direction;
     readonly seed?: Seed;
+    readonly responsive?: boolean;
   },
   steps: ReadonlyArray<Step>,
 ) => {
@@ -620,6 +622,7 @@ export const gradeCase = (
             checkRealMarks(steps),
             ...(entry.direction === undefined ? [] : checkDirection(steps, entry.direction)),
             ...(entry.seed === undefined ? [] : checkSeeded(steps, entry.seed)),
+            ...(entry.responsive ? [checkBreakpoints(steps)] : []),
           ];
   return { pass: checks.every((entry) => entry.pass), checks, fingerprint: fingerprint(steps) };
 };

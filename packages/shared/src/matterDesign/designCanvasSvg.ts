@@ -205,11 +205,17 @@ const SVG_ATTRIBUTES: Readonly<Record<string, Rule>> = {
   spreadMethod: keywords("pad", "reflect", "repeat"),
 };
 
+/** `data-bp-style-` followed by anything but a width (see designCanvasBreakpoints). */
+export const isMalformedDesignBreakpointAttribute = (name: string) =>
+  name.startsWith("data-bp-style-") && !/^data-bp-style-[1-9]\d{1,3}$/.test(name);
+
 /**
  * Why `name="value"` is refused on the SVG element `tag`, or null when it is allowed as written.
  * Data attributes are allowed (the layer's name, hidden and locked flags among them).
  */
 export function designSvgAttributeProblem(tag: string, name: string, value: string): string | null {
+  if (isMalformedDesignBreakpointAttribute(name))
+    return "a breakpoint override is data-bp-style-<width>, the width in whole pixels";
   if (/^data-[a-z0-9_.:-]+$/.test(name)) return null;
   if (/^on/i.test(name)) return "event handlers never run on the canvas";
   if (name.includes(":") || /^xml/i.test(name)) return "XML namespace attributes are not supported";

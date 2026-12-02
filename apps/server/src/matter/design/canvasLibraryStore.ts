@@ -88,6 +88,7 @@ import {
 } from "./designCanvasFrames.ts";
 import type { DesignLayerEditOptions } from "./designCanvasLayers.ts";
 import { readAuthorizedFileBytes } from "./readAuthorizedFileBytes.ts";
+import { assertDesignBreakpoints, patchDesignBreakpoints } from "./canvasBreakpoints.ts";
 
 /** The document plus its asset bytes. */
 const MAX_WORK_BYTES = 8 * 1024 * 1024;
@@ -1179,7 +1180,15 @@ export function makeCanvasLibraryStore(stateDir: string) {
                 .map((frame) => {
                   const patch = patches.get(frame.id);
                   if (!patch) return frame;
+                  const width = patch.width ?? frame.width;
+                  const sized =
+                    patch.breakpoints === undefined
+                      ? (assertDesignBreakpoints(width, frame.breakpoints), frame)
+                      : patchDesignBreakpoints(frame, patch.breakpoints, width);
                   const changedContent =
+                    sized.layers !== frame.layers ||
+                    JSON.stringify(sized.breakpoints ?? []) !==
+                      JSON.stringify(frame.breakpoints ?? []) ||
                     (patch.width !== undefined && patch.width !== frame.width) ||
                     (patch.height !== undefined && patch.height !== frame.height) ||
                     (patch.title !== undefined && patch.title !== frame.title) ||
@@ -1190,7 +1199,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
                       ? patch.heightMode === "hug"
                       : frame.heightMode === "hug" &&
                         (patch.height === undefined || patch.height === frame.height);
-                  const { heightMode: _mode, layoutGrid: _grid, tokenMode, ...unmoded } = frame;
+                  const { heightMode: _mode, layoutGrid: _grid, tokenMode, ...unmoded } = sized;
                   const layoutGrid =
                     patch.layoutGrid === undefined ? frame.layoutGrid : patch.layoutGrid;
                   if (patch.tokenMode) requireTokenMode(work, patch.tokenMode);
@@ -1205,7 +1214,7 @@ export function makeCanvasLibraryStore(stateDir: string) {
                         ...(mode === undefined ? {} : { tokenMode: mode }),
                         x: patch.x ?? frame.x,
                         y: patch.y ?? frame.y,
-                        width: patch.width ?? frame.width,
+                        width,
                         height: patch.height ?? frame.height,
                         title: patch.title ?? frame.title,
                         revision: frame.revision + (changedContent ? 1 : 0),
@@ -1257,14 +1266,15 @@ export function makeCanvasLibraryStore(stateDir: string) {
         )
       ).work,
     /**
-     * Stores measured content heights of hugging frames. A frame edited since it was measured
-     * (another revision) or no longer hugging is left alone: its own edit measures it again.
+     * Stores measured content heights of hugging frames, at their own width or (with `width`) at
+     * one of their breakpoints. A frame edited since it was measured (another revision) or no
+     * longer hugging is left alone: its own edit measures it again.
      */
     fitFrameHeights: async (
       input: {
         workId: string;
         pageId: string;
-        heights: readonly { frameId: string; revision: number; height: number }[];
+        heights: readonly { frameId: string; revision: number; height: number; width?: number }[];
       },
       caller?: CanvasTurnCaller,
     ) =>
@@ -1274,12 +1284,25 @@ export function makeCanvasLibraryStore(stateDir: string) {
           (work) => {
             const page = requirePage(work, input.pageId);
             const fitted = new Map<string, DesignFrame>();
-            for (const { frameId, revision, height } of input.heights) {
+            for (const { frameId, revision, height, width } of input.heights) {
               const frame = page.frames.find((item) => item.id === frameId);
               if (frame?.heightMode !== "hug" || frame.revision !== revision) continue;
-              if (frame.height === height) continue;
-              fitted.set(frameId, { ...frame, height, revision: frame.revision + 1 });
+              const current = fitted.get(frameId) ?? frame;
+              if (width === undefined) {
+                if (current.height !== height) fitted.set(frameId, { ...current, height });
+                continue;
+              }
+              const breakpoint = current.breakpoints?.find((item) => item.width === width);
+              if (!breakpoint || breakpoint.height === height) continue;
+              fitted.set(frameId, {
+                ...current,
+                breakpoints: current.breakpoints!.map((item) =>
+                  item === breakpoint ? { ...item, height } : item,
+                ),
+              });
             }
+            for (const [id, frame] of fitted)
+              fitted.set(id, { ...frame, revision: frame.revision + 1 });
             return {
               work:
                 fitted.size === 0

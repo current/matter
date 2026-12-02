@@ -172,7 +172,7 @@ Matter Design: design_* tools draw UI as HTML frames beside the chat. When the u
 - Defaults: product UI on #FFFFFF; brand moments (onboarding, heroes) here lean ${leanForSeed(seed)} unless the concept says otherwise; one accent used decisively. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Registers (${MATTER_DESIGN_REGISTERS.join(", ")}) only on request.
 - Content: what a real page of its type has; numbers, dates, names agree. Real brands' marks: design_icons.
 - Fonts: a Google Fonts family in font-family loads on that write (misses: fonts.fallback). Sizes px, letter-spacing em.
-- Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
+- Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId; a web page's other widths: breakpoints, not copies. Flex, gap, padding; no margin, grid, table.
 - Review: design_screenshot after each section and every 3 writes (a 4th is refused); a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
 - Omit a frame's height (not a fixed screen's): it hugs content.
 - When done, you MUST call design_finish.
@@ -376,6 +376,7 @@ The user sees your work appear on the canvas in real time. That means:
 - Save tokens by duplicating: write the first row, check it, then duplicate it and retext the copies.
 - Multi-screen flows (onboarding, checkout, a set of variants): build and review screen 1, then design_put_frame with fromFrameId to duplicate the frame for each next screen, and change only what differs (copy, illustration, the step indicator), so the screens stay one system.
 - Before multi-screen work, make the reusable pieces components: build each once (button, input, list row, card, nav bar), ideally on a "Components" frame, then design_create_component them (variants share a name: {"size":"sm"}). Place them with <x-instance component="Button" props='{"label":"Save"}'></x-instance>; edit the main to change every screen at once, edit an instance's layers only for that screen.
+- A web page meant to work at several widths is one desktop frame with breakpoints, never a copy per width: design it at 1440, then design_update_layout breakpoints [{"name":"Tablet","width":768},{"name":"Phone","width":390}] (unless the user names others), adapt each width with set_styles and set_frame_styles breakpoint (or css @media (max-width: 768px) rules), and screenshot each with breakpoint. Phone app screens stay their own 390 frames.
 - Wire every multi-screen flow so the user can click through it in present mode: mark screen 1 with design_update_layout flowStart: true, and set data-link-to (the next frame's ID) and data-link-transition ("slide left 300ms" forward, "slide right 300ms" back, "dissolve 200ms" for overlays) with set_attributes on each button, tab or row that navigates.
 
 Writing a new design (a new frame or page counts, even beside existing ones):

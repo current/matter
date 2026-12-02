@@ -29,6 +29,8 @@ pnpm design-agent --model claude-opus-5-5 --out runs/opus
 - `seeded`: the canvas already holds a finished frame in a distinctive style (cream, spruce, Fraunces and Work Sans, 2px corners) and the chat is linked to it. The new frame must read the canvas first and reuse its ground, fonts, main colour and radii, and the brief must not offer mood candidates.
 - `diversity`: one vague prompt, six samples. Each sample's fonts, ground and accent are fingerprinted (the written primary accent, or the brief's most saturated hex). The case fails when one font or accent hue family appears in more than half the samples; `summary.md` lists every sample.
 
+A case with `responsive: true` (a page that must work on desktop, tablet and phone) also checks **breakpoints**: the agent added breakpoints to one frame with `design_update_layout` and made no second frame (a copy per width fails).
+
 Directed, seeded and diversity samples stop after a few writes (`stopAfterWrites`): the look is set by then.
 
 ## Checks

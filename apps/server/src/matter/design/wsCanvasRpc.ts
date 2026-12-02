@@ -160,9 +160,14 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
     [MATTER_DESIGN_WS_METHODS.layout]: (input: Parameters<CanvasLibraryStore["layout"]>[0]) =>
       rpc(async () => {
         const work = await library.layout(input);
-        // A new width reflows a hugging frame; turning hug on needs its first measurement.
+        // A new width reflows a hugging frame (new breakpoints too); turning hug on needs its
+        // first measurement.
         const reflowed = (input.frames ?? []).filter(
-          (patch) => !patch.remove && (patch.width !== undefined || patch.heightMode === "hug"),
+          (patch) =>
+            !patch.remove &&
+            (patch.width !== undefined ||
+              patch.heightMode === "hug" ||
+              patch.breakpoints !== undefined),
         );
         scheduleHugFit(library, {
           workId: input.workId,

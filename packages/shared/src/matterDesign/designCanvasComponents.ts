@@ -6,6 +6,10 @@ import type {
   DesignLayerTree,
 } from "@t3tools/contracts";
 import { declaredStyles } from "./designCanvasLayers.ts";
+import {
+  designBreakpointStyleAttribute,
+  designBreakpointWidthOfAttribute,
+} from "./designCanvasBreakpoints.ts";
 import { carryDesignKeyframes } from "./designCanvasMotion.ts";
 import { designTextBlockKind } from "./designCanvasText.ts";
 
@@ -35,7 +39,14 @@ const MAX_SWAP_DEPTH = 16;
 export type DesignInstanceOverride =
   /** The `index`th text child (counting text children only) of the main layer `key`. */
   | { kind: "text"; key: string; index: number; text: string }
-  | { kind: "style"; key: string; property: string; value: string | null }
+  /** With `breakpoint`, a property of the layer's override at that width (`data-bp-style-<width>`). */
+  | {
+      kind: "style";
+      key: string;
+      property: string;
+      value: string | null;
+      breakpoint?: number;
+    }
   | { kind: "attribute"; key: string; name: string; value: string | null }
   /** The layer's children were replaced (rich text, added or removed layers): kept as they are. */
   | { kind: "content"; key: string }
@@ -48,7 +59,9 @@ export function designInstanceOverrideId(override: DesignInstanceOverride): stri
     case "text":
       return `text:${override.key}:${override.index}`;
     case "style":
-      return `style:${override.key}:${override.property}`;
+      return override.breakpoint === undefined
+        ? `style:${override.key}:${override.property}`
+        : `style:${override.key}@${override.breakpoint}:${override.property}`;
     case "attribute":
       return `attribute:${override.key}:${override.name}`;
     default:
@@ -62,6 +75,12 @@ const keyOf = (node: DesignLayer | undefined) =>
   node?.type === "element" ? node.attributes[DESIGN_INSTANCE_KEY_ATTRIBUTE] : undefined;
 
 /** Whether the instance's child shows another component than the main's child at its place. */
+/** The attributes holding a layer's declarations, compared per property: `style` and its breakpoint overrides. */
+const isStyleAttribute = (name: string) =>
+  name === "style" || designBreakpointWidthOfAttribute(name) !== null;
+const styleAttributeOf = (breakpoint: number | undefined) =>
+  breakpoint === undefined ? "style" : designBreakpointStyleAttribute(breakpoint);
+
 const isSwapped = (child: DesignLayer, mainChild: DesignLayer) =>
   instanceOf(child) !== undefined && instanceOf(child) !== instanceOf(mainChild);
 
@@ -93,18 +112,28 @@ export function designInstanceOverrides(
     const key = mainNode.id;
     const names = new Set([...Object.keys(mainNode.attributes), ...Object.keys(node.attributes)]);
     for (const name of names) {
-      if (NOT_COMPARED.has(name)) continue;
+      if (NOT_COMPARED.has(name) || isStyleAttribute(name)) continue;
       const value = node.attributes[name];
       if (value !== mainNode.attributes[name])
         overrides.push({ kind: "attribute", key, name, value: value ?? null });
     }
-    const styles = declaredStyles(node.attributes.style ?? "");
-    const mainStyles = declaredStyles(mainNode.attributes.style ?? "");
-    for (const property of new Set([...mainStyles.keys(), ...styles.keys()])) {
-      if (root && PLACEMENT.test(property)) continue;
-      const value = styles.get(property);
-      if (value !== mainStyles.get(property))
-        overrides.push({ kind: "style", key, property, value: value ?? null });
+    for (const name of ["style", ...[...names].filter((item) => item !== "style")]) {
+      if (!isStyleAttribute(name)) continue;
+      const width = designBreakpointWidthOfAttribute(name);
+      const styles = declaredStyles(node.attributes[name] ?? "");
+      const mainStyles = declaredStyles(mainNode.attributes[name] ?? "");
+      for (const property of new Set([...mainStyles.keys(), ...styles.keys()])) {
+        if (root && PLACEMENT.test(property)) continue;
+        const value = styles.get(property);
+        if (value !== mainStyles.get(property))
+          overrides.push({
+            kind: "style",
+            key,
+            property,
+            value: value ?? null,
+            ...(width === null ? {} : { breakpoint: width }),
+          });
+      }
     }
     if (!sameShape(node, mainNode, instance.nodes, main.nodes)) {
       overrides.push({ kind: "content", key });
@@ -158,7 +187,8 @@ export function materializeDesignInstance(
   const { main, instance, newId } = input;
   const nodes: DesignLayer[] = [];
   const texts = new Map<string, Map<number, string>>();
-  const styleOverrides = new Map<string, Map<string, string | null>>();
+  /** Per main layer, per style attribute (`style` or a breakpoint override), property → value. */
+  const styleOverrides = new Map<string, Map<string, Map<string, string | null>>>();
   const attributeOverrides = new Map<string, Map<string, string | null>>();
   const content = new Set<string>();
   const swaps = new Map<string, string>();
@@ -170,9 +200,14 @@ export function materializeDesignInstance(
   for (const override of input.overrides ?? []) {
     if (override.kind === "text")
       (at(texts, override.key) as Map<number, string>).set(override.index, override.text);
-    else if (override.kind === "style")
-      at(styleOverrides, override.key).set(override.property, override.value);
-    else if (override.kind === "attribute")
+    else if (override.kind === "style") {
+      let byAttribute = styleOverrides.get(override.key);
+      if (!byAttribute) styleOverrides.set(override.key, (byAttribute = new Map()));
+      const name = styleAttributeOf(override.breakpoint);
+      let entry = byAttribute.get(name);
+      if (!entry) byAttribute.set(name, (entry = new Map()));
+      entry.set(override.property, override.value);
+    } else if (override.kind === "attribute")
       at(attributeOverrides, override.key).set(override.name, override.value);
     else if (override.kind === "content") content.add(override.key);
     else swaps.set(override.key, override.componentId);
@@ -191,36 +226,49 @@ export function materializeDesignInstance(
     const id = current?.id ?? newId();
     const children: string[] = [];
     const attributes: Record<string, string> = {};
-    const styles = new Map(declaredStyles(mainNode.attributes.style ?? ""));
-    if (root)
-      for (const property of styles.keys()) if (PLACEMENT.test(property)) styles.delete(property);
-    for (const [property, value] of styleOverrides.get(mainNode.id) ?? []) {
-      if (value === null) styles.delete(property);
-      else styles.set(property, value);
-    }
-    if (root && current)
-      for (const [property, value] of declaredStyles(current.attributes.style ?? ""))
-        if (PLACEMENT.test(property)) styles.set(property, value);
-    // An unchanged style keeps its exact text, so a refresh that changes nothing writes nothing.
-    const ownStyles = current ? declaredStyles(current.attributes.style ?? "") : null;
-    const style =
-      ownStyles !== null &&
-      ownStyles.size === styles.size &&
-      [...styles].every(([property, value]) => ownStyles.get(property) === value)
-        ? (current!.attributes.style ?? "")
-        : !root && !styleOverrides.has(mainNode.id)
-          ? (mainNode.attributes.style ?? "")
+    /** One style attribute as the main writes it, with this instance's overrides and placement. */
+    const styleOf = (name: string) => {
+      const styles = new Map(declaredStyles(mainNode.attributes[name] ?? ""));
+      if (root)
+        for (const property of styles.keys()) if (PLACEMENT.test(property)) styles.delete(property);
+      const overridden = styleOverrides.get(mainNode.id)?.get(name);
+      for (const [property, value] of overridden ?? []) {
+        if (value === null) styles.delete(property);
+        else styles.set(property, value);
+      }
+      if (root && current)
+        for (const [property, value] of declaredStyles(current.attributes[name] ?? ""))
+          if (PLACEMENT.test(property)) styles.set(property, value);
+      // An unchanged style keeps its exact text, so a refresh that changes nothing writes nothing.
+      const ownStyles = current ? declaredStyles(current.attributes[name] ?? "") : null;
+      return ownStyles !== null &&
+        ownStyles.size === styles.size &&
+        [...styles].every(([property, value]) => ownStyles.get(property) === value)
+        ? (current!.attributes[name] ?? "")
+        : !root && !overridden
+          ? (mainNode.attributes[name] ?? "")
           : serializeStyles(styles);
+    };
+    const styleNames = new Set(["style"]);
+    for (const name of Object.keys(mainNode.attributes))
+      if (isStyleAttribute(name)) styleNames.add(name);
+    for (const name of styleOverrides.get(mainNode.id)?.keys() ?? []) styleNames.add(name);
+    if (root && current)
+      for (const name of Object.keys(current.attributes))
+        if (isStyleAttribute(name)) styleNames.add(name);
+    const styles = new Map([...styleNames].map((name) => [name, styleOf(name)]));
     for (const [name, value] of Object.entries(mainNode.attributes)) {
       if (name === DESIGN_INSTANCE_KEY_ATTRIBUTE || (root && name === DESIGN_INSTANCE_OF_ATTRIBUTE))
         continue;
-      if (name === "style") {
-        if (style) attributes.style = style;
+      if (isStyleAttribute(name)) {
+        const style = styles.get(name);
+        if (style) attributes[name] = style;
         continue;
       }
       attributes[name] = value;
     }
-    if (style && attributes.style === undefined) attributes.style = style;
+    for (const [name, style] of styles)
+      if (style && attributes[name] === undefined) attributes[name] = style;
     for (const [name, value] of attributeOverrides.get(mainNode.id) ?? []) {
       if (value === null) delete attributes[name];
       else attributes[name] = value;

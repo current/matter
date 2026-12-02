@@ -2770,3 +2770,52 @@ it("links a frame to its live page through design_update_layout, and null clears
   await call("design_update_layout", { ...page, frames: [{ id: "home", liveUrl: null }] });
   expect(await readHome()).not.toHaveProperty("liveUrl");
 });
+
+it("adapts a frame at its breakpoints and screenshots each width", async () => {
+  const { store, invoke } = await setup();
+  jsonOf(await invoke("design_create_canvas", { id: "work", title: "Work" }));
+  const put = jsonOf(
+    await invoke("design_put_frame", {
+      ...page,
+      frame: {
+        id: "home",
+        title: "Home",
+        html: '<section class="hero">Hi</section>',
+        css: ".hero{display:flex;padding:96px} @media (max-width: 600px){.hero{padding:16px}}",
+        width: 1440,
+        height: 900,
+        expectedRevision: 0,
+      },
+    }),
+  );
+  // Overrides at a width that is not a breakpoint are kept, and the notice says to add it.
+  expect(put.notice).toContain("Overrides at 600px are not breakpoints of this frame (none)");
+  jsonOf(
+    await invoke("design_update_layout", {
+      ...page,
+      frames: [
+        {
+          id: "home",
+          breakpoints: [
+            { name: "Tablet", width: 768 },
+            { name: "Phone", width: 390 },
+          ],
+        },
+      ],
+    }),
+  );
+  const read = jsonOf(await invoke("design_read_canvas", page));
+  expect(read.page.frames[0].breakpoints).toEqual([
+    { name: "Tablet", width: 768 },
+    { name: "Phone", width: 390 },
+  ]);
+  const requests = openWindow(store, () => ({ png: pngBase64(390, 200), width: 390, height: 200 }));
+  const shot = await invoke("design_screenshot", { ...page, frameId: "home", breakpoint: 390 });
+  expect(shot.isError, textOf(shot)).not.toBe(true);
+  expect(requests[0]).toMatchObject({ frameId: "home", width: 390 });
+  expect(JSON.parse((shot.content[0] as { text: string }).text)).toMatchObject({
+    breakpoint: 390,
+  });
+  const missing = await invoke("design_screenshot", { ...page, frameId: "home", breakpoint: 600 });
+  expect(textOf(missing)).toContain("no 600px breakpoint; its breakpoints: 768px (Tablet)");
+});
