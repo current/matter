@@ -274,36 +274,9 @@ html[data-matter-native]
 html[data-matter-native] {
   --mla-accent-fill: oklch(from var(--mk-accent) min(l, 0.57) c h);
 }
-html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"],
-html[data-matter-native] [data-matter-feed-card="ask"] [data-slot="button"][data-variant="default"],
-html[data-matter-native]
-  :is(
-    [data-v2-item-type="handoff_request"],
-    [data-v2-item-type="link_request"],
-    [data-v2-item-type="secret_request"],
-    [data-v2-item-type="feedback_request"]
-  )
-  [data-slot="button"][data-variant="default"],
+/* The push buttons' accent default takes it in native-mac.css. */
 html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
   background: var(--mla-accent-fill);
-}
-html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
-html[data-matter-native]
-  [data-matter-feed-card="ask"]
-  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
-html[data-matter-native]
-  :is(
-    [data-v2-item-type="handoff_request"],
-    [data-v2-item-type="link_request"],
-    [data-v2-item-type="secret_request"],
-    [data-v2-item-type="feedback_request"]
-  )
-  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--mla-accent-fill) 88%, black);
 }
 
 /* ---------- Code ---------- */
