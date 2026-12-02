@@ -263,6 +263,14 @@
       "types": "./src/matter/messageReply.ts",
       "default": "./src/matter/messageReply.ts"
     },
+    "./matter/thread-recap": {
+      "types": "./src/matter/threadRecap.ts",
+      "default": "./src/matter/threadRecap.ts"
+    },
+    "./matter/thread-menu": {
+      "types": "./src/matter/threadMenu.ts",
+      "default": "./src/matter/threadMenu.ts"
+    },
     "./t3ToolSummary": {
       "types": "./src/t3ToolSummary.ts",
       "default": "./src/t3ToolSummary.ts"

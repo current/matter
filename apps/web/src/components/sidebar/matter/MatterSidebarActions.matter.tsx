@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import {
+  MATTER_MARK_READ_MENU_ID,
+  withMatterMarkRead,
+} from "@t3tools/client-runtime/matter/thread-menu";
 import { AuthOrchestrationOperateScope, type ContextMenuItem } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -238,7 +242,7 @@ function MatterContextMenu<Id extends string>({
   );
 }
 
-type MatterThreadMenuId = ThreadActionMenuId | "matter:mark-read";
+type MatterThreadMenuId = ThreadActionMenuId | typeof MATTER_MARK_READ_MENU_ID;
 
 function ThreadMenu({
   model,
@@ -271,18 +275,12 @@ function ThreadMenu({
   });
   const menu = readMenu();
   if (menu === null) return null;
-  // Upstream offers Mark unread only; an unread row gets its reverse in the same place.
-  const markRead: ContextMenuItem<MatterThreadMenuId> = {
-    id: "matter:mark-read",
+  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
+  const items = withMatterMarkRead(upstream, item.unread, {
+    id: MATTER_MARK_READ_MENU_ID,
     label: gt("Mark as read"),
     icon: "mail",
-  };
-  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
-  const items = !item.unread
-    ? upstream
-    : upstream.some((entry) => entry.id === "mark-unread")
-      ? upstream.map((entry) => (entry.id === "mark-unread" ? markRead : entry))
-      : upstream.flatMap((entry) => (entry.id === "rename" ? [entry, markRead] : [entry]));
+  });
   return (
     <MatterContextMenu
       open={open}
@@ -292,7 +290,7 @@ function ThreadMenu({
       onClose={model.actions.closeMenu}
       onClosed={onClosed}
       onSelect={(id) => {
-        if (id === "matter:mark-read") {
+        if (id === MATTER_MARK_READ_MENU_ID) {
           markThreadRead(item.ref, new Date().toISOString());
           return;
         }
