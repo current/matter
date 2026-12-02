@@ -572,7 +572,7 @@ export function AddProviderInstanceDialog({
                               <T>Search registry</T>
                             </Button>
                           </div>
-                          <SettingsGroup variant="plain">
+                          <SettingsGroup data-mns-row-group="" variant="plain">
                             <ProviderSettingsForm
                               definition={driverOption}
                               value={configDraft}
@@ -658,6 +658,7 @@ export function AddProviderInstanceDialog({
               ) : null}
 
               <SettingsGroup
+                data-mns-row-group=""
                 variant="plain"
                 className={cn(wizardStep !== identityStep && "hidden")}
               >
@@ -742,7 +743,11 @@ export function AddProviderInstanceDialog({
               </SettingsGroup>
 
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
+                <SettingsGroup
+                  data-mns-row-group=""
+                  variant="plain"
+                  className={cn(wizardStep !== 2 && "hidden")}
+                >
                   <ProviderSettingsForm
                     definition={driverOption}
                     value={configDraft}

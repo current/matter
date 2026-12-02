@@ -200,6 +200,7 @@ export function CustomModelEditor({
   const renderDescriptor = (descriptor: EditorDescriptor, index: number) => (
     <div
       key={descriptor.key}
+      data-mns-model-option=""
       className="flex flex-col gap-2 rounded-md border border-border/60 bg-background/40 p-2.5"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -306,6 +307,7 @@ export function CustomModelEditor({
 
   return (
     <div
+      data-mns-model-editor=""
       className="mx-2 mt-1 mb-2 flex flex-col gap-3 rounded-md border border-border bg-muted/20 p-3"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -320,7 +322,7 @@ export function CustomModelEditor({
         handleSave();
       }}
     >
-      <div className="flex flex-col gap-1">
+      <div data-mns-model-editor-name="" className="flex flex-col gap-1">
         <label htmlFor={domId("name")} className="text-xs text-muted-foreground">
           <T>Display name</T>
         </label>
@@ -400,7 +402,7 @@ export function CustomModelEditor({
 
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
-      <div className="flex gap-2">
+      <div data-mns-model-editor-actions="" className="flex gap-2">
         <Button size="sm" variant="outline" onClick={handleSave}>
           {gt("Save", { $context: "verb" })}
         </Button>

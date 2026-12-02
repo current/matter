@@ -123,7 +123,7 @@ function ProjectIconPickerBody({
           <T>Choose an icon, emoji, or monogram.</T>
         </DialogDescription>
       </DialogHeader>
-      <DialogPanel className="flex min-h-0 flex-col">
+      <DialogPanel data-mns-icon-picker="" className="flex min-h-0 flex-col">
         <ToggleGroup
           aria-label={gt("Icon type")}
           variant="segmented"
@@ -145,7 +145,7 @@ function ProjectIconPickerBody({
         </ToggleGroup>
 
         {mode !== "emoji" ? (
-          <div>
+          <div data-mns-icon-colors="">
             <div className="mb-2 text-xs font-medium text-muted-foreground">
               <T>Color</T>
             </div>
@@ -193,7 +193,7 @@ function ProjectIconPickerBody({
             />
             {/* A fixed height keeps the centered dialog still as results change; the wrapper
                 sizes it because ScrollArea's own `size-full` beats a height class. */}
-            <div className="h-64">
+            <div data-mns-icon-well="" className="h-64">
               <ScrollArea scrollFade>
                 {icons.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted-foreground">
@@ -248,7 +248,7 @@ function ProjectIconPickerBody({
           </div>
         ) : (
           <>
-            <ScrollArea scrollFade className="max-h-64">
+            <ScrollArea data-mns-icon-well="" scrollFade className="max-h-64">
               <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
                 {PROJECT_EMOJIS.map((option) => (
                   <button

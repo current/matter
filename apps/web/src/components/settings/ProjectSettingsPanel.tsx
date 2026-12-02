@@ -460,7 +460,7 @@ function ProjectDetail({
     </div>
   );
   const checkoutChoices = (
-    <SettingsSection title={gt("Checkouts")}>
+    <SettingsSection data-mns-project-section="" title={gt("Checkouts")}>
       <p data-matter-group-note="" className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         <T>
           Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
@@ -696,7 +696,7 @@ function ProjectDetail({
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
-        <SettingsSection title={gt("Danger")}>
+        <SettingsSection data-mns-project-section="" title={gt("Danger")}>
           <SettingsRow
             title={
               hasOtherMembers

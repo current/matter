@@ -283,6 +283,7 @@ function SnoozePresetList(props: {
 
   return (
     <div
+      data-mns-snooze-list=""
       className="flex flex-col gap-1.5 pt-3 pb-2"
       onBlur={(event) => {
         const list = event.currentTarget;
@@ -303,6 +304,7 @@ function SnoozePresetList(props: {
             key={props.keys[index]}
             role="group"
             aria-label={gt("Snooze option {number}", { number: index + 1 })}
+            data-mns-snooze-option=""
             className="flex flex-wrap items-center gap-2"
           >
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
@@ -327,12 +329,12 @@ function SnoozePresetList(props: {
           </div>
         );
       })}
-      <p className="text-xs text-muted-foreground">
+      <p data-mns-snooze-note="" className="text-xs text-muted-foreground">
         {menuOrder.length === 0
           ? gt("Menus offer only Custom…")
           : gt("Menu now: {options}", { options: menuOrder.join(" · ") })}
       </p>
-      <div>
+      <div data-mns-snooze-add="">
         <Button
           variant="ghost-muted"
           size="compact"
@@ -445,6 +447,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <NumberField
+        data-mns-stepper=""
         size="sm"
         className="w-32"
         min={1}

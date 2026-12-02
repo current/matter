@@ -109,6 +109,7 @@ export function AddUsageLimitSourceDialog({
         <DialogPanel>
           <form
             id={formId}
+            data-mns-form=""
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();

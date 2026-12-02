@@ -1,0 +1,1763 @@
+/* Native Mac, settings batch 3: the dialogs and pickers Settings opens (themes, providers,
+   connections, projects, secrets, scheduled tasks), scoped under html[data-matter-native].
+
+   Dialogs portal outside [data-mla-settings], so their rules key on hooks, not the page scope.
+   The shared vocabulary comes first; each area's section after it uses it:
+   - [data-mns-choice]: a group of mode cards (aria-pressed buttons) drawn as a segmented
+     control, the selected card's description captioned under the track.
+   - [data-mns-form]: a grouped form, rows with the label on the left and the control on the
+     right, on the raised group the account sheets use (--mnpa-group: the card, a light tint in a
+     dark sheet). [data-mns-form-rows] marks a wrapper whose
+     children are rows of the same form (it dissolves).
+   - [data-mns-action]: a dialog body's own submit button, a push button at the trailing edge
+     instead of a full-width bar. */
+
+html[data-matter-native] {
+  --mns-form-label: 128px;
+  --mns-form-radius: 13px;
+  /* A recessed well nested in a page card (snooze options, the custom model editor, icon grid). */
+  --mns-well-radius: 10px;
+}
+
+/* ======================================================================================
+   Shared: segmented mode choice
+   ====================================================================================== */
+
+html[data-matter-native] [data-mns-choice] {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+/* The selected card's description is captioned under the track, in up to two lines: the track
+   reserves both, so a translation that wraps never runs into the form below. */
+html[data-matter-native] [data-mns-choice] {
+  --mns-choice-caption-line: 16px;
+}
+html[data-matter-native] [data-mns-choice]:has(> [aria-pressed="true"] [data-mns-choice-text]) {
+  margin-bottom: calc(7px + 2 * var(--mns-choice-caption-line) + 10px);
+}
+html[data-matter-native] [data-mns-choice] > button {
+  display: flex;
+  min-height: 26px;
+  min-width: 132px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--mk-radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mns-choice] > button:hover:not([aria-pressed="true"]) {
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-mns-choice] > button[aria-pressed="true"] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-mns-choice] > button:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+/* The card's icon well becomes a bare glyph and its title the segment label. */
+html[data-matter-native] [data-mns-choice] [data-mns-choice-icon] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+html[data-matter-native] [data-mns-choice] [data-mns-choice-icon] svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-mns-choice] [data-mns-choice-title] {
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-mns-choice] [data-mns-choice-text] {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mns-choice] > [aria-pressed="true"] [data-mns-choice-text] {
+  top: calc(100% + 7px);
+  left: 50%;
+  display: -webkit-box;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 64px));
+  translate: -50% 0;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  clip-path: none;
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: var(--mns-choice-caption-line);
+  text-align: center;
+  white-space: normal;
+}
+
+/* A choice built as a radio group (role="radio", aria-checked) selects the same way. */
+html[data-matter-native] [data-mns-choice] > button[aria-checked="true"] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-mns-choice] > button[role="radio"] {
+  flex-direction: row;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+/* The kit fills a dark dialog's .bg-background controls; an unselected segment stays on the track. */
+html[data-matter-native] [data-mns-choice] > button[role="radio"]:not([aria-checked="true"]) {
+  background: none;
+}
+html[data-matter-native] [data-mns-choice] > button[role="radio"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ======================================================================================
+   Shared: grouped form
+   ====================================================================================== */
+
+/* The rows draw the group themselves, so an error or the form's own button that upstream keeps in
+   the same wrapper sits under the group instead of inside it. */
+html[data-matter-native] [data-mns-form] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+/* Upstream spaces the wrapper's children (space-y-*); the rows close up instead. */
+html[data-matter-native] :is([data-mns-form], [data-mns-form-rows]) > * {
+  margin-block: 0;
+}
+html[data-matter-native]
+  [data-mns-form]
+  > :is([data-mns-action], [data-mns-form-note], [data-slot="alert"]) {
+  margin-top: 12px;
+}
+html[data-matter-native] [data-mns-form-rows] {
+  display: contents;
+}
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block]
+  ) {
+  display: grid;
+  min-height: 40px;
+  grid-template-columns: var(--mns-form-label) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 4px 6px 4px 14px;
+  background-color: var(--mnpa-group);
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 14px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 28px) 1px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+/* First row: top corners and edge, no divider. */
+html[data-matter-native]
+  [data-mns-form]
+  > :first-child:not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"]
+  ),
+html[data-matter-native] [data-mns-form] > [data-mns-form-rows]:first-child > :first-child {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+/* Last row: no row (or row wrapper) follows it. */
+html[data-matter-native]
+  [data-mns-form]
+  > :not([data-mns-form-rows], [data-mns-action], [data-mns-form-note], [data-slot="alert"]):not(
+    :has(~ :not([data-mns-action], [data-mns-form-note], [data-slot="alert"]))
+  ),
+html[data-matter-native]
+  [data-mns-form]
+  > [data-mns-form-rows]:not(
+    :has(~ :not([data-mns-action], [data-mns-form-note], [data-slot="alert"]))
+  )
+  > :last-child:not([data-mns-form-note], [data-slot="alert"]) {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+/* A one-row form is both. */
+html[data-matter-native]
+  [data-mns-form]
+  > :first-child:not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"]
+  ):not(:has(~ :not([data-mns-action], [data-mns-form-note], [data-slot="alert"]))) {
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+/* The row's label, then its control (anything after it spans the control column). */
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block],
+    [data-mns-form-check]
+  )
+  > :first-child {
+  margin: 0;
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block],
+    [data-mns-form-check]
+  )
+  > :nth-child(n + 3) {
+  grid-column: 2;
+}
+/* A row's own text field sits flush, like a grouped form's text fields (a host search field's
+   autocomplete wraps it one level deeper); hover shows it and focus keeps the kit ring. An invalid
+   field keeps its red edge, and number, time and date fields keep their bezel for their built-in
+   controls. */
+html[data-matter-native]
+  :is(
+    :is([data-mns-form], [data-mns-form-rows]) > * > [data-slot="input-control"],
+    :is([data-mns-form], [data-mns-form-rows])
+      > *
+      > *
+      > [data-slot="input-control"]:has([data-slot="autocomplete-input"])
+  ):not(
+    :focus-within,
+    :has([aria-invalid="true"], input:is([type="time"], [type="date"], [type="number"]))
+  ) {
+  border-color: transparent;
+  background-color: transparent;
+}
+html[data-matter-native]
+  :is(
+    :is([data-mns-form], [data-mns-form-rows]) > * > [data-slot="input-control"],
+    :is([data-mns-form], [data-mns-form-rows])
+      > *
+      > *
+      > [data-slot="input-control"]:has([data-slot="autocomplete-input"])
+  ):hover:not(
+    :focus-within,
+    :has([aria-invalid="true"], input:is([type="time"], [type="date"], [type="number"]))
+  ) {
+  background-color: var(--mla-hover);
+}
+/* A note under the form is a footnote in the form's lane; an error note keeps the error ink. */
+html[data-matter-native] [data-mns-form-note] {
+  margin-top: 6px;
+  padding-inline: 14px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-mns-form-note="error"] {
+  color: var(--destructive);
+}
+html[data-matter-native] [data-mns-form-note="warning"] {
+  color: var(--warning);
+}
+/* A note right under a form closes up to it (upstream spaces the wrapper's children). */
+html[data-matter-native] [data-mns-form]:has(+ [data-mns-form-note]) {
+  margin-block-end: 0;
+}
+
+/* A phone's sheet has no room for a label column: each row stacks its label over its field. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    :is([data-mns-form], [data-mns-form-rows])
+    > :not(
+      [data-mns-form-rows],
+      [data-mns-action],
+      [data-mns-form-note],
+      [data-slot="alert"],
+      [data-mns-form-block],
+      [data-mns-form-check]
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding-block: 8px;
+  }
+  html[data-matter-native]
+    :is([data-mns-form], [data-mns-form-rows])
+    > :not(
+      [data-mns-form-rows],
+      [data-mns-action],
+      [data-mns-form-note],
+      [data-slot="alert"],
+      [data-mns-form-block],
+      [data-mns-form-check]
+    )
+    > :nth-child(n + 3) {
+    grid-column: 1;
+  }
+}
+
+/* A form can carry notes, alerts and whole blocks
+   (a machine list, a permissions list) between their rows. A row run between two of those is its
+   own group, so a note stays a footnote under the rows it describes. */
+html[data-matter-native]
+  [data-mns-form][data-mns-form]
+  > [data-mns-form-block][data-mns-form-block] {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mns-form]
+  > [data-mns-form-block][data-mns-form-block]:not(:first-child) {
+  margin-top: 18px;
+}
+html[data-matter-native] [data-mns-form] > [data-mns-form-note][data-mns-form-note] {
+  margin-top: 6px;
+}
+html[data-matter-native]
+  [data-mns-form]
+  > :is([data-mns-form-note], [data-slot="alert"]):first-child {
+  margin-top: 0;
+}
+/* The first row of a run: after a note, an alert or a block. */
+html[data-matter-native]
+  [data-mns-form]
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block]
+  ):is(:first-child, :is([data-mns-form-note], [data-slot="alert"], [data-mns-form-block]) + *) {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mns-form]
+  > :is([data-mns-form-note], [data-slot="alert"], [data-mns-form-block])
+  + :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block]
+  ) {
+  margin-top: 18px;
+}
+/* The last row of a run: before a note, an alert or a block. */
+html[data-matter-native]
+  [data-mns-form]
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block]
+  ):is(:last-child, :has(+ :is([data-mns-form-note], [data-slot="alert"], [data-mns-form-block]))) {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mns-form]
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block]
+  ):is(:first-child, :is([data-mns-form-note], [data-slot="alert"], [data-mns-form-block]) + *):is(
+    :last-child,
+    :has(+ :is([data-mns-form-note], [data-slot="alert"], [data-mns-form-block]))
+  ) {
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+
+/* A pop-up in a row sits flush like the row's text fields; hover, open and focus show it. */
+html[data-matter-native]
+  [data-mns-form]
+  :is(
+    [data-slot="select-trigger"]:not([data-variant="ghost"]),
+    :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+        [aria-haspopup],
+        [aria-expanded]
+      )
+  ):not(:focus-visible, [data-popup-open]) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mns-form]
+  :is(
+    [data-slot="select-trigger"]:not([data-variant="ghost"]),
+    :is([data-slot="button"], [data-slot="combobox-trigger"])[data-variant="outline"]:is(
+        [aria-haspopup],
+        [aria-expanded]
+      )
+  ):hover:not(:focus-visible, [data-popup-open]) {
+  background-color: var(--mla-hover);
+}
+/* A row's help text (a third child) reads as a caption under its field. */
+html[data-matter-native]
+  [data-mns-form]
+  > :not(
+    [data-mns-form-rows],
+    [data-mns-action],
+    [data-mns-form-note],
+    [data-slot="alert"],
+    [data-mns-form-block],
+    [data-mns-form-check]
+  )
+  > :nth-child(n + 3) {
+  margin-top: 0;
+  /* On the field's text: the kit field's 11px padding plus its 1px edge. */
+  padding: 0 0 6px 12px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-mns-form] > * > [role="alert"]:nth-child(n + 3) {
+  color: var(--destructive);
+}
+
+/* A checkbox row: the box leads, its title and description follow, as in a System Settings group. */
+html[data-matter-native] [data-mns-form] > [data-mns-form-check] {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-mns-form] > [data-mns-form-check] > [data-slot="checkbox"] {
+  margin-top: 2px;
+}
+
+/* ======================================================================================
+   Shared: a dialog body's own submit button
+   ====================================================================================== */
+
+html[data-matter-native] [data-mns-action][data-slot="button"] {
+  display: flex;
+  width: auto;
+  margin-inline-start: auto;
+  padding-inline: 12px;
+}
+/* A phone's sheet keeps full-width buttons, like its footer's. */
+@media (max-width: 639px) {
+  html[data-matter-native] [data-mns-action][data-slot="button"] {
+    width: 100%;
+  }
+}
+
+/* ======================================================================================
+   Connections & access
+   ====================================================================================== */
+
+/* Label left and field right needs a sheet's width: placeholders such as "From Sharing & access
+   there, or t3 pair" and labels such as "Client label (optional)" fit whole. */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-slot="dialog-popup"]:has([data-mns-form="conn"]) {
+    max-width: 512px;
+  }
+}
+html[data-matter-native] [data-mns-form="conn"] {
+  --mns-form-label: 152px;
+}
+/* Lists of checkable rows (machines to link, a pairing link's permissions, ChatGPT accounts) are inset groups in
+   the form's well, split by inset hairlines. */
+html[data-matter-native] [data-mns-list] {
+  gap: 0;
+  border: 0;
+  border-radius: var(--mns-form-radius);
+  background: var(--mnpa-group);
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-list] > * {
+  border-width: 0;
+  border-radius: 0;
+}
+/* Rows divide on the text rail, past the leading checkbox or radio (16px) and its 12px gap. */
+html[data-matter-native] [data-mns-list] > * + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 42px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 56px) 1px;
+}
+html[data-matter-native] [data-mns-list] > :first-child {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+}
+html[data-matter-native] [data-mns-list] > :last-child {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+}
+html[data-matter-native] [data-mns-list-row] {
+  min-height: 40px;
+  padding-inline: 14px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-mns-list-row]:hover {
+  background-color: var(--mla-hover);
+}
+html[data-matter-native] [data-mns-list-row]:has([data-slot="checkbox"][data-disabled]) {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mns-list-row]:has([data-slot="checkbox"][data-disabled]):hover {
+  background-color: transparent;
+}
+
+/* Where a pairing link's QR code points: one inset group of rows, the chosen one checked. */
+html[data-matter-native] [data-mns-radio-list] > * {
+  margin-block: 0;
+}
+html[data-matter-native] [data-mns-radio-list] > p {
+  padding: 0 0 6px 2px;
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"] {
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--mnpa-group);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"] + [role="radio"] {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 12px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 24px) 1px;
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]:first-of-type {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]:last-child {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]:hover {
+  background-color: color-mix(in srgb, var(--mnpa-group), var(--foreground) 5%);
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"]::after {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-inline-start: auto;
+}
+html[data-matter-native] [data-mns-radio-list] > [role="radio"][aria-checked="true"]::after {
+  background: var(--mk-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.4 4.8 9 10 3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* The pairing URL with its copy button sits in the same well. */
+html[data-matter-native] [data-mns-url] {
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--mns-form-radius);
+  background: var(--mnpa-group);
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+
+/* A failed connection's details open on the row's text rail in a recessed well, like an add-on's
+   settings: hops with their result, what to try, then the facts as a label and value list. */
+html[data-matter-native] [data-mns-diagnosis] {
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+html[data-matter-native] [data-mns-hop] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mns-hop] > [aria-hidden] {
+  font-weight: 600;
+}
+html[data-matter-native] [data-mns-hop="ok"] > [aria-hidden] {
+  color: var(--success);
+}
+html[data-matter-native] [data-mns-hop="failed"] {
+  color: var(--destructive);
+}
+html[data-matter-native] [data-mns-facts] {
+  row-gap: 2px;
+  padding-top: 10px;
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+html[data-matter-native] [data-mns-facts] dt {
+  color: var(--mla-ink-3);
+  font-family: var(--font-sans);
+}
+
+/* ====================== (end Connections & access) ====================== */
+
+/* ======================================================================================
+   Themes
+   ====================================================================================== */
+
+/* The theme editor is an inspector panel: its name and appearance are one grouped form, its
+   colors grouped rows in the same recessed well, each with a color well (NSColorWell's bezel
+   around the swatch) and a flush hex field. The color picker is a kit popup with inline-labelled
+   fields, Custom CSS and Theme JSON are code wells like the work log's, and community search
+   results are rows of one raised card. */
+
+/* ---------- Editor: sections ---------- */
+
+/* The body's sections stand apart; a save error reads as the form's footnote under its group. */
+html[data-matter-native] [data-theme-editor-body] {
+  display: flex;
+  flex-direction: column;
+}
+html[data-matter-native] [data-theme-editor-body] > * {
+  margin: 0 0 18px;
+}
+html[data-matter-native] [data-theme-editor-body] > :last-child {
+  margin-bottom: 0;
+}
+html[data-matter-native] [data-theme-editor-field] {
+  order: -1;
+}
+html[data-matter-native] [data-theme-editor-field]:nth-child(1 of [data-theme-editor-field]) {
+  margin-bottom: 0;
+}
+html[data-matter-native] [data-theme-editor-error] {
+  margin-top: -12px;
+  padding-inline: 14px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Colors and Custom CSS head their groups like inspector sections. */
+html[data-matter-native] [data-theme-editor-colors-head] {
+  align-items: center;
+  padding-inline-start: 2px;
+}
+/* Without Advanced's filter, the switch takes only its own width so the hint stays on one line. */
+html[data-matter-native] [data-theme-editor-colors-head]:not(:has([data-slot="input-control"])) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+html[data-matter-native] [data-theme-editor-colors-head] h3,
+html[data-matter-native] [data-theme-editor-disclosure] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-theme-editor-colors-head] p {
+  margin-top: 1px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-theme-editor-colors-head] label {
+  align-self: center;
+  padding-top: 0;
+  color: var(--mla-ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+/* The advanced filter is a filled search field. */
+html[data-matter-native] [data-theme-editor-colors-head] [data-slot="input-control"] {
+  border-color: transparent;
+  background-color: var(--mk-fill);
+}
+html[data-matter-native]
+  [data-theme-editor-colors-head]
+  [data-slot="input-control"]:hover:not(:has(:focus-visible)) {
+  border-color: transparent;
+  background-color: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-theme-editor-disclosure][data-slot="button"] {
+  height: 24px;
+  background: none;
+  gap: 4px;
+  margin-inline-start: -4px;
+  padding-inline: 4px 6px;
+}
+html[data-matter-native] [data-theme-editor-disclosure][data-slot="button"]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-theme-editor-disclosure][data-slot="button"] svg {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-theme-editor-note] {
+  padding-inline: 2px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* ---------- Editor: grouped rows ---------- */
+
+/* The editor is a raised panel, not a sheet, so in dark its groups take the sheets' light tint
+   too; the card colour would sit below the panel. */
+html.dark[data-matter-native] [data-theme-editor-body] {
+  --mnpa-group: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+/* Name, appearance and each color list draw one group in the recessed well, as [data-mns-form]
+   does in dialogs: rows split on a hairline inset to the labels. */
+html[data-matter-native] :is([data-theme-editor-field], [data-theme-color-list] > *) {
+  min-height: 40px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 0;
+  background-color: var(--mnpa-group);
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 14px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 28px) 1px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native] [data-theme-color-list] {
+  gap: 0;
+}
+html[data-matter-native]
+  :is(
+    [data-theme-editor-field]:nth-child(1 of [data-theme-editor-field]),
+    [data-theme-color-list] > :first-child
+  ) {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native]
+  :is(
+    [data-theme-editor-field]:nth-last-child(1 of [data-theme-editor-field]),
+    [data-theme-color-list] > :last-child
+  ) {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+html[data-matter-native] [data-theme-color-list] > :only-child {
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+html[data-matter-native] [data-theme-editor-field] > :first-child,
+html[data-matter-native] [data-theme-color-label] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+html[data-matter-native] [data-theme-color-label]:hover {
+  color: var(--mla-ink);
+}
+
+/* Fields sit flush in their row until hovered or focused; an invalid hex keeps its edge. */
+html[data-matter-native]
+  :is([data-theme-editor-field], [data-theme-color-role])
+  [data-slot="input-control"]:not(:focus-within, :has([aria-invalid="true"])) {
+  border-color: transparent;
+  background-color: transparent;
+}
+html[data-matter-native]
+  :is([data-theme-editor-field], [data-theme-color-role])
+  [data-slot="input-control"]:hover:not(:focus-within, :has([aria-invalid="true"])) {
+  background-color: var(--mla-hover);
+}
+html[data-matter-native] [data-theme-color-role] [data-slot="input-control"] {
+  width: 5.75rem;
+}
+
+/* A role showing its uses in the app keeps an accent tint, inset in the row like a selected
+   source-list row. */
+html[data-matter-native] [data-theme-color-list] > [data-theme-color-role] {
+  position: relative;
+  isolation: isolate;
+}
+html[data-matter-native]
+  [data-theme-color-list]
+  > [data-theme-color-role]:has([data-theme-color-label][aria-pressed="true"])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mk-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mk-accent) 42%, transparent);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-theme-color-label][aria-pressed="true"] {
+  font-weight: 500;
+}
+
+/* Group titles in Advanced sit over their group, inset to its labels. */
+html[data-matter-native] [data-theme-color-group-title] {
+  margin-bottom: 6px;
+  padding-inline: 14px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* ---------- Color well ---------- */
+
+html[data-matter-native] [data-theme-color-well] {
+  width: 34px;
+  height: 22px;
+  padding: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  scale: none;
+}
+html[data-matter-native] [data-theme-color-well] > span {
+  inset: 3px;
+  border-radius: 3.5px;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+html[data-matter-native] [data-theme-color-well][data-popup-open] {
+  box-shadow:
+    var(--mla-button-ring),
+    0 0 0 3px var(--mk-field-ring);
+}
+
+/* ---------- Color picker popup ---------- */
+
+html[data-matter-native] [data-theme-picker-head] {
+  padding: 12px 12px 2px 14px;
+  border-bottom: 0;
+}
+html[data-matter-native] [data-theme-picker-title] {
+  color: var(--mk-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-theme-picker-hint] {
+  display: none;
+}
+html[data-matter-native] [data-theme-picker-swatch] {
+  width: 34px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+/* Each value is one field with its label inside, like the color panel's Hex Color field. */
+html[data-matter-native] [data-theme-picker-field] {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 0;
+  padding-inline-start: 9px;
+  border: 1px solid var(--mk-field-line);
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-field-bg);
+  transition: box-shadow 120ms var(--mk-ease);
+}
+html[data-matter-native] [data-theme-picker-field]:hover:not(:focus-within) {
+  border-color: var(--mk-field-line-hover);
+}
+html[data-matter-native] [data-theme-picker-field]:focus-within {
+  border-color: var(--mk-field-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
+}
+html[data-matter-native] [data-theme-picker-field] > :first-child {
+  padding: 0;
+  color: var(--mk-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+html[data-matter-native] [data-theme-picker-field] > :last-child {
+  min-width: 0;
+  flex: 1;
+  padding-inline: 7px 4px;
+  border: 0;
+  background: none;
+}
+/* The head's well already shows the color. */
+html[data-matter-native] [data-theme-picker-dot] {
+  display: none;
+}
+html[data-matter-native] [data-theme-picker-field] input {
+  height: 28px;
+}
+
+/* ---------- Code wells: Custom CSS and Theme JSON ---------- */
+
+/* Dialogs give page-background wells the kit fill in dark; these stay recessed, as the dialog
+   forms' wells do. */
+html[data-matter-native] [data-theme-code-well],
+html.dark[data-matter-native] [data-slot="dialog-popup"] [data-theme-code-well] {
+  border-radius: 8px;
+  background: var(--mla-well);
+}
+html[data-matter-native] [data-theme-code-well]:not(:focus-within) {
+  border-color: var(--mla-well-line);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 5%);
+}
+html[data-matter-native] [data-theme-code-well] :is(textarea, pre) {
+  font-size: var(--font-size-code, var(--text-xs));
+  line-height: 1.6;
+}
+html[data-matter-native] [data-theme-code-status] {
+  border-top-color: var(--mla-well-line);
+  color: var(--mla-ink-3);
+  font-size: 11px;
+}
+
+/* ---------- Community search ---------- */
+
+html[data-matter-native] [data-theme-search] [data-slot="input-group"] {
+  border-color: transparent;
+  background-color: var(--mk-fill);
+}
+html[data-matter-native]
+  [data-theme-search]
+  [data-slot="input-group"]:hover:not(:has(:focus-visible)) {
+  border-color: transparent;
+  background-color: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-theme-search] [data-slot="input-group-addon"] svg {
+  color: var(--mla-ink-3);
+  opacity: 1;
+}
+
+/* Results are rows of one raised card: icon tile, name over publisher and description, actions
+   trailing. Rows split on a hairline under the text that gives way beside a hovered row. */
+html[data-matter-native] [data-theme-search-results] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-theme-search-result] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title actions"
+    "icon desc actions";
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 1px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+html[data-matter-native] [data-theme-search-result]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-theme-search-result] + [data-theme-search-result]::before {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  left: 54px;
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native]
+  :is(
+    [data-theme-search-result]:hover + [data-theme-search-result],
+    [data-theme-search-result]:hover
+  )::before {
+  opacity: 0;
+}
+html[data-matter-native] [data-theme-result-head] {
+  display: contents;
+}
+html[data-matter-native] [data-theme-result-icon] {
+  grid-area: icon;
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--mk-fill);
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-theme-result-title] {
+  display: flex;
+  min-width: 0;
+  grid-area: title;
+  align-items: baseline;
+  gap: 6px;
+}
+html[data-matter-native] [data-theme-result-title] h4 {
+  flex: none;
+  max-width: 60%;
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-theme-result-title] p {
+  min-width: 0;
+  color: var(--mla-ink-3);
+  font-size: 12px;
+}
+html[data-matter-native] [data-theme-result-desc] {
+  min-height: 0;
+  grid-area: desc;
+  -webkit-line-clamp: 1;
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-theme-result-actions] {
+  grid-area: actions;
+  margin: 0;
+}
+
+/* No results: a quiet message, like a list with nothing in it. */
+html[data-matter-native] [data-theme-search-empty] {
+  min-height: 7rem;
+  border: 0;
+}
+html[data-matter-native] [data-theme-search-empty] > :first-child {
+  color: var(--mla-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-theme-search-empty] > :last-child {
+  color: var(--mla-ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-theme-picker-field] {
+    transition: none;
+  }
+}
+
+/* ====================== (end Themes) ====================== */
+
+/* ======================================================================================
+   Providers dialogs
+   ====================================================================================== */
+
+/* ---------- The selected provider's header: its account line, not a Status row ---------- */
+
+/* A plain status (no warning, notice or action) only repeats the list row, so the header carries
+   it as the account line under the name, the way Internet Accounts heads an account. */
+html[data-matter-native] [data-mla-settings] [data-mns-provider-status="plain"] {
+  display: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > [data-mns-provider-status="plain"]
+  + * {
+  background-image: none;
+}
+/* The title block lets its caption wrap onto its own line, after the version and actions. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-head]
+  > [data-settings-scroll-target]
+  > :has(> [data-mns-provider-caption]) {
+  display: contents;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-caption] {
+  display: flex;
+  min-width: 0;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  order: 1;
+  column-gap: 6px;
+  margin-top: -2px;
+  /* Under the name: past titleIconNode's fixed size-5 box and the h2's gap-2. */
+  padding-inline-start: calc(1.25rem + 8px);
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ---------- Accent color: a kit swatch, like Appearance's shell colors ---------- */
+
+/* Unset, an empty swatch ring holding its plus; set, a well of the color. */
+html[data-matter-native] [data-mns-accent-swatch] {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mns-accent-swatch] > svg {
+  width: 12px;
+  height: 12px;
+}
+html[data-matter-native] [data-mns-accent-swatch]:is(:hover, [data-popup-open]) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 0 0 2px var(--background),
+    0 0 0 3.5px color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+html[data-matter-native] [data-mns-accent-swatch]:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 0 0 2px var(--background),
+    0 0 0 3.5px var(--ring);
+}
+
+/* ---------- Custom model editor: a recessed well under its row, on the text rail ---------- */
+
+html[data-matter-native] [data-mns-model-editor] {
+  gap: 12px;
+  margin: 2px 0 8px var(--mla-rail);
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--mns-well-radius);
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+/* The name is a form row: label on the left, field on the right. */
+html[data-matter-native] [data-mns-model-editor-name] {
+  display: grid;
+  grid-template-columns: var(--mns-form-label) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+}
+html[data-matter-native] [data-mns-model-editor-name] > label {
+  color: var(--mla-ink);
+  font-size: 13px;
+}
+/* Each option is a raised card inside the well, like the add-on cards. */
+html[data-matter-native] [data-mns-model-option] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 8px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+/* Cancel, then the default Save, at the trailing edge. */
+html[data-matter-native] [data-mns-model-editor-actions] {
+  flex-direction: row-reverse;
+  padding-top: 2px;
+}
+
+/* ---------- Sign-in terminal: a recessed well, like the work log's command bodies ---------- */
+
+/* terminalThemeFromApp reads --terminal-background from the mount, so the canvas is the well. */
+html[data-matter-native] [data-mns-auth-terminal] {
+  --terminal-background: var(--mla-well);
+  border: 0;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow:
+    inset 0 0 0 1px var(--mla-well-line),
+    inset 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+/* ---------- Wizard steps made of settings rows: one grouped inset list ---------- */
+
+/* Only in dialogs: on a settings page the same rows already sit in the page's card.
+   Wizard panels are the settings page's ground, so their rows group into the pages' raised card.
+   The rows draw it themselves, so a note the step keeps beside them (the multiple accounts alert)
+   sits under the group instead of inside it. Rows keep their own fields and switches. */
+html[data-matter-native] [data-slot="dialog-popup"] [data-mns-row-group] {
+  gap: 0;
+}
+html[data-matter-native] [data-slot="dialog-popup"] [data-mns-row-group] > * {
+  margin-block: 0;
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > :not([data-slot="settings-row"]):not(:first-child) {
+  margin-top: 12px;
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"] {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--mnpa-group);
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 14px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 28px) 1px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"]:not([data-slot="settings-row"] + *) {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"]:not(:has(+ [data-slot="settings-row"])) {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"]:not([data-slot="settings-row"] + *):not(
+    :has(+ [data-slot="settings-row"])
+  ) {
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+/* Row text takes the settings pages' sizes. */
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"]
+  h3 {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-group]
+  > [data-slot="settings-row"]
+  [data-settings-row-description] {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* ---------- Add a text generator: the service is a segmented choice over the form ---------- */
+
+/* The choice heads the form instead of being its first row; its label is the radiogroup's. */
+html[data-matter-native]
+  [data-mns-form]
+  > [data-mns-form-rows]:first-child
+  > [data-mns-textgen-service]:first-child {
+  display: block;
+  min-height: 0;
+  margin-bottom: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mns-textgen-service-label] {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mns-textgen-service] > [data-mns-choice] {
+  display: flex;
+}
+html[data-matter-native]
+  [data-mns-form]
+  > [data-mns-form-rows]
+  > [data-mns-textgen-service]
+  + *:not([data-mns-form-note]) {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+/* A check error is the form's footnote, in the error ink; the row before it closes the group. */
+html[data-matter-native] [data-mns-form] > [data-mns-form-rows] > [data-mns-form-note="error"] {
+  margin-top: 8px;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mns-form-rows] > :has(+ [data-mns-form-note]:last-child) {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+
+/* ====================== (end Providers dialogs) ====================== */
+
+/* ======================================================================================
+   Projects, secrets, scheduled tasks, maintenance
+   ====================================================================================== */
+
+/* ---------- Project icon picker: Reminders' list icon sheet ---------- */
+
+/* The kind switch centres over the sheet like a toolbar segmented control. */
+html[data-matter-native] [data-mns-icon-picker] > [data-slot="toggle-group"] {
+  align-self: center;
+}
+/* Colours are one row of swatches under the switch, drawn as the kit's .mk-swatch (which upstream
+   markup can't take as a class); the group keeps its aria-label, so the visible "Color" caption
+   goes. The selected ring's gap reads the dialog's surface. */
+html[data-matter-native] [data-mns-icon-colors] > :first-child {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mns-icon-colors] > [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 20px);
+  justify-content: space-between;
+  gap: 10px 4px;
+  padding: 4px;
+}
+html[data-matter-native] [data-mns-icon-colors] [role="group"] > button {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  transition: box-shadow 120ms var(--mk-ease);
+}
+html[data-matter-native] [data-mns-icon-colors] [role="group"] > button > span {
+  width: inherit;
+  height: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+html[data-matter-native] [data-mns-icon-colors] [role="group"] > button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--popover),
+    0 0 0 3.5px var(--foreground);
+}
+html[data-matter-native] [data-mns-icon-colors] [role="group"] > button:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--popover),
+    0 0 0 3.5px var(--ring);
+}
+/* Glyphs and emoji sit in a recessed well; the chosen one is a raised tile with an accent ring. */
+html[data-matter-native] [data-mns-icon-well] {
+  overflow: hidden;
+  border-radius: var(--mns-well-radius);
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+html[data-matter-native] [data-mns-icon-well] div:has(> button[aria-pressed]) {
+  gap: 2px;
+  padding: 8px;
+}
+html[data-matter-native] [data-mns-icon-well] button[aria-pressed] {
+  border: 0;
+  border-radius: 8px;
+}
+html[data-matter-native] [data-mns-icon-well] button[aria-pressed="false"]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-mns-icon-well] button[aria-pressed="true"] {
+  background: var(--mla-card);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 8%),
+    inset 0 0 0 1.5px var(--mk-accent);
+}
+html[data-matter-native] [data-mns-icon-well] button[aria-pressed]:focus-visible {
+  outline: 2px solid var(--mla-focus);
+  outline-offset: -2px;
+}
+
+/* ---------- Project settings: row buttons at one size, like Add action ---------- */
+
+html[data-matter-native]
+  [data-mla-settings]
+  section:is(#project-overview, #project-actions, [data-mns-project-section])
+  [data-slot="settings-row"]
+  [data-slot="button"]:not([data-size]) {
+  height: 24px;
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section:is(#project-overview, #project-actions, [data-mns-project-section])
+  [data-slot="settings-row"]
+  [data-slot="button"]:not([data-size])
+  svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Secrets: each provider leads with its mark on a tile, like an add-on ---------- */
+
+html[data-matter-native] [data-mla-settings] [data-mns-secret-row] {
+  position: relative;
+  min-height: 54px;
+}
+/* An unsupported provider has no mark, so its row keeps the page's own inset. */
+html[data-matter-native] [data-mla-settings] [data-mns-secret-row]:has([data-mns-secret-icon]) {
+  padding-inline-start: 58px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-secret-row]:has([data-mns-secret-icon])::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 32px;
+  height: 32px;
+  translate: 0 -50%;
+  border-radius: 8px;
+  background: var(--mns-tile);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-secret-icon] {
+  position: absolute;
+  top: 50%;
+  left: 22px;
+  width: 16px;
+  height: 16px;
+  translate: 0 -50%;
+  color: var(--mla-ink-2);
+}
+
+/* ---------- Snooze options: a recessed list of option rows, Add option as its last row ---------- */
+
+html[data-matter-native] [data-mns-snooze-list] {
+  gap: 0;
+  padding-block: 10px 4px;
+}
+html[data-matter-native]
+  [data-mns-snooze-list]
+  > :is([data-mns-snooze-option], [data-mns-snooze-add]) {
+  min-height: 36px;
+  padding: 5px 6px 5px 10px;
+  background-color: var(--mla-well);
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 10px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 20px) 1px;
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line);
+}
+html[data-matter-native] [data-mns-snooze-list] > [data-mns-snooze-option]:first-child {
+  border-top-left-radius: var(--mns-well-radius);
+  border-top-right-radius: var(--mns-well-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 1px var(--mla-well-line);
+}
+html[data-matter-native] [data-mns-snooze-list] > [data-mns-snooze-add] {
+  display: flex;
+  align-items: center;
+  border-bottom-left-radius: var(--mns-well-radius);
+  border-bottom-right-radius: var(--mns-well-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 -1px var(--mla-well-line);
+}
+/* With no options, Add option is the whole list. */
+html[data-matter-native]
+  [data-mns-snooze-list]:not(:has(> [data-mns-snooze-option]))
+  > [data-mns-snooze-add] {
+  border-radius: var(--mns-well-radius);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+html[data-matter-native] [data-mns-snooze-add] > [data-slot="button"] {
+  height: 24px;
+  margin-inline-start: -4px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+/* What the menu will offer is a footnote under the list. */
+html[data-matter-native] [data-mns-snooze-note] {
+  order: 1;
+  margin-top: 6px;
+  padding-inline: 10px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-mns-snooze-option] [data-size="icon-sm"] {
+  width: 22px;
+  height: 22px;
+}
+/* On the well, the kit's translucent field fill reads greyer than the pop-up buttons beside it;
+   the amount and time fields take the buttons' fill so the row reads as one set of controls. */
+html[data-matter-native]
+  [data-mns-snooze-option]
+  :is([data-mns-stepper] [data-slot="number-field-input"], [data-slot="input-control"]) {
+  background-color: var(--mla-button);
+}
+/* Remove stays in the row, quiet until pointed at, so the previews line up at rest. */
+html[data-matter-native] [data-mns-snooze-option] [data-size="icon-sm"] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mns-snooze-option] [data-size="icon-sm"]:hover {
+  color: var(--mla-ink);
+}
+
+/* ---------- Steppers: a field with a stacked up/down stepper beside it, as in macOS ---------- */
+
+html[data-matter-native] [data-mns-stepper] {
+  width: auto;
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-group"] {
+  display: grid;
+  width: 86px;
+  grid-template-columns: minmax(0, 1fr) 15px;
+  grid-template-rows: 12px 12px;
+  column-gap: 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-input"] {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  height: 24px;
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: var(--mk-field-bg);
+  box-shadow: inset 0 0 0 1px var(--mk-field-line);
+  line-height: 24px;
+  text-align: right;
+  /* Upstream parks background changes behind a very long transition (an autofill trick), which
+     would also hold the field's light fill after switching to dark. */
+  transition: box-shadow 120ms var(--mk-ease);
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-input"]:hover {
+  box-shadow: inset 0 0 0 1px var(--mk-field-line-hover);
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-input"]:focus {
+  box-shadow:
+    inset 0 0 0 1px var(--mk-field-focus),
+    0 0 0 3px var(--mk-field-ring);
+}
+/* One capsule behind both halves, so they read as one control. */
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-group"]::after {
+  content: "";
+  position: relative;
+  z-index: 0;
+  grid-row: 1 / 3;
+  grid-column: 2;
+  border-radius: 5px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+}
+html[data-matter-native]
+  [data-mns-stepper]
+  :is([data-slot="number-field-increment"], [data-slot="number-field-decrement"]) {
+  z-index: 1;
+  grid-column: 2;
+  padding: 0;
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-increment"] {
+  grid-row: 1;
+  border-radius: 5px 5px 0 0;
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-decrement"] {
+  grid-row: 2;
+  border-radius: 0 0 5px 5px;
+}
+html[data-matter-native]
+  [data-mns-stepper]
+  :is([data-slot="number-field-increment"], [data-slot="number-field-decrement"]):hover {
+  background: var(--mla-hover);
+  color: var(--mla-ink);
+}
+html[data-matter-native]
+  [data-mns-stepper]
+  :is([data-slot="number-field-increment"], [data-slot="number-field-decrement"])
+  svg {
+  display: none;
+}
+html[data-matter-native]
+  [data-mns-stepper]
+  :is([data-slot="number-field-increment"], [data-slot="number-field-decrement"])::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M1 4l3-3 3 3' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+html[data-matter-native] [data-mns-stepper] [data-slot="number-field-decrement"]::before {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-mns-icon-colors] [role="group"] > button,
+  html[data-matter-native] [data-mns-stepper] [data-slot="number-field-input"] {
+    transition: none;
+  }
+}
+
+/* Scheduled task editor: its fields are the grouped form, and the schedule is a group of its own
+   under them: the type switch, then that type's settings on a hairline, labels in the same lane. */
+html[data-matter-native]
+  [data-mns-form][data-mns-form]
+  > [data-mns-schedule][data-mns-schedule][data-mns-form-block] {
+  padding: 0 14px;
+  border-radius: var(--mns-form-radius);
+  background: var(--mnpa-group);
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-schedule] > * {
+  min-height: 40px;
+  margin-block: 0;
+  padding-block: 7px;
+  column-gap: 12px;
+}
+/* The legacy-interval notice leads the group as a note, not a row. */
+html[data-matter-native] [data-mns-schedule] > [role="status"] {
+  min-height: 0;
+  padding-block: 10px;
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-mns-schedule] > * + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+html[data-matter-native] [data-mns-schedule] > * > [data-slot="label"]:first-child,
+html[data-matter-native] [data-mns-schedule] > * > :first-child > [data-slot="label"]:first-child {
+  font-weight: 400;
+}
+/* Labels hold the form's lane where it has one; a phone's sheet has none (see the rows above). */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-mns-schedule] > * > [data-slot="label"]:first-child,
+  html[data-matter-native]
+    [data-mns-schedule]
+    > *
+    > :first-child
+    > [data-slot="label"]:first-child {
+    min-width: var(--mns-form-label);
+  }
+}
+/* "At a time": the time and its zone on the row, the weekdays always on a line of their own in
+   the controls' lane, so "on" (which only joins them on one line) steps aside for sighted users. */
+html[data-matter-native]
+  [data-mns-schedule]
+  > :has(> [data-slot="toggle-group"][data-variant="outline"]) {
+  flex-direction: column;
+  align-items: flex-start;
+  row-gap: 8px;
+  padding-block: 8px 10px;
+}
+html[data-matter-native] [data-mns-schedule-joiner] {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The weekdays sit under "Run at", so they start in the controls' lane. */
+html[data-matter-native] [data-mns-schedule] [data-slot="toggle-group"][data-variant="outline"] {
+  margin-inline-start: calc(var(--mns-form-label) + 12px);
+}
+@media (max-width: 639px) {
+  html[data-matter-native] [data-mns-schedule] [data-slot="toggle-group"][data-variant="outline"] {
+    margin-inline-start: 0;
+  }
+}
+/* Enabled: a switch row closing the form. */
+html[data-matter-native] [data-mns-form] > [data-mns-form-check] [data-slot="label"] + p {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* ====================== (end Projects, secrets, scheduled tasks, maintenance) ====================== */

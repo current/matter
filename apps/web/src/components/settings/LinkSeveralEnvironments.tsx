@@ -226,6 +226,7 @@ export function LinkSeveralEnvironmentsDialog({
         <DialogPanel>
           <form
             id={formId}
+            data-mns-form="conn"
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
@@ -233,7 +234,7 @@ export function LinkSeveralEnvironmentsDialog({
             }}
           >
             {candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <p data-mns-form-block="" className="text-sm text-muted-foreground">
                 {presetOnly ? (
                   <T>This app is not connected to any of the machines you picked.</T>
                 ) : (
@@ -241,7 +242,7 @@ export function LinkSeveralEnvironmentsDialog({
                 )}
               </p>
             ) : (
-              <div className="space-y-1.5">
+              <div data-mns-form-block="" className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-foreground">
                     <T>Machines</T>
@@ -292,7 +293,10 @@ export function LinkSeveralEnvironmentsDialog({
                     )}
                   </div>
                 )}
-                <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+                <ul
+                  data-mns-list=""
+                  className="max-h-72 divide-y overflow-y-auto rounded-lg border"
+                >
                   {candidates.map(({ machine, blocked }) => {
                     const id = machine.environmentId;
                     const outcome = outcomes.get(id);
@@ -319,7 +323,10 @@ export function LinkSeveralEnvironmentsDialog({
                             : linkBatchBlockLabel(blocked, m);
                     return (
                       <li key={id}>
-                        <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm has-data-disabled:cursor-default">
+                        <label
+                          data-mns-list-row=""
+                          className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm has-data-disabled:cursor-default"
+                        >
                           <Checkbox
                             checked={available && selected.has(id)}
                             disabled={busy || !available}
@@ -363,7 +370,7 @@ export function LinkSeveralEnvironmentsDialog({
               </div>
             )}
             {unlisted > 0 ? (
-              <p className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 {gt(
                   "{count, plural, one {# machine needs a pairing code, so it is not listed.} other {# machines need a pairing code, so they are not listed.}}",
                   { count: unlisted },
@@ -371,7 +378,7 @@ export function LinkSeveralEnvironmentsDialog({
               </p>
             ) : null}
             {outcomes.size > 0 && !busy ? (
-              <p role="status" className="text-xs text-muted-foreground">
+              <p data-mns-form-note="" role="status" className="text-xs text-muted-foreground">
                 {summary.failed.length === 0
                   ? gt("{linked, plural, one {Linked # machine.} other {Linked # machines.}}", {
                       linked: summary.linked,
@@ -390,7 +397,10 @@ export function LinkSeveralEnvironmentsDialog({
             ) : null}
             <LinkAccessPicker value={access} onChange={setAccess} disabled={busy} />
             {backOffered && sourceLabel !== undefined ? (
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default">
+              <label
+                data-mns-form-check=""
+                className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default"
+              >
                 <Checkbox
                   checked={alsoLinkBack}
                   disabled={busy}

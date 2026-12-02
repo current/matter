@@ -928,7 +928,10 @@ export function ThemeEditorPanel({
   };
 
   const renderNameField = () => (
-    <label className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3">
+    <label
+      className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3"
+      data-theme-editor-field=""
+    >
       <span className="text-sm font-medium">
         <T>Theme name</T>
       </span>
@@ -958,7 +961,10 @@ export function ThemeEditorPanel({
   };
 
   const renderAppearanceButtons = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3">
+    <div
+      className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3"
+      data-theme-editor-field=""
+    >
       <span className="text-sm font-medium">
         <T>Appearance</T>
       </span>
@@ -983,7 +989,10 @@ export function ThemeEditorPanel({
   );
 
   const renderColorsHeader = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-3">
+    <div
+      className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-3"
+      data-theme-editor-colors-head=""
+    >
       <div>
         <h3 className="text-sm font-medium">
           <T>Colors</T>
@@ -1031,7 +1040,7 @@ export function ThemeEditorPanel({
     families: ReadonlyArray<ThemeEditorColorFamily>,
     gridClassName = "grid gap-2 sm:grid-cols-2",
   ) => (
-    <div className={gridClassName}>
+    <div className={gridClassName} data-theme-color-list="">
       {families.map((family) => (
         <ThemeColorField
           key={family.id}
@@ -1066,7 +1075,9 @@ export function ThemeEditorPanel({
       <div className="space-y-5">
         {groups.map((group) => (
           <section className="space-y-2" key={group.id}>
-            <h4 className="text-sm font-medium text-foreground">{messages(group.title)}</h4>
+            <h4 className="text-sm font-medium text-foreground" data-theme-color-group-title="">
+              {messages(group.title)}
+            </h4>
             {renderRoleFields(group.families, "grid gap-1")}
           </section>
         ))}
@@ -1077,7 +1088,7 @@ export function ThemeEditorPanel({
         ) : null}
       </div>
     ) : (
-      <div className="grid gap-1">
+      <div className="grid gap-1" data-theme-color-list="">
         {THEME_EDITOR_SIMPLE_ROLES.map((role) => (
           <ThemeColorField
             key={role}
@@ -1276,10 +1287,13 @@ export function ThemeEditorPanel({
 
       {isMinimized ? null : (
         <>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto py-3 pl-3 pr-1.5">
+          <div
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto py-3 pl-3 pr-1.5"
+            data-theme-editor-body=""
+          >
             {renderNameField()}
             {error ? (
-              <p aria-live="polite" className="text-sm text-destructive">
+              <p aria-live="polite" className="text-sm text-destructive" data-theme-editor-error="">
                 {error}
               </p>
             ) : null}
@@ -1291,6 +1305,7 @@ export function ThemeEditorPanel({
             <div className="space-y-2">
               <Button
                 aria-expanded={cssOpen}
+                data-theme-editor-disclosure=""
                 size="xs"
                 variant="ghost"
                 onClick={() => setCssOpen(!cssOpen)}
@@ -1300,7 +1315,7 @@ export function ThemeEditorPanel({
               </Button>
               {cssOpen ? (
                 <>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground" data-theme-editor-note="">
                     <T>
                       Saved with this theme and included when you export it. Web and desktop only.
                       Rules that load remote files are ignored.

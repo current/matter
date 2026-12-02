@@ -62,7 +62,10 @@ function ThemeExtensionIcon({ extension }: { extension: OpenVsxThemeExtension })
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
+    <div
+      className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground"
+      data-theme-result-icon=""
+    >
       {extension.iconUrl && !failed ? (
         <img
           alt=""
@@ -309,7 +312,7 @@ export function ThemeSearchSection({
   };
 
   return (
-    <section className="space-y-3" aria-labelledby="theme-search-heading">
+    <section className="space-y-3" aria-labelledby="theme-search-heading" data-theme-search="">
       <div>
         <h3 className="text-sm font-medium" id="theme-search-heading">
           <T>Search community themes</T>
@@ -422,7 +425,10 @@ export function ThemeSearchSection({
 
       {results ? (
         results.length === 0 ? (
-          <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed text-center">
+          <div
+            className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed text-center"
+            data-theme-search-empty=""
+          >
             <p className="text-sm font-medium">
               <T>No supported open-source themes found</T>
             </p>
@@ -431,7 +437,7 @@ export function ThemeSearchSection({
             </p>
           </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2" data-theme-search-results="">
             {results.map((extension) => {
               const isInstalling = installingId === extension.id;
               const isInstalled = getCustomThemes().some(
@@ -441,11 +447,12 @@ export function ThemeSearchSection({
               return (
                 <article
                   className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:bg-accent/20"
+                  data-theme-search-result=""
                   key={extension.id}
                 >
-                  <div className="flex min-w-0 gap-3">
+                  <div className="flex min-w-0 gap-3" data-theme-result-head="">
                     <ThemeExtensionIcon key={extension.iconUrl} extension={extension} />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1" data-theme-result-title="">
                       <h4 className="truncate text-sm font-medium">{extension.name}</h4>
                       <p className="truncate text-muted-foreground text-xs">
                         {extension.publisher} ·{" "}
@@ -459,10 +466,16 @@ export function ThemeSearchSection({
                       </p>
                     </div>
                   </div>
-                  <p className="line-clamp-2 min-h-8 text-muted-foreground text-xs leading-4">
+                  <p
+                    className="line-clamp-2 min-h-8 text-muted-foreground text-xs leading-4"
+                    data-theme-result-desc=""
+                  >
                     {extension.description || gt("A community color theme for your editor.")}
                   </p>
-                  <div className="mt-auto flex items-center justify-between gap-2">
+                  <div
+                    className="mt-auto flex items-center justify-between gap-2"
+                    data-theme-result-actions=""
+                  >
                     <div className="flex min-w-0 items-center gap-2">
                       {extension.sourceUrl ? (
                         <Button

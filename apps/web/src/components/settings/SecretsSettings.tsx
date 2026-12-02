@@ -139,10 +139,15 @@ function EnvironmentSecretProviders({
             return (
               <SettingsRow
                 key={id}
+                data-mns-secret-row=""
                 title={
                   <span className="flex min-w-0 items-center gap-2">
                     {kind ? (
-                      <kind.icon className="size-4.5 shrink-0 text-foreground/80" aria-hidden />
+                      <kind.icon
+                        data-mns-secret-icon=""
+                        className="size-4.5 shrink-0 text-foreground/80"
+                        aria-hidden
+                      />
                     ) : null}
                     <span className="min-w-0 wrap-anywhere">{config.label}</span>
                   </span>

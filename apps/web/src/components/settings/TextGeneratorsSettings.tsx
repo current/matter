@@ -368,19 +368,21 @@ function TextGeneratorWizard({
           {step === 0 ? (
             <form
               id={formId}
+              data-mns-form=""
               className="grid gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 void connect();
               }}
             >
-              <fieldset disabled={checking} className="contents">
+              <fieldset data-mns-form-rows="" disabled={checking} className="contents">
                 {existing === null ? (
-                  <div className="grid gap-1.5">
-                    <span className="text-sm font-medium">
+                  <div data-mns-textgen-service="" className="grid gap-1.5">
+                    <span data-mns-textgen-service-label="" className="text-sm font-medium">
                       <T>Service</T>
                     </span>
                     <div
+                      data-mns-choice=""
                       role="radiogroup"
                       aria-label={gt("Service")}
                       className="grid grid-cols-2 gap-2 sm:grid-cols-4"
@@ -475,7 +477,7 @@ function TextGeneratorWizard({
                   />
                 </div>
                 {checkError ? (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p data-mns-form-note="error" role="alert" className="text-sm text-destructive">
                     {checkError}
                   </p>
                 ) : null}

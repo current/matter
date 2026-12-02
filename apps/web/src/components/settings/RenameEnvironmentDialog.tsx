@@ -77,7 +77,7 @@ function RenameEnvironmentForm({
           <T>Rename environment</T>
         </DialogTitle>
       </DialogHeader>
-      <DialogPanel>
+      <DialogPanel data-mns-form="conn">
         <div className="grid gap-1.5">
           <Label htmlFor="environment-label">
             <T>Label</T>

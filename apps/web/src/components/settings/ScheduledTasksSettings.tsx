@@ -1754,9 +1754,9 @@ function ScheduledTaskEditorForm({
 
       <DialogPanel>
         {/* Fieldsets default to min-width: min-content, which lets one wide control widen the form past the dialog. */}
-        <fieldset disabled={saving} className="min-w-0 space-y-5">
+        <fieldset data-mns-form="" disabled={saving} className="min-w-0 space-y-5">
           {!connected ? (
-            <p className="text-sm text-destructive">
+            <p data-mns-form-note="error" className="text-sm text-destructive">
               <T>Reconnect this environment before saving.</T>
             </p>
           ) : null}
@@ -1866,7 +1866,7 @@ function ScheduledTaskEditorForm({
             }
           />
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div data-mns-form-rows="" className="grid gap-3 sm:grid-cols-2">
             <Field label={gt("Project")} htmlFor="scheduled-task-project">
               <Select
                 value={selectedProjectId}
@@ -2015,7 +2015,7 @@ function ScheduledTaskEditorForm({
             </div>
           </Field>
 
-          <div className="space-y-3">
+          <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
             {task?.schedule.type === "interval" &&
             task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
               <p className="text-sm text-muted-foreground" role="status">
@@ -2320,7 +2320,7 @@ function ScheduledTaskEditorForm({
                       {runAtZone}
                     </span>
                   )}
-                  <span className="text-xs text-muted-foreground">
+                  <span data-mns-schedule-joiner="" className="text-xs text-muted-foreground">
                     <T context="between the run time and the weekday buttons, as in Run at 9:00 on Mon Wed">
                       on
                     </T>
@@ -2377,7 +2377,7 @@ function ScheduledTaskEditorForm({
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-4">
+          <div data-mns-form-check="" className="flex items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="scheduled-task-enabled">
                 <T>Enabled</T>

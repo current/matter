@@ -34,6 +34,7 @@ export function IntervalSecondsField({
 
   return (
     <NumberField
+      data-mns-stepper=""
       value={field.draft}
       min={min}
       step={step}

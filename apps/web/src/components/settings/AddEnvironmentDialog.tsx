@@ -400,6 +400,7 @@ export function AddEnvironmentDialog({
       >
         {input.icon ? (
           <span
+            data-mns-choice-icon=""
             className={cn(
               "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border",
               selected
@@ -411,8 +412,13 @@ export function AddEnvironmentDialog({
           </span>
         ) : null}
         <span className="min-w-0">
-          <span className="block text-sm font-medium text-foreground">{input.title}</span>
-          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+          <span data-mns-choice-title="" className="block text-sm font-medium text-foreground">
+            {input.title}
+          </span>
+          <span
+            data-mns-choice-text=""
+            className="mt-1 block text-xs leading-relaxed text-muted-foreground"
+          >
             {input.description}
           </span>
         </span>
@@ -422,7 +428,7 @@ export function AddEnvironmentDialog({
 
   const renderRemoteFields = () => (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+      <div data-mns-form="" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-foreground">
             <T>Host</T>
@@ -448,7 +454,7 @@ export function AddEnvironmentDialog({
           />
         </label>
       </div>
-      <div>
+      <div data-mns-form-note="">
         <span className="mt-1 block text-2xs text-muted-foreground">
           <T>Paste a full pairing URL here to fill both fields automatically.</T>
         </span>
@@ -512,8 +518,13 @@ export function AddEnvironmentDialog({
         </div>
       ) : null}
       {renderRemoteFields()}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p data-mns-form-note="error" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
+        data-mns-action=""
         variant="outline"
         className="w-full"
         disabled={isAddingSavedBackend}
@@ -530,7 +541,7 @@ export function AddEnvironmentDialog({
   );
   const renderSshFields = () => (
     <div className="space-y-4">
-      <div className="space-y-3">
+      <div data-mns-form="" className="space-y-3">
         <div className="block">
           <label
             htmlFor="saved-backend-ssh-host"
@@ -614,7 +625,7 @@ export function AddEnvironmentDialog({
             ) : null}
           </Autocomplete>
         </div>
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <div data-mns-form-rows="" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
           <label className="block">
             <span className="mb-1.5 block text-xs font-medium text-foreground">
               <T>Username</T>
@@ -649,6 +660,7 @@ export function AddEnvironmentDialog({
           </Alert>
         ) : null}
         <Button
+          data-mns-action=""
           variant="outline"
           className="w-full"
           disabled={isAddingSavedBackend}
@@ -710,7 +722,7 @@ export function AddEnvironmentDialog({
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div data-mns-choice="" className="grid gap-3 sm:grid-cols-2">
               {renderConnectionModeCard({
                 mode: "remote",
                 title: gt("Remote link"),
