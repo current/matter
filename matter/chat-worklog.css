@@ -178,15 +178,15 @@
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent);
 }
 
+/* One glyph per provider side by side, like the Whisper Pill's: brand marks aren't round avatars,
+   so overlapping them hid their edges. The first sits on the 24px lane over the hairline; more
+   widen the lane and push the label along. */
 [data-matter-subagent-marks] {
   display: flex;
-  width: 24px;
+  min-width: 24px;
   flex: none;
-  justify-content: center;
-  gap: 1px;
-}
-[data-matter-subagent-marks] > [data-matter-subagent-mark] + [data-matter-subagent-mark] {
-  margin-inline-start: -5px;
+  gap: 3px;
+  padding-inline-start: 5px;
 }
 
 [data-matter-subagent-heading] {
