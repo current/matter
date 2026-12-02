@@ -1,0 +1,360 @@
+/* Native Mac: the Workflows page and the file browser and preview, scoped under
+   html[data-matter-native].
+
+   Workflows reads like the work pages: its runs are the Pull requests list's raised card
+   (native-pages-work.css, on the same data-matter-work-* hooks), a question waiting on you keeps
+   its warning fill and takes the approval panel's push buttons, what a run touched are kit chips,
+   the pane beside a run has the right panel's segmented tab track, and the definition files are
+   one inset group.
+   In the file browser, the tree beside an open file is a source list on the panel's well, and a
+   preview that can't show (a missing file, a failed read, a locked document) is a
+   ContentUnavailableView at the panel's scale. Viewer toolbars and search rows are
+   native-panel.css's. */
+
+html[data-matter-native] {
+  /* SF Symbols' exclamationmark.triangle and lock, drawn as masks in the content's ink. */
+  --mnf-glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M10.27 3.5a2 2 0 0 1 3.46 0l8.06 13.96A2 2 0 0 1 20.06 20.5H3.94a2 2 0 0 1-1.73-3.04ZM12 4.9 4.09 18.6h15.82Zm0 3.85a1 1 0 0 1 1 1v4a1 1 0 1 1-2 0v-4a1 1 0 0 1 1-1Zm0 6.5a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3Z'/%3E%3C/svg%3E");
+  --mnf-glyph-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 2a5 5 0 0 1 5 5v3h.5A2.5 2.5 0 0 1 20 12.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 19.5v-7A2.5 2.5 0 0 1 6.5 10H7V7a5 5 0 0 1 5-5Zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3Zm0 9.5a1.75 1.75 0 0 0-1 3.19V18a1 1 0 1 0 2 0v-1.31a1.75 1.75 0 0 0-1-3.19Z'/%3E%3C/svg%3E");
+}
+
+/* ======================================================================================
+   Workflows: the runs list
+   ====================================================================================== */
+
+/* The rows are the Pull requests list's (data-matter-work-*); the row's tint inside the card
+   replaces upstream's own hover fill on its button. */
+html[data-matter-native] [data-matter-workflow-runs] [data-matter-work-row] > button {
+  background: none;
+}
+
+/* What a run touched (and a run's subject) are kit chips: filled, no outline; the one open
+   beside the run takes the accent's tint, as a shift-selected panel tab does (native-panel.css). */
+html[data-matter-native] [data-matter-ref-chip] {
+  border-color: transparent;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-ref-chip]:hover {
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-matter-ref-chip][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mk-accent) 16%, transparent);
+}
+html[data-matter-native] [data-matter-ref-chip]:focus-visible {
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* ======================================================================================
+   Workflows: a question that waits on you is the timeline's approval panel
+   ====================================================================================== */
+
+/* It is what the run waits on, so it keeps upstream's warning fill and edge, and takes the
+   approval panel's corner, lift and push buttons. */
+html[data-matter-native] [data-matter-feed-card="ask"] {
+  border-radius: 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Choices and links are push buttons; the first choice, the default, is the accent's. */
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]) {
+  height: 24px;
+  min-height: 24px;
+  padding-inline: 12px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="outline"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
+}
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"] {
+  background: var(--mk-accent);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 18%),
+    0 0 0 0.5px rgb(0 0 0 / 12%),
+    0 1px 1px rgb(0 0 0 / 10%);
+  color: #fff;
+}
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--mk-accent) 88%, black);
+}
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* A definitions problem leads with the timeline banners' round glyph well (native-chatheader.css),
+   on the toasts' inset and text rail (--mno-*, native-overlays.css); the strip keeps its tint and
+   its red title. The block padding is upstream's, restated so the well's offset can use it. */
+html[data-matter-native] [data-matter-workflow-problem] {
+  --mnf-problem-pad: 8px;
+  position: relative;
+  padding-block: var(--mnf-problem-pad);
+  padding-inline-start: var(--mno-rail);
+}
+html[data-matter-native] [data-matter-workflow-problem]::before,
+html[data-matter-native] [data-matter-workflow-problem]::after {
+  position: absolute;
+  top: calc(50% - var(--mno-well) / 2);
+  left: var(--mno-inset);
+  width: var(--mno-well);
+  height: var(--mno-well);
+  content: "";
+  pointer-events: none;
+}
+/* A list's well sits on its title's line. */
+html[data-matter-native] [data-matter-workflow-problem="list"]::before,
+html[data-matter-native] [data-matter-workflow-problem="list"]::after {
+  top: calc(var(--mnf-problem-pad) + (1lh - var(--mno-well)) / 2);
+}
+html[data-matter-native] [data-matter-workflow-problem]::before {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
+}
+html.dark[data-matter-native] [data-matter-workflow-problem]::before {
+  --mno-tint: 24%;
+}
+html[data-matter-native] [data-matter-workflow-problem]::after {
+  background: var(--destructive);
+  -webkit-mask: var(--mnf-glyph-alert) center / 16px no-repeat;
+  mask: var(--mnf-glyph-alert) center / 16px no-repeat;
+}
+
+/* ======================================================================================
+   Workflows: the pane beside a run has the right panel's segmented tab track
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-pane-tabs] {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--mnp-track);
+}
+/* The track is the tab list, which is also its scroller, so its tabs shrink like Safari's
+   rather than scroll and cut a tab at its rounded ends: the label gives way first, then the glyph,
+   and the close button always stays. */
+html[data-matter-native] [data-matter-pane-tab] {
+  flex-shrink: 1;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+}
+html[data-matter-native] [data-matter-pane-tab] > [role="tab"] {
+  flex: 1;
+  overflow: hidden;
+}
+html[data-matter-native] [data-matter-pane-tab=""]:hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-pane-tab="active"] {
+  background: var(--mnp-raised);
+  box-shadow: var(--mnp-raised-edge);
+  color: var(--mnp-ink);
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-pane-tab] [data-slot="button"] {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  margin-inline-end: 3px;
+  border-radius: 5px;
+  color: var(--mnp-ink-3);
+}
+html[data-matter-native] [data-matter-pane-tab] [data-slot="button"]:hover {
+  background: var(--mnp-press);
+  color: var(--mnp-ink);
+}
+
+/* ======================================================================================
+   Workflows: definition files are one inset group
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-workflow-files] {
+  padding: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+/* Rows split on hairlines that start under the name, past the file glyph, and give way beside a
+   hovered or focused row, whose tint is rounded inside the card. */
+html[data-matter-native] [data-matter-workflow-files=""] > li {
+  position: relative;
+  border: 0;
+  anchor-scope: --mnf-file-text;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button > span:first-of-type {
+  anchor-name: --mnf-file-text;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: anchor(--mnf-file-text left, 40px);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li:is(:hover, :focus-within)::before,
+html[data-matter-native]
+  [data-matter-workflow-files=""]
+  > li:is(:hover, :focus-within)
+  + li::before {
+  opacity: 0;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button {
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button:hover {
+  background: var(--mla-hover);
+}
+/* ======================================================================================
+   Files: the tree beside an open file is a source list
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-file-explorer="beside"] {
+  border-inline-start-color: var(--mnp-line);
+  background: var(--mnp-well);
+}
+html[data-matter-native]
+  [data-matter-file-explorer="beside"]
+  :is([data-file-browser-panel], [data-surface-subheader]) {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+/* On the well, the search field is the kit's fill so it still reads as a field. */
+html[data-matter-native]
+  [data-matter-file-explorer="beside"]
+  [data-surface-subheader]
+  [data-slot="input-group"] {
+  background: var(--mk-fill);
+}
+
+/* No matching files: project search's quiet glyph over one line (native-panel.css). */
+html[data-matter-native] [data-file-browser-panel] [data-matter-search-empty] {
+  display: flex;
+  align-items: center;
+  padding-block: 28px;
+  font-size: 12px;
+}
+html[data-matter-native] [data-file-browser-panel] [data-matter-search-empty]::before {
+  width: 22px;
+  height: 22px;
+}
+
+/* ======================================================================================
+   Files: a preview that can't show is a ContentUnavailableView at the panel's scale
+   ====================================================================================== */
+
+/* A glyph, the reason as the title, the details in tertiary ink. Errors keep their tint on the
+   glyph; the reason is read in ink. */
+html[data-matter-native] [data-matter-file-unavailable] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+}
+html[data-matter-native] [data-matter-file-unavailable]::before {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 4px;
+  flex: none;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-alert) center / contain no-repeat;
+  mask: var(--mnf-glyph-alert) center / contain no-repeat;
+}
+/* A message alone in the panel (no file access) takes the panel's height to centre in it. */
+html[data-matter-native] [data-matter-file-unavailable=""] {
+  flex: 1;
+  min-height: 0;
+}
+html[data-matter-native] [data-matter-file-unavailable="error"]::before {
+  background: var(--destructive);
+}
+/* The reason: direct text of a one-line state, or its first paragraph. */
+html[data-matter-native] [data-matter-file-unavailable="error"]:not(:has(> p)),
+html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type,
+html[data-matter-native] [data-matter-file-unavailable=""] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type ~ p {
+  max-width: 420px;
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-file-unavailable] code {
+  color: var(--mla-ink-2);
+}
+/* Try again is a push button. */
+html[data-matter-native] [data-matter-file-unavailable] > button {
+  height: 24px;
+  margin-top: 4px;
+  padding-inline: 12px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-file-unavailable] > button:hover {
+  background: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
+}
+html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* A locked document asks like an unlock sheet: a lock over the request, then the field. */
+html[data-matter-native] [data-matter-file-password] {
+  gap: 10px;
+}
+html[data-matter-native] [data-matter-file-password]::before {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 2px;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-lock) center / contain no-repeat;
+  mask: var(--mnf-glyph-lock) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-file-password] > p {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-file-password="incorrect"] > p {
+  color: var(--destructive);
+}

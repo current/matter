@@ -68,7 +68,7 @@ export function WorkflowsEmpty({
 }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-      <Empty>
+      <Empty data-matter-content-unavailable="">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <WorkflowIcon />
@@ -126,6 +126,7 @@ export function WorkflowRunsView({
     snapshot.definition?.problem == null ? null : (
       <div
         role="alert"
+        data-matter-workflow-problem=""
         className="flex shrink-0 items-center gap-3 border-b bg-destructive/4 px-4 py-2 text-xs"
       >
         <span className="min-w-0 flex-1 text-muted-foreground">
@@ -390,7 +391,7 @@ export function WorkflowRunsView({
             )}
           </div>
           <ScrollArea className="min-h-0 flex-1">
-            <nav aria-label={gt("Workflow runs")} className="p-2 pt-1">
+            <nav aria-label={gt("Workflow runs")} data-matter-workflow-runs="" className="p-2 pt-1">
               {listed.length === 0 ? (
                 <p className="px-2 py-6 text-center text-xs text-muted-foreground">
                   {section?.neverRan
@@ -400,7 +401,7 @@ export function WorkflowRunsView({
                       : gt("No questions of this kind wait on you.")}
                 </p>
               ) : (
-                <ul className="space-y-0.5">
+                <ul data-matter-work-group="" className="space-y-0.5">
                   {listed.map((node) => (
                     <WorkflowRunListItem
                       key={node.run.runId}
@@ -482,7 +483,10 @@ function WorkflowRunListItem({
   const about = run.subject;
   const m = useMessages();
   return (
-    <li className={cn("rounded-lg", current ? "bg-accent" : undefined)}>
+    <li
+      data-matter-work-row={current ? "selected" : ""}
+      className={cn("rounded-lg", current ? "bg-accent" : undefined)}
+    >
       <button
         type="button"
         aria-current={current ? "true" : undefined}
@@ -497,8 +501,13 @@ function WorkflowRunListItem({
           <span className="min-w-0 flex-1 truncate">{run.workflow}</span>
           <WorkflowStateWord node={node} />
         </span>
-        <span className="truncate text-sm text-foreground">{run.title}</span>
-        <span className="flex min-w-0 gap-1.5 text-xs text-muted-foreground">
+        <span data-matter-work-title="" className="truncate text-sm text-foreground">
+          {run.title}
+        </span>
+        <span
+          data-matter-work-meta=""
+          className="flex min-w-0 gap-1.5 text-xs text-muted-foreground"
+        >
           <span className="min-w-0 flex-1 truncate">{workflowRunNow(node, m)}</span>
           <span className="shrink-0">
             <RelativeLabel value={run.updatedAt} />

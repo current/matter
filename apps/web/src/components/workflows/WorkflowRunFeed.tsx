@@ -1398,6 +1398,7 @@ function FeedCard({
     <section
       ref={reveal ? revealOnMount : undefined}
       aria-label={label}
+      data-matter-feed-card={tone}
       className={cn("min-w-0", CARD_TONE[tone])}
     >
       {children}

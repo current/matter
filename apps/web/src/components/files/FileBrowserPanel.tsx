@@ -733,7 +733,11 @@ export default function FileBrowserPanel({
       )}
       {hasNoSearchMatches ? (
         ready && !isPending && !pathSearch.isPending && !error && !pathSearch.error ? (
-          <div role="status" className="px-3 py-4 text-xs text-muted-foreground">
+          <div
+            role="status"
+            data-matter-search-empty=""
+            className="px-3 py-4 text-xs text-muted-foreground"
+          >
             <T>No matching files.</T>
           </div>
         ) : null
