@@ -6,6 +6,7 @@ import {
   countMatterPreviousAgents,
   deriveMatterWhisperRows,
   deriveMatterWhisperSegments,
+  matterCommandTitle,
   type MatterWhisperSubagent,
 } from "./whisper.ts";
 
@@ -90,5 +91,27 @@ describe("deriveMatterWhisperSegments", () => {
         subagent("c"),
       ]),
     ).toBe(2);
+  });
+});
+
+describe("matterCommandTitle", () => {
+  it("keeps the program and its arguments", () => {
+    expect(
+      matterCommandTitle(
+        "T3CODE_DEV_SEED=0 mise exec node@26.13.1 -- node_modules/.bin/vp run dev > /private/tmp/dev.log 2>&1",
+      ),
+    ).toBe("vp run dev");
+    expect(matterCommandTitle("mise exec node@26.13.1 -- node matter/live-ui.mjs")).toBe(
+      "node matter/live-ui.mjs",
+    );
+    expect(matterCommandTitle("cd apps/web && vp test run src/a.test.ts | tail -5")).toBe(
+      "vp test run src/a.test.ts",
+    );
+    expect(matterCommandTitle("npx vite --port 5173")).toBe("vite --port 5173");
+    expect(matterCommandTitle("vp run dev\n--port 5173")).toBe("vp run dev");
+  });
+
+  it("falls back to the first line when nothing is left", () => {
+    expect(matterCommandTitle("FOO=1")).toBe("FOO=1");
   });
 });

@@ -602,6 +602,8 @@ function LiveApprovalLine(props: {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const verb = useApprovalVerb(approval.requestKind);
+  const [showFullDetail, setShowFullDetail] = useState(false);
+  const detail = approval.detail || approval.requestKind;
   const title = props.row?.title ?? entry.title;
   const notes = [
     approval.appName,
@@ -624,9 +626,14 @@ function LiveApprovalLine(props: {
         ) : (
           <>
             <span data-matter-live-line-ask>{verb}</span>
-            <span data-matter-live-line-command>
-              <ApprovalText text={approval.detail || approval.requestKind} />
-            </span>
+            <button
+              type="button"
+              data-matter-live-line-command
+              aria-expanded={showFullDetail}
+              onClick={() => setShowFullDetail((open) => !open)}
+            >
+              {detail.replace(/\s+/g, " ").trim()}
+            </button>
           </>
         )}
         <span data-matter-live-line-actions>
@@ -659,6 +666,11 @@ function LiveApprovalLine(props: {
           />
         </span>
       </div>
+      {showFullDetail && !approval.pushHooks ? (
+        <div data-matter-live-line-detail>
+          <ApprovalText text={detail} />
+        </div>
+      ) : null}
       {approval.pushHooks ||
       approval.responseCapability !== "live" ||
       notes.length > 0 ||
