@@ -1,9 +1,10 @@
-/* Native Mac: the pages inside Settings (Providers, Appearance, Add-ons, Keybindings,
-   Connections, Voice), scoped under html[data-matter-native] [data-mla-settings].
+/* Native Mac: the pages inside Settings (Providers, Appearance, Add-ons, Keybindings), scoped
+   under html[data-matter-native] [data-mla-settings].
 
    The shell (matter/native-mac.css) gives Settings the window, the source list and grouped
-   inset lists. This file changes page structure only: Providers splits into a source list and
-   an inspector, long lists split into groups, Keybindings gets a toolbar and shortcut fields. */
+   inset lists. This file changes page structure only: Providers stacks its accounts list over the
+   selected provider's settings, long lists split into groups, themes become thumbnails, and
+   Keybindings gets a toolbar and shortcut fields. */
 
 html[data-matter-native] [data-mla-settings] {
   --mns-tile: color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -17,13 +18,15 @@ html.dark[data-matter-native] [data-mla-settings] {
 }
 
 /* ======================================================================================
-   Providers: a source list beside an inspector, like Mail's Accounts settings
+   Providers: the accounts list, then the selected provider's settings, like Internet Accounts
    ====================================================================================== */
 
-/* Upstream only splits list and detail past 48rem, wider than Settings' column, so the split is
-   rebuilt here at the column's own width. No outer card: the list is a pane as tall as the
-   inspector beside it, its rows pinned while the inspector scrolls, and the detail is the page. */
+/* Upstream draws list and detail in one fixed-height card. Here the list is its own inset group
+   at page width and the selected provider's groups follow at page level under its name. */
 html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
   height: auto !important;
   min-height: 0 !important;
   overflow: visible !important;
@@ -33,21 +36,8 @@ html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="set
   box-shadow: none;
 }
 html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] > * {
+  border: 0;
   background-image: none;
-}
-@container providers (min-width: 36rem) {
-  html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] {
-    display: grid;
-    grid-template-columns: 196px minmax(0, 1fr);
-    gap: 20px;
-    align-items: stretch;
-  }
-  html[data-matter-native] [data-mla-settings] [data-mns-provider-list] > [role="presentation"] {
-    position: sticky;
-    top: 12px;
-    height: auto;
-    max-height: calc(100dvh - 160px);
-  }
 }
 
 html[data-matter-native] [data-mla-settings] [data-mns-provider-list] {
@@ -75,11 +65,10 @@ html[data-matter-native]
   border: 0;
 }
 
-/* Rows: the Timeline sidebar's rows. The version is the inspector's to show. */
+/* Rows: the Timeline sidebar's selectable rows. */
 html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="settings-row"] {
-  min-height: 44px;
-  gap: 8px;
-  padding: 6px 8px;
+  min-height: 48px;
+  padding: 7px 9px;
   border-radius: 8px;
   background: none;
 }
@@ -98,79 +87,15 @@ html[data-matter-native]
 html[data-matter-native]
   [data-mla-settings]
   [data-mns-provider-list]
-  [data-slot="settings-row"]
-  > div:first-child {
-  align-items: center;
-  gap: 9px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]
-  > div:first-child
-  > span:first-of-type {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: var(--mns-tile);
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]
-  code {
-  display: none;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]
-  > div:first-child
-  > span:last-child
-  > span:last-child {
-  margin-top: 0;
-  color: var(--mla-ink-3);
-  font-size: 11.5px;
-  line-height: 15px;
-}
-/* The inspector's Status row carries the full text. */
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]
-  > div:first-child
-  > span:last-child
-  > span:last-child
-  > span {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-  overflow-wrap: normal;
-}
-html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="switch"] {
-  --thumb-size: 14px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
   [data-slot="scroll-area-viewport"]
   > div
   > button {
-  min-height: 34px;
+  min-height: 36px;
   margin-top: 4px;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 8px;
   color: var(--mla-ink-2);
   font-size: 13px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="scroll-area-viewport"]
-  > div
-  > button
-  svg {
-  width: 26px;
-  height: 14px;
 }
 html[data-matter-native]
   [data-mla-settings]
@@ -181,13 +106,13 @@ html[data-matter-native]
   background: var(--mla-hover);
 }
 
-/* The inspector: the selected provider's page, its name and version as the title. */
+/* The selected provider's name and version head its settings. */
 html[data-matter-native]
   [data-mla-settings]
   [data-provider-detail]
   [data-slot="scroll-area-viewport"]
   > div {
-  padding-top: 2px;
+  padding-block: 0;
 }
 html[data-matter-native]
   [data-mla-settings]
@@ -197,7 +122,7 @@ html[data-matter-native]
   > section:first-child
   > [data-settings-scroll-target] {
   justify-content: flex-start;
-  align-items: center;
+  align-items: baseline;
   column-gap: 8px;
 }
 html[data-matter-native]
@@ -212,27 +137,6 @@ html[data-matter-native]
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-/* The inspector is narrower than upstream's rows expect, so they keep label and control side by
-   side instead of stacking the control under every label. */
-html[data-matter-native]
-  [data-mla-settings]
-  [data-provider-detail]
-  [data-slot="settings-row"]
-  > div:first-child:has(> :nth-child(2)) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 16px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-provider-detail]
-  [data-slot="settings-row"]
-  > div:first-child
-  > :nth-child(2) {
-  width: auto;
-  justify-content: flex-end;
-}
 
 /* ======================================================================================
    Appearance
@@ -246,15 +150,16 @@ html[data-matter-native] [data-mla-settings] div:has(> [data-theme-library-card]
   padding: 4px 2px 6px;
 }
 html[data-matter-native] [data-mla-settings] [data-theme-library-card] {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 7px;
   overflow: visible;
   border: 0;
   background: none !important;
   box-shadow: none !important;
 }
 html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :first-child {
+  grid-area: 1 / 1;
   display: flex;
   height: 96px;
   align-items: center;
@@ -281,18 +186,20 @@ html[data-matter-native] [data-mla-settings] [data-theme-library-card]:hover > :
     0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
     0 2px 8px -2px rgb(0 0 0 / 12%);
 }
-/* Name centered under the thumbnail; its actions show on hover, like Finder's icon labels. */
+/* Name centered under the thumbnail; its actions sit in the thumbnail's corner on hover. The label
+   row dissolves so both share the card's grid. */
 html[data-matter-native] [data-mla-settings] [data-theme-library-card] > :last-child {
-  position: relative;
-  justify-content: center;
-  padding: 0 2px;
+  display: contents;
 }
 html[data-matter-native]
   [data-mla-settings]
   [data-theme-library-card]
   > :last-child
   > :first-child {
-  flex: none;
+  grid-area: 2 / 1;
+  justify-self: center;
+  max-width: 100%;
+  padding: 0 2px;
 }
 html[data-matter-native]
   [data-mla-settings]
@@ -318,9 +225,11 @@ html[data-matter-native]
   [data-theme-library-card]
   > :last-child
   > :nth-child(2) {
-  position: absolute;
-  top: -40px;
-  right: 6px;
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
+  margin: 6px;
   opacity: 0;
   transition: opacity 120ms ease;
 }
@@ -437,12 +346,6 @@ html[data-matter-native] [data-mla-settings] [data-addon-icon] svg {
   width: 17px;
   height: 17px;
   color: var(--mla-ink-2);
-}
-html[data-matter-native] [data-mla-settings] [data-addon-on] [data-addon-icon] {
-  background: color-mix(in srgb, var(--mk-accent) 14%, transparent);
-}
-html[data-matter-native] [data-mla-settings] [data-addon-on] [data-addon-icon] svg {
-  color: var(--mk-accent);
 }
 html[data-matter-native] [data-mla-settings] [data-addon-tag] {
   color: var(--mla-ink-3);

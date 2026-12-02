@@ -170,24 +170,27 @@ describe("AddonsSettingsPanel", () => {
     };
   }
 
-  it("lists every add-on, off by default, with its status", async () => {
+  it("lists every add-on under its group heading, off by default", async () => {
     using _server = useAddonServer();
     await using screen = await render(<AddonsSettingsPanel />);
     await expect
       .element(page.getByText("Talk to your existing Grok Bot teammates", { exact: false }))
       .toBeVisible();
-    await expect.element(page.getByText("A hands-free assistant", { exact: false })).toBeVisible();
-    await expect
-      .element(page.getByText("Offload heavy work to Claude Cloud VMs", { exact: false }))
-      .toBeVisible();
-    await expect.element(page.getByText("Talk to your Devin Bots", { exact: false })).toBeVisible();
+    const groupOfCategory = { bots: "Bots", cloud: "Cloud", assistant: "Tools", design: "Tools" };
+    for (const manifest of MATTER_ADDON_MANIFESTS) {
+      const row = screen.container.querySelector(`[data-addon="${manifest.id}"]`);
+      expect(row, manifest.id).not.toBeNull();
+      expect(row!.querySelector('[role="switch"]'), manifest.id).not.toBeNull();
+      expect(row!.querySelector('[role="switch"]')!.getAttribute("aria-checked"), manifest.id).toBe(
+        "false",
+      );
+      expect(row!.closest("section")?.querySelector("h2")?.textContent, manifest.id).toBe(
+        groupOfCategory[manifest.category],
+      );
+    }
     expect(page.getByText("Experimental").elements()).toHaveLength(
       MATTER_ADDON_MANIFESTS.filter((manifest) => manifest.experimental).length,
     );
-    await expect.element(page.getByRole("switch", { name: "Enable Grok Bot" })).not.toBeChecked();
-    await expect
-      .element(page.getByRole("switch", { name: "Enable Voice Assistant" }))
-      .not.toBeChecked();
     // Off add-ons show only their switch; a status appears once one is on.
     expect(screen.container.querySelectorAll("[data-addon-status]")).toHaveLength(0);
   });
