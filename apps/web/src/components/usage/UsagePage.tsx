@@ -9,9 +9,16 @@ import {
   type UsageProviderKind,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
-import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
+import {
+  BotIcon,
+  CircleAlertIcon,
+  ChevronDownIcon,
+  InfoIcon,
+  ServerIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
@@ -388,7 +395,10 @@ export function UsagePage() {
   const windowOptionLabel = WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label;
   const metricOptionLabel = METRIC_OPTIONS.find((option) => option.value === metric)?.label;
   const topbarContent = (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 @4xl/usage-header:flex">
+    <div
+      data-matter-usage-header={showingLimits ? "limits" : "usage"}
+      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 @4xl/usage-header:flex"
+    >
       <WorkspaceBreadcrumb ariaLabel={gt("Usage breadcrumb")} className="min-w-0">
         <WorkspaceBreadcrumbItem>
           <h1>
@@ -539,7 +549,7 @@ export function UsagePage() {
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ScrollArea className="min-h-0 flex-1" observeContent>
-          <WorkspacePageContainer width="wide">
+          <WorkspacePageContainer data-matter-usage-page="" width="wide">
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
@@ -693,15 +703,18 @@ function UsageOverview({
   const rankedProviders = rankProvidersByMetric(activeProviders, merged.providers, metric);
 
   return (
-    <div aria-busy={loadingPartial} className="flex flex-col gap-6">
+    <div data-matter-usage-overview="" aria-busy={loadingPartial} className="flex flex-col gap-6">
       {sourceMessages.map((message) => (
         <p key={message} className="mb-4 text-sm text-muted-foreground">
           {message}
         </p>
       ))}
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <div className="flex flex-col gap-1">
+      <section
+        data-matter-usage-summary=""
+        className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+      >
+        <div data-matter-usage-headline="" className="flex min-w-0 flex-col gap-5">
+          <div data-matter-usage-total="" className="flex flex-col gap-1">
             <p
               className={cn(
                 "text-4xl font-semibold text-foreground tabular-nums",
@@ -742,87 +755,103 @@ function UsageOverview({
             </p>
           </div>
 
-          {showChatGptSharing ? (
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>
-                <T>ChatGPT shared usage</T>
-              </span>
-              <ChatGptUsageButton size="xs" />
-            </div>
-          ) : null}
+          <div data-matter-usage-providers="" className="contents">
+            <h2 data-matter-usage-label="" className="hidden text-sm font-medium text-foreground">
+              <T>Providers</T>
+            </h2>
+            {showChatGptSharing ? (
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  <T>ChatGPT shared usage</T>
+                </span>
+                <ChatGptUsageButton size="xs" />
+              </div>
+            ) : null}
 
-          {rankedProviders.map((provider) => {
-            const totals = merged.providers.find((entry) => entry.provider === provider);
-            const share = metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
-            const providerSessions = totals?.sessions ?? 0;
-            const sessionLabel = gt(
-              "{count, plural, one {{formatted} session} other {{formatted} sessions}}",
-              { count: providerSessions, formatted: formatCount(providerSessions, locale) },
-            );
-            const providerLoading = loadingProviders.has(provider);
-            const awaitingData = providerLoading && !providersWithData.has(provider);
-            return (
-              <div key={provider} className="flex flex-col gap-1">
-                <dl className="flex items-baseline justify-between gap-4">
-                  <dt className="flex min-w-0 items-center gap-2 text-sm text-foreground">
-                    <span
-                      aria-hidden
-                      className="size-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: PROVIDER_PRESENTATION[provider].color,
-                      }}
-                    />
-                    <ProviderMark provider={provider} className="size-4" />
-                    <span className="flex min-w-0 items-baseline gap-1.5">
-                      <span className="truncate">{PROVIDER_PRESENTATION[provider].label}</span>
+            {rankedProviders.map((provider) => {
+              const totals = merged.providers.find((entry) => entry.provider === provider);
+              const share =
+                metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
+              const providerSessions = totals?.sessions ?? 0;
+              const sessionLabel = gt(
+                "{count, plural, one {{formatted} session} other {{formatted} sessions}}",
+                { count: providerSessions, formatted: formatCount(providerSessions, locale) },
+              );
+              const providerLoading = loadingProviders.has(provider);
+              const awaitingData = providerLoading && !providersWithData.has(provider);
+              return (
+                <div
+                  key={provider}
+                  data-matter-usage-provider=""
+                  style={
+                    {
+                      "--matter-usage-share": share,
+                      "--matter-usage-color": PROVIDER_PRESENTATION[provider].color,
+                    } as CSSProperties
+                  }
+                  className="flex flex-col gap-1"
+                >
+                  <dl className="flex items-baseline justify-between gap-4">
+                    <dt className="flex min-w-0 items-center gap-2 text-sm text-foreground">
                       <span
-                        className={cn(
-                          "shrink-0 whitespace-nowrap text-2xs text-muted-foreground tabular-nums",
-                          figureClass(providerLoading),
-                          awaitingData && "invisible",
-                        )}
-                      >
-                        {sessionLabel}
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: PROVIDER_PRESENTATION[provider].color,
+                        }}
+                      />
+                      <ProviderMark provider={provider} className="size-4" />
+                      <span className="flex min-w-0 items-baseline gap-1.5">
+                        <span className="truncate">{PROVIDER_PRESENTATION[provider].label}</span>
+                        <span
+                          className={cn(
+                            "shrink-0 whitespace-nowrap text-2xs text-muted-foreground tabular-nums",
+                            figureClass(providerLoading),
+                            awaitingData && "invisible",
+                          )}
+                        >
+                          {sessionLabel}
+                        </span>
                       </span>
-                    </span>
-                  </dt>
-                  <dd
+                    </dt>
+                    <dd
+                      className={cn(
+                        "shrink-0 text-sm font-medium text-foreground tabular-nums",
+                        figureClass(providerLoading),
+                      )}
+                    >
+                      {awaitingData
+                        ? "-"
+                        : metric === "cost"
+                          ? formatUsd(totals?.costUsd ?? 0, locale)
+                          : formatTokens(totals?.totalTokens ?? 0)}
+                    </dd>
+                  </dl>
+                  <p
                     className={cn(
-                      "shrink-0 text-sm font-medium text-foreground tabular-nums",
+                      "text-xs text-muted-foreground",
                       figureClass(providerLoading),
+                      awaitingData && "invisible",
                     )}
                   >
-                    {awaitingData
-                      ? "-"
-                      : metric === "cost"
-                        ? formatUsd(totals?.costUsd ?? 0, locale)
-                        : formatTokens(totals?.totalTokens ?? 0)}
-                  </dd>
-                </dl>
-                <p
-                  className={cn(
-                    "text-xs text-muted-foreground",
-                    figureClass(providerLoading),
-                    awaitingData && "invisible",
-                  )}
-                >
-                  {metric === "cost"
-                    ? gt("{share} of cost · {tokens} {n, plural, one {token} other {tokens}}", {
-                        n: Math.round(totals?.totalTokens ?? 0),
-                        share: formatPercent(share),
-                        tokens: formatTokens(totals?.totalTokens ?? 0),
-                      })
-                    : gt("{share} of tokens · {cost}", {
-                        share: formatPercent(share),
-                        cost: formatUsd(totals?.costUsd ?? 0, locale),
-                      })}
-                </p>
-              </div>
-            );
-          })}
+                    {metric === "cost"
+                      ? gt("{share} of cost · {tokens} {n, plural, one {token} other {tokens}}", {
+                          n: Math.round(totals?.totalTokens ?? 0),
+                          share: formatPercent(share),
+                          tokens: formatTokens(totals?.totalTokens ?? 0),
+                        })
+                      : gt("{share} of tokens · {cost}", {
+                          share: formatPercent(share),
+                          cost: formatUsd(totals?.costUsd ?? 0, locale),
+                        })}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
+        <div data-matter-usage-chart="" className="flex min-w-0 flex-col gap-3">
           <h2 className="text-sm font-medium text-foreground">
             {shownHourly
               ? metric === "tokens"
@@ -848,7 +877,7 @@ function UsageOverview({
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section data-matter-usage-section="totals" className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
@@ -886,6 +915,7 @@ function UsageOverview({
 
       {merged.totalTokens > 0 ? (
         <section
+          data-matter-usage-section="shares"
           className={cn("grid gap-x-12 gap-y-8 lg:grid-cols-2", figureClass(loadingPartial))}
         >
           {metric === "tokens" ? (
@@ -914,7 +944,7 @@ function UsageOverview({
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-3">
+      <section data-matter-usage-section="breakdown" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium text-foreground">
             <T>Breakdown</T>
@@ -1250,7 +1280,14 @@ function UsageEnvironmentFilter({
   return (
     <Menu>
       <MenuTrigger render={<InlineButton />} className="group/usage-environment min-w-0 max-w-full">
-        <WorkspaceBreadcrumbText>{label}</WorkspaceBreadcrumbText>
+        <ServerIcon
+          aria-hidden
+          data-matter-usage-filter-glyph="environment"
+          className="hidden size-3.5"
+        />
+        <WorkspaceBreadcrumbText data-matter-usage-filter-label="environment">
+          {label}
+        </WorkspaceBreadcrumbText>
         <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
           {showUsageStatus && hasIssue ? (
             <CircleAlertIcon
@@ -1375,7 +1412,14 @@ function UsageProviderFilter({
   return (
     <Menu>
       <MenuTrigger render={<InlineButton />} className="group/usage-provider min-w-0 max-w-full">
-        <span className="min-w-0 truncate">{label}</span>
+        <BotIcon
+          aria-hidden
+          data-matter-usage-filter-glyph="provider"
+          className="hidden size-3.5"
+        />
+        <span data-matter-usage-filter-label="provider" className="min-w-0 truncate">
+          {label}
+        </span>
         <ChevronDownIcon
           className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/usage-provider:opacity-100 group-focus-visible/usage-provider:opacity-100 group-data-popup-open/usage-provider:opacity-100"
           aria-hidden
