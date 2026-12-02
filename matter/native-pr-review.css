@@ -10,9 +10,6 @@ html[data-matter-native] {
   /* The rail lane rows hang their content past (the rows' pl-12). */
   --mprr-lane: 48px;
   --mprr-pad: 6px;
-  /* The kit pill's success and warning tones; kit.css keeps them on .mk-pill[data-tone] only. */
-  --mprr-success: #2f9e5a;
-  --mprr-warning: #c7782a;
 }
 
 /* ---------- Timeline: message cards ---------- */
@@ -65,14 +62,14 @@ html[data-matter-native] [data-matter-pr-message] {
 
 /* A verdict is a status pill, in the kit pill's tones. */
 html[data-matter-native] [data-matter-status="approved"] {
-  --mk-pill: var(--mprr-success);
+  --mk-pill: var(--mk-success);
 }
 html[data-matter-native] [data-matter-status="changes-requested"] {
-  --mk-pill: var(--mprr-warning);
+  --mk-pill: var(--mk-warning);
 }
 /* A resolved thread's state is the same pill, so a run of cards reads one status style. */
 html[data-matter-native] [data-matter-status="resolved"] {
-  --mk-pill: var(--mprr-success);
+  --mk-pill: var(--mk-success);
 }
 html[data-matter-native] [data-matter-status="resolved"] svg {
   display: none;
@@ -246,26 +243,6 @@ html[data-matter-native]
 /* Fix sits on the status words' 12px inset, not the card's 4px. */
 html[data-matter-native] [data-matter-pr-check] > [data-matter-pr-push] {
   margin-inline-end: 8px;
-}
-
-/* ---------- Push buttons: Resolve and Fix, as the approvals' ---------- */
-
-html[data-matter-native] [data-matter-pr-push] {
-  height: 24px;
-  padding: 0 12px;
-  border-radius: 6px;
-  background: var(--mla-button);
-  box-shadow: var(--mla-button-ring);
-  color: var(--mla-ink);
-  font-size: 13px;
-  font-weight: 500;
-}
-html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
-}
-html[data-matter-native] [data-matter-pr-push]:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--mla-focus);
 }
 
 /* A linked review is marked on its card, not on a ring around the rail lane too. */

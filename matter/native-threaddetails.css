@@ -294,36 +294,17 @@ html[data-matter-native] [data-matter-bg-command] {
   line-height: 1.5;
 }
 
-/* Open subagent is a push button, the same as native-pages-account.css's list actions. */
+/* Open subagent is native-mac.css's push button, as tight as native-pages-account.css's list
+   actions. */
 html[data-matter-native] [data-matter-bg-task] [data-slot="button"] {
-  height: 24px;
-  min-height: 24px;
   padding-inline: 11px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: var(--mnpa-push);
-  box-shadow: var(--mla-button-ring);
-  color: var(--mla-ink);
-  font-size: 13px;
-  font-weight: 500;
-}
-html[data-matter-native] [data-matter-bg-task] [data-slot="button"]::before {
-  display: none;
-}
-html[data-matter-native] [data-matter-bg-task] [data-slot="button"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mnpa-push) 92%, var(--foreground));
-}
-html[data-matter-native] [data-matter-bg-task] [data-slot="button"]:focus-visible {
-  outline: none;
-  box-shadow:
-    var(--mla-button-ring),
-    0 0 0 3px var(--mla-focus);
 }
 
 /* ======================================================================================
    Usage access: a macOS permission alert
    ====================================================================================== */
 
+/* native-overlays.css draws the alert; this one is wider for its agent list. */
 @media (min-width: 640px) {
   html[data-matter-native] [data-matter-permission] {
     width: 360px;
@@ -331,33 +312,7 @@ html[data-matter-native] [data-matter-bg-task] [data-slot="button"]:focus-visibl
   }
 
   html[data-matter-native] [data-matter-permission] [data-slot="dialog-header"] {
-    align-items: center;
-    gap: 4px;
-    padding: 22px 20px 14px;
-    text-align: center;
-  }
-
-  /* The app's icon heads the prompt, as in the confirm alert (native-overlays.css). */
-  html[data-matter-native] [data-matter-permission] [data-slot="dialog-header"]::before {
-    content: "";
-    width: 56px;
-    height: 56px;
-    margin-bottom: 10px;
-    background: var(--mno-app-icon) center / contain no-repeat;
-  }
-
-  html[data-matter-native] [data-matter-permission] [data-slot="dialog-title"] {
-    padding-inline: 0;
-    font-size: 14px;
-    line-height: 19px;
-    text-wrap: balance;
-  }
-
-  html[data-matter-native] [data-matter-permission] [data-slot="dialog-description"] {
-    color: var(--mla-ink-2);
-    font-size: 12px;
-    line-height: 16px;
-    text-wrap: pretty;
+    padding-bottom: 14px;
   }
 
   html[data-matter-native] [data-matter-permission] [data-slot="dialog-panel"] {
@@ -369,22 +324,7 @@ html[data-matter-native] [data-matter-bg-task] [data-slot="button"]:focus-visibl
     background: var(--mnpa-group);
   }
 
-  /* An alert has no close box: Don't Allow answers, Escape asks again next time. */
-  html[data-matter-native] [data-matter-permission] > [data-slot="dialog-close"],
-  html[data-matter-native] [data-matter-permission] > [data-slot="button"] {
-    display: none;
-  }
-
-  /* Buttons share the width, the default on the right, with no rule above them. */
   html[data-matter-native] [data-matter-permission] [data-slot="dialog-footer"] {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: 8px;
     padding: 16px;
-    border-top-width: 0;
-  }
-  html[data-matter-native] [data-matter-permission] [data-slot="dialog-footer"] > * {
-    width: 100%;
   }
 }
