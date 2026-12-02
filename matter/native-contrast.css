@@ -308,25 +308,13 @@ html[data-matter-native] [data-matter-search-match="selected"] [data-matter-sear
   color: var(--mla-ink-2);
 }
 
-/* pierre-dark draws punctuation (#636363) and comments (#737373) at 3.1–4.2:1 on dark code
-   surfaces. Shiki writes them first in an inline style (`color:#636363` from HTML, `rgb()` from
-   React), so the lighter greys need !important; punctuation stays under comments. Diffs keep
-   theirs: Pierre's tokens are in its shadow root. */
-html.dark[data-matter-native]
-  span:is(
-    [style="color:#636363" i],
-    [style^="color:#636363;" i],
-    [style^="color: rgb(99, 99, 99);"]
-  ) {
-  color: #858585 !important;
-}
-html.dark[data-matter-native]
-  span:is(
-    [style="color:#737373" i],
-    [style^="color:#737373;" i],
-    [style^="color: rgb(115, 115, 115);"]
-  ) {
-  color: #8f8f8f !important;
+/* Code syntax colours reach 4.5:1 through the themes themselves (t3-light, and matter-dark in
+   `matterDiffContrast.matter.ts`), since Pierre's diff tokens sit in its shadow root. A file
+   header's counts drew the bright marker colours (+ at 3.2:1 in light); they take the diff inks,
+   as the toolbar's counts do. */
+html[data-matter-native] diffs-container {
+  --matter-diff-additions-ink: var(--diff-addition-foreground);
+  --matter-diff-deletions-ink: var(--diff-deletion-foreground);
 }
 
 /* ---------- Focus ring ---------- */

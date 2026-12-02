@@ -5,6 +5,7 @@ import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { READABLE_LIGHT_THEME_NAME } from "./readableSyntaxTheme";
+import { MATTER_DIFF_COUNTS_CSS, matterDiffThemeName } from "./matterDiffContrast.matter";
 
 // Light mode uses a darker pierre-light so syntax stays readable on every code surface.
 export const DIFF_THEME_NAMES = {
@@ -12,10 +13,10 @@ export const DIFF_THEME_NAMES = {
   dark: "pierre-dark",
 } as const;
 
-export type DiffThemeName = (typeof DIFF_THEME_NAMES)[keyof typeof DIFF_THEME_NAMES];
+export type DiffThemeName = ReturnType<typeof resolveDiffThemeName>;
 
-export function resolveDiffThemeName(theme: "light" | "dark"): DiffThemeName {
-  return DIFF_THEME_NAMES[theme];
+export function resolveDiffThemeName(theme: "light" | "dark") {
+  return matterDiffThemeName(DIFF_THEME_NAMES[theme]);
 }
 
 const FNV_OFFSET_BASIS_32 = 0x811c9dc5;
@@ -413,4 +414,5 @@ export const DIFF_SURFACE_THEME_UNSAFE_CSS = `
     light-dark(var(--info-foreground), var(--diffs-modified-base))
   ) !important;
 }
+${MATTER_DIFF_COUNTS_CSS}
 `;

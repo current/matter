@@ -8,6 +8,7 @@ import {
 } from "@pierre/diffs";
 
 import { DIFF_THEME_NAMES } from "./diffRendering";
+import { matterDiffThemeName } from "./matterDiffContrast.matter";
 
 // Highlights has no lexer for these dialects, so they use their base language's.
 setCustomExtension("luau", "lua");
@@ -29,7 +30,7 @@ export function getSyntaxHighlighterPromise(language: string): Promise<DiffsHigh
 
   const promise = getSharedHighlighter({
     // Both palettes, so switching appearance never needs a new highlighter.
-    themes: Object.values(DIFF_THEME_NAMES),
+    themes: Object.values(DIFF_THEME_NAMES).map(matterDiffThemeName),
     langs: [language as SupportedLanguages],
     preferredHighlighter: PREFERRED_HIGHLIGHTER,
   }).catch((error) => {
