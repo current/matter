@@ -27,7 +27,8 @@ export function MatterToneGlyph(props: {
     >
       <SymbolView
         name={props.symbol}
-        size={Math.round(size * 0.55)}
+        // Matches the footnote's 14pt at the default 24pt well.
+        size={Math.round(size * 0.58)}
         tintColorClassName={tone.glyph}
         type="monochrome"
       />

@@ -21,11 +21,11 @@ import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { SearchField } from "../../components/ui/SearchField";
 import { Notice } from "../../components/ui/Notice";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { FormField, FormSection } from "../../components/ui/FormSection";
 import { SheetIntro } from "../../components/ui/SheetIntro";
 import { StatusPill } from "../../components/StatusPill";
 import { connectionTone } from "../connection/connectionTone";
+import { MatterNotice } from "../matter/kit/MatterNotice.matter";
 import { MatterToneGlyph } from "../matter/kit/MatterToneGlyph.matter";
 import type { MatterKitTone } from "../matter/kit/matterKitTones";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
@@ -82,7 +82,8 @@ export function ComponentCatalogScreen() {
       <AppBar title="UI components" onBack={() => navigation.goBack()} />
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 40 }}
+        contentContainerClassName="px-5"
+        contentContainerStyle={{ paddingTop: 16, gap: 20, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="gap-3">
@@ -348,23 +349,19 @@ function KitCatalog(props: { readonly onAction: () => void }) {
     <View className="gap-6">
       <View className="gap-3">
         <AppText className="text-lg font-t3-semibold">Content unavailable</AppText>
-        <View className="rounded-3xl border border-dashed border-border">
-          <EmptyState
-            variant="plain"
-            symbol={PullRequestGlyph.pullRequest}
-            title="No pull requests"
-            detail="Pull requests you open or review on this host show up here."
-          />
-        </View>
-        <View className="rounded-3xl border border-dashed border-border">
-          <EmptyState
-            variant="plain"
-            title="Nothing here yet"
-            detail="A plain empty state without a symbol."
-            actionLabel="Refresh"
-            onAction={props.onAction}
-          />
-        </View>
+        <EmptyState
+          variant="plain"
+          symbol={PullRequestGlyph.pullRequest}
+          title="No pull requests"
+          detail="Pull requests you open or review on this host show up here."
+        />
+        <EmptyState
+          variant="plain"
+          title="Nothing here yet"
+          detail="A plain empty state without a symbol."
+          actionLabel="Refresh"
+          onAction={props.onAction}
+        />
         <EmptyState
           symbol="folder"
           title="No projects"
@@ -394,7 +391,18 @@ function KitCatalog(props: { readonly onAction: () => void }) {
           />
         )}
         <Notice tone="danger" message="This connection cannot browse host folders." />
-        <ErrorBanner message="The clone failed: repository not found. Check the URL and that this host can reach it." />
+        <MatterNotice
+          tone="danger"
+          title="Failed to clone nope"
+          message="fatal: unable to access 'https://example.invalid/nope.git/': Could not resolve host: example.invalid"
+          messageNumberOfLines={3}
+          actions={
+            <>
+              <Button label="Remove project" onPress={props.onAction} />
+              <Button label="Retry" onPress={props.onAction} />
+            </>
+          }
+        />
         <Notice
           floating
           icon="exclamationmark.circle"

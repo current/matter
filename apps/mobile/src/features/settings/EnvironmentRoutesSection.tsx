@@ -33,6 +33,7 @@ import { cn } from "../../lib/cn";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useConnectionDiagnosis } from "../connection/ConnectionDiagnosisDetails";
 import { connectionTone } from "../connection/connectionTone";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -64,8 +65,9 @@ export function EnvironmentRoutesSection({
   const messages = useMessages();
   const entry = useAtomValue(environmentCatalog.catalogValueAtom).entries.get(environmentId);
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
-  const refusedRouteIds =
-    useAtomValue(environmentPresentations.presentationAtom(environmentId))?.refusedRouteIds ?? [];
+  const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
+  const refusedRouteIds = presentation?.refusedRouteIds ?? [];
+  const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
   const session = AsyncResult.getOrElse(sessionResult, () => null);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
@@ -91,6 +93,13 @@ export function EnvironmentRoutesSection({
   const routes = order.flatMap((id) => byId.get(id) ?? []);
   const activeRouteId =
     connected && Option.isSome(prepared) ? connectionRouteId(prepared.value.target) : null;
+  // The route the failing connection last tried; it turns In use once it answers.
+  const unreachableRouteId =
+    diagnosis === null || activeRouteId !== null
+      ? null
+      : Option.isSome(prepared)
+        ? connectionRouteId(prepared.value.target)
+        : (order[0] ?? null);
 
   const commit = (next: ReadonlyArray<string>) => {
     setPending(next);
@@ -209,6 +218,7 @@ export function EnvironmentRoutesSection({
             position={index + 1}
             count={routes.length}
             inUse={id === activeRouteId}
+            unreachable={id === unreachableRouteId && !refusedRouteIds.includes(id)}
             refused={refusedRouteIds.includes(id)}
             editing={editing}
             offset={index === dragFrom ? (drag?.translation ?? 0) : shift}
@@ -240,6 +250,7 @@ function RouteRow(props: {
   readonly position: number;
   readonly count: number;
   readonly inUse: boolean;
+  readonly unreachable: boolean;
   readonly refused: boolean;
   readonly editing: boolean;
   readonly offset: number;
@@ -301,6 +312,7 @@ function RouteRow(props: {
           address,
           isLearned(route) ? gt("Found automatically") : null,
           props.inUse ? gt("In use") : null,
+          props.unreachable ? gt("Unreachable") : null,
           props.refused ? gt("Sign-in refused") : null,
           gt("Route {position} of {count}", { position: props.position, count: props.count }),
           refusedHint,
@@ -327,6 +339,9 @@ function RouteRow(props: {
             </Text>
             {props.inUse ? (
               <StatusPill {...connectionTone("connected")} label={gt("In use")} size="compact" />
+            ) : null}
+            {props.unreachable ? (
+              <StatusPill {...connectionTone("error")} label={gt("Unreachable")} size="compact" />
             ) : null}
             {props.refused ? (
               <StatusPill
