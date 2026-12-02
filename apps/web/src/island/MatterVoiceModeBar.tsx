@@ -261,7 +261,7 @@ export function MatterVoiceModeBar(props: {
             <MenuItem
               onClick={() => {
                 setVoiceModeOpen(false);
-                void navigate({ to: "/settings/general", hash: "matter-voice-assistant" });
+                void navigate({ to: "/settings/voice", hash: "matter-voice-assistant" });
               }}
             >
               {gt("Voice settings…")}

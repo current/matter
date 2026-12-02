@@ -216,7 +216,7 @@ describe("AddonsSettingsPanel", () => {
     await userEvent.click(page.getByRole("switch", { name: "Enable Voice Assistant" }));
     await expect
       .element(page.getByRole("link", { name: "Configure" }))
-      .toHaveAttribute("href", "/settings/general#matter-voice-assistant");
+      .toHaveAttribute("href", "/settings/voice#matter-voice-assistant");
 
     await userEvent.click(page.getByRole("switch", { name: "Enable Grok Bot" }));
     await expect.element(page.getByRole("switch", { name: "Enable Grok Bot" })).not.toBeChecked();
