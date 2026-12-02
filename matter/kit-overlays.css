@@ -120,8 +120,9 @@
   transition-timing-function: var(--mk-ease);
 }
 
-/* The close button: a quiet 28px square in the corner. */
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] {
+/* The close button (data-matter-dialog-close, on the primitives' own close and the media
+   dialog's): a quiet 28px square in the corner. */
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close] {
   top: 16px;
   inset-inline-end: 16px;
   width: 28px;
@@ -130,12 +131,12 @@
   color: var(--mk-muted);
 }
 
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"]:hover {
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close]:hover {
   background: var(--mk-hover);
   color: var(--mk-ink);
 }
 
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] > svg {
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close] > svg {
   width: 15px;
   height: 15px;
 }
@@ -167,7 +168,7 @@
 }
 
 /* Keep the title clear of the close button. */
-:where([data-slot="dialog-popup"], [data-slot="sheet-popup"]):has(> [data-slot="button"])
+:where([data-slot="dialog-popup"], [data-slot="sheet-popup"]):has(> [data-matter-dialog-close])
   :is([data-slot="dialog-title"], [data-slot="sheet-title"]) {
   padding-inline-end: 28px;
 }
@@ -252,6 +253,19 @@
   width: 18px;
   height: 18px;
   font-size: 11.5px;
+}
+
+/* Dark's raised segment drowns upstream's 10% primary badge: the current step's number reads in
+   the accent instead. */
+.dark
+  [data-slot="dialog-header"]
+  > ol[role="list"]
+  > li
+  > [aria-current="step"]
+  > span:first-child {
+  background: color-mix(in srgb, var(--mk-accent) 22%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-accent) 55%, transparent);
+  color: color-mix(in srgb, var(--mk-accent) 55%, #fff);
 }
 
 [data-slot="dialog-header"] > ol[role="list"] > li > * > span:first-child > svg {

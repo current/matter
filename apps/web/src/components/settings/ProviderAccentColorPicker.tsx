@@ -56,7 +56,7 @@ function ProviderCustomColorPanel(props: {
   };
 
   return (
-    <div className="w-56 bg-popover">
+    <div className="w-56 bg-popover" data-mns-accent-panel="">
       <div onPointerDownCapture={startDrag}>
         <ColorSaturationValuePlane
           label={gt("Accent color")}
@@ -153,7 +153,7 @@ function ProviderCustomColorPicker(props: {
           showAddButton={!normalized}
         />
         {normalized ? (
-          <div className="border-t border-border/60 p-1">
+          <div className="border-t border-border/60 p-1" data-mns-accent-clear="">
             <PopoverClose
               render={
                 <Button

@@ -1,6 +1,6 @@
 /* Native Mac: the update surfaces of the custom sidebar layouts (Default, Spaces, Timeline),
    scoped under html[data-matter-native]. Notices and a running update are rows on the
-   Timeline's raised card with the toasts' tinted glyph well (native-overlays.css: --mno-tint),
+   Timeline's raised card with the toasts' tinted glyph well (native-mac.css: --mla-tone-tint),
    release notes and the Update Everything sheet are headed by the app icon like Software Update,
    and its machine table is an inset group. Every sidebar rule sits under the custom layouts'
    notice and footer containers, so Classic keeps upstream's look. */
@@ -25,8 +25,6 @@ html[data-matter-native] :is(.mfs-notices, .mlf-foot-update, [data-matter-status
 html.dark[data-matter-native] :is(.mfs-notices, .mlf-foot-update, [data-matter-status-line]) {
   --mns-ring-tint: 42%;
   --mns-fill-tint: 10%;
-  /* The toasts' dark well tint (native-overlays.css sets it per toast, not globally). */
-  --mno-tint: 24%;
 }
 
 /* ======================================================================================
@@ -105,7 +103,7 @@ html[data-matter-native]
   height: var(--mns-well);
   padding: 3px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--mns-tone) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--mns-tone) var(--mla-tone-tint), transparent);
   color: var(--mns-tone);
 }
 
@@ -156,7 +154,7 @@ html[data-matter-native] :is(.mfs-notices, [data-matter-status-line]) [data-slot
   width: var(--mns-well);
   height: var(--mns-well);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--mns-tone) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--mns-tone) var(--mla-tone-tint), transparent);
 }
 
 html[data-matter-native]
@@ -390,17 +388,11 @@ html[data-matter-native] [data-matter-update-table] {
   line-height: 18px;
 }
 
-/* native-pages-account.css lightens the group inside dark dialogs and sheets; an alert dialog
-   is the same raised surface. */
 /* Phones give the providers column the width the inset would take. */
 @media (max-width: 639px) {
   html[data-matter-native] [data-matter-update-table] {
     padding-inline: 8px;
   }
-}
-
-html.dark[data-matter-native] [data-slot="alert-dialog-popup"] [data-matter-update-table] {
-  background: var(--mk-fill);
 }
 
 /* Column headers, NSTableView's: small, quiet, over a hairline. */

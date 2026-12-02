@@ -12,14 +12,6 @@ html[data-matter-native] {
   --mnl-glyph: 14px;
   --mnl-lane-pad: calc((24px - var(--mnl-glyph)) / 2);
   --mnl-text: calc(var(--mla-rail) + 6px);
-  /* The HUD capsule of Quick Look and Preview, over the media scrim in both schemes. */
-  --mnl-hud: rgb(30 30 32 / 72%);
-  --mnl-hud-line: rgb(255 255 255 / 14%);
-  --mnl-hud-ring: 0 0 0 0.5px var(--mnl-hud-line), 0 8px 24px -8px rgb(0 0 0 / 50%);
-  --mnl-hud-hover: rgb(255 255 255 / 12%);
-  --mnl-hud-ink: rgb(255 255 255 / 88%);
-  --mnl-hud-ink-1: #fff;
-  --mnl-hud-ink-2: rgb(255 255 255 / 62%);
 }
 
 /* ======================================================================================
@@ -224,11 +216,11 @@ html[data-matter-native] [data-matter-media-caption] {
   gap: 4px;
   padding: 4px 4px 4px 12px;
   border-radius: 10px;
-  background: var(--mnl-hud);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
-  box-shadow: var(--mnl-hud-ring);
-  color: var(--mnl-hud-ink);
+  background: var(--mk-hud);
+  -webkit-backdrop-filter: var(--mk-hud-backdrop);
+  backdrop-filter: var(--mk-hud-backdrop);
+  box-shadow: var(--mk-hud-ring);
+  color: var(--mk-hud-ink);
   font-size: 12px;
   line-height: 16px;
 }
@@ -254,7 +246,7 @@ html[data-matter-native]
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: var(--mnl-hud-ink-2);
+  color: var(--mk-hud-muted);
 }
 html[data-matter-native]
   [data-matter-media-caption]
@@ -262,19 +254,19 @@ html[data-matter-native]
     [data-slot="button"]:is([data-variant="overlay"], [data-variant="ghost-muted"]),
     [data-matter-media-zoom] [data-slot="button"]
   ):is(:hover, [data-pressed], [aria-pressed="true"]) {
-  background: var(--mnl-hud-hover);
-  color: var(--mnl-hud-ink-1);
+  background: var(--mk-hud-hover);
+  color: var(--mk-hud-ink-strong);
 }
 /* Zoom out · 100% · Zoom in: one segment group after a separator, as in Preview's toolbar. */
 html[data-matter-native] [data-matter-media-zoom] {
   gap: 0;
   padding-inline-start: 4px;
-  border-inline-start: 1px solid var(--mnl-hud-line);
+  border-inline-start: 1px solid var(--mk-hud-line);
 }
 html[data-matter-native] [data-matter-media-zoom] [data-slot="button"]:not([data-size]) {
   min-width: 44px;
   padding-inline: 4px;
-  color: var(--mnl-hud-ink);
+  color: var(--mk-hud-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -284,19 +276,19 @@ html[data-matter-native]
   [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]) {
   border: 0;
   border-radius: 999px;
-  background: var(--mnl-hud);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
-  box-shadow: var(--mnl-hud-ring);
-  color: var(--mnl-hud-ink);
+  background: var(--mk-hud);
+  -webkit-backdrop-filter: var(--mk-hud-backdrop);
+  backdrop-filter: var(--mk-hud-backdrop);
+  box-shadow: var(--mk-hud-ring);
+  color: var(--mk-hud-ink);
 }
 html[data-matter-native]
   [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]):is(
     :hover,
     [data-pressed]
   ) {
-  background: color-mix(in srgb, var(--mnl-hud), #fff 12%);
-  color: var(--mnl-hud-ink-1);
+  background: color-mix(in srgb, var(--mk-hud), #fff 12%);
+  color: var(--mk-hud-ink-strong);
 }
 html[data-matter-native]
   [data-slot="button"]:is(
@@ -314,44 +306,18 @@ html[data-matter-native]
   opacity: 0.4;
 }
 
-/* kit-overlays.css places a dialog's corner close button by `> [data-slot="button"]`, which also
-   catches the media dialog's previous/next buttons and stacks Next on Close; put them back on
-   the popup's sides (bottom corners on phones, as upstream lays them out), at the close
-   button's size so the three HUD buttons match. */
+/* Previous/next at the corner close button's size, so the three HUD buttons match. */
 html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] {
-  top: auto;
+  width: 28px;
+  height: 28px;
 }
-html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="previous"] {
-  inset-inline: 0 auto;
-}
-html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav="next"] {
-  inset-inline: auto 0;
-}
-/* Upstream's `sm:` breakpoint, where the buttons move from the bottom corners to the sides. */
-@media (min-width: 640px) {
-  html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] {
-    top: 50%;
-  }
+html[data-matter-native] [data-slot="dialog-popup"] > [data-matter-media-nav] > svg {
+  width: 15px;
+  height: 15px;
 }
 /* On phones the capsule sits between the bottom-corner buttons; keep upstream's px-10 gutter. */
 @media (max-width: 639px) {
   html[data-matter-native] [data-matter-media-caption] {
     max-width: calc(100% - 5rem);
-  }
-}
-
-/* Solid Shell material: the HUD keeps its tint without the blur, as the quit HUD does. */
-html[data-matter-native][data-matter-shell-material="solid"]
-  :is(
-    [data-matter-media-caption],
-    [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"])
-  ) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  html[data-matter-native] {
-    --mnl-hud: rgb(36 36 38);
   }
 }

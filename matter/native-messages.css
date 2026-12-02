@@ -7,34 +7,12 @@
 
 /* ---------- Message status: the kit's status pill with a dot, not a mono enum ---------- */
 
-/* Mirrors kit.css's .mk-pill, which only a class can opt into; these spans are upstream's. */
-html[data-matter-native] [data-matter-status] {
-  --mk-pill: var(--foreground);
-  display: inline-flex;
-  height: 20px;
-  align-items: center;
-  gap: 5px;
-  padding: 0 8px 0 7px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--mk-pill) 10%, transparent);
-  color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  /* The status is the item's raw one-word enum ("interrupted"), untranslated upstream too. */
+/* The status is the item's raw one-word enum ("interrupted"), untranslated upstream too; so is a
+   subagent hover card's. */
+html[data-matter-native]
+  :is([data-timeline-row-kind], [data-matter-subagent-hc])
+  [data-matter-status] {
   text-transform: capitalize;
-}
-
-html[data-matter-native] [data-matter-status]::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 /* The kit pill's warning and danger tones. */

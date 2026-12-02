@@ -559,12 +559,12 @@ function ReviewThreadEvent({
           </span>
         ) : null}
         {dismissed ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 font-medium" data-matter-status="dismissed">
             <T>Review dismissed</T>
           </span>
         ) : null}
         {thread.isOutdated ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 font-medium" data-matter-status="outdated">
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}

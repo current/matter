@@ -56,27 +56,22 @@ html[data-matter-native] [data-slot="toast-content"] [data-slot="toast-icon"] sv
 }
 
 html[data-matter-native] [data-type="error"] [data-slot="toast-content"] [data-slot="toast-icon"] {
-  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
 }
 html[data-matter-native]
   [data-type="warning"]
   [data-slot="toast-content"]
   [data-slot="toast-icon"] {
-  background: color-mix(in srgb, var(--warning) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--warning) var(--mla-tone-tint), transparent);
 }
 html[data-matter-native]
   [data-type="success"]
   [data-slot="toast-content"]
   [data-slot="toast-icon"] {
-  background: color-mix(in srgb, var(--success) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--success) var(--mla-tone-tint), transparent);
 }
 html[data-matter-native] [data-type="info"] [data-slot="toast-content"] [data-slot="toast-icon"] {
-  background: color-mix(in srgb, var(--info) var(--mno-tint, 15%), transparent);
-}
-
-/* Dark grounds need a stronger tint for the well to register. */
-html.dark[data-matter-native] [data-type] [data-slot="toast-content"] [data-slot="toast-icon"] {
-  --mno-tint: 24%;
+  background: color-mix(in srgb, var(--info) var(--mla-tone-tint), transparent);
 }
 html.dark[data-matter-native]
   [data-type="loading"]

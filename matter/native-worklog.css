@@ -17,9 +17,7 @@ html[data-matter-native]
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-shadow);
 }
 html[data-matter-native]
   [data-work-entry-id]
@@ -57,7 +55,7 @@ html[data-matter-native]
     inset 1px 0 var(--mla-well-line),
     inset -1px 0 var(--mla-well-line),
     inset 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+    var(--mla-well-depth);
 }
 html[data-matter-native]
   [data-work-entry-id]
@@ -100,9 +98,7 @@ html[data-matter-native] [data-matter-child-approval] [data-approval-detail] {
   padding: 8px 10px;
   border-radius: 7px;
   background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-shadow);
   line-height: 18px;
 }
 

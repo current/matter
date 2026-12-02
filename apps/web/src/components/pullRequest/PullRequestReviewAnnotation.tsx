@@ -336,7 +336,7 @@ export function ReviewThreadCard({
           })}
         </button>
         {thread.isOutdated ? (
-          <span>
+          <span data-matter-status="outdated">
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}

@@ -271,9 +271,6 @@ html[data-matter-native] [data-matter-git-status="error"] {
   font-size: 12.5px;
   line-height: 17px;
 }
-html.dark[data-matter-native] [data-matter-git-status="error"] {
-  --mno-tint: 24%;
-}
 html[data-matter-native] [data-matter-git-error-glyph] {
   position: absolute;
   top: 10px;
@@ -284,7 +281,7 @@ html[data-matter-native] [data-matter-git-error-glyph] {
   height: 16px;
   padding: calc((var(--mno-well) - 16px) / 2);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--destructive) var(--mno-tint, 15%), transparent);
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
 }
 /* The message under the title, a step down in ink. */
 html[data-matter-native] [data-matter-git-status-detail] {

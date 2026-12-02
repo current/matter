@@ -74,20 +74,15 @@ html[data-matter-native] [data-matter-status="resolved"] {
 html[data-matter-native] [data-matter-status="resolved"] svg {
   display: none;
 }
-html[data-matter-native] [data-matter-pr-card] [data-matter-status],
-html[data-matter-native] [data-matter-pr-event] [data-matter-status] {
-  text-transform: none;
-}
-/* A verdict given before the newest commit no longer counts: a neutral pill in muted ink. */
-html[data-matter-native] [data-matter-status][data-matter-pr-stale] {
+/* A verdict given before the newest commit no longer counts, nor does a comment on code that has
+   since changed: a neutral pill in muted ink. A dismissed review keeps the plain neutral pill. */
+html[data-matter-native] [data-matter-status][data-matter-pr-stale],
+html[data-matter-native] [data-matter-status="outdated"] {
   --mk-pill: var(--foreground);
   color: var(--mla-ink-3);
   opacity: 1;
 }
 /* Summary's verdict badge is the same dot pill, without the badge's glyph. */
-html[data-matter-native] [data-slot="badge"][data-matter-status] {
-  text-transform: none;
-}
 html[data-matter-native] [data-slot="badge"][data-matter-status] svg {
   display: none;
 }

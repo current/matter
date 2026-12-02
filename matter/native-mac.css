@@ -23,7 +23,12 @@ html[data-matter-native] {
   /* The composer shelf, used as the recessed well. */
   --mla-well: #f3f3f5;
   --mla-well-line: rgb(0 0 0 / 6%);
+  /* A well's hairline and its top inner shade; split wells take the shade alone. */
+  --mla-well-depth: inset 0 1px 2px rgb(0 0 0 / 5%);
+  --mla-well-shadow: inset 0 0 0 1px var(--mla-well-line), var(--mla-well-depth);
   --mla-hover: rgb(0 0 0 / 5%);
+  /* A status glyph's round well: its tone's share (toasts, banners, notices, error rows). */
+  --mla-tone-tint: 15%;
   /* A selected list row: the Timeline sidebar's tint. */
   --mla-selected: color-mix(in srgb, var(--foreground) 9%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
@@ -46,6 +51,8 @@ html.dark[data-matter-native] {
   --mla-line: rgb(255 255 255 / 7%);
   --mla-well: #101010;
   --mla-well-line: rgb(255 255 255 / 6%);
+  /* Dark grounds need a stronger tint for the well to register. */
+  --mla-tone-tint: 24%;
   --mla-hover: rgb(255 255 255 / 6%);
   --mla-selected: color-mix(in srgb, var(--foreground) 11%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
@@ -528,9 +535,7 @@ html[data-matter-native] [data-v2-item-type="approval_request"] [data-approval-d
   padding: 8px 10px;
   border-radius: 7px;
   background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-shadow);
   font-size: 12px;
   line-height: 18px;
 }
@@ -766,6 +771,31 @@ html[data-matter-native]
   width: 15px;
   height: 15px;
   color: var(--mla-ink-2);
+}
+
+/* A menu that mixes glyph rows with text-only rows keeps one label column, as macOS menus do:
+   a text-only row (label, detail and shortcut only) gets an empty slot the glyph's width. A
+   submenu row's trailing chevron is its only element when it has no glyph. Inset rows already
+   pad for the column. */
+html[data-matter-native]
+  :is([data-slot="menu-popup"], [data-slot="menu-sub-content"]):has(
+    [data-slot="menu-item"] > :is(svg, img):first-child,
+    [data-slot="menu-sub-trigger"] > :is(svg, img):first-child:not(:last-child)
+  )
+  :is(
+    [data-slot="menu-item"]:not(
+      [data-inset],
+      :has(> :not([data-slot="menu-item-label"], [data-slot="menu-item-detail"], kbd))
+    ),
+    [data-slot="menu-sub-trigger"]:not(
+      [data-inset],
+      :has(> :not([data-slot="menu-item-label"], [data-slot="menu-item-detail"], kbd, :last-child))
+    )
+  )::before {
+  content: "";
+  width: 15px;
+  flex: none;
+  margin-inline: -2px;
 }
 
 html[data-matter-native] :is([data-slot="menu-shortcut"], .mk-menu-hint) {

@@ -41,6 +41,21 @@
      behind them an even tint instead of readable shapes: 80% → 94%, 100% → opaque. */
   --mk-glass: calc(70% + var(--glass-opacity, 80%) * 0.3);
   --mk-glass-blur: 28px;
+  /* A HUD: the dark capsule Quick Look and Preview float over media, the same in both schemes. */
+  --mk-hud: rgb(30 30 32 / 72%);
+  --mk-hud-line: rgb(255 255 255 / 14%);
+  --mk-hud-ring: 0 0 0 0.5px var(--mk-hud-line), 0 8px 24px -8px rgb(0 0 0 / 50%);
+  --mk-hud-backdrop: blur(24px) saturate(1.4);
+  --mk-hud-hover: rgb(255 255 255 / 12%);
+  --mk-hud-ink: rgb(255 255 255 / 88%);
+  --mk-hud-ink-strong: #fff;
+  --mk-hud-muted: rgb(255 255 255 / 62%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --mk-hud: rgb(36 36 38);
+  }
 }
 
 /* Popups render in a portal outside the inset card, so they read the root theme. Dark gives them
@@ -114,6 +129,8 @@ html[data-theme-id]:not([data-theme-id=""]) {
 html[data-matter-shell-material="solid"] {
   --mk-glass: 100%;
   --mk-dialog-surface: var(--mk-surface);
+  /* A HUD keeps its tint without the blur. */
+  --mk-hud-backdrop: none;
 }
 
 html[data-matter-shell-material="solid"]
@@ -422,21 +439,44 @@ label > .border-b.focus-within\:border-ring:focus-within {
   color: var(--muted-foreground);
 }
 
-/* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). */
-.mk-pill {
+/* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). Upstream
+   status words opt in with data-matter-status (its value names the state, which area files tone);
+   they always take the dot form, a leading dot in the pill's ink, as .mk-pill[data-dot] does. */
+.mk-pill,
+html[data-matter-native] [data-matter-status] {
   --mk-pill: var(--foreground);
   display: inline-flex;
   height: 20px;
   align-items: center;
   gap: 4px;
   padding: 0 8px;
+  border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--mk-pill) 10%, transparent);
   color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+  font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+  /* Upstream sets some status words lowercase; a pill shows the word as written. */
+  text-transform: none;
+}
+
+.mk-pill[data-dot],
+html[data-matter-native] [data-matter-status] {
+  gap: 5px;
+  padding-inline-start: 7px;
+}
+
+.mk-pill[data-dot]::before,
+html[data-matter-native] [data-matter-status]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .mk-pill[data-tone="accent"] {

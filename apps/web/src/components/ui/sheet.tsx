@@ -117,6 +117,7 @@ function SheetPopup({
             <SheetPrimitive.Close
               aria-label={gt("Close", { $context: "button, closes the panel" })}
               className="absolute end-2 top-2"
+              data-matter-dialog-close=""
               render={<Button size="icon" variant="ghost" />}
             >
               <XIcon />
