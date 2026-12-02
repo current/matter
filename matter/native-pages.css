@@ -19,6 +19,20 @@ html[data-matter-native] :is([data-workspace-page-header], [data-matter-work-too
 html[data-matter-native] [data-matter-work-toolbar] {
   --mla-chip-h: 28px;
 }
+/* In the top row a page header's chips take the thread ribbon's lighter fill (--mr-chip and
+   --mr-chip-hover in thread-ribbon.css), so both toolbars of the row read alike; its segmented
+   controls and a list toolbar keep the kit's fill, level with the page's other tracks and fields. */
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"],
+    [data-slot="menu-trigger"],
+    [data-slot="tooltip-trigger"],
+    [data-slot="select-trigger"]
+  ) {
+  --mk-fill: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  --mk-fill-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
@@ -106,7 +120,6 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
 @container usage-header (width < 21.75rem) {
   html[data-matter-native] [data-matter-usage-header="usage"] {
     --mla-usage-provider: collapse;
-    column-gap: 8px;
   }
 }
 @container usage-header (width < 26.75rem) {
@@ -122,7 +135,6 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
 @container usage-header (width < 17.25rem) {
   html[data-matter-native] [data-matter-usage-header="limits"] {
     --mla-usage-provider: collapse;
-    column-gap: 8px;
   }
 }
 @container style(--mla-usage-crumb: collapse) {
@@ -160,7 +172,7 @@ html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-brea
 /* With both pop-ups down to glyphs, the path is two glyph buttons, so its separators go. */
 @container style(--mla-usage-provider: collapse) {
   html[data-matter-native] [data-slot="workspace-breadcrumb"] > ol {
-    gap: 12px;
+    gap: 8px;
   }
   html[data-matter-native] [data-slot="workspace-breadcrumb"] li {
     min-width: 0;

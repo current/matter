@@ -203,8 +203,14 @@ html[data-matter-native] [data-matter-usage-window] {
   border-block: 0;
   border-radius: 0;
   background: var(--mla-card);
+  /* Every window casts the group's shadow, clipped where it meets a neighbour, so the group's
+     sides shade evenly from its first row to its last (the total and chart pair do the same).
+     4px clears the card shadow's 1px drop and 2px blur. */
+  box-shadow: var(--mla-card-shadow);
+  clip-path: inset(0 -4px);
 }
 html[data-matter-native] :not([data-matter-usage-window]) + [data-matter-usage-window] {
+  clip-path: inset(-4px -4px 0);
   margin-top: 8px;
   border-top-width: 1px;
   border-start-start-radius: 13px;
@@ -214,7 +220,10 @@ html[data-matter-native] [data-matter-usage-window]:last-child {
   border-bottom-width: 1px;
   border-end-start-radius: 13px;
   border-end-end-radius: 13px;
-  box-shadow: var(--mla-card-shadow);
+  clip-path: inset(0 -4px -4px);
+}
+html[data-matter-native] :not([data-matter-usage-window]) + [data-matter-usage-window]:last-child {
+  clip-path: none;
 }
 html[data-matter-native] [data-matter-usage-window] + [data-matter-usage-window]::before {
   position: absolute;
@@ -391,7 +400,8 @@ html[data-matter-native] [data-matter-usage-chart] {
 }
 html[data-matter-native]
   :is([data-matter-usage-chart] > h2, [data-matter-usage-section="shares"] h3) {
-  color: var(--muted-foreground);
+  /* The tables' column heads' ink: both are captions over a group's figures. */
+  color: var(--mla-ink-3);
   font-size: 12px;
 }
 
@@ -913,4 +923,12 @@ html[data-matter-native] [data-mla-settings] [data-matter-group-note] {
 html[data-matter-native] [data-mla-settings] [data-matter-group-note="empty"] {
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Custom prices: the rate fields set values and placeholders ("0.00", "Input rate") in the
+   interface face with tabular figures, as the row's model and mapping fields are, instead of
+   mixing a monospace field into a sans row. */
+html[data-matter-native] [data-matter-price] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }

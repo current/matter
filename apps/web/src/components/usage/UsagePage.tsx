@@ -1461,7 +1461,12 @@ function UsageProviderFilter({
 function UsageSkeleton() {
   const gt = useGT();
   return (
-    <div data-matter-usage-overview="" data-matter-usage-skeleton="" className="contents">
+    <div
+      data-matter-usage-overview=""
+      data-matter-usage-skeleton=""
+      aria-busy="true"
+      className="contents"
+    >
       <section
         data-matter-usage-summary=""
         className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
