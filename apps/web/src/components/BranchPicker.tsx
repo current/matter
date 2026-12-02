@@ -107,7 +107,7 @@ export function BranchPicker({
       value={value}
     >
       {children}
-      <ComboboxPopup {...popupProps}>
+      <ComboboxPopup {...popupProps} data-branch-picker-popup="">
         <ComboboxSearchInput
           placeholder={gt("Search refs...")}
           value={query}

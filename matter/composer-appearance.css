@@ -4,22 +4,28 @@
    exists while data-matter-composer-blur is on. */
 
 /* Color. Custom seeds arrive pre-fitted per scheme (--mca-tint-light/-dark); Match shell reuses
-   the Shell color, already fitted to a legible window by shellTint.ts, softened toward the card. */
+   the Shell color, already fitted to a legible window by shellTint.ts, softened toward the card.
+   Token rules also land on html, so popups portaled outside the composer (model picker, slash
+   menu) follow its color and radii. */
+html[data-matter-composer-tint="custom"],
 html[data-matter-composer-tint="custom"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: var(--mca-tint-light);
 }
 
+html.dark[data-matter-composer-tint="custom"],
 html.dark[data-matter-composer-tint="custom"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: var(--mca-tint-dark);
 }
 
+html[data-matter-composer-tint="shell"],
 html[data-matter-composer-tint="shell"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: color-mix(in oklab, var(--matter-shell-tint-light, var(--sidebar)) 45%, #ffffff);
 }
 
+html.dark[data-matter-composer-tint="shell"],
 html.dark[data-matter-composer-tint="shell"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: color-mix(
@@ -29,11 +35,13 @@ html.dark[data-matter-composer-tint="shell"]
   );
 }
 
+html[data-matter-composer-material="tinted"][data-matter-composer-tint="shell"],
 html[data-matter-composer-material="tinted"][data-matter-composer-tint="shell"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: color-mix(in oklab, var(--matter-shell-tint-light, var(--sidebar)) 80%, #ffffff);
 }
 
+html.dark[data-matter-composer-material="tinted"][data-matter-composer-tint="shell"],
 html.dark[data-matter-composer-material="tinted"][data-matter-composer-tint="shell"]
   :is([data-matter-composer], [data-matter-whisper-pill-row]) {
   --mca-tint: color-mix(
@@ -43,6 +51,7 @@ html.dark[data-matter-composer-material="tinted"][data-matter-composer-tint="she
   );
 }
 
+html[data-matter-composer-tint],
 html[data-matter-composer-tint] [data-matter-composer] {
   --mc-card: var(--mca-tint);
   --mc-card-line: color-mix(in oklab, var(--mca-tint), #000000 9%);
@@ -50,6 +59,7 @@ html[data-matter-composer-tint] [data-matter-composer] {
   --mc-shelf-line: color-mix(in oklab, var(--mca-tint), #000000 11%);
 }
 
+html.dark[data-matter-composer-tint],
 html.dark[data-matter-composer-tint] [data-matter-composer] {
   --mc-card-line: color-mix(in oklab, var(--mca-tint), #ffffff 7%);
   --mc-shelf: color-mix(in oklab, var(--mca-tint), #000000 22%);
@@ -57,6 +67,7 @@ html.dark[data-matter-composer-tint] [data-matter-composer] {
 }
 
 /* Style. Radii stay concentric: shelf = card + shelf padding. */
+html[data-matter-composer-shape="compact"],
 html[data-matter-composer-shape="compact"] [data-matter-composer] {
   --mc-radius-card: 10px;
   --mc-radius-shelf: 13px;
@@ -77,6 +88,7 @@ html[data-matter-composer-shape="compact"]
   min-height: 32px;
 }
 
+html[data-matter-composer-shape="pill"],
 html[data-matter-composer-shape="pill"] [data-matter-composer] {
   --mc-radius-card: 18px;
   --mc-radius-shelf: 22px;

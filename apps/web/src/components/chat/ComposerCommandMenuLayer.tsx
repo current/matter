@@ -1,6 +1,10 @@
 import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
+import {
+  matterComposerMenuRect,
+  matterComposerShelf,
+} from "../matter/nativeMac/matterComposerMenuAnchor";
 
 type ComposerCommandMenuPosition = {
   bottom: number;
@@ -45,7 +49,8 @@ export function ComposerCommandMenuLayer(props: {
       const mainSurface = form?.querySelector<HTMLElement>(
         '[data-chat-composer-main-surface="true"]',
       );
-      const rect = (mainSurface ?? form ?? anchor).getBoundingClientRect();
+      const rect =
+        matterComposerMenuRect(anchor) ?? (mainSurface ?? form ?? anchor).getBoundingClientRect();
       const rootFontSizePx =
         Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
       const drawerInsetRem = Number.parseFloat(
@@ -97,6 +102,7 @@ export function ComposerCommandMenuLayer(props: {
     <div
       className="pointer-events-auto fixed z-40 flex flex-col"
       data-composer-drawer-layer="true"
+      data-matter-shelf-anchor={matterComposerShelf(anchor) ? "" : undefined}
       style={{
         bottom: position.bottom,
         left: position.left,
