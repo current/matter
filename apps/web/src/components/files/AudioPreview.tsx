@@ -45,7 +45,10 @@ function StandardAudioPreview(props: AudioPreviewProps) {
   }
   const src = loadedSource?.src ?? props.src;
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+    <div
+      data-matter-audio-preview=""
+      className="flex min-h-0 flex-1 items-center justify-center p-6"
+    >
       <audio
         ref={audioRef}
         controls

@@ -49,7 +49,10 @@ export default function PreviewImageContent(props: {
   if (failed) return <FileSurfaceFailure message={gt("Unable to load image.")} />;
   return (
     <>
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground">
+      <div
+        data-matter-viewer-bar=""
+        className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground"
+      >
         <span className="tabular-nums">
           {natural.width
             ? `${sizeFormat.format(natural.width)} × ${sizeFormat.format(natural.height)}`
@@ -63,7 +66,9 @@ export default function PreviewImageContent(props: {
           >
             <MinusIcon className="size-3.5" />
           </FileSurfaceAction>
-          <span className="min-w-10 text-center tabular-nums">{Math.round(scale * 100)}%</span>
+          <span data-matter-zoom-label="" className="min-w-10 text-center tabular-nums">
+            {Math.round(scale * 100)}%
+          </span>
           <FileSurfaceAction
             label={gt("Zoom in")}
             disabled={!natural.width || scale >= 8}
@@ -87,7 +92,7 @@ export default function PreviewImageContent(props: {
           </FileSurfaceAction>
         </div>
       </div>
-      <div ref={ref} className="min-h-0 flex-1 overflow-auto">
+      <div ref={ref} data-matter-viewer-canvas="" className="min-h-0 flex-1 overflow-auto">
         <div
           className="flex min-h-full min-w-full items-center justify-center p-4"
           style={{

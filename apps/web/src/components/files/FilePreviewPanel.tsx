@@ -459,7 +459,10 @@ function WorkspaceVideoPreview(props: {
   const latestUrl = assetUrl._tag === "Success" ? `${assetUrl.url}${revisionSuffix}` : null;
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
+    <div
+      data-matter-video-preview=""
+      className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
+    >
       <MediaVideoPlayer
         src={latestUrl}
         sourceFailed={assetUrl._tag === "Failure"}

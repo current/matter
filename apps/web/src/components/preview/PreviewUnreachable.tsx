@@ -26,7 +26,10 @@ export function PreviewFileNotShown({
 }) {
   const host = safeHost(url) ?? url;
   return (
-    <div className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background">
+    <div
+      data-matter-preview-error=""
+      className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background"
+    >
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-16">
         <ErrorIcon className="mb-6 size-12 text-muted-foreground/70" />
         <h1 className="mb-3 text-2xl font-semibold leading-tight text-foreground">
@@ -34,14 +37,14 @@ export function PreviewFileNotShown({
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
           <T>
-            <span className="font-semibold text-foreground">
+            <span data-matter-preview-error-host="" className="font-semibold text-foreground">
               <Var>{fileName}</Var>
             </span>{" "}
             from <Var>{host}</Var> was downloaded instead.
           </T>
         </p>
-        <div className="mt-auto flex items-center gap-2 pt-8">
-          <div className="flex-1" />
+        <div data-matter-preview-error-actions="" className="mt-auto flex items-center gap-2 pt-8">
+          <div data-matter-preview-error-spacer="" className="flex-1" />
           <Button type="button" variant="outline" size="sm" onClick={onOpen}>
             <T>Open in browser</T>
           </Button>
@@ -65,7 +68,10 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
   const errorLabel = description.length > 0 ? description : `ERR_${Math.abs(code) || "FAILED"}`;
 
   return (
-    <div className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background">
+    <div
+      data-matter-preview-error=""
+      className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background"
+    >
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-16">
         <ErrorIcon className="mb-6 size-12 text-muted-foreground/70" />
         <h1 className="mb-3 text-2xl font-semibold leading-tight text-foreground">
@@ -73,7 +79,7 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
           <T>
-            <span className="font-semibold text-foreground">
+            <span data-matter-preview-error-host="" className="font-semibold text-foreground">
               <Var>{host}</Var>
             </span>
             : <Var>{friendly}</Var>.
@@ -81,7 +87,10 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
         </p>
 
         {showDetails ? (
-          <div className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+          <div
+            data-matter-preview-error-details=""
+            className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm"
+          >
             <p className="mb-2 font-medium text-foreground">
               <T>Try:</T>
             </p>
@@ -104,11 +113,14 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
           </div>
         ) : null}
 
-        <div className="mt-8 text-xs uppercase tracking-wide text-muted-foreground/70">
+        <div
+          data-matter-preview-error-code=""
+          className="mt-8 text-xs uppercase tracking-wide text-muted-foreground/70"
+        >
           {errorLabel}
         </div>
 
-        <div className="mt-auto flex items-center gap-2 pt-8">
+        <div data-matter-preview-error-actions="" className="mt-auto flex items-center gap-2 pt-8">
           <Button
             type="button"
             variant="outline"
@@ -117,7 +129,7 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
           >
             {showDetails ? gt("Hide details") : gt("Details")}
           </Button>
-          <div className="flex-1" />
+          <div data-matter-preview-error-spacer="" className="flex-1" />
           {move ? (
             <Button type="button" variant="outline" size="sm" onClick={move.onMove}>
               {move.label}
@@ -135,6 +147,7 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
 function ErrorIcon({ className }: { className?: string }) {
   return (
     <svg
+      data-matter-preview-error-glyph=""
       viewBox="0 0 64 64"
       fill="none"
       stroke="currentColor"

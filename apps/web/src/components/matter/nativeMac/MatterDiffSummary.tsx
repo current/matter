@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 
 import { formatCompactDiffCount } from "../../chat/DiffStatLabel";
 
-/** The diff toolbar's summary of the change beside its picker ("3 files −3 +14"); Native Mac
+/** The diff toolbar's summary of the change beside its picker ("3 files +14 −3", in upstream's order); Native Mac
     shows it in place of the counts at the toolbar's right edge (matter/native-panel.css). The
     count and the totals cover the same files: the whole git selection, else every parsed file. */
 function MatterDiffSummary(props: {
@@ -24,11 +24,11 @@ function MatterDiffSummary(props: {
       <span aria-hidden="true">
         {gt("{files, plural, one {# file} other {# files}}", { files: props.files })}
       </span>
-      <span aria-hidden="true" data-stat className="text-diff-deletion-foreground">
-        −{formatCompactDiffCount(deletions)}
-      </span>
       <span aria-hidden="true" data-stat className="text-diff-addition-foreground">
         +{formatCompactDiffCount(additions)}
+      </span>
+      <span aria-hidden="true" data-stat className="text-diff-deletion-foreground">
+        −{formatCompactDiffCount(deletions)}
       </span>
     </span>
   );

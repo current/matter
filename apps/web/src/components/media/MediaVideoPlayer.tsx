@@ -135,12 +135,17 @@ export function MediaVideoPlayer({
       {failed && !onOpen ? (
         <span
           role="alert"
+          data-matter-video-failed=""
           className={cn(
             "flex aspect-video max-h-full w-full flex-col items-center justify-center gap-3 rounded-lg border border-border/40 bg-muted/40 p-4 text-center text-sm text-muted-foreground",
             stateClassName,
           )}
         >
-          <span data-thread-find-ignore className="inline-flex items-center gap-1.5">
+          <span
+            data-thread-find-ignore
+            data-matter-video-failed-message=""
+            className="inline-flex items-center gap-1.5"
+          >
             <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
             {[gt("Video unavailable"), label, unavailableDetail].filter(Boolean).join(" · ")}
           </span>
