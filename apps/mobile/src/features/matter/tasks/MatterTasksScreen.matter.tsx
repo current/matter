@@ -202,7 +202,7 @@ export function MatterTasksScreen() {
               />
             }
           >
-            <View className="w-full max-w-[720px] gap-6 self-center px-4 pt-3">
+            <View className="w-full max-w-[720px] gap-6 self-center px-5 pt-3">
               {tasks.errors.map(({ environment, message }) => (
                 <Text
                   key={environment.environmentId}
@@ -304,7 +304,7 @@ function MatterTaskRow(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const cardColor = useUniwindTheme()["--color-grouped-card"];
   const { task } = props.entry;
   const done = task.status === "done";
@@ -316,6 +316,7 @@ function MatterTaskRow(props: {
     linked: props.linked,
     environmentLabel: props.environmentLabel,
   });
+  const checkSize = Math.round(22 * Math.min(Math.max(fontScale, 1), 1.8));
   const toggleDone = () => props.onSetStatus(done ? "todo" : "done");
   const linkedRef = props.linked ? task.linkedThreadRef : null;
   // An awaiting task's thread is waiting on the user, so the row goes straight there.
@@ -368,7 +369,7 @@ function MatterTaskRow(props: {
       >
         <SymbolView
           name={done ? "checkmark.circle.fill" : "circle"}
-          size={22}
+          size={checkSize}
           tintColorClassName={done ? "accent-primary-text" : "accent-chevron"}
           type="monochrome"
           weight="regular"
@@ -422,9 +423,17 @@ function MatterTaskRow(props: {
             <Text
               textRole="body"
               className={done ? "text-foreground-muted line-through" : "text-foreground"}
-              numberOfLines={2}
+              numberOfLines={Math.min(4, Math.max(2, Math.round(2 * fontScale)))}
             >
-              {mark ? <Text className="font-t3-bold text-primary-text">{`${mark} `}</Text> : null}
+              {/* A no-break space keeps the mark on the title's first line at any text size. */}
+              {mark ? (
+                <Text
+                  className={cn(
+                    "font-t3-bold",
+                    done ? "text-foreground-muted" : "text-primary-text",
+                  )}
+                >{`${mark}\u00A0`}</Text>
+              ) : null}
               {task.title}
             </Text>
             {detail.length > 0 ? (
@@ -432,7 +441,7 @@ function MatterTaskRow(props: {
                 {detail.map((part, index) => (
                   <Text
                     key={part.kind}
-                    className={part.tone === null ? undefined : TONE_CLASS[part.tone]}
+                    className={done || part.tone === null ? undefined : TONE_CLASS[part.tone]}
                   >
                     {index === 0 ? part.text : ` · ${part.text}`}
                   </Text>
@@ -459,7 +468,7 @@ function MatterTaskRow(props: {
       resetKey={`${props.entry.key}:${task.status}`}
       threadKey={props.entry.key}
       backgroundColor={cardColor}
-      fullSwipeWidth={Math.min(width, 720) - 32}
+      fullSwipeWidth={Math.min(width, 720) - 35}
       onDelete={props.onDelete}
       onSwipeableWillOpen={props.onSwipeableWillOpen}
       primaryAction={{

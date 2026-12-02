@@ -20,7 +20,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -28,9 +28,9 @@ import * as Dialog from "../../../components/ui/Dialog";
 import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
-import { ListToggleRow } from "../../../components/ui/ListToggleRow";
 import { Menu } from "../../../components/ui/Menu";
 import { Sheet } from "../../../components/ui/Sheet";
+import { ThemedSwitch } from "../../../components/ui/ThemedSwitch";
 import { m } from "../../../i18n/messages";
 import { cn } from "../../../lib/cn";
 import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
@@ -69,7 +69,8 @@ interface TaskDraft {
 
 /**
  * A task's form sheet: title and notes, then status, project, due date and priority, then how an
- * agent would work on it. A new task saves with Add; an existing one saves each change as made.
+ * agent would work on it. A new task saves with the header's Add; an existing one saves each change
+ * as made.
  */
 export function MatterTaskSheet(props: {
   readonly target: MatterTaskSheetTarget;
@@ -90,18 +91,17 @@ export function MatterTaskSheet(props: {
     if (gone) onClose();
   }, [gone, onClose]);
   if (gone) return null;
+  if (entry === null) {
+    return <NewTaskSheet environments={props.environments} onClose={props.onClose} />;
+  }
   return (
-    <Sheet title={entry ? gt("Task") : gt("New task")} onClose={props.onClose}>
-      {entry ? (
-        <EditTaskForm
-          entry={entry}
-          environments={props.environments}
-          onOpenThread={props.onOpenThread}
-          onClose={props.onClose}
-        />
-      ) : (
-        <NewTaskForm environments={props.environments} onClose={props.onClose} />
-      )}
+    <Sheet title={gt("Task")} onClose={props.onClose}>
+      <EditTaskForm
+        entry={entry}
+        environments={props.environments}
+        onOpenThread={props.onOpenThread}
+        onClose={props.onClose}
+      />
     </Sheet>
   );
 }
@@ -112,7 +112,8 @@ function FormScroll(props: { readonly children: React.ReactNode }) {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
-      contentContainerClassName="gap-6 px-4 pb-10 pt-3"
+      alwaysBounceVertical
+      contentContainerClassName="gap-6 px-5 pb-10 pt-3"
     >
       {props.children}
     </NativeScrollView>
@@ -122,7 +123,7 @@ function FormScroll(props: { readonly children: React.ReactNode }) {
 const saveFailed = (title: string) => (error: unknown) =>
   Dialog.alert(title, describeMatterTaskError(error, m));
 
-function NewTaskForm(props: {
+function NewTaskSheet(props: {
   readonly environments: ReadonlyArray<EnvironmentPresentation>;
   readonly onClose: () => void;
 }) {
@@ -140,8 +141,9 @@ function NewTaskForm(props: {
   }));
   const [saving, setSaving] = useState(false);
   const title = draft.title.trim();
+  const canAdd = title.length > 0 && draft.environmentId !== null && !saving;
   const add = () => {
-    if (title.length === 0 || draft.environmentId === null) return;
+    if (!canAdd || draft.environmentId === null) return;
     setSaving(true);
     matterTasksActions
       .create(draft.environmentId, {
@@ -160,35 +162,37 @@ function NewTaskForm(props: {
       });
   };
   return (
-    <FormScroll>
-      <TitleNoteGroup
-        autoFocus
-        title={draft.title}
-        note={draft.note}
-        onTitleChange={(value) => setDraft((current) => ({ ...current, title: value }))}
-        onNoteChange={(value) => setDraft((current) => ({ ...current, note: value }))}
-        onSubmitTitle={add}
-      />
-      <DetailsGroup
-        value={draft}
-        environments={props.environments}
-        pickEnvironment
-        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
-      />
-      <AgentFieldsGroup
-        value={draft}
-        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
-      />
-      <ListSection>
-        <ListActionRow
-          icon="plus"
-          label={gt("Add task")}
-          disabled={title.length === 0 || draft.environmentId === null}
-          loading={saving}
-          onPress={add}
+    <Sheet
+      title={gt("New task")}
+      onClose={props.onClose}
+      dismissDisabled={saving}
+      confirmAction={{
+        label: gt("Add", { $context: "header button, save a new task" }),
+        disabled: !canAdd,
+        onPress: add,
+      }}
+    >
+      <FormScroll>
+        <TitleNoteGroup
+          autoFocus
+          title={draft.title}
+          note={draft.note}
+          onTitleChange={(value) => setDraft((current) => ({ ...current, title: value }))}
+          onNoteChange={(value) => setDraft((current) => ({ ...current, note: value }))}
+          onSubmitTitle={add}
         />
-      </ListSection>
-    </FormScroll>
+        <DetailsGroup
+          value={draft}
+          environments={props.environments}
+          pickEnvironment
+          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        />
+        <AgentFieldsGroup
+          value={draft}
+          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        />
+      </FormScroll>
+    </Sheet>
   );
 }
 
@@ -361,7 +365,8 @@ function FormRowLayout(props: {
   readonly children: React.ReactNode;
 }) {
   return (
-    <View className="min-h-12 flex-row items-center gap-3 pl-4">
+    // The form hands row taps to the row (persistTaps "handled"), so the row puts the keyboard away.
+    <View className="min-h-12 flex-row items-center gap-3 pl-4" onTouchStart={Keyboard.dismiss}>
       <View className="size-6 items-center justify-center">
         <SymbolView
           name={props.icon}
@@ -476,17 +481,15 @@ function DetailsGroup(props: {
           }}
         />
       ) : null}
-      <View
-        className="border-t border-separator"
-        style={{ borderTopWidth: StyleSheet.hairlineWidth }}
-      >
-        <ListToggleRow
-          icon="calendar.badge.clock"
-          label={gt("Due date")}
+      <FormRowLayout label={gt("Due date")} icon="calendar.badge.clock" separator>
+        <ThemedSwitch
+          accessibilityLabel={gt("Due date")}
           value={props.value.dueDate !== null}
           onValueChange={(on) => props.onChange({ dueDate: on ? localIsoDate(new Date()) : null })}
+          // The switch is taller than a line of text; it overlaps the row's padding instead of growing the row.
+          style={{ marginVertical: -4 }}
         />
-      </View>
+      </FormRowLayout>
       {due === null ? null : (
         <View className="flex-row items-center justify-end px-4 pb-3">
           <DateTimePicker
