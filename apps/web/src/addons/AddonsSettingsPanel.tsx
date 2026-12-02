@@ -15,27 +15,35 @@ import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
 
-const CATEGORIES: ReadonlyArray<{ readonly id: AddonCategory; readonly title: string }> = [
-  { id: "bots", title: msg("Bots") },
-  { id: "cloud", title: msg("Cloud") },
-  { id: "assistant", title: msg("Assistant") },
-  { id: "design", title: msg("Design") },
-];
+const GROUP_TITLES = { bots: msg("Bots"), cloud: msg("Cloud"), tools: msg("Tools") };
+
+// Exhaustive, so a new category fails to compile instead of hiding its add-ons.
+const GROUP_OF_CATEGORY: Record<AddonCategory, keyof typeof GROUP_TITLES> = {
+  bots: "bots",
+  cloud: "cloud",
+  assistant: "tools",
+  design: "tools",
+};
 
 const ADDONS_PAGE = "/settings/addons";
 
 /**
- * Settings → Add-ons: turn optional features on or off, one group per kind (Bots, Cloud, …).
+ * Settings → Add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
  * Off means no UI and no background work; an add-on's own settings open under its row.
  */
 export function AddonsSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
   const registry = useAddonRegistry();
-  const groups = CATEGORIES.map((category) => ({
-    ...category,
-    entries: registry.entries.filter((entry) => entry.manifest.category === category.id),
-  })).filter((group) => group.entries.length > 0);
+  const groups = Object.entries(GROUP_TITLES)
+    .map(([id, title]) => ({
+      id,
+      title,
+      entries: registry.entries.filter(
+        (entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id,
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
   return (
     <SettingsPageContainer>
       {groups.map((group, index) => (
@@ -119,7 +127,6 @@ function AddonRow({
     <SettingsRow
       id={`addon-${manifest.id}`}
       data-addon={manifest.id}
-      data-addon-on={state.enabled ? "" : undefined}
       title={
         <span className="inline-flex items-center gap-2">
           <span data-addon-icon="" className="inline-flex shrink-0" aria-hidden>
