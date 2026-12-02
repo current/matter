@@ -18,6 +18,11 @@ import {
   designInstanceOverrides,
   type DesignLayerUnit,
 } from "./designCanvasComponents.ts";
+import {
+  designBreakpointStyleAttribute,
+  designBreakpointWidthOfAttribute,
+  sortDesignBreakpoints,
+} from "./designCanvasBreakpoints.ts";
 import { declaredStyles, DESIGN_HTML_TAGS } from "./designCanvasLayers.ts";
 import {
   DESIGN_SHADER_TAG,
@@ -618,7 +623,7 @@ const LAYER_ROOT_POSITIONING = /^(?:position|top|right|bottom|left|inset(?:-.+)?
 
 // Styles and classes are written separately; the rest only mean something to the editor.
 const SKIPPED_ATTRIBUTE =
-  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-hover-style|data-group-hover-style|data-hover-group|data-instance-(?:of|key)|data-link-.*)$/;
+  /^(?:style|class|data-name|data-hidden|data-locked|data-matter-.*|data-hover-style|data-group-hover-style|data-hover-group|data-instance-(?:of|key)|data-link-.*|data-bp-style-\d+)$/;
 // Valid JSX in every toolchain: no namespaces (`a:b`) or dots.
 const JSX_ATTRIBUTE_NAME = /^[A-Za-z_][\w-]*$/;
 const REACT_RESERVED = /^(?:on|(?:ref|key|children|dangerouslysetinnerhtml)$)/i;
@@ -759,7 +764,7 @@ const commentText = (text: string) =>
  * canvas rendering, with styles inline (`css`) or as Tailwind classes with an inline fallback.
  */
 type CodeInput = {
-  frame: Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes">;
+  frame: Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes" | "breakpoints">;
   /** null exports the whole frame (root = frame div); otherwise that layer's subtree. */
   layerId: string | null;
   flavor: CanvasCodeFlavor;
@@ -790,6 +795,11 @@ type CodeExport = {
   shaders: Set<string>;
   hoverRules: string[];
   keyframes: Map<string, DesignKeyframes>;
+  /** Breakpoint rules by width, for the styles no Tailwind class carries in that flavour. */
+  breakpointRules: Map<number, string[]>;
+  breakpointClasses: number;
+  /** Widths the Tailwind flavour wrote `max-[…]:` classes for. */
+  breakpointVariants: Set<number>;
 };
 /** Rendering a main: its text properties' elements by layer ID, and its root's ID. */
 type MainContext = { textProps: ReadonlyMap<string, string>; rootId: string };
@@ -809,8 +819,12 @@ export function canvasNodeToReact(input: CodeInput): string {
     shaders: new Set(),
     hoverRules: [],
     keyframes: new Map(),
+    breakpointRules: new Map(),
+    breakpointClasses: 0,
+    breakpointVariants: new Set(),
   };
   const lines = renderReact(input, shared, null);
+  const breakpointCss = breakpointRulesCss(shared.breakpointRules);
   const header = [
     "/**",
     ` * ${["From Matter Design", commentText(input.title)].filter(Boolean).join(": ")}`,
@@ -836,11 +850,12 @@ export function canvasNodeToReact(input: CodeInput): string {
       input.tokens,
       input.tokenModes,
       input.frame,
-      lines && [...components, ...lines],
+      lines && [...components, ...lines, breakpointCss],
     ),
     ...(lines
       ? motionComment(designKeyframesCss([...shared.keyframes.values()]), shared.hoverRules)
       : []),
+    ...(lines ? breakpointComment(breakpointCss, shared.breakpointVariants) : []),
     ...components,
     "export default function () {",
     ...body,
@@ -891,6 +906,61 @@ function renderReact(
     motionClasses.set(attributes, classes);
     return classes;
   };
+  /**
+   * Breakpoint overrides as `max-[…]:` utilities (Tailwind) or one `bp-N` class with rules
+   * beside the JSX. Like hover rules they use !important so base styles stay inline where they
+   * are; a utility gets `!` only where its property stays inline. Roots drop placement.
+   */
+  const breakpointClasses = new Map<ElementLayer["attributes"], string[]>();
+  const breakpointClassesOf = (
+    attributes: ElementLayer["attributes"],
+    inline: ReadonlyMap<string, string>,
+    root: boolean,
+  ) => {
+    let classes = breakpointClasses.get(attributes);
+    if (classes) return classes;
+    classes = [];
+    const overrides = Object.entries(attributes)
+      .flatMap(([name, style]): [number, Styles][] => {
+        const width = designBreakpointWidthOfAttribute(name);
+        if (width === null) return [];
+        const styles = cascade(declarations(style));
+        if (root)
+          for (const property of styles.keys())
+            if (LAYER_ROOT_POSITIONING.test(property)) styles.delete(property);
+        return styles.size > 0 ? [[width, styles]] : [];
+      })
+      .sort(([a], [b]) => b - a);
+    let name: string | undefined;
+    for (const [width, styles] of overrides) {
+      const rule: string[] = [];
+      for (const [property, value] of styles) {
+        const converted =
+          flavor === "tailwind"
+            ? (tailwindClasses(property, value) ?? one(arbitraryProperty(property, value)))
+            : null;
+        if (!converted) {
+          rule.push(`${property}: ${value} !important`);
+          continue;
+        }
+        const important = [...inline.keys()].some(
+          (other) => other === property || covers(other, property) || covers(property, other),
+        );
+        // Tailwind's max-[w] stops short of w, and an override applies at its own width.
+        for (const utility of converted)
+          classes.push(`max-[${width + 1}px]:${utility}${important ? "!" : ""}`);
+        shared.breakpointVariants.add(width);
+      }
+      if (rule.length === 0) continue;
+      name ??= `bp-${++shared.breakpointClasses}`;
+      const rules = shared.breakpointRules.get(width) ?? [];
+      rules.push(`.${name} { ${rule.join("; ")} }`);
+      shared.breakpointRules.set(width, rules);
+    }
+    if (name) classes.unshift(name);
+    breakpointClasses.set(attributes, classes);
+    return classes;
+  };
   const visible = (node: ElementLayer) =>
     renderable(node) && node.attributes["data-hidden"] !== "true";
 
@@ -915,6 +985,7 @@ function renderReact(
     svg: ((id: string) => string) | null = null,
     props: readonly string[] = [],
     spread = false,
+    root = false,
   ): string => {
     if (!styles.has("box-sizing")) styles.set("box-sizing", "border-box");
     const { classes, inline } =
@@ -923,6 +994,7 @@ function renderReact(
       ...(attributes.class?.split(/\s+/) ?? []),
       ...motionClassesOf(attributes),
       ...classes,
+      ...breakpointClassesOf(attributes, inline, root),
     ].filter(Boolean);
     const parts = [
       tag,
@@ -945,8 +1017,9 @@ function renderReact(
     svg: ((id: string) => string) | null = null,
     props: readonly string[] = [],
     spread = false,
+    root = false,
   ): string[] => {
-    const open = opening(tag, attributes, styles, svg, props, spread);
+    const open = opening(tag, attributes, styles, svg, props, spread, root);
     if (body.length === 0) return [`${open} />`];
     return [`${open}>`, ...body.map((line) => `  ${line}`), `</${tag}>`];
   };
@@ -1069,7 +1142,16 @@ function renderReact(
     const attributes = Object.fromEntries(
       Object.entries(node.attributes).filter(([name]) => !SHADER_ATTRIBUTE.test(name)),
     );
-    return element(component, attributes, styles, [], null, props, node.id === mainContext?.rootId);
+    return element(
+      component,
+      attributes,
+      styles,
+      [],
+      null,
+      props,
+      node.id === mainContext?.rootId,
+      node.id === layerId,
+    );
   };
 
   const layer = (
@@ -1116,6 +1198,7 @@ function renderReact(
       scoped,
       [],
       node.id === mainContext?.rootId,
+      node.id === layerId,
     );
   };
 
@@ -1146,7 +1229,13 @@ function renderReact(
         textElements.has(override.key) &&
         plainText(instanceElement(override.key), nodes) !== null,
     );
-    if (!drawable) return null;
+    // The function's root drops placement at breakpoints, so an instance placed there is drawn.
+    const placedAtBreakpoint = Object.entries(node.attributes).some(
+      ([attribute, style]) =>
+        designBreakpointWidthOfAttribute(attribute) !== null &&
+        declarations(style).some(([property]) => LAYER_ROOT_POSITIONING.test(property)),
+    );
+    if (!drawable || placedAtBreakpoint) return null;
     const name = componentName(component, main);
     const props = Object.entries(component.textProps ?? {}).flatMap(([prop, key]) => {
       const text = plainText(instanceElement(key), nodes);
@@ -1216,7 +1305,29 @@ function renderReact(
     rootExtras(styles, hasText(frame.layers.roots));
     const context = { preserve: preserves("div", styles, false), layout: layoutOf("div", styles) };
     const mode = input.tokenMode ? { "data-mode": input.tokenMode } : {};
-    return element("div", mode, styles, children(frame.layers.roots, context, 0));
+    // At each breakpoint the root is that wide, as the canvas draws it there.
+    const breakpoints = Object.fromEntries(
+      sortDesignBreakpoints(frame.breakpoints ?? []).map((breakpoint) => [
+        designBreakpointStyleAttribute(breakpoint.width),
+        [
+          ...declarations(breakpoint.style).filter(
+            ([property]) => property !== "width" && property !== "height",
+          ),
+          ["width", `${breakpoint.width}px`],
+          ...(breakpoint.height === undefined || breakpoint.height === frame.height
+            ? []
+            : [["height", `${breakpoint.height}px`]]),
+        ]
+          .map(([property, value]) => `${property}:${value}`)
+          .join(";"),
+      ]),
+    );
+    return element(
+      "div",
+      { ...mode, ...breakpoints },
+      styles,
+      children(frame.layers.roots, context, 0),
+    );
   };
 
   const exportLayer = (node: DesignLayer): string[] | null => {
@@ -1259,6 +1370,16 @@ function renderReact(
   const lines = layerId === null ? exportFrame() : target ? exportLayer(target) : null;
   if (lines) {
     const used = designKeyframesUsedBy(layerId === null ? frame : {}, exported);
+    const atBreakpoints = [
+      ...(layerId === null ? (frame.breakpoints ?? []).map((breakpoint) => breakpoint.style) : []),
+      ...exported.flatMap((node) =>
+        Object.entries(node.attributes).flatMap(([name, style]) =>
+          designBreakpointWidthOfAttribute(name) === null ? [] : [style],
+        ),
+      ),
+    ];
+    for (const name of designKeyframesUsedBy({ style: atBreakpoints.join(";") }, []))
+      used.add(name);
     for (const rule of frame.keyframes ?? [])
       if (used.has(rule.name) && !shared.keyframes.has(rule.name))
         shared.keyframes.set(rule.name, rule);
@@ -1300,6 +1421,47 @@ function tokenComment(
     " * Or as a Tailwind v4 theme:",
     " *",
     ...comment(designTokensTailwindTheme(used, modes)),
+    " */",
+  ];
+}
+
+/** `[property:value]`, Tailwind's arbitrary property, or null when it can't be one safe token. */
+function arbitraryProperty(property: string, value: string): string | null {
+  const token = arbitrary(value);
+  return token ? `[${property}:${token.slice(1, -1)}]` : null;
+}
+
+/** Breakpoint rules, widest first so the narrower ones, later in the sheet, win. */
+const breakpointRulesCss = (rules: ReadonlyMap<number, readonly string[]>) =>
+  [...rules]
+    .sort(([a], [b]) => b - a)
+    .map(([width, list]) =>
+      [`@media (max-width: ${width}px) {`, ...list.map((rule) => `  ${rule}`), "}"].join("\n"),
+    )
+    .join("\n");
+
+/** How the exported code changes at narrower widths, and the CSS it needs for that. */
+function breakpointComment(css: string, variants: ReadonlySet<number>): string[] {
+  if (!css && variants.size === 0) return [];
+  const widths = [...variants].sort((a, b) => b - a);
+  return [
+    "/*",
+    " * Responsive, desktop-first: each breakpoint's styles apply at its width and narrower, the",
+    " * narrower winning.",
+    ...(widths.length > 0
+      ? [
+          ` * Tailwind's max-[w] stops short of w: ${widths
+            .map((width) => `max-[${width + 1}px] is ${width}px and narrower`)
+            .join(", ")}.`,
+        ]
+      : []),
+    ...(css
+      ? [
+          " * Add these rules to your CSS (e.g. globals.css):",
+          " *",
+          ...css.split("\n").map((line) => ` * ${line.replaceAll("*/", "* /")}`),
+        ]
+      : []),
     " */",
   ];
 }

@@ -1,9 +1,12 @@
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasWork, DesignFrame, DesignLayer } from "@t3tools/contracts";
 import { transformWithOxc } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 import { type CanvasCodeFlavor, canvasNodeToReact } from "./designCanvasCode.ts";
 
-type Frame = Pick<DesignFrame, "width" | "height" | "style" | "layers" | "keyframes">;
+type Frame = Pick<
+  DesignFrame,
+  "width" | "height" | "style" | "layers" | "keyframes" | "breakpoints"
+>;
 type Rendered = { tag: string; props: Record<string, unknown>; children: Rendered[] } | string;
 
 const element = (
@@ -521,5 +524,237 @@ describe("canvasNodeToReact", () => {
     expect(exportCode(frame, "glow", "tailwind")).toContain(
       '<MeshGradient className="w-full h-full box-border" aria-hidden="true" colors={[\'#ff5500\', \'#101010\']} distortion={0.6} fit="cover" speed={0.4} frame={1200} />',
     );
+  });
+
+  describe("breakpoints", () => {
+    const responsive = (): Frame => ({
+      width: 1440,
+      height: 900,
+      style: "padding:48px",
+      breakpoints: [
+        { name: "Phone", width: 390 },
+        { name: "Tablet", width: 768, style: "padding:24px;width:10px", height: 1100 },
+      ],
+      layers: {
+        roots: ["title", "row"],
+        nodes: [
+          element(
+            "title",
+            "h1",
+            {
+              style: "font-size:64px;margin:0",
+              "data-bp-style-768": "font-size:40px;color:var(--accent)",
+              "data-bp-style-390": "font-size:28px;text-wrap:balance",
+            },
+            ["titleText"],
+          ),
+          text("titleText", "Ship it"),
+          element("row", "div", {
+            style: "display:flex;gap:24px;position:absolute;left:40px;box-shadow:var(--lift)",
+            "data-bp-style-768": "flex-direction:column;left:0;box-shadow:none",
+            "data-bp-style-390": "grid-template-areas:'a_b'",
+          }),
+        ],
+      },
+    });
+
+    it("writes each layer's overrides as a class with @media rules, widest first", async () => {
+      const code = canvasNodeToReact({
+        frame: responsive(),
+        layerId: null,
+        flavor: "css",
+        title: "Card",
+        // @effect-diagnostics-next-line globalDate:off -- the export header reads the local calendar day.
+        date: new Date(2026, 10, 7),
+        tokens: [{ name: "--accent", kind: "color", value: "#f50" }],
+      });
+      expect(code).toContain(
+        [
+          " * Responsive, desktop-first: each breakpoint's styles apply at its width and narrower, the",
+          " * narrower winning.",
+          " * Add these rules to your CSS (e.g. globals.css):",
+          " *",
+          " * @media (max-width: 768px) {",
+          " *   .bp-1 { font-size: 40px !important; color: var(--accent) !important }",
+          " *   .bp-2 { flex-direction: column !important; left: 0 !important; box-shadow: none !important }",
+          " *   .bp-3 { padding: 24px !important; width: 768px !important; height: 1100px !important }",
+          " * }",
+          " * @media (max-width: 390px) {",
+          " *   .bp-1 { font-size: 28px !important; text-wrap: balance !important }",
+          " *   .bp-2 { grid-template-areas: 'a_b' !important }",
+          " *   .bp-3 { width: 390px !important }",
+          " * }",
+          " */",
+        ].join("\n"),
+      );
+      // A token read only at a breakpoint is still written out.
+      expect(code).toContain("--accent: #f50;");
+      expect(code).not.toContain("data-bp-style");
+      expect(code).not.toContain("max-[");
+      expect(await parseErrors(code)).toEqual([]);
+      const rendered = await render(code);
+      expect(rendered).toMatchObject({
+        props: { className: "bp-3", style: { width: "1440px", padding: "48px" } },
+      });
+      expect(at(rendered, 0)).toMatchObject({
+        tag: "h1",
+        props: { className: "bp-1", style: { fontSize: "64px" } },
+      });
+      expect(at(rendered, 1)).toMatchObject({ props: { className: "bp-2" } });
+
+      // A copied layer is the component's root: its placement goes at every width too.
+      const row = exportCode(responsive(), "row");
+      expect(row).toContain(
+        ".bp-1 { flex-direction: column !important; box-shadow: none !important }",
+      );
+      expect(row).not.toMatch(/left|width: 768px !/);
+    });
+
+    it("writes Tailwind max-[…] classes, with ! where the base stays inline", () => {
+      const code = exportCode(responsive(), null, "tailwind");
+      expect(code).toContain(
+        'className="text-[64px] m-0 box-border max-[769px]:text-[40px] max-[769px]:[color:var(--accent)] max-[391px]:text-[28px] max-[391px]:[text-wrap:balance]"',
+      );
+      // box-shadow:var(--lift) stays inline, so its override needs !important to beat it.
+      expect(code).toContain(
+        'className="flex gap-[24px] absolute left-[40px] box-border bp-1 max-[769px]:flex-col max-[769px]:left-0 max-[769px]:shadow-none!"',
+      );
+      expect(code).toContain("style={{ boxShadow: 'var(--lift)' }}");
+      // The frame root: padding and the breakpoint's own size.
+      expect(code).toContain(
+        "max-[769px]:p-[24px] max-[769px]:w-[768px] max-[769px]:h-[1100px] max-[391px]:w-[390px]",
+      );
+      // What no class can carry falls back to a rule; the note maps each variant to its width.
+      expect(code).toContain(" *   .bp-1 { grid-template-areas: 'a_b' !important }");
+      expect(code).toContain(
+        " * Tailwind's max-[w] stops short of w: max-[769px] is 768px and narrower, max-[391px] is 390px and narrower.",
+      );
+      expect(code).not.toContain("@media (max-width: 768px)");
+    });
+
+    const kit = (rootAttributes: Record<string, string>): CanvasWork => {
+      const button = (id: string, label: string, attributes: Record<string, string>) => [
+        element(id, "button", attributes, [`${id}-label`]),
+        element(`${id}-label`, "span", { "data-bp-style-390": "font-size:12px" }, [`${id}-text`]),
+        text(`${id}-text`, label),
+      ];
+      const instance = (id: string, label: string, attributes: Record<string, string>) =>
+        button(id, label, {
+          ...rootAttributes,
+          ...attributes,
+          "data-instance-of": "button",
+        }).map((node) =>
+          node.type === "element" && node.id !== id
+            ? { ...node, attributes: { ...node.attributes, "data-instance-key": "btn-label" } }
+            : node,
+        );
+      const frame = (id: string, roots: string[], nodes: DesignLayer[]): DesignFrame => ({
+        id,
+        title: id,
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 300,
+        revision: 1,
+        layers: { roots, nodes },
+      });
+      return {
+        version: 3,
+        kind: "work",
+        id: "work",
+        title: "Work",
+        folderId: null,
+        projectId: null,
+        createdAt: "",
+        updatedAt: "",
+        archivedAt: null,
+        chats: [],
+        pages: [
+          {
+            id: "page",
+            title: "Page",
+            viewport: { x: 0, y: 0, zoom: 1 },
+            frames: [
+              frame("kit", ["btn"], button("btn", "Save", rootAttributes)),
+              frame(
+                "screen",
+                ["a", "b"],
+                [
+                  ...instance("a", "Publish", {}),
+                  ...instance("b", "Cancel", { "data-bp-style-390": "padding:2px" }),
+                ],
+              ),
+            ],
+            comments: [],
+          },
+        ],
+        components: [
+          {
+            id: "button",
+            name: "Button",
+            pageId: "page",
+            frameId: "kit",
+            layerId: "btn",
+            textProps: { label: "btn-label" },
+            createdAt: "",
+          },
+        ],
+      };
+    };
+    const screenCode = (work: CanvasWork) =>
+      canvasNodeToReact({
+        frame: work.pages[0]!.frames[1]!,
+        layerId: null,
+        flavor: "css",
+        title: "Screen",
+        // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+        date: new Date(Number.NaN),
+        work,
+      });
+
+    it("defines a main's overrides in its component function and uses it at instances", () => {
+      const work = kit({ style: "padding:8px", "data-bp-style-390": "padding:4px" });
+      const code = screenCode(work);
+      expect(code.match(/function Button/g)).toHaveLength(1);
+      expect(code).toMatch(
+        /<button className="bp-2" style=\{\{ [^}]*padding: '8px'[^}]*\.\.\.style \}\}>/,
+      );
+      expect(code).toContain(
+        "<span className=\"bp-1\" style={{ boxSizing: 'border-box' }}>\n        {label}",
+      );
+      expect(code).toContain('<Button label="Publish" />');
+      expect(code).toContain(" *   .bp-2 { padding: 4px !important }");
+      // Instance "b" overrides more than text: drawn out in full, with its own rule.
+      expect(code).not.toContain('<Button label="Cancel"');
+      expect(code).toContain(" *   .bp-4 { padding: 2px !important }");
+    });
+
+    it("draws out an instance placed at a breakpoint, as its function drops placement there", () => {
+      const work = kit({
+        style: "padding:8px;position:absolute",
+        "data-bp-style-390": "padding:4px;left:0",
+      });
+      const code = screenCode(work);
+      expect(code).not.toContain("<Button");
+      expect(code).toContain(" *   .bp-2 { padding: 4px !important; left: 0 !important }");
+      const main = canvasNodeToReact({
+        frame: work.pages[0]!.frames[0]!,
+        layerId: "btn",
+        flavor: "css",
+        title: "Button",
+        // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+        date: new Date(Number.NaN),
+      });
+      expect(main).toContain(" *   .bp-2 { padding: 4px !important }");
+    });
+
+    it("leaves a frame without breakpoints as it was", () => {
+      const plain = frameOf(["box"], [element("box", "div", { style: "padding:8px" })]);
+      for (const flavor of ["css", "tailwind"] as const) {
+        const code = exportCode(plain, null, flavor);
+        expect(exportCode({ ...plain, breakpoints: [] }, null, flavor)).toBe(code);
+        expect(code).not.toMatch(/bp-|max-\[|Responsive/);
+      }
+    });
   });
 });

@@ -100,6 +100,11 @@ export function buildDesignHandoff(
       `- Work: "${work.title}" (${work.id})`,
       `- Page: "${page.title}" (${page.id})`,
       `- Frame: "${frame.title}" (${frame.id}), ${frame.width}×${frame.height}`,
+      ...(frame.breakpoints?.length
+        ? [
+            `- Breakpoints: ${frame.breakpoints.map((breakpoint) => `${breakpoint.name} ${breakpoint.width}px`).join(", ")}; each applies at its width and narrower (the code's @media rules)`,
+          ]
+        : []),
       ...(layer ? [`- Layer: "${label}" (${layer.id})`] : []),
       ...(modeName === undefined
         ? []
