@@ -59,8 +59,10 @@ html[data-matter-native] [data-thread-find-bar] [data-slot="input-group"]:focus-
   border-color: var(--mk-pop-ring);
 }
 
+/* Puts the glyph's ink as far from the leading edge as Close's ink sits from the trailing one
+   (17px: the border, the group's 4px, the 26px button's centring and the xmark's own inset). */
 html[data-matter-native] [data-thread-find-bar] [data-matter-find-glyph] {
-  padding-inline: 8px 0;
+  padding-inline: 13px 0;
 }
 html[data-matter-native] [data-thread-find-bar] [data-matter-find-glyph] svg {
   width: 15px;
@@ -147,10 +149,11 @@ html[data-matter-native] [data-scroll-to-end] > svg {
    tone, so the copy can read in ink instead of red or amber text. The surface keeps its tinted
    glass and outline, and gains the popups' lift. --mno-well is the toast well's size, declared in
    native-overlays.css; --mla-tone-tint its tint. The well's overhang above a line of text comes
-   out of upstream's 12px block padding, so a one-line banner keeps its height. */
+   out of upstream's 12px block padding, so a one-line banner keeps its height. The trailing
+   padding matches the leading one, so a bordered action ends where the well begins. */
 html[data-matter-native] .chat-banner-lane [data-slot="alert"] {
   --mcb-overhang: calc((var(--mno-well) - 1lh) / 2);
-  padding: calc(12px - var(--mcb-overhang)) 14px calc(12px - var(--mcb-overhang)) 12px;
+  padding: calc(12px - var(--mcb-overhang)) 12px;
   border-radius: var(--mk-radius-pop);
   box-shadow: var(--mk-pop-shadow);
   color: var(--mla-ink);
@@ -167,6 +170,24 @@ html[data-matter-native] .chat-banner-lane [data-slot="alert-icon"] {
 html[data-matter-native] .chat-banner-lane [data-slot="alert-icon"] > svg {
   width: 16px;
   height: 16px;
+}
+/* Close is a bare glyph at rest, so its ink, not its 24px hover square, takes the trailing inset:
+   the 14px xmark's ink sits 8px inside the button (5px centring, 3px in the glyph). */
+html[data-matter-native] .chat-banner-lane [data-matter-banner-dismiss] {
+  margin-inline-end: -8px;
+}
+/* The actions beside the copy sit on its first line, which the overhang moved down. */
+html[data-matter-native]
+  .chat-banner-lane
+  [data-slot="alert-row"]
+  > :has(> [data-slot="alert-action"]) {
+  margin-block-start: var(--mcb-overhang);
+}
+/* A row of actions under the copy reaches the trailing inset under Close (its 11px column gap and
+   the 24px button less its 8px pull) and keeps the same inset below. */
+html[data-matter-native] .chat-banner-lane [data-matter-banner-actions] {
+  margin-block-end: 4px;
+  margin-inline-end: calc(8px - 11px - 24px);
 }
 html[data-matter-native] .chat-banner-lane [data-variant="error"] [data-slot="alert-icon"] {
   background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
@@ -199,6 +220,35 @@ html[data-matter-native]
 html[data-matter-native] [data-matter-notice-list] {
   row-gap: 0;
 }
+/* --mcn-edge is the leading glyph's inset (4px padding, the 12px glyph centred in its column);
+   a trailing text action ends on it and the hairline stops there. */
+html[data-matter-native] [data-matter-notice-list] [data-composer-banner-surface="detached"] {
+  --mcn-edge: calc(4px + (var(--composer-banner-icon-column) - 12px) / 2);
+}
+html[data-matter-native]
+  [data-matter-notice-list]
+  [data-slot="composer-banner-actions"]
+  > [data-slot="inline-button"]:last-child {
+  margin-inline-end: calc(var(--mcn-edge) - 4px);
+}
+/* One line per row, as list rows are: the copy truncates before an action wraps under it. */
+html[data-matter-native] [data-matter-notice-list] [data-composer-banner-layout="wrap-actions"] {
+  flex-wrap: nowrap;
+}
+html[data-matter-native]
+  [data-matter-notice-list]
+  [data-composer-banner-layout="wrap-actions"]
+  > [data-slot="composer-banner-content"] {
+  flex: 1 1 0;
+  max-width: none;
+}
+html[data-matter-native]
+  [data-matter-notice-list]
+  [data-composer-banner-layout="wrap-actions"]
+  > [data-slot="composer-banner-actions"] {
+  flex: none;
+  flex-wrap: nowrap;
+}
 html[data-matter-native]
   [data-matter-notice-list]
   [data-composer-banner-surface="detached"]:is([data-variant="warning"], [data-variant="error"]) {
@@ -221,7 +271,8 @@ html[data-matter-native]
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
-/* The hairline rides the row's top edge, inset from the group's sides. */
+/* The hairline rides the row's top edge, from the text column (the 4px padding, the glyph
+   column and its 4px gap) to the trailing edge. */
 html[data-matter-native]
   [data-matter-notice-list]
   [data-composer-banner-stack]
@@ -229,7 +280,7 @@ html[data-matter-native]
   > [data-composer-banner-surface="detached"]::after {
   position: absolute;
   top: 0;
-  inset-inline: 12px;
+  inset-inline: calc(var(--composer-banner-icon-column) + 8px) var(--mcn-edge);
   height: 1px;
   background: var(--mc-card-line);
   content: "";
