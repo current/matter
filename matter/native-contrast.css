@@ -339,6 +339,11 @@ html[data-matter-native]
   [data-slot="badge"][data-variant="default"]:not([data-matter-pill], [data-matter-status]) {
   --mk-pill: var(--mla-accent-fill);
 }
+/* The destructive badge's white words were 3.9:1 on --mk-danger; a step darker reaches 5.3:1. */
+html[data-matter-native]
+  [data-slot="badge"][data-variant="destructive"]:not([data-matter-pill], [data-matter-status]) {
+  --mk-pill: color-mix(in oklab, var(--mk-danger) 82%, black);
+}
 
 /* ---------- Snap Shot tiles ---------- */
 
