@@ -104,10 +104,10 @@ html[data-matter-native] [data-workflow-opening] [data-matter-subagent-mark][dat
 
 /* The description and the script sit on the heading's label column (the row's 2px inset, the
    marks' 24px lane and the 6px gap), where the agent rows' marks also start, and end on the
-   duration column (the row's 2px inset and the chevron slot's 22px); the rows between them hang
-   off the batch's hairline. */
+   duration column (the row's 2px inset and the work log's chevron slot); the rows between them
+   hang off the batch's hairline. */
 html[data-matter-native] [data-matter-workflow-lane] {
-  padding-inline: 32px 24px;
+  padding-inline: 32px calc(2px + var(--matter-wl-chevron-slot));
 }
 html[data-matter-native] p[data-matter-workflow-lane] {
   padding-block: 2px 4px;

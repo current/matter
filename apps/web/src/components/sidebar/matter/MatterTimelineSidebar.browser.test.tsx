@@ -315,6 +315,23 @@ describe("MatterTimelineSidebar", () => {
     expect(row(screen.container, today)!.textContent).not.toContain("No activity");
   });
 
+  it("keeps a quiet run's subagent count out of its No activity label", async () => {
+    using _server = useServer({ [MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY]: false });
+    quietRun.since = local(20, 11, 50);
+    using _quiet = { [Symbol.dispose]: () => (quietRun.since = null) };
+    await using screen = await renderTimeline(
+      model({ children: [subagent("Agent one"), subagent("Agent two")] }),
+    );
+    await expect.element(page.getByRole("button", { name: "Port the composer" })).toBeVisible();
+    const workingRow = row(screen.container, working)!;
+    const state = workingRow.querySelector(".mts-l2 .mlf-st");
+    expect(state?.textContent).toBe("No activity");
+    expect(state?.getAttribute("data-tone")).toBe("quiet");
+    expect(workingRow.querySelector(".sr-only")?.textContent).toContain(
+      "No activity, 10m, 2 subagents running",
+    );
+  });
+
   it("swaps a row's status for its actions on hover only where the actions button exists", async () => {
     using _server = useServer();
     // Desktop width, where the sidebar isn't the mobile sheet that always shows the button.

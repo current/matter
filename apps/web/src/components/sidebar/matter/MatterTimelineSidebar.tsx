@@ -380,8 +380,9 @@ function TimelineRow({
     state.tone === "running" || state.tone === "background"
       ? (context.subagentCounts.get(item.key) ?? 0)
       : 0;
+  // A quiet run's count stays in its summary: "+3" after No activity reads as activity.
   const subagentTail =
-    subagentCount > 0 ? (
+    subagentCount > 0 && quietFor === null ? (
       <MatterTip label={subagentCountLabel(subagentCount, gt)} side="top">
         <span className="mlf-sub-count" onClick={() => model.actions.openThread(item)}>
           {`+${subagentCount}`}
