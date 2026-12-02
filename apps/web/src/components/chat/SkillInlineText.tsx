@@ -134,7 +134,7 @@ export function SkillChipPopover(props: {
       accessibleLabel={gt("Skill {label}", { label: props.label })}
       copyMarkdown={props.copyMarkdown}
     >
-      <div className="space-y-3 p-2 text-sm">
+      <div className="space-y-3 p-2 text-sm" data-matter-skill-card="">
         <p className="font-medium">{props.label}</p>
         <p>{props.description || gt("No description is available for this skill.")}</p>
         {props.onViewInstructions ? (

@@ -95,6 +95,43 @@ html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
   margin-inline-end: 6px;
 }
 
+/* Every label above a bubble (Sent by, guest name, Steer, reply header) gets the same 14px line,
+   so each baseline sits 6px over the bubble whatever its size (upstream's 16px, 12px and 15.5px
+   lines left them 5 to 9px apart). The reply header's hover pill gives its 2px bottom padding back
+   to the row's gap (only the bottom: the row clips its paint, so a negative top would cut the
+   pill's top and its focus ring). */
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is([data-user-message-attribution="t3code"], [data-user-message-intent]),
+html[data-matter-native]
+  [data-matter-user-row]
+  :is([data-matter-guest-name], [data-matter-reply-header]) {
+  line-height: 14px;
+}
+
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
+  margin-block-end: -2px;
+}
+
+/* A status pill belongs to the bubble above it: 4px under it and 4px more before the next row, so
+   it doesn't read as the label of a grouped next bubble. */
+html[data-matter-native] [data-matter-user-row] > :has(> [data-matter-status]) {
+  margin-block-end: 4px;
+}
+
+/* ---------- Show full message: its words on the bubble's text edges ---------- */
+
+/* The ghost button keeps its padding and 24px height for its hover fill, so it bleeds by them: its
+   words end on the bubble's 12px text edge (7px padding plus its 1px border) and its 16px text
+   line closes 10px above the bubble's bottom, the inset the first line opens with. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  [data-user-message-footer]
+  > [data-slot="button"] {
+  margin-inline-end: calc(-2 * var(--spacing));
+  margin-block-end: -4px;
+}
+
 /* ---------- A quoted response: its text on the bubble's text edge ---------- */
 
 /* The card bleeds to a 4px concentric inset of the bubble (Tighter's 10px × 12px padding), so
@@ -170,6 +207,13 @@ html[data-matter-native]
   [data-matter-code-well]
   .file-preview-virtualizer {
   padding-block-end: 8px;
+}
+
+/* A skill's details sit on the popup's own 12px × 8px padding like the context cards above, not
+   on a second 8px inside it (SkillInlineText.tsx's p-2): 13px to the words on every side but the
+   block ends, which take 11px as the cards' headers and bodies do. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-skill-card] {
+  padding: 2px 0;
 }
 
 /* ---------- Citation comment editor: one inset on every side ---------- */
