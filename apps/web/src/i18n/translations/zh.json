@@ -14217,6 +14217,8 @@
   "628799e25f2ae9fd": "工作表",
   "60aa1b1bd2558b88": "{count}+ 页",
   "59dff62c096fda75": "预览仅限 1,000 页。",
+  "c4bf5c7e98d36806": "{files, plural, other {# 个文件}}，新增 {additions} 行，删除 {deletions} 行",
+  "e56eb239f6920b8a": "{files, plural, other {# 个文件}}",
   "36dc108a30229295": "Back to app",
   "e2c7b0df266b2645": "通知、Matter Island，以及此设备的行为方式。",
   "b43f3437b979e149": "Logs, traces, and health checks for this environment.",

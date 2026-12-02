@@ -14211,6 +14211,8 @@
   "628799e25f2ae9fd": "Blad",
   "60aa1b1bd2558b88": "{count}+ sidor",
   "59dff62c096fda75": "Förhandsvisningen är begränsad till 1 000 sidor.",
+  "c4bf5c7e98d36806": "{files, plural, one {# fil} other {# filer}}, {additions} tillägg, {deletions} borttagningar",
+  "e56eb239f6920b8a": "{files, plural, one {# fil} other {# filer}}",
   "36dc108a30229295": "Back to app",
   "e2c7b0df266b2645": "Aviseringar, Matter Island och hur den här enheten beter sig.",
   "b43f3437b979e149": "Logs, traces, and health checks for this environment.",
