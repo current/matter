@@ -604,7 +604,8 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-amber);
 }
 
-/* A slash joins the project to its branch, read as one quiet path: "matter / main". */
+/* Where reads as one quiet path, as in the mockup: "matter / ⑂ main", 5px apart. The slash is
+   fainter than the words so it reads as a separator, not part of a branch name like "t3/fix". */
 [data-matter-composer]
   [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
   > [data-matter-composer-project] {
@@ -615,7 +616,6 @@ html[data-theme-id] [data-matter-composer] {
   [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
   > [data-matter-composer-project]::after {
   content: "/";
-  padding-inline-start: 5px;
   color: var(--mc-placeholder);
 }
 
@@ -633,6 +633,7 @@ html[data-theme-id] [data-matter-composer] {
   max-width: 40%;
   height: 26px;
   align-items: center;
+  gap: 5px;
   padding-inline: 6px;
   color: var(--mc-tray);
 }
