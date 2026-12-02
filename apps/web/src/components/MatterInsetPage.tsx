@@ -25,11 +25,14 @@ export function MatterInsetPage({
   label,
   breadcrumb,
   actions,
+  breadcrumbActions = false,
   children,
 }: {
   label: string;
   breadcrumb: ReactNode;
   actions?: ReactNode;
+  /** The breadcrumb ends in the page's own actions (Usage), so Close still gets a separator. */
+  breadcrumbActions?: boolean;
   children: ReactNode;
 }) {
   const closeAppModal = useCloseAppModal();
@@ -112,7 +115,9 @@ export function MatterInsetPage({
         {breadcrumb}
         <div className="ms-auto flex shrink-0 items-center gap-1">
           {actions}
-          {actions ? <span data-matter-toolbar-separator="" aria-hidden /> : null}
+          {actions || breadcrumbActions ? (
+            <span data-matter-toolbar-separator="" aria-hidden />
+          ) : null}
           <MatterInsetPageClose onClose={() => close()} />
         </div>
       </WorkspacePageHeader>

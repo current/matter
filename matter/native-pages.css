@@ -8,10 +8,11 @@
 
 /* ---------- Page toolbar ---------- */
 
-/* Outline buttons (and the menus they open) and bordered selects in a page header or a list's
-   toolbar become toolbar chips (kit fill and hairline). A select sizes to its value, as a toolbar
-   pop-up button does, instead of taking the row's width from the title. A list toolbar's chips
-   match its search field's height. */
+/* Outline and text ghost buttons (and the menus they open) and selects in a page header or a
+   list's toolbar become toolbar chips (kit fill and hairline), so every page's actions share one
+   style; icon-only ghost buttons (Close, Refresh) stay bare, and tinted ghosts keep their tone.
+   A select sizes to its value, as a toolbar pop-up button does, instead of taking the row's
+   width from the title. A list toolbar's chips match its search field's height. */
 html[data-matter-native] :is([data-workspace-page-header], [data-matter-work-toolbar]) {
   --mla-chip-h: 26px;
 }
@@ -21,12 +22,12 @@ html[data-matter-native] [data-matter-work-toolbar] {
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-variant="outline"]:is(
-      [data-slot="button"],
-      [data-slot="menu-trigger"],
-      [data-slot="tooltip-trigger"]
-    ),
-    [data-slot="select-trigger"][data-variant="default"]
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ) {
   height: var(--mla-chip-h);
   min-height: var(--mla-chip-h);
@@ -54,12 +55,12 @@ html[data-matter-native]
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-variant="outline"]:is(
-      [data-slot="button"],
-      [data-slot="menu-trigger"],
-      [data-slot="tooltip-trigger"]
-    ),
-    [data-slot="select-trigger"][data-variant="default"]
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):focus-visible {
   border-color: var(--mk-field-focus);
   outline: none;
@@ -67,7 +68,7 @@ html[data-matter-native]
 }
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
-  [data-slot="select-trigger"][data-variant="default"] {
+  [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"]) {
   width: auto;
   min-width: 0;
   max-width: 220px;
@@ -76,12 +77,12 @@ html[data-matter-native]
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-variant="outline"]:is(
-      [data-slot="button"],
-      [data-slot="menu-trigger"],
-      [data-slot="tooltip-trigger"]
-    ),
-    [data-slot="select-trigger"][data-variant="default"]
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):is(:hover, [data-pressed], [data-popup-open]) {
   background: var(--mk-fill-hover);
   color: var(--foreground);
@@ -89,28 +90,51 @@ html[data-matter-native]
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-variant="outline"]:is(
-      [data-slot="button"],
-      [data-slot="menu-trigger"],
-      [data-slot="tooltip-trigger"]
-    ),
-    [data-slot="select-trigger"][data-variant="default"]
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   )::before {
   display: none;
 }
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])
   :is(
-    [data-variant="outline"]:is(
-      [data-slot="button"],
-      [data-slot="menu-trigger"],
-      [data-slot="tooltip-trigger"]
-    ),
-    [data-slot="select-trigger"][data-variant="default"]
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   )
   svg {
   width: 14px;
   height: 14px;
+  color: var(--mla-ink-2);
+}
+
+/* When Usage's header is too narrow for its crumbs and pop-ups, the path drops its leading
+   crumb (the page title, kept for screen readers), as NSPathControl collapses leading items,
+   instead of running the pop-up crumbs under the filled chips. The clip is a backstop; its
+   margin keeps crumb focus rings. */
+html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-breadcrumb"] {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+@container usage-header (width < 24rem) {
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child:not(:only-child) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child + li[aria-hidden] {
+    display: none;
+  }
 }
 
 /* An empty actions slot (a canvas still loading) leaves Close alone. */
@@ -122,6 +146,11 @@ html[data-matter-native] [data-matter-toolbar-separator] {
   height: 16px;
   margin-inline: 4px 2px;
   background: var(--mk-line);
+}
+/* After actions kept in the breadcrumb (Usage), the header's 12px gap stands in for the actions
+   row's 4px, so the separator keeps the same 8px from the last action. */
+html[data-matter-native] [data-matter-toolbar-separator]:first-child {
+  margin-inline-start: -4px;
 }
 
 /* ---------- Content unavailable ---------- */
@@ -160,6 +189,18 @@ html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-des
   color: var(--mla-ink-3);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Setup steps under a ContentUnavailableView: each numeral sits on its step's first line (a
+   label, or a button's label), and the column is wide enough to show the install commands
+   whole. */
+html[data-matter-native] [data-matter-setup-step] {
+  align-items: baseline;
+}
+html[data-matter-native]
+  [data-matter-content-unavailable]
+  [data-slot="empty-content"]:has([data-matter-setup-step]) {
+  max-width: 480px;
 }
 
 /* ---------- First-run hero ---------- */
