@@ -73,11 +73,12 @@ export function ClerkUserProfileRow({
   readonly icon: ReactNode;
 }) {
   return (
-    <li className={cn("border-t py-4 first:border-t-0", className)}>
+    <li className={cn("border-t py-4 first:border-t-0", className)} data-matter-profile-row="">
       <div className="flex items-start gap-3">
         <div
           aria-hidden="true"
           className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/32 text-muted-foreground"
+          data-matter-profile-tile=""
         >
           {icon}
         </div>

@@ -89,7 +89,7 @@ export function T3ChatUserProfilePage() {
           <T>This T3 Connect server does not support T3 Chat linking.</T>
         </p>
       ) : (
-        <ul className="border-t">
+        <ul className="border-t" data-matter-profile-list="">
           <ClerkUserProfileRow icon={<MessageSquareIcon className="size-4" />}>
             <div className="flex items-start gap-4">
               <div className="min-w-0 flex-1">

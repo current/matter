@@ -331,7 +331,10 @@ export function DevicePanel(props: {
               ) : null}
             </DeviceLoadingView>
           ) : (
-            <div className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground">
+            <div
+              className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground"
+              data-matter-device-list=""
+            >
               <div
                 className={cn(
                   "mx-auto flex w-full max-w-xl flex-col gap-6",
@@ -355,7 +358,10 @@ export function DevicePanel(props: {
                   <div className="w-full space-y-6 text-left">
                     {grouped.map((group) => (
                       <section key={group.platform} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div
+                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                          data-matter-device-group-label=""
+                        >
                           <Smartphone className="size-4 shrink-0" />
                           <h3 className="font-medium">
                             {group.devices.some((device) => device.physical)
@@ -372,8 +378,12 @@ export function DevicePanel(props: {
                             <div
                               key={deviceKey(device)}
                               className="flex items-center gap-3 px-3 py-3"
+                              data-matter-device-row={device.booted ? "running" : ""}
                             >
-                              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60">
+                              <span
+                                className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60"
+                                data-matter-device-glyph=""
+                              >
                                 <Smartphone className="size-4" />
                               </span>
                               <div className="flex min-w-0 flex-1 flex-col">
@@ -381,10 +391,10 @@ export function DevicePanel(props: {
                                   {device.name}
                                 </span>
                                 <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-                                  <span className="truncate">
+                                  <span className="truncate" data-matter-device-host="">
                                     {state.hosts.find((host) => host.id === device.hostId)?.label}
                                   </span>
-                                  <span className="shrink-0">
+                                  <span className="shrink-0" data-matter-device-state="">
                                     {`· ${device.version} ${device.physical ? `· ${gt("Physical", { $context: "physical device, not a simulator" })} ` : ""}· ${device.booted ? gt("Running", { $context: "device state" }) : gt("Stopped", { $context: "device state" })}`}
                                   </span>
                                 </span>

@@ -8,7 +8,7 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
-import { CloudIcon } from "lucide-react";
+import { CloudIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -380,25 +380,34 @@ function EligibilityNotes({
   return (
     <div className="flex flex-col gap-1.5 text-xs" data-claude-cloud-eligibility="">
       {eligibility.blockers.includes("account_not_ready") ? (
-        <p className="text-destructive-foreground">
-          {gt("{account} can't run cloud sessions: {detail}", {
-            account: eligibility.account.displayName,
-            detail: eligibility.account.detail ?? eligibility.account.problem ?? "",
-          })}
+        <p className="flex gap-2 text-destructive-foreground" data-matter-eligibility="blocker">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span>
+            {gt("{account} can't run cloud sessions: {detail}", {
+              account: eligibility.account.displayName,
+              detail: eligibility.account.detail ?? eligibility.account.problem ?? "",
+            })}
+          </span>
         </p>
       ) : null}
       {eligibility.blockers.includes("no_github_remote") ? (
-        <p className="text-destructive-foreground">
-          <T>This repository has no GitHub origin remote, which Claude Cloud clones from.</T>
+        <p className="flex gap-2 text-destructive-foreground" data-matter-eligibility="blocker">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span>
+            <T>This repository has no GitHub origin remote, which Claude Cloud clones from.</T>
+          </span>
         </p>
       ) : null}
       {eligibility.blockers.includes("detached_head") ? (
-        <p className="text-destructive-foreground">
-          <T>Check out a branch first.</T>
+        <p className="flex gap-2 text-destructive-foreground" data-matter-eligibility="blocker">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span>
+            <T>Check out a branch first.</T>
+          </span>
         </p>
       ) : null}
       {unpushed ? (
-        <label className="flex items-center justify-between gap-3">
+        <label className="flex items-center justify-between gap-3" data-matter-eligibility="">
           <span className="text-muted-foreground">
             {repository?.hasUpstream
               ? gt(
@@ -419,7 +428,7 @@ function EligibilityNotes({
         </label>
       ) : null}
       {eligibility.warnings.length > 0 ? (
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground" data-matter-eligibility="">
           <T>
             Uncommitted changes stay on this Mac; the cloud session starts from the pushed branch.
           </T>
