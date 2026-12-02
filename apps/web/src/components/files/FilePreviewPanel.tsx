@@ -226,7 +226,10 @@ function WorkspaceImagePreview(props: {
   if (assetUrl._tag === "Failure") {
     return (
       <MediaActions source={actionsSource}>
-        <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive">
+        <div
+          data-matter-file-unavailable="error"
+          className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive"
+        >
           <T>Unable to load workspace image.</T>
         </div>
       </MediaActions>
@@ -347,7 +350,10 @@ export function WorkspaceBrowserPreview(props: {
 
   if (assetUrl._tag === "Failure") {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive">
+      <div
+        data-matter-file-unavailable="error"
+        className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive"
+      >
         <T>Unable to load file preview.</T>
       </div>
     );
@@ -1638,7 +1644,7 @@ function FilePreviewPanelContent({
       );
     }
     return (
-      <div className="p-4 text-sm text-muted-foreground">
+      <div data-matter-file-unavailable="" className="p-4 text-sm text-muted-foreground">
         {fileAccess.error ?? gt("This connection cannot read host files.")}
       </div>
     );
@@ -1889,7 +1895,10 @@ function FilePreviewPanelContent({
               role="alert"
               className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
             >
-              <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-xs leading-relaxed">
+              <div
+                data-matter-file-unavailable="error"
+                className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-xs leading-relaxed"
+              >
                 <p className="text-destructive">
                   {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
                 </p>

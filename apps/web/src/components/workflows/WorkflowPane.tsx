@@ -93,6 +93,7 @@ export default function WorkflowPane({
       >
         <div
           role="tablist"
+          data-matter-pane-tabs=""
           aria-label={gt("Open beside the run")}
           className={cn(
             "me-auto flex min-w-0 gap-0.5 overflow-x-auto",
@@ -104,6 +105,7 @@ export default function WorkflowPane({
               key={
                 "thread" in tab ? `thread:${tab.env ?? ""}:${tab.thread}` : `${tab.kind}:${tab.key}`
               }
+              data-matter-pane-tab={index === activeIndex ? "active" : ""}
               className={cn(
                 "flex max-w-56 min-w-0 shrink-0 items-center rounded-md text-xs",
                 index === activeIndex
