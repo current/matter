@@ -59,7 +59,7 @@ export const NATIVE_SECTION_ICONS: Readonly<
 
 /** One line under each page title, saying what the page is for. */
 export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = {
-  "/settings/general": msg("Notifications, voice, and how this device behaves."),
+  "/settings/general": msg("Notifications, Matter Island, and how this device behaves."),
   "/settings/diagnostics": msg("Logs, traces, and health checks for this environment."),
   "/settings/voice": msg("Dictation, spoken replies, and Voice Mode."),
   "/settings/addons": msg("Optional features you can turn on and off."),
