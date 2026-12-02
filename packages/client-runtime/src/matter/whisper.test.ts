@@ -64,6 +64,18 @@ describe("deriveMatterWhisperSegments", () => {
     expect(summary.commands.map((row) => row.title)).toEqual(["vp run dev"]);
   });
 
+  it("gives each running agent its live step, unless the step only restates its title", () => {
+    const rows = deriveMatterWhisperRows({
+      subagents: [
+        subagent("a", { progress: "Running **tests** in apps/web" }),
+        subagent("b", { title: "Read the files", progress: "Running read the files" }),
+      ],
+      backgroundTasks: [command("dev")],
+      fallbackTitle: "Subagent",
+    });
+    expect(rows.map((row) => row.step)).toEqual(["tests in apps/web", null, null]);
+  });
+
   it("shows a server alone once its command has finished", () => {
     expect(
       deriveMatterWhisperSegments({ rows: [], serverCount: 1, runningAutomationCount: 0 }).segments,
