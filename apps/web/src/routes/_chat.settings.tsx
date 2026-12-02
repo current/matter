@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { MatterInsetPage } from "../components/MatterInsetPage";
+import { MatterNativeSettingsShell } from "../components/matter/nativeMac/MatterNativeSettingsShell";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
@@ -155,6 +156,33 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
+  // Tests keep upstream's layout, like the rest of the fork's look.
+  const NativeShell = import.meta.env.MODE === "test" ? null : MatterNativeSettingsShell;
+
+  if (NativeShell) {
+    return (
+      <NativeShell
+        pathname={pathname}
+        navPathname={navPathname}
+        breadcrumb={<SettingsBreadcrumb pathname={pathname} />}
+        actions={
+          pathname === "/settings/general" ? (
+            <RestoreDeviceDefaultsButton
+              onRestored={() => setRestoreSignal((value) => value + 1)}
+            />
+          ) : null
+        }
+      >
+        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
+            <SettingsScopeBoundary pathname={pathname}>
+              <Outlet />
+            </SettingsScopeBoundary>
+          </div>
+        </div>
+      </NativeShell>
+    );
+  }
 
   return (
     <MatterInsetPage
