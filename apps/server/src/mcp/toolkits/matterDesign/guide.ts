@@ -172,7 +172,7 @@ Matter Design: design_* tools draw UI as HTML frames beside the chat. When the u
 - Defaults: product UI on #FFFFFF; brand moments (onboarding, heroes) here lean ${leanForSeed(seed)} unless the concept says otherwise; one accent used decisively. Clichés unless asked: "AI calm" (cream with sage or terracotta, a soft serif display, pebbles, pills everywhere), framework blue, Inter and kin. Registers (${MATTER_DESIGN_REGISTERS.join(", ")}) only on request.
 - Content: what a real page of its type has; numbers, dates, names agree. Real brands' marks: design_icons.
 - Fonts: a Google Fonts family in font-family loads on that write (misses: fonts.fallback). Sizes px, letter-spacing em.
-- Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId; a web page's other widths: breakpoints, not copies. Flex, gap, padding; no margin, grid, table.
+- Write small: ONE visual group per design_edit_layers call: one insert_html or replace_html, ~20 elements (2 are refused). Next screen: design_put_frame fromFrameId. Flex, gap, padding; no margin, grid, table.
 - Review: design_screenshot after each section and every 3 writes (a 4th is refused); a one-line verdict on the guide's checkpoints with your next write; fix with targeted edits, never restart.
 - Omit a frame's height (not a fixed screen's): it hugs content.
 - When done, you MUST call design_finish.
