@@ -509,6 +509,8 @@ function MachinePicker(props: {
         {gt("Machine", { $context: "label for a list of machines to choose from" })}
       </span>
       <RadioGroup
+        data-mns-list=""
+        data-matter-link-machines=""
         aria-labelledby={labelId}
         value={props.value}
         disabled={props.disabled}
@@ -517,6 +519,7 @@ function MachinePicker(props: {
         {props.machines.map((machine) => (
           <label
             key={machine.environmentId}
+            data-mns-list-row=""
             className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm"
           >
             <Radio value={machine.environmentId} />
@@ -528,7 +531,10 @@ function MachinePicker(props: {
             <LinkMachineBadge machine={machine} />
           </label>
         ))}
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm">
+        <label
+          data-mns-list-row=""
+          className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm"
+        >
           <Radio value={ANOTHER_ADDRESS} />
           <span className="min-w-0 flex-1 font-medium" data-matter-machine-other="">
             <T>Another address…</T>
