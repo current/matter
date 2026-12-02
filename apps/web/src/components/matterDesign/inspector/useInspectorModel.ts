@@ -1,4 +1,9 @@
 import type { DesignFrame } from "@t3tools/contracts";
+import {
+  designFrameStylesAt,
+  designLayerStylesAt,
+  designStyleText,
+} from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { isDesignSvgLayer } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designSvgUsesCurrentColor } from "@t3tools/shared/matterDesign/designCanvasSvg";
 import type { DesignLayerElement } from "../lib/designCanvas";
@@ -216,8 +221,12 @@ export function readTarget(
   const computed = Object.fromEntries(
     COMPUTED_PROPERTIES.map((property) => [property, style.getPropertyValue(property)]),
   ) as Record<ComputedProperty, string>;
+  // In a breakpoint view the values are the ones that apply at its width.
+  const width = editor.breakpointOf(item);
   if (item.kind === "frame") {
-    const declarations = parseInlineStyle(frame.style);
+    const frameStyle =
+      width === null ? frame.style : designStyleText(designFrameStylesAt(frame, width));
+    const declarations = parseInlineStyle(frameStyle);
     return {
       item,
       element,
@@ -226,7 +235,7 @@ export function readTarget(
       computed,
       declarations,
       declared: declaredValues(declarations),
-      specified: specifiedValues(frame.style),
+      specified: specifiedValues(frameStyle),
       size: { width: frame.width, height: frame.height },
       offset: { left: frame.x, top: frame.y },
       parent: null,
@@ -239,7 +248,11 @@ export function readTarget(
   const index = editor.layers(item.frameId);
   const node = index?.nodes.get(item.layerId);
   if (!index || node?.type !== "element") return null;
-  const declarations = parseInlineStyle(node.attributes.style);
+  const layerStyle =
+    width === null
+      ? node.attributes.style
+      : designStyleText(designLayerStylesAt(node.attributes, width));
+  const declarations = parseInlineStyle(layerStyle);
   const hasText = node.children.some((child) => {
     const childNode = index.nodes.get(child);
     return childNode?.type === "text" && childNode.text.trim() !== "";
@@ -255,7 +268,7 @@ export function readTarget(
     computed,
     declarations,
     declared: declaredValues(declarations),
-    specified: specifiedValues(node.attributes.style),
+    specified: specifiedValues(layerStyle),
     containing: offsetParent
       ? { width: offsetParent.clientWidth, height: offsetParent.clientHeight }
       : null,

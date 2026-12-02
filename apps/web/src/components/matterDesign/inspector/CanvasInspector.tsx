@@ -14,6 +14,7 @@ import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSecti
 import { ExportSection } from "./ExportSection";
 import { CanvasHandoffSection } from "../handoff/CanvasHandoffDialog";
 import { FillSection } from "./FillSection";
+import { BreakpointOverridesSection, BreakpointsSection } from "./BreakpointsSection";
 import { LayoutGridSection } from "./LayoutGridSection";
 import { FrameTokensSection } from "./FrameTokensSection";
 import { LayoutSection } from "./LayoutSection";
@@ -166,8 +167,10 @@ function InspectorBody({
       {topRow}
       <ScrollArea className="min-h-0 flex-1" scrollFade>
         <div key={selection} className="flex flex-col pb-3">
+          <BreakpointOverridesSection model={model} />
           <CanvasComponentSection model={model} />
           <LayoutSection model={model} />
+          <BreakpointsSection model={model} />
           <LayoutGridSection model={model} />
           <FrameTokensSection model={model} />
           <RadiusSection model={model} />

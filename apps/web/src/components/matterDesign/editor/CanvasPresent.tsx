@@ -7,7 +7,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -23,7 +23,10 @@ import { createPortal } from "react-dom";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
+import { Button } from "../../ui/button";
+import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { useCanvasAssetUrls } from "../canvasAssets";
+import { designFrameAtWidth } from "../lib/designBreakpoints";
 import {
   attachDesignFrameRenderer,
   type DesignFrameRenderer,
@@ -91,6 +94,12 @@ type Step = { frameId: string; transition: DesignLinkTransition | null };
 type Move = { from: string; plan: PresentTransitionPlan };
 type Hotspot = { key: string; x: number; y: number; width: number; height: number };
 
+/** A frame as presented at `width`: one of its breakpoints, else the frame itself. */
+const presentedAt = (frame: DesignFrame, width: number | null) =>
+  width !== null && frame.breakpoints?.some((item) => item.width === width)
+    ? designFrameAtWidth(frame, width)
+    : frame;
+
 function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
   const gt = useGT();
   const editor = useCanvasEditor();
@@ -108,6 +117,10 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
     { frameId: request.frameId, transition: null },
   ]);
   const [move, setMove] = useState<Move | null>(null);
+  // Starts at the breakpoint being edited; frames without that width show their own.
+  const [width, setWidth] = useState(() =>
+    editor.breakpointOf({ kind: "frame", frameId: request.frameId }),
+  );
   const [hotspots, setHotspots] = useState<{ nonce: number; rects: Hotspot[] } | null>(null);
   const [room, setRoom] = useState(() => ({
     width: window.innerWidth,
@@ -120,8 +133,10 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
 
   const step = history.at(-1)!;
   // A frame deleted or hidden while presenting gives way to the page's start.
-  const frame = frames.find((item) => item.id === step.frameId) ?? designFlowStart(frames);
-  const leavingFrame = move ? frames.find((item) => item.id === move.from) : undefined;
+  const stored = frames.find((item) => item.id === step.frameId) ?? designFlowStart(frames);
+  const frame = stored ? presentedAt(stored, width) : undefined;
+  const leavingStored = move ? frames.find((item) => item.id === move.from) : undefined;
+  const leavingFrame = leavingStored ? presentedAt(leavingStored, width) : undefined;
   const links = frame
     ? designFrameLinks(frame).filter((link) => frames.some((item) => item.id === link.to))
     : [];
@@ -186,6 +201,8 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
     if (!start || event.button !== 0 || move || !frame) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > MAX_PRESS_TRAVEL) return;
     if ((event.target as Element).closest("[data-canvas-present-bar]")) return;
+    // A press in a portal (the width menu) bubbles here through React, not the DOM.
+    if (!dialog.current?.contains(event.target as Node)) return;
     const byLayer = new Map(links.map((link) => [link.layerId, link]));
     // The pressed layer or the nearest linked layer around it.
     for (const target of event.nativeEvent.composedPath()) {
@@ -342,12 +359,56 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
           <span className="min-w-0 truncate px-2 text-xs text-muted-foreground">
             {frame?.title}
           </span>
+          {stored?.breakpoints?.length ? (
+            <PresentWidthMenu
+              frame={stored}
+              shown={frame?.width ?? stored.width}
+              onPick={setWidth}
+            />
+          ) : null}
           <IconButton label={gt("Close")} tooltip={gt("Close")} size="icon-sm" onClick={close}>
             <XIcon />
           </IconButton>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Picks the width the frame is presented at: its own or one of its breakpoints'. */
+function PresentWidthMenu({
+  frame,
+  shown,
+  onPick,
+}: {
+  frame: DesignFrame;
+  shown: number;
+  onPick: (width: number | null) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button variant="ghost" size="sm" aria-label={gt("Width")}>
+            <span className="tabular-nums">{shown}</span>
+            <ChevronDownIcon />
+          </Button>
+        }
+      />
+      <MenuPopup side="top" align="center">
+        <MenuItem onClick={() => onPick(null)}>
+          <span className="min-w-0 flex-1 truncate">{gt("Full width")}</span>
+          <MenuItemDetail>{frame.width}</MenuItemDetail>
+        </MenuItem>
+        {(frame.breakpoints ?? []).map((breakpoint) => (
+          <MenuItem key={breakpoint.width} onClick={() => onPick(breakpoint.width)}>
+            <span className="min-w-0 flex-1 truncate">{breakpoint.name}</span>
+            <MenuItemDetail>{breakpoint.width}</MenuItemDetail>
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
   );
 }
 
