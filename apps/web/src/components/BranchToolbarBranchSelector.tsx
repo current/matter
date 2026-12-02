@@ -953,7 +953,9 @@ export function BranchToolbarBranchSelector({
             />
             <ComposerContextLabel displayMode={displayMode}>
               <MiddleTruncate
-                value={triggerLabel}
+                value={
+                  displayMode === "panel" ? triggerLabel : (resolvedActiveBranch ?? triggerLabel)
+                }
                 variant="cap-aligned"
                 className="w-full"
                 aria-hidden
