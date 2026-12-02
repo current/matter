@@ -18,7 +18,7 @@ export const executeMatterEnvironmentRequest = Effect.fn(
   "clientRuntime.matter.executeEnvironmentRequest",
 )(function* <A, E>(input: {
   readonly prepared: PreparedConnection;
-  readonly method: "GET" | "POST";
+  readonly method: "GET" | "POST" | "PATCH" | "DELETE";
   /** Absolute server path such as `/api/mattr/voice-assistant/turn`. */
   readonly path: string;
   readonly timeoutMs: number;
