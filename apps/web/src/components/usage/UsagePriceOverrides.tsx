@@ -531,6 +531,7 @@ export function UsagePriceOverrides({
                                       autoComplete="off"
                                       disabled={locked}
                                       font="mono"
+                                      data-matter-price=""
                                       onChange={(event) => {
                                         if (isUsagePriceEdit(value, event.target.value))
                                           editCell(row, field.key, event.target.value);

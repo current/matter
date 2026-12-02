@@ -346,6 +346,31 @@ html[data-matter-native]
   --mk-pill: color-mix(in oklab, var(--mk-danger) 82%, black);
 }
 
+/* White words on a footer's destructive primary were 3.81:1 (light) and 3.53:1 (dark). The same
+   linear-light scale as --mla-accent-fill (without its lightness cap) darkens the red only as far
+   as white needs, keeping its hue and chroma. Pressed still steps darker (native-mac.css); the
+   selectors are native-mac.css's footer and Settings primaries, so keep them in step. */
+html[data-matter-native] {
+  --mla-danger-fill: color(
+    from color(from var(--destructive) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1)) xyz-d65
+      calc(x * min(1, 0.175 / y)) calc(y * min(1, 0.175 / y)) calc(z * min(1, 0.175 / y))
+  );
+}
+@supports not (color: color(from red xyz-d65 calc(x * min(1, 0.175 / y)) y z)) {
+  html[data-matter-native] {
+    --mla-danger-fill: var(--destructive);
+  }
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="destructive"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="destructive"] {
+  --mla-primary-fill: var(--mla-danger-fill);
+  border-color: var(--mla-primary-fill);
+  background-color: var(--mla-primary-fill);
+}
+
 /* ---------- Snap Shot tiles ---------- */
 
 /* The app name and window title sit on a scrim over the capture. It was 55% black under the name

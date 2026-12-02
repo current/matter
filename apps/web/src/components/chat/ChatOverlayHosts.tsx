@@ -177,7 +177,7 @@ export function BranchRestoreConfirmHost(props: {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
+          <AlertDialogClose render={<Button variant="outline" data-mns-cancel="" />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button

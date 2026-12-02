@@ -880,7 +880,8 @@ html[data-matter-native]
     [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive-outline"]),
     [data-mns-push],
     [data-slot="settings-row"]
-      :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"]
+      :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
   ):active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -888,7 +889,10 @@ html[data-matter-native]
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-row"]
-  [data-slot="menu-trigger"][data-variant="outline"][data-popup-open] {
+  [data-slot="menu-trigger"][data-variant="outline"][data-popup-open],
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="select-trigger"][data-variant="default"][data-popup-open] {
   background: color-mix(in srgb, var(--mla-push) 88%, var(--foreground));
   /* The bezel changes, the button doesn't move: no press shrink (button.tsx). */
   scale: none;
