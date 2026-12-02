@@ -3,7 +3,9 @@ import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
   DESIGN_CANVAS_MAX_FRAMES,
   CanvasTokenModeId,
+  DESIGN_FRAME_MAX_BREAKPOINTS,
   DesignFrame,
+  DesignFrameBreakpoint,
   DesignFrameHeight,
   DesignFrameHeightMode,
   DesignLayoutGrid,
@@ -656,6 +658,22 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   flowStart: Schema.optional(Schema.Boolean),
   /** Links the frame to its page in the running app; null clears the link. */
   liveUrl: Schema.optional(Schema.NullOr(DesignFrameLiveUrl)),
+  /**
+   * Replaces the frame's breakpoints (null or empty removes them all). An entry with
+   * `previousWidth` is that existing breakpoint moved to `width`: its overrides move with it.
+   * Overrides of a breakpoint left out are deleted.
+   */
+  breakpoints: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({
+          name: DesignFrameBreakpoint.fields.name,
+          width: DesignFrameWidth,
+          previousWidth: Schema.optional(DesignFrameWidth),
+        }),
+      ).check(Schema.isMaxLength(DESIGN_FRAME_MAX_BREAKPOINTS)),
+    ),
+  ),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({

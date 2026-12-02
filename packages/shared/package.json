@@ -703,6 +703,10 @@
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
     },
+    "./matterDesign/designCanvasBreakpoints": {
+      "types": "./src/matterDesign/designCanvasBreakpoints.ts",
+      "import": "./src/matterDesign/designCanvasBreakpoints.ts"
+    },
     "./matterDesign/designCanvasCode": {
       "types": "./src/matterDesign/designCanvasCode.ts",
       "import": "./src/matterDesign/designCanvasCode.ts"
