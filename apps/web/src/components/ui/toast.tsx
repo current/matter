@@ -776,7 +776,7 @@ function AnchoredToasts() {
                     </Toast.Content>
                   ) : (
                     <>
-                      <div className={toastCornerDismissClass}>
+                      <div className={toastCornerDismissClass} data-slot="toast-dismiss">
                         <button
                           aria-label={gt("Dismiss notification")}
                           className={toastCornerOrbClass}
@@ -794,6 +794,7 @@ function AnchoredToasts() {
                         </button>
                       </div>
                       <Toast.Content
+                        data-slot="toast-content"
                         className={cn(
                           "pointer-events-auto min-h-0 overflow-y-visible pl-3.5 text-sm [overflow-x:clip]",
                           stackedActionLayout

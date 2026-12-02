@@ -14,7 +14,8 @@ html[data-matter-native] {
    Toasts: notification banners
    ====================================================================================== */
 
-/* Scoped to the corner viewport, so anchored toasts keep the kit's radius. */
+/* Scoped to the corner viewport, so anchored toasts keep the kit's radius; the banner anatomy
+   below reaches them too, through the same toast-content and toast-dismiss slots. */
 html[data-matter-native] [data-slot="toast-viewport"] {
   --mk-radius-toast: var(--mk-radius-dialog);
   max-width: 380px;
@@ -100,7 +101,9 @@ html[data-matter-native] [data-slot="toast-dismiss"] {
   transition: opacity 150ms var(--mk-ease);
 }
 
-html[data-matter-native] [data-position]:is(:hover, :focus-within) > [data-slot="toast-dismiss"] {
+html[data-matter-native]
+  :is([data-position], [data-slot="toast-popup"]):is(:hover, :focus-within)
+  > [data-slot="toast-dismiss"] {
   opacity: 1;
 }
 
@@ -198,7 +201,8 @@ html[data-matter-native] [data-slot="quit-hint"] {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 24px 14px 16px;
+  /* Even ends: the icon and the text's last glyph sit 17px in. */
+  padding: 14px 16px;
   border: 1px solid var(--mk-pop-ring);
   border-radius: var(--mk-radius-dialog);
   background: var(--mk-dialog-surface);
@@ -242,6 +246,7 @@ html[data-matter-native]
   letter-spacing: -0.005em;
 }
 
+/* The glyph leads on the rows' icon edge (upstream nudges it 2px in). */
 html[data-matter-native]
   [data-slot="dialog-popup"]:has([data-matter-link-picker])
   [data-slot="autocomplete-start-addon"]
@@ -249,6 +254,7 @@ html[data-matter-native]
   width: 17px;
   height: 17px;
   color: var(--mla-ink-3);
+  translate: none;
 }
 
 html[data-matter-native]
