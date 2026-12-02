@@ -494,7 +494,7 @@ html[data-theme-id] [data-matter-composer] {
     .lucide-git-branch,
     .lucide-folder,
     .lucide-folder-git,
-    .lucide-folder-git-2,
+    .lucide-folder-git2,
     .lucide-shield-off,
     .lucide-shield-check,
     .lucide-lock,
@@ -512,7 +512,7 @@ html[data-theme-id] [data-matter-composer] {
     .lucide-git-branch,
     .lucide-folder,
     .lucide-folder-git,
-    .lucide-folder-git-2,
+    .lucide-folder-git2,
     .lucide-shield-off,
     .lucide-shield-check,
     .lucide-lock,
@@ -537,7 +537,7 @@ html[data-theme-id] [data-matter-composer] {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2ZM14 13h3M7 13h3'/%3E%3C/svg%3E");
 }
 
-[data-matter-composer] [data-slot="composer-context-strip"] svg.lucide-folder-git-2 {
+[data-matter-composer] [data-slot="composer-context-strip"] svg.lucide-folder-git2 {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 19a5 5 0 0 1-5-5v8M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5'/%3E%3Ccircle cx='13' cy='12' r='2'/%3E%3Ccircle cx='20' cy='19' r='2'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 19a5 5 0 0 1-5-5v8M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5'/%3E%3Ccircle cx='13' cy='12' r='2'/%3E%3Ccircle cx='20' cy='19' r='2'/%3E%3C/svg%3E");
 }
@@ -592,7 +592,7 @@ html[data-theme-id] [data-matter-composer] {
   > .contents
   > :is([data-composer-shortcut~="composer.workspace"], span[data-composer-context-control]) {
   order: -2;
-  flex: 0 1 auto;
+  flex: none;
   margin-inline-start: auto;
 }
 
@@ -616,14 +616,17 @@ html[data-theme-id] [data-matter-composer] {
   [data-slot="composer-context-strip"]:has(button[data-slot="combobox-trigger"])
   > [data-matter-composer-project]::after {
   content: "/";
-  color: var(--mc-placeholder);
+  font-weight: 300;
+  color: color-mix(in srgb, var(--mc-tray) 55%, transparent);
 }
 
 [data-matter-composer]
   [data-slot="composer-context-strip"]
   > :has(button[data-slot="combobox-trigger"])
   button[data-slot="combobox-trigger"] {
-  padding-inline-start: 5px;
+  /* The hover pill clears the slash, and the glyph's ink still sits 6px after it. */
+  margin-inline-start: 2px;
+  padding-inline: 3px 5px;
 }
 
 [data-matter-composer-project] {
