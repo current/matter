@@ -15,6 +15,11 @@ import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { threadEnvironment } from "../../state/threads";
 import { serverEnvironment } from "../../state/server";
 import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
+import { MATTER_MARK_READ_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
+import {
+  markMatterThreadRead,
+  withMatterMarkReadMenuAction,
+} from "../matter/timeline/matterMarkRead";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import type { ThreadMoveDestination } from "./threadOrder";
@@ -1207,7 +1212,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
   );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
-  const titleMenuItems = useMemo<MenuAction[]>(
+  const upstreamTitleMenuItems = useMemo<MenuAction[]>(
     () => [
       {
         id: "rename",
@@ -1244,6 +1249,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       thread.runtime,
       isRegeneratingTitle,
     ],
+  );
+  const titleMenuItems = useMemo(
+    () => withMatterMarkReadMenuAction(thread, upstreamTitleMenuItems, m),
+    [thread, upstreamTitleMenuItems, m],
   );
   const menuActions = useMemo<MenuAction[]>(() => {
     const nested = Platform.OS === "ios";
@@ -1385,6 +1394,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
+      if (nativeEvent.event === MATTER_MARK_READ_MENU_ID) markMatterThreadRead(visitThread, thread);
       if (nativeEvent.event === "mark-unread") {
         void markThreadUnread({
           environmentId: thread.environmentId,
@@ -1457,6 +1467,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       handleUnsettle,
       handleUnsnooze,
       markThreadUnread,
+      visitThread,
       setCustomSnoozeOpen,
       snoozePresets,
       props.snoozePresets,

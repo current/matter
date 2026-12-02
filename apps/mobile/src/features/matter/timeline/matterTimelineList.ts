@@ -117,7 +117,9 @@ export function buildMatterTimelineItems(input: {
 }
 
 /** Threads whose subagent or delegated task, at any depth, waits on the user. */
-function parentsWithNeedsDescendant(items: ReadonlyMap<string, MatterThreadItem>): Set<string> {
+export function parentsWithNeedsDescendant(
+  items: ReadonlyMap<string, MatterThreadItem>,
+): Set<string> {
   const parents = new Set<string>();
   for (const item of items.values()) {
     if (item.attention !== "needs") continue;

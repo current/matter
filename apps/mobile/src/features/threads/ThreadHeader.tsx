@@ -14,6 +14,7 @@ import {
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
 import { useMatterRibbonGitMenu } from "../matter/ribbon/useMatterRibbonGitMenu";
+import { useMatterThreadHeader } from "../matter/header/useMatterThreadHeader";
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -34,6 +35,7 @@ export function ThreadHeader(props: {
     useThreadGitMenuDefinition(props.gitControls),
     props.gitControls,
   );
+  const matter = useMatterThreadHeader(gitMenu, props.gitControls, props.draft === true);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = props.hasThreadCwd
@@ -48,7 +50,9 @@ export function ThreadHeader(props: {
         },
       ]
     : [];
-  const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const menus = [matter.gitMenu, terminalMenu, matter.moreMenu].filter(
+    (menu): menu is AppBarMenu => menu !== null,
+  );
 
   return (
     <AppBar
@@ -65,7 +69,7 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
+      actions={[...matter.actions, ...actions]}
       menus={menus}
       hideBottomBorder
     />

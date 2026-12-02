@@ -19,6 +19,8 @@ import {
 } from "./matterTimelineCopy";
 import { MatterProviderMark } from "./MatterProviderMark";
 import type { MatterTimelineRowInfo } from "./matterTimelineList";
+import { MatterStillArc } from "./MatterStillArc";
+import { useMatterQuietFor } from "./useMatterQuietFor";
 
 type RowProps = ComponentProps<typeof ThreadListV2Row>;
 
@@ -41,6 +43,7 @@ const LIGHT_CLASS = {
 const STATE_TEXT_CLASS = {
   needs: "text-warning-foreground",
   running: "text-adaptive-emerald-600-400",
+  quiet: "text-warning-foreground",
   failed: "text-danger-foreground",
 } as const;
 
@@ -58,6 +61,7 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
   ...props
 }: RowProps & { readonly matter?: MatterTimelineRowInfo | undefined }) {
   const m = useMessages();
+  const quietFor = useMatterQuietFor(props.thread, matter?.tone === "running");
   if (matter === undefined) return <ThreadListV2Row {...props} />;
   const providerInstance = props.providerInstance;
   const providerIconUrl = props.providers?.find(
@@ -92,6 +96,7 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
             providerName,
             pinned: props.pinned === true,
             hasQueuedMessages: props.hasQueuedMessages === true,
+            quietFor,
           },
           m,
         ),
@@ -100,7 +105,8 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
             {...props}
             appearance={appearance}
             info={matter}
-            timeText={timeText}
+            timeText={quietFor ?? timeText}
+            quiet={quietFor !== null}
             providerIconUrl={providerIconUrl}
           />
         ),
@@ -114,6 +120,7 @@ function MatterTimelineRowContent(
     readonly appearance: ReturnType<typeof getThreadListV2RowAppearance>;
     readonly info: MatterTimelineRowInfo;
     readonly timeText: string;
+    readonly quiet: boolean;
     readonly providerIconUrl: string | undefined;
   },
 ) {
@@ -129,7 +136,7 @@ function MatterTimelineRowContent(
   const titleLineHeight = TITLE_LINE_HEIGHT * fontScale;
   const lineTwoHeight = LINE_TWO_LINE_HEIGHT * fontScale;
   const full = info.density === "full";
-  const stateLabel = matterTimelineStateLabel(info, m);
+  const stateLabel = matterTimelineStateLabel(info, m, props.quiet ? props.timeText : null);
   const ink = selected
     ? selectedThreadRowColors.foregroundClassName
     : appearance.foregroundClassName;
@@ -142,7 +149,7 @@ function MatterTimelineRowContent(
   // Working stays green on the open row, where every other label takes the selection's ink.
   const stateTextClass =
     info.tone === "running"
-      ? STATE_TEXT_CLASS.running
+      ? STATE_TEXT_CLASS[props.quiet ? "quiet" : "running"]
       : selected
         ? selectedThreadRowColors.foregroundClassName
         : info.tone === "needs" || info.tone === "failed"
@@ -235,6 +242,7 @@ function MatterTimelineRowContent(
             stateTextClass={stateTextClass}
             stateLabel={stateLabel}
             secondaryTint={secondaryTint}
+            quiet={props.quiet}
           />
         </View>
         {full ? (
@@ -261,7 +269,10 @@ function MatterTimelineRowContent(
             ) : null}
             <View className="min-w-2 flex-1" />
             {stateLabel !== null ? (
-              <Text className={cn("text-2xs font-t3-medium", stateTextClass)} numberOfLines={1}>
+              <Text
+                className={cn("text-2xs", !props.quiet && "font-t3-medium", stateTextClass)}
+                numberOfLines={1}
+              >
                 {stateLabel}
               </Text>
             ) : info.pullRequestNumber !== null ? (
@@ -284,6 +295,7 @@ function StatusColumn(props: {
   readonly stateTextClass: string;
   readonly stateLabel: string | null;
   readonly secondaryTint: string;
+  readonly quiet: boolean;
 }) {
   const { info } = props;
   const time =
@@ -308,6 +320,8 @@ function StatusColumn(props: {
       )}
       {info.tone === "needs" ? (
         <Light tone="needs" />
+      ) : info.tone === "running" && props.quiet ? (
+        <MatterStillArc />
       ) : info.tone === "running" ? (
         <Light tone="running" />
       ) : info.tone === "background" ? (

@@ -1,10 +1,13 @@
-import type {
-  MatterThreadRecap,
-  MatterThreadRecapResponse,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { MatterThreadRecapResponse, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  loadMatterThreadRecap,
+  type MatterRecapProblem,
+  type MatterRecapView,
+  matterRecapMarkdown,
+  matterRecapProblem,
+  matterRecapProblemIsFinal,
+} from "@t3tools/client-runtime/matter/thread-recap";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -29,11 +32,6 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Skeleton } from "../ui/skeleton";
-import {
-  type MatterRecapProblem,
-  matterRecapMarkdown,
-  matterRecapProblem,
-} from "./matterThreadRecap.logic";
 
 let openRef: ScopedThreadRef | null = null;
 const listeners = new Set<() => void>();
@@ -68,14 +66,7 @@ export function MatterThreadRecapHost() {
   return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} />;
 }
 
-type RecapView =
-  | { readonly phase: "loading"; readonly stale: MatterThreadRecap | null }
-  | { readonly phase: "ready"; readonly recap: MatterThreadRecap }
-  | {
-      readonly phase: "error";
-      readonly problem: MatterRecapProblem;
-      readonly stale: MatterThreadRecap | null;
-    };
+type RecapView = MatterRecapView;
 
 const isMatterApiError = Schema.is(MatterApiError);
 
@@ -96,36 +87,29 @@ const toProblem = (error: unknown): MatterRecapProblem =>
       : matterRecapProblem({});
 
 /** Shows the cached recap if it is current, else asks the server to make one. */
-async function loadRecap(
+function loadRecap(
   config: MatterApiConfig,
   threadId: ThreadId,
   signal: AbortSignal,
   setView: (view: RecapView) => void,
 ): Promise<void> {
-  const query = `/api/mattr/thread-recap?threadId=${encodeURIComponent(threadId)}`;
-  let stale: MatterThreadRecap | null = null;
-  try {
-    const cached = await matterApiRequest<MatterThreadRecapResponse>(config, query, { signal });
-    if (cached.recap !== null && cached.current) {
-      setView({ phase: "ready", recap: cached.recap });
-      return;
-    }
-    stale = cached.recap;
-    setView({ phase: "loading", stale });
-    const made = await matterApiRequest<MatterThreadRecapResponse>(
-      config,
-      "/api/mattr/thread-recap",
-      { method: "POST", body: { threadId }, signal },
-    );
-    setView(
-      made.recap === null
-        ? { phase: "error", problem: "failed", stale }
-        : { phase: "ready", recap: made.recap },
-    );
-  } catch (error) {
-    if (signal.aborted) return;
-    setView({ phase: "error", problem: toProblem(error), stale });
-  }
+  return loadMatterThreadRecap({
+    read: () =>
+      matterApiRequest<MatterThreadRecapResponse>(
+        config,
+        `/api/mattr/thread-recap?threadId=${encodeURIComponent(threadId)}`,
+        { signal },
+      ),
+    make: () =>
+      matterApiRequest<MatterThreadRecapResponse>(config, "/api/mattr/thread-recap", {
+        method: "POST",
+        body: { threadId },
+        signal,
+      }),
+    toProblem,
+    signal,
+    onView: setView,
+  });
 }
 
 function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef }) {
@@ -155,11 +139,7 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
   };
   const shown =
     view.phase === "ready" ? view.recap : view.phase === "loading" ? view.stale : view.stale;
-  const isEmptyState =
-    view.phase === "error" &&
-    (view.problem === "nothing_to_recap" ||
-      view.problem === "not_found" ||
-      view.problem === "unsupported");
+  const isEmptyState = view.phase === "error" && matterRecapProblemIsFinal(view.problem);
   const problemText: Record<MatterRecapProblem, string> = {
     not_found: gt("This thread no longer exists."),
     nothing_to_recap: gt("Nothing to recap yet: the agent hasn't replied."),

@@ -53,18 +53,24 @@ const STATE_LABEL = {
   background: msg("Waiting", {
     $context: "a thread's agent resumes by itself once its background work ends",
   }),
+  quiet: msg("No activity", { $context: "thread status, the agent has sent nothing" }),
 } as const;
 
-/** The state named at a row's right edge; idle rows name none. */
+/**
+ * The state named at a row's right edge; idle rows name none. A working run whose agent has gone
+ * quiet says No activity, as desktop's Timeline does.
+ */
 export function matterTimelineStateLabel(
   info: Pick<MatterTimelineRowInfo, "tone" | "needsKind">,
   resolve: MessageResolver,
+  quietFor: string | null = null,
 ): string | null {
   switch (info.tone) {
     case "needs":
       return resolve(NEEDS_LABEL[info.needsKind ?? "request"]);
-    case "failed":
     case "running":
+      return resolve(STATE_LABEL[quietFor === null ? "running" : "quiet"]);
+    case "failed":
     case "background":
       return resolve(STATE_LABEL[info.tone]);
     case "idle":
@@ -85,18 +91,21 @@ export function matterTimelineRowAccessibilityLabel(
     readonly providerName: string | null;
     readonly pinned: boolean;
     readonly hasQueuedMessages: boolean;
+    /** How long a working run has been quiet, which then stands for its elapsed time. */
+    readonly quietFor?: string | null;
   },
   resolve: MessageResolver,
 ): string {
   const { info } = input;
-  const state = matterTimelineStateLabel(info, resolve);
+  const quietFor = input.quietFor ?? null;
+  const state = matterTimelineStateLabel(info, resolve, quietFor);
   return [
     input.title,
     info.tone === "needs" && state !== null ? resolve(NEEDS_YOU_REASON, { reason: state }) : state,
     info.tone === "idle" && info.unread
       ? resolve(msg("Unread", { $context: "thread status" }))
       : null,
-    input.timeText || null,
+    (quietFor ?? input.timeText) || null,
     input.pinned ? resolve(msg("Pinned", { $context: "thread is pinned" })) : null,
     info.projectName,
     input.providerName,
