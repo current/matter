@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -11,11 +12,21 @@ import {
   matterCloudRunsForThread,
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  type ChildThreadApproval,
+  fullAccessOverrideExplanation,
+  PUSH_HOOKS_APPROVAL_QUESTION,
+} from "@t3tools/client-runtime/state/thread-requests";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   BotIcon,
   CalendarClockIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
@@ -25,7 +36,7 @@ import {
   MessagesSquareIcon,
   TerminalIcon,
 } from "lucide-react";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import { openSideThread } from "../../lib/sideChatPane";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
@@ -39,7 +50,7 @@ import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/en
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
-import { threadEnvironment } from "../../state/threads";
+import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -48,6 +59,9 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
+import { ApprovalText } from "./ApprovalText";
+import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadRelationshipIcon } from "./ThreadRelationshipIcon";
@@ -142,6 +156,40 @@ function WhisperRowTimer({ startedAtMs }: { readonly startedAtMs: number | null 
   );
 }
 
+/** Opens a running row's child thread (side pane or route, as the click asks); remote ones can't. */
+function useOpenLineageRow(
+  row: MatterWhisperRow,
+  environmentId: EnvironmentId,
+  parentThreadId: ThreadId,
+) {
+  const navigate = useNavigate();
+  const trigger = useSideThreadTrigger();
+  const open = (intent: Parameters<typeof openSideThread>[0]["intent"]) => {
+    if (row.childThreadId === null) return;
+    closeMatterLineagePopover();
+    openSideThread({
+      threadRef: scopeThreadRef(environmentId, row.childThreadId),
+      panelRef: scopeThreadRef(environmentId, parentThreadId),
+      intent,
+      navigate: (threadRef) =>
+        void navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(threadRef),
+        }),
+    });
+  };
+  const navigable = row.childThreadId !== null && row.remoteLabel === null;
+  const triggerProps = navigable ? trigger(open) : {};
+  return {
+    navigable,
+    triggerProps,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (triggerProps.onClick) triggerProps.onClick(event);
+      else open("primary");
+    },
+  };
+}
+
 function LineageRow(props: {
   readonly row: MatterWhisperRow;
   readonly environmentId: EnvironmentId;
@@ -153,27 +201,14 @@ function LineageRow(props: {
   readonly onStop: (row: MatterWhisperRow) => void;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const trigger = useSideThreadTrigger();
   const { row } = props;
   const provider = props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
   const driver = row.driver ?? provider?.driver;
-  const open = (intent: Parameters<typeof openSideThread>[0]["intent"]) => {
-    if (row.childThreadId === null) return;
-    closeMatterLineagePopover();
-    openSideThread({
-      threadRef: scopeThreadRef(props.environmentId, row.childThreadId),
-      panelRef: scopeThreadRef(props.environmentId, props.parentThreadId),
-      intent,
-      navigate: (threadRef) =>
-        void navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(threadRef),
-        }),
-    });
-  };
-  const triggerProps = row.childThreadId === null || row.remoteLabel !== null ? {} : trigger(open);
-  const navigable = row.childThreadId !== null && row.remoteLabel === null;
+  const { navigable, triggerProps, onClick } = useOpenLineageRow(
+    row,
+    props.environmentId,
+    props.parentThreadId,
+  );
   return (
     <li data-matter-lineage-row data-kind={row.kind}>
       <Tooltip>
@@ -185,10 +220,7 @@ function LineageRow(props: {
               data-matter-lineage-row-open
               disabled={!navigable}
               {...triggerProps}
-              onClick={(event) => {
-                if (triggerProps.onClick) triggerProps.onClick(event);
-                else open("primary");
-              }}
+              onClick={onClick}
             />
           }
         >
@@ -300,29 +332,14 @@ function LineageFooterLink(props: {
   );
 }
 
-/**
- * The frosted Lineage popover body, shared by the Whisper Pill and the Ribbon's agents button:
- * running rows with Stop and Stop all, servers and automations while they run, and drilldowns
- * into previous agents and side chats, which reuse the details card's own lineage panel.
- */
-export function MatterLineagePopoverContent(
-  props: LineageThreadProps & {
-    readonly view: MatterLineageView;
-    readonly model: ReturnType<typeof useMatterLineageModel>;
-    readonly serverCount: number;
-    readonly automationCount: number;
-  },
+/** Stop for one running row, and Stop all across rows and the parent's background work. */
+function useMatterLineageStops(
+  props: LineageThreadProps & { readonly rows: ReadonlyArray<MatterWhisperRow> },
 ) {
   const gt = useGT();
-  const providersByEnvironment = useEnvironmentProviders();
-  const providers = providersByEnvironment.get(props.environmentId);
-  const providerEntries = deriveProviderInstanceEntries(providers ?? []);
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
   const canInterrupt = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const [stoppingKeys, setStoppingKeys] = useState<ReadonlySet<string>>(new Set());
-  const { rows, cloudRuns, previousCount, sideChatCount } = props.model;
-  const runningCount = rows.length + cloudRuns.length;
-  const needsYouCount = cloudRuns.filter((run) => run.state === "needs_input").length;
   const stopRow = async (row: MatterWhisperRow) => {
     if (row.stopTarget === null || stoppingKeys.has(row.key)) return;
     setStoppingKeys((current) => new Set(current).add(row.key));
@@ -339,26 +356,84 @@ export function MatterLineagePopoverContent(
       toastManager.add({ type: "error", title: gt("Could not stop subagent") });
     }
   };
-  const stoppableRows = rows.filter((row) => row.stopTarget !== null);
+  const stoppableRows = props.rows.filter((row) => row.stopTarget !== null);
   const canStopAll =
     canInterrupt &&
     (stoppableRows.length > 0 ||
       (props.backgroundWork.onStop !== null && props.backgroundWork.tasks.length > 0));
-  const stopAll = () => {
-    for (const row of stoppableRows) void stopRow(row);
-    if (props.backgroundWork.tasks.length > 0) void props.backgroundWork.onStop?.();
+  return {
+    canInterrupt,
+    stoppingKeys,
+    stopRow,
+    canStopAll,
+    stoppingAll: props.backgroundWork.stopping,
+    stopAll: () => {
+      for (const row of stoppableRows) void stopRow(row);
+      if (props.backgroundWork.tasks.length > 0) void props.backgroundWork.onStop?.();
+    },
   };
-  const stoppingAll = props.backgroundWork.stopping;
+}
+
+function useMatterLineageViewTitle(view: Exclude<MatterLineageView, "main">): string {
+  const gt = useGT();
+  return view === "previous"
+    ? gt("Previous agents")
+    : view === "sideChats"
+      ? gt("Side chats")
+      : view === "servers"
+        ? gt("Servers")
+        : gt("Automations");
+}
+
+/** Previous agents, side chats, servers or automations, reusing the details card's own panels. */
+function MatterLineageDrilldown(
+  props: Omit<LineageThreadProps, "backgroundWork"> & {
+    readonly view: Exclude<MatterLineageView, "main">;
+  },
+) {
+  return (
+    <div data-matter-lineage-drilldown>
+      {props.view === "previous" || props.view === "sideChats" ? (
+        <ThreadRelationshipsPanel
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          showLineage={props.view === "previous"}
+          showSideChats={props.view === "sideChats"}
+        />
+      ) : props.view === "servers" ? (
+        <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+      ) : (
+        <ThreadAutomationsPanel environmentId={props.environmentId} threadId={props.threadId} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The frosted Lineage popover body behind the Ribbon's agents button: running rows with Stop and
+ * Stop all, servers and automations while they run, and drilldowns into previous agents and side
+ * chats, which reuse the details card's own lineage panel.
+ */
+export function MatterLineagePopoverContent(
+  props: LineageThreadProps & {
+    readonly view: MatterLineageView;
+    readonly model: ReturnType<typeof useMatterLineageModel>;
+    readonly serverCount: number;
+    readonly automationCount: number;
+  },
+) {
+  const gt = useGT();
+  const providersByEnvironment = useEnvironmentProviders();
+  const providers = providersByEnvironment.get(props.environmentId);
+  const providerEntries = deriveProviderInstanceEntries(providers ?? []);
+  const { rows, cloudRuns, previousCount, sideChatCount } = props.model;
+  const { canInterrupt, stoppingKeys, stopRow, canStopAll, stopAll, stoppingAll } =
+    useMatterLineageStops({ ...props, rows });
+  const runningCount = rows.length + cloudRuns.length;
+  const needsYouCount = cloudRuns.filter((run) => run.state === "needs_input").length;
+  const drilldownTitle = useMatterLineageViewTitle(props.view === "main" ? "previous" : props.view);
 
   if (props.view !== "main") {
-    const title =
-      props.view === "previous"
-        ? gt("Previous agents")
-        : props.view === "sideChats"
-          ? gt("Side chats")
-          : props.view === "servers"
-            ? gt("Servers")
-            : gt("Automations");
     return (
       <div data-matter-lineage data-view={props.view}>
         <div data-matter-lineage-header>
@@ -371,22 +446,13 @@ export function MatterLineagePopoverContent(
             <ChevronLeftIcon aria-hidden />
             <T context="navigates back to the lineage list">Back</T>
           </button>
-          <span data-matter-lineage-title>{title}</span>
+          <span data-matter-lineage-title>{drilldownTitle}</span>
         </div>
-        <div data-matter-lineage-drilldown>
-          {props.view === "previous" || props.view === "sideChats" ? (
-            <ThreadRelationshipsPanel
-              environmentId={props.environmentId}
-              threadId={props.threadId}
-              showLineage={props.view === "previous"}
-              showSideChats={props.view === "sideChats"}
-            />
-          ) : props.view === "servers" ? (
-            <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
-          ) : (
-            <ThreadAutomationsPanel environmentId={props.environmentId} threadId={props.threadId} />
-          )}
-        </div>
+        <MatterLineageDrilldown
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          view={props.view}
+        />
       </div>
     );
   }
@@ -482,50 +548,297 @@ export function MatterLineagePopoverContent(
   );
 }
 
-/** The frosted Lineage popover, anchored above the pill or below the Ribbon's agents button. */
-export function MatterLineagePopover(
-  props: LineageThreadProps & {
-    readonly anchor: "pill" | "ribbon";
-    /** Forces the popup closed before unmounting so Base UI never strands an open portal. */
-    readonly closed?: boolean;
-    readonly model: ReturnType<typeof useMatterLineageModel>;
-    readonly serverCount: number;
-    readonly automationCount: number;
-    readonly trigger: ReactNode;
-  },
-) {
+function useApprovalVerb(kind: ChildThreadApproval["approval"]["requestKind"]): string {
+  const gt = useGT();
+  switch (kind) {
+    case "command":
+      return gt("wants to run", { $context: "a subagent asks to run a command, shown before it" });
+    case "file-read":
+      return gt("wants to read", { $context: "a subagent asks to read a file, shown before it" });
+    case "file-change":
+      return gt("wants to edit", { $context: "a subagent asks to edit a file, shown before it" });
+    default:
+      return gt("asks", { $context: "a subagent asks the user something, shown before it" });
+  }
+}
+
+function LiveAgentGlyph(props: {
+  readonly row: MatterWhisperRow | null;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+}) {
+  const { row } = props;
+  if (row !== null && row.kind !== "subagent") {
+    return <TerminalIcon aria-hidden data-matter-live-glyph />;
+  }
+  const provider =
+    row === null
+      ? undefined
+      : props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
+  return (
+    <ThreadRelationshipIcon
+      driver={row?.driver ?? provider?.driver}
+      provider={provider}
+      providerEntries={props.providerEntries}
+      fallbackIcon={BotIcon}
+      status={row?.status ?? null}
+    />
+  );
+}
+
+/** A child waiting on an approval: its line turns amber and takes the decision inline. */
+function LiveApprovalLine(props: {
+  readonly entry: ChildThreadApproval;
+  readonly row: MatterWhisperRow | null;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+}) {
+  const { entry } = props;
+  const { approval } = entry;
+  const gt = useGT();
+  const messages = useMessages();
+  const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
+  const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const [responding, setResponding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const verb = useApprovalVerb(approval.requestKind);
+  const title = props.row?.title ?? entry.title;
+  const notes = [
+    approval.appName,
+    approval.reason,
+    approval.fullAccessOverride
+      ? fullAccessOverrideExplanation(approval.fullAccessOverride, messages)
+      : undefined,
+  ].filter((note): note is string => note !== undefined && note.length > 0);
+  return (
+    <li data-matter-live-line data-needs="" aria-label={gt("Approval from {title}", { title })}>
+      <div data-matter-live-line-main>
+        <LiveAgentGlyph
+          row={props.row}
+          providers={props.providers}
+          providerEntries={props.providerEntries}
+        />
+        <span data-matter-live-line-title>{title}</span>
+        {approval.pushHooks ? (
+          <span data-matter-live-line-ask>{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</span>
+        ) : (
+          <>
+            <span data-matter-live-line-ask>{verb}</span>
+            <span data-matter-live-line-command>
+              <ApprovalText text={approval.detail || approval.requestKind} />
+            </span>
+          </>
+        )}
+        <span data-matter-live-line-actions>
+          <ComposerPendingApprovalActions
+            presentation="inline"
+            requestId={approval.requestId}
+            isResponding={responding}
+            canRespond={approval.responseCapability === "live"}
+            disabled={!canRespond}
+            options={approval.options}
+            onRespondToApproval={async (requestId, decision) => {
+              if (!canRespond || responding) return;
+              setResponding(true);
+              setError(null);
+              const result = await respond({
+                environmentId: entry.thread.environmentId,
+                input: { threadId: entry.thread.threadId, requestId, decision },
+              });
+              if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+                const failure = squashAtomCommandFailure(result);
+                setError(
+                  failure instanceof Error
+                    ? failure.message
+                    : gt("Failed to submit approval decision."),
+                );
+              }
+              setResponding(false);
+              return result;
+            }}
+          />
+        </span>
+      </div>
+      {approval.pushHooks ||
+      approval.responseCapability !== "live" ||
+      notes.length > 0 ||
+      error !== null ? (
+        <div data-matter-live-line-notes>
+          {approval.pushHooks ? <PushHooksApprovalDetails pushHooks={approval.pushHooks} /> : null}
+          {approval.responseCapability !== "live" ? (
+            <p data-tone="needs">
+              <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+            </p>
+          ) : null}
+          {notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+          {error !== null ? (
+            <p role="alert" data-tone="error">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function LiveLine(props: {
+  readonly row: MatterWhisperRow;
+  readonly environmentId: EnvironmentId;
+  readonly parentThreadId: ThreadId;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+  readonly stopping: boolean;
+  readonly stopDisabled: boolean;
+  readonly onStop: (row: MatterWhisperRow) => void;
+}) {
+  const gt = useGT();
+  const { row } = props;
+  const { navigable, triggerProps, onClick } = useOpenLineageRow(
+    row,
+    props.environmentId,
+    props.parentThreadId,
+  );
+  return (
+    <li data-matter-live-line data-kind={row.kind}>
+      <div data-matter-live-line-main>
+        <button
+          type="button"
+          data-matter-live-line-open
+          disabled={!navigable}
+          {...triggerProps}
+          onClick={onClick}
+        >
+          <LiveAgentGlyph
+            row={row}
+            providers={props.providers}
+            providerEntries={props.providerEntries}
+          />
+          <span data-matter-live-line-title>{row.title}</span>
+          {row.remoteLabel !== null ? (
+            <span data-matter-live-line-step>
+              <T>
+                on <Var>{row.remoteLabel}</Var>
+              </T>
+            </span>
+          ) : row.step !== null ? (
+            <span data-matter-live-line-step>{row.step}</span>
+          ) : null}
+          <span data-matter-live-line-time>
+            <WhisperRowTimer startedAtMs={row.startedAtMs} />
+          </span>
+        </button>
+        {row.stopTarget !== null ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-matter-live-line-stop
+                  aria-label={gt("Stop {title}", { title: row.title })}
+                  disabled={props.stopDisabled}
+                  data-stopping={props.stopping || undefined}
+                  onClick={() => props.onStop(row)}
+                />
+              }
+            >
+              <span aria-hidden data-matter-stop-glyph />
+            </TooltipTrigger>
+            <TooltipPopup side="top">
+              <T context="verb, stops one running subagent">Stop</T>
+            </TooltipPopup>
+          </Tooltip>
+        ) : (
+          <span aria-hidden data-matter-live-line-stop-slot />
+        )}
+      </div>
+    </li>
+  );
+}
+
+function LiveCloudLine({ run }: { readonly run: MatterCloudRun }) {
+  const gt = useGT();
+  const needsInput = run.state === "needs_input";
+  return (
+    <li data-matter-live-line data-kind="cloud" data-state={run.state}>
+      <div data-matter-live-line-main>
+        <Link
+          to="/cloud/$sessionId"
+          params={{ sessionId: run.id }}
+          search={{ instanceId: run.instanceId }}
+          data-matter-live-line-open
+          aria-label={
+            needsInput
+              ? gt("{title}, cloud run, needs you", { title: run.title })
+              : gt("{title}, cloud run", { title: run.title })
+          }
+          onClick={() => closeMatterLineagePopover()}
+        >
+          <CloudIcon aria-hidden data-matter-live-glyph />
+          <span data-matter-live-line-title>{run.title}</span>
+          <span data-matter-live-line-step data-tone={needsInput ? "needs" : undefined}>
+            {needsInput ? <T>Needs you</T> : <T>Running</T>}
+          </span>
+          <span data-matter-live-line-time>
+            <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
+          </span>
+        </Link>
+        <span aria-hidden data-matter-live-line-stop-slot />
+      </div>
+    </li>
+  );
+}
+
+/** A footer link that opens one of the details card's panels in a kit popover above it. */
+function LiveFooterDrill(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly threadKey: string;
+  readonly view: Exclude<MatterLineageView, "main">;
+  readonly children: ReactNode;
+  readonly label: string;
+  readonly tone?: "server";
+}) {
   const popover = useMatterLineagePopover();
+  const title = useMatterLineageViewTitle(props.view);
   const open =
-    props.closed !== true &&
-    popover.threadKey === props.model.threadKey &&
-    popover.anchor === props.anchor;
+    popover.threadKey === props.threadKey &&
+    popover.anchor === "pill" &&
+    popover.view === props.view;
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) openMatterLineagePopover(props.model.threadKey, props.anchor);
-        else closeMatterLineagePopover();
+        if (next) openMatterLineagePopover(props.threadKey, "pill", props.view);
+        else setMatterLineageView("main");
       }}
     >
-      {props.trigger}
-      <PopoverPopup
-        data-matter-frosted=""
-        data-matter-lineage-popup={props.anchor}
-        side={props.anchor === "pill" ? "top" : "bottom"}
-        align={props.anchor === "pill" ? "start" : "end"}
-        sideOffset={6}
-        padding="none"
-      >
-        {open ? (
-          <MatterLineagePopoverContent
-            environmentId={props.environmentId}
-            threadId={props.threadId}
-            backgroundWork={props.backgroundWork}
-            view={popover.view}
-            model={props.model}
-            serverCount={props.serverCount}
-            automationCount={props.automationCount}
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            data-matter-live-footer-link
+            data-tone={props.tone}
+            aria-label={props.label}
           />
+        }
+      >
+        {props.children}
+      </PopoverTrigger>
+      <PopoverPopup side="top" align="start" sideOffset={6} padding="none">
+        {open ? (
+          <div data-matter-lineage data-view={props.view}>
+            <div data-matter-lineage-header>
+              <span data-matter-lineage-title>{title}</span>
+            </div>
+            <MatterLineageDrilldown
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              view={props.view}
+            />
+          </div>
         ) : null}
       </PopoverPopup>
     </Popover>
@@ -533,8 +846,9 @@ export function MatterLineagePopover(
 }
 
 /**
- * A 28px pill floating above the composer while subagents, background commands, servers or
- * automations run. Idle, it renders nothing. It replaces upstream's background work line.
+ * The Whisper Pill: a live row at the top of the composer shelf while work runs, else nothing.
+ * A child's approval forces it open and is answered on its line, so ChatView hides upstream's
+ * approval cards while it is mounted.
  */
 export function MatterWhisperPill(props: LineageThreadProps) {
   const gt = useGT();
@@ -544,50 +858,53 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     threadId: props.threadId,
   });
   const automations = useMatterThreadAutomationCounts(props.environmentId, props.threadId);
-  const runningAutomations = automations.running;
+  const approvals = useAtomValue(childThreadApprovalsAtom(model.ref));
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(props.environmentId);
+  const providerEntries = deriveProviderInstanceEntries(providers ?? []);
   const popover = useMatterLineagePopover();
-  const { rows, cloudRuns } = model;
+  const { rows, cloudRuns, previousCount, sideChatCount } = model;
+  const stops = useMatterLineageStops({ ...props, rows });
   const latestRun = useQuietThreadShell(model.ref)?.latestRun ?? null;
   useMatterCloudRunNudge(model.threadKey, matterCloudRunNudgeKey(latestRun));
   const runningCount = rows.length + cloudRuns.length;
-  const active = isMatterWhisperActive({
-    rowCount: runningCount,
-    serverCount: servers.length,
-    runningAutomationCount: runningAutomations,
-  });
+  const active =
+    approvals.length > 0 ||
+    isMatterWhisperActive({
+      rowCount: runningCount,
+      serverCount: servers.length,
+      runningAutomationCount: automations.running,
+    });
   const open = popover.threadKey === model.threadKey && popover.anchor === "pill";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the external lineage popover store when the pill goes idle so Base UI closes cleanly and a future run never reopens it unasked
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the external lineage store when the row goes idle so a future run never mounts it open unasked
   useLayoutEffect(() => {
     if (!active && open) closeMatterLineagePopover();
   }, [active, open]);
-  if (!active && !open) {
-    return null;
-  }
+  if (!active) return null;
+
+  const forcedOpen = approvals.length > 0;
+  const expanded = open || forcedOpen;
   const oldest = [
     oldestMatterWhisperStart(rows),
     ...cloudRuns.map((run) => Date.parse(run.startedAt)),
   ]
     .filter((start): start is number => start !== null && Number.isFinite(start))
     .reduce<number | null>((min, start) => (min === null || start < min ? start : min), null);
-  const needsYouCount = cloudRuns.filter((run) => run.state === "needs_input").length;
-  const cloudNeedsInput = needsYouCount > 0;
-  const avatars = stackMatterWhisperAvatars(
-    uniqueMatterWhisperAgents(rows, (row) =>
-      row.kind === "subagent"
-        ? (row.driver ??
-          providers?.find((entry) => entry.instanceId === row.providerInstanceId)?.driver ??
-          "agent")
-        : "command",
-    ),
-  );
+  const needsYouCount =
+    approvals.length + cloudRuns.filter((run) => run.state === "needs_input").length;
+  const othersRunning = Math.max(0, runningCount - needsYouCount);
+  const serverLabel =
+    servers.length > 0
+      ? gt("Servers on ports {ports}", {
+          ports: servers.map((server) => server.port).join(", "),
+        })
+      : "";
   const label =
     needsYouCount > 0
-      ? runningCount > needsYouCount
+      ? othersRunning > 0
         ? gt("{needs} needs you · {running} running", {
             needs: needsYouCount,
-            running: runningCount - needsYouCount,
+            running: othersRunning,
           })
         : gt("{count} needs you", { count: needsYouCount })
       : runningCount > 0
@@ -597,99 +914,256 @@ export function MatterWhisperPill(props: LineageThreadProps) {
               count: servers.length,
             })
           : gt("{count, plural, one {{count} automation} other {{count} automations}} running", {
-              count: runningAutomations,
+              count: automations.running,
             });
-  return (
-    <div data-matter-whisper-pill-row>
-      <MatterLineagePopover
-        {...props}
-        anchor="pill"
-        closed={!active}
-        model={model}
-        serverCount={servers.length}
-        automationCount={automations.bound}
-        trigger={
-          <PopoverTrigger
-            render={
-              <button
-                type="button"
-                data-matter-whisper-pill
-                data-open={(active && open) || undefined}
-                aria-label={gt("Lineage: {label}", { label })}
-              />
-            }
-          >
-            {avatars.length > 0 || cloudRuns.length > 0 ? (
-              <span data-matter-whisper-avatars aria-hidden>
-                {avatars.map(({ row, zIndex }) => {
-                  const provider = providers?.find(
-                    (entry) => entry.instanceId === row.providerInstanceId,
-                  );
-                  const driver = row.kind === "subagent" ? (row.driver ?? provider?.driver) : null;
-                  return (
-                    <span key={row.key} data-matter-whisper-avatar style={{ zIndex }}>
-                      {driver ? (
-                        <ProviderInstanceIcon
-                          driverKind={driver}
-                          displayName={provider?.displayName ?? driver}
-                          acpRegistryIconUrl={provider?.iconUrl}
-                          showBadge={false}
-                          size="compact"
-                        />
-                      ) : row.kind === "subagent" ? (
-                        <BotIcon />
-                      ) : (
-                        <TerminalIcon />
-                      )}
-                    </span>
-                  );
-                })}
-                {cloudRuns.length > 0 ? (
-                  <span
-                    data-matter-whisper-avatar
-                    data-cloud=""
-                    data-needs={cloudNeedsInput || undefined}
-                    style={{ zIndex: 0 }}
-                  >
-                    <CloudIcon />
+  const labelView =
+    needsYouCount > 0 ? (
+      <>
+        <span data-tone="needs">{gt("{count} needs you", { count: needsYouCount })}</span>
+        {othersRunning > 0 ? ` · ${gt("{count} running", { count: othersRunning })}` : null}
+      </>
+    ) : (
+      label
+    );
+  const timer =
+    oldest !== null ? (
+      <span data-matter-live-timer>
+        <WhisperRowTimer startedAtMs={oldest} />
+      </span>
+    ) : null;
+  const serverChip =
+    servers.length > 0 ? (
+      <span data-matter-live-server>
+        <GlobeIcon aria-hidden />
+        <span>:{servers[0]!.port}</span>
+        {servers.length > 1 ? <span>+{servers.length - 1}</span> : null}
+      </span>
+    ) : null;
+
+  if (!expanded) {
+    const cloudLead =
+      cloudRuns.find((run) => run.state === "needs_input") ??
+      (rows.length === 0 ? cloudRuns[0] : undefined);
+    const lead = cloudLead === undefined ? (rows[0] ?? null) : null;
+    const avatars = stackMatterWhisperAvatars(
+      uniqueMatterWhisperAgents(rows, (row) =>
+        row.kind === "subagent"
+          ? (row.driver ??
+            providers?.find((entry) => entry.instanceId === row.providerInstanceId)?.driver ??
+            "agent")
+          : "command",
+      ),
+    );
+    return (
+      <div data-matter-whisper-pill data-expanded="false">
+        <button
+          type="button"
+          data-matter-live-toggle
+          aria-expanded={false}
+          aria-label={gt("Lineage: {label}", { label })}
+          onClick={() => openMatterLineagePopover(model.threadKey, "pill")}
+        >
+          {avatars.length > 0 || cloudRuns.length > 0 ? (
+            <span data-matter-whisper-avatars aria-hidden>
+              {avatars.map(({ row, zIndex }) => {
+                const provider = providers?.find(
+                  (entry) => entry.instanceId === row.providerInstanceId,
+                );
+                const driver = row.kind === "subagent" ? (row.driver ?? provider?.driver) : null;
+                return (
+                  <span key={row.key} data-matter-whisper-avatar style={{ zIndex }}>
+                    {driver ? (
+                      <ProviderInstanceIcon
+                        driverKind={driver}
+                        displayName={provider?.displayName ?? driver}
+                        acpRegistryIconUrl={provider?.iconUrl}
+                        showBadge={false}
+                        size="compact"
+                      />
+                    ) : row.kind === "subagent" ? (
+                      <BotIcon />
+                    ) : (
+                      <TerminalIcon />
+                    )}
                   </span>
-                ) : null}
-              </span>
-            ) : null}
-            <span data-matter-whisper-label aria-hidden>
-              {needsYouCount > 0 ? (
-                <>
-                  <span data-tone="needs">{gt("{count} needs you", { count: needsYouCount })}</span>
-                  {runningCount > needsYouCount
-                    ? ` · ${gt("{count} running", { count: runningCount - needsYouCount })}`
-                    : null}
-                </>
-              ) : (
-                label
-              )}
-            </span>
-            {oldest !== null ? (
-              <span data-matter-whisper-timer>
-                <WhisperRowTimer startedAtMs={oldest} />
-              </span>
-            ) : null}
-            {servers.length > 0 ? (
-              <span data-matter-whisper-server>
-                <GlobeIcon aria-hidden />
-                {servers.length > 1 ? (
-                  <span data-matter-whisper-server-count>{servers.length}</span>
-                ) : null}
-                <span className="sr-only">
-                  {gt("Servers on ports {ports}", {
-                    ports: servers.map((server) => server.port).join(", "),
-                  })}
+                );
+              })}
+              {cloudRuns.length > 0 ? (
+                <span
+                  data-matter-whisper-avatar
+                  data-cloud=""
+                  data-needs={cloudRuns.some((run) => run.state === "needs_input") || undefined}
+                  style={{ zIndex: 0 }}
+                >
+                  <CloudIcon />
                 </span>
-              </span>
-            ) : null}
-            <ChevronUpIcon aria-hidden data-matter-whisper-chevron />
-          </PopoverTrigger>
-        }
-      />
+              ) : null}
+            </span>
+          ) : null}
+          <span data-matter-live-lead aria-hidden>
+            {lead !== null ? (
+              <>
+                <span data-matter-live-line-title>{lead.title}</span>
+                {lead.step !== null ? <span data-matter-live-line-step>{lead.step}</span> : null}
+              </>
+            ) : cloudLead !== undefined ? (
+              <>
+                <span data-matter-live-line-title>{cloudLead.title}</span>
+                <span
+                  data-matter-live-line-step
+                  data-tone={cloudLead.state === "needs_input" ? "needs" : undefined}
+                >
+                  {cloudLead.state === "needs_input" ? <T>Needs you</T> : <T>Running</T>}
+                </span>
+              </>
+            ) : (
+              <span data-matter-live-line-title>{label}</span>
+            )}
+          </span>
+          {serverChip}
+          {servers.length > 0 ? <span className="sr-only">{serverLabel}</span> : null}
+          {runningCount > 0 ? (
+            <span data-matter-live-count aria-hidden>
+              {labelView}
+            </span>
+          ) : null}
+          {timer}
+          <ChevronUpIcon aria-hidden data-matter-live-chevron />
+        </button>
+      </div>
+    );
+  }
+
+  const approvalByChild = new Map(
+    approvals.map((entry) => [`${entry.thread.environmentId}:${entry.thread.threadId}`, entry]),
+  );
+  const rowForApproval = (entry: ChildThreadApproval) =>
+    entry.thread.environmentId === props.environmentId
+      ? (rows.find((row) => row.childThreadId === entry.thread.threadId) ?? null)
+      : null;
+  const linesWithoutApproval = rows.filter(
+    (row) =>
+      row.childThreadId === null ||
+      !approvalByChild.has(`${props.environmentId}:${row.childThreadId}`),
+  );
+  const headContent = (
+    <>
+      <span data-matter-live-count>{labelView}</span>
+      {timer}
+    </>
+  );
+  return (
+    <div data-matter-whisper-pill data-expanded="true">
+      {forcedOpen ? (
+        <div data-matter-live-head>{headContent}</div>
+      ) : (
+        <button
+          type="button"
+          data-matter-live-toggle
+          data-matter-live-head
+          aria-expanded
+          aria-label={gt("Lineage: {label}", { label })}
+          onClick={() => closeMatterLineagePopover()}
+        >
+          {headContent}
+          <ChevronDownIcon aria-hidden data-matter-live-chevron />
+        </button>
+      )}
+      {approvals.length > 0 || runningCount > 0 ? (
+        <ul data-matter-live-lines aria-label={gt("Running agents")}>
+          {approvals.map((entry) => (
+            <LiveApprovalLine
+              key={JSON.stringify([
+                entry.thread.environmentId,
+                entry.thread.threadId,
+                entry.approval.requestId,
+              ])}
+              entry={entry}
+              row={rowForApproval(entry)}
+              providers={providers}
+              providerEntries={providerEntries}
+            />
+          ))}
+          {cloudRuns.map((run) => (
+            <LiveCloudLine key={run.id} run={run} />
+          ))}
+          {linesWithoutApproval.map((row) => (
+            <LiveLine
+              key={row.key}
+              row={row}
+              environmentId={props.environmentId}
+              parentThreadId={props.threadId}
+              providers={providers}
+              providerEntries={providerEntries}
+              stopping={stops.stoppingKeys.has(row.key)}
+              stopDisabled={!stops.canInterrupt || stops.stoppingKeys.has(row.key)}
+              onStop={(target) => void stops.stopRow(target)}
+            />
+          ))}
+        </ul>
+      ) : null}
+      <div data-matter-live-footer>
+        {servers.length > 0 ? (
+          <LiveFooterDrill
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            threadKey={model.threadKey}
+            view="servers"
+            tone="server"
+            label={serverLabel}
+          >
+            {serverChip}
+          </LiveFooterDrill>
+        ) : null}
+        <LiveFooterDrill
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          threadKey={model.threadKey}
+          view="previous"
+          label={gt("Previous agents {count}", { count: previousCount })}
+        >
+          <T>Previous agents</T>
+          {previousCount > 0 ? <span data-matter-live-footer-count>{previousCount}</span> : null}
+        </LiveFooterDrill>
+        <LiveFooterDrill
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          threadKey={model.threadKey}
+          view="sideChats"
+          label={gt("Side chats {count}", { count: sideChatCount })}
+        >
+          <T>Side chats</T>
+          {sideChatCount > 0 ? <span data-matter-live-footer-count>{sideChatCount}</span> : null}
+        </LiveFooterDrill>
+        {automations.bound > 0 ? (
+          <LiveFooterDrill
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            threadKey={model.threadKey}
+            view="automations"
+            label={gt("Automations {count}", { count: automations.bound })}
+          >
+            <CalendarClockIcon aria-hidden />
+            <T>Automations</T>
+            <span data-matter-live-footer-count>{automations.bound}</span>
+          </LiveFooterDrill>
+        ) : null}
+        {rows.length > 0 ? (
+          <button
+            type="button"
+            data-matter-live-stop-all
+            disabled={!stops.canStopAll || stops.stoppingAll}
+            onClick={stops.stopAll}
+          >
+            <span aria-hidden data-matter-stop-glyph />
+            {stops.stoppingAll ? (
+              <T>Stopping...</T>
+            ) : (
+              <T context="verb, stops every running agent">Stop all</T>
+            )}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

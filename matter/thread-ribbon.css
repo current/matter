@@ -1,10 +1,10 @@
-/* Matter Topbar Ribbon + Detached Whisper Pill (Doop "whisper pill" frames): the thread's chips in
-   the 38pt shell topbar and a 28px pill above the composer, in place of the docked Thread Details
+/* Matter Topbar Ribbon + Whisper Pill: the thread's chips in the 38pt shell topbar and a live row
+   at the top of the composer's shelf (approved "Option C"), in place of the docked Thread Details
    card. Unlayered and scoped by data attributes, so it wins over the reused upstream controls'
    Tailwind utilities without restyling their markup. Popups only exist while open, so the frosted
    blur costs nothing at rest. */
 [data-matter-ribbon],
-[data-matter-whisper-pill-row],
+[data-matter-whisper-pill],
 [data-matter-frosted] {
   --mr-chip: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   --mr-chip-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
@@ -29,40 +29,8 @@
   --mw-shadow: none;
 }
 
-/* The pill wears the composer's own surface (composer.css): the card's fill and shadow, and the
-   shelf's hairline in dark so it sits as one family with the composer below it. Settings →
-   Appearance → Composer restyles it too (composer-appearance.css). */
-[data-matter-whisper-pill-row] {
-  --mw-line: rgb(0 0 0 / 7.5%);
-  --mw-card-line: rgb(0 0 0 / 7.5%);
-  --mw-shadow: 0 1px 2px rgb(20 22 30 / 5%);
-  --mw-radius: 10px;
-}
-
-.dark [data-matter-whisper-pill-row] {
-  --mw-bg: #1c1c1c;
-  --mw-line: rgb(255 255 255 / 9%);
-  --mw-card-line: rgb(255 255 255 / 5%);
-  --mw-shadow: none;
-}
-
-html[data-theme-id] :is([data-matter-whisper-pill-row], [data-matter-frosted]) {
-  --mw-bg: var(--app-theme-surface-raised, var(--card));
-  --mw-line: var(--app-theme-toolbar-border, var(--border));
-  --mw-card-line: var(--app-theme-toolbar-border, var(--border));
-}
-
-/* The pill's edge copies the composer's outer edge: the shelf's hairline while the under-tray
-   shows, the card's own fainter one when the card stands alone (no under-tray, or Floating). */
-[data-matter-whisper-pill-row]:has(~ * > [data-matter-composer]:not([data-context-row]))
-  [data-matter-whisper-pill]:not(:hover, [data-popup-open]),
-html[data-matter-composer-shape="floating"]
-  [data-matter-whisper-pill]:not(:hover, [data-popup-open]) {
-  --mw-edge: var(--mw-card-line);
-}
-
-:is([data-matter-ribbon], [data-matter-whisper-pill-row], [data-matter-frosted]),
-:is([data-matter-ribbon], [data-matter-whisper-pill-row], [data-matter-frosted]) * {
+:is([data-matter-ribbon], [data-matter-whisper-pill], [data-matter-frosted]),
+:is([data-matter-ribbon], [data-matter-whisper-pill], [data-matter-frosted]) * {
   font-style: normal;
 }
 
@@ -250,129 +218,14 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
   min-width: 15rem;
 }
 
-/* Detached Whisper Pill: 8px above the composer card, aligned with its edge (shelf 4px + 1px). */
-[data-matter-whisper-pill-row] {
-  display: flex;
-  padding-block-end: 8px;
-  padding-inline-start: 5px;
-  pointer-events: none;
-}
-
-[data-matter-whisper-pill] {
-  --mw-fill: var(--mw-paint, var(--mw-bg));
-  --mw-edge: var(--mw-line);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding-inline: 7px 9px;
-  border: 1px solid var(--mw-edge);
-  border-radius: var(--mw-radius);
-  background-color: var(--mw-fill);
-  box-shadow: var(--mw-shadow);
-  color: var(--mr-text);
-  font-size: 12px;
-  line-height: 16px;
-  cursor: pointer;
-  pointer-events: auto;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-[data-matter-whisper-pill]:hover,
-[data-matter-whisper-pill][data-popup-open] {
-  --mw-fill: color-mix(in srgb, var(--mw-paint, var(--mw-bg)) 94%, var(--foreground));
-  --mw-edge: var(--mr-line-hover);
-}
-
-[data-matter-whisper-pill]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-/* One plain logo per agent kind (no instance badge, no status dot): the label already says they run. */
-[data-matter-whisper-avatars] {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-[data-matter-whisper-avatar] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  color: var(--mr-muted);
-}
-
-[data-matter-whisper-avatar] svg,
-[data-matter-whisper-avatar] img {
-  width: 14px;
-  height: 14px;
-}
-
-/* Status dots sit top right, ringed in the pill's own color, so none is covered by its neighbor. */
-:is([data-matter-whisper-avatar], [data-matter-lineage-row])
-  span[aria-hidden="true"].rounded-full:empty {
+/* Status dots sit top right, so none is covered by its neighbor. */
+[data-matter-lineage-row] span[aria-hidden="true"].rounded-full:empty {
   top: -2px;
   right: -2px;
   bottom: auto;
   width: 7px;
   height: 7px;
   border-width: 1.5px;
-  border-color: var(--mw-bg);
-}
-
-[data-matter-whisper-label] {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-matter-whisper-timer] {
-  color: var(--mr-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A globe for running servers, with a count from two up; the ports live in the popover. */
-[data-matter-whisper-server] {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 18px;
-  padding-inline: 6px;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--mr-add) 14%, transparent);
-  color: var(--mr-add);
-  font-size: 11px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-matter-whisper-server] svg {
-  width: 11px;
-  height: 11px;
-  flex: none;
-}
-
-[data-matter-whisper-server]:not(:has(> [data-matter-whisper-server-count])) {
-  width: 18px;
-  justify-content: center;
-  padding-inline: 0;
-}
-
-[data-matter-whisper-chevron] {
-  width: 12px;
-  height: 12px;
-  margin-inline-start: -1px;
-  color: var(--mr-muted);
-  transition: rotate 160ms var(--mr-ease);
-}
-
-[data-matter-whisper-pill][data-popup-open] [data-matter-whisper-chevron] {
-  rotate: 180deg;
 }
 
 /* Frosted popovers and menus: the blur exists only while a popup is mounted. */
@@ -411,8 +264,6 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 
 @media (prefers-reduced-motion: reduce) {
   [data-matter-frosted],
-  [data-matter-whisper-chevron],
-  [data-matter-whisper-pill],
   [data-matter-ribbon-slot] > :is([role="group"], button),
   [data-matter-ribbon-chip] {
     transition: none;
@@ -720,25 +571,8 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
   font-weight: 500;
 }
 
-/* Claude Cloud runs this chat started: a cloud glyph, and amber while one waits on the user. */
-[data-matter-lineage-row-meta][data-tone="needs"],
-[data-matter-whisper-label] [data-tone="needs"] {
+/* Claude Cloud runs this chat started: amber while one waits on the user. */
+[data-matter-lineage-row-meta][data-tone="needs"] {
   color: var(--warning);
   font-weight: 500;
-}
-
-[data-matter-whisper-avatar][data-cloud] {
-  position: relative;
-}
-
-[data-matter-whisper-avatar][data-needs]::after {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid var(--mw-bg);
-  border-radius: 50%;
-  background: var(--warning);
-  content: "";
 }

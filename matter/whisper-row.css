@@ -1,0 +1,428 @@
+/* Whisper Pill as a live row (approved "Option C"): rows at the top of the composer's shelf, above
+   the prompt card, with no surface of their own. Reads the composer's tokens (composer.css), so
+   light, dark, custom themes and Settings → Appearance → Composer follow without extra rules. */
+
+/* The shelf stays painted while the row shows, even without an under-tray (composer.css collapses
+   a trayless shelf to the bare card). */
+[data-matter-composer]:not([data-context-row]):has(> [data-matter-whisper-pill]) {
+  background-color: var(--mca-shelf-paint, var(--mc-shelf));
+  border: 1px solid var(--mc-shelf-line);
+  border-radius: var(--mc-radius-shelf);
+  padding: var(--mc-shelf-pad);
+}
+
+[data-matter-whisper-pill] {
+  --mlr-ink: var(--mc-text);
+  --mlr-muted: var(--mc-tray);
+  --mlr-hover: var(--mc-hover);
+  --mlr-needs: var(--mc-amber);
+  --mlr-needs-fill: color-mix(in srgb, var(--mc-amber) 14%, transparent);
+  --mlr-radius: max(6px, calc(var(--mc-radius-card) - 4px));
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  margin-block-end: var(--mc-shelf-pad);
+  color: var(--mlr-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-matter-whisper-pill] :where(button, a) {
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+[data-matter-whisper-pill] :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Folded: one 28px line. Open: the same height for the head. */
+[data-matter-live-toggle],
+[data-matter-live-head] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: var(--mlr-radius);
+}
+
+[data-matter-live-toggle] {
+  cursor: pointer;
+}
+
+[data-matter-live-toggle]:hover {
+  background-color: var(--mlr-hover);
+}
+
+[data-matter-whisper-avatars] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+[data-matter-whisper-avatar] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--mlr-muted);
+}
+
+[data-matter-whisper-avatar] :is(svg, img) {
+  width: 14px;
+  height: 14px;
+}
+
+[data-matter-whisper-avatar][data-needs]::after {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--mc-shelf);
+  border-radius: 50%;
+  background: var(--mlr-needs);
+  content: "";
+}
+
+[data-matter-live-lead] {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-matter-live-line-title],
+[data-matter-live-line-step] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-matter-live-line-title] {
+  flex: 0 1 auto;
+  font-weight: 500;
+}
+
+[data-matter-live-line-step] {
+  flex: 0 10 auto;
+  color: var(--mlr-muted);
+}
+
+[data-matter-live-count] {
+  flex: none;
+  color: var(--mlr-muted);
+  white-space: nowrap;
+}
+
+[data-matter-live-head] [data-matter-live-count] {
+  color: var(--mlr-ink);
+  font-weight: 500;
+}
+
+[data-matter-whisper-pill] [data-tone="needs"] {
+  color: var(--mlr-needs);
+  font-weight: 500;
+}
+
+[data-matter-live-timer],
+[data-matter-live-line-time] {
+  flex: none;
+  color: var(--mlr-muted);
+  font-size: 11.5px;
+}
+
+[data-matter-live-head] [data-matter-live-timer] {
+  margin-inline-end: auto;
+}
+
+[data-matter-live-chevron] {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--mlr-muted);
+}
+
+/* Servers: a green chip with the first port; the rest live in the Servers panel. */
+[data-matter-live-server] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--mr-add) 14%, transparent);
+  color: var(--mr-add);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+[data-matter-live-server] svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Open: one 32px line per run. */
+[data-matter-live-lines] {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-matter-live-line-main] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding-inline: 8px 6px;
+  border-radius: var(--mlr-radius);
+}
+
+[data-matter-live-line]:not([data-needs]) [data-matter-live-line-main]:is(:hover, :focus-within) {
+  background-color: var(--mlr-hover);
+}
+
+[data-matter-live-line-open] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  align-self: stretch;
+  cursor: pointer;
+}
+
+[data-matter-live-line-open]:disabled {
+  cursor: default;
+}
+
+/* The free space sits after the title, so the step lines up beside the time. */
+[data-matter-live-line-open] [data-matter-live-line-title] {
+  margin-inline-end: auto;
+}
+
+[data-matter-live-line-open] [data-matter-live-line-time] {
+  min-width: 30px;
+  text-align: end;
+}
+
+[data-matter-live-glyph] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--mlr-muted);
+}
+
+/* Every line runs, so the relationship icon's status dot would only repeat it. */
+[data-matter-live-line] span[aria-hidden="true"].rounded-full:empty {
+  display: none;
+}
+
+[data-matter-live-line-stop],
+[data-matter-live-line-stop-slot] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+[data-matter-live-line-stop] {
+  color: var(--mlr-ink);
+  opacity: 0;
+  cursor: pointer;
+}
+
+[data-matter-live-line-main]:is(:hover, :focus-within) [data-matter-live-line-stop],
+[data-matter-live-line-stop][data-stopping] {
+  opacity: 1;
+}
+
+[data-matter-live-line-stop]:hover:not(:disabled) {
+  background-color: var(--mlr-hover);
+  color: var(--mw-stop);
+}
+
+[data-matter-live-line-stop]:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: none) {
+  [data-matter-live-line-stop] {
+    opacity: 1;
+  }
+}
+
+/* Stop glyphs are DOM, not icons, so the icon pack can never swap them for an outline. */
+:is([data-matter-live-line-stop], [data-matter-live-stop-all]) [data-matter-stop-glyph] {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background-color: currentColor;
+}
+
+/* A child waiting on an approval: the line turns amber and holds the decision. */
+[data-matter-live-line][data-needs] {
+  margin-block: 1px;
+  border-radius: var(--mlr-radius);
+  background-color: var(--mlr-needs-fill);
+}
+
+/* Narrow shelves wrap the command and decision under the title rather than crush them. */
+[data-matter-live-line][data-needs] [data-matter-live-line-main] {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-inline-end: 4px;
+}
+
+[data-matter-live-line-ask] {
+  flex: none;
+  color: var(--mlr-muted);
+  white-space: nowrap;
+}
+
+[data-matter-live-line-command] {
+  display: block;
+  flex: 1 1 140px;
+  min-width: 140px;
+  padding-block: 6px;
+}
+
+[data-matter-live-line-command] [data-approval-detail] {
+  max-height: 60px;
+  color: var(--mlr-ink);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+[data-matter-live-line-actions] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+[data-matter-live-line-actions] [data-matter-approval-action] {
+  height: 24px;
+  padding-inline: 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--mlr-ink);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+[data-matter-live-line-actions] [data-matter-approval-action]:is(:hover, :focus-visible) {
+  background-color: var(--mlr-hover);
+}
+
+[data-matter-live-line-actions] [data-matter-approval-action="accept"] {
+  border-color: var(--mc-card-line);
+  background-color: var(--mc-card);
+  box-shadow: var(--mc-card-shadow);
+}
+
+[data-matter-live-line-actions] [data-matter-approval-action="accept"]:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--mc-card) 92%, var(--mlr-ink));
+}
+
+[data-matter-live-line-notes] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 10px 7px 32px;
+  color: var(--mlr-muted);
+  font-size: 11.5px;
+}
+
+[data-matter-live-line-notes] [data-tone="error"] {
+  color: var(--destructive);
+}
+
+/* Footer: the extras that used to hang off the pill's popover. */
+[data-matter-live-footer] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding-inline: 4px;
+  color: var(--mlr-muted);
+}
+
+[data-matter-live-footer-link] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+[data-matter-live-footer-link][data-tone="server"] {
+  padding-inline: 1px;
+  border-radius: 999px;
+}
+
+[data-matter-live-footer-link]:hover,
+[data-matter-live-footer-link][data-popup-open] {
+  background-color: var(--mlr-hover);
+  color: var(--mlr-ink);
+}
+
+[data-matter-live-footer-link] svg {
+  width: 12px;
+  height: 12px;
+}
+
+[data-matter-live-footer-count] {
+  color: var(--mlr-muted);
+}
+
+[data-matter-live-stop-all] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-inline-start: auto;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--mw-stop);
+  cursor: pointer;
+}
+
+[data-matter-live-stop-all] [data-matter-stop-glyph] {
+  width: 7px;
+  height: 7px;
+}
+
+[data-matter-live-stop-all]:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--mw-stop) 10%, transparent);
+}
+
+[data-matter-live-stop-all]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
