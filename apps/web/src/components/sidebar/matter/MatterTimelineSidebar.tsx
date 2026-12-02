@@ -113,6 +113,7 @@ import {
   renameTriggers,
   useMatterPinnedDrag,
 } from "./MatterSidebarActions.matter";
+import { warmThreadOnPress } from "./matterThreadPressPrefetch";
 import { MatterUsagePopover, usageAccountsFor } from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
 import { JumpHintBadge } from "../SidebarThreadRow";
@@ -413,6 +414,7 @@ function TimelineRow({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
@@ -615,6 +617,7 @@ function TimelineSubagent({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">

@@ -498,13 +498,17 @@ html[data-theme-id] [data-matter-composer] {
   margin-inline-start: auto;
 }
 
-/* The tray reads as words: no folder glyph before the workspace (the project has none either). */
+/* The tray reads as words: no folder glyph before the workspace (the project has none either).
+   Class selectors only inside :has(): a [class…] attribute there makes Chrome recheck it on every
+   class change in the page, about 500 restyled elements per chat switch. */
 [data-matter-composer]
   [data-slot="composer-context-strip"]
   :is([class~="lucide-folder"], [class*="lucide-folder-git"]),
 [data-matter-composer]
   [data-slot="composer-context-strip"]
-  span.inline-flex:has(> :is([class~="lucide-folder"], [class*="lucide-folder-git"]):only-child) {
+  span.inline-flex:has(
+    > :is(.lucide-folder, .lucide-folder-git, .lucide-folder-git2, .lucide-folder-git-2):only-child
+  ) {
   display: none;
 }
 

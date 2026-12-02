@@ -402,10 +402,13 @@ html[data-matter-native] [data-matter-pr-code] {
   --mnp-fold-rule-start: 62px;
   --mnp-fold-rule-end: 12px;
 }
-/* The gap above the first card sits outside the scroller, so scroll offsets stay the files'. */
+/* The gap above the first card sits outside the scroller, so scroll offsets stay the files'.
+   :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
 html[data-matter-native]
   :is([data-right-panel-surface-content], [data-matter-pr-code])
-  :has(> .diff-render-surface:not(.file-preview-virtualizer)) {
+  :where([data-right-panel-surface-content] *, [data-matter-pr-code] *):has(
+    > .diff-render-surface:not(.file-preview-virtualizer)
+  ) {
   padding-top: 8px;
   background: var(--mnp-diff-canvas);
 }
