@@ -4,7 +4,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
 import { buildThreadGroups, threadRowStatus } from "./matterFinalSidebar.logic";
 import {
-  resolveProjectAttention,
   toMatterThreadItem,
   withDescendantWork,
   withNativeSubagentWork,
@@ -184,7 +183,7 @@ describe("descendant work", () => {
     expect([...since.keys()]).toEqual([b.key]);
   });
 
-  it("keeps the parent in Active, in its project's running dot and in the Default list", () => {
+  it("keeps the parent in Active and in the Default list", () => {
     const child = subagentOf("Parent", "Child", { runtime: runtime("running") });
     const { items } = lift([parent], [child]);
     const sections = buildTimelineSections(items, {
@@ -196,7 +195,6 @@ describe("descendant work", () => {
     expect(
       sections.find((section) => section.kind === "working")?.items.map((entry) => entry.key),
     ).toEqual([parent.key]);
-    expect(resolveProjectAttention(items, MATTER.key)).toBe("running");
     const groups = buildThreadGroups(items, [MATTER], {
       sort: "project",
       projectFilter: null,

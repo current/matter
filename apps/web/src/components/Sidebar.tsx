@@ -264,10 +264,9 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
-import { BotsSidebarSection } from "./bots/BotsSidebarSection";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { MatterCustomSidebarHost } from "./sidebar/matter/MatterCustomSidebarHost";
-import { useMatterSidebarLayout } from "./sidebar/matter/matterSidebarStore";
+import { useMatterSidebarBody } from "./sidebar/matter/matterSidebarStore";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
@@ -953,8 +952,8 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 }
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
-  const [matterLayout] = useMatterSidebarLayout();
-  if (matterLayout !== "classic") {
+  const matterLayout = useMatterSidebarBody();
+  if (matterLayout !== null) {
     return <MatterCustomSidebarHost layout={matterLayout} routeReveal={routeReveal} />;
   }
   return <ClassicSidebar routeReveal={routeReveal} />;
@@ -3427,7 +3426,6 @@ function ClassicSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
           </SidebarGroup>
         }
       >
-        <BotsSidebarSection />
         <SidebarGroup className="flex-1" role="presentation">
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (

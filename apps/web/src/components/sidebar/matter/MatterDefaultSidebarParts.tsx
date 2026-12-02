@@ -222,9 +222,7 @@ export function MatterBrandMenu({
             onValueChange={(value: MatterSidebarLayout) => setLayout(value)}
           >
             <MatterMenuRadioItem value="inbox" label={gt("Default")} />
-            <MatterMenuRadioItem value="spaces" label={gt("Spaces")} />
             <MatterMenuRadioItem value="timeline" label={gt("Timeline")} />
-            <MatterMenuRadioItem value="classic" label={gt("Classic")} />
           </MenuPrimitive.RadioGroup>
           {layout === "timeline" ? (
             <>

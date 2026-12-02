@@ -41,9 +41,6 @@ import { MatterDefaultSidebar } from "./MatterDefaultSidebar";
 import { MatterUsageMeters } from "./MatterDefaultSidebarParts";
 import type { MatterChildItem } from "./matterFinalSidebar.logic";
 import { toMatterThreadItem } from "./matterSidebar.logic";
-import { MatterScopeLine } from "./MatterScopeLine";
-import { MATTER_SIDEBAR_LAYOUT_STORAGE_KEY } from "./matterSidebarStore";
-import { MatterSpacesSidebar } from "./MatterSpacesSidebar";
 import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
 
 const NOW_ISO = "2026-03-10T15:00:00.000Z";
@@ -635,72 +632,4 @@ describe("Default layout titlebar", () => {
       expect(getComputedStyle(elsewhere!).display).not.toBe("none");
     },
   );
-});
-
-describe("MatterSpacesSidebar", () => {
-  it("shows one project at a time with Pinned, Today, and a folded Earlier", async () => {
-    using _server = useServer(false);
-    const current = model();
-    await using screen = await render(
-      <SidebarProvider>
-        <MatterSpacesSidebar model={current} />
-      </SidebarProvider>,
-    );
-    await expect.element(page.getByRole("heading", { name: "Matter", level: 2 })).toBeVisible();
-    const sectionText = (name: string) =>
-      screen.container.querySelector(`section[aria-label="${name}"]`)?.textContent ?? "";
-    expect(sectionText("Pinned")).toContain("Pinned plan");
-    expect(sectionText("Today")).toContain("Island spring morphs");
-    expect(sectionText("Today")).not.toContain("Pinned plan");
-    await expect.element(page.getByText("Old notes")).not.toBeInTheDocument();
-    await page.getByRole("button", { name: /Earlier/ }).click();
-    await expect.element(page.getByText("Old notes")).toBeVisible();
-
-    await page.getByRole("button", { name: /New thread in Matter/ }).click();
-    expect(current.actions.newThread).toHaveBeenCalledWith(MATTER.key);
-
-    await page.getByRole("group", { name: "Spaces" }).getByRole("button", { name: "Lilt" }).click();
-    await expect.element(page.getByRole("heading", { name: "Lilt", level: 2 })).toBeVisible();
-    await expect.element(page.getByText("Onboarding copy pass")).toBeVisible();
-    await expect.element(page.getByText("Pinned plan")).not.toBeInTheDocument();
-    expect(screen.container.querySelector('[role="group"][aria-label="Bots"]')).toBeNull();
-  });
-
-  it("shows the Bots favorites row with full character tiles when the Grok Bot add-on is on", async () => {
-    using _server = useServer(true);
-    await using _screen = await render(
-      <SidebarProvider>
-        <MatterSpacesSidebar model={model()} />
-      </SidebarProvider>,
-    );
-    const botsGroup = page.getByRole("group", { name: "Bots" });
-    await expect.element(botsGroup).toBeVisible();
-    await expect
-      .element(botsGroup.getByRole("link", { name: /Scout/ }))
-      .toHaveAttribute("href", "/bots/grok-bot/scout");
-    await expect.element(botsGroup.getByText("Scout")).toBeVisible();
-  });
-
-  it("switches spaces with the thread jump shortcuts", async () => {
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    using _server = useServer(false);
-    await using _screen = await render(
-      <SidebarProvider>
-        <MatterSpacesSidebar model={model()} />
-      </SidebarProvider>,
-    );
-    await expect.element(page.getByRole("heading", { name: "Matter", level: 2 })).toBeVisible();
-    await userEvent.keyboard("{Control>}2{/Control}");
-    await expect.element(page.getByRole("heading", { name: "Lilt", level: 2 })).toBeVisible();
-  });
-});
-
-describe("MatterScopeLine", () => {
-  it("persists the layout chosen from its menu", async () => {
-    using _server = useServer(false);
-    await using _screen = await render(<MatterScopeLine />);
-    await page.getByRole("button", { name: /Sidebar view/ }).click();
-    await page.getByRole("menuitemradio", { name: "Spaces" }).click();
-    expect(window.localStorage.getItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY)).toBe('"spaces"');
-  });
 });
