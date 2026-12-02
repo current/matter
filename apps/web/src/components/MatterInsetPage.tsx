@@ -112,6 +112,7 @@ export function MatterInsetPage({
         {breadcrumb}
         <div className="ms-auto flex shrink-0 items-center gap-1">
           {actions}
+          {actions ? <span data-matter-toolbar-separator="" aria-hidden /> : null}
           <MatterInsetPageClose onClose={() => close()} />
         </div>
       </WorkspacePageHeader>

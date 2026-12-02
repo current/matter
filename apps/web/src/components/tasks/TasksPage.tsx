@@ -93,7 +93,7 @@ export function TasksPage() {
         </WorkspaceBreadcrumbText>
       }
       actions={
-        <div className="mtk-view-toggle" role="radiogroup" aria-label={gt("Tasks view")}>
+        <div className="mk-seg" role="radiogroup" aria-label={gt("Tasks view")}>
           <button
             type="button"
             role="radio"
