@@ -29,7 +29,8 @@ const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 const WELL_MAX_HEIGHT = 260;
 const DIFF_MAX_CHARS = 6_000;
 
-const GLYPHS: Readonly<Record<string, SFSymbol>> = {
+/** One glyph per work step type; the plain work rows can read it too. */
+export const WORK_STEP_GLYPHS: Readonly<Record<string, SFSymbol>> = {
   reasoning: "lightbulb",
   command_execution: "terminal",
   file_change: "pencil",
@@ -94,7 +95,9 @@ export function WorkStepRow(props: MatterChatCardProps) {
       >
         <View style={[styles.glyph, { width: glyph + 2 }]}>
           <MSymbol
-            name={failed ? "exclamationmark.triangle" : (GLYPHS[item.type] ?? "circle.dotted")}
+            name={
+              failed ? "exclamationmark.triangle" : (WORK_STEP_GLYPHS[item.type] ?? "circle.dotted")
+            }
             size={glyph}
             color={failed ? "red" : live ? "label" : "secondaryLabel"}
           />

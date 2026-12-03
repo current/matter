@@ -16,6 +16,7 @@ import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdown
 import { useEnvironmentScope } from "../../../../../state/session";
 import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
+import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
 import {
   deriveMatterQuestionProgress,
   matterOptionKeyLabel,
@@ -66,9 +67,9 @@ export function PendingQuestions() {
   const input = requests.activePendingUserInput;
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
-  // Answered or skipped: stays locked until the request leaves the pending list, so the drafts
-  // the hook clears on success can't bring Submit back for a second send.
-  const [sent, setSent] = useState<string | null>(null);
+  // Answered or skipped stays locked until the request leaves the pending list: the hook clears
+  // the drafts on success, which would otherwise bring Submit back for a second send.
+  const sent = useRequestAnswer(requestId) !== null;
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
@@ -89,9 +90,9 @@ export function PendingQuestions() {
     step.requestId === requestId ? step.index : 0,
   );
   const question = progress.activeQuestion;
-  const responding = requests.respondingUserInputId === requestId || sent === requestId;
+  const responding = requests.respondingUserInputId === requestId;
   const live = input.responseCapability !== "not_resumable";
-  const disabled = !live || !canOperate || responding;
+  const disabled = !live || !canOperate || responding || sent;
   const goTo = (index: number) => {
     clearAdvance();
     selectionHaptic();
@@ -113,7 +114,7 @@ export function PendingQuestions() {
     const result = await requests.onSubmitUserInput();
     if (result?._tag === "Failure") errorHaptic();
     else if (result) {
-      setSent(requestId);
+      markRequestAnswered(requestId, "answered");
       successHaptic();
     }
   };
@@ -257,7 +258,7 @@ export function PendingQuestions() {
               clearAdvance();
               selectionHaptic();
               void requests.onDismissUserInput().then((result) => {
-                if (result?._tag === "Success") setSent(requestId);
+                if (result?._tag === "Success") markRequestAnswered(requestId, "answered");
               });
             }}
             style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
@@ -270,13 +271,16 @@ export function PendingQuestions() {
         <View style={styles.flex} />
         <SubmitButton
           title={
-            responding
-              ? gt("Sending…")
-              : progress.isLastQuestion
-                ? gt("Submit", { $context: "button that sends the answers to the agent" })
-                : gt("Continue", { $context: "button that goes to the next question" })
+            sent
+              ? gt("Sent", { $context: "an answer that reached the agent" })
+              : responding
+                ? gt("Sending…")
+                : progress.isLastQuestion
+                  ? gt("Submit", { $context: "button that sends the answers to the agent" })
+                  : gt("Continue", { $context: "button that goes to the next question" })
           }
           loading={responding}
+          sent={sent}
           disabled={!canContinue}
           onPress={() => void submit()}
         />
@@ -333,12 +337,19 @@ function QuestionStepper(props: {
   );
 }
 
-function OptionKey(props: { readonly label: string; readonly selected: boolean }) {
+function OptionKey(props: {
+  readonly label: string;
+  readonly selected: boolean;
+  /** Hidden from VoiceOver where the row isn't one element, so the letter isn't read alone. */
+  readonly hidden?: boolean;
+}) {
   const scale = Math.min(useMatterGlyphScale(), 1.6);
   const fill = useMatterTintFill();
   const size = 26 * scale;
   return (
     <View
+      accessibilityElementsHidden={props.hidden}
+      importantForAccessibility={props.hidden ? "no-hide-descendants" : undefined}
       style={[
         styles.key,
         {
@@ -390,7 +401,7 @@ function CustomAnswerRow(props: {
       disabled={props.disabled}
       onPress={() => ref.current?.focus()}
     >
-      <OptionKey label={props.letter} selected={props.active} />
+      <OptionKey label={props.letter} selected={props.active} hidden />
       <TextInput
         ref={ref}
         defaultValue={initial}
@@ -413,6 +424,7 @@ function CustomAnswerRow(props: {
 function SubmitButton(props: {
   readonly title: string;
   readonly loading: boolean;
+  readonly sent: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
@@ -428,11 +440,14 @@ function SubmitButton(props: {
         styles.submit,
         {
           backgroundColor: fill,
-          opacity: props.disabled && !props.loading ? 0.4 : pressed ? 0.75 : 1,
+          opacity: props.disabled && !props.loading && !props.sent ? 0.4 : pressed ? 0.75 : 1,
         },
       ]}
     >
       {props.loading ? <ActivityIndicator color={MatterColors.white} /> : null}
+      {props.sent ? (
+        <MSymbol name="checkmark" size={15} weight="semibold" tintColor={MatterColors.white} />
+      ) : null}
       <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
         {props.title}
       </MText>

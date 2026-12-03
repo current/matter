@@ -140,7 +140,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginHorizontal: -12,
-    // Concentric with the card: the row sits 4pt inside its 22pt corner.
     borderRadius: CARD_RADIUS - 4,
     borderCurve: "continuous",
   },

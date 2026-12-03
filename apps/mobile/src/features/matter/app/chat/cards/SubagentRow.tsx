@@ -41,10 +41,13 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
   const { item } = props;
-  // A string, so the row re-renders only when its own batch changes, not with every transcript edit.
-  const batchKey = useAtomValue(
+  // A string compares by value, so the row re-renders only when its own batch summary changes.
+  const batchSummary = useAtomValue(
     environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
-    (entries) => subagentBatch(entries, item.id)?.join(",") ?? null,
+    (entries) => {
+      const statuses = subagentBatch(entries, item.id);
+      return statuses === null ? null : batchSummaryText(statuses, gt);
+    },
   );
   const tone = matterSubagentTone(item.status);
   const running = tone === "running";
@@ -65,13 +68,16 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
         : durationMs !== null
           ? formatDuration(Math.max(0, durationMs), m)
           : null;
-  const batch = batchKey === null ? null : (batchKey.split(",") as SubagentItem["status"][]);
   const mark = 17 * Math.min(scale, 1.6);
   const opens = item.childThreadId !== null;
 
   return (
     <View>
-      {batch ? <BatchSummary statuses={batch} /> : null}
+      {batchSummary ? (
+        <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.batch}>
+          {batchSummary}
+        </MText>
+      ) : null}
       <Pressable
         accessibilityRole={opens ? "button" : undefined}
         accessibilityLabel={[title, detail, trailing].filter(Boolean).join(", ")}
@@ -140,21 +146,19 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   );
 }
 
-function BatchSummary(props: { readonly statuses: ReadonlyArray<SubagentItem["status"]> }) {
-  const gt = useGT();
-  const counts = matterSubagentCounts(props.statuses);
-  const parts = [gt("{count} subagents", { count: props.statuses.length })];
-  if (counts.done !== props.statuses.length) {
+function batchSummaryText(
+  statuses: ReadonlyArray<SubagentItem["status"]>,
+  gt: ReturnType<typeof useGT>,
+): string {
+  const counts = matterSubagentCounts(statuses);
+  const parts = [gt("{count} subagents", { count: statuses.length })];
+  if (counts.done !== statuses.length) {
     if (counts.running > 0) parts.push(gt("{count} running", { count: counts.running }));
     if (counts.done > 0) parts.push(gt("{count} done", { count: counts.done }));
     if (counts.failed > 0) parts.push(gt("{count} failed", { count: counts.failed }));
     if (counts.stopped > 0) parts.push(gt("{count} stopped", { count: counts.stopped }));
   }
-  return (
-    <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.batch}>
-      {parts.join(" · ")}
-    </MText>
-  );
+  return parts.join(" · ");
 }
 
 const styles = StyleSheet.create({

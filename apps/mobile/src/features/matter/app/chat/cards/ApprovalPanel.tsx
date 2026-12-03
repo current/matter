@@ -13,6 +13,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
+import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTintFill, useMatterTintOnFill } from "../../ui/tokens";
 import {
@@ -36,6 +37,8 @@ export function ApprovalPanel(props: {
   readonly canOperate: boolean;
   /** The decision on its way to the server, if one is. */
   readonly responding: ProviderApprovalDecision | null;
+  /** The decision the server took; the buttons stay down until the request goes. */
+  readonly sent?: ProviderApprovalDecision | null;
   readonly error?: string | null;
   readonly onRespond: (decision: ProviderApprovalDecision) => void;
 }) {
@@ -47,7 +50,8 @@ export function ApprovalPanel(props: {
   const layout = approvalLayout(options);
   const warning = options.find((option) => option.warning)?.warning;
   const live = approval.responseCapability === "live";
-  const disabled = !live || !props.canOperate || props.responding !== null;
+  const sent = props.sent ?? null;
+  const disabled = !live || !props.canOperate || props.responding !== null || sent !== null;
   const title = approval.pushHooks
     ? m(PUSH_HOOKS_APPROVAL_QUESTION)
     : m(APPROVAL_TITLES[approval.requestKind]);
@@ -148,6 +152,7 @@ export function ApprovalPanel(props: {
             role="deny"
             disabled={disabled}
             responding={props.responding === layout.deny.decision}
+            sent={sent === layout.deny.decision}
             onPress={() => props.onRespond(layout.deny.decision)}
           />
           <ApprovalButton
@@ -155,6 +160,7 @@ export function ApprovalPanel(props: {
             role="allow"
             disabled={disabled}
             responding={props.responding === layout.allow.decision}
+            sent={sent === layout.allow.decision}
             onPress={() => props.onRespond(layout.allow.decision)}
           />
         </View>
@@ -168,6 +174,7 @@ export function ApprovalPanel(props: {
               role={isRefusalDecision(option.decision) ? "deny" : index === 0 ? "allow" : "other"}
               disabled={disabled}
               responding={props.responding === option.decision}
+              sent={sent === option.decision}
               onPress={() => props.onRespond(option.decision)}
             />
           ))}
@@ -194,8 +201,10 @@ function ApprovalButton(props: {
   readonly number?: number;
   readonly disabled: boolean;
   readonly responding: boolean;
+  readonly sent: boolean;
   readonly onPress: () => void;
 }) {
+  const gt = useGT();
   const fill = useMatterTintFill();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.role === "allow";
@@ -211,7 +220,7 @@ function ApprovalButton(props: {
         styles.button,
         props.number === undefined ? styles.buttonFlex : null,
         { backgroundColor: filled ? fill : MatterColors.fill },
-        { opacity: props.disabled && !props.responding ? 0.45 : pressed ? 0.7 : 1 },
+        { opacity: props.disabled && !props.responding && !props.sent ? 0.45 : pressed ? 0.7 : 1 },
       ]}
     >
       {props.number !== undefined ? (
@@ -221,6 +230,13 @@ function ApprovalButton(props: {
       ) : null}
       {props.responding ? (
         <ActivityIndicator color={ink} />
+      ) : props.sent ? (
+        <View style={styles.sent} accessible accessibilityLabel={gt("Sent")}>
+          <MSymbol name="checkmark" size={15} weight="semibold" tintColor={ink} />
+          <MText variant="body" weight="600" style={{ color: ink }}>
+            {gt("Sent", { $context: "an answer that reached the agent" })}
+          </MText>
+        </View>
       ) : (
         <MText
           variant="body"
@@ -280,5 +296,6 @@ const styles = StyleSheet.create({
   },
   buttonFlex: { flexGrow: 1, flexBasis: 120 },
   number: { minWidth: 16, textAlign: "center" },
+  sent: { flexDirection: "row", alignItems: "center", gap: 6 },
   buttonLabel: { flexShrink: 1, flexGrow: 1 },
 });
