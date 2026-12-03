@@ -4,13 +4,23 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { GlassSurface } from "./GlassSurface";
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
-import { MatterColors, useMatterTint } from "./tokens";
+import { hitSlopFor } from "./metrics";
+import {
+  MatterColors,
+  useMatterGlyphScale,
+  useMatterTint,
+  useMatterTintFill,
+  useMatterTintOnFill,
+} from "./tokens";
 
 export type MButtonVariant = "filled" | "tinted" | "plain" | "glass";
 
+const SMALL_HEIGHT = 34;
+const SMALL_SLOP = hitSlopFor(SMALL_HEIGHT);
+
 /**
- * A capsule button in UIKit's configurations. `large` is the 50pt onboarding button; `small` sits
- * inside content.
+ * A capsule button in UIKit's configurations. `large` is the 50pt onboarding button; `small` is
+ * drawn 34pt tall inside content, as UIKit's small capsule is, with slop making a 44pt target.
  */
 export function MButton(props: {
   readonly title: string;
@@ -24,9 +34,13 @@ export function MButton(props: {
   readonly accessibilityHint?: string;
 }) {
   const tint = useMatterTint();
+  const tintOnFill = useMatterTintOnFill();
+  const fill = useMatterTintFill();
+  const scale = useMatterGlyphScale();
   const variant = props.variant ?? "filled";
   const large = (props.size ?? "large") === "large";
-  const color = props.destructive ? MatterColors.red : tint;
+  const color = props.destructive ? MatterColors.red : variant === "tinted" ? tintOnFill : tint;
+  const filledColor = props.destructive ? MatterColors.red : fill;
   const ink = variant === "filled" ? MatterColors.white : color;
   const inactive = props.disabled === true || props.loading === true;
   const label = (
@@ -34,9 +48,19 @@ export function MButton(props: {
       {props.loading ? (
         <ActivityIndicator color={ink} />
       ) : props.icon ? (
-        <MSymbol name={props.icon} size={large ? 19 : 15} weight="semibold" tintColor={ink} />
+        <MSymbol
+          name={props.icon}
+          size={(large ? 19 : 15) * scale}
+          weight="semibold"
+          tintColor={ink}
+        />
       ) : null}
-      <MText variant={large ? "headline" : "subheadline"} weight="600" style={{ color: ink }}>
+      <MText
+        variant={large ? "headline" : "subheadline"}
+        weight="600"
+        align="center"
+        style={{ color: ink, flexShrink: 1 }}
+      >
         {props.title}
       </MText>
     </View>
@@ -49,8 +73,9 @@ export function MButton(props: {
       accessibilityHint={props.accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: props.loading === true }}
       disabled={inactive}
+      hitSlop={large ? undefined : { top: SMALL_SLOP, bottom: SMALL_SLOP }}
       onPress={props.onPress}
-      style={({ pressed }) => ({ opacity: inactive ? 0.4 : pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ maxWidth: "100%", opacity: inactive ? 0.4 : pressed ? 0.7 : 1 })}
     >
       {variant === "glass" ? (
         <GlassSurface interactive style={shape}>
@@ -61,7 +86,7 @@ export function MButton(props: {
           style={[
             shape,
             variant === "filled"
-              ? { backgroundColor: color }
+              ? { backgroundColor: filledColor }
               : variant === "tinted"
                 ? { backgroundColor: MatterColors.fill }
                 : null,
@@ -81,7 +106,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  large: { minHeight: 50, paddingHorizontal: 24 },
-  small: { minHeight: 34, paddingHorizontal: 14 },
-  label: { flexDirection: "row", alignItems: "center", gap: 7 },
+  large: { minHeight: 50, paddingHorizontal: 24, paddingVertical: 8 },
+  small: { minHeight: SMALL_HEIGHT, minWidth: 44, paddingHorizontal: 14, paddingVertical: 6 },
+  label: { flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 },
 });
