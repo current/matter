@@ -1,6 +1,6 @@
 /**
- * The floating nav's geometry, measured from the Dockside reference at @3x: a 61pt capsule whose
- * selection pill (95 × 51) sits 5pt inside it, icons 82pt apart, the capsule 19pt above the
+ * The floating nav's geometry, measured from the Dockside reference: a 62pt capsule whose
+ * selection pill (96.5 × 53) sits 4.5pt inside it, icons 84.5pt apart, the capsule 19pt above the
  * bottom edge. Larger text grows the icons up to 1.5× and the capsule with them.
  */
 export interface BottomNavMetrics {
@@ -20,9 +20,9 @@ export interface BottomNavMetrics {
 }
 
 const ICON = 23;
-const INSET = 5;
-const PILL_HEIGHT = 51;
-const PILL_OVER_SPACING = 12.5;
+const INSET = 4.5;
+const PILL_HEIGHT = 53;
+const PILL_OVER_SPACING = 12;
 const SIDE_MARGIN = 16;
 const CONTENT_GAP = 8;
 
@@ -38,7 +38,7 @@ export function bottomNavMetrics(input: {
   const pillHeight = Math.round(PILL_HEIGHT + (iconSize - ICON) * 1.4);
   const height = pillHeight + INSET * 2;
   // Four slots tighten a little so the capsule stays clear of the screen edges.
-  const baseSpacing = (count > 3 ? 74 : 82) * (1 + (scale - 1) * 0.5);
+  const baseSpacing = (count > 3 ? 76 : 84.5) * (1 + (scale - 1) * 0.5);
   const widthFor = (spacing: number) =>
     INSET * 2 + spacing + PILL_OVER_SPACING + (count - 1) * spacing;
   const maxWidth = input.availableWidth - SIDE_MARGIN * 2;

@@ -16,6 +16,12 @@ describe("drawerWidthFor", () => {
     expect(drawerWidthFor(320)).toBe(260);
     expect(drawerWidthFor(1024)).toBe(340);
   });
+
+  it("widens at accessibility text sizes, keeping a strip of page to close it", () => {
+    expect(drawerWidthFor(402, 1.35)).toBe(293);
+    expect(drawerWidthFor(402, 3.1)).toBe(342);
+    expect(drawerWidthFor(1024, 3.1)).toBe(360);
+  });
 });
 
 describe("drawerSettlesOpen", () => {

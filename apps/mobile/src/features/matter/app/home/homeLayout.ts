@@ -1,13 +1,11 @@
-import type { BottomNavMetrics } from "../navigation/bottomNavLayout";
-
-/** Home's composer floats this far in from the screen edges, as in the reference. */
-export const HOME_COMPOSER_MARGIN = 15;
-const COMPOSER_OVER_NAV = 12;
 const COMPOSER_OVER_KEYBOARD = 8;
 
-/** Where the composer's bottom rests with the keyboard down: just above the nav. */
-export function homeComposerRestBottom(nav: BottomNavMetrics | null, bottomInset: number): number {
-  return nav ? nav.bottom + nav.height + COMPOSER_OVER_NAV : Math.max(bottomInset, 16) + 8;
+/**
+ * Where the composer's bottom rests with the keyboard down. Sleeve's sits 26pt up on a 34pt safe
+ * area, clear of the home indicator without leaving a band under it.
+ */
+export function homeComposerRestBottom(bottomInset: number): number {
+  return Math.max(16, bottomInset - 8);
 }
 
 /** How far the composer rises so it rides the keyboard instead of hiding under it. */

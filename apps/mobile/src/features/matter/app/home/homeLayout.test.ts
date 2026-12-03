@@ -1,23 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { bottomNavMetrics } from "../navigation/bottomNavLayout";
 import { displayCornerRadius, homeComposerLift, homeComposerRestBottom } from "./homeLayout";
 
-const nav = bottomNavMetrics({ availableWidth: 402, bottomInset: 34, count: 3, fontScale: 1 });
-
 describe("homeComposerRestBottom", () => {
-  it("rests just above the nav, or above the home indicator without one", () => {
-    expect(homeComposerRestBottom(nav, 34)).toBe(19 + 61 + 12);
-    expect(homeComposerRestBottom(null, 34)).toBe(42);
-    expect(homeComposerRestBottom(null, 0)).toBe(24);
+  it("rests in the safe area clear of the home indicator, as Sleeve's does", () => {
+    expect(homeComposerRestBottom(34)).toBe(26);
+    expect(homeComposerRestBottom(0)).toBe(16);
   });
 });
 
 describe("homeComposerLift", () => {
   it("rises only as far as the keyboard reaches past its resting place", () => {
-    const rest = homeComposerRestBottom(nav, 34);
+    const rest = homeComposerRestBottom(34);
     expect(homeComposerLift(0, rest)).toBe(0);
-    expect(homeComposerLift(60, rest)).toBe(0);
+    expect(homeComposerLift(10, rest)).toBe(0);
     expect(homeComposerLift(336, rest)).toBe(336 + 8 - rest);
   });
 });
