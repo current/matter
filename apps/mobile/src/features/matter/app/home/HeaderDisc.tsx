@@ -1,13 +1,16 @@
+import { GlassView } from "expo-glass-effect";
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { useShellPalette } from "../navigation/shellPalette";
 import { MatterSpace } from "../ui/tokens";
 
 /**
- * Sleeve's round header button: the ground's grey, shaded at the top and lit along the bottom,
- * in a hairline rim. Drawn, not Liquid Glass, which reads pure white on this ground at any tint.
- * Fixed at 44pt like UIKit's bar buttons; the large content viewer shows its label.
+ * The round header button: interactive Liquid Glass, the same material UIKit gives the bar buttons
+ * beside it on iOS 26. Before iOS 26 it is Sleeve's drawn disc: the ground's grey, shaded at the
+ * top and lit along the bottom, in a hairline rim. Fixed at 44pt like UIKit's bar buttons; the
+ * large content viewer shows its label.
  */
 export function HeaderDisc({
   ref,
@@ -31,21 +34,28 @@ export function HeaderDisc({
       onPress={props.onPress}
       style={styles.target}
     >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.disc,
-            {
-              backgroundColor: palette.disc,
-              experimental_backgroundImage: palette.discGradient,
-              boxShadow: palette.discShadow,
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
-          {props.children}
-        </View>
-      )}
+      {NATIVE_LIQUID_GLASS_SUPPORTED
+        ? // The glass answers the touch itself, as a bar button's does.
+          () => (
+            <GlassView glassEffectStyle="regular" isInteractive style={styles.disc}>
+              {props.children}
+            </GlassView>
+          )
+        : ({ pressed }) => (
+            <View
+              style={[
+                styles.disc,
+                {
+                  backgroundColor: palette.disc,
+                  experimental_backgroundImage: palette.discGradient,
+                  boxShadow: palette.discShadow,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              {props.children}
+            </View>
+          )}
     </Pressable>
   );
 }

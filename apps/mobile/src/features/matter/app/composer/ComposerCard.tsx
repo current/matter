@@ -25,6 +25,7 @@ import {
   ComposerMic,
   ComposerPlus,
   ComposerQuietChip,
+  COMPOSER_QUIET_INK,
   useComposerQuietInk,
 } from "./ComposerRow";
 import { ComposerSuggestions } from "./ComposerSuggestions";
@@ -32,9 +33,12 @@ import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
 import { useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
 
-// Row 1 starts this far below the card's top edge, and row 2 tucks this far under row 1, so the
-// placeholder and row 2's targets centre 26pt inside the card as in Sleeve.
+// Row 1 starts this far below the card's top edge. Row 2 tucks ROW_TUCK under row 1 and keeps
+// ROW_FOOT under it, so as in Sleeve the placeholder's caps start 20pt down, row 2's centres sit
+// 25pt in from the bottom, and the empty card is 88.5pt tall.
 const CARD_PAD = 4;
+const ROW_TUCK = 6.5;
+const ROW_FOOT = 3;
 // The read-only card is one short line; at the card's 28pt corner it would read as a capsule.
 const READ_ONLY_RADIUS = 20;
 // Above the keyboard the card keeps this gap.
@@ -265,6 +269,7 @@ function EditorRow(props: {
           contentInsetVertical={metrics.editorInset}
           maxLines={metrics.maxLines}
           caretColor={dark ? "#FFFFFF" : "#000000"}
+          placeholderColor={dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light}
           onContentSizeChange={({ height }) => setContentHeight(height)}
           style={{ height: editor.height, marginVertical: -editorClip }}
           textStyle={{
@@ -375,8 +380,8 @@ function ControlRow(props: {
         {
           minHeight: metrics.target,
           paddingHorizontal: metrics.edgeInset,
-          marginTop: -CARD_PAD,
-          paddingBottom: CARD_PAD,
+          marginTop: -ROW_TUCK,
+          paddingBottom: ROW_FOOT,
         },
       ]}
     >

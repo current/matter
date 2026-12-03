@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import Animated from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { useResolveClassNames } from "uniwind";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
 import { MSymbol } from "../ui/MSymbol";
@@ -22,15 +21,15 @@ import type { ComposerCircleKind } from "./composerLogic";
 import { useComposerMotion } from "./composerMotion";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
-/** Sleeve's muted blue; it stays the same in dark mode. */
-export const COMPOSER_CIRCLE_BLUE = "#4F74A8";
+/** Sleeve's muted blue, measured on its reference; it stays the same in dark mode. */
+export const COMPOSER_CIRCLE_BLUE = "#5B79A9";
+
+/** Sleeve's placeholder grey, a neutral one rather than the theme's blue-grey. */
+export const COMPOSER_QUIET_INK = { light: "#636363", dark: "#98989D" } as const;
 
 /** The field's placeholder ink, which the chips and the prediction share: the card has one grey. */
 export function useComposerQuietInk(): ColorValue {
-  return (
-    StyleSheet.flatten(useResolveClassNames("text-placeholder"))?.color ??
-    MatterColors.secondaryLabel
-  );
+  return useColorScheme() === "dark" ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light;
 }
 
 /**
@@ -125,8 +124,8 @@ export function ComposerPlus(props: {
         },
       ]}
     >
-      {/* Sleeve draws its + about 13pt wide, a step under the mic. */}
-      <MSymbol name="plus" size={Math.round(props.metrics.glyph * 0.85)} color="label" />
+      {/* Sleeve draws its + 12pt wide, a step under the mic. */}
+      <MSymbol name="plus" size={Math.round(props.metrics.glyph * 0.8)} color="label" />
     </View>
   );
   if (props.disabled) return glyph;
@@ -181,12 +180,6 @@ export function ComposerQuietChip(props: {
       >
         {props.label}
       </MText>
-      <MSymbol
-        name="chevron.up.chevron.down"
-        size={Math.round(props.metrics.smallGlyph * 0.75)}
-        weight="semibold"
-        tintColor={ink}
-      />
     </View>
   );
   if (props.disabled) return content;
@@ -250,7 +243,7 @@ export function ComposerMic(props: {
   const motion = useComposerMotion();
   const size = props.metrics.target;
   return (
-    <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting}>
+    <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting} style={styles.mic}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`Dictate`}
@@ -365,6 +358,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Sleeve's mic sits 42.5pt from the circle's centre, a little inside the targets' 44pt.
+  mic: { marginRight: -1.5 },
   shrink: { flexShrink: 1, minWidth: 0 },
   chip: {
     flexDirection: "row",

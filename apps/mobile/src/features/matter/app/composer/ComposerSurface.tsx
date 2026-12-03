@@ -3,24 +3,27 @@ import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from
 
 import { GlassSurface } from "../ui/GlassSurface";
 
-// Sleeve's glass edge, measured on its reference: a grey hairline outside, a white glow inside
-// that runs about 3pt deep at the top and 5pt at the foot, and a short shadow under the card.
+// Sleeve's glass card, measured on its reference at 2x: the glass alone gives its #F9F9F9 face,
+// lit by a white band ~3.5pt deep along the top and ~4.5pt along the foot, each fading over ~3pt;
+// a hairline rim that reads darker down the sides, where no band covers it; and a short shadow
+// under the card, none above.
 const EDGE = {
   light: {
-    rim: "rgba(0, 0, 0, 0.13)",
-    glow: "inset 0px 2px 3px rgba(255, 255, 255, 0.95), inset 0px -4px 5px rgba(255, 255, 255, 0.95)",
-    shadow: "0px 4px 12px rgba(0, 0, 0, 0.06)",
-    veil: "rgba(255, 255, 255, 0.72)",
+    rim: "rgba(0, 0, 0, 0.2)",
+    glow:
+      "inset 0px 5px 3px rgba(255, 255, 255, 1), inset 0px -6px 3px rgba(255, 255, 255, 1), " +
+      "inset 0.5px 0px 0px rgba(0, 0, 0, 0.08), inset -0.5px 0px 0px rgba(0, 0, 0, 0.08)",
+    // The glass draws a soft shadow of its own; this only tightens it under the card.
+    shadow: "0px 4px 8px rgba(0, 0, 0, 0.035)",
   },
   dark: {
     rim: "rgba(255, 255, 255, 0.12)",
-    glow: "inset 0px 1px 1px rgba(255, 255, 255, 0.08)",
-    shadow: "0px 4px 14px rgba(0, 0, 0, 0.4)",
-    veil: "rgba(28, 28, 30, 0.72)",
+    glow: "inset 0px 1.5px 1px rgba(255, 255, 255, 0.1), inset 0px -2px 2px rgba(255, 255, 255, 0.04)",
+    shadow: "0px 6px 16px rgba(0, 0, 0, 0.45), 0px 1px 2px rgba(0, 0, 0, 0.3)",
   },
 } as const;
-// Two device pixels at 3x, as the reference draws its rim.
-const RIM_WIDTH = 2 / 3;
+// The reference's one-pixel rim at 2x.
+const RIM_WIDTH = 0.5;
 
 /**
  * The composer's card material, shared by the card and the panels that float above it: Liquid
@@ -40,8 +43,6 @@ export function ComposerSurface(props: {
     <View style={[shape, { boxShadow: edge.shadow }, props.style]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-        {/* A frost over the glass, so text scrolled behind the card stays a faint tint, not smudges. */}
-        <View style={[StyleSheet.absoluteFill, shape, { backgroundColor: edge.veil }]} />
         <View
           style={[
             StyleSheet.absoluteFill,

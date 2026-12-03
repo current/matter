@@ -10,8 +10,10 @@ const GLASS_BAR = {
   headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
   headerShadowVisible: false,
   headerBackButtonDisplayMode: "minimal",
+  // Content scrolled under the bar's glass fades out softly, as in iOS 26's own apps; the automatic
+  // edge draws a hard band with a hairline, the classic bar this app replaced.
   scrollEdgeEffects: NATIVE_LIQUID_GLASS_SUPPORTED
-    ? nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version)
+    ? { ...nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version), top: "soft" }
     : undefined,
 } satisfies NativeStackNavigationOptions;
 
