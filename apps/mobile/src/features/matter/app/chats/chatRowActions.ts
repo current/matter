@@ -104,62 +104,62 @@ export function useChatRowActions() {
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
-      { id: "snooze:custom", title: gt("Custom…", { $context: "custom snooze time" }) },
+      { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…` },
     ];
     const permitted = (id: string) =>
       allowed.canOperateThread || (allowed.triageOnly && TRIAGE_IDS.has(id));
 
     const read: ChatSwipeAction | null = unread
-      ? { id: MATTER_MARK_READ_MENU_ID, label: gt("Read"), symbol: "envelope.open", color: "blue" }
+      ? { id: MATTER_MARK_READ_MENU_ID, label: gt`Read`, symbol: "envelope.open", color: "blue" }
       : canMarkUnread
-        ? { id: "mark-unread", label: gt("Unread"), symbol: "envelope.badge", color: "blue" }
+        ? { id: "mark-unread", label: gt`Unread`, symbol: "envelope.badge", color: "blue" }
         : null;
     const pin: ChatSwipeAction | null = !pins
       ? null
       : pinned
         ? {
             id: "unpin",
-            label: gt("Unpin", { $context: "verb, thread action" }),
+            label: gt({ context: "verb, thread action" })`Unpin`,
             symbol: "pin.slash",
             color: "orange",
           }
         : {
             id: "pin",
-            label: gt("Pin", { $context: "verb, thread action" }),
+            label: gt({ context: "verb, thread action" })`Pin`,
             symbol: "pin",
             color: "orange",
           };
     const archive: ChatSwipeAction = !settles
       ? {
           id: "archive",
-          label: gt("Archive", { $context: "verb, thread action" }),
+          label: gt({ context: "verb, thread action" })`Archive`,
           symbol: "eye.slash",
           color: "gray",
         }
       : settled
         ? {
             id: "unsettle",
-            label: gt("Unsettle", { $context: "verb, thread action" }),
+            label: gt({ context: "verb, thread action" })`Unsettle`,
             symbol: "tray.and.arrow.up",
             color: "indigo",
           }
         : {
             id: "settle",
-            label: gt("Settle", { $context: "verb, thread action" }),
+            label: gt({ context: "verb, thread action" })`Settle`,
             symbol: "archivebox",
             color: "indigo",
           };
     const snooze: ChatSwipeAction | null = snoozed
       ? {
           id: "unsnooze",
-          label: gt("Wake", { $context: "verb, end a thread's snooze" }),
+          label: gt({ context: "verb, end a thread's snooze" })`Wake`,
           symbol: "sun.max",
           color: "orange",
         }
       : snoozable
         ? {
             id: "snooze",
-            label: gt("Snooze", { $context: "verb, thread action" }),
+            label: gt({ context: "verb, thread action" })`Snooze`,
             symbol: "moon.zzz",
             // Beside a grey Hide it takes Archive's colour, so the two tiles stay apart.
             color: settles ? "gray" : "indigo",
@@ -171,9 +171,9 @@ export function useChatRowActions() {
       list.filter((action): action is ChatSwipeAction => action !== null && permitted(action.id));
     const menuTitle = (action: ChatSwipeAction) =>
       action.id === MATTER_MARK_READ_MENU_ID
-        ? gt("Mark as Read")
+        ? gt`Mark as Read`
         : action.id === "mark-unread"
-          ? gt("Mark as Unread")
+          ? gt`Mark as Unread`
           : action.label;
     const item = (action: ChatSwipeAction): MenuAction => ({
       id: action.id,
@@ -187,13 +187,13 @@ export function useChatRowActions() {
       ? [
           {
             id: "rename",
-            title: gt("Rename", { $context: "verb, thread action" }),
+            title: gt({ context: "verb, thread action" })`Rename`,
             image: "pencil",
             imageColor: menuTint(dark),
           },
           {
             id: "copy-thread-id",
-            title: gt("Copy Thread ID"),
+            title: gt`Copy Thread ID`,
             image: "doc.on.doc",
             imageColor: menuTint(dark),
           },
@@ -203,13 +203,13 @@ export function useChatRowActions() {
       ? [
           {
             id: "archive",
-            title: gt("Archive", { $context: "verb, thread action" }),
+            title: gt({ context: "verb, thread action" })`Archive`,
             image: "eye.slash",
             imageColor: menuTint(dark),
           },
           {
             id: "delete",
-            title: gt("Delete", { $context: "verb, thread action" }),
+            title: gt({ context: "verb, thread action" })`Delete`,
             image: "trash",
             imageColor: menuTint(dark, true),
             attributes: { destructive: true },
@@ -242,9 +242,9 @@ export function useChatRowActions() {
       case "archive":
         // Hide has no undo notice, so one stray tap mustn't take a chat away.
         return Dialog.confirm({
-          title: gt("Archive this chat?"),
-          message: gt("It leaves every list. This can't be undone here."),
-          confirmText: gt("Archive", { $context: "verb, thread action" }),
+          title: gt`Archive this chat?`,
+          message: gt`It leaves every list. This can't be undone here.`,
+          confirmText: gt({ context: "verb, thread action" })`Archive`,
           destructive: true,
           onConfirm: () => void actions.archiveThread(thread),
         });
@@ -275,8 +275,8 @@ export function useChatRowActions() {
       void actions.snoozeThread(thread, selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {
       Dialog.alert(
-        gt("Could not snooze thread"),
-        gt("That snooze time has passed. Choose another time."),
+        gt`Could not snooze thread`,
+        gt`That snooze time has passed. Choose another time.`,
       );
     }
   };

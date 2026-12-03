@@ -92,7 +92,7 @@ export function SearchScreen() {
     navigation.setOptions({
       headerSearchBarOptions: {
         ref: searchBar,
-        placeholder: gt("Chats and Messages"),
+        placeholder: gt`Chats and Messages`,
         placement: "stacked",
         hideWhenScrolling: false,
         autoFocus: true,
@@ -177,14 +177,14 @@ export function SearchScreen() {
           {trimmed ? (
             <MEmptyState
               symbol="magnifyingglass"
-              title={gt("No Results for “{query}”", { query: trimmed })}
-              description={gt("Check the spelling or try a project or branch name.")}
+              title={gt`No Results for “${{ query: trimmed }}”`}
+              description={gt`Check the spelling or try a project or branch name.`}
             />
           ) : (
             <MEmptyState
               symbol="magnifyingglass"
-              title={gt("Search Chats")}
-              description={gt("Find a chat by its title, project, branch or messages.")}
+              title={gt`Search Chats`}
+              description={gt`Find a chat by its title, project, branch or messages.`}
             />
           )}
         </View>
@@ -243,15 +243,15 @@ function ScopePicker(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const choices: ReadonlyArray<{ readonly value: SearchScope; readonly label: string }> = [
-    { value: "all", label: gt("All", { $context: "search scope: chats and messages" }) },
-    { value: "chats", label: gt("Chats", { $context: "search scope: chat titles" }) },
-    { value: "messages", label: gt("Messages", { $context: "search scope: message text" }) },
+    { value: "all", label: gt({ context: "search scope: chats and messages" })`All` },
+    { value: "chats", label: gt({ context: "search scope: chat titles" })`Chats` },
+    { value: "messages", label: gt({ context: "search scope: message text" })`Messages` },
   ];
   return (
     <View style={[styles.scope, { paddingHorizontal: props.margin }]}>
       <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
         <Picker
-          label={gt("Search in")}
+          label={gt`Search in`}
           selection={props.scope}
           onSelectionChange={(value: SearchScope | null) => {
             if (value === null) return;
@@ -276,12 +276,12 @@ function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin:
   const tint = useMatterTint();
   const title =
     props.kind === "recentSearches"
-      ? gt("Recent Searches")
+      ? gt`Recent Searches`
       : props.kind === "recentChats"
-        ? gt("Recent Chats")
+        ? gt`Recent Chats`
         : props.kind === "chats"
-          ? gt("Chats", { $context: "search results section: chats by title" })
-          : gt("Messages", { $context: "search results section: messages" });
+          ? gt({ context: "search results section: chats by title" })`Chats`
+          : gt({ context: "search results section: messages" })`Messages`;
   return (
     <View style={[styles.header, { paddingHorizontal: props.margin }]}>
       <MText variant="headline" accessibilityRole="header" style={styles.fill}>
@@ -290,7 +290,7 @@ function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin:
       {props.kind === "recentSearches" ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Clear Recent Searches")}
+          accessibilityLabel={gt`Clear Recent Searches`}
           onPress={() => {
             selectionHaptic();
             clearRecentSearches();
@@ -298,7 +298,7 @@ function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin:
           style={styles.headerAction}
         >
           <MText variant="subheadline" style={{ color: tint }}>
-            {gt("Clear", { $context: "removes every recent search" })}
+            {gt({ context: "removes every recent search" })`Clear`}
           </MText>
         </Pressable>
       ) : null}
@@ -320,7 +320,7 @@ function RecentSearchRow(props: {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.query}
-        accessibilityHint={gt("Searches for this again")}
+        accessibilityHint={gt`Searches for this again`}
         onPress={props.onPress}
         style={({ pressed }) => [styles.recentMain, { opacity: pressed ? 0.6 : 1 }]}
       >
@@ -331,7 +331,7 @@ function RecentSearchRow(props: {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Remove “{query}”", { query: props.query })}
+        accessibilityLabel={gt`Remove “${{ query: props.query }}”`}
         onPress={props.onRemove}
         style={[styles.remove, { marginRight: props.margin - 13 }]}
       >
@@ -351,8 +351,8 @@ function SearchStatusRow(props: {
       {props.kind === "searching" ? <ActivityIndicator /> : null}
       <MText variant="subheadline" color="secondaryLabel" style={styles.fill}>
         {props.kind === "searching"
-          ? gt("Searching messages…")
-          : gt("Couldn’t search messages. Check that your machines are connected.")}
+          ? gt`Searching messages…`
+          : gt`Couldn’t search messages. Check that your machines are connected.`}
       </MText>
     </View>
   );

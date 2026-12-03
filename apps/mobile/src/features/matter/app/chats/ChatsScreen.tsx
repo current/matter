@@ -59,25 +59,25 @@ export function ChatsScreen(props: {
       unstable_headerRightItems: () => [
         {
           type: "menu",
-          label: gt("More"),
+          label: gt`More`,
           icon: { type: "sfSymbol", name: "ellipsis" },
           menu: {
             items: [
               {
                 type: "action",
-                label: gt("Pull Requests"),
+                label: gt`Pull Requests`,
                 icon: { type: "sfSymbol", name: PullRequestGlyph.pullRequest },
                 onPress: () => navigation.navigate("PullRequests"),
               },
               {
                 type: "action",
-                label: gt("Usage"),
+                label: gt`Usage`,
                 icon: { type: "sfSymbol", name: "gauge.with.dots.needle.33percent" },
                 onPress: () => navigation.navigate("Usage"),
               },
               {
                 type: "action",
-                label: gt("Machines"),
+                label: gt`Machines`,
                 icon: { type: "sfSymbol", name: "desktopcomputer" },
                 onPress: () =>
                   root.navigate("Main", {
@@ -169,19 +169,19 @@ function ChatsList(props: {
             <View style={styles.empty}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
-                title={gt("No Chats Yet")}
-                description={gt("Chats you start in Matter on your Mac show up here.")}
+                title={gt`No Chats Yet`}
+                description={gt`Chats you start in Matter on your Mac show up here.`}
               />
             </View>
           ) : filter.active ? (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="line.3.horizontal.decrease.circle"
-                title={gt("No Chats in {name}", { name: chatsFilterName(filter) })}
-                description={gt("Chats from other projects and machines are filtered out.")}
+                title={gt`No Chats in ${{ name: chatsFilterName(filter) }}`}
+                description={gt`Chats from other projects and machines are filtered out.`}
               >
                 <MButton
-                  title={gt("Show All Chats")}
+                  title={gt`Show All Chats`}
                   variant="tinted"
                   size="small"
                   onPress={filter.clear}
@@ -257,10 +257,10 @@ function OfflineNotice() {
       <MSymbol name="wifi.exclamationmark" size={20} color="orange" />
       <View style={styles.fill}>
         <MText variant="subheadline" weight="600">
-          {gt("Not connected")}
+          {gt`Not connected`}
         </MText>
         <MText variant="footnote" color="secondaryLabel">
-          {gt("Showing saved chats. Check your machines.")}
+          {gt`Showing saved chats. Check your machines.`}
         </MText>
       </View>
       <MSymbol name="chevron.forward" size={13} weight="semibold" color="tertiaryLabel" />
