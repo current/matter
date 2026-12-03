@@ -1,0 +1,377 @@
+import type { MenuAction } from "@react-native-menu/menu";
+import { ComposerContextId, type ModelSelection } from "@t3tools/contracts";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { describe, expect, it } from "vite-plus/test";
+
+import { m as english } from "../../../../i18n/messages";
+import type { ModelOption } from "../../../../lib/modelOptions";
+import {
+  ACCESSIBILITY_STEP,
+  BODY_RAMP,
+  buildModelMenuActions,
+  buildPlusMenuActions,
+  composerControlHeight,
+  composerEditorInset,
+  composerEditorMetrics,
+  contentSizeStep,
+  modeForAction,
+  modelForAction,
+  permissionsForAction,
+  composerRowChips,
+  rampMetrics,
+  resolveCircleKind,
+  withoutContextTokens,
+  type PlusMenuPermissions,
+} from "./composerLogic";
+
+function option(input: {
+  readonly key: string;
+  readonly provider: string;
+  readonly label: string;
+  readonly shortName?: string;
+  readonly isLegacy?: boolean;
+}): ModelOption {
+  return {
+    key: input.key,
+    label: input.label,
+    ...(input.shortName ? { shortName: input.shortName } : {}),
+    subtitle: "",
+    providerKey: input.provider,
+    providerLabel: input.provider === "claude" ? "Claude" : "Codex",
+    providerDriver: input.provider,
+    isDefault: false,
+    isLegacy: input.isLegacy ?? false,
+    capabilities: null,
+    selection: { instanceId: input.provider, model: input.key } as unknown as ModelSelection,
+  };
+}
+
+const opus = option({
+  key: "opus",
+  provider: "claude",
+  label: "Claude Opus 5.5",
+  shortName: "Opus 5.5",
+});
+const sonnet = option({ key: "sonnet", provider: "claude", label: "Claude Sonnet 5.5" });
+const legacy = option({ key: "old", provider: "claude", label: "Claude 3", isLegacy: true });
+const gpt = option({ key: "gpt", provider: "codex", label: "GPT-6" });
+
+function titles(actions: ReadonlyArray<MenuAction>): string[] {
+  return actions.flatMap((action) =>
+    action.displayInline ? titles(action.subactions ?? []) : [action.title],
+  );
+}
+
+describe("buildModelMenuActions", () => {
+  it("lists one provider's models flat with the current one checked, then More Options", () => {
+    const actions = buildModelMenuActions(
+      {
+        options: [opus, sonnet, legacy],
+        currentKey: "opus",
+        currentLabel: "Opus 5.5",
+        canChange: true,
+        hasMoreOptions: true,
+      },
+      english,
+    );
+    expect(titles(actions)).toEqual(["Opus 5.5", "Claude Sonnet 5.5", "More Options…"]);
+    expect(actions[0]?.subactions?.[0]?.state).toBe("on");
+    expect(actions[0]?.subactions?.[1]?.state).toBe("off");
+  });
+
+  it("keeps a legacy model only while it is the current one", () => {
+    const actions = buildModelMenuActions(
+      {
+        options: [opus, legacy],
+        currentKey: "old",
+        currentLabel: "Claude 3",
+        canChange: true,
+        hasMoreOptions: true,
+      },
+      english,
+    );
+    expect(titles(actions)).toContain("Claude 3");
+  });
+
+  it("groups several providers into submenus that name the current model", () => {
+    const actions = buildModelMenuActions(
+      {
+        options: [opus, sonnet, gpt],
+        currentKey: "gpt",
+        currentLabel: "GPT-6",
+        canChange: true,
+        hasMoreOptions: true,
+      },
+      english,
+    );
+    const groups = actions[0]?.subactions ?? [];
+    expect(groups.map((group) => group.title)).toEqual(["Claude", "Codex"]);
+    expect(groups[0]?.state).toBe("off");
+    expect(groups[1]).toMatchObject({ state: "on", subtitle: "GPT-6" });
+    expect(groups[1]?.subactions?.map((action) => action.title)).toEqual(["GPT-6"]);
+  });
+
+  it("disables every model when the thread can't switch", () => {
+    const actions = buildModelMenuActions(
+      {
+        options: [opus, sonnet],
+        currentKey: "opus",
+        currentLabel: "Opus 5.5",
+        canChange: false,
+        hasMoreOptions: true,
+      },
+      english,
+    );
+    expect(actions[0]?.subactions?.every((action) => action.attributes?.disabled)).toBe(true);
+  });
+
+  it("leaves out More Options where there are no model settings", () => {
+    const actions = buildModelMenuActions(
+      {
+        options: [opus, sonnet],
+        currentKey: "opus",
+        currentLabel: "Opus 5.5",
+        canChange: true,
+        hasMoreOptions: false,
+      },
+      english,
+    );
+    expect(actions.map((action) => action.title)).toEqual(["Opus 5.5", "Claude Sonnet 5.5"]);
+  });
+});
+
+describe("modelForAction", () => {
+  const model = { options: [opus, sonnet], currentKey: "opus" };
+  it("picks another model and ignores the current one and other rows", () => {
+    expect(modelForAction("model:sonnet", model)).toBe(sonnet);
+    expect(modelForAction("model:opus", model)).toBeNull();
+    expect(modelForAction("model:more", model)).toBeNull();
+    expect(modelForAction("photos", model)).toBeNull();
+  });
+});
+
+describe("buildPlusMenuActions", () => {
+  const permissions: PlusMenuPermissions = {
+    choices: [
+      { mode: "approval-required", label: "Supervised", description: "Ask first" },
+      { mode: "full-access", label: "Full access", description: "No prompts" },
+    ],
+    current: "full-access",
+    canChange: true,
+  };
+
+  it("puts attachments nearest the +, then the model, then mode and permissions", () => {
+    const actions = buildPlusMenuActions(
+      {
+        model: {
+          options: [opus],
+          currentKey: "opus",
+          currentLabel: "Opus 5.5",
+          canChange: true,
+          hasMoreOptions: true,
+        },
+        attachmentsDisabled: false,
+        supportsFiles: true,
+        supportsCamera: true,
+        mode: { current: "plan", canChange: true },
+        permissions,
+      },
+      english,
+    );
+    expect(actions.map((section) => section.displayInline)).toEqual([true, true, true]);
+    expect(titles(actions)).toEqual([
+      "Photo Library",
+      "Take Photo",
+      "Choose Files",
+      "Model",
+      "Mode",
+      "Permissions",
+    ]);
+    const model = actions[1]?.subactions?.[0];
+    expect(model).toMatchObject({ subtitle: "Opus 5.5", image: "cpu" });
+    const mode = actions[2]?.subactions?.[0];
+    expect(mode).toMatchObject({ subtitle: "Plan", image: "checklist" });
+    expect(mode?.subactions?.map((action) => action.state)).toEqual(["off", "on", "off"]);
+  });
+
+  it("puts a draft's project rows just past the attachments", () => {
+    const actions = buildPlusMenuActions(
+      {
+        model: null,
+        attachmentsDisabled: false,
+        supportsFiles: false,
+        supportsCamera: false,
+        mode: null,
+        permissions: null,
+        project: [
+          {
+            id: "section:project",
+            title: "",
+            displayInline: true,
+            subactions: [{ id: "project", title: "Project" }],
+          },
+        ],
+      },
+      english,
+    );
+    expect(titles(actions)).toEqual(["Photo Library", "Project"]);
+  });
+
+  it("drops the camera and files rows where they aren't available and disables attaching", () => {
+    const actions = buildPlusMenuActions(
+      {
+        model: null,
+        attachmentsDisabled: true,
+        supportsFiles: false,
+        supportsCamera: false,
+        mode: null,
+        permissions: null,
+      },
+      english,
+    );
+    expect(titles(actions)).toEqual(["Photo Library"]);
+    expect(actions[0]?.subactions?.[0]?.attributes?.disabled).toBe(true);
+  });
+});
+
+describe("mode and permission actions", () => {
+  it("maps mode rows to a new mode only", () => {
+    expect(modeForAction("mode:plan", "default")).toBe("plan");
+    expect(modeForAction("mode:plan", "plan")).toBeNull();
+    expect(modeForAction("mode:other", "plan")).toBeNull();
+    expect(modeForAction("photos", "plan")).toBeNull();
+  });
+
+  it("maps permission rows to an allowed, different mode only", () => {
+    const permissions: PlusMenuPermissions = {
+      choices: [
+        { mode: "approval-required", label: "Supervised", description: "" },
+        { mode: "auto", label: "Auto", description: "", disabledReason: "Managed" },
+        { mode: "full-access", label: "Full access", description: "" },
+      ],
+      current: "full-access",
+      canChange: true,
+    };
+    expect(permissionsForAction("permissions:approval-required", permissions)).toBe(
+      "approval-required",
+    );
+    expect(permissionsForAction("permissions:auto", permissions)).toBeNull();
+    expect(permissionsForAction("permissions:full-access", permissions)).toBeNull();
+    expect(permissionsForAction("permissions:approval-required", null)).toBeNull();
+  });
+});
+
+describe("resolveCircleKind", () => {
+  const base = { showStop: false, showResume: false, hasContent: false, voiceModeAvailable: true };
+  it("prefers stop, then resume, then send, then Voice Mode", () => {
+    expect(resolveCircleKind({ ...base, showStop: true, showResume: true })).toBe("stop");
+    expect(resolveCircleKind({ ...base, showResume: true })).toBe("resume");
+    expect(resolveCircleKind({ ...base, hasContent: true })).toBe("send");
+    expect(resolveCircleKind(base)).toBe("voice");
+    expect(resolveCircleKind({ ...base, voiceModeAvailable: false })).toBe("send");
+  });
+});
+
+describe("composerRowChips", () => {
+  const base = {
+    freeWidth: 260,
+    textScale: 1,
+    accessibilitySize: false,
+    hasModePill: true,
+    hasModelChip: true,
+  };
+  it("shows both chips when they fit, the mode pill first when only one does", () => {
+    expect(composerRowChips(base)).toEqual({ modePill: true, modelChip: true });
+    expect(composerRowChips({ ...base, freeWidth: 150 })).toEqual({
+      modePill: true,
+      modelChip: false,
+    });
+    expect(composerRowChips({ ...base, freeWidth: 150, hasModePill: false })).toEqual({
+      modePill: false,
+      modelChip: true,
+    });
+    expect(composerRowChips({ ...base, freeWidth: 60 })).toEqual({
+      modePill: false,
+      modelChip: false,
+    });
+  });
+
+  it("folds both into the + menu at accessibility sizes", () => {
+    expect(composerRowChips({ ...base, freeWidth: 900, accessibilitySize: true })).toEqual({
+      modePill: false,
+      modelChip: false,
+    });
+  });
+});
+
+describe("Dynamic Type metrics", () => {
+  it("maps React Native's font scale to UIKit's Body sizes", () => {
+    expect(contentSizeStep(1)).toBe(3);
+    expect(rampMetrics(BODY_RAMP, 1)).toEqual({ fontSize: 17, lineHeight: 22 });
+    expect(rampMetrics(BODY_RAMP, 1.118)).toEqual({ fontSize: 19, lineHeight: 24 });
+    expect(contentSizeStep(1.786)).toBe(ACCESSIBILITY_STEP);
+    expect(rampMetrics(BODY_RAMP, 3.571)).toEqual({ fontSize: 53, lineHeight: 64 });
+  });
+
+  it("keeps the text row 44pt at default text and grows it to keep 8pt around a line", () => {
+    expect(composerControlHeight(22)).toBe(44);
+    expect(composerEditorInset(44, 22)).toBe(11);
+    expect(composerControlHeight(64)).toBe(80);
+    expect(composerEditorInset(80, 64)).toBe(8);
+  });
+
+  it("grows the editor a line at a time and scrolls once it reaches its cap", () => {
+    const metrics = (contentHeight: number) =>
+      composerEditorMetrics({
+        lineHeight: 22,
+        contentHeight,
+        inset: 11,
+        minHeight: 44,
+        maxLines: 4,
+        maxHeight: 400,
+      });
+    expect(metrics(0)).toEqual({ height: 44, scrollEnabled: false });
+    expect(metrics(22)).toEqual({ height: 44, scrollEnabled: false });
+    expect(metrics(66)).toEqual({ height: 88, scrollEnabled: false });
+    // The native editor reports four lines for any longer text, so the cap itself scrolls.
+    expect(metrics(88)).toEqual({ height: 110, scrollEnabled: true });
+    expect(metrics(400)).toEqual({ height: 110, scrollEnabled: true });
+  });
+
+  it("caps the editor below its line limit when the window is short", () => {
+    expect(
+      composerEditorMetrics({
+        lineHeight: 64,
+        contentHeight: 600,
+        inset: 8,
+        minHeight: 80,
+        maxLines: 6,
+        maxHeight: 200,
+      }),
+    ).toEqual({ height: 200, scrollEnabled: true });
+  });
+});
+
+describe("withoutContextTokens", () => {
+  const token = (id: string, kind: "image" | "file" = "image") =>
+    formatComposerContextReference({
+      kind,
+      contextId: ComposerContextId.make(id),
+      label: `${id}.png`,
+    });
+  const ids = new Set(["a", "b"]);
+
+  it("empties a draft that held only the dropped tokens", () => {
+    expect(withoutContextTokens(`${token("a")} ${token("b")} `, ids)).toBe("");
+  });
+
+  it("takes one joining space with each token and keeps the rest of the text", () => {
+    expect(withoutContextTokens(`Compare ${token("a")} with this`, ids)).toBe("Compare with this");
+    expect(withoutContextTokens(`Look at ${token("a")}`, ids)).toBe("Look at");
+  });
+
+  it("keeps tokens it wasn't asked to drop", () => {
+    const doc = token("d", "file");
+    expect(withoutContextTokens(`${token("a")} ${doc}`, ids)).toBe(doc);
+  });
+});

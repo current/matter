@@ -99,6 +99,8 @@ interface NativeComposerEditorProps extends ViewProps {
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly contentInsetVertical: number;
+  readonly maxLines: number;
+  readonly caretColor: string;
   readonly editable: boolean;
   readonly readOnly: boolean;
   readonly enterBehavior: string;
@@ -372,6 +374,8 @@ export function ComposerEditor({
           : bodyText.lineHeight
       }
       contentInsetVertical={contentInsetVertical}
+      maxLines={props.maxLines ?? 4}
+      caretColor={props.caretColor ?? ""}
       editable={props.editable ?? true}
       readOnly={props.readOnly ?? false}
       enterBehavior={props.enterBehavior ?? DEFAULT_COMPOSER_ENTER_BEHAVIOR}

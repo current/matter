@@ -90,7 +90,7 @@ describe("MatterComposerReplyBar component", () => {
     expect(bar.dataset.matterReplyRole).toBe("assistant");
     expect(bar.textContent).toContain("Replying to assistant");
     expect(bar.textContent).toContain(
-      "Plan Use ResponseContextRecord with extractReplyExcerpt() cleanly.",
+      "Plan. Use ResponseContextRecord with extractReplyExcerpt() cleanly.",
     );
     expect(getComputedStyle(bar).fontStyle).toBe("normal");
     expect(getComputedStyle(bar.querySelector("[data-matter-reply-bar-excerpt]")!).fontStyle).toBe(
