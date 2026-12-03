@@ -60,38 +60,94 @@ export function stripReplyMarkdownToPlainText(input: string): string {
 }
 
 const FENCE = /^\s*(?:```|~~~)/;
-const TABLE_OR_RULE = /^\s*(?:\||[-*_]{3,}\s*$)/;
+const HEADING = /^\s{0,3}#{1,6}\s/;
+const LIST_ITEM = /^\s{0,3}(?:[-*+]|\d+[.)])\s/;
+const QUOTE = /^\s{0,3}>/;
+const TABLE_ROW = /^\s*\|/;
+const RULE = /^\s{0,3}(?:[-*_]\s*){3,}$/;
+const TABLE_DIVIDER = /^:?-+:?$/;
 const ENDS_CLAUSE = /[.!?…:;,]["'”’)\]]*$/u;
 
-/**
- * Ends each line that has text after it as a clause. Flattening a message joins its lines with a
- * space, which runs a heading or list item into the next line ("Done I added…"); closed lines
- * read as sentences instead ("Done. I added…").
- */
-function closeReplyClauses(text: string): string {
-  const lines = text.split(/\r?\n/);
-  const lastText = lines.findLastIndex((line) => line.trim().length > 0 && !FENCE.test(line));
-  let fenced = false;
-  return lines
-    .map((line, index) => {
-      if (FENCE.test(line)) {
-        fenced = !fenced;
-        return line;
-      }
-      const trimmed = line.trimEnd();
-      if (fenced || index >= lastText || trimmed.trim().length === 0) return line;
-      if (TABLE_OR_RULE.test(trimmed)) return line;
-      return ENDS_CLAUSE.test(trimmed.replace(/[*_`~]+$/, "")) ? trimmed : `${trimmed}.`;
-    })
-    .join("\n");
+type ReplyBlockKind = "paragraph" | "quote" | "table" | "fence";
+
+/** A table's rows as "cell, cell" clauses, so an excerpt never shows pipes. */
+function tableToText(rows: ReadonlyArray<string>): string {
+  return rows
+    .map((row) =>
+      row
+        .split("|")
+        .map((cell) => cell.trim())
+        .filter((cell) => cell.length > 0),
+    )
+    .filter((cells) => cells.length > 0 && !cells.every((cell) => TABLE_DIVIDER.test(cell)))
+    .map((cells) => cells.join(", "))
+    .join("; ");
 }
 
-/** A single-line excerpt read as sentences, capped without splitting a surrogate pair. */
+/**
+ * A message's blocks (headings, paragraphs, list items, quotes, tables, code) as plain text, one
+ * per entry. A paragraph's wrapped lines stay one block, so only a block's end reads as a break.
+ */
+function replyPlainBlocks(markdown: string): Array<{ kind: ReplyBlockKind; text: string }> {
+  const blocks: Array<{ kind: ReplyBlockKind; lines: string[] }> = [];
+  let current: { kind: ReplyBlockKind; lines: string[] } | null = null;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (current?.kind === "fence") {
+      current.lines.push(line);
+      if (FENCE.test(line)) current = null;
+      continue;
+    }
+    if (line.trim().length === 0 || RULE.test(line)) {
+      current = null;
+    } else if (FENCE.test(line)) {
+      current = { kind: "fence", lines: [line] };
+      blocks.push(current);
+    } else if (HEADING.test(line)) {
+      blocks.push({ kind: "paragraph", lines: [line] });
+      current = null;
+    } else {
+      const kind: ReplyBlockKind = TABLE_ROW.test(line)
+        ? "table"
+        : QUOTE.test(line)
+          ? "quote"
+          : "paragraph";
+      const continues =
+        current !== null &&
+        current.kind === kind &&
+        !(kind === "paragraph" && LIST_ITEM.test(line));
+      if (continues) {
+        current!.lines.push(line);
+      } else {
+        current = { kind, lines: [line] };
+        blocks.push(current);
+      }
+    }
+  }
+  return blocks
+    .map((block) => ({
+      kind: block.kind,
+      text:
+        block.kind === "table"
+          ? tableToText(block.lines)
+          : stripReplyMarkdownToPlainText(block.lines.join("\n")),
+    }))
+    .filter((block) => block.text.length > 0);
+}
+
+/**
+ * A single-line excerpt, capped without splitting a surrogate pair. Each prose block but the last
+ * ends as a clause, so a heading or list item doesn't run into the next line ("Done. I added…").
+ */
 export function extractReplyExcerpt(
   rawText: string,
   maxChars: number = MATTER_REPLY_EXCERPT_MAX_CHARS,
 ): string {
-  const plain = stripReplyMarkdownToPlainText(closeReplyClauses(rawText));
+  const blocks = replyPlainBlocks(rawText);
+  const plain = blocks
+    .map(({ kind, text }, index) =>
+      index === blocks.length - 1 || kind === "fence" || ENDS_CLAUSE.test(text) ? text : `${text}.`,
+    )
+    .join(" ");
   if (plain.length === 0 || maxChars <= 0) return "";
   if (plain.length <= maxChars) return plain;
   let end = Math.max(1, maxChars - 1);
@@ -162,7 +218,10 @@ export function buildMatterReplyRecord(input: {
     readonly environmentId?: EnvironmentId;
   }>;
 }): ResponseContextRecord | null {
-  const plain = stripReplyMarkdownToPlainText(closeReplyClauses(input.text));
+  // Blocks stay apart so an excerpt can end each as a clause; the words are the message's own.
+  const plain = replyPlainBlocks(input.text)
+    .map((block) => block.text)
+    .join("\n\n");
   const source = plain || input.text;
   const rawStart = source.length - source.trimStart().length;
   let rawEnd = Math.min(source.trimEnd().length, rawStart + REPLY_OPENING_LENGTH);

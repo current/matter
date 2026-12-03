@@ -348,6 +348,9 @@ function ChatUserRow(props: {
             style={[styles.bubble, { maxWidth: bubbleWidth }]}
           >
             <Text
+              // Fabric re-measures scaled text only when a prop changes, so a live text size
+              // change would leave the bubble at its old size.
+              key={fontScale}
               style={[
                 styles.bubbleText,
                 {
@@ -726,7 +729,7 @@ function ChatReplyHeader(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Replying to {author}: {excerpt}", { author, excerpt })}
+      accessibilityLabel={gt("In reply to {author}: {excerpt}", { author, excerpt })}
       accessibilityHint={gt("Shows the quoted message")}
       hitSlop={{ top: 10, bottom: 6, left: 10, right: 10 }}
       onPress={() => {
