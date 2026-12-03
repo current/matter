@@ -48,11 +48,13 @@ export interface ChatPreviewRun {
 const HEADING = /^\s{0,3}#{1,6}\s+/;
 const QUOTE = /^\s*>/;
 const ORDERED = /^\s*(\d+)\.\s+/;
-const INLINE_CODE = /(`+)([^\n]+?)\1(?!`)/g;
+const INLINE_CODE = /(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)/g;
 /** Private-use marks that hold an inline code span's place while the line's markup is stripped. */
 const CODE_MARK = /\uE000(\d+)\uE001/;
 /** More than a preview can show at any width, so a long reply builds only what lifts. */
-const PREVIEW_SOURCE_CHARS = 2000;
+export const PREVIEW_SOURCE_CHARS = 2000;
+/** Where a streaming reply's preview may end: a line break or a finished sentence. */
+const STREAM_BREAK = /\n|[.!?](?=\s)|[。！？]/g;
 
 type PreviewSpan = { readonly kind: ChatPreviewRun["kind"]; readonly text: string };
 
@@ -135,6 +137,22 @@ export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
     gap = false;
   }
   return runs;
+}
+
+/**
+ * The part of a reply its preview reads. A streaming reply's preview ends at its last finished
+ * line or sentence, so it changes a few times a paragraph rather than with every token, and stops
+ * changing once past what a preview can show.
+ */
+export function chatPreviewSource(markdown: string, streaming: boolean): string {
+  if (!streaming) {
+    const end = markdown.indexOf("\n", PREVIEW_SOURCE_CHARS);
+    return end === -1 ? markdown : markdown.slice(0, end);
+  }
+  const head = markdown.slice(0, PREVIEW_SOURCE_CHARS);
+  let end = 0;
+  for (const match of head.matchAll(STREAM_BREAK)) end = match.index + 1;
+  return end > 0 ? head.slice(0, end) : head;
 }
 
 const MARKDOWN_PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g;

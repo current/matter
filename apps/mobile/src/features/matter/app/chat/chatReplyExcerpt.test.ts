@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chatPlainTextMarkdown, chatPreviewRuns, chatReplyExcerpt } from "./chatReplyExcerpt";
+import {
+  chatPlainTextMarkdown,
+  chatPreviewRuns,
+  chatPreviewSource,
+  chatReplyExcerpt,
+} from "./chatReplyExcerpt";
 
 describe("chatReplyExcerpt", () => {
   it("ends a heading and list items as sentences instead of running them together", () => {
@@ -85,6 +90,35 @@ describe("chatPreviewRuns", () => {
       Array.from({ length: 400 }, (_, index) => `Line ${index}`).join("\n"),
     );
     expect(runs.map((run) => run.text).join("").length).toBe(2000);
+  });
+
+  it("pairs a backtick run only with one of the same length", () => {
+    expect(chatPreviewRuns("a ` b ``c`` d")).toEqual([
+      { kind: "text", text: "a ` b " },
+      { kind: "inlineCode", text: "c" },
+      { kind: "text", text: " d" },
+    ]);
+  });
+});
+
+describe("chatPreviewSource", () => {
+  it("ends a streaming reply's preview at its last finished line or sentence", () => {
+    expect(chatPreviewSource("First line\nSecond is half wri", true)).toBe("First line\n");
+    expect(chatPreviewSource("One sentence. Another is half", true)).toBe("One sentence.");
+    expect(chatPreviewSource("No sentence has ended yet", true)).toBe("No sentence has ended yet");
+  });
+
+  it("stops changing once a streaming reply is past what a preview shows", () => {
+    const long = `${"word ".repeat(500)}`;
+    expect(chatPreviewSource(`${long}more.`, true)).toBe(
+      chatPreviewSource(`${long}more. And more`, true),
+    );
+  });
+
+  it("reads a finished reply up to the line that crosses the cap", () => {
+    const text = `${"a".repeat(2100)}\nnext`;
+    expect(chatPreviewSource(text, false)).toBe("a".repeat(2100));
+    expect(chatPreviewSource("short", false)).toBe("short");
   });
 });
 

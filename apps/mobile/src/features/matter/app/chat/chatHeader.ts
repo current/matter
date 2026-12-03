@@ -30,6 +30,7 @@ import {
 } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
 import { useMatterNavigation, type ChatParams } from "../navigation/matterRoutes";
+import { CHAT_GROUND } from "./chatColors";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
 type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>["icon"]>;
@@ -249,6 +250,8 @@ export function useChatHeader(chat: ChatParams) {
       title,
       unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
       unstable_headerRightItems: () => items,
+      // The grey ground under the bar's glass from the push on, not white until the view mounts.
+      contentStyle: { backgroundColor: CHAT_GROUND },
     } as NativeStackNavigationOptions);
   }, [navigation, title, subtitle, items]);
 }

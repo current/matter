@@ -12,15 +12,7 @@ import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  DynamicColorIOS,
-  Pressable,
-  Share,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
   ReduceMotion,
@@ -35,6 +27,7 @@ import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
 import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
 import { withChipIcon } from "../../../../native/useEnrichedLinkVariants";
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useLiveThreadLinkLabels, useThreadChipIcons } from "../../../../state/entities";
 import { useModelMentions } from "../../../../state/model-mentions";
 import { useLinkedEnvironments } from "../../../../state/peerLinks";
@@ -50,6 +43,7 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { ChatAttachments } from "./ChatAttachments";
+import { BUBBLE_COLOR, BUBBLE_HEX } from "./chatColors";
 import {
   ChatMessageMenu,
   chatMessageAccessibility,
@@ -57,11 +51,14 @@ import {
   type ChatMessageMenuItem,
 } from "./ChatMessageMenu";
 import {
+  PREVIEW_SOURCE_CHARS,
   chatPreviewRuns,
+  chatPreviewSource,
   chatReplyExcerpt,
   closeReplyClauses,
   type ChatPreviewRun,
 } from "./chatReplyExcerpt";
+import { textExceedsHeight } from "./chatTextMetrics";
 import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
@@ -83,8 +80,6 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace } from "../ui/tokens";
 
-/** Messages' incoming grey: a step off the page in light mode, a lifted grey in dark. */
-const BUBBLE_COLOR = DynamicColorIOS({ light: "#E9E9EB", dark: "#262628" });
 const BUBBLE_MAX_FRACTION = 0.8;
 const BUBBLE_FOLD_LINES = 14;
 const BUBBLE_FOLD_CHARS = 900;
@@ -253,32 +248,34 @@ function ChatUserRow(props: {
   const canReply = transcript.canReply && props.pending === null;
   const { itemId } = props;
   const menu = useMessageMenu(
-    bubbleText,
+    () => bubbleText,
     false,
     canReply && itemId !== null
-      ? () =>
-          replyToMatterMessage({
-            role: "user",
-            environmentId: transcript.environmentId,
-            threadId: transcript.threadId,
-            messageId: props.messageId,
-            itemId,
-            text: closeReplyClauses(bubbleText),
-          })
+      ? {
+          disabled: false,
+          onPress: () =>
+            replyToMatterMessage({
+              role: "user",
+              environmentId: transcript.environmentId,
+              threadId: transcript.threadId,
+              messageId: props.messageId,
+              itemId,
+              text: closeReplyClauses(bubbleText),
+            }),
+        }
       : null,
   );
   const { height: windowHeight, fontScale } = useWindowDimensions();
   const scale = Math.max(fontScale, 1);
-  // Chosen from the text, not a layout pass, so the menu's SwiftUI view never switches type.
-  const tall =
-    long ||
-    estimatedTextHeight(
-      bubbleText,
-      bubbleWidth - BUBBLE_INSET_X * 2,
-      transcript.markdownStyle.fontSize * scale,
-      transcript.markdownStyle.lineHeight * scale,
-    ) >
-      windowHeight * TALL_FRACTION;
+  // Chosen from the whole text, not a layout pass, so the menu's SwiftUI view never switches type.
+  const tall = textExceedsHeight(bubbleText, {
+    width: bubbleWidth - BUBBLE_INSET_X * 2,
+    fontSize: transcript.markdownStyle.fontSize * scale,
+    lineHeight: transcript.markdownStyle.lineHeight * scale,
+    limit: windowHeight * TALL_FRACTION,
+  });
+  // The lifted bubble takes the width the bubble has at rest.
+  const [shownWidth, setShownWidth] = useState(bubbleWidth);
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -315,10 +312,21 @@ function ChatUserRow(props: {
       {bubbleText.length > 0 ? (
         <ChatMessageMenu
           items={menu}
-          preview={tall ? { runs: [{ kind: "text", text: bubbleText }], width: bubbleWidth } : null}
+          preview={
+            tall
+              ? {
+                  runs: [{ kind: "text", text: bubbleText.slice(0, PREVIEW_SOURCE_CHARS) }],
+                  width: Math.min(shownWidth, bubbleWidth),
+                  fontSize: transcript.markdownStyle.fontSize,
+                  fontFamily: transcript.markdownStyle.fontFamily,
+                  bubble: BUBBLE_HEX,
+                }
+              : null
+          }
           style={{ maxWidth: bubbleWidth }}
         >
           <View
+            onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
             {...chatMessageAccessibility(
               gt("{sender}: {message}", {
                 sender:
@@ -467,28 +475,41 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
       : NO_TEXT_ATOM,
   );
   const text = liveText ?? item.text;
+  const { environmentId, threadId } = transcript;
+  // Actions read the text as they run, so a token never changes the menu's native props.
+  const read = () =>
+    (item.streaming
+      ? appAtomRegistry.get(
+          environmentThreadDetails.assistantMessageTextAtom({ environmentId, threadId }, item.id),
+        )
+      : null) ?? item.text;
   const menu = useMessageMenu(
-    text,
+    read,
     true,
-    transcript.canReply && !item.streaming
-      ? () =>
-          replyToMatterMessage({
-            role: "assistant",
-            environmentId: transcript.environmentId,
-            threadId: transcript.threadId,
-            messageId: item.messageId,
-            itemId: item.id,
-            text: closeReplyClauses(text),
-          })
+    transcript.canReply
+      ? {
+          // Listed while it streams, so the open menu keeps its shape when the reply ends.
+          disabled: item.streaming,
+          onPress: () =>
+            replyToMatterMessage({
+              role: "assistant",
+              environmentId,
+              threadId,
+              messageId: item.messageId,
+              itemId: item.id,
+              text: closeReplyClauses(read()),
+            }),
+        }
       : null,
   );
   const hasText = text.trim().length > 0;
-  const parsed = chatPreviewRuns(text);
+  const source = chatPreviewSource(text, item.streaming);
+  const parsed = chatPreviewRuns(source);
   // A reply that is only an image or a rule has no text to lift; its source stands in.
   const runs: ChatPreviewRun[] =
     parsed.length > 0 || !hasText
       ? parsed
-      : [{ kind: "quote", text: text.includes("![") ? gt("Image") : text.trim() }];
+      : [{ kind: "quote", text: source.includes("![") ? gt("Image") : source.trim() }];
   return (
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
       <MatterReplyHighlight messageId={item.messageId} />
@@ -496,7 +517,12 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
         // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
         <ChatMessageMenu
           items={menu}
-          preview={{ runs, width: transcript.columnWidth }}
+          preview={{
+            runs,
+            width: transcript.columnWidth,
+            fontSize: transcript.markdownStyle.fontSize,
+            fontFamily: transcript.markdownStyle.fontFamily,
+          }}
           style={{ width: transcript.columnWidth }}
         >
           <View style={{ width: transcript.columnWidth }}>
@@ -523,7 +549,13 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
       ) : null}
       {hasText ? (
         <View
-          {...chatMessageActionsElement(gt("Message actions"), gt("Cancel"), menu)}
+          {...chatMessageActionsElement(
+            gt("Actions for this message", {
+              $context: "a VoiceOver button after an agent's chat message that lists its actions",
+            }),
+            gt("Cancel"),
+            menu,
+          )}
           pointerEvents="none"
           style={styles.voiceOverActions}
         />
@@ -534,9 +566,9 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
 
 /** Reply, Copy, Select Text and Share: what touch and hold offers on a message. */
 function useMessageMenu(
-  text: string,
+  read: () => string,
   markdown: boolean,
-  reply: (() => void) | null,
+  reply: { readonly onPress: () => void; readonly disabled: boolean } | null,
 ): ChatMessageMenuItem[] {
   const gt = useGT();
   const { onSelectText } = useChatTranscript();
@@ -545,20 +577,20 @@ function useMessageMenu(
       id: "copy",
       title: gt("Copy"),
       symbol: "doc.on.doc",
-      onPress: () => copyTextWithHaptic(text),
+      onPress: () => copyTextWithHaptic(read()),
     },
     {
       id: "select",
       title: gt("Select Text"),
       symbol: "text.cursor",
-      onPress: () => onSelectText({ text, markdown }),
+      onPress: () => onSelectText({ text: read(), markdown }),
     },
     {
       id: "share",
       title: gt("Share"),
       symbol: "square.and.arrow.up",
       onPress: () =>
-        void Share.share({ message: text }).catch((cause: unknown) =>
+        void Share.share({ message: read() }).catch((cause: unknown) =>
           console.error("Failed to share message.", cause),
         ),
     },
@@ -566,7 +598,13 @@ function useMessageMenu(
   return reply === null
     ? items
     : [
-        { id: "reply", title: gt("Reply"), symbol: "arrowshape.turn.up.left", onPress: reply },
+        {
+          id: "reply",
+          title: gt("Reply"),
+          symbol: "arrowshape.turn.up.left",
+          onPress: reply.onPress,
+          ...(reply.disabled ? { disabled: true } : {}),
+        },
         ...items,
       ];
 }
@@ -576,15 +614,6 @@ const TALL_FRACTION = 0.5;
 
 /** A bubble's padding beside its text. */
 const BUBBLE_INSET_X = 14;
-/** An average character's width in ems, close enough to tell a short message from a tall one. */
-const AVERAGE_CHAR_EM = 0.5;
-
-function estimatedTextHeight(text: string, width: number, fontSize: number, lineHeight: number) {
-  const perLine = Math.max(1, Math.floor(width / (fontSize * AVERAGE_CHAR_EM)));
-  let lines = 0;
-  for (const line of text.split("\n")) lines += Math.max(1, Math.ceil(line.length / perLine));
-  return lines * lineHeight;
-}
 
 export function ChatAssistantMarkdown(props: { readonly markdown: string }) {
   const transcript = useChatTranscript();

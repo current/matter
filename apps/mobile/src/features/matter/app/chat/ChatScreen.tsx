@@ -9,7 +9,8 @@ import {
 } from "@t3tools/contracts";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { runOnJS, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import {
@@ -31,7 +32,7 @@ import {
   type ChatParams,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
-import { MatterColors } from "../ui/tokens";
+import { CHAT_GROUND } from "./chatColors";
 import { ChatComposerDock } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
 import { ChatTranscript } from "./ChatTranscript";
@@ -88,6 +89,24 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   const [sending, setSending] = useState(false);
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
+  const keyboard = useReanimatedKeyboardAnimation();
+  // The composer growing (more lines, a reply, a notice) keeps the newest message above it
+  // while the reader follows the end. A moving keyboard lifts the list itself; once it
+  // settles, the composer's final height is followed too.
+  const followEnd = () => {
+    requestAnimationFrame(() => {
+      const list = listRef.current;
+      const progress = keyboard.progress.get();
+      if (list === null || freeze.get() || (progress > 0 && progress < 1)) return;
+      if (list.getState().isFollowingEnd) void list.scrollToEnd({ animated: false });
+    });
+  };
+  useAnimatedReaction(
+    () => keyboard.progress.value === 0 || keyboard.progress.value === 1,
+    (settled, wasSettled) => {
+      if (settled && wasSettled === false) runOnJS(followEnd)();
+    },
+  );
   const root = useMatterRootNavigation();
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
@@ -116,6 +135,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
         <ChatComposerDock
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
+          onResize={followEnd}
           scrollMessageToEnd={scrollMessageToEnd}
           freeze={freeze}
           onSendingChange={setSending}
@@ -138,5 +158,5 @@ function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: MatterColors.background },
+  screen: { flex: 1, backgroundColor: CHAT_GROUND },
 });

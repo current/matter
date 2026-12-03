@@ -38,10 +38,10 @@ import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
+import { CHAT_GROUND_RGB } from "./chatColors";
 import { ChatComposer } from "./ChatComposer";
 import { useMatterMotion } from "./chatMotion";
 import { JumpToLatestButton } from "./JumpToLatestButton";
-import { useLayoutMargin } from "../ui/tokens";
 
 const PANEL_ENTERING = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
 const PANEL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
@@ -55,6 +55,8 @@ export function ChatComposerDock(props: {
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
+  /** The dock's height changed. */
+  readonly onResize: () => void;
   readonly scrollMessageToEnd: (options: {
     readonly animated: boolean;
     readonly closeKeyboard: boolean;
@@ -66,7 +68,6 @@ export function ChatComposerDock(props: {
 }) {
   const { thread } = props;
   const { reduced } = useMatterMotion();
-  const margin = useLayoutMargin();
   const windowHeight = useWindowDimensions().height;
   const composerBottomInset = useComposerBottomInset();
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -125,7 +126,10 @@ export function ChatComposerDock(props: {
   };
 
   const measureOverlay = (event: LayoutChangeEvent) => {
-    props.contentInsetEndAdjustment.set(event.nativeEvent.layout.height);
+    const { height } = event.nativeEvent.layout;
+    if (height === props.contentInsetEndAdjustment.get()) return;
+    props.contentInsetEndAdjustment.set(height);
+    props.onResize();
   };
 
   return (
@@ -141,7 +145,7 @@ export function ChatComposerDock(props: {
             <JumpToLatestButton
               visible={props.jumpVisible}
               onPress={props.onJumpToLatest}
-              style={[styles.jump, { right: margin }]}
+              style={styles.jump}
             />
             <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
               <ThreadHandoffCard thread={shell} />
@@ -237,7 +241,7 @@ export function ChatComposerDock(props: {
  * through its margins and the strip below it. Static: it never repaints while the list scrolls.
  */
 function ComposerBackdrop() {
-  const page = useColorScheme() === "dark" ? "0, 0, 0" : "255, 255, 255";
+  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
   return (
     <View
       pointerEvents="none"
@@ -255,6 +259,7 @@ const styles = StyleSheet.create({
   backdrop: { position: "absolute", left: 0, right: 0, top: 12, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
-  jump: { position: "absolute", bottom: "100%", marginBottom: 12 },
+  // Centred over the composer, clear of its corners and of what folds open above it.
+  jump: { position: "absolute", bottom: "100%", marginBottom: 16, alignSelf: "center" },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });
