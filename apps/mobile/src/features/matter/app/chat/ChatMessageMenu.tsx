@@ -54,7 +54,7 @@ export function ChatMessageMenu(props: {
                 font({ textStyle: "body" }),
                 lineLimit(PREVIEW_LINES),
                 padding({ all: PREVIEW_INSET }),
-                frame({ width: preview.width, alignment: "topLeading" }),
+                frame({ maxWidth: preview.width, alignment: "topLeading" }),
               ]}
             >
               {preview.text}

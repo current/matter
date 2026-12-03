@@ -441,10 +441,12 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
       : null,
   );
   const tall = useTallMessage();
+  const hasText = text.trim().length > 0;
+  const lift = Math.min(LIFT_INSET, transcript.margin);
   return (
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
-      <MatterReplyHighlight messageId={item.messageId} />
-      {text.trim().length > 0 ? (
+      {hasText ? null : <MatterReplyHighlight messageId={item.messageId} />}
+      {hasText ? (
         // A streaming reply has no menu yet; it keeps the host so its text never remounts.
         <ChatMessageMenu
           items={item.streaming ? [] : menu}
@@ -453,15 +455,35 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
               ? { text: chatPreviewText(text), width: transcript.columnWidth }
               : null
           }
-          style={{ width: transcript.columnWidth }}
+          style={{
+            width: transcript.columnWidth + lift * 2,
+            marginHorizontal: -lift,
+            marginVertical: -LIFT_INSET_VERTICAL,
+          }}
         >
-          <View onLayout={tall.onLayout} style={{ width: transcript.columnWidth }}>
-            <MatterStreamingMessageScope
-              streaming={item.streaming}
-              imageWidth={transcript.columnWidth}
-            >
-              <ChatAssistantMarkdown markdown={text} />
-            </MatterStreamingMessageScope>
+          {/* The page colour, invisible at rest, is the card the reply lifts on. */}
+          <View style={[styles.assistantLift, { paddingHorizontal: lift }]}>
+            <View onLayout={tall.onLayout} style={{ width: transcript.columnWidth }}>
+              {/* The highlight reaches 4pt past its box; this box takes it out to the card's edge. */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  left: 4 - lift,
+                  right: 4 - lift,
+                  top: 4 - LIFT_INSET_VERTICAL,
+                  bottom: 4 - LIFT_INSET_VERTICAL,
+                }}
+              >
+                <MatterReplyHighlight messageId={item.messageId} />
+              </View>
+              <MatterStreamingMessageScope
+                streaming={item.streaming}
+                imageWidth={transcript.columnWidth}
+              >
+                <ChatAssistantMarkdown markdown={text} />
+              </MatterStreamingMessageScope>
+            </View>
           </View>
         </ChatMessageMenu>
       ) : null}
@@ -518,6 +540,10 @@ function useMessageMenu(
         ...items,
       ];
 }
+
+/** How far a reply's lift card reaches past its text. */
+const LIFT_INSET = 12;
+const LIFT_INSET_VERTICAL = 6;
 
 /** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
 const TALL_FRACTION = 0.5;
@@ -811,6 +837,7 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   captionFold: { overflow: "hidden", alignItems: "flex-end" },
+  assistantLift: { paddingVertical: LIFT_INSET_VERTICAL, backgroundColor: MatterColors.background },
   assistantAttachments: { paddingTop: 8 },
   details: { paddingVertical: 4 },
   detailsSummary: {
