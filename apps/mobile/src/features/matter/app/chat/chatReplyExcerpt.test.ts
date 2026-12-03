@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chatReplyExcerpt } from "./chatReplyExcerpt";
+import { chatPreviewText, chatReplyExcerpt } from "./chatReplyExcerpt";
 
 describe("chatReplyExcerpt", () => {
   it("ends a heading and list items as sentences instead of running them together", () => {
@@ -21,5 +21,43 @@ describe("chatReplyExcerpt", () => {
 
   it("leaves code blocks alone", () => {
     expect(chatReplyExcerpt("Run this\n```sh\nvp test\n```")).toBe("Run this. vp test");
+  });
+});
+
+describe("chatPreviewText", () => {
+  it("keeps a reply's lines, bullets, code and table rows readable without markup", () => {
+    const text = [
+      "## Done",
+      "I added `clamp` next to **sum**.",
+      "",
+      "- Reads the manifest first",
+      "",
+      "```ts",
+      "clamp(12, 0, 10); // 10",
+      "```",
+      "",
+      "| Step | Tool |",
+      "| --- | --- |",
+      "| Read | `read` |",
+    ].join("\n");
+    expect(chatPreviewText(text)).toBe(
+      [
+        "Done",
+        "I added clamp next to sum.",
+        "",
+        "• Reads the manifest first",
+        "",
+        "clamp(12, 0, 10); // 10",
+        "",
+        "Step · Tool",
+        "Read · read",
+      ].join("\n"),
+    );
+  });
+
+  it("drops details tags but keeps their summary", () => {
+    expect(chatPreviewText("<details><summary>Log</summary>\n\nline\n</details>")).toBe(
+      "Log\n\nline",
+    );
   });
 });

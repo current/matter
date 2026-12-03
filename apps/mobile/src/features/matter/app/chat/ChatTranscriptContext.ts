@@ -24,6 +24,15 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
+  /** Opens a message on a sheet where its text can be selected. */
+  readonly onSelectText: (selection: ChatTextSelection) => void;
+}
+
+/** A message whose text is being selected. */
+export interface ChatTextSelection {
+  readonly text: string;
+  /** A reply's markdown, drawn as the transcript draws it; otherwise the bubble's plain text. */
+  readonly markdown: boolean;
 }
 
 export const ChatTranscriptContext = createContext<ChatTranscriptValue | null>(null);
