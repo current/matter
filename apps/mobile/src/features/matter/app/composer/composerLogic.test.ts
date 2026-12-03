@@ -7,7 +7,7 @@ import { m as english } from "../../../../i18n/messages";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import {
   ACCESSIBILITY_STEP,
-  BODY_RAMP,
+  SUBHEADLINE_RAMP,
   buildModelMenuActions,
   buildPlusMenuActions,
   composerControlHeight,
@@ -305,12 +305,12 @@ describe("composerRowChips", () => {
 });
 
 describe("Dynamic Type metrics", () => {
-  it("maps React Native's font scale to UIKit's Body sizes", () => {
+  it("maps React Native's font scale to UIKit's Subheadline sizes", () => {
     expect(contentSizeStep(1)).toBe(3);
-    expect(rampMetrics(BODY_RAMP, 1)).toEqual({ fontSize: 17, lineHeight: 22 });
-    expect(rampMetrics(BODY_RAMP, 1.118)).toEqual({ fontSize: 19, lineHeight: 24 });
+    expect(rampMetrics(SUBHEADLINE_RAMP, 1)).toEqual({ fontSize: 15, lineHeight: 20 });
+    expect(rampMetrics(SUBHEADLINE_RAMP, 1.118)).toEqual({ fontSize: 17, lineHeight: 22 });
     expect(contentSizeStep(1.786)).toBe(ACCESSIBILITY_STEP);
-    expect(rampMetrics(BODY_RAMP, 3.571)).toEqual({ fontSize: 53, lineHeight: 64 });
+    expect(rampMetrics(SUBHEADLINE_RAMP, 3.571)).toEqual({ fontSize: 49, lineHeight: 58 });
   });
 
   it("keeps the text row 44pt at default text and grows it to keep 8pt around a line", () => {

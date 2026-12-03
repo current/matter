@@ -351,7 +351,10 @@ export function ComposerEditor({
       }
     },
   }));
-  const themeJson = JSON.stringify(createNativeComposerTheme(theme));
+  const themeJson = JSON.stringify({
+    ...createNativeComposerTheme(theme),
+    ...(props.placeholderColor ? { placeholder: props.placeholderColor } : {}),
+  });
   const resolvedTextStyle = StyleSheet.flatten(textStyle) ?? {};
   return (
     <NativeView

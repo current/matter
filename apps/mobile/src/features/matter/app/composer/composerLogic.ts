@@ -348,10 +348,10 @@ const FONT_SCALE_STEPS = [
   0.823, 0.882, 0.941, 1, 1.118, 1.235, 1.353, 1.786, 2.143, 2.643, 3.143, 3.571,
 ] as const;
 
-/** Apple's Body style, the composer's text (17/22 at the default size), xSmall to AX5. */
-export const BODY_RAMP: TextRamp = {
-  sizes: [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53],
-  leading: [19, 20, 21, 22, 24, 27, 29, 34, 40, 48, 56, 64],
+/** Apple's Subheadline style, the composer's text (15/20 at the default size, as in Sleeve). */
+export const SUBHEADLINE_RAMP: TextRamp = {
+  sizes: [12, 13, 14, 15, 17, 19, 21, 25, 30, 36, 42, 49],
+  leading: [16, 18, 19, 20, 22, 24, 28, 31, 37, 43, 53, 58],
 };
 
 /** Apple's Footnote style, xSmall to AX5. */

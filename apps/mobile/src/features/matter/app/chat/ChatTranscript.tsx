@@ -95,9 +95,10 @@ function pendingMessage(
 const hasCard = (type: string) => MATTER_CHAT_CARDS[type] !== undefined;
 
 // The composer floats over the list, which keeps UIKit from finding it for the bar's scroll edge.
-// The transcript runs under the composer; the soft bottom edge blurs what passes beneath it.
+// The transcript runs under the composer; the soft bottom edge blurs what passes beneath it. The
+// top is soft too: the automatic edge draws a hard band with a hairline under the bar's glass.
 const CHAT_SCROLL_EDGES = {
-  top: "automatic",
+  top: "soft",
   bottom: "soft",
   left: "hidden",
   right: "hidden",
