@@ -1,16 +1,15 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useLayoutEffect, useState, type ReactElement } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useGT } from "gt-react-native";
+import { useLayoutEffect, type ReactElement } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
-import { matterTimelineSectionLabel } from "../../timeline/matterTimelineCopy";
-import { setMatterTimelineFold } from "../../timeline/matterTimelineFolds";
+import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { ChatView } from "../chat/ChatScreen";
 import {
   useMatterNavigation,
   useMatterRootNavigation,
@@ -18,22 +17,28 @@ import {
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
-import { selectionHaptic } from "../ui/haptics";
+import { isRegularShell } from "../navigation/createMatterShellNavigator";
+import { useShellPalette } from "../navigation/shellPalette";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MATTER_REGULAR_WIDTH, useLayoutMargin } from "../ui/tokens";
-import { ChatRow } from "./ChatRow";
-import type { ChatsListEntry } from "./chatsTimeline";
-import { useChatsTimeline } from "./useChatsTimeline";
-
-const LIST_COLUMN_WIDTH = 360;
+import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import {
+  ChatsFilterLine,
+  chatsFilterName,
+  ChatsSectionHeader,
+  ChatsUndoNotice,
+  ShowMoreRow,
+} from "./ChatsListParts";
+import { useChatRowActions } from "./chatRowActions";
+import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
 
 /**
- * Chats, newest state first. On a compact window a chat pushes over the tabs; at regular width
- * it opens beside the list, kept in the route's `selected` param so rotation keeps it.
- * `header` scrolls with the list above it (the drawer's search and sections). A host that shows
- * chats itself (the iPad sidebar) passes `onOpen` and the chat it shows as `selected`.
+ * Chats, newest state first; a chat pushes over the page. `header` scrolls with the list above
+ * it (the drawer's search and sections). A host that shows chats itself (the iPad sidebar)
+ * passes `onOpen` and the chat it shows as `selected`.
  */
 export function ChatsScreen(props: {
   readonly header?: ReactElement;
@@ -44,16 +49,7 @@ export function ChatsScreen(props: {
   const navigation = useMatterNavigation<ChatsStackParamList>();
   const root = useMatterRootNavigation();
   const route = useMatterRoute<ChatsStackParamList, "Chats">();
-  // The window's width until the screen's own arrives, so a wide launch starts split.
   const windowWidth = useWindowDimensions().width;
-  const [width, setWidth] = useState(windowWidth);
-  const hosted = props.onOpen != null;
-  const split = !hosted && width >= MATTER_REGULAR_WIDTH;
-  const selected = hosted
-    ? (props.selected ?? null)
-    : split
-      ? (route.params?.selected ?? null)
-      : null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
@@ -63,25 +59,25 @@ export function ChatsScreen(props: {
       unstable_headerRightItems: () => [
         {
           type: "menu",
-          label: gt`More`,
+          label: gt("More"),
           icon: { type: "sfSymbol", name: "ellipsis" },
           menu: {
             items: [
               {
                 type: "action",
-                label: gt`Pull Requests`,
+                label: gt("Pull Requests"),
                 icon: { type: "sfSymbol", name: PullRequestGlyph.pullRequest },
                 onPress: () => navigation.navigate("PullRequests"),
               },
               {
                 type: "action",
-                label: gt`Usage`,
+                label: gt("Usage"),
                 icon: { type: "sfSymbol", name: "gauge.with.dots.needle.33percent" },
                 onPress: () => navigation.navigate("Usage"),
               },
               {
                 type: "action",
-                label: gt`Machines`,
+                label: gt("Machines"),
                 icon: { type: "sfSymbol", name: "desktopcomputer" },
                 onPress: () =>
                   root.navigate("Main", {
@@ -99,34 +95,29 @@ export function ChatsScreen(props: {
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
     if (props.onOpen) props.onOpen(chat);
-    else if (split) navigation.setParams({ selected: chat });
     else root.navigate("Chat", chat);
   };
 
-  // One tree for both widths, so the list keeps its place when the split comes or goes.
+  // The drawer and the iPad sidebar lie on the shell's drawer grey; the Chats page is grouped.
+  const inDrawer = route.name !== "Chats";
+  const palette = useShellPalette();
+  const ground = inDrawer ? palette.drawer : MatterColors.groupedBackground;
+  const insets = useSafeAreaInsets();
+  const margin = useLayoutMargin();
+  // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
+  const noticeBottom = inDrawer ? insets.bottom + 8 : 32;
+
   return (
-    <View
-      style={split ? styles.split : styles.fill}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-    >
-      <View style={split ? [styles.listColumn, { width: LIST_COLUMN_WIDTH }] : styles.fill}>
-        <ChatsList selected={selected} onOpen={open} header={props.header} />
-      </View>
-      {split ? (
-        <View style={styles.fill}>
-          {selected ? (
-            <ChatView key={`${selected.environmentId}:${selected.threadId}`} chat={selected} />
-          ) : (
-            <View style={styles.noSelection}>
-              <MEmptyState
-                symbol="bubble.left.and.bubble.right"
-                title={gt`No Chat Selected`}
-                description={gt`Choose a chat to read it here.`}
-              />
-            </View>
-          )}
-        </View>
-      ) : null}
+    <View style={styles.fill}>
+      <ChatsList
+        selected={props.onOpen ? (props.selected ?? null) : null}
+        onOpen={open}
+        header={props.header}
+        sidebar={props.onOpen != null && isRegularShell(windowWidth)}
+        ground={ground}
+        footer={inDrawer ? insets.bottom : 0}
+      />
+      <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
   );
 }
@@ -135,117 +126,113 @@ function ChatsList(props: {
   readonly selected: ChatParams | null;
   readonly onOpen: (chat: ChatParams) => void;
   readonly header?: ReactElement | undefined;
+  /** In the iPad sidebar, rows highlight like a sidebar's. */
+  readonly sidebar: boolean;
+  readonly ground: ColorValue;
+  readonly footer: number;
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
-  const { entries, nowMs, projectByKey, empty } = useChatsTimeline();
+  const filter = useChatsFilter();
+  const timeline = useChatsTimeline(filter.scope);
+  const { entries, nowMs, projectByKey, empty, shellByKey, archived } = timeline;
   const { connectionState } = useWorkspaceConnectionState();
+  const rowActions = useChatRowActions();
   const selectedKey = props.selected
     ? `${props.selected.environmentId}:${props.selected.threadId}`
     : null;
-  const openEntry = (chat: Extract<ChatsListEntry, { type: "chat" }>) =>
+  const openEntry = (chat: ChatEntry) =>
     props.onOpen({ environmentId: chat.item.ref.environmentId, threadId: chat.item.ref.threadId });
+  const offline = connectionState !== "connected" && connectionState !== "connecting";
   return (
-    <LegendList
-      renderScrollComponent={NativeScrollView}
-      data={entries}
-      estimatedItemSize={66}
-      extraData={selectedKey}
-      recycleItems={false}
-      keyExtractor={(entry) => entry.key}
-      contentInsetAdjustmentBehavior="automatic"
-      style={styles.fill}
-      ListHeaderComponent={
-        <>
-          {props.header}
-          {connectionState === "connected" || connectionState === "connecting" ? null : (
-            <OfflineNotice />
-          )}
-        </>
-      }
-      ListEmptyComponent={
-        empty ? (
-          <View style={styles.empty}>
-            <MEmptyState
-              symbol="bubble.left.and.bubble.right"
-              title={gt`No Chats Yet`}
-              description={gt`Chats you start in Matter on your Mac show up here.`}
-            />
-          </View>
-        ) : undefined
-      }
-      renderItem={({ item: entry }) =>
-        entry.type === "section" ? (
-          <SectionHeader entry={entry} margin={margin} nowMs={nowMs} />
-        ) : (
-          <ChatRow
-            entry={entry}
-            margin={margin}
-            project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
-            selected={entry.key === selectedKey}
-            onOpen={openEntry}
-          />
-        )
-      }
-    />
-  );
-}
-
-function SectionHeader(props: {
-  readonly entry: Extract<ChatsListEntry, { type: "section" }>;
-  readonly margin: number;
-  readonly nowMs: number;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const locale = useLocale();
-  const { section, open, hiddenUnread } = props.entry;
-  const showYear =
-    section.monthStartMs !== null &&
-    new Date(section.monthStartMs).getFullYear() !== new Date(props.nowMs).getFullYear();
-  const title = matterTimelineSectionLabel(
-    { kind: section.kind, monthStartMs: section.monthStartMs, showYear },
-    locale,
-    m,
-  );
-  const content = (
     <>
-      <MText variant="title3" weight="700" style={styles.fill} accessibilityRole="header">
-        {title}
-      </MText>
-      {hiddenUnread ? (
-        <View accessibilityLabel={gt`Unread chats inside`} style={styles.sectionUnread} />
-      ) : null}
-      {section.foldable ? (
-        <MText variant="subheadline" color="secondaryLabel" tabular>
-          {open ? null : String(section.items.length)}
-        </MText>
-      ) : null}
-      {section.foldable ? (
-        <MSymbol
-          name={open ? "chevron.down" : "chevron.forward"}
-          size={13}
-          weight="semibold"
-          color="tertiaryLabel"
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={entries}
+        estimatedItemSize={66}
+        extraData={`${selectedKey}:${archived.loading}:${archived.failed}`}
+        recycleItems={false}
+        keyExtractor={(entry) => entry.key}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: props.footer }}
+        onScrollBeginDrag={closeOpenChatRow}
+        style={styles.fill}
+        ListHeaderComponent={
+          <>
+            {props.header}
+            {offline ? <OfflineNotice /> : null}
+            {empty ? null : <ChatsFilterLine filter={filter} margin={margin} />}
+          </>
+        }
+        ListEmptyComponent={
+          empty ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="bubble.left.and.bubble.right"
+                title={gt("No Chats Yet")}
+                description={gt("Chats you start in Matter on your Mac show up here.")}
+              />
+            </View>
+          ) : filter.active ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="line.3.horizontal.decrease.circle"
+                title={gt("No Chats in {name}", { name: chatsFilterName(filter) })}
+                description={gt("Chats from other projects and machines are filtered out.")}
+              >
+                <MButton
+                  title={gt("Show All Chats")}
+                  variant="tinted"
+                  size="small"
+                  onPress={filter.clear}
+                />
+              </MEmptyState>
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item: entry }) => {
+          if (entry.type === "section") {
+            return <ChatsSectionHeader entry={entry} margin={margin} nowMs={nowMs} />;
+          }
+          if (entry.type === "more") {
+            return (
+              <ShowMoreRow
+                hidden={entry.hidden}
+                loading={archived.loading}
+                failed={archived.failed}
+                margin={margin}
+                onPress={archived.showMore}
+              />
+            );
+          }
+          const shell = shellByKey.get(entry.key);
+          return (
+            <ChatRow
+              entry={entry}
+              margin={margin}
+              ground={props.ground}
+              inset={props.sidebar}
+              project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+              selected={entry.key === selectedKey}
+              onOpen={openEntry}
+              shell={shell}
+              actionsFor={rowActions.actionsFor}
+              onAction={rowActions.run}
+            />
+          );
+        }}
+      />
+      {rowActions.customSnooze ? (
+        <CustomSnoozeSheet
+          onClose={rowActions.closeCustomSnooze}
+          onSnooze={(until) => {
+            const thread = rowActions.customSnooze;
+            rowActions.closeCustomSnooze();
+            if (thread) rowActions.snooze(thread, until);
+          }}
         />
       ) : null}
     </>
-  );
-  const style = [styles.section, { paddingHorizontal: props.margin }];
-  if (!section.foldable) return <View style={style}>{content}</View>;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ expanded: open }}
-      onPress={() => {
-        selectionHaptic();
-        setMatterTimelineFold(section.id, !open);
-      }}
-      style={style}
-    >
-      {content}
-    </Pressable>
   );
 }
 
@@ -270,10 +257,10 @@ function OfflineNotice() {
       <MSymbol name="wifi.exclamationmark" size={20} color="orange" />
       <View style={styles.fill}>
         <MText variant="subheadline" weight="600">
-          {gt`Not connected`}
+          {gt("Not connected")}
         </MText>
         <MText variant="footnote" color="secondaryLabel">
-          {gt`Showing saved chats. Check your machines.`}
+          {gt("Showing saved chats. Check your machines.")}
         </MText>
       </View>
       <MSymbol name="chevron.forward" size={13} weight="semibold" color="tertiaryLabel" />
@@ -283,22 +270,7 @@ function OfflineNotice() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  split: { flex: 1, flexDirection: "row" },
-  listColumn: {
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: MatterColors.separator,
-  },
-  noSelection: { flex: 1, justifyContent: "center" },
   empty: { paddingTop: 120 },
-  section: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingTop: 20,
-    paddingBottom: 6,
-    minHeight: 44,
-  },
-  sectionUnread: { width: 8, height: 8, borderRadius: 4, backgroundColor: MatterColors.blue },
   notice: {
     flexDirection: "row",
     alignItems: "center",
