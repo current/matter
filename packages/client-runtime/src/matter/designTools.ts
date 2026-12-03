@@ -1,4 +1,4 @@
-import { msg, part, plural, select, type M, type Msg } from "gt-i18n";
+import { msg, part, plural, select, type M, type Msg, n } from "gt-i18n";
 
 interface DesignToolCopy {
   readonly row: (status: "inProgress" | "failed" | "other") => string | Msg;
@@ -22,7 +22,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Read the design guide", other: part`Read the design guide ${{ count }} times` },
+          { one: "Read the design guide", other: part`Read the design guide ${n} times` },
         )}`,
     },
   ],
@@ -41,7 +41,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Listed canvases", other: part`Listed canvases ${{ count }} times` },
+          { one: "Listed canvases", other: part`Listed canvases ${n} times` },
         )}`,
     },
   ],
@@ -58,10 +58,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Created a canvas", other: part`Created ${{ count }} canvases` },
-        )}`,
+        msg`${plural({ count }, { one: "Created a canvas", other: part`Created ${n} canvases` })}`,
     },
   ],
   [
@@ -77,10 +74,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Opened a canvas", other: part`Opened ${{ count }} canvases` },
-        )}`,
+        msg`${plural({ count }, { one: "Opened a canvas", other: part`Opened ${n} canvases` })}`,
     },
   ],
   [
@@ -96,10 +90,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Read a canvas", other: part`Read ${{ count }} canvases` },
-        )}`,
+        msg`${plural({ count }, { one: "Read a canvas", other: part`Read ${n} canvases` })}`,
     },
   ],
   [
@@ -115,10 +106,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Created a folder", other: part`Created ${{ count }} folders` },
-        )}`,
+        msg`${plural({ count }, { one: "Created a folder", other: part`Created ${n} folders` })}`,
     },
   ],
   [
@@ -134,10 +122,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Updated a canvas", other: part`Updated ${{ count }} canvases` },
-        )}`,
+        msg`${plural({ count }, { one: "Updated a canvas", other: part`Updated ${n} canvases` })}`,
     },
   ],
   [
@@ -155,7 +140,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Duplicated a canvas", other: part`Duplicated ${{ count }} canvases` },
+          { one: "Duplicated a canvas", other: part`Duplicated ${n} canvases` },
         )}`,
     },
   ],
@@ -172,10 +157,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Updated pages", other: part`Updated pages ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Updated pages", other: part`Updated pages ${n} times` })}`,
     },
   ],
   [
@@ -187,7 +169,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Adding a frame", failed: "Failed to add a frame", other: "Added a frame" },
         )}`,
       summary: (count) =>
-        msg`${plural({ count }, { one: "Added a frame", other: part`Added ${{ count }} frames` })}`,
+        msg`${plural({ count }, { one: "Added a frame", other: part`Added ${n} frames` })}`,
     },
   ],
   [
@@ -199,10 +181,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Reading layers", failed: "Failed to read layers", other: "Read layers" },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Read layers", other: part`Read layers ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Read layers", other: part`Read layers ${n} times` })}`,
     },
   ],
   [
@@ -216,7 +195,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Searched layers", other: part`Searched layers ${{ count }} times` },
+          { one: "Searched layers", other: part`Searched layers ${n} times` },
         )}`,
     },
   ],
@@ -235,7 +214,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Read frame code", other: part`Read frame code ${{ count }} times` },
+          { one: "Read frame code", other: part`Read frame code ${n} times` },
         )}`,
     },
   ],
@@ -248,10 +227,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Reading styles", failed: "Failed to read styles", other: "Read styles" },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Read styles", other: part`Read styles ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Read styles", other: part`Read styles ${n} times` })}`,
     },
   ],
   [
@@ -269,7 +245,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Read the selection", other: part`Read the selection ${{ count }} times` },
+          { one: "Read the selection", other: part`Read the selection ${n} times` },
         )}`,
     },
   ],
@@ -282,10 +258,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Editing layers", failed: "Failed to edit layers", other: "Edited layers" },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Edited layers", other: part`Edited layers ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Edited layers", other: part`Edited layers ${n} times` })}`,
     },
   ],
   [
@@ -303,7 +276,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Updated the layout", other: part`Updated the layout ${{ count }} times` },
+          { one: "Updated the layout", other: part`Updated the layout ${n} times` },
         )}`,
     },
   ],
@@ -316,7 +289,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Adding a font", failed: "Failed to add a font", other: "Added a font" },
         )}`,
       summary: (count) =>
-        msg`${plural({ count }, { one: "Added a font", other: part`Added ${{ count }} fonts` })}`,
+        msg`${plural({ count }, { one: "Added a font", other: part`Added ${n} fonts` })}`,
     },
   ],
   [
@@ -332,10 +305,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Imported an asset", other: part`Imported ${{ count }} assets` },
-        )}`,
+        msg`${plural({ count }, { one: "Imported an asset", other: part`Imported ${n} assets` })}`,
     },
   ],
   [
@@ -347,10 +317,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { inProgress: "Finding icons", failed: "Failed to find icons", other: "Found icons" },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Found icons", other: part`Found icons ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Found icons", other: part`Found icons ${n} times` })}`,
     },
   ],
   [
@@ -366,10 +333,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Read comments", other: part`Read comments ${{ count }} times` },
-        )}`,
+        msg`${plural({ count }, { one: "Read comments", other: part`Read comments ${n} times` })}`,
     },
   ],
   [
@@ -387,7 +351,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
       summary: (count) =>
         msg`${plural(
           { count },
-          { one: "Replied to a comment", other: part`Replied to ${{ count }} comments` },
+          { one: "Replied to a comment", other: part`Replied to ${n} comments` },
         )}`,
     },
   ],
@@ -404,10 +368,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           },
         )}`,
       summary: (count) =>
-        msg`${plural(
-          { count },
-          { one: "Took a screenshot", other: part`Took ${{ count }} screenshots` },
-        )}`,
+        msg`${plural({ count }, { one: "Took a screenshot", other: part`Took ${n} screenshots` })}`,
     },
   ],
   [
@@ -427,7 +388,7 @@ const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, Design
           { count },
           {
             one: "Compared the design with the build",
-            other: part`Compared the design with the build ${{ count }} times`,
+            other: part`Compared the design with the build ${n} times`,
           },
         )}`,
     },

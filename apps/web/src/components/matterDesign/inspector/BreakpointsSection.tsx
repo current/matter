@@ -12,7 +12,7 @@ import {
   designBreakpointStyleAttribute,
   designBreakpointsProblem,
 } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
-import { useGT, plural, part } from "gt-react";
+import { useGT, plural, part, n } from "gt-react";
 import { MinusIcon, MonitorIcon, PlusIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 
 import { Button } from "../../ui/button";
@@ -140,8 +140,8 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
               ? gt`${plural(
                   { count },
                   {
-                    one: part`Remove ${{ name: breakpoint.name }} and its override on ${{ count }} layer`,
-                    other: part`Remove ${{ name: breakpoint.name }} and its overrides on ${{ count }} layers`,
+                    one: part`Remove ${{ name: breakpoint.name }} and its override on ${n} layer`,
+                    other: part`Remove ${{ name: breakpoint.name }} and its overrides on ${n} layers`,
                   },
                 )}`
               : gt`Remove ${{ name: breakpoint.name }}`;

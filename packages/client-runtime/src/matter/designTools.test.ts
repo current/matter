@@ -1,3 +1,4 @@
+import { mFallback } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -5,7 +6,7 @@ import {
   summarizeToolGroup,
   type WorkLogPresentationEntry,
 } from "../work-log/presentation.ts";
-import { resolveMatterDesignToolId } from "./designTools.ts";
+import { matterDesignToolSummaryLabel, resolveMatterDesignToolId } from "./designTools.ts";
 
 const entry = (
   id: string,
@@ -65,6 +66,12 @@ describe("Matter Design tool rows", () => {
     ]);
     expect(summary).toBe("Edited layers ×3 · Took a screenshot ×2 · +1 more");
     expect(summary).not.toContain("integration");
+  });
+
+  it("groups the digits of a large count", () => {
+    expect(matterDesignToolSummaryLabel("design_screenshot", 1234, mFallback)).toBe(
+      "Took 1,234 screenshots",
+    );
   });
 
   it("names a lone design call without a count", () => {

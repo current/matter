@@ -1,6 +1,6 @@
 import type { EnvironmentSpeechModel } from "@t3tools/contracts";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { T, useGT, useLocale, Var, plural, part } from "gt-react-native";
+import { T, useGT, useLocale, Var, plural, part, n } from "gt-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
@@ -40,8 +40,8 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
       ? gt`${plural(
           { count: model.languages.length },
           {
-            one: part`${{ count: model.languages.length }} language`,
-            other: part`${{ count: model.languages.length }} languages`,
+            one: part`${n} language`,
+            other: part`${n} languages`,
           },
         )}`
       : score

@@ -1,4 +1,4 @@
-import { useGT, plural, part } from "gt-react";
+import { useGT, plural, part, n } from "gt-react";
 
 import { formatCompactDiffCount } from "../../chat/DiffStatLabel";
 
@@ -18,15 +18,15 @@ function MatterDiffSummary(props: {
       role="group"
       aria-label={gt`${plural(
         { files: props.files },
-        { one: part`${{ files: props.files }} file`, other: part`${{ files: props.files }} files` },
+        { one: part`${n} file`, other: part`${n} files` },
       )}, ${{ additions }} additions, ${{ deletions }} deletions`}
     >
       <span aria-hidden="true">
         {gt`${plural(
           { files: props.files },
           {
-            one: part`${{ files: props.files }} file`,
-            other: part`${{ files: props.files }} files`,
+            one: part`${n} file`,
+            other: part`${n} files`,
           },
         )}`}
       </span>
