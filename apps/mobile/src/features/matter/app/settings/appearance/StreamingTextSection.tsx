@@ -140,7 +140,7 @@ export function StreamingTextSection() {
   );
   return (
     <MSection
-      header={gt("Streaming text")}
+      header={gt("Streaming Text")}
       footer={gt(
         "How new words appear while an assistant replies. Finished messages always render plain. Reduce Motion shows text instantly.",
       )}

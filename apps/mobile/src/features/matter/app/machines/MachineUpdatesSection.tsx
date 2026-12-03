@@ -355,7 +355,9 @@ function ProviderVersionRow(props: {
   const gt = useGT();
   const { provider } = props;
   const installed = provider.installed
-    ? (provider.version ?? gt("Version unknown"))
+    ? provider.version
+      ? gt("Version {version}", { version: provider.version })
+      : gt("Version unknown")
     : gt("Not installed");
   const updateState =
     provider.updateState && provider.updateState.status !== "idle"

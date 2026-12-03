@@ -199,7 +199,7 @@ export function MatterPairingForm(props: {
         </Pressable>
       </View>
       <MSection
-        header={gt("Or enter it")}
+        header={gt("Or Enter It")}
         footer={
           <MText
             variant="footnote"

@@ -468,8 +468,8 @@ function ConfiguredNotificationsScreen() {
           )}
         >
           <MRow
-            icon={{ name: "person.crop.circle", tile: MatterColors.blue }}
-            title={gt("Sign In to Matter Connect")}
+            icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+            title={gt("Sign in to {product}", { product: "T3 Connect" })}
             action
             accessory="none"
             onPress={() => root.navigate("Account")}
@@ -517,11 +517,11 @@ function ConfiguredNotificationsScreen() {
       {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
         <MSection
           footer={gt(
-            "Live Activity updates are still on for this iPhone. Turn them off without signing in.",
+            "This iPhone still asks for Live Activity updates from before you signed out. They can't arrive until you sign in again, and you can stop asking without signing in.",
           )}
         >
           <MRow
-            title={gt("Turn Off Live Activity Preference")}
+            title={gt("Stop Asking for Live Activities")}
             action
             accessory="none"
             onPress={() => void changeLiveActivities(false)}

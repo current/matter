@@ -1,6 +1,8 @@
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
+import { View } from "react-native";
 
+import { AppText } from "../../../../../components/ui/AppText";
 import {
   BASE_FONT_SIZE_STEP,
   CODE_FONT_SIZE_STEP,
@@ -10,6 +12,7 @@ import {
   MIN_BASE_FONT_SIZE,
   MIN_CODE_FONT_SIZE,
   MIN_TERMINAL_FONT_SIZE,
+  resolveMarkdownFontSizes,
   TERMINAL_FONT_SIZE_STEP,
 } from "../../../../../lib/appearancePreferences";
 import type { MobileFontId, MobileMonoFontId } from "../../../../../lib/fontFamilies";
@@ -22,10 +25,10 @@ import { useAppearancePreferences } from "../../../../settings/appearance/Appear
 import {
   CodeAppearancePreview,
   TerminalAppearancePreview,
-  TextAppearancePreview,
 } from "../../../../settings/appearance/components/AppearancePreviews";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
+import { MText } from "../../ui/MText";
 import { MCheckRow, MMenuRow, MSegmentedRow, MSliderRow, type MChoice } from "../kit/MSettingsRows";
 import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
@@ -66,7 +69,7 @@ function ColorSchemeSection() {
     { value: "dark", label: gt("Dark", { $context: "dark appearance" }) },
   ];
   return (
-    <MSection header={gt("Color scheme")}>
+    <MSection header={gt("Color Scheme")}>
       <MSegmentedRow
         choices={choices}
         selected={themeMode}
@@ -182,7 +185,7 @@ function TextSection() {
       header={gt("Text", { $context: "settings section for text size" })}
       footer={gt("The monospace font sets code, diffs, and the terminal.")}
     >
-      <TextAppearancePreview fontSize={appearance.baseFontSize} />
+      <TextPreview fontSize={appearance.baseFontSize} />
       <MSliderRow
         title={gt("Text Size")}
         value={appearance.baseFontSize}
@@ -309,7 +312,7 @@ function ToolCallsSection() {
   ];
   return (
     <MSection
-      header={gt("Tool calls in chat")}
+      header={gt("Tool Calls in Chat")}
       footer={gt(
         "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
       )}
@@ -324,5 +327,23 @@ function ToolCallsSection() {
         />
       ))}
     </MSection>
+  );
+}
+
+/** The sample sits on the rows' text edge; only its sample line takes the chosen font and size. */
+function TextPreview(props: { readonly fontSize: number }) {
+  const sizes = resolveMarkdownFontSizes(props.fontSize);
+  return (
+    <View style={{ gap: 4, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <AppText
+        className="text-foreground"
+        style={{ fontSize: sizes.m, lineHeight: sizes.bodyLineHeight }}
+      >
+        <T>The quick brown fox jumps over the lazy dog.</T>
+      </AppText>
+      <MText variant="footnote" color="secondaryLabel">
+        <T>Messages, labels, and headings scale with this size.</T>
+      </MText>
+    </View>
   );
 }

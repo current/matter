@@ -53,7 +53,7 @@ export function GeneralScreen() {
           onPress={() => navigation.navigate("Language")}
         />
       </MSection>
-      <MSection header={gt("Project grouping")}>
+      <MSection header={gt("Project Grouping")}>
         {groupings.map((option) => (
           <MCheckRow
             key={option.mode}
@@ -66,7 +66,7 @@ export function GeneralScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt("New threads")}
+        header={gt("New Threads")}
         footer={gt("Start new threads in the last project you used on this device.")}
       >
         <MSwitchRow

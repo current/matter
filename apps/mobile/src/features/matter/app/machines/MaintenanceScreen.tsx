@@ -67,7 +67,11 @@ export function MaintenanceScreen() {
           />
         ))}
       </MSection>
-      <MSection header={gt("Updates")}>
+      <MSection
+        header={gt("Automatic", {
+          $context: "settings section: what happens automatically around updates",
+        })}
+      >
         <MSwitchRow
           title={gt("Check Provider Updates")}
           subtitle={managedSubtitle(

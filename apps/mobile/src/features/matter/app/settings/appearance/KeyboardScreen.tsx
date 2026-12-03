@@ -41,7 +41,7 @@ export function KeyboardScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("Return key")}
+        header={gt("Return Key")}
         footer={gt("Applies to the composer when a hardware keyboard is connected.")}
       >
         {options.map((option) => (

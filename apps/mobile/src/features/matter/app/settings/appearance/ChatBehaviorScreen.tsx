@@ -33,7 +33,7 @@ export function ChatBehaviorScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("While the agent is running")}
+        header={gt("While the Agent Is Running")}
         footer={gt(
           "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold {key} while sending.",
           { key: "Command" },

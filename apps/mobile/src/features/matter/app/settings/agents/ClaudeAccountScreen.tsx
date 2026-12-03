@@ -209,7 +209,7 @@ function ClaudeAccountForm(props: {
           title={adding ? gt("Add Account") : gt("Save")}
           action
           accessory={pending ? "spinner" : "none"}
-          disabled={pending || (!adding && !changed)}
+          disabled={pending || (adding ? !draft.name.trim() || !draft.configDir.trim() : !changed)}
           onPress={save}
         />
       </MSection>

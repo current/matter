@@ -35,6 +35,7 @@ import {
   type SettingsTarget,
 } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { homePath } from "../kit/homePath";
 import { MTextFieldRow } from "../kit/MSettingsRows";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
 import { selectionHaptic, successHaptic } from "../../ui/haptics";
@@ -380,10 +381,12 @@ function ProjectContent(props: {
               }}
             >
               <MRow
-                title={environment?.label ?? gt("Machine")}
-                subtitle={[environment?.displayUrl, member.workspaceRoot]
-                  .filter(Boolean)
-                  .join("\n")}
+                title={member.workspaceRoot.split("/").filter(Boolean).at(-1) ?? member.title}
+                subtitle={[
+                  environment?.label ?? gt("Machine"),
+                  homePath(member.workspaceRoot),
+                ].join("\n")}
+                subtitleLines={2}
                 accessory={<MSymbol name="ellipsis.circle" size={20} color="tertiaryLabel" />}
               />
             </MenuView>

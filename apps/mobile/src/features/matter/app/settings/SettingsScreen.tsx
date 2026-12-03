@@ -129,13 +129,6 @@ export function SettingsScreen() {
           icon: "keyboard.fill",
           tile: MatterColors.gray,
         },
-        {
-          id: "SettingsLanguage",
-          label: gt("Language"),
-          route: "Language",
-          icon: "globe",
-          tile: MatterColors.blue,
-        },
       ],
     },
     {

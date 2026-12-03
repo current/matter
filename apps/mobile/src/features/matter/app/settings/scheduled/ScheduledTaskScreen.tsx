@@ -75,7 +75,7 @@ import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow, MSegmentedRow } from "../kit/MSettingsRows";
-import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import type { ScheduledTaskSheetParamList } from "./routes";
 import { DateRow, FieldRow, Footer, PromptRow, RepeatRow } from "./ScheduledTaskFields";
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
 import {
@@ -86,7 +86,7 @@ import {
 } from "./scheduledTaskFormat";
 import { useScheduledTaskProjects } from "./scheduledTaskProjects";
 
-type Navigation = ReturnType<typeof useMatterNavigation<MatterSettingsStackParamList>>;
+type Navigation = ReturnType<typeof useMatterNavigation<ScheduledTaskSheetParamList>>;
 
 type FormErrors = {
   readonly task: string | null;
@@ -114,8 +114,8 @@ const NO_ERRORS: FormErrors = {
  */
 export function ScheduledTaskScreen() {
   const gt = useGT();
-  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
-  const params = useMatterRoute<MatterSettingsStackParamList, "ScheduledTask">().params;
+  const navigation = useMatterNavigation<ScheduledTaskSheetParamList>();
+  const params = useMatterRoute<ScheduledTaskSheetParamList, "ScheduledTask">().params;
   const {
     editor,
     voiceOwnerKey,
@@ -408,6 +408,7 @@ function TaskForm(props: {
     taskMissing ||
     environmentUnavailable ||
     automaticBaseRefLoading ||
+    draft.prompt.trim().length === 0 ||
     // The server refuses an enabled webhook task under this policy.
     (draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined);
 
