@@ -1,0 +1,132 @@
+import type { SFSymbol } from "expo-symbols";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from "react-native";
+
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterColors, MatterSpace, useMatterGlyphScale } from "../../ui/tokens";
+
+/** Cards sit on the chat's grey ground a step lighter, as a grouped cell sits on its list. */
+export const CARD_RADIUS = 22;
+export const CARD_PADDING = 16;
+
+/** A card in the transcript: a raised surface, never glass and never a card inside a card. */
+export function CardSurface(props: {
+  readonly children: ReactNode;
+  readonly style?: ViewStyle;
+  readonly accessibilityLabel?: string;
+}) {
+  return (
+    <View accessibilityLabel={props.accessibilityLabel} style={[styles.surface, props.style]}>
+      {props.children}
+    </View>
+  );
+}
+
+/** A card's title row: a tinted glyph tile, the title and an optional caption, and a trailing slot. */
+export function CardHeader(props: {
+  readonly symbol: SFSymbol;
+  readonly tint: ColorValue;
+  readonly title: string;
+  readonly caption?: string | null;
+  readonly trailing?: ReactNode;
+}) {
+  const scale = useMatterGlyphScale();
+  const tile = 28 * Math.min(scale, 1.5);
+  return (
+    <View style={styles.header}>
+      <View
+        style={[
+          styles.tile,
+          { width: tile, height: tile, borderRadius: tile * 0.27, backgroundColor: props.tint },
+        ]}
+      >
+        <MSymbol
+          name={props.symbol}
+          size={15 * Math.min(scale, 1.5)}
+          weight="semibold"
+          color="white"
+        />
+      </View>
+      <View style={styles.headerText} accessibilityRole="header">
+        <MText variant="headline">{props.title}</MText>
+        {props.caption ? (
+          <MText variant="footnote" color="secondaryLabel">
+            {props.caption}
+          </MText>
+        ) : null}
+      </View>
+      {props.trailing}
+    </View>
+  );
+}
+
+/** A full-width row inside a card that reads as a list row: 44pt or taller, pressed dims it. */
+export function CardRow(props: {
+  readonly children: ReactNode;
+  readonly onPress?: () => void;
+  readonly disabled?: boolean;
+  readonly selected?: boolean;
+  readonly accessibilityRole?: "button" | "radio" | "checkbox";
+  readonly accessibilityLabel?: string;
+  readonly accessibilityHint?: string;
+  readonly style?: ViewStyle;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={props.accessibilityRole ?? "button"}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
+      accessibilityState={{
+        disabled: props.disabled === true,
+        ...(props.accessibilityRole === "radio" || props.accessibilityRole === "checkbox"
+          ? { checked: props.selected === true }
+          : {}),
+      }}
+      disabled={props.disabled || !props.onPress}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.row,
+        props.selected ? styles.rowSelected : null,
+        { opacity: props.disabled ? 0.45 : pressed ? 0.6 : 1 },
+        props.style,
+      ]}
+    >
+      {props.children}
+    </Pressable>
+  );
+}
+
+/** A hairline between card rows, starting at the text column as UIKit insets separators. */
+export function CardSeparator(props: { readonly inset: number }) {
+  return <View style={[styles.separator, { marginLeft: props.inset }]} />;
+}
+
+const styles = StyleSheet.create({
+  surface: {
+    backgroundColor: MatterColors.groupedCell,
+    borderRadius: CARD_RADIUS,
+    borderCurve: "continuous",
+    padding: CARD_PADDING,
+    gap: 12,
+  },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
+  tile: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
+  headerText: { flex: 1, minWidth: 0 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: MatterSpace.hit,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginHorizontal: -12,
+    borderRadius: 14,
+    borderCurve: "continuous",
+  },
+  rowSelected: { backgroundColor: MatterColors.fill },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MatterColors.separator,
+  },
+});
