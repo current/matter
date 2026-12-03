@@ -8,6 +8,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
+import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
+import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
 
 export type ChatParams = { readonly environmentId: string; readonly threadId: string };
@@ -22,14 +24,18 @@ export type PairMachineParams = {
 export type ChatsStackParamList = {
   Chats: { readonly selected?: ChatParams } | undefined;
   PullRequests: undefined;
+  PullRequest: PullRequestParams;
   Usage: undefined;
 };
-export type TasksStackParamList = { Tasks: undefined };
+export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = { Canvas: undefined };
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
-export type PullRequestsStackParamList = { PullRequests: undefined };
+export type PullRequestsStackParamList = {
+  PullRequests: undefined;
+  PullRequest: PullRequestParams;
+};
 export type UsageStackParamList = { Usage: undefined };
 
 /**
@@ -58,6 +64,7 @@ export type MatterRootParamList = {
   /** The chats' search capsule opens it. */
   Search: undefined;
   PullRequests: undefined;
+  PullRequest: PullRequestParams;
   Usage: undefined;
   MatterVoiceMode: MatterVoiceModeRouteParams | undefined;
   PairMachine: PairMachineParams | undefined;

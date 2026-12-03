@@ -28,7 +28,7 @@ import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
 import { pageOptions, sheetOptions } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
-import { PullRequestsScreen } from "./pullRequests/PullRequestsScreen";
+import { pullRequestPages } from "./pullRequests/routes";
 import { SearchScreen } from "./search/SearchScreen";
 import { UsageScreen } from "./usage/UsageScreen";
 
@@ -85,12 +85,12 @@ export function MatterApp() {
               component={SearchScreen}
               options={pageOptions(gt("Search"), false)}
             />
+            {pullRequestPages(Root, gt)}
             <Root.Screen
-              name="PullRequests"
-              component={PullRequestsScreen}
-              options={pageOptions(gt("Pull Requests"))}
+              name="Usage"
+              component={UsageScreen}
+              options={{ ...pageOptions(gt("Usage")), headerLargeTitle: true }}
             />
-            <Root.Screen name="Usage" component={UsageScreen} options={pageOptions(gt("Usage"))} />
             <Root.Screen
               name="PairMachine"
               component={PairMachineScreen}

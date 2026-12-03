@@ -8,9 +8,11 @@ import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { PullRequestScreen } from "../pullRequests/PullRequestScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
+import { pullRequestPages } from "../pullRequests/routes";
 import { MatterSettingsTab } from "../settings/MatterSettingsTab";
-import { TasksScreen } from "../tasks/TasksScreen";
+import { MatterTasksTab } from "../tasks/routes";
 import { useLayoutMargin } from "../ui/tokens";
 import { UsageScreen } from "../usage/UsageScreen";
 import { createMatterShellNavigator, isRegularShell } from "./createMatterShellNavigator";
@@ -20,14 +22,12 @@ import type {
   ChatsStackParamList,
   MatterShellParamList,
   PullRequestsStackParamList,
-  TasksStackParamList,
   UsageStackParamList,
 } from "./matterRoutes";
 import { pageOptions, rootPageOptions } from "./matterScreenOptions";
 
 const Shell = createMatterShellNavigator<MatterShellParamList>();
 const ChatsStack = createV5StackNavigator<ChatsStackParamList>();
-const TasksStack = createV5StackNavigator<TasksStackParamList>();
 const CanvasStack = createV5StackNavigator<CanvasStackParamList>();
 const PullRequestsStack = createV5StackNavigator<PullRequestsStackParamList>();
 const UsageStack = createV5StackNavigator<UsageStackParamList>();
@@ -55,26 +55,13 @@ function ChatsTab() {
         component={ChatsList}
         options={rootPageOptions(gt("Chats"))}
       />
+      {pullRequestPages(ChatsStack, gt)}
       <ChatsStack.Screen
-        name="PullRequests"
-        component={PullRequestsScreen}
-        options={pageOptions(gt("Pull Requests"))}
+        name="Usage"
+        component={UsageScreen}
+        options={{ ...pageOptions(gt("Usage")), headerLargeTitle: true }}
       />
-      <ChatsStack.Screen name="Usage" component={UsageScreen} options={pageOptions(gt("Usage"))} />
     </ChatsStack.Navigator>
-  );
-}
-
-function TasksTab() {
-  const gt = useGT();
-  return (
-    <TasksStack.Navigator>
-      <TasksStack.Screen
-        name="Tasks"
-        component={TasksScreen}
-        options={rootPageOptions(gt("Tasks"))}
-      />
-    </TasksStack.Navigator>
   );
 }
 
@@ -99,6 +86,11 @@ function PullRequestsTab() {
         name="PullRequests"
         component={PullRequestsScreen}
         options={rootPageOptions(gt("Pull Requests"))}
+      />
+      <PullRequestsStack.Screen
+        name="PullRequest"
+        component={PullRequestScreen}
+        options={pageOptions("")}
       />
     </PullRequestsStack.Navigator>
   );
@@ -151,7 +143,7 @@ export function MatterShell() {
       ) : null}
       <Shell.Screen
         name="TasksTab"
-        component={TasksTab}
+        component={MatterTasksTab}
         options={{
           title: gt("Tasks"),
           icon: "list.bullet.clipboard",
