@@ -90,7 +90,13 @@ export function ChatComposerDock(props: {
   const activeApproval = requests.activePendingApproval;
   const activeUserInput = requests.activePendingUserInput;
   const handedOff = threadHandoffClosesComposer(shell.handoff);
-  const composerHidden = activeUserInput !== null || handedOff;
+  // The question card answers in the transcript. Its typed answer or Skip is the way out; a
+  // question with neither keeps the composer, whose Stop is then the only way out.
+  const questionHasExit =
+    activeUserInput !== null &&
+    (activeUserInput.dismissible ||
+      activeUserInput.questions.some((question) => question.allowCustomAnswer !== false));
+  const composerHidden = questionHasExit || handedOff;
 
   const stopThread = () => {
     const runId = threadRuntimeHasInterruptibleRun(shell.runtime)
