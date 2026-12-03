@@ -7040,7 +7040,6 @@
     ]
   ],
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
-  "4cf9f622f256004d": "Pasta de trabalho ausente",
   "4a57287a5c4bd4c6": "Preparando a máquina",
   "0d6d366bbbfd7ebe": "Voltando a conversa",
   "5fe8a6634a3529f6": "Enviando feedback",
@@ -7131,9 +7130,6 @@
   "e4bcec8832791e02": "Falha ao abrir o projeto",
   "2ec3448d40aa5a90": "Não é possível adicionar o projeto",
   "5082405bb2a3d920": "Esta conexão não pode adicionar projetos.",
-  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
-  "a4c53bf5d0a7ed47": "Pasta do projeto atualizada",
-  "89b07083f1587c13": "Espaço de trabalho da conversa atualizado",
   "e6aeb62f76f62ea7": "Nome do repositório incompleto",
   "981cff7e9d5799b3": "Falha ao procurar o repositório",
   "24f2dbfdf9fed41a": "Clone indisponível",
@@ -7146,8 +7142,6 @@
   "ad9786acbc987855": "Criar repositório privado",
   "6e384a750c45e36f": ["Criar repositório privado no ", ["host"]],
   "8fba2e6a4e322633": ["Sua conta do ", ["host"]],
-  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
-  "39db243430e8a76e": "Usar pasta",
   "afeb64b247fd2852": "Criar e clonar",
   "5af4328e261126f1": "Clonar",
   "81afb4e119ef782b": "Criar e adicionar",
@@ -7158,7 +7152,6 @@
   "e830dd7964291ac8": "Atualize o servidor para ativá-la.",
   "e42d269c5e4530d6": "Não foi possível executar o comando",
   "e0e454ea066773e1": "Ocorreu um erro inesperado.",
-  "58dcadb35e8e5fce": "Escolha uma pasta na máquina da conversa.",
   "cf90179b9f9ca510": "Não foi possível adicionar o projeto do WSL",
   "8d2f1c8737f1706f": "Inicie o backend do WSL correspondente e escolha a pasta novamente.",
   "8d74df14454ea6d5": "Escolha uma pasta no ambiente em que o repositório foi clonado.",
@@ -9031,7 +9024,6 @@
   "3c857a9759c68dc6": "Gerando novamente…",
   "a63790d180d14271": "Gerar título novamente",
   "9d28d58651b90271": "Marcar como não lida",
-  "37217296b2d03faf": "Mover para projeto…",
   "73b1134b02efda15": "Continuar em outra máquina…",
   "c3f232dde5df8094": "Mostrar todos os projetos",
   "67e4f470a455ad23": ["Filtrar por ", ["project"]],
@@ -11732,18 +11724,7 @@
   "3c7763243445b28d": "Parar servidor",
   "98221e86b713e652": "Verificando…",
   "82bae19370780d87": "Verificar novamente",
-  "16a8dea865f34121": "Projeto de destino",
-  "0ee67c40e79362f8": "Pasta de trabalho ausente",
-  "32cfc1bf9dd250a7": "Alterar pasta do projeto",
-  "23e7449cfd05fb45": "Escolher pasta",
-  "9f7c800f44d9f94c": "Continuar sem projeto",
-  "8c9cb890056dbc1b": "Mover conversa para projeto",
-  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
-  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
-  "6837963e9a802a65": "Pasta atual",
-  "cf13d3cec58613fb": "Nenhum projeto",
   "7ac4455553fe632a": "Continuar",
-  "dbdefddd97dbdbac": "Mover thread",
   "2eb5dc55455e0d27": "(resposta vazia)",
   "afe99176d9110617": "Criar fork a partir desta resposta",
   "11fc20f20336b19a": "Responder a esta resposta",
@@ -22615,7 +22596,6 @@
       }
     ]
   ],
-  "05c953d942199bee": "Atualização pronta para baixar",
   "bf9b64067962d8fa": "O que mudou",
   "bfb881c6040ecffa": [
     "Alterações em ",
@@ -23406,6 +23386,7 @@
   "e9fa2a9e07bc739a": "Abrir na própria página",
   "8d190462c2dd9550": "Fechar o painel",
   "c39d3d15fe08b066": "Esta execução não o lista mais.",
+  "cfb5a6c51e948b3f": "Este link não diz de qual execução isto vem.",
   "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
     [
@@ -24799,5 +24780,38 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
+  "4cf9f622f256004d": "Pasta de trabalho ausente",
+  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
+  "a4c53bf5d0a7ed47": "Pasta do projeto atualizada",
+  "89b07083f1587c13": "Espaço de trabalho da conversa atualizado",
+  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
+  "39db243430e8a76e": "Usar pasta",
+  "58dcadb35e8e5fce": "Escolha uma pasta na máquina da conversa.",
+  "37217296b2d03faf": "Mover para projeto…",
+  "16a8dea865f34121": "Projeto de destino",
+  "0ee67c40e79362f8": "Pasta de trabalho ausente",
+  "32cfc1bf9dd250a7": "Alterar pasta do projeto",
+  "23e7449cfd05fb45": "Escolher pasta",
+  "9f7c800f44d9f94c": "Continuar sem projeto",
+  "8c9cb890056dbc1b": "Mover conversa para projeto",
+  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
+  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
+  "6837963e9a802a65": "Pasta atual",
+  "cf13d3cec58613fb": "Nenhum projeto",
+  "dbdefddd97dbdbac": "Mover thread",
+  "1d45e88138b4a837": "Atualização pronta para baixar",
+  "f44a122983fb1952": "Atualização pronta para instalar",
+  "c8bac68c57d8335f": [
+    "Servidores para",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ]
 }
