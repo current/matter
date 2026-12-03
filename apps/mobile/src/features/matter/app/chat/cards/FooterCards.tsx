@@ -5,16 +5,16 @@ import { StyleSheet, View } from "react-native";
 
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
 import { environmentThreadDetails } from "../../../../../state/threads";
+import { ChatEnterRow } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
-import { AiStatusRow } from "./AiStatusRow";
 import { PendingApproval } from "./ApprovalCard";
 import { ChildApprovals } from "./ChildApprovals";
 import { PendingQuestions } from "./QuestionCard";
 
 /**
  * Drawn once after the last message: requests that wait with no turn item to answer them in,
- * approvals a child thread waits on, and the AI status row.
+ * and approvals a child thread waits on.
  */
 export function MatterChatFooterCards(_props: {
   readonly environmentId: EnvironmentId;
@@ -44,11 +44,16 @@ export function MatterChatFooterCards(_props: {
     <View style={{ paddingHorizontal: margin }}>
       <View style={[styles.column, { width: columnWidth }]}>
         {orphanApprovals.map((approval) => (
-          <PendingApproval key={approval.requestId} requestId={approval.requestId} />
+          <ChatEnterRow key={approval.requestId} enter>
+            <PendingApproval requestId={approval.requestId} />
+          </ChatEnterRow>
         ))}
-        {orphanInput ? <PendingQuestions /> : null}
+        {orphanInput ? (
+          <ChatEnterRow enter>
+            <PendingQuestions />
+          </ChatEnterRow>
+        ) : null}
         <ChildApprovals thread={thread} />
-        <AiStatusRow thread={thread} />
       </View>
     </View>
   );

@@ -10,7 +10,9 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  arrivedRowKeys,
   buildChatRows,
+  openWorkGroupKeys,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRowOptions,
@@ -111,6 +113,18 @@ describe("buildChatRows", () => {
       folds: new Map([["work:r", false]]),
     });
     expect(folded.map((row) => row.kind)).toEqual(["user", "work-group"]);
+    expect(openWorkGroupKeys(working)).toEqual(new Set(["work:r"]));
+    expect(openWorkGroupKeys(folded).size).toBe(0);
+  });
+
+  it("keeps a folding group's steps, marked closing, until they have sprung shut", () => {
+    const items = entries([user("u", 0), reasoning("r", 1, true), command("c", 2)]);
+    const closing = buildChatRows(items, [], { ...idle, closing: new Set(["work:r"]) });
+    expect(closing.map((row) => row.kind)).toEqual(["user", "work-group", "work", "work"]);
+    expect(closing[1]).toMatchObject({ group: { open: false } });
+    expect(closing.slice(2).every((row) => row.kind === "work" && row.closing)).toBe(true);
+    const open = buildChatRows(items, [], { ...idle, working: true });
+    expect(open.at(-1)).toMatchObject({ closing: false });
   });
 
   it("keeps the trailing group live between steps while the thread works", () => {
@@ -208,5 +222,48 @@ describe("reuseChatRows", () => {
     expect(opened[0]).toBe(first[0]);
     expect(opened[1]).not.toBe(first[1]);
     expect(opened.at(-1)).toBe(first.at(-1));
+  });
+});
+
+describe("arrivedRowKeys", () => {
+  const first = buildChatRows(entries([user("u", 0), assistant("a", 1)]), [], idle);
+  const later = buildChatRows(
+    entries([user("u", 0), assistant("a", 1), user("u2", 2), assistant("a2", 3)]),
+    [],
+    idle,
+  );
+
+  it("counts nothing from the first load", () => {
+    expect(arrivedRowKeys([], first, new Set()).size).toBe(0);
+  });
+
+  it("marks rows that come in at the end, and keeps them marked", () => {
+    const arrived = arrivedRowKeys(first, later, new Set());
+    expect([...arrived]).toEqual(["msg:m-u2", "item:a2"]);
+    expect(arrivedRowKeys(later, later, arrived)).toBe(arrived);
+  });
+
+  it("marks a row that comes in between rows already shown", () => {
+    const between = buildChatRows(
+      entries([user("u", 0), user("u1", 1), assistant("a", 2)]),
+      [],
+      idle,
+    );
+    expect([...arrivedRowKeys(first, between, new Set())]).toEqual(["msg:m-u1"]);
+  });
+
+  it("forgets what arrived when another chat's rows replace them", () => {
+    const other = buildChatRows(entries([user("o", 0), assistant("oa", 1)]), [], idle);
+    const arrived = arrivedRowKeys(first, later, new Set());
+    expect(arrivedRowKeys(later, other, arrived).size).toBe(0);
+  });
+
+  it("leaves history paged in above at rest", () => {
+    const paged = buildChatRows(
+      entries([user("u0", 0), assistant("a0", 0), user("u", 1), assistant("a", 2)]),
+      [],
+      idle,
+    );
+    expect(arrivedRowKeys(first, paged, new Set()).size).toBe(0);
   });
 });

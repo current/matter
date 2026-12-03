@@ -2,6 +2,7 @@ import type { SFSymbol } from "expo-symbols";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { ChatFoldBody } from "../ChatMotionHeight";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -59,7 +60,7 @@ export function SettledRow(props: {
           {props.detail && !open ? `  ${props.detail}` : null}
         </MText>
       </Pressable>
-      {open ? (
+      <ChatFoldBody open={open}>
         <View style={[styles.body, { paddingLeft: lane + gap }]}>
           {props.children ??
             (props.detail ? (
@@ -68,7 +69,7 @@ export function SettledRow(props: {
               </MText>
             ) : null)}
         </View>
-      ) : null}
+      </ChatFoldBody>
     </View>
   );
 }

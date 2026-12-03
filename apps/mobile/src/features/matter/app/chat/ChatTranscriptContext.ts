@@ -24,6 +24,10 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
+  /** When each work group last opened in view, so its steps grow in then and only then. */
+  readonly workOpenedAtMs: ReadonlyMap<string, number>;
+  /** Rows that came in at the end while the chat showed; they grow in however old they are. */
+  readonly arrived: ReadonlySet<string>;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
 }
@@ -41,11 +45,4 @@ export function useChatTranscript(): ChatTranscriptValue {
   const value = use(ChatTranscriptContext);
   if (value === null) throw new Error("A chat row rendered outside its transcript");
   return value;
-}
-
-/** Rows newer than this when they mount animate in; older ones (scrolled back to) do not. */
-export const CHAT_ENTER_WINDOW_MS = 1500;
-
-export function isFreshMs(ms: number): boolean {
-  return Date.now() - ms < CHAT_ENTER_WINDOW_MS;
 }

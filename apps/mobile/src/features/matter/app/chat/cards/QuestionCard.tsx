@@ -20,6 +20,7 @@ import {
   matterOptionKeyLabel,
   shouldShowQuestionTopicPill,
 } from "../../../cards/matterQuestions";
+import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
@@ -53,8 +54,12 @@ export function QuestionCard(props: MatterChatCardProps) {
 function QuestionTurnItem(props: { readonly item: QuestionItem }) {
   // The light pending list decides; only the waiting set mounts the answering hooks.
   const active = useSelectedThreadPendingRequests()?.userInputs[0];
-  if (active?.requestId === props.item.requestId) return <PendingQuestions />;
-  return <SettledQuestions item={props.item} />;
+  const pending = active?.requestId === props.item.requestId;
+  return (
+    <ChatSwap swapKey={pending ? "pending" : "settled"}>
+      {pending ? <PendingQuestions /> : <SettledQuestions item={props.item} />}
+    </ChatSwap>
+  );
 }
 
 /** The chat's first waiting question set; the footer draws it when no turn item carries it. */
