@@ -13712,8 +13712,11 @@
   "1f6035d71e9b6325": "Workspace",
   "8a630a7b74af33d2": "Voice Mode",
   "0f1909a227fab25a": "Talk with the agent hands-free",
-  "bbf9419b8e6f5802": "Home",
+  "5d951bbad16901a1": "Pinned",
   "923f23c203c37117": "Tasks",
+  "eff12b7f4321bfb6": ["No chats in ", ["name"]],
+  "b55d5143b6bcb77c": "Chats you start show up here.",
+  "ffb59caa11c05df9": "Recents",
   "30c41e21bd8c338b": "Search chats",
   "0c302dc2fe6fada0": ["Hey ", ["name"], ","],
   "439a52cb83ba20aa": "Hey there,",
@@ -13854,6 +13857,7 @@
   "4f4651793407d0d4": "Needs an update",
   "e096a585826eb47d": "Off",
   "bd0120dfa7e34f57": "Chats",
+  "bbf9419b8e6f5802": "Home",
   "24099cca016a7497": "Sidebar",
   "c604e6c7a95cfc96": "Tab Bar",
   "08c17def07fa4395": "A bar along the bottom switches between Home, Chats and the other sections.",
@@ -14168,7 +14172,25 @@
   "ea8aef30714b8d03": "in progress",
   "9916ef5e1e83b9c4": "not started",
   "f8e073e578a57a8c": "Failed",
-  "09cf6a385ada62c4": [["added"], " lines added, ", ["removed"], " removed"],
+  "c19c039e88b9004f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 line added",
+        "other": [["count"], " lines added"]
+      }
+    ],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 removed",
+        "other": [["count"], " removed"]
+      }
+    ]
+  ],
   "4858ec16d99b6a65": ["exit ", ["code"]],
   "30c79f7bb7c0f1fe": ["Exited with code ", ["code"]],
   "38369af24a10ca6c": "No output yet.",
@@ -14219,7 +14241,6 @@
   "0a051b76f2b485c5": "No Projects",
   "f092ca0938e388d7": "Connect a machine to manage its projects.",
   "a7002e12ca4afd64": "Projects you add on a connected machine show here.",
-  "5d951bbad16901a1": "Pinned",
   "4fdf550609750a06": "Archived",
   "65b731398a414c5b": "Archived projects are left out of project pickers.",
   "1937baa004e28a19": "Provider Unavailable",

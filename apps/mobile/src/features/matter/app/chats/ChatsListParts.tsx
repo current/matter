@@ -148,16 +148,9 @@ export function chatsFilterName(filter: ChatsFilter): string {
   return [filter.project?.title, machine].filter(Boolean).join(" · ");
 }
 
-/**
- * Which chats the list shows, as a native pull-down: every chat, one project, one machine.
- * Mail's "Filtered by" in words, so the list says what it leaves out.
- */
-export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly margin: number }) {
+/** The filter's pull-down: Project, then Machine while there is more than one. */
+export function useChatsFilterMenu(filter: ChatsFilter) {
   const gt = useGT();
-  const tint = useMatterTint();
-  const glyph = useMatterGlyphScale();
-  const dark = useColorScheme() === "dark";
-  const { filter } = props;
   const choice = (id: string, title: string, on: boolean, subtitle?: string): MenuAction => ({
     id,
     title,
@@ -223,6 +216,20 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
       filter.setEnvironment(environment?.environmentId ?? null);
     }
   };
+  return { actions, onPick };
+}
+
+/**
+ * Which chats the list shows, as a native pull-down: every chat, one project, one machine.
+ * Mail's "Filtered by" in words, so the list says what it leaves out.
+ */
+export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly margin: number }) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const glyph = useMatterGlyphScale();
+  const dark = useColorScheme() === "dark";
+  const { filter } = props;
+  const { actions, onPick } = useChatsFilterMenu(filter);
   const name = filter.active ? chatsFilterName(filter) : gt`All Chats`;
   const color = filter.active ? tint : MatterColors.secondaryLabel;
   return (

@@ -1,84 +1,346 @@
-import type { SFSymbol } from "expo-symbols";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { LegendList } from "@legendapp/list/react-native";
+import { MenuView } from "@react-native-menu/menu";
+import type { SFSymbol, SymbolWeight } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
-import {
-  AccessibilityInfo,
-  PlatformColor,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { ChatsScreen } from "../chats/ChatsScreen";
+import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
+import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
+import { useChatRowActions } from "../chats/chatRowActions";
+import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
+import { OfflineNotice } from "../chats/ChatsScreen";
+import { inChatsScope } from "../chats/chatsTimeline";
+import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
+import { HeaderDisc } from "../home/HeaderDisc";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome, type MatterSection } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
+import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, useLayoutMargin, useMatterGlyphScale } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useLayoutMargin,
+  useMatterGlyphScale,
+  useMatterTint,
+} from "../ui/tokens";
+import { buildDrawerChats, type DrawerChatsEntry } from "./drawerChats";
+import {
+  DRAWER_HEADER_INSET,
+  DrawerChatRow,
+  DrawerDestinationRow,
+  DrawerSectionHeader,
+} from "./DrawerRows";
+
+const PINNED_SECTION = "pinned";
+/** Room the list keeps above the New chat capsule's top edge, so its last row clears it. */
+const CAPSULE_CLEARANCE = 20;
+/** The list fades out from this far above the capsule's top, solid only at its middle. */
+const FADE_START = 40;
 
 /**
- * What lies under the page: search, then Home and every section (Tasks, Canvas while it's on,
- * Pull Requests, Usage, Settings), marking the one the page shows, then every chat, all in one
- * scroll. At regular width the shell shows it as a sidebar.
+ * Claude's drawer with Matter's content: the wordmark with Filter and Search, the sections as
+ * plain rows, Pinned, then Recents as one-line chats, and a floating New chat capsule at the
+ * foot. At regular width the shell shows it as the sidebar.
  */
 export function MatterDrawer() {
   const gt = useGT();
   const chrome = useShellChrome();
+  const root = useMatterRootNavigation();
   const insets = useSafeAreaInsets();
   const palette = useShellPalette();
   const margin = useLayoutMargin();
-  const search = useRef<ComponentRef<typeof View>>(null);
+  const dark = useColorScheme() === "dark";
+  const tint = useMatterTint();
+  const glyphScale = useMatterGlyphScale();
+  const title = useRef<ComponentRef<typeof Text>>(null);
   const revealed = chrome.drawer?.revealed ?? false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, which lives outside React, into the drawer as it opens
   useEffect(() => {
-    if (revealed && search.current)
-      AccessibilityInfo.sendAccessibilityEvent(search.current, "focus");
+    if (revealed && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");
   }, [revealed]);
-  const section = (name: MatterSection, title: string, icon: SFSymbol) => (
-    <DrawerRow
+
+  const filter = useChatsFilter();
+  const filterMenu = useChatsFilterMenu(filter);
+  const timeline = useChatsTimeline(filter.scope, { pageArchived: false });
+  const { folds } = useMatterTimelineFolds();
+  const pinnedOpen = folds[PINNED_SECTION] ?? true;
+  const { items, nowMs, shellByKey, projectByKey } = timeline;
+  const entries = useMemo(
+    () =>
+      buildDrawerChats({
+        items: items.filter((item) => inChatsScope(item, filter.scope)),
+        nowMs,
+        pinnedOpen,
+      }),
+    [items, filter.scope, nowMs, pinnedOpen],
+  );
+  const recentsEmpty = entries.at(-1)?.type === "recents";
+  const rowActions = useChatRowActions();
+  const { connectionState } = useWorkspaceConnectionState();
+  const offline = connectionState !== "connected" && connectionState !== "connecting";
+  const sidebar = chrome.openChat !== null;
+  const selectedKey = chrome.chat ? `${chrome.chat.environmentId}:${chrome.chat.threadId}` : null;
+
+  // Measured, since the capsule grows with Dynamic Type.
+  const [capsuleHeight, setCapsuleHeight] = useState(MatterSpace.hit + 6);
+  const capsuleBottom = Math.max(12, insets.bottom - 4);
+  const capsuleTop = capsuleBottom + capsuleHeight;
+  const capsuleZone = capsuleTop + 8;
+  const fadeHeight = capsuleTop + FADE_START;
+  const percent = (fromTop: number) => `${Math.round((fromTop / fadeHeight) * 100)}%`;
+  const bottomFade = `linear-gradient(180deg, rgba(${palette.drawerRgb},0) 0%, rgba(${palette.drawerRgb},0.85) ${percent(FADE_START)}, rgba(${palette.drawerRgb},1) ${percent(FADE_START + capsuleHeight / 2)}, rgba(${palette.drawerRgb},1) 100%)`;
+
+  const open = (entry: Extract<DrawerChatsEntry, { type: "chat" }>) => {
+    const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
+    startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
+    if (chrome.openChat) chrome.openChat(chat);
+    else root.navigate("Chat", chat);
+  };
+  const destination = (
+    name: MatterSection,
+    label: string,
+    icon: SFSymbol,
+    weight?: SymbolWeight,
+  ) => (
+    <DrawerDestinationRow
       key={name}
       icon={icon}
-      title={title}
-      selected={chrome.section === name && (name !== "HomeTab" || chrome.chat === null)}
+      weight={weight}
+      title={label}
+      selected={chrome.section === name}
+      margin={margin}
       onPress={() => chrome.openSection(name)}
     />
   );
-  const header = (
-    <View style={[styles.top, { paddingHorizontal: margin }]}>
-      <ChatsSearchCapsule ref={search} />
-      <View style={styles.rows}>
-        {section("HomeTab", gt`Home`, "house")}
-        {section("TasksTab", gt`Tasks`, "list.bullet.clipboard")}
-        {chrome.sections.includes("CanvasTab")
-          ? section("CanvasTab", gt`Canvas`, "square.on.square.dashed")
-          : null}
-        {section("PullRequestsTab", gt`Pull Requests`, PullRequestGlyph.pullRequest)}
-        {section("UsageTab", gt`Usage`, "gauge.with.dots.needle.33percent")}
-        {section("SettingsTab", gt`Settings`, "gearshape")}
-      </View>
-      <View style={[styles.rule, { marginHorizontal: -margin }]} />
-    </View>
-  );
+
+  const filterTrailing = filter.active ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt`Show All Chats`}
+      accessibilityHint={chatsFilterName(filter)}
+      onPress={() => {
+        selectionHaptic();
+        filter.clear();
+      }}
+      hitSlop={{ left: 8, right: 12 }}
+      style={({ pressed }) => [styles.filterChip, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <MText variant="subheadline" numberOfLines={1} style={[styles.shrink, { color: tint }]}>
+        {chatsFilterName(filter)}
+      </MText>
+      <MSymbol name="xmark.circle.fill" size={16 * glyphScale} tintColor={tint} />
+    </Pressable>
+  ) : null;
+
   return (
     <View style={[styles.fill, { backgroundColor: palette.drawer }]}>
-      <ChatsScreen header={header} onOpen={chrome.openChat} selected={chrome.chat} />
-      {/* The list scrolls on under the status bar and fades out beneath it. */}
       <View
-        pointerEvents="none"
         style={[
-          styles.topFade,
-          { height: insets.top + 24, experimental_backgroundImage: palette.drawerTopFade },
+          styles.header,
+          { paddingTop: insets.top, paddingLeft: margin + 2, paddingRight: margin },
         ]}
-      />
+      >
+        <Text
+          ref={title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={[styles.wordmark, { color: palette.ink }]}
+        >
+          Matter
+        </Text>
+        <MenuView
+          actions={filterMenu.actions}
+          title={gt`Show Chats From`}
+          themeVariant={dark ? "dark" : "light"}
+          onPressAction={({ nativeEvent }) => filterMenu.onPick(nativeEvent.event)}
+        >
+          {/* The menu's own button takes the tap; the disc only draws it. */}
+          <HeaderDisc label={gt`Filter chats`} onPress={() => undefined}>
+            <MSymbol
+              name={
+                filter.active
+                  ? "line.3.horizontal.decrease.circle.fill"
+                  : "line.3.horizontal.decrease"
+              }
+              size={filter.active ? 22 : 19}
+              tintColor={filter.active ? tint : palette.ink}
+            />
+          </HeaderDisc>
+        </MenuView>
+        <HeaderDisc label={gt`Search`} onPress={() => root.navigate("Search")}>
+          <MSymbol name="magnifyingglass" size={19} tintColor={palette.ink} />
+        </HeaderDisc>
+      </View>
+      <View style={styles.fill}>
+        <LegendList
+          renderScrollComponent={NativeScrollView}
+          data={entries}
+          estimatedItemSize={60}
+          extraData={selectedKey}
+          recycleItems={false}
+          keyExtractor={(entry) => entry.key}
+          contentContainerStyle={{ paddingTop: 8, paddingBottom: capsuleZone + CAPSULE_CLEARANCE }}
+          style={styles.fill}
+          ListHeaderComponent={
+            <View style={styles.destinations}>
+              {destination("TasksTab", gt`Tasks`, "list.bullet.clipboard")}
+              {chrome.sections.includes("CanvasTab")
+                ? destination("CanvasTab", gt`Canvas`, "square.on.square.dashed")
+                : null}
+              {destination(
+                "PullRequestsTab",
+                gt`Pull Requests`,
+                PullRequestGlyph.pullRequest,
+                "regular",
+              )}
+              {destination("UsageTab", gt`Usage`, "gauge.with.dots.needle.33percent")}
+              {destination("SettingsTab", gt`Settings`, "gearshape")}
+              {offline ? <OfflineNotice /> : null}
+            </View>
+          }
+          ListFooterComponent={
+            recentsEmpty ? (
+              <MText
+                variant="subheadline"
+                color="tertiaryLabel"
+                style={{ paddingHorizontal: margin + DRAWER_HEADER_INSET, paddingVertical: 8 }}
+              >
+                {filter.active
+                  ? gt`No chats in ${{ name: chatsFilterName(filter) }}`
+                  : gt`Chats you start show up here.`}
+              </MText>
+            ) : null
+          }
+          renderItem={({ item: entry }) => {
+            if (entry.type === "pinned") {
+              return (
+                <DrawerSectionHeader
+                  title={gt`Pinned`}
+                  margin={margin}
+                  open={entry.open}
+                  onToggle={() => {
+                    selectionHaptic();
+                    setMatterTimelineFold(PINNED_SECTION, !entry.open);
+                  }}
+                />
+              );
+            }
+            if (entry.type === "recents") {
+              return (
+                <DrawerSectionHeader
+                  title={gt`Recents`}
+                  margin={margin}
+                  trailing={filterTrailing}
+                />
+              );
+            }
+            return (
+              <DrawerChatRow
+                entry={entry}
+                selected={entry.key === selectedKey}
+                sidebar={sidebar}
+                margin={margin}
+                project={
+                  entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
+                }
+                shell={shellByKey.get(entry.key)}
+                actionsFor={rowActions.actionsFor}
+                onAction={rowActions.run}
+                onOpen={open}
+              />
+            );
+          }}
+        />
+        {/* The list scrolls on under the header and fades out beneath it. */}
+        <View
+          pointerEvents="none"
+          style={[styles.topFade, { experimental_backgroundImage: palette.drawerTopFade }]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.bottomFade,
+            { height: fadeHeight, experimental_backgroundImage: bottomFade },
+          ]}
+        />
+        <NewChatCapsule
+          bottom={capsuleBottom}
+          onHeight={setCapsuleHeight}
+          margin={margin}
+          onPress={() => chrome.openSection("HomeTab")}
+        />
+      </View>
+      <ChatsUndoNotice bottom={capsuleZone + 8} margin={margin} />
+      {rowActions.customSnooze ? (
+        <CustomSnoozeSheet
+          onClose={rowActions.closeCustomSnooze}
+          onSnooze={(until) => {
+            const thread = rowActions.customSnooze;
+            rowActions.closeCustomSnooze();
+            if (thread) rowActions.snooze(thread, until);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
 
-/** Sleeve's search capsule over the chats; it opens Search. */
+/** Claude's New chat: an ink capsule floating over the list's end, inverted in dark mode. */
+function NewChatCapsule(props: {
+  readonly bottom: number;
+  readonly margin: number;
+  readonly onHeight: (height: number) => void;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const palette = useShellPalette();
+  const glyph = 17 * Math.min(1.6, useMatterGlyphScale());
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.capsuleSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`New chat`}
+        onPress={props.onPress}
+        onLayout={(event) => props.onHeight(Math.round(event.nativeEvent.layout.height))}
+        style={({ pressed }) => [
+          styles.capsule,
+          {
+            backgroundColor: MatterColors.label,
+            boxShadow: palette.capsuleShadow,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <MSymbol name="plus" size={glyph} weight="medium" color="background" />
+        <MText
+          weight="500"
+          color="background"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.6}
+          style={styles.shrink}
+        >
+          {gt`New chat`}
+        </MText>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Sleeve's search capsule over the Chats tab's list; it opens Search. */
 export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<typeof View>> }) {
   const gt = useGT();
   const root = useMatterRootNavigation();
@@ -91,7 +353,7 @@ export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<ty
       accessibilityLabel={gt`Search chats`}
       onPress={() => root.navigate("Search")}
       style={({ pressed }) => [
-        styles.capsule,
+        styles.searchCapsule,
         {
           backgroundColor: palette.field,
           boxShadow: palette.fieldShadow,
@@ -99,55 +361,11 @@ export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<ty
         },
       ]}
     >
-      <View style={[styles.capsuleIcon, { width: Math.max(20, glyph) }]}>
+      <View style={[styles.searchIcon, { width: Math.max(20, glyph) }]}>
         <MSymbol name="magnifyingglass" size={glyph} weight="medium" color="secondaryLabel" />
       </View>
-      <MText color="secondaryLabel" numberOfLines={1} style={styles.capsuleText}>
+      <MText color="secondaryLabel" numberOfLines={1} style={styles.shrink}>
         {gt`Search`}
-      </MText>
-    </Pressable>
-  );
-}
-
-/** The chats' project icon, so section titles start where chat titles do. */
-const CHAT_ICON = 30;
-/** MText's body line at the default text size. */
-const BODY_LINE = 22;
-
-function DrawerRow(props: {
-  readonly icon: SFSymbol;
-  readonly title: string;
-  readonly selected?: boolean;
-  readonly onPress: () => void;
-}) {
-  const glyph = 19 * useMatterGlyphScale();
-  // A label that wraps keeps its glyph on its first line, as UIKit's list cells do.
-  const estimate = Math.round(BODY_LINE * useWindowDimensions().fontScale);
-  const [measured, setMeasured] = useState<number | null>(null);
-  const line = measured ?? estimate;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.title}
-      accessibilityState={props.selected ? { selected: true } : undefined}
-      onPress={props.onPress}
-      style={({ pressed }) => [
-        styles.row,
-        { paddingVertical: Math.max(8, (MatterSpace.hit - line) / 2) },
-        pressed ? styles.rowPressed : props.selected ? styles.rowSelected : null,
-      ]}
-    >
-      <View style={[styles.rowIcon, { width: Math.max(CHAT_ICON, glyph), height: line }]}>
-        <MSymbol name={props.icon} size={glyph} weight="medium" color="label" />
-      </View>
-      <MText
-        style={styles.fill}
-        onTextLayout={(event) => {
-          const first = event.nativeEvent.lines[0]?.height;
-          if (first !== undefined) setMeasured(Math.round(first));
-        }}
-      >
-        {props.title}
       </MText>
     </Pressable>
   );
@@ -155,9 +373,38 @@ function DrawerRow(props: {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  topFade: { position: "absolute", top: 0, left: 0, right: 0 },
-  top: { gap: 10 },
+  shrink: { flexShrink: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 6 },
+  wordmark: {
+    flex: 1,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "700",
+    letterSpacing: -0.6,
+  },
+  destinations: { paddingBottom: 6 },
+  filterChip: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: MatterSpace.hit,
+  },
+  topFade: { position: "absolute", top: 0, left: 0, right: 0, height: 22 },
+  bottomFade: { position: "absolute", bottom: 0, left: 0, right: 0 },
+  capsuleSlot: { position: "absolute", left: 0, right: 0, alignItems: "flex-end" },
   capsule: {
+    minHeight: MatterSpace.hit + 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 20,
+    paddingRight: 24,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderCurve: "continuous",
+  },
+  searchCapsule: {
     minHeight: 48,
     borderRadius: 999,
     borderCurve: "continuous",
@@ -168,23 +415,5 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     paddingVertical: 8,
   },
-  capsuleIcon: { alignItems: "center" },
-  capsuleText: { flexShrink: 1 },
-  rows: { marginHorizontal: -8 },
-  row: {
-    minHeight: MatterSpace.hit,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    borderCurve: "continuous",
-  },
-  rowSelected: { backgroundColor: MatterColors.fill },
-  rowPressed: { backgroundColor: PlatformColor("secondarySystemFill") },
-  rowIcon: { alignItems: "center", justifyContent: "center" },
-  rule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: MatterColors.separator,
-  },
+  searchIcon: { alignItems: "center" },
 });

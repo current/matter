@@ -1,9 +1,9 @@
 import { Easing, type WithSpringConfig, type WithTimingConfig } from "react-native-reanimated";
 
-/** Sleeve's drawer leaves about a quarter of the page showing, so the strip stays easy to hit. */
-const OPEN_FRACTION = 0.73;
+/** Claude's drawer takes four fifths of the screen, leaving a strip of page that is still easy to hit. */
+const OPEN_FRACTION = 0.8;
 const MIN_WIDTH = 260;
-const MAX_WIDTH = 340;
+const MAX_WIDTH = 360;
 /** Points per second past which a release follows the flick instead of the halfway mark. */
 const FLICK_VELOCITY = 500;
 
