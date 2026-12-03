@@ -1,6 +1,6 @@
 import { View } from "react-native";
 
-import { MatterColors } from "./tokens";
+import { MatterColors, useMatterGlyphScale } from "./tokens";
 
 export type MatterStatusTone = "running" | "needs" | "failed" | "unread" | "offline";
 
@@ -12,9 +12,12 @@ const TONE_COLOR = {
   offline: MatterColors.gray,
 } as const;
 
-/** An 8pt status light. It never carries meaning alone: its row says the state in words. */
+/**
+ * An 8pt status light that grows with Dynamic Type beside its text. It never carries meaning
+ * alone: its row says the state in words.
+ */
 export function MStatusDot(props: { readonly tone: MatterStatusTone; readonly size?: number }) {
-  const size = props.size ?? 8;
+  const size = (props.size ?? 8) * useMatterGlyphScale();
   return (
     <View
       accessibilityElementsHidden

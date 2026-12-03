@@ -1,7 +1,18 @@
 import type { SFSymbol } from "expo-symbols";
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  Fragment,
+  isValidElement,
+  use,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
+  type LayoutChangeEvent,
   Pressable,
   PlatformColor,
   StyleSheet,
@@ -12,11 +23,47 @@ import {
 
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
-import { MatterColors, MatterSpace, useLayoutMargin, useMatterTint } from "./tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useAccessibilityTextSize,
+  useLayoutMargin,
+  useMatterGlyphScale,
+  useMatterTint,
+} from "./tokens";
 
 const ROW_PADDING = 16;
 const ICON_GAP = 12;
 const PRESSED = PlatformColor("systemGray4");
+
+/** Where each row's text starts, by row key, so the hairline under a row starts there. */
+const RowTextEdges = createContext<{
+  readonly rowKey: string;
+  readonly report: (rowKey: string, x: number) => void;
+} | null>(null);
+
+// Keyed by the row's own key, not its index: a row that moves keeps its layout and never
+// re-reports, so an index would hand it the edge of whichever row stood there before.
+function RowTextEdgeScope(props: {
+  readonly rowKey: string;
+  readonly report: (rowKey: string, x: number) => void;
+  readonly children: ReactNode;
+}) {
+  const { rowKey, report } = props;
+  const value = useMemo(() => ({ rowKey, report }), [rowKey, report]);
+  return <RowTextEdges value={value}>{props.children}</RowTextEdges>;
+}
+
+/**
+ * `onLayout` for a row's text column: the hairline under the row then starts at the text, as
+ * UIKit's separator follows a cell's content at every text size. Rows that don't report fall
+ * back to the section's fixed inset.
+ */
+export function useMatterRowTextEdge(offset = 0): ((event: LayoutChangeEvent) => void) | undefined {
+  const edges = use(RowTextEdges);
+  if (!edges) return undefined;
+  return (event) => edges.report(edges.rowKey, offset + event.nativeEvent.layout.x);
+}
 
 /** An inset grouped section: a header, rounded rows split by hairlines, a footer. */
 export function MSection(props: {
@@ -27,8 +74,16 @@ export function MSection(props: {
   readonly iconInset?: boolean;
 }) {
   const margin = useLayoutMargin();
-  const rows = Children.toArray(props.children).filter(isValidElement);
+  const [textEdges, setTextEdges] = useState<Readonly<Record<string, number>>>({});
+  const rows = Children.toArray(props.children)
+    .filter(isValidElement)
+    .map((row, index) => ({ row, key: String(row.key ?? index) }));
   const separatorInset = ROW_PADDING + (props.iconInset ? MatterSpace.iconTile + ICON_GAP : 0);
+  const report = useCallback(
+    (rowKey: string, x: number) =>
+      setTextEdges((edges) => (edges[rowKey] === x ? edges : { ...edges, [rowKey]: x })),
+    [],
+  );
   return (
     <View style={{ marginHorizontal: margin, marginBottom: MatterSpace.sectionGap }}>
       {props.header ? (
@@ -44,14 +99,24 @@ export function MSection(props: {
       ) : null}
       {rows.length > 0 ? (
         <View style={styles.card}>
-          {rows.map((row, index) => (
-            <Fragment key={row.key ?? index}>
-              {index > 0 ? (
-                <View style={[styles.separator, { marginLeft: separatorInset }]} />
-              ) : null}
-              {row}
-            </Fragment>
-          ))}
+          {rows.map(({ row, key }, index) => {
+            const above = rows[index - 1];
+            return (
+              <Fragment key={key}>
+                {above ? (
+                  <View
+                    style={[
+                      styles.separator,
+                      { marginLeft: textEdges[above.key] ?? separatorInset },
+                    ]}
+                  />
+                ) : null}
+                <RowTextEdgeScope rowKey={key} report={report}>
+                  {row}
+                </RowTextEdgeScope>
+              </Fragment>
+            );
+          })}
         </View>
       ) : null}
       {typeof props.footer === "string" ? (
@@ -86,57 +151,124 @@ export interface MRowProps {
   readonly subtitleLines?: number;
 }
 
+/**
+ * A Settings icon tile: a white glyph on a colored rounded square. It grows with Dynamic Type up
+ * to 2x, so the leading column keeps its proportion beside accessibility-size titles.
+ */
+export function MRowTile(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
+  const scale = useMatterGlyphScale();
+  const size = MatterSpace.iconTile * scale;
+  return (
+    <View
+      style={[
+        styles.tile,
+        {
+          width: size,
+          height: size,
+          borderRadius: MatterSpace.iconTileRadius * scale,
+          backgroundColor: props.icon.tile,
+        },
+      ]}
+    >
+      <MSymbol
+        name={props.icon.name}
+        size={17 * scale}
+        tintColor={MatterColors.white}
+        weight="medium"
+      />
+    </View>
+  );
+}
+
+/** UITableViewCell's checkmark accessory in the tint, scaled with Dynamic Type. */
+export function MCheckmark(props: { readonly disabled?: boolean }) {
+  const tint = useMatterTint();
+  const scale = useMatterGlyphScale();
+  return (
+    <MSymbol
+      name="checkmark"
+      size={17 * scale}
+      weight="semibold"
+      tintColor={props.disabled ? MatterColors.tertiaryLabel : tint}
+    />
+  );
+}
+
+/** UITableViewCell's disclosure indicator, scaled with Dynamic Type. */
+export function MChevron() {
+  const scale = useMatterGlyphScale();
+  return (
+    <MSymbol name="chevron.forward" size={14 * scale} weight="semibold" color="tertiaryLabel" />
+  );
+}
+
 export function MRow(props: MRowProps) {
   const tint = useMatterTint();
   const accessory = props.accessory ?? (props.onPress ? "chevron" : "none");
-  const titleColor = props.destructive
-    ? MatterColors.red
-    : props.action
-      ? tint
-      : props.disabled
-        ? MatterColors.tertiaryLabel
+  // A disabled row reads disabled whatever its style, as UIKit dims a disabled cell's text.
+  const titleColor = props.disabled
+    ? MatterColors.tertiaryLabel
+    : props.destructive
+      ? MatterColors.red
+      : props.action
+        ? tint
         : MatterColors.label;
-  const content = (
+  // UIKit's value cell stops putting the value beside the title at accessibility text sizes.
+  const stackValue = useAccessibilityTextSize();
+  // A custom accessory may be a control (an Update button, a menu), which VoiceOver must reach
+  // on its own, so it sits outside the grouped part of a row that isn't itself a button.
+  const splitAccessory = !props.onPress && isValidElement(props.accessory);
+  const onTextLayout = useMatterRowTextEdge(splitAccessory ? ROW_PADDING : 0);
+  const dimmed = props.disabled ? styles.dimmed : null;
+  const main = (
     <>
       {props.icon ? (
-        <View style={[styles.tile, { backgroundColor: props.icon.tile }]}>
-          <MSymbol
-            name={props.icon.name}
-            size={17}
-            tintColor={MatterColors.white}
-            weight="medium"
-          />
+        <View style={dimmed}>
+          <MRowTile icon={props.icon} />
         </View>
       ) : null}
-      {props.leading}
-      <View style={styles.text}>
+      {props.leading ? <View style={dimmed}>{props.leading}</View> : null}
+      <View style={styles.text} onLayout={onTextLayout}>
         <MText style={{ color: titleColor }}>{props.title}</MText>
         {props.subtitle ? (
           <MText variant="footnote" color="secondaryLabel" numberOfLines={props.subtitleLines}>
             {props.subtitle}
           </MText>
         ) : null}
+        {props.value && stackValue ? <MText color="secondaryLabel">{props.value}</MText> : null}
       </View>
-      {props.value ? (
+      {props.value && !stackValue ? (
         <MText color="secondaryLabel" numberOfLines={1} style={styles.value}>
           {props.value}
         </MText>
       ) : null}
-      {accessory === "chevron" ? (
-        <MSymbol name="chevron.forward" size={14} weight="semibold" color="tertiaryLabel" />
-      ) : accessory === "check" ? (
-        <MSymbol name="checkmark" size={17} weight="semibold" tintColor={tint} />
-      ) : accessory === "spinner" ? (
-        <ActivityIndicator />
-      ) : accessory === "none" ? null : (
-        accessory
-      )}
     </>
   );
+  const trailing =
+    accessory === "chevron" ? (
+      <MChevron />
+    ) : accessory === "check" ? (
+      <MCheckmark disabled={props.disabled} />
+    ) : accessory === "spinner" ? (
+      <ActivityIndicator />
+    ) : accessory === "none" ? null : (
+      accessory
+    );
+  if (splitAccessory) {
+    return (
+      <View style={styles.row}>
+        <View accessible style={styles.group}>
+          {main}
+        </View>
+        {trailing}
+      </View>
+    );
+  }
   if (!props.onPress) {
     return (
       <View accessible style={styles.row}>
-        {content}
+        {main}
+        {trailing}
       </View>
     );
   }
@@ -149,7 +281,8 @@ export function MRow(props: MRowProps) {
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      {content}
+      {main}
+      {trailing}
     </Pressable>
   );
 }
@@ -164,6 +297,7 @@ export function MSwitchRow(props: {
   readonly onValueChange: (value: boolean) => void;
 }) {
   const tint = useMatterTint();
+  const onTextLayout = useMatterRowTextEdge();
   return (
     <View
       accessible
@@ -176,17 +310,12 @@ export function MSwitchRow(props: {
       style={styles.row}
     >
       {props.icon ? (
-        <View style={[styles.tile, { backgroundColor: props.icon.tile }]}>
-          <MSymbol
-            name={props.icon.name}
-            size={17}
-            tintColor={MatterColors.white}
-            weight="medium"
-          />
+        <View style={props.disabled ? styles.dimmed : null}>
+          <MRowTile icon={props.icon} />
         </View>
       ) : null}
-      <View style={styles.text}>
-        <MText>{props.title}</MText>
+      <View style={styles.text} onLayout={onTextLayout}>
+        <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
         {props.subtitle ? (
           <MText variant="footnote" color="secondaryLabel">
             {props.subtitle}
@@ -221,14 +350,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: ICON_GAP,
   },
-  tile: {
-    width: MatterSpace.iconTile,
-    height: MatterSpace.iconTile,
-    borderRadius: MatterSpace.iconTileRadius,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  tile: { borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  group: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: ICON_GAP },
   text: { flex: 1, minWidth: 0, gap: 1 },
+  dimmed: { opacity: 0.45 },
   value: { flexShrink: 1, maxWidth: "55%", textAlign: "right" },
 });

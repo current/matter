@@ -1,6 +1,8 @@
 import { PlatformColor, useWindowDimensions, type ColorValue } from "react-native";
 
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
+import { useMatterTextScale } from "../../kit/useMatterTextScale";
+import { layoutMarginForWidth, readableTint } from "./metrics";
 
 /** UIKit's semantic colors. They follow the app's light/dark choice, which sets the scheme. */
 export const MatterColors = {
@@ -26,9 +28,32 @@ export const MatterColors = {
 
 export type MatterColorName = keyof typeof MatterColors;
 
-/** The user's theme accent, so the theme picker still means something here. */
+/**
+ * The user's theme accent for tinted words and glyphs (actions, checks, tab bar), lightened in
+ * dark only as far as 4.5:1 on grouped cells needs, so the theme picker still means something.
+ */
 export function useMatterTint(): string {
+  const theme = useControlTheme();
+  return readableTint(theme.colors["--color-primary"], theme.colorScheme);
+}
+
+/** The accent for words on a tinted button's tertiarySystemFill capsule, at 4.5:1 on it. */
+export function useMatterTintOnFill(): string {
+  const theme = useControlTheme();
+  return readableTint(theme.colors["--color-primary"], theme.colorScheme, "tintedFill");
+}
+
+/** The accent unchanged, for fills that carry white words (a filled button). */
+export function useMatterTintFill(): string {
   return useControlTheme().colors["--color-primary"];
+}
+
+/**
+ * How much glyphs, tiles and dots beside Dynamic Type text grow: 1 up to the default size,
+ * capped at 2x as SF Symbols' own accessibility scaling is.
+ */
+export function useMatterGlyphScale(): number {
+  return useMatterTextScale(2);
 }
 
 /** UIKit layout metrics. */
@@ -46,7 +71,15 @@ export const MatterSpace = {
 /** Readable regular-width layouts start where iPad's layout margins widen. */
 export const MATTER_REGULAR_WIDTH = 700;
 
-/** 16pt on compact widths, 20pt at regular width, as UIKit's readable margins. */
+/** Body text is 28pt at AX1 against 17pt by default. */
+const MATTER_ACCESSIBILITY_FONT_SCALE = 1.6;
+
+/** The accessibility text sizes (AX1 and up), where UIKit stacks what sat side by side. */
+export function useAccessibilityTextSize(): boolean {
+  return useWindowDimensions().fontScale >= MATTER_ACCESSIBILITY_FONT_SCALE;
+}
+
+/** UIKit's layout margins: 16pt on phones under 414pt wide, 20pt from there and on iPad. */
 export function useLayoutMargin(): number {
-  return useWindowDimensions().width >= MATTER_REGULAR_WIDTH ? 20 : 16;
+  return layoutMarginForWidth(useWindowDimensions().width);
 }

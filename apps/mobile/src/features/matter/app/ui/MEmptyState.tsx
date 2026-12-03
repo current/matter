@@ -1,7 +1,13 @@
 import { ContentUnavailableView, Host } from "@expo/ui/swift-ui";
+import { fixedSize, lineLimit } from "@expo/ui/swift-ui/modifiers";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { View } from "react-native";
+
+import { useLayoutMargin } from "./tokens";
+
+// The title otherwise stays on one line and truncates at accessibility text sizes.
+const UNLIMITED_LINES = [lineLimit(), fixedSize({ horizontal: false, vertical: true })];
 
 /** SwiftUI's ContentUnavailableView: the system's own empty state. */
 export function MEmptyState(props: {
@@ -11,6 +17,7 @@ export function MEmptyState(props: {
   /** Buttons under the text, drawn in React Native below the native view. */
   readonly children?: ReactNode;
 }) {
+  const margin = useLayoutMargin();
   return (
     <View style={{ alignItems: "center", gap: 4 }}>
       <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>
@@ -18,9 +25,14 @@ export function MEmptyState(props: {
           title={props.title}
           systemImage={props.symbol}
           description={props.description}
+          modifiers={UNLIMITED_LINES}
         />
       </Host>
-      {props.children}
+      {props.children ? (
+        <View style={{ alignSelf: "stretch", alignItems: "center", paddingHorizontal: margin }}>
+          {props.children}
+        </View>
+      ) : null}
     </View>
   );
 }
