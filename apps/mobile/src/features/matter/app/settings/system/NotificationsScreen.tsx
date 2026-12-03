@@ -476,44 +476,46 @@ function ConfiguredNotificationsScreen() {
           />
         </MSection>
       ) : null}
-      <MSection
-        header={gt("Agent Activity")}
-        footer={
-          pushAvailable
-            ? gt(
-                "Get a notification when an agent needs you or finishes, and follow running agents on the Lock Screen and in the Dynamic Island.",
-              )
-            : gt(
-                "This build of the app can't receive push notifications, so agent notifications and Live Activities are off.",
-              )
-        }
-      >
-        <MSwitchRow
-          title={gt("Device Notifications")}
-          disabled={
-            !pushAvailable ||
-            notificationStatus === "checking" ||
-            notificationStatus === "unsupported"
+      {signedOut ? null : (
+        <MSection
+          header={gt("Agent Activity")}
+          footer={
+            pushAvailable
+              ? gt(
+                  "Get a notification when an agent needs you or finishes, and follow running agents on the Lock Screen and in the Dynamic Island.",
+                )
+              : gt(
+                  "This build of the app can't receive push notifications, so agent notifications and Live Activities are off.",
+                )
           }
-          value={pushAvailable && notificationStatus === "enabled" && notificationsReady}
-          onValueChange={changeDeviceNotifications}
-        />
-        <MSwitchRow
-          title={gt("Live Activity Updates")}
-          disabled={
-            !pushAvailable ||
-            !isLoaded ||
-            liveActivityStatus === "checking" ||
-            liveActivityStatus === "linking"
-          }
-          value={
-            pushAvailable &&
-            (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
-            deviceRegistered
-          }
-          onValueChange={(enabled) => void changeLiveActivities(enabled)}
-        />
-      </MSection>
+        >
+          <MSwitchRow
+            title={gt("Device Notifications")}
+            disabled={
+              !pushAvailable ||
+              notificationStatus === "checking" ||
+              notificationStatus === "unsupported"
+            }
+            value={pushAvailable && notificationStatus === "enabled" && notificationsReady}
+            onValueChange={changeDeviceNotifications}
+          />
+          <MSwitchRow
+            title={gt("Live Activity Updates")}
+            disabled={
+              !pushAvailable ||
+              !isLoaded ||
+              liveActivityStatus === "checking" ||
+              liveActivityStatus === "linking"
+            }
+            value={
+              pushAvailable &&
+              (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
+              deviceRegistered
+            }
+            onValueChange={(enabled) => void changeLiveActivities(enabled)}
+          />
+        </MSection>
+      )}
       {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
         <MSection
           footer={gt(

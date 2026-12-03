@@ -1,16 +1,15 @@
-import {
-  issueTrackerBindings,
-  issueTrackerSummary,
-} from "@t3tools/client-runtime/state/issue-trackers";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { ProjectScopedServerSettingKey } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import type {
+  ProjectScopedServerSettingKey,
+  SourceControlProviderDiscoveryItem,
+} from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { SourceControlIcon } from "../../../../projects/SourceControlIcon";
 import { IssueTrackerMark } from "../../../../settings/components/IssueTrackerSection";
-import { sourceControlProviderSummary } from "../../../../settings/components/SourceControlProvidersSection";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 import { issueTrackerEnvironment } from "../../../../../state/issueTrackers";
 import { useEnvironmentQuery } from "../../../../../state/query";
@@ -141,7 +140,6 @@ export function MarkTile(props: { readonly children: ReactNode }) {
 
 function MachineHosts(props: { readonly environment: SettingsTarget; readonly header: string }) {
   const gt = useGT();
-  const messages = useMessages();
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { environmentId } = props.environment;
   const discovery = useEnvironmentQuery(
@@ -163,7 +161,7 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
           <MRow
             key={item.kind}
             title={item.label}
-            subtitle={sourceControlProviderSummary(item, messages)}
+            subtitle={hostStatus(item, gt)}
             leading={
               <MarkTile>
                 <SourceControlIcon
@@ -193,7 +191,6 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
 
 function MachineTrackers(props: { readonly environment: SettingsTarget; readonly header: string }) {
   const gt = useGT();
-  const messages = useMessages();
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { environmentId } = props.environment;
   const query = useEnvironmentQuery(
@@ -225,7 +222,13 @@ function MachineTrackers(props: { readonly environment: SettingsTarget; readonly
               ? `${tracker.displayName} · ${tracker.workspace}`
               : tracker.displayName
           }
-          subtitle={issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
+          subtitle={
+            !tracker.connected
+              ? gt("Not connected")
+              : tracker.account === null
+                ? gt("Sign-in refused")
+                : gt("Connected as {account}", { account: tracker.account })
+          }
           leading={
             <MarkTile>
               <IssueTrackerMark tracker={tracker.tracker} />
@@ -242,4 +245,20 @@ function MachineTrackers(props: { readonly environment: SettingsTarget; readonly
       ))}
     </MSection>
   );
+}
+
+/** A host's state in a word or two; its page has the install and sign-in details. */
+function hostStatus(item: SourceControlProviderDiscoveryItem, gt: ReturnType<typeof useGT>) {
+  if (item.status !== "available") return gt("Not installed on this machine");
+  const { auth } = item;
+  if (auth.status === "authenticated") {
+    const account = Option.getOrNull(auth.account);
+    return account ? gt("Signed in as {account}", { account }) : gt("Signed in");
+  }
+  if (auth.status === "unauthenticated") {
+    if (!item.executable) return gt("Not installed on this machine");
+    if (auth.accounts?.some((entry) => entry.authenticated)) return gt("Turned off");
+    return gt("Not signed in");
+  }
+  return gt("Couldn't check");
 }
