@@ -1142,8 +1142,10 @@ html[data-matter-native]
   font-size: 13px;
 }
 
-html[data-matter-native] :is([data-slot="menu-popup"], .mk-menu) > *,
-html[data-matter-native] [data-slot="select-list"] {
+/* A kit menu holds its rows directly, so it takes the inset itself. */
+html[data-matter-native] [data-slot="menu-popup"] > *,
+html[data-matter-native] [data-slot="select-list"],
+html[data-matter-native] .mk-menu {
   padding: 5px;
 }
 
