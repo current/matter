@@ -7,6 +7,7 @@ import type {
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
+import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
 
 export type ChatParams = { readonly environmentId: string; readonly threadId: string };
@@ -17,8 +18,8 @@ export type PairMachineParams = {
   readonly routeFor?: string;
 };
 
+/** The drawer's Chats list. `selected` is the chat beside it at regular width. */
 export type ChatsStackParamList = {
-  /** `selected` is the chat beside the list at regular width. */
   Chats: { readonly selected?: ChatParams } | undefined;
   PullRequests: undefined;
   Usage: undefined;
@@ -28,23 +29,28 @@ export type CanvasStackParamList = { Canvas: undefined };
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
-export type MatterTabParamList = {
-  // No `| undefined` on stacks a link enters below their root: the linking config's nested
-  // `initialRouteName` is only typed for a plain NavigatorScreenParams.
-  ChatsTab: NavigatorScreenParams<ChatsStackParamList>;
+/** The bottom nav's destinations. Home holds the drawer with the Chats list. */
+export type MatterShellParamList = {
+  HomeTab: { readonly selected?: ChatParams } | undefined;
   TasksTab: NavigatorScreenParams<TasksStackParamList> | undefined;
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
+  // No `| undefined` on a stack a link enters below its root: the linking config's nested
+  // `initialRouteName` is only typed for a plain NavigatorScreenParams.
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;
-  SearchTab: NavigatorScreenParams<SearchStackParamList> | undefined;
 };
 
 export type MatterRootParamList = {
   /** Only while no machine is saved. */
   Welcome: undefined;
   Pair: PairMachineParams | undefined;
-  Main: NavigatorScreenParams<MatterTabParamList> | undefined;
-  /** Pushed over the tabs, so the composer owns the bottom edge as the tab bar slides away. */
+  Main: NavigatorScreenParams<MatterShellParamList> | undefined;
+  /** Pushed over the shell, so the composer owns the bottom edge as the nav slides away. */
   Chat: ChatParams;
+  /** The drawer's search capsule opens it. */
+  Search: undefined;
+  PullRequests: undefined;
+  Usage: undefined;
+  MatterVoiceMode: MatterVoiceModeRouteParams | undefined;
   PairMachine: PairMachineParams | undefined;
   Account: undefined;
 };
