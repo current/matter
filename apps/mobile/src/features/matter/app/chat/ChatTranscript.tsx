@@ -46,7 +46,12 @@ import { ChatRowView } from "./ChatMessageRows";
 import { useMatterMotion } from "./chatMotion";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { ChatThreadContext } from "./ChatThreadContext";
-import { ChatTranscriptContext, type ChatTranscriptValue } from "./ChatTranscriptContext";
+import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
+import {
+  ChatTranscriptContext,
+  type ChatTextSelection,
+  type ChatTranscriptValue,
+} from "./ChatTranscriptContext";
 import {
   buildChatRows,
   reuseChatRows,
@@ -141,6 +146,7 @@ export function ChatTranscript({
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [far, setFar] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
 
   const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
@@ -213,6 +219,7 @@ export function ChatTranscript({
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
     onToggleGroup: (key, open) => setFolds((current) => new Map(current).set(key, open)),
+    onSelectText: setSelecting,
   };
 
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
@@ -387,6 +394,7 @@ export function ChatTranscript({
               )}
             </View>
           ) : null}
+          <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
         </View>
       </ChatTranscriptContext>
     </ChatThreadContext>

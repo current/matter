@@ -14,6 +14,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   DynamicColorIOS,
+  type LayoutChangeEvent,
   Pressable,
   Share,
   StyleSheet,
@@ -31,7 +32,6 @@ import Animated, {
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 
-import { Menu } from "../../../../components/ui/Menu";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
 import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
@@ -51,7 +51,8 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { ChatAttachments } from "./ChatAttachments";
-import { chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
+import { ChatMessageMenu, type ChatMessageMenuItem } from "./ChatMessageMenu";
+import { chatPreviewText, chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
 import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
@@ -78,9 +79,6 @@ const BUBBLE_COLOR = DynamicColorIOS({ light: "#E9E9EB", dark: "#262628" });
 const BUBBLE_MAX_FRACTION = 0.8;
 const BUBBLE_FOLD_LINES = 14;
 const BUBBLE_FOLD_CHARS = 900;
-/** Glyphs in the action row sit on the text edge; their 44pt targets reach past it. */
-const ACTION_GLYPH = 17;
-const ACTION_INSET = (MatterSpace.hit - ACTION_GLYPH) / 2;
 
 const NO_TEXT_ATOM = Atom.make<string | null>(null);
 
@@ -244,11 +242,23 @@ function ChatUserRow(props: {
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
   const folded = long && !expanded;
   const canReply = transcript.canReply && props.pending === null;
-  const actions = [
-    { id: "copy", title: gt("Copy"), image: "doc.on.doc" },
-    ...(canReply ? [{ id: "reply", title: gt("Reply"), image: "arrowshape.turn.up.left" }] : []),
-    { id: "share", title: gt("Share"), image: "square.and.arrow.up" },
-  ];
+  const { itemId } = props;
+  const menu = useMessageMenu(
+    bubbleText,
+    false,
+    canReply && itemId !== null
+      ? () =>
+          replyToMatterMessage({
+            role: "user",
+            environmentId: transcript.environmentId,
+            threadId: transcript.threadId,
+            messageId: props.messageId,
+            itemId,
+            text: closeReplyClauses(bubbleText),
+          })
+      : null,
+  );
+  const tall = useTallMessage();
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -276,36 +286,15 @@ function ChatUserRow(props: {
       ) : null}
       <ChatReplyHeader text={props.text} context={props.context} maxWidth={bubbleWidth} />
       {bubbleText.length > 0 ? (
-        <Menu
-          shouldOpenOnLongPress
-          actions={actions}
-          onPressAction={({ nativeEvent }) => {
-            if (nativeEvent.event === "copy") copyTextWithHaptic(bubbleText);
-            if (nativeEvent.event === "share") {
-              Share.share({ message: bubbleText }).catch((cause: unknown) =>
-                console.error("Failed to share message.", cause),
-              );
-            }
-            if (nativeEvent.event === "reply" && props.itemId !== null) {
-              selectionHaptic();
-              replyToMatterMessage({
-                role: "user",
-                environmentId: transcript.environmentId,
-                threadId: transcript.threadId,
-                messageId: props.messageId,
-                itemId: props.itemId,
-                text: closeReplyClauses(bubbleText),
-              });
-            }
-          }}
+        <ChatMessageMenu
+          items={menu}
+          preview={tall.is ? { text: bubbleText, width: bubbleWidth } : null}
+          style={{ maxWidth: bubbleWidth }}
         >
-          <Pressable
+          <View
             accessibilityRole="text"
-            accessibilityHint={
-              canReply
-                ? gt("Touch and hold for Copy, Reply and Share")
-                : gt("Touch and hold for Copy and Share")
-            }
+            accessibilityHint={gt("Touch and hold for message actions")}
+            onLayout={tall.onLayout}
             style={[styles.bubble, { maxWidth: bubbleWidth }]}
           >
             <Text
@@ -336,8 +325,8 @@ function ChatUserRow(props: {
                 </MText>
               </Pressable>
             ) : null}
-          </Pressable>
-        </Menu>
+          </View>
+        </ChatMessageMenu>
       ) : null}
       <ChatPendingCaption
         sinceMs={props.startedAtMs}
@@ -436,13 +425,45 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
       : NO_TEXT_ATOM,
   );
   const text = liveText ?? item.text;
+  const menu = useMessageMenu(
+    text,
+    true,
+    transcript.canReply
+      ? () =>
+          replyToMatterMessage({
+            role: "assistant",
+            environmentId: transcript.environmentId,
+            threadId: transcript.threadId,
+            messageId: item.messageId,
+            itemId: item.id,
+            text: closeReplyClauses(text),
+          })
+      : null,
+  );
+  const tall = useTallMessage();
   return (
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
       <MatterReplyHighlight messageId={item.messageId} />
       {text.trim().length > 0 ? (
-        <MatterStreamingMessageScope streaming={item.streaming} imageWidth={transcript.columnWidth}>
-          <ChatAssistantMarkdown markdown={text} />
-        </MatterStreamingMessageScope>
+        // A streaming reply has no menu yet; it keeps the host so its text never remounts.
+        <ChatMessageMenu
+          items={item.streaming ? [] : menu}
+          preview={
+            tall.is && !item.streaming
+              ? { text: chatPreviewText(text), width: transcript.columnWidth }
+              : null
+          }
+          style={{ width: transcript.columnWidth }}
+        >
+          <View onLayout={tall.onLayout} style={{ width: transcript.columnWidth }}>
+            <MatterStreamingMessageScope
+              streaming={item.streaming}
+              imageWidth={transcript.columnWidth}
+            >
+              <ChatAssistantMarkdown markdown={text} />
+            </MatterStreamingMessageScope>
+          </View>
+        </ChatMessageMenu>
       ) : null}
       {(item.attachments?.length ?? 0) > 0 ? (
         <View style={styles.assistantAttachments}>
@@ -455,12 +476,63 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
           />
         </View>
       ) : null}
-      {props.final ? <ChatReplyActions item={item} text={text} /> : null}
     </Animated.View>
   );
 }
 
-function ChatAssistantMarkdown(props: { readonly markdown: string }) {
+/** Reply, Copy, Select Text and Share: what touch and hold offers on a message. */
+function useMessageMenu(
+  text: string,
+  markdown: boolean,
+  reply: (() => void) | null,
+): ChatMessageMenuItem[] {
+  const gt = useGT();
+  const { onSelectText } = useChatTranscript();
+  const items: ChatMessageMenuItem[] = [
+    {
+      id: "copy",
+      title: gt("Copy"),
+      symbol: "doc.on.doc",
+      onPress: () => copyTextWithHaptic(text),
+    },
+    {
+      id: "select",
+      title: gt("Select Text"),
+      symbol: "selection.pin.in.out",
+      onPress: () => onSelectText({ text, markdown }),
+    },
+    {
+      id: "share",
+      title: gt("Share"),
+      symbol: "square.and.arrow.up",
+      onPress: () =>
+        void Share.share({ message: text }).catch((cause: unknown) =>
+          console.error("Failed to share message.", cause),
+        ),
+    },
+  ];
+  return reply === null
+    ? items
+    : [
+        { id: "reply", title: gt("Reply"), symbol: "arrowshape.turn.up.left", onPress: reply },
+        ...items,
+      ];
+}
+
+/** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
+const TALL_FRACTION = 0.5;
+
+function useTallMessage() {
+  const { height } = useWindowDimensions();
+  const [is, setIs] = useState(false);
+  return {
+    is,
+    onLayout: (event: LayoutChangeEvent) =>
+      setIs(event.nativeEvent.layout.height > height * TALL_FRACTION),
+  };
+}
+
+export function ChatAssistantMarkdown(props: { readonly markdown: string }) {
   const transcript = useChatTranscript();
   const m = useMessages();
   const { environmentId } = transcript;
@@ -533,67 +605,6 @@ function ChatDetailsFold(props: {
       </Pressable>
       {open ? props.children : null}
     </View>
-  );
-}
-
-/** Copy, Reply and Share under the reply that ends a turn. */
-function ChatReplyActions(props: { readonly item: ChatAssistantItem; readonly text: string }) {
-  const gt = useGT();
-  const transcript = useChatTranscript();
-  const { item, text } = props;
-  if (text.trim().length === 0) return null;
-  return (
-    <View style={styles.actions}>
-      <ActionButton
-        symbol="doc.on.doc"
-        label={gt("Copy message")}
-        onPress={() => copyTextWithHaptic(text)}
-      />
-      {transcript.canReply ? (
-        <ActionButton
-          symbol="arrowshape.turn.up.left"
-          label={gt("Reply")}
-          onPress={() => {
-            selectionHaptic();
-            replyToMatterMessage({
-              role: "assistant",
-              environmentId: transcript.environmentId,
-              threadId: transcript.threadId,
-              messageId: item.messageId,
-              itemId: item.id,
-              text: closeReplyClauses(text),
-            });
-          }}
-        />
-      ) : null}
-      <ActionButton
-        symbol="square.and.arrow.up"
-        label={gt("Share response")}
-        onPress={() => {
-          selectionHaptic();
-          Share.share({ message: text }).catch((cause: unknown) =>
-            console.error("Failed to share response.", cause),
-          );
-        }}
-      />
-    </View>
-  );
-}
-
-function ActionButton(props: {
-  readonly symbol: SFSymbol;
-  readonly label: string;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.label}
-      onPress={props.onPress}
-      style={({ pressed }) => [styles.actionButton, { opacity: pressed ? 0.4 : 1 }]}
-    >
-      <MSymbol name={props.symbol} size={ACTION_GLYPH} color="secondaryLabel" />
-    </Pressable>
   );
 }
 
@@ -809,13 +820,6 @@ const styles = StyleSheet.create({
     minHeight: MatterSpace.hit,
   },
   flexText: { flexShrink: 1 },
-  actions: { flexDirection: "row", marginLeft: -ACTION_INSET, marginTop: 2, marginBottom: -8 },
-  actionButton: {
-    width: MatterSpace.hit,
-    height: MatterSpace.hit,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   groupHeader: {
     flexDirection: "row",
     alignItems: "center",
