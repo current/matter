@@ -20,6 +20,8 @@ export interface ChatTranscriptValue {
     "onLinkPress" | "onImagePress" | "linkCustomization" | "resolveImageSource" | "fileEmbedLabel"
   >;
   readonly canReply: boolean;
+  /** The chat's folder, so work rows can show the files they touch relative to it. */
+  readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
   /** The thread is running a turn: a waiting message is queued rather than sending. */

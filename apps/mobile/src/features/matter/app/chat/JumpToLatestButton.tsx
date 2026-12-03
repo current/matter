@@ -44,7 +44,13 @@ export function JumpToLatestButton(props: {
 }
 
 const styles = StyleSheet.create({
-  frame: { width: MatterSpace.hit, height: MatterSpace.hit },
+  // Clear glass over a white page reads as nothing; the lift shadow is what shows it floating.
+  frame: {
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+    borderRadius: MatterSpace.hit / 2,
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.08)",
+  },
   circle: {
     width: MatterSpace.hit,
     height: MatterSpace.hit,

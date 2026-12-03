@@ -108,6 +108,14 @@ describe("buildChatRows", () => {
     expect(folded.map((row) => row.kind)).toEqual(["user", "work-group"]);
   });
 
+  it("keeps the trailing group live between steps while the thread works", () => {
+    const items = entries([user("u", 0), reasoning("r", 1), command("c", 2)]);
+    const [, between] = buildChatRows(items, [], { ...idle, working: true });
+    expect(between).toMatchObject({ kind: "work-group", group: { live: true } });
+    const [, done] = buildChatRows(items, [], idle);
+    expect(done).toMatchObject({ kind: "work-group", group: { live: false } });
+  });
+
   it("marks only each finished turn's last reply final", () => {
     const rows = buildChatRows(
       entries([
@@ -133,8 +141,22 @@ describe("buildChatRows", () => {
 
   it("draws an outbox message once, under the key its delivered row keeps", () => {
     const pending: ChatPendingMessage[] = [
-      { messageId: "m-u", text: "Prompt u", attachmentCount: 0, createdAtMs: 0 },
-      { messageId: "m-next", text: "Next", attachmentCount: 1, createdAtMs: 1 },
+      {
+        messageId: "m-u",
+        text: "Prompt u",
+        context: undefined,
+        attachmentCount: 0,
+        createdAtMs: 0,
+        acknowledged: false,
+      },
+      {
+        messageId: "m-next",
+        text: "Next",
+        context: undefined,
+        attachmentCount: 1,
+        createdAtMs: 1,
+        acknowledged: false,
+      },
     ];
     const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), pending, idle);
     expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a", "msg:m-next"]);

@@ -10,12 +10,21 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
-import { DynamicColorIOS, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  DynamicColorIOS,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   FadeIn,
   ReduceMotion,
   useAnimatedStyle,
+  useSharedValue,
   withSpring,
   withTiming,
   type EntryExitAnimationFunction,
@@ -33,6 +42,7 @@ import { environmentThreadDetails } from "../../../../state/threads";
 import { MatterReplyHighlight } from "../../replies/MatterReplyHighlight.matter";
 import { MatterSentReplyHeader } from "../../replies/MatterSentReplyHeader.matter";
 import { matterReplyBubbleText, replyToMatterMessage } from "../../replies/matterReplies";
+import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { ChatAttachments } from "./ChatAttachments";
@@ -51,6 +61,7 @@ import type {
   ChatUserItem,
   ChatWorkGroup,
 } from "./chatTranscriptRows";
+import { chatWorkLabel } from "./chatWorkLabel";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -99,7 +110,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               messageId={row.message.messageId as MessageId}
               itemId={null}
               text={row.message.text}
-              context={undefined}
+              context={row.message.context}
               attachments={[]}
               scheduledTaskId={undefined}
               startedAtMs={row.message.createdAtMs}
@@ -196,7 +207,12 @@ function ChatUserRow(props: {
   const gt = useGT();
   const transcript = useChatTranscript();
   const { reduced } = useMatterMotion();
-  const [enters] = useState(() => props.pending !== null || isFreshMs(props.startedAtMs));
+  const [enters] = useState(() => {
+    if (ENTERED_MESSAGES.has(props.messageId)) return false;
+    const fresh = props.pending !== null || isFreshMs(props.startedAtMs);
+    if (fresh) rememberEntered(props.messageId);
+    return fresh;
+  });
   const [expanded, setExpanded] = useState(false);
   const presentation = resolveUserMessagePresentation({
     role: "user",
@@ -225,9 +241,10 @@ function ChatUserRow(props: {
   const actions = [
     { id: "copy", title: gt("Copy"), image: "doc.on.doc" },
     ...(canReply ? [{ id: "reply", title: gt("Reply"), image: "arrowshape.turn.up.left" }] : []),
+    { id: "share", title: gt("Share"), image: "square.and.arrow.up" },
   ];
   const caption =
-    props.pending === null
+    props.pending === null || props.pending.acknowledged
       ? null
       : transcript.working
         ? gt("Queued", { $context: "a sent chat message waiting for the running turn to end" })
@@ -258,6 +275,11 @@ function ChatUserRow(props: {
           actions={actions}
           onPressAction={({ nativeEvent }) => {
             if (nativeEvent.event === "copy") copyTextWithHaptic(bubbleText);
+            if (nativeEvent.event === "share") {
+              Share.share({ message: bubbleText }).catch((cause: unknown) =>
+                console.error("Failed to share message.", cause),
+              );
+            }
             if (nativeEvent.event === "reply" && props.itemId !== null) {
               selectionHaptic();
               replyToMatterMessage({
@@ -273,7 +295,11 @@ function ChatUserRow(props: {
         >
           <Pressable
             accessibilityRole="text"
-            accessibilityHint={gt("Touch and hold for Copy and Reply")}
+            accessibilityHint={
+              canReply
+                ? gt("Touch and hold for Copy, Reply and Share")
+                : gt("Touch and hold for Copy and Share")
+            }
             style={[styles.bubble, { maxWidth: bubbleWidth }]}
           >
             <Text
@@ -307,16 +333,82 @@ function ChatUserRow(props: {
           </Pressable>
         </Menu>
       ) : null}
-      {caption !== null ? (
-        <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
-          {pendingAttachments > 0
+      <ChatPendingCaption
+        sinceMs={props.startedAtMs}
+        text={
+          caption !== null && pendingAttachments > 0
             ? gt("{status} · {count, plural, one {# attachment} other {# attachments}}", {
                 status: caption,
                 count: pendingAttachments,
               })
-            : caption}
+            : caption
+        }
+      />
+    </Animated.View>
+  );
+}
+
+/** Messages whose row already played its entrance, so a remounted row shows them still. */
+const ENTERED_MESSAGES = new Set<string>();
+
+function rememberEntered(messageId: string) {
+  if (ENTERED_MESSAGES.size > 500) ENTERED_MESSAGES.clear();
+  ENTERED_MESSAGES.add(messageId);
+}
+
+/** `styles.userRow`'s gap, which the caption gives back as it folds. */
+const USER_ROW_GAP = 6;
+/** A send that lands sooner than this never shows "Sending…", so the row doesn't grow and fold. */
+const CAPTION_DELAY_MS = 700;
+
+/**
+ * "Sending…" or "Queued" under a sent bubble, shown only when sending takes a while. It unfolds,
+ * and once the server takes the message folds away with the row's gap, so nothing jumps.
+ */
+function ChatPendingCaption(props: { readonly text: string | null; readonly sinceMs: number }) {
+  const { reduced } = useMatterMotion();
+  const [due, setDue] = useState(() => Date.now() - props.sinceMs >= CAPTION_DELAY_MS);
+  const waiting = !due && props.text !== null;
+  const { sinceMs } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the caption appears only once sending has taken a while
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setDue(true), CAPTION_DELAY_MS - (Date.now() - sinceMs));
+    return () => clearTimeout(timer);
+  }, [waiting, sinceMs]);
+  const text = due ? props.text : null;
+  const [kept, setKept] = useState(text);
+  if (text !== null && text !== kept) setKept(text);
+  const height = useSharedValue(0);
+  const shown = useSharedValue(text === null ? 0 : 1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the caption's native unfold and fold
+  useEffect(() => {
+    const to = text === null ? 0 : 1;
+    shown.value = reduced
+      ? to
+      : withSpring(to, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never });
+  }, [text, reduced, shown]);
+  const style = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    marginTop: -USER_ROW_GAP * (1 - shown.value),
+    ...(height.value > 0
+      ? { height: height.value * shown.value }
+      : shown.value < 1
+        ? { height: 0 }
+        : {}),
+  }));
+  if (kept === null) return null;
+  return (
+    <Animated.View style={[styles.captionFold, style]}>
+      <View
+        onLayout={(event) => {
+          height.value = event.nativeEvent.layout.height;
+        }}
+      >
+        <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
+          {kept}
         </MText>
-      ) : null}
+      </View>
     </Animated.View>
   );
 }
@@ -525,6 +617,7 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
         duration: formatDuration(Math.max(0, group.endedAtMs - group.startedAtMs), m),
       });
   const steps = gt("{count, plural, one {# step} other {# steps}}", { count: group.count });
+  const lines = useAccessibilityLines();
   return (
     <Pressable
       accessibilityRole="button"
@@ -536,12 +629,13 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
       }}
       style={({ pressed }) => [styles.groupHeader, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <MText variant="subheadline" color="secondaryLabel" numberOfLines={1} style={styles.flexText}>
-        {label}
-        <MText variant="subheadline" color="tertiaryLabel">
-          {"  "}
-          {steps}
-        </MText>
+      <MText
+        variant="subheadline"
+        color="secondaryLabel"
+        numberOfLines={lines}
+        style={styles.flexText}
+      >
+        {label} · {steps}
       </MText>
       <DisclosureChevron open={group.open} />
     </Pressable>
@@ -551,6 +645,7 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
 /** A disclosure chevron that turns when its fold opens; it rests the rest of the time. */
 function DisclosureChevron(props: { readonly open: boolean }) {
   const { reduced } = useMatterMotion();
+  const size = 12 * useMatterTextScale();
   const { open } = props;
   const turn = useAnimatedStyle(() => ({
     transform: [
@@ -567,10 +662,15 @@ function DisclosureChevron(props: { readonly open: boolean }) {
     ],
   }));
   return (
-    <Animated.View style={[styles.chevron, turn]}>
-      <MSymbol name="chevron.right" size={12} weight="semibold" color="tertiaryLabel" />
+    <Animated.View style={[styles.chevron, { width: size, height: size }, turn]}>
+      <MSymbol name="chevron.right" size={size} weight="semibold" color="tertiaryLabel" />
     </Animated.View>
   );
+}
+
+/** One line, until accessibility text sizes, where a one-line label would keep only a word or two. */
+function useAccessibilityLines(): number {
+  return useWindowDimensions().fontScale >= 1.6 ? 3 : 1;
 }
 
 const WORK_GLYPHS: Readonly<Record<string, SFSymbol>> = {
@@ -585,6 +685,9 @@ const WORK_GLYPHS: Readonly<Record<string, SFSymbol>> = {
 /** One step inside an open group: package C's card for it, or its title on one line. */
 function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
+  const m = useMessages();
+  const glyph = 13 * useMatterTextScale();
+  const lines = useAccessibilityLines();
   const { item } = props.entry;
   const Card = MATTER_CHAT_CARDS[item.type];
   if (Card) {
@@ -598,20 +701,21 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
     );
   }
   const running = item.status === "pending" || item.status === "running";
+  const label = chatWorkLabel(item, transcript.workspaceRoot, m);
   return (
-    <View style={styles.workRow} accessible accessibilityLabel={item.title ?? undefined}>
+    <View style={styles.workRow} accessible accessibilityLabel={label}>
       <MSymbol
         name={WORK_GLYPHS[item.type] ?? "circle.dotted"}
-        size={13}
-        color={running ? "label" : "tertiaryLabel"}
+        size={glyph}
+        color={running ? "label" : "secondaryLabel"}
       />
       <MText
         variant="footnote"
         color={running ? "label" : "secondaryLabel"}
-        numberOfLines={1}
+        numberOfLines={lines}
         style={styles.flexText}
       >
-        {item.title}
+        {label}
       </MText>
     </View>
   );
@@ -633,6 +737,7 @@ const styles = StyleSheet.create({
   bubbleText: { color: MatterColors.label },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
   caption: { paddingRight: 4 },
+  captionFold: { overflow: "hidden", alignItems: "flex-end" },
   assistantAttachments: { paddingTop: 8 },
   details: { paddingVertical: 4 },
   detailsSummary: {
@@ -657,6 +762,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     maxWidth: "100%",
   },
-  chevron: { width: 12, height: 12, alignItems: "center", justifyContent: "center" },
+  chevron: { alignItems: "center", justifyContent: "center" },
   workRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
 });

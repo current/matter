@@ -212,9 +212,18 @@ export function useChatHeader(chat: ChatParams) {
     ]),
   ];
 
+  // UIKit lays right items out from the trailing edge, so More comes first to sit last.
   const items: NativeStackHeaderItem[] = [
-    ...(showGit && gitMenu !== null
-      ? [gitHeaderMenu(gitMenu, pr === null ? null : () => openPullRequest(pr.url))]
+    ...(more.length > 0
+      ? [
+          withNativeGlassHeaderItem({
+            type: "menu" as const,
+            label: "",
+            accessibilityLabel: gt("More"),
+            icon: sf("ellipsis"),
+            menu: { items: nativeMenuItems(more) },
+          }),
+        ]
       : []),
     ...(pr !== null && (pr.state === "open" || pr.state === "merged")
       ? [
@@ -229,16 +238,8 @@ export function useChatHeader(chat: ChatParams) {
           }),
         ]
       : []),
-    ...(more.length > 0
-      ? [
-          withNativeGlassHeaderItem({
-            type: "menu" as const,
-            label: "",
-            accessibilityLabel: gt("More"),
-            icon: sf("ellipsis"),
-            menu: { items: nativeMenuItems(more) },
-          }),
-        ]
+    ...(showGit && gitMenu !== null
+      ? [gitHeaderMenu(gitMenu, pr === null ? null : () => openPullRequest(pr.url))]
       : []),
   ];
 

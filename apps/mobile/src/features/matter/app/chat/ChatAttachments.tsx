@@ -121,13 +121,14 @@ function ChatAttachmentImage(props: {
           <ActivityIndicator />
         </View>
       ) : (
-        <PresentationSource identifier={identifier}>
+        <PresentationSource identifier={identifier} style={StyleSheet.absoluteFill}>
           <ExpoImage
             source={assetImageSource(props.environmentId, resource, uri)}
             contentFit="cover"
+            cachePolicy="memory-disk"
             transition={120}
             recyclingKey={identifier}
-            style={StyleSheet.absoluteFill}
+            style={styles.thumbImage}
             onLoad={() => {
               retried.current = false;
             }}
@@ -207,6 +208,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: MatterColors.secondaryFill,
   },
+  // The image viewer's zoom takes its corners from the image, not from the button around it.
+  thumbImage: { ...StyleSheet.absoluteFill, borderRadius: 18, borderCurve: "continuous" },
   thumbLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
   file: {
     flexDirection: "row",
