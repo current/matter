@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { displayCornerRadius, homeComposerLift, homeComposerRestBottom } from "./homeLayout";
+import { displayCornerRadius, homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 
-describe("homeComposerRestBottom", () => {
-  it("rests in the safe area clear of the home indicator, as Sleeve's does", () => {
-    expect(homeComposerRestBottom(34)).toBe(26);
-    expect(homeComposerRestBottom(0)).toBe(16);
+describe("homeComposerTabsLift", () => {
+  it("lands the card on the nav's top edge", () => {
+    expect(homeComposerTabsLift(89, 25)).toBe(64);
+    expect(homeComposerTabsLift(0, 25)).toBe(0);
   });
 });
 
-describe("homeComposerLift", () => {
-  it("rises only as far as the keyboard reaches past its resting place", () => {
-    const rest = homeComposerRestBottom(34);
-    expect(homeComposerLift(0, rest)).toBe(0);
-    expect(homeComposerLift(10, rest)).toBe(0);
-    expect(homeComposerLift(336, rest)).toBe(336 + 8 - rest);
+describe("homeComposerRise", () => {
+  it("is nothing with the keyboard down", () => {
+    expect(homeComposerRise(0, 0, 25, 64)).toBe(0);
+  });
+
+  it("rides the keyboard, less what the card and the nav already gave", () => {
+    expect(homeComposerRise(336, 1, 25, 0)).toBe(336 + 8 - 25);
+    expect(homeComposerRise(336, 1, 25, 64)).toBe(336 + 8 - 25 - 64);
   });
 });
 

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Keyboard } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { KeyboardController } from "react-native-keyboard-controller";
 import {
   runOnJS,
   useAnimatedReaction,
@@ -32,9 +32,15 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
       if (now !== before) runOnJS(setRevealed)(now);
     },
   );
+  const openWidth = useRef(width);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds an open drawer at its new width (rotation, text size); the offset lives on the UI thread
+  useEffect(() => {
+    if (Math.abs(offset.get() - openWidth.current) < 0.5) offset.set(width);
+    openWidth.current = width;
+  }, [offset, width]);
   const settle = (open: boolean) => {
     const target = open ? width : 0;
-    if (open) Keyboard.dismiss();
+    if (open) void KeyboardController.dismiss();
     offset.set(
       reducedMotion
         ? withTiming(target, DRAWER_REDUCED_TIMING)

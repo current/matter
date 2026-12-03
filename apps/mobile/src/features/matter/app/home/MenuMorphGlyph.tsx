@@ -1,7 +1,7 @@
 import Animated, { useAnimatedProps, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
-import { MENU_GLYPH_BOX, menuGlyphPath } from "./menuGlyph";
+import { MENU_GLYPH_BOX, menuGlyphPath, menuGlyphProgress } from "./menuGlyph";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -17,8 +17,8 @@ export function MenuMorphGlyph(props: {
 }) {
   const { offset, width, reducedMotion } = props;
   const animatedProps = useAnimatedProps(() => {
-    const progress = Math.min(1, Math.max(0, offset.get() / width));
-    return { d: menuGlyphPath(reducedMotion ? (progress < 0.5 ? 0 : 1) : progress) };
+    const open = Math.min(1, Math.max(0, offset.get() / width));
+    return { d: menuGlyphPath(reducedMotion ? (open < 0.5 ? 0 : 1) : menuGlyphProgress(open)) };
   });
   return (
     <Svg width={MENU_GLYPH_BOX} height={MENU_GLYPH_BOX} viewBox="0 0 20 20">
@@ -27,7 +27,7 @@ export function MenuMorphGlyph(props: {
         animatedProps={animatedProps}
         fill="none"
         stroke={props.color}
-        strokeWidth={1.7}
+        strokeWidth={1.45}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

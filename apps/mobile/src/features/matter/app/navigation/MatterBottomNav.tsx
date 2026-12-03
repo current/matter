@@ -3,14 +3,12 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
-  Easing,
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 
 import { MSymbol } from "../ui/MSymbol";
@@ -27,61 +25,35 @@ export interface BottomNavItem {
 
 /** Slides between slots with a touch of overshoot, as Dockside's pill does. */
 const PILL_SPRING = { duration: 300, dampingRatio: 0.78 } as const;
-/** Rising into a section it settles with a small give. */
-const SHOW_SPRING = { duration: 420, dampingRatio: 0.84 } as const;
-/** Leaving for Home it sinks away while Home's composer rises into its place, over the same time. */
-export const NAV_SWAP_DURATION = 240;
-const HIDE_TIMING = { duration: NAV_SWAP_DURATION, easing: Easing.out(Easing.cubic) } as const;
-const REDUCED_FADE = { duration: 200 } as const;
 
 /**
  * Dockside's floating nav: icons on a near-white capsule, the selected one on a grey pill that
- * slides to it. It shows on every section but the chat home, rising in as one opens and sinking
- * away on Home, and it sinks under the keyboard. Icons only; each item still reads its title to
- * VoiceOver and shows it in the large content viewer (long press at accessibility text sizes).
+ * slides to it. It sinks under the keyboard, and a pushed chat covers it. Icons only; each item
+ * still reads its title to VoiceOver and shows it in the large content viewer (long press at
+ * accessibility text sizes).
  */
 export function MatterBottomNav(props: {
   readonly items: ReadonlyArray<BottomNavItem>;
   readonly selectedIndex: number;
   readonly onSelect: (index: number) => void;
   readonly metrics: BottomNavMetrics;
-  readonly visible: boolean;
 }) {
   const palette = useShellPalette();
-  const { metrics, visible } = props;
+  const { metrics } = props;
   const reducedMotion = useReducedMotion();
   const keyboard = useReanimatedKeyboardAnimation();
   const pillLeft = bottomNavPillOffset(metrics, props.selectedIndex);
   const sink = metrics.height + metrics.bottom + 12;
-  const shown = useSharedValue(visible ? 1 : 0);
-  const rising = useSharedValue(visible);
   const pillX = useSharedValue(pillLeft);
-  useAnimatedReaction(
-    () => (visible ? 1 : 0),
-    (target) => {
-      if (shown.get() === target) return;
-      rising.set(target === 1);
-      shown.set(
-        reducedMotion
-          ? withTiming(target, REDUCED_FADE)
-          : target
-            ? withSpring(target, SHOW_SPRING)
-            : withTiming(target, HIDE_TIMING),
-      );
-    },
-  );
-  // The pill springs while the nav shows. Arriving from or leaving for Home, or under Reduce
-  // Motion, it is already on its section.
+  // Under Reduce Motion the pill is simply on its new item.
   useAnimatedReaction(
     () => pillLeft,
     (target) => {
       if (pillX.get() === target) return;
-      pillX.set(
-        visible && shown.get() > 0.5 && !reducedMotion ? withSpring(target, PILL_SPRING) : target,
-      );
+      pillX.set(reducedMotion ? target : withSpring(target, PILL_SPRING));
     },
   );
-  // Hidden or under the keyboard, the nav leaves VoiceOver and touches.
+  // Under the keyboard, the nav leaves VoiceOver and touches.
   const [keyboardUp, setKeyboardUp] = useState(false);
   useAnimatedReaction(
     () => keyboard.progress.get() > 0.5,
@@ -89,14 +61,7 @@ export function MatterBottomNav(props: {
       if (now !== before) runOnJS(setKeyboardUp)(now);
     },
   );
-  const away = !visible || keyboardUp;
 
-  const shownStyle = useAnimatedStyle(() => ({
-    // Rising, it shows once it is mostly up; sinking, it is mostly gone before Home's composer,
-    // rising into the same place, is.
-    opacity: rising.get() ? Math.min(1, Math.max(0, (shown.get() - 0.4) / 0.5)) : shown.get() ** 2,
-    transform: [{ translateY: reducedMotion ? 0 : (1 - shown.get()) * sink }],
-  }));
   const capsuleStyle = useAnimatedStyle(() => {
     const hidden = keyboard.progress.get();
     return {
@@ -107,14 +72,14 @@ export function MatterBottomNav(props: {
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.get() }] }));
 
   return (
-    <Animated.View
-      pointerEvents={away ? "none" : "box-none"}
-      accessibilityElementsHidden={away}
-      importantForAccessibility={away ? "no-hide-descendants" : "auto"}
-      style={[styles.dock, { bottom: metrics.bottom }, shownStyle]}
+    <View
+      pointerEvents={keyboardUp ? "none" : "box-none"}
+      accessibilityElementsHidden={keyboardUp}
+      importantForAccessibility={keyboardUp ? "no-hide-descendants" : "auto"}
+      style={[styles.dock, { bottom: metrics.bottom }]}
     >
       <Animated.View
-        accessibilityRole="tablist"
+        accessibilityRole="tabbar"
         style={[
           styles.capsule,
           {
@@ -138,6 +103,8 @@ export function MatterBottomNav(props: {
               height: metrics.pillHeight,
               borderRadius: metrics.pillHeight / 2,
               backgroundColor: palette.pill,
+              experimental_backgroundImage: palette.pillGradient,
+              boxShadow: palette.pillShadow,
             },
             pillStyle,
           ]}
@@ -172,7 +139,7 @@ export function MatterBottomNav(props: {
           })}
         </View>
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 

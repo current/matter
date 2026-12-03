@@ -8,17 +8,17 @@ export const MENU_GLYPH_BOX = 20;
 
 type Point = readonly [number, number];
 
-const LINE_Y = [3, 10, 17] as const;
-const LEFT = 1.5;
-const LONG = 18.5;
-const SHORT = 11;
+const LINE_Y = [3.1, 10, 16.9] as const;
+const LEFT = 2.25;
+const LONG = 17.75;
+const SHORT = 9.8;
 
-const BAR_X = 2;
-const BAR_TOP = 2.5;
-const BAR_BOTTOM = 17.5;
+const BAR_X = 2.5;
+const BAR_TOP = 3;
+const BAR_BOTTOM = 17;
 const TIP_X = 8.5;
-const SHAFT_END = 19;
-const HEAD = 4.5;
+const SHAFT_END = 18;
+const HEAD = 4;
 /** The bar bows furthest from straight halfway through. */
 const BOW = 4;
 
@@ -40,6 +40,16 @@ function n(value: number) {
 function line(a: Point, b: Point) {
   "worklet";
   return `M${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}`;
+}
+
+/**
+ * The glyph's progress for the drawer's open fraction: it leads the slide, as the reference's
+ * does, and is whole a little before the page settles.
+ */
+export function menuGlyphProgress(open: number): number {
+  "worklet";
+  const p = Math.min(1, Math.max(0, open / 0.9));
+  return 1 - (1 - p) * (1 - p);
 }
 
 export function menuGlyphPath(progress: number): string {
@@ -66,8 +76,8 @@ export function menuGlyphPath(progress: number): string {
     mixPoint([SHORT, LINE_Y[2]], [TIP_X + HEAD * 1.5, LINE_Y[1]], t),
   );
 
-  // The head grows over the second half, once the bar has mostly turned.
-  const grow = Math.min(1, Math.max(0, (t - 0.35) / 0.65));
+  // The head grows once the bar has started to turn.
+  const grow = Math.min(1, Math.max(0, (t - 0.2) / 0.8));
   const arm = HEAD * grow * grow * (3 - 2 * grow);
   const head =
     arm > 0.05

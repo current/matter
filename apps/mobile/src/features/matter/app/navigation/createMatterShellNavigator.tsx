@@ -1,4 +1,5 @@
 import {
+  CommonActions,
   createNavigatorFactory,
   StackActions,
   TabActions,
@@ -16,18 +17,19 @@ import {
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { FadeIn, FadeOut, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer } from "react-native-screens";
 
 import { drawerWidthFor } from "../drawer/drawerMotion";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion } from "../drawer/useDrawerMotion";
-import { MatterColors, MATTER_REGULAR_WIDTH } from "../ui/tokens";
+import { MenuDisc } from "../home/MenuDisc";
+import { MatterColors, MATTER_REGULAR_WIDTH, useLayoutMargin } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
-import { NAV_SWAP_DURATION } from "./MatterBottomNav";
 import { MatterBottomNav } from "./MatterBottomNav";
+import type { ChatParams } from "./matterRoutes";
 import { ShellChromeContext, type MatterSection } from "./shellChrome";
 import { useShellPalette } from "./shellPalette";
 
@@ -36,10 +38,16 @@ export interface MatterShellOptions {
   readonly icon: SFSymbol;
   readonly selectedIcon?: SFSymbol;
   /**
-   * The chat home: no nav (its composer owns the bottom edge), and the only scene a drag opens
-   * the drawer from. Every other scene ends above the nav, its content fading out just above it.
+   * The chat home: the only scene a drag opens the drawer from, and with the tab bar the one
+   * whose composer rests above the nav. Every other scene ends above the nav, its content fading
+   * out just above it, and with the drawer it gets the menu button.
    */
   readonly home?: boolean;
+}
+
+function homeChat(routes: TabNavigationState<ParamListBase>["routes"]): ChatParams | undefined {
+  const home = routes.find((route) => route.name === "HomeTab");
+  return (home?.params as { readonly selected?: ChatParams } | undefined)?.selected;
 }
 
 type MatterShellEvents = {
@@ -62,13 +70,14 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
   TabRouterOptions & {
     /** Under the page on a phone, beside the scenes at regular width (iPad), always open there. */
     readonly sidebar: ReactNode;
+    /** On a phone, Dockside's nav over every scene instead of the drawer. */
+    readonly tabs: boolean;
   };
 
 /**
- * The app's shell: one scene per section. On a phone the scenes share one page that slides aside
- * to show the drawer, and every section but Home floats Dockside's nav, which rides with the page.
- * At regular width the drawer is a sidebar and there is no nav. A scene mounts the first time
- * it's chosen and stays mounted (detached while hidden), so each section keeps its place.
+ * The app's shell: one scene per section, on a page that slides aside to show the drawer (phone,
+ * Sidebar) or under Dockside's nav (phone, Tab Bar), beside the sidebar at regular width. Scenes
+ * mount when first chosen and stay mounted (detached while hidden), keeping each section's place.
  */
 function MatterShellNavigator({
   id,
@@ -78,6 +87,7 @@ function MatterShellNavigator({
   screenOptions,
   screenListeners,
   sidebar,
+  tabs,
 }: MatterShellNavigatorProps) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -90,14 +100,16 @@ function MatterShellNavigator({
   const palette = useShellPalette();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const margin = useLayoutMargin();
   const pageOffset = useSharedValue(0);
   const drawer = useDrawerMotion(pageOffset, drawerWidthFor(window.width, window.fontScale));
-  const homeEnter = useSharedValue(1);
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
   if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
 
-  const wide = window.width >= MATTER_REGULAR_WIDTH;
+  const wide = isRegularShell(window.width);
+  const navShows = tabs && !wide;
+  const pageDrawer = !wide && !tabs;
   const onHome = descriptors[focused.key]!.options.home === true;
   const nav = bottomNavMetrics({
     count: state.routes.length,
@@ -111,12 +123,6 @@ function MatterShellNavigator({
     const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
     if (index !== state.index) {
-      if (!wide && descriptors[route.key]?.options.home && !onHome) {
-        homeEnter.set(0);
-        homeEnter.set(
-          withTiming(1, { duration: NAV_SWAP_DURATION, easing: Easing.out(Easing.cubic) }),
-        );
-      }
       navigation.dispatch({ ...TabActions.jumpTo(route.name), target: state.key });
       return;
     }
@@ -126,18 +132,31 @@ function MatterShellNavigator({
       navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
     }
   };
+  const setHomeChat = (chat: ChatParams | undefined) => {
+    const home = state.routes.find((route) => route.name === "HomeTab");
+    if (home)
+      navigation.dispatch({ ...CommonActions.setParams({ selected: chat }), source: home.key });
+  };
   const chrome = {
     nav,
-    drawer: wide ? null : drawer,
+    drawer: pageDrawer ? drawer : null,
     sidebar: wide,
+    tabs: navShows,
     sections: state.routeNames as ReadonlyArray<MatterSection>,
     section: focused.name as MatterSection,
     openSection: (section: MatterSection) => {
       const index = state.routeNames.indexOf(section);
       if (index >= 0) select(index);
+      if (wide && section === "HomeTab") setHomeChat(undefined);
       drawer.close();
     },
-    homeEnter,
+    openChat: wide
+      ? (chat: ChatParams) => {
+          setHomeChat(chat);
+          navigation.dispatch({ ...TabActions.jumpTo("HomeTab"), target: state.key });
+        }
+      : null,
+    chat: wide ? (homeChat(state.routes) ?? null) : null,
   };
 
   const scenes = (
@@ -146,7 +165,9 @@ function MatterShellNavigator({
         if (!visited.has(route.key)) return null;
         const { options, render } = descriptors[route.key]!;
         const active = index === state.index;
-        const reserved = options.home || wide ? 0 : nav.reserved;
+        const reserved = options.home || !navShows ? 0 : nav.reserved;
+        // A section's own first page has the menu button; a page pushed on it has Back there.
+        const menu = pageDrawer && !options.home && active && (route.state?.index ?? 0) === 0;
         return (
           <Screen
             key={route.key}
@@ -166,9 +187,23 @@ function MatterShellNavigator({
                     pointerEvents="none"
                     style={[
                       styles.sceneFade,
-                      { bottom: reserved, experimental_backgroundImage: palette.sceneFade },
+                      {
+                        bottom: reserved,
+                        // Taller with the text, so a large row fades out instead of looking cut.
+                        height: Math.round(SCENE_FADE * Math.min(2, Math.max(1, window.fontScale))),
+                        experimental_backgroundImage: palette.sceneFade,
+                      },
                     ]}
                   />
+                ) : null}
+                {menu ? (
+                  <Animated.View
+                    entering={drawer.reducedMotion ? undefined : FadeIn.duration(150)}
+                    exiting={drawer.reducedMotion ? undefined : FadeOut.duration(120)}
+                    style={[styles.menu, { top: insets.top, left: insets.left + margin }]}
+                  >
+                    <MenuDisc drawer={drawer} shown />
+                  </Animated.View>
                 ) : null}
               </View>
             )}
@@ -187,28 +222,39 @@ function MatterShellNavigator({
             <View style={styles.fill}>{scenes}</View>
           </View>
         ) : (
+          // One tree for both phone navigations, so switching between them keeps every section's
+          // place: under the Tab Bar the drawer stays shut and empty, and the nav rides the page.
           <PushRevealDrawer
             motion={drawer}
-            drawer={sidebar}
+            drawer={pageDrawer ? sidebar : null}
             closeLabel={gt("Close menu")}
-            dragOpens={onHome}
+            dragOpens={
+              !pageDrawer
+                ? "none"
+                : onHome
+                  ? "page"
+                  : (focused.state?.index ?? 0) === 0
+                    ? "edge"
+                    : "none"
+            }
           >
             {scenes}
-            <MatterBottomNav
-              items={state.routes.map((route) => {
-                const { options } = descriptors[route.key]!;
-                return {
-                  key: route.key,
-                  title: options.title,
-                  icon: options.icon,
-                  selectedIcon: options.selectedIcon,
-                };
-              })}
-              selectedIndex={state.index}
-              onSelect={select}
-              metrics={nav}
-              visible={!onHome}
-            />
+            {navShows ? (
+              <MatterBottomNav
+                items={state.routes.map((route) => {
+                  const { options } = descriptors[route.key]!;
+                  return {
+                    key: route.key,
+                    title: options.title,
+                    icon: options.icon,
+                    selectedIcon: options.selectedIcon,
+                  };
+                })}
+                selectedIndex={state.index}
+                onSelect={select}
+                metrics={nav}
+              />
+            ) : null}
           </PushRevealDrawer>
         )}
       </ShellChromeContext>
@@ -220,7 +266,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: "row" },
   grouped: { backgroundColor: MatterColors.groupedBackground },
-  sceneFade: { position: "absolute", left: 0, right: 0, height: SCENE_FADE },
+  sceneFade: { position: "absolute", left: 0, right: 0 },
+  menu: { position: "absolute" },
   sidebar: {
     width: SIDEBAR_WIDTH,
     borderRightWidth: StyleSheet.hairlineWidth,
@@ -247,6 +294,10 @@ type MatterShellTypeBag<ParamList extends ParamListBase> = NavigatorTypeBag<
   typeof MatterShellNavigator
 >;
 
+/** The iPad's regular width shows the sidebar; an iPhone keeps its navigation in landscape too. */
+export function isRegularShell(width: number) {
+  return Platform.OS === "ios" && Platform.isPad && width >= MATTER_REGULAR_WIDTH;
+}
 export function createMatterShellNavigator<const ParamList extends ParamListBase>(): TypedNavigator<
   MatterShellTypeBag<ParamList>
 > {

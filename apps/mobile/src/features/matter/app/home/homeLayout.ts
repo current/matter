@@ -1,17 +1,24 @@
-const COMPOSER_OVER_KEYBOARD = 8;
+// ComposerCard's gap above the keys.
+const KEYBOARD_GAP = 8;
 
-/**
- * Where the composer's bottom rests with the keyboard down. Sleeve's sits 26pt up on a 34pt safe
- * area, clear of the home indicator without leaving a band under it.
- */
-export function homeComposerRestBottom(bottomInset: number): number {
-  return Math.max(16, bottomInset - 8);
+/** How far the composer rises off the bottom edge to rest on the Tab Bar's nav. */
+export function homeComposerTabsLift(navReserved: number, restPadding: number): number {
+  return Math.max(0, navReserved - restPadding);
 }
 
-/** How far the composer rises so it rides the keyboard instead of hiding under it. */
-export function homeComposerLift(keyboardHeight: number, restBottom: number): number {
+/**
+ * How far the composer's top rises from its rest as the keyboard comes up: the dock rides the
+ * keyboard less the safe area, the card's padding grows to its keyboard gap, and a lift onto the
+ * nav gives way as the nav sinks.
+ */
+export function homeComposerRise(
+  keyboardHeight: number,
+  progress: number,
+  restPadding: number,
+  tabsLift: number,
+): number {
   "worklet";
-  return Math.max(0, keyboardHeight + COMPOSER_OVER_KEYBOARD - restBottom);
+  return Math.max(0, keyboardHeight + (KEYBOARD_GAP - restPadding - tabsLift) * progress);
 }
 
 /**

@@ -1,0 +1,52 @@
+import { useGT } from "gt-react-native";
+import { Platform, useWindowDimensions } from "react-native";
+
+import { MCheckRow, MSegmentedRow, type MChoice } from "../settings/kit/MSettingsRows";
+import { MSection } from "../ui/MList";
+import {
+  setMatterNavigationMode,
+  useMatterNavigationMode,
+  type MatterNavigationMode,
+} from "./matterNavigationStore";
+
+/**
+ * Settings → Appearance → Navigation: the drawer or the tab bar, applied at once. The iPad
+ * always shows the sidebar, so it has no choice to make.
+ */
+export function NavigationSettingSection() {
+  const gt = useGT();
+  const { loaded, value } = useMatterNavigationMode();
+  // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
+  const large = useWindowDimensions().fontScale >= 1.6;
+  if (Platform.OS === "ios" && Platform.isPad) return null;
+  const choices: MChoice<MatterNavigationMode>[] = [
+    { value: "sidebar", label: gt("Sidebar", { $context: "navigation style: a side drawer" }) },
+    { value: "tabs", label: gt("Tab Bar", { $context: "navigation style: a bar of tabs" }) },
+  ];
+  const footer =
+    value === "tabs"
+      ? gt("A bar along the bottom switches between Home, Chats and the other sections.")
+      : gt("The menu button opens your chats and the other sections.");
+  return (
+    <MSection header={gt("Navigation")} footer={footer}>
+      {large ? (
+        choices.map((choice) => (
+          <MCheckRow
+            key={choice.value}
+            title={choice.label}
+            checked={value === choice.value}
+            disabled={!loaded}
+            onPress={() => setMatterNavigationMode(choice.value)}
+          />
+        ))
+      ) : (
+        <MSegmentedRow
+          choices={choices}
+          selected={value}
+          disabled={!loaded}
+          onSelect={setMatterNavigationMode}
+        />
+      )}
+    </MSection>
+  );
+}
