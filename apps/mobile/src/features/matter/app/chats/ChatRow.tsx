@@ -153,7 +153,7 @@ function ChatRowView(props: ChatRowProps) {
       accessibilityRole="button"
       accessibilityLabel={[
         item.title,
-        item.unread && !needs ? gt("Unread") : null,
+        item.unread && !needs ? gt`Unread` : null,
         label,
         time,
         props.detailLabel ?? props.entry.detail,

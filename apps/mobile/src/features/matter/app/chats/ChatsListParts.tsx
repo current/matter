@@ -1,6 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import { MenuView } from "@react-native-menu/menu";
-import { useGT, useLocale, useMessages } from "gt-react-native";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 import {
   AccessibilityInfo,
@@ -55,7 +55,7 @@ export function ChatsSectionHeader(props: {
       </MText>
       {hiddenUnread ? (
         <View
-          accessibilityLabel={gt("Unread chats inside")}
+          accessibilityLabel={gt`Unread chats inside`}
           style={[styles.sectionUnread, { width: 8 * glyph, height: 8 * glyph }]}
         />
       ) : null}
@@ -124,10 +124,14 @@ export function ShowMoreRow(props: {
       ) : (
         <MText style={{ color: props.failed ? MatterColors.red : tint }}>
           {props.failed
-            ? gt("Couldn’t Load Older Chats. Try Again.")
-            : gt("{count, plural, one {Show # More Chat} other {Show # More Chats}}", {
-                count: props.hidden,
-              })}
+            ? gt`Couldn’t Load Older Chats. Try Again.`
+            : gt`${plural(
+                { count: props.hidden },
+                {
+                  one: part`Show ${{ count: props.hidden }} More Chat`,
+                  other: part`Show ${{ count: props.hidden }} More Chats`,
+                },
+              )}`}
         </MText>
       )}
     </Pressable>
@@ -174,10 +178,10 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
   const actions: MenuAction[] = [
     {
       id: "projects",
-      title: gt("Project"),
+      title: gt`Project`,
       displayInline: true,
       subactions: [
-        choice("project:", gt("All Projects"), filter.project === null),
+        choice("project:", gt`All Projects`, filter.project === null),
         ...filter.projectScopes.map((scope) =>
           choice(
             `project:${scope.key}`,
@@ -193,10 +197,10 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
       ? [
           {
             id: "machines",
-            title: gt("Machine"),
+            title: gt`Machine`,
             displayInline: true,
             subactions: [
-              choice("machine:", gt("All Machines"), filter.environmentId === null),
+              choice("machine:", gt`All Machines`, filter.environmentId === null),
               ...filter.environments.map((environment) =>
                 choice(
                   `machine:${environment.environmentId}`,
@@ -219,13 +223,13 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
       filter.setEnvironment(environment?.environmentId ?? null);
     }
   };
-  const name = filter.active ? chatsFilterName(filter) : gt("All Chats");
+  const name = filter.active ? chatsFilterName(filter) : gt`All Chats`;
   const color = filter.active ? tint : MatterColors.secondaryLabel;
   return (
     <View style={[styles.filterLine, { paddingHorizontal: props.margin }]}>
       <MenuView
         actions={actions}
-        title={gt("Show Chats From")}
+        title={gt`Show Chats From`}
         themeVariant={dark ? "dark" : "light"}
         onPressAction={({ nativeEvent }) => onPick(nativeEvent.event)}
         style={styles.filterMenu}
@@ -233,7 +237,7 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
         <View
           accessible
           accessibilityRole="button"
-          accessibilityLabel={gt("Filter chats")}
+          accessibilityLabel={gt`Filter chats`}
           accessibilityValue={{ text: name }}
           style={styles.filterButton}
         >
@@ -255,7 +259,7 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
       {filter.active ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Show All Chats")}
+          accessibilityLabel={gt`Show All Chats`}
           onPress={() => {
             selectionHaptic();
             filter.clear();
@@ -274,10 +278,10 @@ function undoMessage(
   action: NonNullable<ReturnType<typeof useThreadUndoNotice>>["action"],
 ) {
   return action === "Settled"
-    ? gt("Settled chat")
+    ? gt`Settled chat`
     : action === "Snoozed"
-      ? gt("Snoozed chat")
-      : gt("Unpinned chat");
+      ? gt`Snoozed chat`
+      : gt`Unpinned chat`;
 }
 
 /**
@@ -318,12 +322,12 @@ export function ChatsUndoNotice(props: { readonly bottom: number; readonly margi
             style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}
           >
             <MText variant="subheadline" weight="600" style={{ color: tint }}>
-              {gt("Undo")}
+              {gt`Undo`}
             </MText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Dismiss")}
+            accessibilityLabel={gt`Dismiss`}
             onPress={() => {
               if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
             }}
