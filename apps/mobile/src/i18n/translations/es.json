@@ -2853,13 +2853,13 @@
       }
     ]
   ],
-  "afc82aed9be0ee76": [
+  "e581c9ddc41e2ce3": [
     [
       "count",
       "plural",
       {
         "one": "Read the design guide",
-        "other": ["Read the design guide ", ["count"], " times"]
+        "other": ["Read the design guide ", 0, " times"]
       }
     ]
   ],
@@ -2874,13 +2874,13 @@
       }
     ]
   ],
-  "58a3ee37623da5b4": [
+  "735171be6e12523b": [
     [
       "count",
       "plural",
       {
         "one": "Listed canvases",
-        "other": ["Listed canvases ", ["count"], " times"]
+        "other": ["Listed canvases ", 0, " times"]
       }
     ]
   ],
@@ -2895,13 +2895,13 @@
       }
     ]
   ],
-  "67c3466bc50640ae": [
+  "f091758caebc7c68": [
     [
       "count",
       "plural",
       {
         "one": "Created a canvas",
-        "other": ["Created ", ["count"], " canvases"]
+        "other": ["Created ", 0, " canvases"]
       }
     ]
   ],
@@ -2916,13 +2916,13 @@
       }
     ]
   ],
-  "375114e97fba2d9b": [
+  "e6776ffb7ffe5c78": [
     [
       "count",
       "plural",
       {
         "one": "Opened a canvas",
-        "other": ["Opened ", ["count"], " canvases"]
+        "other": ["Opened ", 0, " canvases"]
       }
     ]
   ],
@@ -2937,13 +2937,13 @@
       }
     ]
   ],
-  "bb2970744c8b39c0": [
+  "f52302f084c4fe06": [
     [
       "count",
       "plural",
       {
         "one": "Read a canvas",
-        "other": ["Read ", ["count"], " canvases"]
+        "other": ["Read ", 0, " canvases"]
       }
     ]
   ],
@@ -2958,13 +2958,13 @@
       }
     ]
   ],
-  "89672b95b3940edd": [
+  "01a38c494f92be41": [
     [
       "count",
       "plural",
       {
         "one": "Created a folder",
-        "other": ["Created ", ["count"], " folders"]
+        "other": ["Created ", 0, " folders"]
       }
     ]
   ],
@@ -2979,13 +2979,13 @@
       }
     ]
   ],
-  "37c059e3e8721197": [
+  "d6867a992ba76a60": [
     [
       "count",
       "plural",
       {
         "one": "Updated a canvas",
-        "other": ["Updated ", ["count"], " canvases"]
+        "other": ["Updated ", 0, " canvases"]
       }
     ]
   ],
@@ -3000,13 +3000,13 @@
       }
     ]
   ],
-  "d306a36b87d5b370": [
+  "252ee4ca428f7713": [
     [
       "count",
       "plural",
       {
         "one": "Duplicated a canvas",
-        "other": ["Duplicated ", ["count"], " canvases"]
+        "other": ["Duplicated ", 0, " canvases"]
       }
     ]
   ],
@@ -3021,13 +3021,13 @@
       }
     ]
   ],
-  "90900b8099886417": [
+  "7bccc4ceb0c6839d": [
     [
       "count",
       "plural",
       {
         "one": "Updated pages",
-        "other": ["Updated pages ", ["count"], " times"]
+        "other": ["Updated pages ", 0, " times"]
       }
     ]
   ],
@@ -3042,13 +3042,13 @@
       }
     ]
   ],
-  "d3a4c3d1a64ce114": [
+  "6fadc44159e28024": [
     [
       "count",
       "plural",
       {
         "one": "Added a frame",
-        "other": ["Added ", ["count"], " frames"]
+        "other": ["Added ", 0, " frames"]
       }
     ]
   ],
@@ -3063,13 +3063,13 @@
       }
     ]
   ],
-  "054a780445247933": [
+  "f03e3f691421fe19": [
     [
       "count",
       "plural",
       {
         "one": "Read layers",
-        "other": ["Read layers ", ["count"], " times"]
+        "other": ["Read layers ", 0, " times"]
       }
     ]
   ],
@@ -3084,13 +3084,13 @@
       }
     ]
   ],
-  "48767bfae0861474": [
+  "9adbb9fe56cea5dc": [
     [
       "count",
       "plural",
       {
         "one": "Searched layers",
-        "other": ["Searched layers ", ["count"], " times"]
+        "other": ["Searched layers ", 0, " times"]
       }
     ]
   ],
@@ -3105,13 +3105,13 @@
       }
     ]
   ],
-  "38b747b740dee984": [
+  "62498da81f89039d": [
     [
       "count",
       "plural",
       {
         "one": "Read frame code",
-        "other": ["Read frame code ", ["count"], " times"]
+        "other": ["Read frame code ", 0, " times"]
       }
     ]
   ],
@@ -3126,13 +3126,13 @@
       }
     ]
   ],
-  "19c0fec42355493f": [
+  "c4f05901dfaed585": [
     [
       "count",
       "plural",
       {
         "one": "Read styles",
-        "other": ["Read styles ", ["count"], " times"]
+        "other": ["Read styles ", 0, " times"]
       }
     ]
   ],
@@ -3147,13 +3147,13 @@
       }
     ]
   ],
-  "f4dc3b75637ed286": [
+  "539e84a4afe67123": [
     [
       "count",
       "plural",
       {
         "one": "Read the selection",
-        "other": ["Read the selection ", ["count"], " times"]
+        "other": ["Read the selection ", 0, " times"]
       }
     ]
   ],
@@ -3168,13 +3168,13 @@
       }
     ]
   ],
-  "a248f1856267ed98": [
+  "874c355058fcae7c": [
     [
       "count",
       "plural",
       {
         "one": "Edited layers",
-        "other": ["Edited layers ", ["count"], " times"]
+        "other": ["Edited layers ", 0, " times"]
       }
     ]
   ],
@@ -3189,13 +3189,13 @@
       }
     ]
   ],
-  "ced5e33c1a86d0b4": [
+  "f46aa967b17a1aa9": [
     [
       "count",
       "plural",
       {
         "one": "Updated the layout",
-        "other": ["Updated the layout ", ["count"], " times"]
+        "other": ["Updated the layout ", 0, " times"]
       }
     ]
   ],
@@ -3210,13 +3210,13 @@
       }
     ]
   ],
-  "dac0cfcbb2c85a86": [
+  "686725c4c9bf145b": [
     [
       "count",
       "plural",
       {
         "one": "Added a font",
-        "other": ["Added ", ["count"], " fonts"]
+        "other": ["Added ", 0, " fonts"]
       }
     ]
   ],
@@ -3231,13 +3231,13 @@
       }
     ]
   ],
-  "e2e76d6de38deb56": [
+  "a0c6e327a5d03e76": [
     [
       "count",
       "plural",
       {
         "one": "Imported an asset",
-        "other": ["Imported ", ["count"], " assets"]
+        "other": ["Imported ", 0, " assets"]
       }
     ]
   ],
@@ -3252,13 +3252,13 @@
       }
     ]
   ],
-  "9687916446b1b12b": [
+  "7a84f90706058b21": [
     [
       "count",
       "plural",
       {
         "one": "Found icons",
-        "other": ["Found icons ", ["count"], " times"]
+        "other": ["Found icons ", 0, " times"]
       }
     ]
   ],
@@ -3273,13 +3273,13 @@
       }
     ]
   ],
-  "86c950a237f5f439": [
+  "e9bcb05a01a9d1f2": [
     [
       "count",
       "plural",
       {
         "one": "Read comments",
-        "other": ["Read comments ", ["count"], " times"]
+        "other": ["Read comments ", 0, " times"]
       }
     ]
   ],
@@ -3294,13 +3294,13 @@
       }
     ]
   ],
-  "ec579a3311900685": [
+  "c109b0b156bb3509": [
     [
       "count",
       "plural",
       {
         "one": "Replied to a comment",
-        "other": ["Replied to ", ["count"], " comments"]
+        "other": ["Replied to ", 0, " comments"]
       }
     ]
   ],
@@ -3315,13 +3315,13 @@
       }
     ]
   ],
-  "876d89481d7e19d7": [
+  "51d3381e6a127db9": [
     [
       "count",
       "plural",
       {
         "one": "Took a screenshot",
-        "other": ["Took ", ["count"], " screenshots"]
+        "other": ["Took ", 0, " screenshots"]
       }
     ]
   ],
@@ -3336,13 +3336,13 @@
       }
     ]
   ],
-  "c178390b7311bf86": [
+  "dc08b49f877fbccd": [
     [
       "count",
       "plural",
       {
         "one": "Compared the design with the build",
-        "other": ["Compared the design with the build ", ["count"], " times"]
+        "other": ["Compared the design with the build ", 0, " times"]
       }
     ]
   ],
@@ -14505,13 +14505,13 @@
   "a6cc42654388e342": "Local Model",
   "f0cefecc6fc1fdc2": "Not available on this machine",
   "26b2d03b91861529": "Move to Top",
-  "d7a188a723ac7d5a": [
+  "279b1ba05cf080c5": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " language"],
-        "other": [["count"], " languages"]
+        "one": [0, " language"],
+        "other": [0, " languages"]
       }
     ]
   ],

@@ -2853,13 +2853,13 @@
       }
     ]
   ],
-  "afc82aed9be0ee76": [
+  "e581c9ddc41e2ce3": [
     [
       "count",
       "plural",
       {
         "one": "Read the design guide",
-        "other": ["Read the design guide ", ["count"], " times"]
+        "other": ["Read the design guide ", 0, " times"]
       }
     ]
   ],
@@ -2874,13 +2874,13 @@
       }
     ]
   ],
-  "58a3ee37623da5b4": [
+  "735171be6e12523b": [
     [
       "count",
       "plural",
       {
         "one": "Listed canvases",
-        "other": ["Listed canvases ", ["count"], " times"]
+        "other": ["Listed canvases ", 0, " times"]
       }
     ]
   ],
@@ -2895,13 +2895,13 @@
       }
     ]
   ],
-  "67c3466bc50640ae": [
+  "f091758caebc7c68": [
     [
       "count",
       "plural",
       {
         "one": "Created a canvas",
-        "other": ["Created ", ["count"], " canvases"]
+        "other": ["Created ", 0, " canvases"]
       }
     ]
   ],
@@ -2916,13 +2916,13 @@
       }
     ]
   ],
-  "375114e97fba2d9b": [
+  "e6776ffb7ffe5c78": [
     [
       "count",
       "plural",
       {
         "one": "Opened a canvas",
-        "other": ["Opened ", ["count"], " canvases"]
+        "other": ["Opened ", 0, " canvases"]
       }
     ]
   ],
@@ -2937,13 +2937,13 @@
       }
     ]
   ],
-  "bb2970744c8b39c0": [
+  "f52302f084c4fe06": [
     [
       "count",
       "plural",
       {
         "one": "Read a canvas",
-        "other": ["Read ", ["count"], " canvases"]
+        "other": ["Read ", 0, " canvases"]
       }
     ]
   ],
@@ -2958,13 +2958,13 @@
       }
     ]
   ],
-  "89672b95b3940edd": [
+  "01a38c494f92be41": [
     [
       "count",
       "plural",
       {
         "one": "Created a folder",
-        "other": ["Created ", ["count"], " folders"]
+        "other": ["Created ", 0, " folders"]
       }
     ]
   ],
@@ -2979,13 +2979,13 @@
       }
     ]
   ],
-  "37c059e3e8721197": [
+  "d6867a992ba76a60": [
     [
       "count",
       "plural",
       {
         "one": "Updated a canvas",
-        "other": ["Updated ", ["count"], " canvases"]
+        "other": ["Updated ", 0, " canvases"]
       }
     ]
   ],
@@ -3000,13 +3000,13 @@
       }
     ]
   ],
-  "d306a36b87d5b370": [
+  "252ee4ca428f7713": [
     [
       "count",
       "plural",
       {
         "one": "Duplicated a canvas",
-        "other": ["Duplicated ", ["count"], " canvases"]
+        "other": ["Duplicated ", 0, " canvases"]
       }
     ]
   ],
@@ -3021,13 +3021,13 @@
       }
     ]
   ],
-  "90900b8099886417": [
+  "7bccc4ceb0c6839d": [
     [
       "count",
       "plural",
       {
         "one": "Updated pages",
-        "other": ["Updated pages ", ["count"], " times"]
+        "other": ["Updated pages ", 0, " times"]
       }
     ]
   ],
@@ -3042,13 +3042,13 @@
       }
     ]
   ],
-  "d3a4c3d1a64ce114": [
+  "6fadc44159e28024": [
     [
       "count",
       "plural",
       {
         "one": "Added a frame",
-        "other": ["Added ", ["count"], " frames"]
+        "other": ["Added ", 0, " frames"]
       }
     ]
   ],
@@ -3063,13 +3063,13 @@
       }
     ]
   ],
-  "054a780445247933": [
+  "f03e3f691421fe19": [
     [
       "count",
       "plural",
       {
         "one": "Read layers",
-        "other": ["Read layers ", ["count"], " times"]
+        "other": ["Read layers ", 0, " times"]
       }
     ]
   ],
@@ -3084,13 +3084,13 @@
       }
     ]
   ],
-  "48767bfae0861474": [
+  "9adbb9fe56cea5dc": [
     [
       "count",
       "plural",
       {
         "one": "Searched layers",
-        "other": ["Searched layers ", ["count"], " times"]
+        "other": ["Searched layers ", 0, " times"]
       }
     ]
   ],
@@ -3105,13 +3105,13 @@
       }
     ]
   ],
-  "38b747b740dee984": [
+  "62498da81f89039d": [
     [
       "count",
       "plural",
       {
         "one": "Read frame code",
-        "other": ["Read frame code ", ["count"], " times"]
+        "other": ["Read frame code ", 0, " times"]
       }
     ]
   ],
@@ -3126,13 +3126,13 @@
       }
     ]
   ],
-  "19c0fec42355493f": [
+  "c4f05901dfaed585": [
     [
       "count",
       "plural",
       {
         "one": "Read styles",
-        "other": ["Read styles ", ["count"], " times"]
+        "other": ["Read styles ", 0, " times"]
       }
     ]
   ],
@@ -3147,13 +3147,13 @@
       }
     ]
   ],
-  "f4dc3b75637ed286": [
+  "539e84a4afe67123": [
     [
       "count",
       "plural",
       {
         "one": "Read the selection",
-        "other": ["Read the selection ", ["count"], " times"]
+        "other": ["Read the selection ", 0, " times"]
       }
     ]
   ],
@@ -3168,13 +3168,13 @@
       }
     ]
   ],
-  "a248f1856267ed98": [
+  "874c355058fcae7c": [
     [
       "count",
       "plural",
       {
         "one": "Edited layers",
-        "other": ["Edited layers ", ["count"], " times"]
+        "other": ["Edited layers ", 0, " times"]
       }
     ]
   ],
@@ -3189,13 +3189,13 @@
       }
     ]
   ],
-  "ced5e33c1a86d0b4": [
+  "f46aa967b17a1aa9": [
     [
       "count",
       "plural",
       {
         "one": "Updated the layout",
-        "other": ["Updated the layout ", ["count"], " times"]
+        "other": ["Updated the layout ", 0, " times"]
       }
     ]
   ],
@@ -3210,13 +3210,13 @@
       }
     ]
   ],
-  "dac0cfcbb2c85a86": [
+  "686725c4c9bf145b": [
     [
       "count",
       "plural",
       {
         "one": "Added a font",
-        "other": ["Added ", ["count"], " fonts"]
+        "other": ["Added ", 0, " fonts"]
       }
     ]
   ],
@@ -3231,13 +3231,13 @@
       }
     ]
   ],
-  "e2e76d6de38deb56": [
+  "a0c6e327a5d03e76": [
     [
       "count",
       "plural",
       {
         "one": "Imported an asset",
-        "other": ["Imported ", ["count"], " assets"]
+        "other": ["Imported ", 0, " assets"]
       }
     ]
   ],
@@ -3252,13 +3252,13 @@
       }
     ]
   ],
-  "9687916446b1b12b": [
+  "7a84f90706058b21": [
     [
       "count",
       "plural",
       {
         "one": "Found icons",
-        "other": ["Found icons ", ["count"], " times"]
+        "other": ["Found icons ", 0, " times"]
       }
     ]
   ],
@@ -3273,13 +3273,13 @@
       }
     ]
   ],
-  "86c950a237f5f439": [
+  "e9bcb05a01a9d1f2": [
     [
       "count",
       "plural",
       {
         "one": "Read comments",
-        "other": ["Read comments ", ["count"], " times"]
+        "other": ["Read comments ", 0, " times"]
       }
     ]
   ],
@@ -3294,13 +3294,13 @@
       }
     ]
   ],
-  "ec579a3311900685": [
+  "c109b0b156bb3509": [
     [
       "count",
       "plural",
       {
         "one": "Replied to a comment",
-        "other": ["Replied to ", ["count"], " comments"]
+        "other": ["Replied to ", 0, " comments"]
       }
     ]
   ],
@@ -3315,13 +3315,13 @@
       }
     ]
   ],
-  "876d89481d7e19d7": [
+  "51d3381e6a127db9": [
     [
       "count",
       "plural",
       {
         "one": "Took a screenshot",
-        "other": ["Took ", ["count"], " screenshots"]
+        "other": ["Took ", 0, " screenshots"]
       }
     ]
   ],
@@ -3336,13 +3336,13 @@
       }
     ]
   ],
-  "c178390b7311bf86": [
+  "dc08b49f877fbccd": [
     [
       "count",
       "plural",
       {
         "one": "Compared the design with the build",
-        "other": ["Compared the design with the build ", ["count"], " times"]
+        "other": ["Compared the design with the build ", 0, " times"]
       }
     ]
   ],
@@ -7033,6 +7033,7 @@
     ]
   ],
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
+  "4cf9f622f256004d": "Falta la carpeta de trabajo",
   "4a57287a5c4bd4c6": "Preparando la máquina",
   "0d6d366bbbfd7ebe": "Volviendo atrás en la conversación",
   "5fe8a6634a3529f6": "Enviando comentarios",
@@ -7123,6 +7124,9 @@
   "e4bcec8832791e02": "No se pudo abrir el proyecto",
   "2ec3448d40aa5a90": "No se puede añadir el proyecto",
   "5082405bb2a3d920": "Esta conexión no puede añadir proyectos.",
+  "fcd156036dc2d6e9": "No se pudo cambiar el espacio de trabajo.",
+  "a4c53bf5d0a7ed47": "Carpeta del proyecto actualizada",
+  "89b07083f1587c13": "Espacio de trabajo del hilo actualizado",
   "e6aeb62f76f62ea7": "Nombre del repositorio incompleto",
   "981cff7e9d5799b3": "Falló la búsqueda del repositorio",
   "24f2dbfdf9fed41a": "Clonación no disponible",
@@ -7135,6 +7139,8 @@
   "ad9786acbc987855": "Crear repositorio privado",
   "6e384a750c45e36f": ["Crear repositorio privado en ", ["host"]],
   "8fba2e6a4e322633": ["Tu cuenta de ", ["host"]],
+  "e7bd97e7e42f893c": "Elegir una carpeta de trabajo",
+  "39db243430e8a76e": "Usar esta carpeta",
   "afeb64b247fd2852": "Crear y clonar",
   "5af4328e261126f1": "Clonar",
   "81afb4e119ef782b": "Crear y añadir",
@@ -7145,6 +7151,7 @@
   "e830dd7964291ac8": "Actualiza el servidor para activarla.",
   "e42d269c5e4530d6": "No se puede ejecutar el comando",
   "e0e454ea066773e1": "Se produjo un error inesperado.",
+  "58dcadb35e8e5fce": "Elige una carpeta en el equipo del hilo.",
   "cf90179b9f9ca510": "No se pudo añadir el proyecto de WSL",
   "8d2f1c8737f1706f": "Inicia el backend de WSL correspondiente y vuelve a elegir la carpeta.",
   "8d74df14454ea6d5": "Elige una carpeta del entorno en el que se clona el repositorio.",
@@ -8910,6 +8917,8 @@
     ". Revisa el canal de actualizaciones en Ajustes para terminar el cambio."
   ],
   "da7dbb06eb0521bc": "Actualizado",
+  "1d45e88138b4a837": "Actualización lista para descargar",
+  "f44a122983fb1952": "Actualización lista para instalar",
   "3ac5c5f3a546423a": [
     "¿Instalar la actualización ",
     ["version"],
@@ -8996,6 +9005,7 @@
   "3c857a9759c68dc6": "Regenerando…",
   "a63790d180d14271": "Regenerar título",
   "9d28d58651b90271": "Marcar como no leído",
+  "37217296b2d03faf": "Mover a un proyecto…",
   "73b1134b02efda15": "Continuar en otra máquina…",
   "c3f232dde5df8094": "Mostrar todos los proyectos",
   "67e4f470a455ad23": ["Filtrar por ", ["project"]],
@@ -11680,7 +11690,18 @@
   "3c7763243445b28d": "Detener servidor",
   "98221e86b713e652": "Comprobando…",
   "82bae19370780d87": "Volver a comprobar",
+  "16a8dea865f34121": "Proyecto de destino",
+  "0ee67c40e79362f8": "Falta la carpeta de trabajo",
+  "32cfc1bf9dd250a7": "Cambiar la carpeta del proyecto",
+  "23e7449cfd05fb45": "Elegir carpeta",
+  "9f7c800f44d9f94c": "Continuar sin proyecto",
+  "8c9cb890056dbc1b": "Mover el hilo a un proyecto",
+  "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
+  "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
+  "6837963e9a802a65": "Carpeta actual",
+  "cf13d3cec58613fb": "Sin proyecto",
   "7ac4455553fe632a": "Continuar",
+  "dbdefddd97dbdbac": "Mover hilo",
   "2eb5dc55455e0d27": "(respuesta vacía)",
   "afe99176d9110617": "Bifurcar desde esta respuesta",
   "11fc20f20336b19a": "Responder a esta respuesta",
@@ -20018,6 +20039,7 @@
   "75824e151ce4baeb": "Fuente del prompt",
   "116978c1acb7c03c": "Fuente del código",
   "4cd47a014ad813a1": "Fuente de la terminal",
+  "00a02d9f361fedee": "Suavizado de fuentes",
   "0379c50b189c248a": "Viewport del navegador",
   "16e9aabb21d65288": "Zoom del navegador",
   "f8117eec5bb99dd1": "Apariencia del navegador",
@@ -21662,7 +21684,6 @@
   "5d3d77350b09e739": "Tamaño de la fuente de la terminal",
   "c5523964c6410c74": "Usa un suavizado de texto en escala de grises más fino en lugar del predeterminado de macOS.",
   "72459557623bb3a4": "Restablecer el suavizado de fuentes al valor predeterminado",
-  "00a02d9f361fedee": "Suavizado de fuentes",
   "59fc7da969abeb76": "Ajusta por defecto las líneas largas en los bloques de código, los diffs y las vistas previas de archivos.",
   "2f235e2cee4e0fa0": "Restablecer el ajuste de línea al valor predeterminado",
   "dd67785d7253cec3": "Ajustar las líneas del código, los diffs y las vistas previas de archivos por defecto",
@@ -22648,6 +22669,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Actualizar",
+  "c8bac68c57d8335f": [
+    "Servidores a",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Proveedores",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
@@ -23365,8 +23398,8 @@
   "4d5b104acfa26dae": "Abrir como hilo completo",
   "e9fa2a9e07bc739a": "Abrir en su propia página",
   "8d190462c2dd9550": "Cerrar el panel",
-  "c39d3d15fe08b066": "Esta ejecución ya no lo incluye.",
   "cfb5a6c51e948b3f": "Este enlace no indica de qué ejecución proviene.",
+  "c39d3d15fe08b066": "Esta ejecución ya no lo incluye.",
   "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
     [
@@ -23690,13 +23723,13 @@
   "8a87fc86137536a5": "Hojas",
   "397d7cee615a9376": ["Más de ", ["count"], " páginas"],
   "36e79f10e316305e": "La vista previa se limita a 1000 páginas.",
-  "fd426a4ce462072a": [
+  "bb22671e07fb0699": [
     [
       "files",
       "plural",
       {
-        "one": [["files"], " archivo"],
-        "other": [["files"], " archivos"]
+        "one": [0, " archivo"],
+        "other": [0, " archivos"]
       }
     ],
     ", ",
@@ -23705,13 +23738,13 @@
     ["deletions"],
     " eliminadas"
   ],
-  "3d7c31730036b724": [
+  "e2240421e6bd4da4": [
     [
       "files",
       "plural",
       {
-        "one": [["files"], " archivo"],
-        "other": [["files"], " archivos"]
+        "one": [0, " archivo"],
+        "other": [0, " archivos"]
       }
     ]
   ],
@@ -23883,8 +23916,8 @@
   "031a0582800ccdf7": "Rename frame",
   "2fe258753d5e1aaf": "Double-click to rename",
   "de8f6f73bab4f86c": "Working",
-  "62b21aa03339236f": "Collapse all",
   "49c2f98de656790a": "Frames and their layers appear here.",
+  "62b21aa03339236f": "Collapse all",
   "83ec9f1533017c8b": "Locked by a parent layer",
   "7929f030d5ef0bef": "Hidden",
   "bbd1f0ff713dfe01": "Unlock",
@@ -24083,13 +24116,13 @@
   "776c65ce2e427990": "Add a breakpoint",
   "a50d8fd94ef33157": "Custom width",
   "97a620f8480871d2": "Breakpoints",
-  "75af20398f083bf0": [
+  "245c79b7a2a421e8": [
     [
       "count",
       "plural",
       {
-        "one": ["Remove ", ["name"], " and its override on ", ["count"], " layer"],
-        "other": ["Remove ", ["name"], " and its overrides on ", ["count"], " layers"]
+        "one": ["Remove ", ["name"], " and its override on ", 0, " layer"],
+        "other": ["Remove ", ["name"], " and its overrides on ", 0, " layers"]
       }
     ]
   ],
@@ -24766,38 +24799,5 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
-  "4cf9f622f256004d": "Falta la carpeta de trabajo",
-  "fcd156036dc2d6e9": "No se pudo cambiar el espacio de trabajo.",
-  "a4c53bf5d0a7ed47": "Carpeta del proyecto actualizada",
-  "89b07083f1587c13": "Espacio de trabajo del hilo actualizado",
-  "e7bd97e7e42f893c": "Elegir una carpeta de trabajo",
-  "39db243430e8a76e": "Usar esta carpeta",
-  "58dcadb35e8e5fce": "Elige una carpeta en el equipo del hilo.",
-  "37217296b2d03faf": "Mover a un proyecto…",
-  "16a8dea865f34121": "Proyecto de destino",
-  "0ee67c40e79362f8": "Falta la carpeta de trabajo",
-  "32cfc1bf9dd250a7": "Cambiar la carpeta del proyecto",
-  "23e7449cfd05fb45": "Elegir carpeta",
-  "9f7c800f44d9f94c": "Continuar sin proyecto",
-  "8c9cb890056dbc1b": "Mover el hilo a un proyecto",
-  "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
-  "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual",
-  "cf13d3cec58613fb": "Sin proyecto",
-  "dbdefddd97dbdbac": "Mover hilo",
-  "1d45e88138b4a837": "Actualización lista para descargar",
-  "f44a122983fb1952": "Actualización lista para instalar",
-  "c8bac68c57d8335f": [
-    "Servidores a",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
 }

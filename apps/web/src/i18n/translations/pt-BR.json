@@ -2843,13 +2843,13 @@
       }
     ]
   ],
-  "afc82aed9be0ee76": [
+  "e581c9ddc41e2ce3": [
     [
       "count",
       "plural",
       {
         "one": "Read the design guide",
-        "other": ["Read the design guide ", ["count"], " times"]
+        "other": ["Read the design guide ", 0, " times"]
       }
     ]
   ],
@@ -2864,13 +2864,13 @@
       }
     ]
   ],
-  "58a3ee37623da5b4": [
+  "735171be6e12523b": [
     [
       "count",
       "plural",
       {
         "one": "Listed canvases",
-        "other": ["Listed canvases ", ["count"], " times"]
+        "other": ["Listed canvases ", 0, " times"]
       }
     ]
   ],
@@ -2885,13 +2885,13 @@
       }
     ]
   ],
-  "67c3466bc50640ae": [
+  "f091758caebc7c68": [
     [
       "count",
       "plural",
       {
         "one": "Created a canvas",
-        "other": ["Created ", ["count"], " canvases"]
+        "other": ["Created ", 0, " canvases"]
       }
     ]
   ],
@@ -2906,13 +2906,13 @@
       }
     ]
   ],
-  "375114e97fba2d9b": [
+  "e6776ffb7ffe5c78": [
     [
       "count",
       "plural",
       {
         "one": "Opened a canvas",
-        "other": ["Opened ", ["count"], " canvases"]
+        "other": ["Opened ", 0, " canvases"]
       }
     ]
   ],
@@ -2927,13 +2927,13 @@
       }
     ]
   ],
-  "bb2970744c8b39c0": [
+  "f52302f084c4fe06": [
     [
       "count",
       "plural",
       {
         "one": "Read a canvas",
-        "other": ["Read ", ["count"], " canvases"]
+        "other": ["Read ", 0, " canvases"]
       }
     ]
   ],
@@ -2948,13 +2948,13 @@
       }
     ]
   ],
-  "89672b95b3940edd": [
+  "01a38c494f92be41": [
     [
       "count",
       "plural",
       {
         "one": "Created a folder",
-        "other": ["Created ", ["count"], " folders"]
+        "other": ["Created ", 0, " folders"]
       }
     ]
   ],
@@ -2969,13 +2969,13 @@
       }
     ]
   ],
-  "37c059e3e8721197": [
+  "d6867a992ba76a60": [
     [
       "count",
       "plural",
       {
         "one": "Updated a canvas",
-        "other": ["Updated ", ["count"], " canvases"]
+        "other": ["Updated ", 0, " canvases"]
       }
     ]
   ],
@@ -2990,13 +2990,13 @@
       }
     ]
   ],
-  "d306a36b87d5b370": [
+  "252ee4ca428f7713": [
     [
       "count",
       "plural",
       {
         "one": "Duplicated a canvas",
-        "other": ["Duplicated ", ["count"], " canvases"]
+        "other": ["Duplicated ", 0, " canvases"]
       }
     ]
   ],
@@ -3011,13 +3011,13 @@
       }
     ]
   ],
-  "90900b8099886417": [
+  "7bccc4ceb0c6839d": [
     [
       "count",
       "plural",
       {
         "one": "Updated pages",
-        "other": ["Updated pages ", ["count"], " times"]
+        "other": ["Updated pages ", 0, " times"]
       }
     ]
   ],
@@ -3032,13 +3032,13 @@
       }
     ]
   ],
-  "d3a4c3d1a64ce114": [
+  "6fadc44159e28024": [
     [
       "count",
       "plural",
       {
         "one": "Added a frame",
-        "other": ["Added ", ["count"], " frames"]
+        "other": ["Added ", 0, " frames"]
       }
     ]
   ],
@@ -3053,13 +3053,13 @@
       }
     ]
   ],
-  "054a780445247933": [
+  "f03e3f691421fe19": [
     [
       "count",
       "plural",
       {
         "one": "Read layers",
-        "other": ["Read layers ", ["count"], " times"]
+        "other": ["Read layers ", 0, " times"]
       }
     ]
   ],
@@ -3074,13 +3074,13 @@
       }
     ]
   ],
-  "48767bfae0861474": [
+  "9adbb9fe56cea5dc": [
     [
       "count",
       "plural",
       {
         "one": "Searched layers",
-        "other": ["Searched layers ", ["count"], " times"]
+        "other": ["Searched layers ", 0, " times"]
       }
     ]
   ],
@@ -3095,13 +3095,13 @@
       }
     ]
   ],
-  "38b747b740dee984": [
+  "62498da81f89039d": [
     [
       "count",
       "plural",
       {
         "one": "Read frame code",
-        "other": ["Read frame code ", ["count"], " times"]
+        "other": ["Read frame code ", 0, " times"]
       }
     ]
   ],
@@ -3116,13 +3116,13 @@
       }
     ]
   ],
-  "19c0fec42355493f": [
+  "c4f05901dfaed585": [
     [
       "count",
       "plural",
       {
         "one": "Read styles",
-        "other": ["Read styles ", ["count"], " times"]
+        "other": ["Read styles ", 0, " times"]
       }
     ]
   ],
@@ -3137,13 +3137,13 @@
       }
     ]
   ],
-  "f4dc3b75637ed286": [
+  "539e84a4afe67123": [
     [
       "count",
       "plural",
       {
         "one": "Read the selection",
-        "other": ["Read the selection ", ["count"], " times"]
+        "other": ["Read the selection ", 0, " times"]
       }
     ]
   ],
@@ -3158,13 +3158,13 @@
       }
     ]
   ],
-  "a248f1856267ed98": [
+  "874c355058fcae7c": [
     [
       "count",
       "plural",
       {
         "one": "Edited layers",
-        "other": ["Edited layers ", ["count"], " times"]
+        "other": ["Edited layers ", 0, " times"]
       }
     ]
   ],
@@ -3179,13 +3179,13 @@
       }
     ]
   ],
-  "ced5e33c1a86d0b4": [
+  "f46aa967b17a1aa9": [
     [
       "count",
       "plural",
       {
         "one": "Updated the layout",
-        "other": ["Updated the layout ", ["count"], " times"]
+        "other": ["Updated the layout ", 0, " times"]
       }
     ]
   ],
@@ -3200,13 +3200,13 @@
       }
     ]
   ],
-  "dac0cfcbb2c85a86": [
+  "686725c4c9bf145b": [
     [
       "count",
       "plural",
       {
         "one": "Added a font",
-        "other": ["Added ", ["count"], " fonts"]
+        "other": ["Added ", 0, " fonts"]
       }
     ]
   ],
@@ -3221,13 +3221,13 @@
       }
     ]
   ],
-  "e2e76d6de38deb56": [
+  "a0c6e327a5d03e76": [
     [
       "count",
       "plural",
       {
         "one": "Imported an asset",
-        "other": ["Imported ", ["count"], " assets"]
+        "other": ["Imported ", 0, " assets"]
       }
     ]
   ],
@@ -3242,13 +3242,13 @@
       }
     ]
   ],
-  "9687916446b1b12b": [
+  "7a84f90706058b21": [
     [
       "count",
       "plural",
       {
         "one": "Found icons",
-        "other": ["Found icons ", ["count"], " times"]
+        "other": ["Found icons ", 0, " times"]
       }
     ]
   ],
@@ -3263,13 +3263,13 @@
       }
     ]
   ],
-  "86c950a237f5f439": [
+  "e9bcb05a01a9d1f2": [
     [
       "count",
       "plural",
       {
         "one": "Read comments",
-        "other": ["Read comments ", ["count"], " times"]
+        "other": ["Read comments ", 0, " times"]
       }
     ]
   ],
@@ -3284,13 +3284,13 @@
       }
     ]
   ],
-  "ec579a3311900685": [
+  "c109b0b156bb3509": [
     [
       "count",
       "plural",
       {
         "one": "Replied to a comment",
-        "other": ["Replied to ", ["count"], " comments"]
+        "other": ["Replied to ", 0, " comments"]
       }
     ]
   ],
@@ -3305,13 +3305,13 @@
       }
     ]
   ],
-  "876d89481d7e19d7": [
+  "51d3381e6a127db9": [
     [
       "count",
       "plural",
       {
         "one": "Took a screenshot",
-        "other": ["Took ", ["count"], " screenshots"]
+        "other": ["Took ", 0, " screenshots"]
       }
     ]
   ],
@@ -3326,13 +3326,13 @@
       }
     ]
   ],
-  "c178390b7311bf86": [
+  "dc08b49f877fbccd": [
     [
       "count",
       "plural",
       {
         "one": "Compared the design with the build",
-        "other": ["Compared the design with the build ", ["count"], " times"]
+        "other": ["Compared the design with the build ", 0, " times"]
       }
     ]
   ],
@@ -7040,6 +7040,7 @@
     ]
   ],
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
+  "4cf9f622f256004d": "Pasta de trabalho ausente",
   "4a57287a5c4bd4c6": "Preparando a máquina",
   "0d6d366bbbfd7ebe": "Voltando a conversa",
   "5fe8a6634a3529f6": "Enviando feedback",
@@ -7130,6 +7131,9 @@
   "e4bcec8832791e02": "Falha ao abrir o projeto",
   "2ec3448d40aa5a90": "Não é possível adicionar o projeto",
   "5082405bb2a3d920": "Esta conexão não pode adicionar projetos.",
+  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
+  "a4c53bf5d0a7ed47": "Pasta do projeto atualizada",
+  "89b07083f1587c13": "Espaço de trabalho da conversa atualizado",
   "e6aeb62f76f62ea7": "Nome do repositório incompleto",
   "981cff7e9d5799b3": "Falha ao procurar o repositório",
   "24f2dbfdf9fed41a": "Clone indisponível",
@@ -7142,6 +7146,8 @@
   "ad9786acbc987855": "Criar repositório privado",
   "6e384a750c45e36f": ["Criar repositório privado no ", ["host"]],
   "8fba2e6a4e322633": ["Sua conta do ", ["host"]],
+  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
+  "39db243430e8a76e": "Usar pasta",
   "afeb64b247fd2852": "Criar e clonar",
   "5af4328e261126f1": "Clonar",
   "81afb4e119ef782b": "Criar e adicionar",
@@ -7152,6 +7158,7 @@
   "e830dd7964291ac8": "Atualize o servidor para ativá-la.",
   "e42d269c5e4530d6": "Não foi possível executar o comando",
   "e0e454ea066773e1": "Ocorreu um erro inesperado.",
+  "58dcadb35e8e5fce": "Escolha uma pasta na máquina da conversa.",
   "cf90179b9f9ca510": "Não foi possível adicionar o projeto do WSL",
   "8d2f1c8737f1706f": "Inicie o backend do WSL correspondente e escolha a pasta novamente.",
   "8d74df14454ea6d5": "Escolha uma pasta no ambiente em que o repositório foi clonado.",
@@ -8938,6 +8945,8 @@
     ". Revise o canal de atualização em Configurações para concluir a troca."
   ],
   "da7dbb06eb0521bc": "Atualizado",
+  "1d45e88138b4a837": "Atualização pronta para baixar",
+  "f44a122983fb1952": "Atualização pronta para instalar",
   "3ac5c5f3a546423a": [
     "Instalar a atualização ",
     ["version"],
@@ -9024,6 +9033,7 @@
   "3c857a9759c68dc6": "Gerando novamente…",
   "a63790d180d14271": "Gerar título novamente",
   "9d28d58651b90271": "Marcar como não lida",
+  "37217296b2d03faf": "Mover para projeto…",
   "73b1134b02efda15": "Continuar em outra máquina…",
   "c3f232dde5df8094": "Mostrar todos os projetos",
   "67e4f470a455ad23": ["Filtrar por ", ["project"]],
@@ -11724,7 +11734,18 @@
   "3c7763243445b28d": "Parar servidor",
   "98221e86b713e652": "Verificando…",
   "82bae19370780d87": "Verificar novamente",
+  "16a8dea865f34121": "Projeto de destino",
+  "0ee67c40e79362f8": "Pasta de trabalho ausente",
+  "32cfc1bf9dd250a7": "Alterar pasta do projeto",
+  "23e7449cfd05fb45": "Escolher pasta",
+  "9f7c800f44d9f94c": "Continuar sem projeto",
+  "8c9cb890056dbc1b": "Mover conversa para projeto",
+  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
+  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
+  "6837963e9a802a65": "Pasta atual",
+  "cf13d3cec58613fb": "Nenhum projeto",
   "7ac4455553fe632a": "Continuar",
+  "dbdefddd97dbdbac": "Mover thread",
   "2eb5dc55455e0d27": "(resposta vazia)",
   "afe99176d9110617": "Criar fork a partir desta resposta",
   "11fc20f20336b19a": "Responder a esta resposta",
@@ -20048,6 +20069,7 @@
   "75824e151ce4baeb": "Fonte do prompt",
   "116978c1acb7c03c": "Fonte do código",
   "4cd47a014ad813a1": "Fonte do terminal",
+  "00a02d9f361fedee": "Suavização de fonte",
   "0379c50b189c248a": "Viewport do navegador",
   "16e9aabb21d65288": "Zoom do navegador",
   "f8117eec5bb99dd1": "Aparência do navegador",
@@ -21695,7 +21717,6 @@
   "5d3d77350b09e739": "Tamanho da fonte do terminal",
   "c5523964c6410c74": "Usa uma suavização de texto em tons de cinza mais fina em vez da padrão do macOS.",
   "72459557623bb3a4": "Redefinir a suavização de fontes para o padrão",
-  "00a02d9f361fedee": "Suavização de fonte",
   "59fc7da969abeb76": "Quebra linhas longas em blocos de código, diffs e pré-visualizações de arquivos por padrão.",
   "2f235e2cee4e0fa0": "Redefinir a quebra de linha para o padrão",
   "dd67785d7253cec3": "Quebrar linhas no código, nos diffs e nas pré-visualizações de arquivos por padrão",
@@ -22674,6 +22695,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Atualizar",
+  "c8bac68c57d8335f": [
+    "Servidores para",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Provedores",
   "f4baf8deafbb227d": "Ignorado",
   "f938bb483eb3d189": "reinicia por último",
@@ -23385,8 +23418,8 @@
   "4d5b104acfa26dae": "Abrir como thread completa",
   "e9fa2a9e07bc739a": "Abrir na própria página",
   "8d190462c2dd9550": "Fechar o painel",
-  "c39d3d15fe08b066": "Esta execução não o lista mais.",
   "cfb5a6c51e948b3f": "Este link não diz de qual execução isto vem.",
+  "c39d3d15fe08b066": "Esta execução não o lista mais.",
   "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
     [
@@ -23710,13 +23743,13 @@
   "8a87fc86137536a5": "Planilhas",
   "397d7cee615a9376": [["count"], "+ páginas"],
   "36e79f10e316305e": "Pré-visualização limitada a 1.000 páginas.",
-  "fd426a4ce462072a": [
+  "bb22671e07fb0699": [
     [
       "files",
       "plural",
       {
-        "one": [["files"], " arquivo"],
-        "other": [["files"], " arquivos"]
+        "one": [0, " arquivo"],
+        "other": [0, " arquivos"]
       }
     ],
     ", ",
@@ -23725,13 +23758,13 @@
     ["deletions"],
     " exclusões"
   ],
-  "3d7c31730036b724": [
+  "e2240421e6bd4da4": [
     [
       "files",
       "plural",
       {
-        "one": [["files"], " arquivo"],
-        "other": [["files"], " arquivos"]
+        "one": [0, " arquivo"],
+        "other": [0, " arquivos"]
       }
     ]
   ],
@@ -23903,8 +23936,8 @@
   "031a0582800ccdf7": "Rename frame",
   "2fe258753d5e1aaf": "Double-click to rename",
   "de8f6f73bab4f86c": "Working",
-  "62b21aa03339236f": "Collapse all",
   "49c2f98de656790a": "Frames and their layers appear here.",
+  "62b21aa03339236f": "Collapse all",
   "83ec9f1533017c8b": "Locked by a parent layer",
   "7929f030d5ef0bef": "Hidden",
   "bbd1f0ff713dfe01": "Unlock",
@@ -24103,13 +24136,13 @@
   "776c65ce2e427990": "Add a breakpoint",
   "a50d8fd94ef33157": "Custom width",
   "97a620f8480871d2": "Breakpoints",
-  "75af20398f083bf0": [
+  "245c79b7a2a421e8": [
     [
       "count",
       "plural",
       {
-        "one": ["Remove ", ["name"], " and its override on ", ["count"], " layer"],
-        "other": ["Remove ", ["name"], " and its overrides on ", ["count"], " layers"]
+        "one": ["Remove ", ["name"], " and its override on ", 0, " layer"],
+        "other": ["Remove ", ["name"], " and its overrides on ", 0, " layers"]
       }
     ]
   ],
@@ -24780,38 +24813,5 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
-  "4cf9f622f256004d": "Pasta de trabalho ausente",
-  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
-  "a4c53bf5d0a7ed47": "Pasta do projeto atualizada",
-  "89b07083f1587c13": "Espaço de trabalho da conversa atualizado",
-  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
-  "39db243430e8a76e": "Usar pasta",
-  "58dcadb35e8e5fce": "Escolha uma pasta na máquina da conversa.",
-  "37217296b2d03faf": "Mover para projeto…",
-  "16a8dea865f34121": "Projeto de destino",
-  "0ee67c40e79362f8": "Pasta de trabalho ausente",
-  "32cfc1bf9dd250a7": "Alterar pasta do projeto",
-  "23e7449cfd05fb45": "Escolher pasta",
-  "9f7c800f44d9f94c": "Continuar sem projeto",
-  "8c9cb890056dbc1b": "Mover conversa para projeto",
-  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
-  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
-  "6837963e9a802a65": "Pasta atual",
-  "cf13d3cec58613fb": "Nenhum projeto",
-  "dbdefddd97dbdbac": "Mover thread",
-  "1d45e88138b4a837": "Atualização pronta para baixar",
-  "f44a122983fb1952": "Atualização pronta para instalar",
-  "c8bac68c57d8335f": [
-    "Servidores para",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
 }
