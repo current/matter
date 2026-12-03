@@ -63,7 +63,7 @@ export function ChatSelectTextSheet(props: {
         <NativeScrollView
           contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
         >
-          <View style={{ width: transcript.columnWidth, alignSelf: "center" }}>
+          <View style={{ width: "100%", maxWidth: transcript.columnWidth, alignSelf: "center" }}>
             {shown === null ? null : (
               <ChatAssistantMarkdown
                 markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}

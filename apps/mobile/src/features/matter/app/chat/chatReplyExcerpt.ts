@@ -48,7 +48,7 @@ export interface ChatPreviewRun {
 const HEADING = /^\s{0,3}#{1,6}\s+/;
 const QUOTE = /^\s*>/;
 const ORDERED = /^\s*(\d+)\.\s+/;
-const INLINE_CODE = /`([^`\n]+)`/g;
+const INLINE_CODE = /(`+)([^\n]+?)\1(?!`)/g;
 /** Private-use marks that hold an inline code span's place while the line's markup is stripped. */
 const CODE_MARK = /\uE000(\d+)\uE001/;
 /** More than a preview can show at any width, so a long reply builds only what lifts. */
@@ -61,7 +61,7 @@ function lineSpans(line: string, kind: ChatPreviewRun["kind"]): PreviewSpan[] {
   const codes: string[] = [];
   const marked = line.replace(
     INLINE_CODE,
-    (_, code: string) => `\uE000${codes.push(code) - 1}\uE001`,
+    (_, _ticks: string, code: string) => `\uE000${codes.push(code.trim()) - 1}\uE001`,
   );
   const parts = stripReplyMarkdownToPlainText(marked).split(CODE_MARK);
   const spans: PreviewSpan[] = [];
@@ -80,7 +80,10 @@ function lineSpans(line: string, kind: ChatPreviewRun["kind"]): PreviewSpan[] {
 export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
   const lines: Array<PreviewSpan[] | null> = [];
   let fenced = false;
+  let read = 0;
   for (const line of markdown.split(/\r?\n/)) {
+    if (read > PREVIEW_SOURCE_CHARS) break;
+    read += line.length + 1;
     if (FENCE.test(line)) {
       fenced = !fenced;
       continue;

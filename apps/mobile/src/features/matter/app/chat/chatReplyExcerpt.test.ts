@@ -72,6 +72,14 @@ describe("chatPreviewRuns", () => {
     ]);
   });
 
+  it("reads double-backtick code whole", () => {
+    expect(chatPreviewRuns("Run ``a `b` c`` now")).toEqual([
+      { kind: "text", text: "Run " },
+      { kind: "inlineCode", text: "a `b` c" },
+      { kind: "text", text: " now" },
+    ]);
+  });
+
   it("builds no more of a long reply than a preview can show", () => {
     const runs = chatPreviewRuns(
       Array.from({ length: 400 }, (_, index) => `Line ${index}`).join("\n"),

@@ -14,7 +14,6 @@ import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   DynamicColorIOS,
-  type LayoutChangeEvent,
   Pressable,
   Share,
   StyleSheet,
@@ -57,7 +56,12 @@ import {
   chatMessageActionsElement,
   type ChatMessageMenuItem,
 } from "./ChatMessageMenu";
-import { chatPreviewRuns, chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
+import {
+  chatPreviewRuns,
+  chatReplyExcerpt,
+  closeReplyClauses,
+  type ChatPreviewRun,
+} from "./chatReplyExcerpt";
 import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
@@ -263,7 +267,18 @@ function ChatUserRow(props: {
           })
       : null,
   );
-  const tall = useTallMessage();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const scale = Math.max(fontScale, 1);
+  // Chosen from the text, not a layout pass, so the menu's SwiftUI view never switches type.
+  const tall =
+    long ||
+    estimatedTextHeight(
+      bubbleText,
+      bubbleWidth - BUBBLE_INSET_X * 2,
+      transcript.markdownStyle.fontSize * scale,
+      transcript.markdownStyle.lineHeight * scale,
+    ) >
+      windowHeight * TALL_FRACTION;
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -286,7 +301,13 @@ function ChatUserRow(props: {
         />
       ) : null}
       {sender !== null ? (
-        <MText variant="footnote" color="secondaryLabel" numberOfLines={1} style={styles.caption}>
+        <MText
+          accessibilityElementsHidden
+          variant="footnote"
+          color="secondaryLabel"
+          numberOfLines={1}
+          style={styles.caption}
+        >
           {sender}
         </MText>
       ) : null}
@@ -294,9 +315,7 @@ function ChatUserRow(props: {
       {bubbleText.length > 0 ? (
         <ChatMessageMenu
           items={menu}
-          preview={
-            tall.is ? { runs: [{ kind: "text", text: bubbleText }], width: bubbleWidth } : null
-          }
+          preview={tall ? { runs: [{ kind: "text", text: bubbleText }], width: bubbleWidth } : null}
           style={{ maxWidth: bubbleWidth }}
         >
           <View
@@ -317,7 +336,6 @@ function ChatUserRow(props: {
                   ]
                 : menu,
             )}
-            onLayout={tall.onLayout}
             style={[styles.bubble, { maxWidth: bubbleWidth }]}
           >
             <Text
@@ -452,7 +470,7 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
   const menu = useMessageMenu(
     text,
     true,
-    transcript.canReply
+    transcript.canReply && !item.streaming
       ? () =>
           replyToMatterMessage({
             role: "assistant",
@@ -465,15 +483,19 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
       : null,
   );
   const hasText = text.trim().length > 0;
-  const runs = item.streaming ? [] : chatPreviewRuns(text);
+  const parsed = chatPreviewRuns(text);
+  // A reply that is only an image or a rule has no text to lift; its source stands in.
+  const runs: ChatPreviewRun[] =
+    parsed.length > 0 || !hasText
+      ? parsed
+      : [{ kind: "quote", text: text.includes("![") ? gt("Image") : text.trim() }];
   return (
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
       <MatterReplyHighlight messageId={item.messageId} />
       {hasText ? (
-        // A streaming reply has no menu or preview text yet; it keeps the host and an empty preview
-        // so its text never remounts. With no bubble to lift, its text lifts on the platter.
+        // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
         <ChatMessageMenu
-          items={item.streaming ? [] : menu}
+          items={menu}
           preview={{ runs, width: transcript.columnWidth }}
           style={{ width: transcript.columnWidth }}
         >
@@ -499,9 +521,10 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
           />
         </View>
       ) : null}
-      {hasText && !item.streaming ? (
+      {hasText ? (
         <View
           {...chatMessageActionsElement(gt("Message actions"), gt("Cancel"), menu)}
+          pointerEvents="none"
           style={styles.voiceOverActions}
         />
       ) : null}
@@ -551,14 +574,16 @@ function useMessageMenu(
 /** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
 const TALL_FRACTION = 0.5;
 
-function useTallMessage() {
-  const { height } = useWindowDimensions();
-  const [is, setIs] = useState(false);
-  return {
-    is,
-    onLayout: (event: LayoutChangeEvent) =>
-      setIs(event.nativeEvent.layout.height > height * TALL_FRACTION),
-  };
+/** A bubble's padding beside its text. */
+const BUBBLE_INSET_X = 14;
+/** An average character's width in ems, close enough to tell a short message from a tall one. */
+const AVERAGE_CHAR_EM = 0.5;
+
+function estimatedTextHeight(text: string, width: number, fontSize: number, lineHeight: number) {
+  const perLine = Math.max(1, Math.floor(width / (fontSize * AVERAGE_CHAR_EM)));
+  let lines = 0;
+  for (const line of text.split("\n")) lines += Math.max(1, Math.ceil(line.length / perLine));
+  return lines * lineHeight;
 }
 
 export function ChatAssistantMarkdown(props: { readonly markdown: string }) {
@@ -826,7 +851,7 @@ const styles = StyleSheet.create({
     backgroundColor: BUBBLE_COLOR,
     borderRadius: 20,
     borderCurve: "continuous",
-    paddingHorizontal: 14,
+    paddingHorizontal: BUBBLE_INSET_X,
     paddingVertical: 9,
   },
   bubbleText: { color: MatterColors.label },
