@@ -1,5 +1,7 @@
 import { Button, ContextMenu, Host, RNHostView, Text } from "@expo/ui/swift-ui";
 import {
+  background,
+  bold,
   disabled,
   font,
   foregroundStyle,
@@ -12,6 +14,7 @@ import type { SFSymbol } from "expo-symbols";
 import type { ReactElement } from "react";
 import {
   ActionSheetIOS,
+  useColorScheme,
   useWindowDimensions,
   type AccessibilityActionEvent,
   type StyleProp,
@@ -28,21 +31,31 @@ export interface ChatMessageMenuItem {
   readonly disabled?: boolean;
 }
 
-const PREVIEW_INSET = 16;
+export interface ChatMessagePreview {
+  readonly runs: ReadonlyArray<ChatPreviewRun>;
+  /** The text's width at rest; a bubble's includes its insets. */
+  readonly width: number;
+  /** The message's text size and face at rest, so the lift wraps and reads as it does. */
+  readonly fontSize: number;
+  readonly fontFamily?: string;
+  /** A sent message lifts as its bubble: this fill per scheme, at its insets. */
+  readonly bubble?: { readonly light: string; readonly dark: string };
+}
+
+/** A reply's text sits this far inside the system's platter. */
+const PLATTER_INSET = 12;
+/** A bubble's padding around its text. */
+const BUBBLE_INSET = { horizontal: 14, vertical: 9 } as const;
+/** The platter never reaches the window's edges. */
+const WINDOW_GUTTER = 8;
 /** The most lines a preview shows, and the share of the window it may take, so the menu fits. */
 const PREVIEW_MAX_LINES = 12;
 const PREVIEW_MIN_LINES = 3;
 const PREVIEW_WINDOW_FRACTION = 0.35;
-/** Body text's line height at the default text size. */
-const BODY_LINE_HEIGHT = 22;
-
-const RUN_MODIFIERS: Record<ChatPreviewRun["kind"], ViewModifier[] | undefined> = {
-  text: undefined,
-  heading: [font({ textStyle: "headline" })],
-  code: [font({ textStyle: "callout", design: "monospaced" })],
-  inlineCode: [font({ textStyle: "callout", design: "monospaced" })],
-  quote: [foregroundStyle({ type: "hierarchical", style: "secondary" })],
-};
+/** SwiftUI's line height for a font size, near enough to budget the preview's lines. */
+const LINE_HEIGHT_EM = 1.3;
+/** RN's system font name, which SwiftUI reads as no family. */
+const SYSTEM_FAMILY = "System";
 
 /**
  * Touch and hold lifts the message over the system's context menu, as Messages does. Yoga sizes
@@ -52,37 +65,10 @@ const RUN_MODIFIERS: Record<ChatPreviewRun["kind"], ViewModifier[] | undefined> 
  */
 export function ChatMessageMenu(props: {
   readonly items: ReadonlyArray<ChatMessageMenuItem>;
-  readonly preview?: {
-    readonly runs: ReadonlyArray<ChatPreviewRun>;
-    readonly width: number;
-  } | null;
+  readonly preview?: ChatMessagePreview | null;
   readonly style?: StyleProp<ViewStyle>;
   readonly children: ReactElement;
 }) {
-  const { preview } = props;
-  const { height, fontScale } = useWindowDimensions();
-  const lines = Math.min(
-    PREVIEW_MAX_LINES,
-    Math.max(
-      PREVIEW_MIN_LINES,
-      Math.floor(
-        (height * PREVIEW_WINDOW_FRACTION - PREVIEW_INSET * 2) /
-          (BODY_LINE_HEIGHT * Math.max(fontScale, 1)),
-      ),
-    ),
-  );
-  // Short of room, a blank line between paragraphs would cost a line of text.
-  const gap = lines < PREVIEW_MAX_LINES ? "\n" : "\n\n";
-  const runs: ReactElement[] = [];
-  let offset = 0;
-  for (const run of preview?.runs ?? []) {
-    runs.push(
-      <Text key={offset} modifiers={RUN_MODIFIERS[run.kind]}>
-        {run.text.replace(/\n\n/g, gap)}
-      </Text>,
-    );
-    offset += run.text.length;
-  }
   return (
     <Host style={props.style} ignoreSafeArea="all">
       <ContextMenu>
@@ -102,23 +88,73 @@ export function ChatMessageMenu(props: {
             {props.children}
           </RNHostView>
         </ContextMenu.Trigger>
-        {preview ? (
+        {props.preview ? (
           <ContextMenu.Preview>
-            <Text
-              modifiers={[
-                font({ textStyle: "body" }),
-                lineLimit(lines),
-                padding({ all: PREVIEW_INSET }),
-                frame({ maxWidth: preview.width, alignment: "topLeading" }),
-              ]}
-            >
-              {runs}
-            </Text>
+            <ChatMenuPreview preview={props.preview} />
           </ContextMenu.Preview>
         ) : null}
       </ContextMenu>
     </Host>
   );
+}
+
+function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
+  const { runs, width, fontSize, fontFamily, bubble } = props.preview;
+  const { height, width: windowWidth, fontScale } = useWindowDimensions();
+  const dark = useColorScheme() === "dark";
+  const scale = Math.max(fontScale, 1);
+  const family = fontFamily !== undefined && fontFamily !== SYSTEM_FAMILY ? fontFamily : undefined;
+  // SwiftUI scales a named face with Dynamic Type itself; the system face at a fixed size doesn't.
+  const size = family === undefined ? fontSize * fontScale : fontSize;
+  const insetY = bubble ? BUBBLE_INSET.vertical : PLATTER_INSET;
+  const lines = Math.min(
+    PREVIEW_MAX_LINES,
+    Math.max(
+      PREVIEW_MIN_LINES,
+      Math.floor(
+        (height * PREVIEW_WINDOW_FRACTION - insetY * 2) / (fontSize * scale * LINE_HEIGHT_EM),
+      ),
+    ),
+  );
+  // Short of room, a blank line between paragraphs would cost a line of text.
+  const gap = lines < PREVIEW_MAX_LINES ? "\n" : "\n\n";
+  const code = font({ size: Math.round(size * 0.88), design: "monospaced" });
+  const runModifiers: Record<ChatPreviewRun["kind"], ViewModifier[] | undefined> = {
+    text: undefined,
+    heading: [bold()],
+    code: [code],
+    inlineCode: [code],
+    quote: [foregroundStyle({ type: "hierarchical", style: "secondary" })],
+  };
+  const texts: ReactElement[] = [];
+  let offset = 0;
+  for (const run of runs) {
+    texts.push(
+      <Text key={offset} modifiers={runModifiers[run.kind]}>
+        {run.text.replace(/\n\n/g, gap)}
+      </Text>,
+    );
+    offset += run.text.length;
+  }
+  const modifiers: ViewModifier[] = [
+    font({ size, ...(family === undefined ? {} : { family }) }),
+    lineLimit(lines),
+    ...(bubble
+      ? [
+          padding(BUBBLE_INSET),
+          frame({ width, alignment: "topLeading" }),
+          // The fill takes the whole platter, which keeps the system's corners.
+          background(dark ? bubble.dark : bubble.light),
+        ]
+      : [
+          padding({ all: PLATTER_INSET }),
+          frame({
+            maxWidth: Math.min(width + PLATTER_INSET * 2, windowWidth - WINDOW_GUTTER * 2),
+            alignment: "topLeading",
+          }),
+        ]),
+  ];
+  return <Text modifiers={modifiers}>{texts}</Text>;
 }
 
 /** The menu's items as VoiceOver actions on the element that lifts. */
@@ -146,7 +182,7 @@ export function chatMessageAccessibility(
 
 /**
  * A VoiceOver-only button after a reply, which stays readable link by link: its actions rotor
- * holds the menu, and double-tap lists it in an action sheet.
+ * holds the menu, and double-tap lists it in an action sheet. Its hint names the actions.
  */
 export function chatMessageActionsElement(
   label: string,
@@ -158,6 +194,7 @@ export function chatMessageActionsElement(
     accessible: true,
     accessibilityRole: "button" as const,
     accessibilityLabel: label,
+    accessibilityHint: available.map((item) => item.title).join(", "),
     accessibilityActions: [
       { name: "activate" },
       ...available.map((item) => ({ name: item.id, label: item.title })),
