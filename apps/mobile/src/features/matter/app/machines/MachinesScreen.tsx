@@ -1,3 +1,4 @@
+import { useWindowDimensions } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
@@ -16,6 +17,8 @@ import { MatterConnectSection } from "./MatterConnectSection";
 
 /** Every machine this device can reach: local network, tailnet, or Matter Connect. */
 export function MachinesScreen() {
+  // At accessibility sizes the address wraps rather than cutting off.
+  const wrap = useWindowDimensions().fontScale >= 1.6;
   const gt = useGT();
   const m = useMessages();
   const navigation = useMatterNavigation<SettingsStackParamList>();
@@ -42,7 +45,7 @@ export function MachinesScreen() {
               subtitle={`${status.label} · ${
                 machine.isRelayManaged ? "Matter Connect" : machine.displayUrl
               }`}
-              subtitleLines={1}
+              subtitleLines={wrap ? undefined : 1}
               onPress={() =>
                 navigation.navigate("Machine", { environmentId: machine.environmentId })
               }
