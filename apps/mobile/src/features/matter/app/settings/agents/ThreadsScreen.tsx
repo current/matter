@@ -262,7 +262,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
       <MSection
         header={gt("Auto-Settle")}
         footer={gt(
-          "Settle a thread when its pull request merges, or after it has been inactive for a while. Settled threads move to Settled.",
+          "Settle a thread when its pull request merges, or after it has been inactive for a while. Find them later in Settled.",
         )}
       >
         <MSwitchRow

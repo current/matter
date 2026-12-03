@@ -26,6 +26,7 @@ import {
   MachinePullRequestRoutingSection,
 } from "./MachineConnectionSections";
 import { MachinePermissionsSection, MachineRoutesSection } from "./MachineRoutesSection";
+import { MLeading } from "../settings/kit/MSettingsRows";
 import { machineStatus } from "./machineStatus";
 import { MachineUpdatesSections } from "./MachineUpdatesSection";
 
@@ -120,8 +121,16 @@ export function MachineScreen() {
                   })
                 : undefined
         }
+        iconInset
       >
-        <MRow leading={<MStatusDot tone={status.tone} />} title={status.label} />
+        <MRow
+          leading={
+            <MLeading>
+              <MStatusDot tone={status.tone} />
+            </MLeading>
+          }
+          title={status.label}
+        />
       </MSection>
       <MSection>
         <MSwitchRow

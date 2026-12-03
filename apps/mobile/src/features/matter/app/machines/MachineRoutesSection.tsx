@@ -22,7 +22,7 @@ import { AsyncResult } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme, useWindowDimensions } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { environmentCatalog } from "../../../../connection/catalog";
@@ -250,17 +250,20 @@ export function MachinePermissionsSection(props: {
   const gt = useGT();
   const { scopes, unavailable } = useMachinePermissions(props.environmentId, props.connected);
   const granted = scopes?.filter((scope) => scope.granted).length ?? 0;
+  // At accessibility sizes the summary goes under the title, as Settings does, so neither breaks.
+  const stacked = useWindowDimensions().fontScale >= 1.6;
+  const summary =
+    scopes === null
+      ? gt("Unavailable")
+      : granted === scopes.length
+        ? gt("Full Access")
+        : gt("{granted} of {total}", { granted, total: scopes.length });
   return (
     <MSection footer={unavailable ?? undefined}>
       <MRow
         title={gt("Permissions")}
-        value={
-          scopes === null
-            ? gt("Unavailable")
-            : granted === scopes.length
-              ? gt("Full Access")
-              : gt("{granted} of {total}", { granted, total: scopes.length })
-        }
+        value={stacked ? null : summary}
+        subtitle={stacked ? summary : null}
         disabled={scopes === null}
         onPress={props.onOpen}
       />

@@ -8,7 +8,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { useGT, useMessages } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useColorScheme } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -23,7 +23,11 @@ import {
 } from "../../../cloud/managedRelayState";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { useConnectionController } from "../../../connection/useConnectionController";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import {
+  useMatterNavigation,
+  useMatterRootNavigation,
+  type SettingsStackParamList,
+} from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -68,6 +72,12 @@ function ConfiguredMatterConnectScreen() {
   const { user } = useUser();
   const controller = useConnectionController();
   const servers = useManagedRelayEnvironments();
+  const navigation = useMatterNavigation<SettingsStackParamList>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the signed-out hero carries the name, so the bar drops its title; set through the navigator's options
+  useLayoutEffect(
+    () => navigation.setOptions({ title: isSignedIn ? PRODUCT : "" }),
+    [navigation, isSignedIn],
+  );
 
   if (!isSignedIn) {
     return (

@@ -81,7 +81,7 @@ export function IssueTrackerScreen() {
     environment.serverConfig.environment.capabilities.issueTrackerAccounts === true;
   return (
     <MGroupedScreen keyboard>
-      <MSection iconInset footer={environment.label}>
+      <MSection iconInset header={gt("On {machine}", { machine: environment.label })}>
         <MRow
           title={tracker.workspace ? `${tracker.displayName} · ${tracker.workspace}` : title}
           subtitle={issueTrackerSummary(tracker, bindings, messages)}

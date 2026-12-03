@@ -100,7 +100,10 @@ export function ScheduledTasksScreen() {
       environmentLabel: target.label,
       draft: draftForEnvironment(target.environmentId),
     });
-    navigation.navigate("ScheduledTask", { environmentId: target.environmentId });
+    navigation.navigate("ScheduledTaskSheet", {
+      screen: "ScheduledTask",
+      params: { environmentId: target.environmentId },
+    });
   };
   const editTask = (target: SettingsTarget, task: ScheduledTask) => {
     startEditor({
@@ -108,7 +111,10 @@ export function ScheduledTasksScreen() {
       environmentLabel: target.label,
       draft: editDraft(task),
     });
-    navigation.navigate("ScheduledTask", { environmentId: target.environmentId, taskId: task.id });
+    navigation.navigate("ScheduledTaskSheet", {
+      screen: "ScheduledTask",
+      params: { environmentId: target.environmentId, taskId: task.id },
+    });
   };
 
   const showMachines = availableTargets.length > 1;

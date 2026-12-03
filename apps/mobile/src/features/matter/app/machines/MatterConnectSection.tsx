@@ -21,12 +21,12 @@ function ConfiguredMatterConnectSection() {
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const navigation = useMatterRootNavigation();
   const controller = useConnectionController();
-  const header = gt("Or use the managed relay");
+  const header = gt("Or Use the Managed Relay");
   if (!isSignedIn) {
     return (
       <MSection header={header}>
         <MRow
-          icon={{ name: "globe", tile: MatterColors.blue }}
+          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
           title={gt("Sign in to {product}", { product: "T3 Connect" })}
           subtitle={gt("Reach your machines from anywhere, no network setup.")}
           disabled={!isLoaded}

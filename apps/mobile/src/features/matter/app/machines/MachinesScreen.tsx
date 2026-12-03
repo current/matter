@@ -24,7 +24,7 @@ export function MachinesScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("On this device")}
+        header={gt("On This Device")}
         footer={gt("Matter keeps each machine's chats in sync while it's on and reachable.")}
         iconInset
       >

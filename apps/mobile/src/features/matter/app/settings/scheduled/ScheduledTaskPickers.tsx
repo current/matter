@@ -59,7 +59,8 @@ import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow } from "../kit/MSettingsRows";
-import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import type { ScheduledTaskSheetParamList } from "./routes";
+import { homePath } from "../kit/homePath";
 import { draftWithProject, useScheduledTaskProjects } from "./scheduledTaskProjects";
 
 const ULTRATHINK = "Ultrathink";
@@ -79,7 +80,7 @@ function MissingDraft() {
 
 /** A native search field in the bar, its text kept here. */
 function useBarSearch(placeholder: string): string {
-  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
+  const navigation = useMatterNavigation<ScheduledTaskSheetParamList>();
   const [query, setQuery] = useState("");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is UIKit's, set through the navigator's options
   useLayoutEffect(() => {
@@ -105,7 +106,7 @@ function Loading() {
 
 export function ScheduledTaskProjectScreen() {
   const gt = useGT();
-  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
+  const navigation = useMatterNavigation<ScheduledTaskSheetParamList>();
   const { editor, setEditor } = useScheduledTaskEditor();
   const config = useEnvironmentServerConfig(editor?.environmentId ?? null);
   const projects = useScheduledTaskProjects(editor?.environmentId ?? null, editor?.draft ?? null);
@@ -134,7 +135,7 @@ export function ScheduledTaskProjectScreen() {
           <MCheckRow
             key={project.id}
             title={project.title}
-            subtitle={project.archivedAt != null ? gt("Archived") : project.workspaceRoot}
+            subtitle={project.archivedAt != null ? gt("Archived") : homePath(project.workspaceRoot)}
             checked={project.id === editor.draft.projectId}
             onPress={() => {
               setEditor((current) =>
@@ -344,7 +345,7 @@ export function ScheduledTaskModelScreen() {
 export function ScheduledTaskBranchScreen() {
   const gt = useGT();
   const m = useMessages();
-  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
+  const navigation = useMatterNavigation<ScheduledTaskSheetParamList>();
   const { editor, setEditor } = useScheduledTaskEditor();
   const projects = useScheduledTaskProjects(editor?.environmentId ?? null, editor?.draft ?? null);
   const project = projects.find((entry) => entry.id === editor?.draft.projectId) ?? null;
@@ -432,7 +433,7 @@ export function ScheduledTaskBranchScreen() {
 export function ScheduledTaskThreadScreen() {
   const gt = useGT();
   const m = useMessages();
-  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
+  const navigation = useMatterNavigation<ScheduledTaskSheetParamList>();
   const { editor, setEditor } = useScheduledTaskEditor();
   const environmentId = editor?.environmentId ?? null;
   const projectId = editor?.draft.projectId ?? null;
