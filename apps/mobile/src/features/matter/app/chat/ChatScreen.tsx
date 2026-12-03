@@ -1,133 +1,177 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { LegendList } from "@legendapp/list/react-native";
-import { useGT } from "gt-react-native";
-import { useLayoutEffect } from "react";
-import { StyleSheet, View } from "react-native";
-
-import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
-import { environmentThreadDetails, useEnvironmentThread } from "../../../../state/threads";
-import { MATTER_CHAT_CARDS, type MatterChatCard } from "./cards";
+import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
+import type { LegendListRef } from "@legendapp/list/react-native";
+import { NavigationRouteContext, StackActions, useRoute } from "@react-navigation/native";
 import {
-  useMatterNavigation,
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { runOnJS, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+
+import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import {
+  FilePreviewModal,
+  type FilePreviewSource,
+} from "../../../../components/ui/FilePreviewModal";
+import { useProject, useQuietThreadShell } from "../../../../state/entities";
+import { useEnvironmentScope } from "../../../../state/session";
+import { useEnvironmentThread } from "../../../../state/threads";
+import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
+import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
+import {
+  ThreadInspectorNavigationContext,
+  type ThreadInspectorTarget,
+} from "../../../threads/thread-inspector-navigation";
+import {
+  useMatterRootNavigation,
   useMatterRoute,
   type ChatParams,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
-import { MEmptyState } from "../ui/MEmptyState";
-import { MPlaceholderNote } from "../ui/MPlaceholder";
-import { MText } from "../ui/MText";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { CHAT_GROUND } from "./chatColors";
+import { ChatComposerDock } from "./ChatComposerDock";
+import { useChatHeader } from "./chatHeader";
+import { useMatterMotion } from "./chatMotion";
+import { ChatTranscript } from "./ChatTranscript";
 
-/** The pushed chat. Phase 2 (package B) replaces the body with the native timeline and composer. */
+/** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
+export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
+
+/** The pushed chat: the native bar over the transcript and composer. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
-  const navigation = useMatterNavigation();
-  const title = useChatTitle(route.params);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native bar's title follows the loaded thread
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: title ?? "" });
-  }, [navigation, title]);
-
+  useChatHeader(route.params);
   return <ChatView chat={route.params} />;
 }
 
-function useChatTitle(chat: ChatParams): string | null {
-  const thread = useAtomValue(
-    environmentThreadDetails.threadAtom({
-      environmentId: chat.environmentId as EnvironmentId,
-      threadId: chat.threadId as ThreadId,
-    }),
+/**
+ * A chat's transcript and composer. Shared by the pushed screen and the regular-width split,
+ * which has no bar of its own. The thread hooks read their chat from the route's params, so the
+ * split gives them a Chat route of their own.
+ */
+export function ChatView(props: { readonly chat: ChatParams }) {
+  const route = useRoute();
+  if (route.name === "Chat") return <ChatBody chat={props.chat} />;
+  return (
+    <NavigationRouteContext.Provider
+      value={{
+        key: `Chat-${props.chat.environmentId}-${props.chat.threadId}`,
+        name: "Chat",
+        params: props.chat,
+      }}
+    >
+      <ChatBody chat={props.chat} />
+    </NavigationRouteContext.Provider>
   );
-  return thread?.projection.thread.title ?? null;
+}
+
+function ChatBody(props: { readonly chat: ChatParams }) {
+  const thread = {
+    environmentId: EnvironmentId.make(props.chat.environmentId),
+    threadId: ThreadId.make(props.chat.threadId),
+  };
+  const canReply = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  // The selection catches up with a new chat a beat late; the chat's own thread knows its folder.
+  const shell = useQuietThreadShell(thread);
+  const project = useProject(
+    shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
+  );
+  const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
+  const listRef = useRef<LegendListRef | null>(null);
+  const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
+  const composerBottomInset = useComposerBottomInset();
+  // The composer measures itself on its first layout; until then the collapsed estimate.
+  const contentInsetEndAdjustment = useSharedValue(COMPOSER_COLLAPSED_CHROME + composerBottomInset);
+  const [sending, setSending] = useState(false);
+  const [farFromEnd, setFarFromEnd] = useState(false);
+  const [preview, setPreview] = useState<FilePreviewSource | null>(null);
+  const { reduced } = useMatterMotion();
+  const keyboard = useReanimatedKeyboardAnimation();
+  const sendingNow = useRef(false);
+  const followDeferred = useRef(false);
+  // The composer growing (more lines, a reply, a notice) keeps the newest message above it
+  // while the reader follows the end. A moving keyboard lifts the list itself, so a resize
+  // during its move is followed once it lands, gliding; a send scrolls on its own.
+  const followEnd = (afterKeyboard: boolean) => {
+    requestAnimationFrame(() => {
+      const progress = keyboard.progress.get();
+      if (progress > 0 && progress < 1) {
+        followDeferred.current = true;
+        return;
+      }
+      if (afterKeyboard && !followDeferred.current) return;
+      followDeferred.current = false;
+      const list = listRef.current;
+      if (list === null || sendingNow.current || freeze.get()) return;
+      if (!list.getState().isFollowingEnd) return;
+      void list.scrollToEnd({ animated: afterKeyboard && !reduced });
+    });
+  };
+  useAnimatedReaction(
+    () => keyboard.progress.value === 0 || keyboard.progress.value === 1,
+    (settled, wasSettled) => {
+      if (settled && wasSettled === false) runOnJS(followEnd)(true);
+    },
+  );
+  const setSendingNow = (value: boolean) => {
+    sendingNow.current = value;
+    setSending(value);
+  };
+  const root = useMatterRootNavigation();
+  // Side chats and other threads a chat links to open as chats of their own.
+  const openLinkedThread = (target: ThreadInspectorTarget) => {
+    if (target.type !== "thread") return;
+    root.dispatch(
+      StackActions.push("Chat", { environmentId: target.environmentId, threadId: target.threadId }),
+    );
+  };
+
+  return (
+    <ThreadInspectorNavigationContext value={openLinkedThread}>
+      <KeepThreadLoaded thread={thread} />
+      <View style={styles.screen}>
+        <ChatTranscript
+          thread={thread}
+          workspaceRoot={workspaceRoot}
+          canReply={canReply}
+          listRef={listRef}
+          contentInsetEndAdjustment={contentInsetEndAdjustment}
+          keyboardOffset={composerBottomInset}
+          freeze={freeze}
+          sending={sending}
+          onPreview={setPreview}
+          onFarFromEndChange={setFarFromEnd}
+        />
+        <ChatComposerDock
+          thread={thread}
+          contentInsetEndAdjustment={contentInsetEndAdjustment}
+          onResize={() => followEnd(false)}
+          scrollMessageToEnd={scrollMessageToEnd}
+          freeze={freeze}
+          onSendingChange={setSendingNow}
+          jumpVisible={farFromEnd}
+          onJumpToLatest={() => void listRef.current?.scrollToEnd({ animated: true })}
+        />
+        <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+      </View>
+    </ThreadInspectorNavigationContext>
+  );
 }
 
 /**
- * A chat's messages, read only, until the native timeline lands. Shared by the pushed screen and
- * the regular-width split, which has no bar of its own.
+ * Subscribing keeps the thread loaded and streaming while it is open. The whole thread changes
+ * with every event of a running turn, so the subscription renders nothing of its own.
  */
-export function ChatView(props: { readonly chat: ChatParams }) {
-  const gt = useGT();
-  const margin = useLayoutMargin();
-  const environmentId = props.chat.environmentId as EnvironmentId;
-  const threadId = props.chat.threadId as ThreadId;
-  // Subscribing keeps the thread loaded and streaming while it is open.
-  useEnvironmentThread(environmentId, threadId);
-  const items = useAtomValue(
-    environmentThreadDetails.visibleTurnItemsAtom({ environmentId, threadId }),
-  );
-  const messages = items.flatMap((entry): ReadonlyArray<ChatRowValue> => {
-    const item = entry.item;
-    const Card = MATTER_CHAT_CARDS[item.type];
-    if (Card) return [{ id: item.id, mine: false, text: "", Card }];
-    if (item.type === "user_message" && item.text.trim().length > 0) {
-      return [{ id: item.id, mine: true, text: item.text, Card: null }];
-    }
-    if (item.type === "assistant_message" && item.text.trim().length > 0) {
-      return [{ id: item.id, mine: false, text: item.text, Card: null }];
-    }
-    return [];
-  });
-  return (
-    <LegendList
-      renderScrollComponent={NativeScrollView}
-      data={messages}
-      estimatedItemSize={80}
-      recycleItems={false}
-      keyExtractor={(message) => message.id}
-      contentInsetAdjustmentBehavior="automatic"
-      initialScrollAtEnd
-      maintainScrollAtEnd
-      style={{ flex: 1, backgroundColor: MatterColors.background }}
-      contentContainerStyle={{ paddingHorizontal: margin, paddingVertical: 12 }}
-      ListEmptyComponent={
-        <View style={styles.empty}>
-          <MEmptyState
-            symbol="bubble.left"
-            title={gt`No Messages Yet`}
-            description={gt`Messages in this chat show up here.`}
-          />
-        </View>
-      }
-      ListFooterComponent={
-        <MPlaceholderNote
-          description={gt`Replying, approvals and the work log are coming to this interface.`}
-        />
-      }
-      renderItem={({ item: message }) =>
-        message.Card ? (
-          <message.Card itemId={message.id} />
-        ) : (
-          <View style={message.mine ? styles.mine : styles.theirs}>
-            <MText selectable color="label">
-              {message.text}
-            </MText>
-          </View>
-        )
-      }
-    />
-  );
+function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
+  useEnvironmentThread(props.thread.environmentId, props.thread.threadId);
+  return null;
 }
 
-type ChatRowValue = {
-  readonly id: string;
-  readonly mine: boolean;
-  readonly text: string;
-  readonly Card: MatterChatCard | null;
-};
-
 const styles = StyleSheet.create({
-  mine: {
-    alignSelf: "flex-end",
-    marginBottom: 12,
-    maxWidth: "85%",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 20,
-    borderCurve: "continuous",
-    backgroundColor: MatterColors.secondaryFill,
-  },
-  theirs: { alignSelf: "stretch", marginBottom: 12 },
-  empty: { paddingTop: 120, paddingBottom: 24 },
+  screen: { flex: 1, backgroundColor: CHAT_GROUND },
 });

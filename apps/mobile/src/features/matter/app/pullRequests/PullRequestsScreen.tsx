@@ -1,91 +1,400 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { StackActions } from "@react-navigation/native";
+import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useMemo } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useLayoutEffect } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
-  DEFAULT_PR_LIST_CONTROLS,
+  filterPullRequestList,
   pullRequestListInput,
   scopedPullRequestListKey,
+  type EnvironmentPullRequestListEntry,
+  type PullRequestListControls,
 } from "../../../pull-requests/pullRequestList";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { usePullRequestList } from "../../../pull-requests/usePullRequestList";
+import { usePullRequestListControls } from "../../../pull-requests/usePullRequestListControls";
+import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { selectionHaptic } from "../ui/haptics";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
-import { MPlaceholderNote } from "../ui/MPlaceholder";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MStatusDot } from "../ui/MStatusDot";
-import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
+import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
+import { PullRequestRow } from "./PullRequestRow";
+import {
+  pullRequestListSections,
+  useMinuteClock,
+  type PullRequestListSectionId,
+} from "./pullRequestPresentation";
+import type { PullRequestPagesParamList } from "./routes";
+
+const STATES: readonly PullRequestListState[] = ["open", "merged", "closed", "all"];
+const INVOLVEMENTS: readonly PullRequestInvolvement[] = ["all", "reviewing", "authored"];
 
 /**
- * Open pull requests across connected machines, read only (phase 2, package E,
- * adds filters, the detail, review and merge).
+ * Pull requests across every connected machine that lists them, grouped by what they ask of you:
+ * your review, your own, then the rest. The bar's menu picks the state, whose pull requests and
+ * which machine; those picks are the classic list's, so both interfaces show the same scope.
  */
 export function PullRequestsScreen() {
   const gt = useGT();
+  const navigation = useMatterNavigation<PullRequestPagesParamList>();
+  const root = useMatterRootNavigation();
+  const now = useMinuteClock();
   const environments = useWorkspaceEnvironments();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
-  const targets = useMemo(
-    () =>
-      environments
-        .filter((environment) => configs.get(environment.environmentId) !== undefined)
-        .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
-        .map((environment) => ({
-          environmentId: environment.environmentId,
-          input: pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, ""),
-        })),
-    [environments, configs],
+  const listControls = usePullRequestListControls();
+
+  const connected = environments.filter(
+    (environment) => configs.get(environment.environmentId) !== undefined,
   );
+  const serving = connected.filter(
+    (environment) =>
+      configs.get(environment.environmentId)?.environment.capabilities.pullRequests === true,
+  );
+  const unsupported = connected.filter((environment) => !serving.includes(environment));
+  // A dropped machine keeps its cached config and list, so its connection says it's offline.
+  const offline = environments.filter(
+    (environment) => environment.isEnabled && environment.connectionState !== "connected",
+  );
+  const machineLabels = new Map(
+    environments.map((environment) => [environment.environmentId, environment.environmentLabel]),
+  );
+  const selectedMachine = serving.some(
+    (environment) => environment.environmentId === listControls.environmentId,
+  )
+    ? listControls.environmentId
+    : null;
+  const saved = listControls.controlsFor(selectedMachine);
+  // Only state and involvement are picked here; the classic list's project and filter picks stay
+  // saved for it but don't narrow this list without a way to see them.
+  const controls: PullRequestListControls = {
+    state: saved.state,
+    involvement: saved.involvement,
+    sort: saved.sort,
+    filters: {},
+  };
+  const pickedState = controls.state;
+  const pickedInvolvement = controls.involvement;
+  const filtered =
+    pickedState !== "open" || pickedInvolvement !== "all" || selectedMachine !== null;
+  const setControls = (patch: Partial<PullRequestListControls>) => {
+    selectionHaptic();
+    listControls.setControls(selectedMachine, { ...saved, ...patch });
+  };
+
+  const input = pullRequestListInput(controls, "");
+  const targets = serving
+    .map((environment) => environment.environmentId)
+    .filter((environmentId) => selectedMachine === null || environmentId === selectedMachine)
+    .sort()
+    .map((environmentId) => ({ environmentId, input }));
   const list = usePullRequestList(targets);
-  return (
-    <MGroupedScreen
-      refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={list.onRefresh} />}
-    >
-      {list.isPending ? (
-        <View style={{ paddingVertical: 24 }}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      ) : list.entries.length === 0 ? (
+  const connectedIds = new Set(
+    environments
+      .filter((environment) => environment.connectionState === "connected")
+      .map((environment) => environment.environmentId),
+  );
+  const entries = filterPullRequestList(
+    list.entries,
+    controls,
+    list.data.viewers,
+    "",
+    list.data.localSearchHosts,
+    connectedIds,
+  );
+  const sections = pullRequestListSections(entries, list.data.viewers);
+  const severalMachines = selectedMachine === null && serving.length > 1;
+
+  const open = (entry: EnvironmentPullRequestListEntry) =>
+    navigation.dispatch(
+      StackActions.push("PullRequest", {
+        environmentId: String(entry.environmentId),
+        projectId: String(entry.projectId),
+        repository: entry.repository,
+        number: entry.number,
+        host: entry.host,
+        initialSummary: entry,
+      }),
+    );
+
+  const pickControls = useStableCallback((patch: Partial<PullRequestListControls>) =>
+    setControls(patch),
+  );
+  const pickMachine = useStableCallback((environmentId: string | null) => {
+    selectionHaptic();
+    listControls.setEnvironmentId(environmentId);
+  });
+  const machineChoices = serving.map((environment) => ({
+    id: String(environment.environmentId),
+    label: environment.environmentLabel,
+  }));
+  const machineChoicesKey = JSON.stringify(machineChoices);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter menu is a native bar item, set through the navigator's options
+  useLayoutEffect(() => {
+    const machines: readonly { id: string; label: string }[] = JSON.parse(machineChoicesKey);
+    const stateLabels: Record<PullRequestListState, string> = {
+      open: gt({ context: "pull request state filter" })`Open`,
+      merged: gt({ context: "pull request state filter" })`Merged`,
+      closed: gt({ context: "pull request state filter" })`Closed`,
+      all: gt({ context: "pull request state filter" })`All States`,
+    };
+    const involvementLabels: Record<PullRequestInvolvement, string> = {
+      all: gt`Everyone’s`,
+      reviewing: gt`Review Requested`,
+      authored: gt({ context: "pull requests you opened" })`Yours`,
+    };
+    navigation.setOptions({
+      unstable_headerRightItems: (): NativeStackHeaderItem[] =>
+        machines.length === 0
+          ? []
+          : [
+              {
+                type: "menu",
+                label: gt`Filter`,
+                icon: {
+                  type: "sfSymbol",
+                  name: filtered
+                    ? "line.3.horizontal.decrease.circle.fill"
+                    : "line.3.horizontal.decrease",
+                },
+                menu: {
+                  title: gt`Show Pull Requests`,
+                  items: [
+                    {
+                      type: "submenu",
+                      label: gt`State`,
+                      inline: true,
+                      items: STATES.map((state) => ({
+                        type: "action" as const,
+                        label: stateLabels[state],
+                        state: pickedState === state ? ("on" as const) : ("off" as const),
+                        onPress: () => pickControls({ state }),
+                      })),
+                    },
+                    {
+                      type: "submenu",
+                      label: gt`Whose`,
+                      inline: true,
+                      items: INVOLVEMENTS.map((involvement) => ({
+                        type: "action" as const,
+                        label: involvementLabels[involvement],
+                        state:
+                          pickedInvolvement === involvement ? ("on" as const) : ("off" as const),
+                        onPress: () => pickControls({ involvement }),
+                      })),
+                    },
+                    ...(machines.length > 1
+                      ? [
+                          {
+                            type: "submenu" as const,
+                            label: gt`Machines`,
+                            inline: true,
+                            items: [
+                              {
+                                type: "action" as const,
+                                label: gt`All Machines`,
+                                state:
+                                  selectedMachine === null ? ("on" as const) : ("off" as const),
+                                onPress: () => pickMachine(null),
+                              },
+                              ...machines.map((machine) => ({
+                                type: "action" as const,
+                                label: machine.label,
+                                state:
+                                  selectedMachine === machine.id
+                                    ? ("on" as const)
+                                    : ("off" as const),
+                                onPress: () => pickMachine(machine.id),
+                              })),
+                            ],
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              },
+            ],
+    });
+  }, [
+    navigation,
+    gt,
+    filtered,
+    pickedState,
+    pickedInvolvement,
+    selectedMachine,
+    machineChoicesKey,
+    pickControls,
+    pickMachine,
+  ]);
+
+  const sectionHeader = (id: PullRequestListSectionId) =>
+    ({
+      review: gt`Review Requested`,
+      yours: gt({ context: "pull requests you opened" })`Yours`,
+      open: gt({ context: "pull request state" })`Open`,
+      merged: gt({ context: "pull request state" })`Merged`,
+      closed: gt({ context: "pull request state" })`Closed`,
+    })[id];
+
+  const unsupportedNote = gt`${{ machines: unsupported.map((environment) => environment.environmentLabel).join(", ") }} can’t list pull requests.`;
+  const notes: MachineNote[] = [
+    ...offline.map((environment) => ({
+      key: `offline:${environment.environmentId}`,
+      text: gt`${{ machine: environment.environmentLabel }} isn’t connected. These are the last pull requests it reported.`,
+    })),
+    ...(unsupported.length > 0 ? [{ key: "unsupported", text: unsupportedNote }] : []),
+    ...list.data.errors.map((error) => {
+      const source = error.projectTitle || machineLabels.get(error.environmentId) || "";
+      return {
+        key: `error:${error.environmentId}:${error.message}`,
+        text: source ? `${source}: ${error.message}` : error.message,
+      };
+    }),
+    ...(list.loadMoreError ? [{ key: "load-more", text: list.loadMoreError }] : []),
+  ].filter((note, index, all) => all.findIndex((other) => other.key === note.key) === index);
+  const refreshControl = (
+    <RefreshControl refreshing={list.refreshing} onRefresh={() => list.onRefresh()} />
+  );
+
+  if (connected.length === 0)
+    return (
+      <MGroupedScreen>
         <MEmptyState
           symbol={PullRequestGlyph.pullRequest}
-          title={gt`No Pull Requests`}
-          description={list.error ?? gt`Pull requests from your projects show up here.`}
+          title={gt`No Machines Connected`}
+          description={gt`Connect a machine to see the pull requests in its projects.`}
+        >
+          <MButton
+            title={gt`Connect a Machine`}
+            size="small"
+            variant="tinted"
+            onPress={() =>
+              root.navigate("Main", {
+                screen: "SettingsTab",
+                params: { screen: "Machines", initial: false },
+              })
+            }
+          />
+        </MEmptyState>
+      </MGroupedScreen>
+    );
+  if (serving.length === 0)
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol={PullRequestGlyph.pullRequest}
+          title={gt`Pull Requests Unavailable`}
+          description={unsupportedNote}
         />
-      ) : (
-        <MSection>
-          {list.entries.map((entry) => (
-            <MRow
+      </MGroupedScreen>
+    );
+  if (list.isPending)
+    return (
+      <MGroupedScreen refreshControl={refreshControl}>
+        <View accessible accessibilityLabel={gt`Loading Pull Requests…`} style={styles.loading}>
+          <ActivityIndicator color={MatterColors.secondaryLabel} />
+        </View>
+      </MGroupedScreen>
+    );
+  if (entries.length === 0 && list.error)
+    return (
+      <MGroupedScreen refreshControl={refreshControl}>
+        <MEmptyState
+          symbol="exclamationmark.triangle"
+          title={gt`Couldn’t Load Pull Requests`}
+          description={list.error}
+        >
+          <MButton
+            title={gt`Try Again`}
+            size="small"
+            variant="tinted"
+            onPress={() => list.onRefresh()}
+          />
+        </MEmptyState>
+      </MGroupedScreen>
+    );
+  if (entries.length === 0)
+    return (
+      <MGroupedScreen refreshControl={refreshControl}>
+        <MachineNotes notes={notes} />
+        <MEmptyState
+          symbol={PullRequestGlyph.pullRequest}
+          title={
+            controls.state === "open"
+              ? gt`No Open Pull Requests`
+              : controls.state === "merged"
+                ? gt`No Merged Pull Requests`
+                : controls.state === "closed"
+                  ? gt`No Closed Pull Requests`
+                  : gt`No Pull Requests`
+          }
+          description={
+            filtered
+              ? gt`Nothing matches this filter.`
+              : gt`Pull requests in your projects’ repositories show up here.`
+          }
+        >
+          {filtered ? (
+            <MButton
+              title={gt`Clear Filters`}
+              size="small"
+              variant="tinted"
+              onPress={() => {
+                // Clearing shows every machine, so it resets that scope's picks, not the machine's.
+                selectionHaptic();
+                listControls.setControls(null, {
+                  ...listControls.controlsFor(null),
+                  state: "open",
+                  involvement: "all",
+                });
+                if (selectedMachine !== null) listControls.setEnvironmentId(null);
+              }}
+            />
+          ) : null}
+        </MEmptyState>
+      </MGroupedScreen>
+    );
+
+  return (
+    <MGroupedScreen refreshControl={refreshControl}>
+      <MachineNotes notes={notes} />
+      {sections.map((section) => (
+        <MSection key={section.id} header={sectionHeader(section.id)}>
+          {section.entries.map((entry) => (
+            <PullRequestRow
               key={scopedPullRequestListKey(entry)}
-              leading={
-                <MStatusDot
-                  tone={
-                    entry.state === "open"
-                      ? "running"
-                      : entry.state === "merged"
-                        ? "unread"
-                        : "offline"
-                  }
-                />
-              }
-              title={entry.title}
-              subtitle={`${entry.repository} #${entry.number}`}
-              subtitleLines={1}
+              entry={entry}
+              now={now}
+              machine={severalMachines ? (machineLabels.get(entry.environmentId) ?? null) : null}
+              onOpen={open}
             />
           ))}
         </MSection>
-      )}
-      {list.error && list.entries.length > 0 ? (
-        <MText variant="footnote" color="secondaryLabel" style={{ paddingHorizontal: 36 }}>
-          {list.error}
-        </MText>
+      ))}
+      {list.hasMore ? (
+        <MSection>
+          <MRow
+            title={list.loadingMore ? gt`Loading…` : gt`Load More Pull Requests`}
+            action
+            disabled={list.loadingMore}
+            accessory={list.loadingMore ? "spinner" : "none"}
+            onPress={() => list.loadMore(list.loadMoreError !== null)}
+          />
+        </MSection>
       ) : null}
-      <MPlaceholderNote
-        description={gt`Filters, reviews and merging are coming to this interface.`}
-      />
     </MGroupedScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { paddingVertical: 96, alignItems: "center" },
+});

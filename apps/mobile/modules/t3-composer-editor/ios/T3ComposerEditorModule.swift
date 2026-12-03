@@ -130,6 +130,12 @@ public class T3ComposerEditorModule: Module {
       Prop("lineHeight") { (view: T3ComposerEditorView, lineHeight: Double) in
         view.setLineHeight(CGFloat(lineHeight))
       }
+      Prop("maxLines") { (view: T3ComposerEditorView, maxLines: Double) in
+        view.setMaxLines(CGFloat(maxLines))
+      }
+      Prop("caretColor") { (view: T3ComposerEditorView, caretColor: String) in
+        view.setCaretColor(caretColor)
+      }
       Prop("contentInsetVertical") { (view: T3ComposerEditorView, contentInsetVertical: Double) in
         view.setContentInsetVertical(CGFloat(contentInsetVertical))
       }

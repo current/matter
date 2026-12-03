@@ -1,0 +1,538 @@
+import { useMessages, useGT } from "gt-react-native";
+import { useEffect, useState, type RefObject } from "react";
+import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Animated, { LayoutAnimationConfig, useAnimatedStyle } from "react-native-reanimated";
+
+import { ComposerEditor, type ComposerEditorHandle } from "../../../../components/ComposerEditor";
+import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { FilePreviewModal } from "../../../../components/ui/FilePreviewModal";
+import { VideoPreviewModal } from "../../../../components/ui/VideoPreviewModal";
+import type { DraftComposerFileAttachment } from "../../../../lib/composerImages";
+import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matterReplies";
+import { selectionHaptic } from "../ui/haptics";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { ComposerAttachments } from "./ComposerAttachments";
+import { ComposerDictation } from "./ComposerDictation";
+import { ComposerFold } from "./ComposerFold";
+import { COMPOSER_MODE_COPY, composerEditorMetrics, composerRowChips } from "./composerLogic";
+import { ComposerNotices } from "./ComposerNotices";
+import { ComposerReplyBar } from "./ComposerReplyBar";
+import {
+  ComposerCircle,
+  ComposerCompactChip,
+  ComposerMic,
+  ComposerPlus,
+  ComposerQuietChip,
+  useComposerQuietInk,
+} from "./ComposerRow";
+import { ComposerSuggestions } from "./ComposerSuggestions";
+import { ComposerSurface } from "./ComposerSurface";
+import type { ComposerController } from "./useComposerController";
+import { useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
+
+// Row 1 starts this far below the card's top edge, and row 2 tucks this far under row 1, so the
+// placeholder and row 2's targets centre 26pt inside the card as in Sleeve.
+const CARD_PAD = 4;
+// The read-only card is one short line; at the card's 28pt corner it would read as a capsule.
+const READ_ONLY_RADIUS = 20;
+// Above the keyboard the card keeps this gap.
+const KEYBOARD_GAP = 8;
+// Without the keyboard, Sleeve's card ends 25pt above the bottom of a Face ID iPhone.
+const HOME_INDICATOR_TUCK = 9;
+// The mode and model chips fit between + and the mic by their own measured width, roughly.
+const COMPACT_CHIP_WIDTH = 72;
+// Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
+const MODE_INK = { light: "#3F6496", dark: "#8EAEDB" } as const;
+
+export interface ComposerPrediction {
+  readonly text: string | null;
+  readonly accept: () => void;
+}
+
+/** Sleeve's two-row composer card, with what it needs to say folding in above it. */
+export function ComposerCard(props: {
+  readonly controller: ComposerController;
+  readonly editorRef: RefObject<ComposerEditorHandle | null>;
+  /** The reader can't write here, so the card says so instead of offering a field. */
+  readonly readOnly: boolean;
+  readonly hidden: boolean;
+  readonly prediction: ComposerPrediction | null;
+  /** Where the reply bar's reply is kept: the thread's key, or null for a new chat. */
+  readonly replyKey: string | null;
+}) {
+  const metrics = useComposerMetrics();
+  const bottom = useCardBottomPadding();
+  const { controller } = props;
+  if (props.readOnly && controller.source.connectionState === "connected") {
+    return (
+      <Animated.View style={[styles.outer, bottom]}>
+        <ReadOnlyCard metrics={metrics} />
+      </Animated.View>
+    );
+  }
+  const menu = controller.composerMenu;
+  const suggestionsOpen =
+    !controller.locked &&
+    menu.trigger !== null &&
+    (menu.items.length > 0 || menu.trigger.kind === "pull-request");
+  return (
+    <Animated.View style={[styles.outer, bottom, props.hidden ? styles.hidden : null]}>
+      {/* Opening a chat shows the card as it is; only later changes animate. */}
+      <LayoutAnimationConfig skipEntering>
+        {suggestionsOpen ? (
+          <View style={styles.suggestions} pointerEvents="box-none">
+            <ComposerSuggestions
+              items={menu.items}
+              triggerKind={menu.trigger?.kind ?? null}
+              isLoading={menu.isLoading}
+              error={menu.error}
+              rowHeight={metrics.control}
+              onSelect={(item) => {
+                selectionHaptic();
+                menu.onSelect(item);
+              }}
+            />
+          </View>
+        ) : null}
+        <ComposerNotices controller={controller} />
+        <ComposerSurface radius={metrics.radius}>
+          {props.replyKey === null ? null : (
+            <ReplyBar replyKey={props.replyKey} metrics={metrics} editorRef={props.editorRef} />
+          )}
+          <Attachments controller={controller} metrics={metrics} />
+          <EditorRow
+            controller={controller}
+            metrics={metrics}
+            editorRef={props.editorRef}
+            hidden={props.hidden}
+            prediction={props.prediction}
+          />
+          <ControlRow controller={controller} metrics={metrics} />
+        </ComposerSurface>
+        <Previews controller={controller} />
+      </LayoutAnimationConfig>
+    </Animated.View>
+  );
+}
+
+/**
+ * The card's gap to the screen's bottom edge. The dock moves with the keyboard and lands it the
+ * bottom inset over the keyboard, so the padding grows by that inset with the keyboard's progress
+ * and the card ends a few points above the keys.
+ */
+function useCardBottomPadding() {
+  const inset = useComposerBottomInset();
+  const keyboard = useReanimatedKeyboardAnimation();
+  const closed =
+    Platform.OS === "ios" && !Platform.isPad ? Math.max(12, inset - HOME_INDICATOR_TUCK) : inset;
+  const opened = inset + KEYBOARD_GAP;
+  return useAnimatedStyle(() => ({
+    paddingBottom: closed + (opened - closed) * keyboard.progress.value,
+  }));
+}
+
+function ReplyBar(props: {
+  readonly replyKey: string;
+  readonly metrics: ComposerMetrics;
+  readonly editorRef: RefObject<ComposerEditorHandle | null>;
+}) {
+  const reply = useMatterReply(props.replyKey);
+  const { replyKey, editorRef } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a Reply tapped in the transcript focuses the native field so the user can type the answer
+  useEffect(
+    () => subscribeMatterReplyRequests(replyKey, () => editorRef.current?.focus()),
+    [replyKey, editorRef],
+  );
+  return <ComposerReplyBar draftKey={replyKey} reply={reply} metrics={props.metrics} />;
+}
+
+function Attachments(props: {
+  readonly controller: ComposerController;
+  readonly metrics: ComposerMetrics;
+}) {
+  const { controller } = props;
+  const { attachments, environmentId } = controller;
+  const openDocumentTile = (attachment: DraftComposerFileAttachment) =>
+    attachments.openDocument?.({
+      attachmentId: attachment.id,
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+      sizeBytes: attachment.sizeBytes,
+    });
+  const open =
+    environmentId !== null &&
+    (attachments.strip.length > 0 ||
+      attachments.queued.length > 0 ||
+      attachments.pendingImageCount > 0);
+  return (
+    <ComposerFold open={open} anchor="top">
+      {environmentId === null ? null : (
+        <ComposerAttachments
+          environmentId={environmentId}
+          attachments={attachments.strip}
+          queuedAttachments={attachments.queued}
+          pendingImageCount={attachments.pendingImageCount}
+          locked={controller.locked}
+          onRemove={attachments.remove}
+          onRemoveQueued={attachments.removeQueued}
+          onPressPreview={attachments.onPressPreview}
+          onPressVideo={attachments.onPressVideo}
+          {...(attachments.openDocument ? { onPressDocument: openDocumentTile } : {})}
+        />
+      )}
+    </ComposerFold>
+  );
+}
+
+/** Row 1: the field, and the predicted next message as ghost text while the draft is empty. */
+function EditorRow(props: {
+  readonly controller: ComposerController;
+  readonly metrics: ComposerMetrics;
+  readonly editorRef: RefObject<ComposerEditorHandle | null>;
+  readonly hidden: boolean;
+  readonly prediction: ComposerPrediction | null;
+}) {
+  const gt = useGT();
+  const dark = useColorScheme() === "dark";
+  const quietInk = useComposerQuietInk();
+  const { controller, metrics, editorRef, hidden, prediction } = props;
+  const [contentHeight, setContentHeight] = useState<number>(metrics.text.lineHeight);
+  const [ghostHeight, setGhostHeight] = useState(0);
+  const ghost = prediction?.text ?? null;
+  const editor = composerEditorMetrics({
+    lineHeight: metrics.text.lineHeight,
+    contentHeight,
+    inset: metrics.editorInset,
+    minHeight: metrics.control,
+    maxLines: metrics.maxLines,
+    maxHeight: metrics.maxEditorHeight,
+  });
+  // Scrolled text clips where a line rests unscrolled, so no part-line shows above or below.
+  const editorClip = Math.floor(metrics.editorInset);
+  // The native placeholder is one line; at the largest text sizes the full copy would truncate.
+  const [placeholderWraps, setPlaceholderWraps] = useState(false);
+  const approvalPlaceholder = controller.thread?.approvalPlaceholder ?? null;
+  const fullPlaceholder = gt({ context: "composer" })`Ask Matter anything`;
+  const placeholder =
+    approvalPlaceholder ??
+    (placeholderWraps
+      ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
+      : fullPlaceholder);
+  const measuresPlaceholder =
+    approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;
+  return (
+    <View
+      style={[
+        styles.editorRow,
+        {
+          paddingHorizontal: metrics.textInset,
+          minHeight:
+            CARD_PAD + (ghost === null ? editor.height : Math.max(editor.height, ghostHeight)),
+        },
+      ]}
+    >
+      <View style={{ overflow: "hidden", marginVertical: editorClip }}>
+        <ComposerEditor
+          ref={editorRef}
+          hidden={hidden}
+          draftKey={controller.draftKey}
+          {...(controller.environmentId === null
+            ? {}
+            : { environmentId: controller.environmentId })}
+          {...(controller.openMention ? { onOpenMention: controller.openMention } : {})}
+          {...(controller.attachments.openDocument
+            ? { onOpenAttachment: controller.attachments.openDocument }
+            : {})}
+          multiline
+          value={controller.draft.text}
+          readOnly={!controller.editable}
+          skills={controller.composerMenu.skills}
+          selection={controller.composerMenu.selection}
+          onChangeText={(text) => {
+            if (controller.editable) controller.onChangeDraftMessage(text);
+          }}
+          onSelectionChange={controller.composerMenu.onSelectionChange}
+          onPasteImages={controller.pasteImages}
+          onPasteImagesPending={controller.addPendingImages}
+          onPasteText={controller.pasteText}
+          placeholder={ghost === null ? placeholder : ""}
+          onSubmit={controller.submitFromKeyboard}
+          submitTitle={controller.followUpLabels.submit}
+          alternateSubmitTitle={controller.followUpLabels.alternate}
+          scrollEnabled={editor.scrollEnabled}
+          contentInsetVertical={metrics.editorInset}
+          maxLines={metrics.maxLines}
+          caretColor={dark ? "#FFFFFF" : "#000000"}
+          onContentSizeChange={({ height }) => setContentHeight(height)}
+          style={{ height: editor.height, marginVertical: -editorClip }}
+          textStyle={{
+            fontSize: metrics.text.fontSize,
+            lineHeight: metrics.text.lineHeight,
+            color: dark ? "#FFFFFF" : "#000000",
+          }}
+        />
+      </View>
+      {measuresPlaceholder ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.measure, { left: metrics.textInset, right: metrics.textInset }]}
+        >
+          <MText
+            allowFontScaling={false}
+            style={metrics.text}
+            onTextLayout={(event) => setPlaceholderWraps(event.nativeEvent.lines.length > 1)}
+          >
+            {fullPlaceholder}
+          </MText>
+        </View>
+      ) : null}
+      {ghost === null ? null : (
+        <View
+          pointerEvents="box-none"
+          onLayout={(event) => setGhostHeight(Math.ceil(event.nativeEvent.layout.height))}
+          style={[
+            styles.ghost,
+            { paddingVertical: metrics.editorInset, paddingHorizontal: metrics.textInset },
+          ]}
+        >
+          <MText
+            numberOfLines={3}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
+            allowFontScaling={false}
+            style={[styles.ghostText, metrics.text, { color: quietInk }]}
+          >
+            {ghost}
+          </MText>
+          <View style={[styles.ghostChipLine, { height: metrics.text.lineHeight }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Use suggested prompt: ${{ prompt: ghost }}`}
+              hitSlop={{ top: 11, bottom: 11, left: 8, right: 12 }}
+              onPress={() => {
+                selectionHaptic();
+                prediction?.accept();
+              }}
+              style={({ pressed }) => [styles.ghostChip, { opacity: pressed ? 0.55 : 1 }]}
+            >
+              <MText
+                variant="footnote"
+                weight="600"
+                maxFontSizeMultiplier={1.6}
+                style={{ color: quietInk }}
+              >
+                {gt({ context: "button, fills the suggested message into the composer" })`Use`}
+              </MText>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Row 2: + on the leading edge; the mode and model as quiet chips while they fit; the mic and the
+ * blue circle on the trailing edge. Dictation takes the row over until it ends.
+ */
+function ControlRow(props: {
+  readonly controller: ComposerController;
+  readonly metrics: ComposerMetrics;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const dark = useColorScheme() === "dark";
+  const { controller, metrics } = props;
+  const [rowWidth, setRowWidth] = useState(0);
+  const { voice, circle, chips } = controller;
+  const dictationShown =
+    voice.dictating ||
+    voice.controller.state.phase === "transcribing" ||
+    voice.controller.state.phase === "post-processing" ||
+    voice.controller.state.phase === "preparing";
+  const freeWidth =
+    rowWidth -
+    metrics.edgeInset * 2 -
+    metrics.target * (voice.showsMic ? 3 : 2) -
+    (chips.compact ? Math.ceil(COMPACT_CHIP_WIDTH * metrics.textScale) : 0);
+  const fitted = composerRowChips({
+    freeWidth,
+    textScale: metrics.textScale,
+    accessibilitySize: metrics.accessibilitySize,
+    hasModePill: chips.mode !== null,
+    hasModelChip: chips.model !== null,
+  });
+  return (
+    <View
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+      style={[
+        styles.controlRow,
+        {
+          minHeight: metrics.target,
+          paddingHorizontal: metrics.edgeInset,
+          marginTop: -CARD_PAD,
+          paddingBottom: CARD_PAD,
+        },
+      ]}
+    >
+      {dictationShown ? (
+        <View style={styles.fill}>
+          <ComposerDictation
+            metrics={metrics}
+            state={voice.controller.state}
+            statusLabel={voice.presentation.statusLabel}
+            elapsedSeconds={voice.controller.elapsedSeconds}
+            audioLevels={voice.controller.audioLevels}
+            canConfirm={voice.controller.state.phase === "recording"}
+            onCancel={voice.controller.cancel}
+            onConfirm={() => void voice.controller.stop()}
+          />
+        </View>
+      ) : (
+        <>
+          <ComposerPlus
+            metrics={metrics}
+            actions={controller.plus.actions}
+            disabled={controller.plus.disabled}
+            onPick={(id) => {
+              selectionHaptic();
+              controller.plus.onPick(id);
+            }}
+          />
+          <View style={styles.chips}>
+            {chips.mode !== null && fitted.modePill ? (
+              <ComposerQuietChip
+                metrics={metrics}
+                label={messages(COMPOSER_MODE_COPY[chips.mode.mode].label)}
+                accessibilityLabel={gt`Mode: ${{ mode: messages(COMPOSER_MODE_COPY[chips.mode.mode].label) }}`}
+                accessibilityHint={gt`Changes how the agent works on your next message`}
+                symbol={COMPOSER_MODE_COPY[chips.mode.mode].symbol}
+                ink={dark ? MODE_INK.dark : MODE_INK.light}
+                actions={chips.mode.actions}
+                disabled={!chips.mode.canChange}
+                onPick={(id) => {
+                  selectionHaptic();
+                  chips.mode?.onPick(id);
+                }}
+              />
+            ) : null}
+            {chips.model !== null && fitted.modelChip ? (
+              <ComposerQuietChip
+                metrics={metrics}
+                label={chips.model.label}
+                accessibilityLabel={gt`Model: ${{ model: chips.model.label }}`}
+                actions={chips.model.actions}
+                disabled={!chips.model.canChange}
+                onPick={(id) => {
+                  selectionHaptic();
+                  chips.model?.onPick(id);
+                }}
+              />
+            ) : null}
+            {chips.compact !== null ? (
+              <ComposerCompactChip
+                metrics={metrics}
+                tokens={chips.compact.tokens}
+                compacts={chips.compact.compacts}
+                tint={dark ? MODE_INK.dark : MODE_INK.light}
+                disabled={controller.locked}
+                onToggle={() => {
+                  selectionHaptic();
+                  chips.compact?.toggle();
+                }}
+              />
+            ) : null}
+          </View>
+          {voice.showsMic ? (
+            <ComposerMic
+              metrics={metrics}
+              disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
+              onPress={() => void voice.controller.start()}
+            />
+          ) : null}
+          <ComposerCircle
+            kind={circle.kind}
+            metrics={metrics}
+            accessibilityLabel={circle.label}
+            {...(circle.hint ? { accessibilityHint: circle.hint } : {})}
+            disabled={circle.disabled}
+            busy={circle.busy}
+            onPress={circle.onPress}
+            {...(circle.menu ? { menu: circle.menu } : {})}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function ReadOnlyCard(props: { readonly metrics: ComposerMetrics }) {
+  const gt = useGT();
+  const quietInk = useComposerQuietInk();
+  return (
+    <ComposerSurface radius={READ_ONLY_RADIUS}>
+      <View
+        accessible
+        style={[styles.readOnly, { minHeight: props.metrics.target + CARD_PAD * 2 }]}
+      >
+        <MSymbol name="lock" size={props.metrics.smallGlyph + 2} tintColor={quietInk} />
+        <MText variant="subheadline" style={[styles.readOnlyText, { color: quietInk }]}>
+          {gt`You can read this chat but not reply.`}
+        </MText>
+      </View>
+    </ComposerSurface>
+  );
+}
+
+function Previews(props: { readonly controller: ComposerController }) {
+  const { previews } = props.controller;
+  return (
+    <>
+      <VideoPreviewModal source={previews.video} onRequestClose={previews.close} />
+      <FilePreviewModal source={previews.file} onRequestClose={previews.close} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  outer: { paddingHorizontal: 16 },
+  hidden: { display: "none" },
+  suggestions: { position: "absolute", left: 16, right: 16, bottom: "100%", paddingBottom: 8 },
+  editorRow: { paddingTop: CARD_PAD },
+  measure: { position: "absolute", top: 0, opacity: 0 },
+  ghost: {
+    position: "absolute",
+    top: CARD_PAD,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  ghostText: { flex: 1, minWidth: 0 },
+  ghostChipLine: { justifyContent: "center" },
+  ghostChip: {
+    height: 22,
+    paddingHorizontal: 9,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(120, 120, 128, 0.16)",
+  },
+  controlRow: { flexDirection: "row", alignItems: "center" },
+  chips: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+  fill: { flex: 1, minWidth: 0 },
+  readOnly: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  readOnlyText: { flex: 1, minWidth: 0 },
+});

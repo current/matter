@@ -1,0 +1,281 @@
+import type {
+  NativeStackHeaderItem,
+  NativeStackHeaderItemMenu,
+  NativeStackNavigationOptions,
+} from "@react-navigation/native-stack";
+import { StackActions, useNavigation } from "@react-navigation/native";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useGT, plural, part, n } from "gt-react-native";
+import { useLayoutEffect } from "react";
+
+import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
+import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
+import { useOpenPullRequest } from "../../../../native/useOpenPullRequest";
+import { useProject, useQuietThreadShell } from "../../../../state/entities";
+import { useEnvironmentQuery } from "../../../../state/query";
+import { useSelectedThreadGitActions } from "../../../../state/use-selected-thread-git-actions";
+import { useSelectedThreadGitState } from "../../../../state/use-selected-thread-git-state";
+import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
+import { vcsEnvironment } from "../../../../state/vcs";
+import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
+import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { useThreadQueuedCount } from "../../../threads/ThreadQueueControl";
+import {
+  useThreadGitMenuDefinition,
+  type ThreadGitMenuProps,
+} from "../../../threads/ThreadGitControls";
+import {
+  readMatterNextAttention,
+  useMatterAttentionWaiting,
+} from "../../attention/useNextAttention";
+import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
+import { useMatterNavigation, type ChatParams } from "../navigation/matterRoutes";
+import { CHAT_GROUND } from "./chatColors";
+
+type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
+type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>["icon"]>;
+
+const GIT_SYMBOL = "point.topleft.down.curvedto.point.bottomright.up";
+
+function sf(name: string): NativeIcon {
+  return { type: "sfSymbol", name: name as never };
+}
+
+function nativeMenuItems(items: ReadonlyArray<AppBarMenuItem>): NativeMenuItems {
+  return items.map((item) =>
+    "items" in item
+      ? {
+          type: "submenu" as const,
+          label: item.title ?? "",
+          icon: item.icon ? sf(item.icon) : undefined,
+          inline: item.inline,
+          items: nativeMenuItems(item.items),
+        }
+      : {
+          type: "action" as const,
+          label: item.title,
+          description: item.subtitle,
+          icon: item.icon ? sf(item.icon) : undefined,
+          disabled: item.disabled,
+          destructive: item.destructive,
+          state: item.selected ? ("on" as const) : undefined,
+          onPress: item.onPress,
+        },
+  );
+}
+
+/** Points the ribbon's pull request row at the PR button's opener (the menu's own may not route here). */
+function withPullRequestOpener(
+  items: ReadonlyArray<AppBarMenuItem>,
+  open: () => void,
+): ReadonlyArray<AppBarMenuItem> {
+  return items.map((item) =>
+    "items" in item
+      ? { ...item, items: withPullRequestOpener(item.items, open) }
+      : item.id === "matter-ribbon-pr"
+        ? { ...item, onPress: open }
+        : item,
+  );
+}
+
+/**
+ * The chat's bar: the thread's title over "project · branch", and a glass toolbar with the git
+ * menu (diff totals, agents and git actions, as on the phone's classic header), the branch's pull
+ * request while it has one, and More. Sheets that aren't mounted in this stack are left out.
+ */
+export function useChatHeader(chat: ChatParams) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  // The chat's sheets keep their classic route names and params.
+  const classic = useNavigation();
+  const target = {
+    environmentId: EnvironmentId.make(chat.environmentId),
+    threadId: ThreadId.make(chat.threadId),
+  };
+  const shell = useQuietThreadShell(target);
+  const project = useProject(
+    shell === null ? null : { environmentId: target.environmentId, projectId: shell.projectId },
+  );
+  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const gitStatus = useEnvironmentQuery(
+    selectedThreadCwd === null
+      ? null
+      : vcsEnvironment.status({
+          environmentId: target.environmentId,
+          input: { cwd: selectedThreadCwd },
+        }),
+  ).data;
+  const gitState = useSelectedThreadGitState();
+  const gitActions = useSelectedThreadGitActions();
+  const gitProps: ThreadGitMenuProps = {
+    environmentId: target.environmentId,
+    threadId: target.threadId,
+    currentBranch: shell?.branch ?? null,
+    tracksRepositories: (project?.trackedFolders?.length ?? 0) > 0,
+    gitStatus,
+    gitOperationLabel: gitState.gitOperationLabel,
+    onPull: gitActions.onPullSelectedThreadBranch,
+    onRunAction: gitActions.onRunSelectedThreadGitAction,
+  };
+  const gitMenu = useMatterRibbonGitMenu(useThreadGitMenuDefinition(gitProps), gitProps);
+  const openPullRequestRoute = useOpenPullRequest();
+  const waiting = useMatterAttentionWaiting(target);
+  const queued = useThreadQueuedCount(target);
+
+  const title = shell?.title ?? "";
+  const branch = gitStatus?.refName ?? shell?.branch ?? null;
+  const subtitle = [project?.title, branch].filter(Boolean).join(" · ");
+  const pr = gitStatus?.pr ?? null;
+  const mountedRoutes: ReadonlyArray<string> = navigation.getState()?.routeNames ?? [];
+  const has = (name: string) => mountedRoutes.includes(name);
+  const openPullRequest = (url: string) => {
+    if (has("PullRequest")) void openPullRequestRoute(url);
+    else void tryOpenWebLink(url, "pull-request");
+  };
+  const showGit = gitMenu !== null && (gitStatus?.isRepo !== false || gitProps.tracksRepositories);
+
+  const more: AppBarMenuItem[] = [
+    ...(waiting > 0
+      ? [
+          {
+            id: "next-attention",
+            title: gt`Next That Needs You (${{ count: waiting }})`,
+            icon: "bell.badge",
+            onPress: () => {
+              const { next } = readMatterNextAttention(target);
+              if (next !== null) navigation.dispatch(StackActions.replace("Chat", next));
+            },
+          },
+        ]
+      : []),
+    ...(has("MatterThreadRecap")
+      ? [
+          {
+            id: "recap",
+            title: gt`Recap Thread`,
+            icon: "text.alignleft",
+            onPress: () => classic.navigate("MatterThreadRecap", target),
+          },
+        ]
+      : []),
+    ...(queued > 0 && has("ThreadQueue")
+      ? [
+          {
+            id: "queue",
+            title: gt`Queued Messages`,
+            subtitle: gt`${plural(
+              { count: queued },
+              { one: part`${n} message`, other: part`${n} messages` },
+            )}`,
+            icon: "list.bullet",
+            onPress: () => classic.navigate("ThreadQueue", target),
+          },
+        ]
+      : []),
+    ...(selectedThreadCwd !== null && has("ThreadFiles")
+      ? [
+          {
+            id: "files",
+            title: gt`Files`,
+            icon: "folder",
+            onPress: () => classic.navigate("ThreadFiles", target),
+          },
+        ]
+      : []),
+    ...(has("ThreadBackgroundWork") && (shell?.pendingBackgroundTasks.length ?? 0) > 0
+      ? [
+          {
+            id: "background",
+            title: gt`Background Work`,
+            icon: "gearshape.2",
+            onPress: () => classic.navigate("ThreadBackgroundWork", target),
+          },
+        ]
+      : []),
+    ...shareGroup([
+      ...(has("ThreadGuestShare")
+        ? [
+            {
+              id: "guest-share",
+              title: gt`Share with a Guest`,
+              icon: "person.badge.plus",
+              onPress: () => classic.navigate("ThreadGuestShare", target),
+            },
+          ]
+        : []),
+      ...(has("ThreadHandoff")
+        ? [
+            {
+              id: "handoff",
+              title: gt`Continue on Another Machine`,
+              icon: "arrow.up.forward.app",
+              onPress: () => classic.navigate("ThreadHandoff", target),
+            },
+          ]
+        : []),
+    ]),
+  ];
+
+  // UIKit lays right items out from the trailing edge, so More comes first to sit last.
+  const items: NativeStackHeaderItem[] = [
+    ...(more.length > 0
+      ? [
+          withNativeGlassHeaderItem({
+            type: "menu" as const,
+            label: "",
+            accessibilityLabel: gt`More`,
+            icon: sf("ellipsis"),
+            menu: { items: nativeMenuItems(more) },
+          }),
+        ]
+      : []),
+    ...(pr !== null && (pr.state === "open" || pr.state === "merged")
+      ? [
+          withNativeGlassHeaderItem({
+            type: "button" as const,
+            label: "",
+            accessibilityLabel: gt`Pull Request #${{ number: pr.number }}`,
+            icon: sf(
+              pr.state === "merged" ? PullRequestGlyph.merged : PullRequestGlyph.pullRequest,
+            ),
+            onPress: () => openPullRequest(pr.url),
+          }),
+        ]
+      : []),
+    ...(showGit && gitMenu !== null
+      ? [gitHeaderMenu(gitMenu, pr === null ? null : () => openPullRequest(pr.url))]
+      : []),
+  ];
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title,
+      unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
+      unstable_headerRightItems: () => items,
+      // The grey ground under the bar's glass from the push on, not white until the view mounts.
+      contentStyle: { backgroundColor: CHAT_GROUND },
+    } as NativeStackNavigationOptions);
+  }, [navigation, title, subtitle, items]);
+}
+
+/** Share and hand-off sit in their own section, shown only when one of them is mounted. */
+function shareGroup(items: ReadonlyArray<AppBarMenuItem>): ReadonlyArray<AppBarMenuItem> {
+  return items.length === 0 ? [] : [{ id: "share", inline: true, items }];
+}
+
+function gitHeaderMenu(menu: AppBarMenu, openPullRequest: (() => void) | null) {
+  const items =
+    openPullRequest === null ? menu.items : withPullRequestOpener(menu.items, openPullRequest);
+  return withNativeGlassHeaderItem({
+    type: "menu" as const,
+    label: "",
+    accessibilityLabel: menu.title,
+    // The PR has its own button here, so the git menu keeps the branch glyph.
+    icon: sf(GIT_SYMBOL),
+    menu: {
+      title: menu.status,
+      items: nativeMenuItems(items),
+    },
+  });
+}
