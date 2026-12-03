@@ -35,6 +35,7 @@ import {
 import { CHAT_GROUND } from "./chatColors";
 import { ChatComposerDock } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
+import { useMatterMotion } from "./chatMotion";
 import { ChatTranscript } from "./ChatTranscript";
 
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
@@ -89,24 +90,38 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   const [sending, setSending] = useState(false);
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
+  const { reduced } = useMatterMotion();
   const keyboard = useReanimatedKeyboardAnimation();
+  const sendingNow = useRef(false);
+  const followDeferred = useRef(false);
   // The composer growing (more lines, a reply, a notice) keeps the newest message above it
-  // while the reader follows the end. A moving keyboard lifts the list itself; once it
-  // settles, the composer's final height is followed too.
-  const followEnd = () => {
+  // while the reader follows the end. A moving keyboard lifts the list itself, so a resize
+  // during its move is followed once it lands, gliding; a send scrolls on its own.
+  const followEnd = (afterKeyboard: boolean) => {
     requestAnimationFrame(() => {
-      const list = listRef.current;
       const progress = keyboard.progress.get();
-      if (list === null || freeze.get() || (progress > 0 && progress < 1)) return;
-      if (list.getState().isFollowingEnd) void list.scrollToEnd({ animated: false });
+      if (progress > 0 && progress < 1) {
+        followDeferred.current = true;
+        return;
+      }
+      if (afterKeyboard && !followDeferred.current) return;
+      followDeferred.current = false;
+      const list = listRef.current;
+      if (list === null || sendingNow.current || freeze.get()) return;
+      if (!list.getState().isFollowingEnd) return;
+      void list.scrollToEnd({ animated: afterKeyboard && !reduced });
     });
   };
   useAnimatedReaction(
     () => keyboard.progress.value === 0 || keyboard.progress.value === 1,
     (settled, wasSettled) => {
-      if (settled && wasSettled === false) runOnJS(followEnd)();
+      if (settled && wasSettled === false) runOnJS(followEnd)(true);
     },
   );
+  const setSendingNow = (value: boolean) => {
+    sendingNow.current = value;
+    setSending(value);
+  };
   const root = useMatterRootNavigation();
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
@@ -135,10 +150,10 @@ function ChatBody(props: { readonly chat: ChatParams }) {
         <ChatComposerDock
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
-          onResize={followEnd}
+          onResize={() => followEnd(false)}
           scrollMessageToEnd={scrollMessageToEnd}
           freeze={freeze}
-          onSendingChange={setSending}
+          onSendingChange={setSendingNow}
           jumpVisible={farFromEnd}
           onJumpToLatest={() => void listRef.current?.scrollToEnd({ animated: true })}
         />

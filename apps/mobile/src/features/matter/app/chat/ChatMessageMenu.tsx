@@ -118,7 +118,8 @@ function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
   );
   // Short of room, a blank line between paragraphs would cost a line of text.
   const gap = lines < PREVIEW_MAX_LINES ? "\n" : "\n\n";
-  const code = font({ size: Math.round(size * 0.88), design: "monospaced" });
+  // Monospaced runs use the system face, which only follows Dynamic Type at a scaled size.
+  const code = font({ size: Math.round(fontSize * fontScale * 0.88), design: "monospaced" });
   const runModifiers: Record<ChatPreviewRun["kind"], ViewModifier[] | undefined> = {
     text: undefined,
     heading: [bold()],
