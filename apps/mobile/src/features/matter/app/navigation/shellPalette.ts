@@ -10,7 +10,11 @@ const LIGHT = {
   drawer: "#F0F0F5",
   /** The drawer's list fades out under the status bar. */
   drawerTopFade:
-    "linear-gradient(180deg, rgba(240,240,245,1) 0%, rgba(240,240,245,1) 55%, rgba(240,240,245,0) 100%)",
+    "linear-gradient(180deg, rgba(240,240,245,1) 0%, rgba(240,240,245,1) 45%, rgba(240,240,245,0.7) 70%, rgba(240,240,245,0) 100%)",
+  /** The drawer's color as RGB channels, for the fade under its New chat capsule. */
+  drawerRgb: "240,240,245",
+  /** Claude's New chat capsule: ink on the drawer, lifted a little off the list. */
+  capsuleShadow: "0px 8px 20px rgba(0,0,0,0.18), 0px 1px 3px rgba(0,0,0,0.12)",
   /** The page's leading edge while it slides. */
   pageEdge: "rgba(0,0,0,0.06)",
   pageShadow: "-10px 0px 30px rgba(0,0,0,0.1), -1px 0px 3px rgba(0,0,0,0.06)",
@@ -49,7 +53,9 @@ const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
   ground: "#0B0B0C",
   drawer: "#141416",
   drawerTopFade:
-    "linear-gradient(180deg, rgba(20,20,22,1) 0%, rgba(20,20,22,1) 55%, rgba(20,20,22,0) 100%)",
+    "linear-gradient(180deg, rgba(20,20,22,1) 0%, rgba(20,20,22,1) 45%, rgba(20,20,22,0.7) 70%, rgba(20,20,22,0) 100%)",
+  drawerRgb: "20,20,22",
+  capsuleShadow: "0px 8px 20px rgba(0,0,0,0.6)",
   pageEdge: "rgba(255,255,255,0.18)",
   pageShadow: "-10px 0px 30px rgba(0,0,0,0.55)",
   ink: "#FFFFFF",

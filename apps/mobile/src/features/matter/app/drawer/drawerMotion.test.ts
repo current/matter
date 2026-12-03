@@ -8,17 +8,17 @@ const { drawerDragOffset, drawerReleaseSpring, drawerSettlesOpen, drawerWidthFor
   await import("./drawerMotion");
 
 describe("drawerWidthFor", () => {
-  it("leaves about a quarter of a phone's page showing", () => {
-    expect(drawerWidthFor(402)).toBe(293);
+  it("takes four fifths of a phone's width, as Claude's drawer does", () => {
+    expect(drawerWidthFor(402)).toBe(322);
   });
 
   it("stays within its bounds on small and wide windows", () => {
     expect(drawerWidthFor(320)).toBe(260);
-    expect(drawerWidthFor(1024)).toBe(340);
+    expect(drawerWidthFor(1024)).toBe(360);
   });
 
   it("widens at accessibility text sizes, keeping a strip of page to close it", () => {
-    expect(drawerWidthFor(402, 1.35)).toBe(293);
+    expect(drawerWidthFor(402, 1.35)).toBe(322);
     expect(drawerWidthFor(402, 3.1)).toBe(326);
     expect(drawerWidthFor(1024, 3.1)).toBe(360);
   });

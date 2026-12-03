@@ -236,7 +236,7 @@ function ChatsList(props: {
   );
 }
 
-function OfflineNotice() {
+export function OfflineNotice() {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const margin = useLayoutMargin();
