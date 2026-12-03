@@ -2,13 +2,7 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useState } from "react";
-import {
-  StyleSheet,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from "react-native";
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
   FadeInDown,
@@ -29,7 +23,6 @@ import { useSelectedThreadRequests } from "../../../../state/use-selected-thread
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { MatterMergeSettlePrompt } from "../../merge/MatterMergeSettlePrompt.matter";
 import { MatterWhisperPill } from "../../ribbon/MatterWhisperPill.matter";
-import { ComposerPopoverHost } from "../../../threads/ComposerPopoverHost";
 import { PendingApprovalCard } from "../../../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
 import { useThreadTurnSubagents } from "../../../threads/ThreadAgentsSheet";
@@ -38,8 +31,7 @@ import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
-import { CHAT_GROUND_RGB } from "./chatColors";
-import { ChatComposer } from "./ChatComposer";
+import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { useMatterMotion } from "./chatMotion";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
@@ -76,7 +68,6 @@ export function ChatComposerDock(props: {
   const shell = useQuietThreadShell(thread);
   const serverConfig = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig ?? null;
   const turnSubagents = useThreadTurnSubagents(thread);
-  const popoverHeight = useSharedValue(0);
   const userInputMaxHeight = useDerivedValue(() => windowHeight * 0.55);
   const userInputProgress = useSharedValue(1);
   const userInputCoverage = useSharedValue(0);
@@ -138,125 +129,95 @@ export function ChatComposerDock(props: {
       style={StyleSheet.absoluteFill}
       offset={{ closed: 0, opened: composerBottomInset }}
     >
-      {/* The classic composer's menus float in this host. */}
-      <ComposerPopoverHost hidden={composerHidden} popoverHeight={popoverHeight}>
-        <View pointerEvents="box-none" style={styles.dock}>
-          <View onLayout={measureOverlay} style={styles.overlay}>
-            <JumpToLatestButton
-              visible={props.jumpVisible}
-              onPress={props.onJumpToLatest}
-              style={styles.jump}
-            />
-            <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
-              <ThreadHandoffCard thread={shell} />
-            </View>
-            <UsageLimitRecoveryCard
-              key={shell.latestRun?.runId}
-              thread={shell}
-              environmentId={thread.environmentId}
-            />
-            <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
-            <ThreadSideChatsRow environmentId={thread.environmentId} threadId={thread.threadId} />
-            <MatterMergeSettlePrompt
-              thread={shell}
-              serverConfig={serverConfig}
-              canOperateThread={canOperateThread}
-            />
-            {/* Package C's cards answer these in the transcript; until one is registered, the
+      <View pointerEvents="box-none" style={styles.dock}>
+        <View onLayout={measureOverlay} style={styles.overlay}>
+          <JumpToLatestButton
+            visible={props.jumpVisible}
+            onPress={props.onJumpToLatest}
+            style={styles.jump}
+          />
+          <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
+            <ThreadHandoffCard thread={shell} />
+          </View>
+          <UsageLimitRecoveryCard
+            key={shell.latestRun?.runId}
+            thread={shell}
+            environmentId={thread.environmentId}
+          />
+          <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
+          <ThreadSideChatsRow environmentId={thread.environmentId} threadId={thread.threadId} />
+          <MatterMergeSettlePrompt
+            thread={shell}
+            serverConfig={serverConfig}
+            canOperateThread={canOperateThread}
+          />
+          {/* Package C's cards answer these in the transcript; until one is registered, the
                 classic cards answer them here. */}
-            {activeApproval !== null && MATTER_CHAT_CARDS.approval_request === undefined ? (
-              <Animated.View
-                style={styles.request}
-                entering={PANEL_ENTERING}
-                exiting={PANEL_EXITING}
-              >
-                <PendingApprovalCard
-                  canOperateThread={canOperateThread}
-                  approval={activeApproval}
-                  respondingApprovalId={requests.respondingApprovalId}
-                  onRespond={requests.onRespondToApproval}
-                />
-              </Animated.View>
-            ) : null}
-            {activeUserInput !== null && MATTER_CHAT_CARDS.user_input_request === undefined ? (
-              <Animated.View
-                style={[styles.request, { paddingBottom: composerBottomInset }]}
-                entering={PANEL_ENTERING}
-                exiting={PANEL_EXITING}
-              >
-                <PendingUserInputCard
-                  environmentId={thread.environmentId}
-                  threadId={thread.threadId}
-                  workspaceRoot={selectedThreadCwd}
-                  canOperateThread={canOperateThread}
-                  pendingUserInput={activeUserInput}
-                  maxHeight={userInputMaxHeight}
-                  collapsed={userInputCollapsed}
-                  onToggleCollapsed={() => setUserInputCollapsed((value) => !value)}
-                  onStopThread={stopThread}
-                  cardProgress={userInputProgress}
-                  cardCoverage={userInputCoverage}
-                  drafts={requests.activePendingUserInputDrafts}
-                  answers={requests.activePendingUserInputAnswers}
-                  respondingUserInputId={requests.respondingUserInputId}
-                  onSelectOption={requests.onSelectUserInputOption}
-                  onChangeCustomAnswer={requests.onChangeUserInputCustomAnswer}
-                  onSubmit={requests.onSubmitUserInput}
-                  onDismiss={requests.onDismissUserInput}
-                />
-              </Animated.View>
-            ) : null}
-            <MatterWhisperPill
-              environmentId={thread.environmentId}
-              threadId={thread.threadId}
-              subagents={turnSubagents?.subagents ?? []}
-              backgroundTasks={shell.pendingBackgroundTasks}
-              providers={serverConfig?.providers}
-              stop={{
-                enabled: canOperateThread,
-                pending: stopPending,
-                run: () => void stopBackgroundWork(),
-              }}
-            />
-            <View>
-              {composerHidden ? null : <ComposerBackdrop />}
-              <ChatComposer
+          {activeApproval !== null && MATTER_CHAT_CARDS.approval_request === undefined ? (
+            <Animated.View style={styles.request} entering={PANEL_ENTERING} exiting={PANEL_EXITING}>
+              <PendingApprovalCard
+                canOperateThread={canOperateThread}
+                approval={activeApproval}
+                respondingApprovalId={requests.respondingApprovalId}
+                onRespond={requests.onRespondToApproval}
+              />
+            </Animated.View>
+          ) : null}
+          {activeUserInput !== null && MATTER_CHAT_CARDS.user_input_request === undefined ? (
+            <Animated.View
+              style={[styles.request, { paddingBottom: composerBottomInset }]}
+              entering={PANEL_ENTERING}
+              exiting={PANEL_EXITING}
+            >
+              <PendingUserInputCard
                 environmentId={thread.environmentId}
                 threadId={thread.threadId}
-                readOnly={!canOperateThread}
-                hidden={composerHidden}
-                onSendStart={() => props.onSendingChange(true)}
-                onSent={onSent}
+                workspaceRoot={selectedThreadCwd}
+                canOperateThread={canOperateThread}
+                pendingUserInput={activeUserInput}
+                maxHeight={userInputMaxHeight}
+                collapsed={userInputCollapsed}
+                onToggleCollapsed={() => setUserInputCollapsed((value) => !value)}
+                onStopThread={stopThread}
+                cardProgress={userInputProgress}
+                cardCoverage={userInputCoverage}
+                drafts={requests.activePendingUserInputDrafts}
+                answers={requests.activePendingUserInputAnswers}
+                respondingUserInputId={requests.respondingUserInputId}
+                onSelectOption={requests.onSelectUserInputOption}
+                onChangeCustomAnswer={requests.onChangeUserInputCustomAnswer}
+                onSubmit={requests.onSubmitUserInput}
+                onDismiss={requests.onDismissUserInput}
               />
-            </View>
-          </View>
+            </Animated.View>
+          ) : null}
+          <MatterWhisperPill
+            environmentId={thread.environmentId}
+            threadId={thread.threadId}
+            subagents={turnSubagents?.subagents ?? []}
+            backgroundTasks={shell.pendingBackgroundTasks}
+            providers={serverConfig?.providers}
+            stop={{
+              enabled: canOperateThread,
+              pending: stopPending,
+              run: () => void stopBackgroundWork(),
+            }}
+          />
+          <MatterChatComposer
+            environmentId={thread.environmentId}
+            threadId={thread.threadId}
+            readOnly={!canOperateThread}
+            hidden={composerHidden}
+            onSendStart={() => props.onSendingChange(true)}
+            onSent={onSent}
+          />
         </View>
-      </ComposerPopoverHost>
+      </View>
     </KeyboardStickyView>
   );
 }
 
-/**
- * The page fading out behind the floating composer, so text scrolling under it doesn't show
- * through its margins and the strip below it. Static: it never repaints while the list scrolls.
- */
-function ComposerBackdrop() {
-  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.backdrop,
-        {
-          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0) 0%, rgba(${page}, 0.92) 45%, rgb(${page}) 70%)`,
-        },
-      ]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  backdrop: { position: "absolute", left: 0, right: 0, top: 12, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   // Centred over the composer, clear of its corners and of what folds open above it.

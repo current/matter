@@ -54,8 +54,7 @@ export function useComposerMetrics() {
     circleGlyph: Math.round(circle * 0.47),
     glyph: Math.round(20 * glyphScale),
     smallGlyph: Math.round(13 * glyphScale),
-    // The native editor reports at most four lines.
-    maxLines: 4,
+    maxLines: 6,
     // The field never takes more than a quarter of the window, keyboard or not.
     maxEditorHeight: Math.round(windowHeight * 0.25),
   };

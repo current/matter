@@ -24,8 +24,8 @@ export function MatterSentReplyHeader(props: {
   const author =
     subagentTitles ??
     (resolveReplyRole(record) === "user"
-      ? gt("you", { $context: "lowercase author tag in a sent reply reference" })
-      : gt("assistant", { $context: "lowercase author tag in a sent reply reference" }));
+      ? gt("You", { $context: "author of the message a sent reply quotes" })
+      : gt("Assistant", { $context: "author of the message a sent reply quotes" }));
   const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
 
   return (

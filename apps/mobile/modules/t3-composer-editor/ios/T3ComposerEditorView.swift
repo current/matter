@@ -508,6 +508,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private var fontSize: CGFloat = 14
   private var lineHeight: CGFloat = 20
   private var contentInsetVertical: CGFloat = 0
+  private var maxLines: CGFloat = 4
+  private var caretColor: UIColor?
   private var shouldAutoFocus = false
   private var didAutoFocus = false
   private var isReadOnly = false
@@ -814,6 +816,17 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     self.lineHeight = lineHeight
     applyTypography()
     applyControlledDocument(force: true)
+  }
+
+  func setMaxLines(_ maxLines: CGFloat) {
+    self.maxLines = max(1, maxLines)
+    lastContentSize = .zero
+    emitContentSizeIfNeeded()
+  }
+
+  func setCaretColor(_ hex: String) {
+    caretColor = UIColor(composerHex: hex)
+    applyTheme()
   }
 
   func setContentInsetVertical(_ contentInsetVertical: CGFloat) {
@@ -1237,7 +1250,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private func applyTheme() {
     textView.textColor = UIColor(composerHex: theme.text) ?? .label
     placeholderLabel.textColor = UIColor(composerHex: theme.placeholder) ?? .placeholderText
-    tintColor = UIColor.systemBlue
+    tintColor = caretColor ?? UIColor.systemBlue
   }
 
   private func emitTextChange() {
@@ -1363,7 +1376,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     // its current height can clip TextKit's laid-out line fragments.
     let fittedHeight = textView.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
       - textView.textContainerInset.top - textView.textContainerInset.bottom
-    let measuredHeight = min(lineHeight * 4, fittedHeight)
+    let measuredHeight = min(lineHeight * maxLines, fittedHeight)
     let width = fittedHeight <= lineHeight + 0.5
       ? textView.layoutManager.usedRect(for: textView.textContainer).width
       : 0
