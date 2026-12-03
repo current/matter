@@ -123,7 +123,7 @@ export function ScheduledTasksScreen() {
   const firstVisible = visibleEnvironments[0];
   const hasVisible = firstVisible !== undefined;
   const onNewTask = useEffectEvent(() => newTask(firstVisible));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter menu and New Task are native bar items, set through the navigator's options
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter menu and New Scheduled Task are native bar items, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
@@ -210,7 +210,7 @@ export function ScheduledTasksScreen() {
           : []),
         {
           type: "button" as const,
-          label: gt("New Task"),
+          label: gt("New Scheduled Task"),
           icon: { type: "sfSymbol" as const, name: "plus" },
           disabled: !hasVisible,
           onPress: () => onNewTask(),
@@ -416,7 +416,7 @@ function EnvironmentTasks(props: {
         description={gt("Scheduled tasks run a prompt on a timer or when a webhook arrives.")}
       >
         <MButton
-          title={gt("New Task")}
+          title={gt("New Scheduled Task")}
           icon="plus"
           size="small"
           variant="tinted"

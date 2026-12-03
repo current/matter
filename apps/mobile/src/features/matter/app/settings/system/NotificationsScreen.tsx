@@ -470,8 +470,7 @@ function ConfiguredNotificationsScreen() {
           <MRow
             icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
             title={gt("Sign in to {product}", { product: "T3 Connect" })}
-            action
-            accessory="none"
+            subtitle={gt("Reach your machines from anywhere.")}
             onPress={() => root.navigate("Account")}
           />
         </MSection>

@@ -34,6 +34,7 @@ import { selectionHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
 import { MLeading } from "../settings/kit/MSettingsRows";
 import { MSymbol } from "../ui/MSymbol";
+import { useMatterTint } from "../ui/tokens";
 
 const ROUTE_SYMBOLS: Record<ConnectionRouteKind, SFSymbol> = {
   relay: "cloud",
@@ -277,6 +278,7 @@ export function MachinePermissionsList(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const tint = useMatterTint();
   const { scopes, unavailable } = useMachinePermissions(props.environmentId, props.connected);
   if (scopes === null) {
     return <MSection footer={unavailable ?? undefined}>{null}</MSection>;
@@ -297,7 +299,8 @@ export function MachinePermissionsList(props: {
               name={granted ? "checkmark" : "minus"}
               size={17}
               weight="semibold"
-              color={granted ? "blue" : "tertiaryLabel"}
+              color="tertiaryLabel"
+              tintColor={granted ? tint : undefined}
               accessibilityLabel={granted ? gt("Allowed") : gt("Not granted")}
             />
           }
