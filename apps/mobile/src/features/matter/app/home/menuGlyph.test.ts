@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { MENU_GLYPH_BOX, menuGlyphPath } from "./menuGlyph";
+import { MENU_GLYPH_BOX, menuGlyphPath, menuGlyphProgress } from "./menuGlyph";
 
 const numbers = (path: string) => (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
 
 describe("menuGlyphPath", () => {
   it("draws three lines closed, with no arrowhead", () => {
-    expect(menuGlyphPath(0)).toBe("M1.5 3Q10 3 18.5 3M1.5 10L18.5 10M1.5 17L11 17");
+    expect(menuGlyphPath(0)).toBe("M2.25 3.1Q10 3.1 17.75 3.1M2.25 10L17.75 10M2.25 16.9L9.8 16.9");
   });
 
   it("draws a bar and a left arrow open", () => {
     const open = menuGlyphPath(1);
-    expect(open.startsWith("M2 17.5Q2 10 2 2.5")).toBe(true);
-    expect(open).toContain("M8.5 10L19 10");
-    expect(open).toContain("M13 5.5L8.5 10L13 14.5");
+    expect(open.startsWith("M2.5 17Q2.5 10 2.5 3")).toBe(true);
+    expect(open).toContain("M8.5 10L18 10");
+    expect(open).toContain("M12.5 6L8.5 10L12.5 14");
   });
 
   it("clamps progress outside 0…1 so an overdrag holds the open glyph", () => {
@@ -36,5 +36,12 @@ describe("menuGlyphPath", () => {
       }
       previous = values;
     }
+  });
+
+  it("leads the slide and is whole before the drawer settles", () => {
+    expect(menuGlyphProgress(0)).toBe(0);
+    expect(menuGlyphProgress(0.2)).toBeGreaterThan(0.35);
+    expect(menuGlyphProgress(0.9)).toBe(1);
+    expect(menuGlyphProgress(1.2)).toBe(1);
   });
 });

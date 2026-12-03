@@ -18,7 +18,7 @@ export type PairMachineParams = {
   readonly routeFor?: string;
 };
 
-/** The drawer's Chats list. `selected` is the chat beside it at regular width. */
+/** The tab bar's Chats list. `selected` is the chat beside it at regular width. */
 export type ChatsStackParamList = {
   Chats: { readonly selected?: ChatParams } | undefined;
   PullRequests: undefined;
@@ -29,11 +29,20 @@ export type CanvasStackParamList = { Canvas: undefined };
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
-/** The bottom nav's destinations. Home holds the drawer with the Chats list. */
+export type PullRequestsStackParamList = { PullRequests: undefined };
+export type UsageStackParamList = { Usage: undefined };
+
+/**
+ * The shell's sections. With the sidebar: Home, Tasks, Canvas, Pull Requests, Usage and Settings,
+ * all in the drawer. With the tab bar: Home, Chats, Tasks, Canvas and Settings, the nav's items.
+ */
 export type MatterShellParamList = {
   HomeTab: { readonly selected?: ChatParams } | undefined;
+  ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   TasksTab: NavigatorScreenParams<TasksStackParamList> | undefined;
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
+  PullRequestsTab: NavigatorScreenParams<PullRequestsStackParamList> | undefined;
+  UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
   // No `| undefined` on a stack a link enters below its root: the linking config's nested
   // `initialRouteName` is only typed for a plain NavigatorScreenParams.
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;
@@ -44,9 +53,9 @@ export type MatterRootParamList = {
   Welcome: undefined;
   Pair: PairMachineParams | undefined;
   Main: NavigatorScreenParams<MatterShellParamList> | undefined;
-  /** Pushed over the shell, so the composer owns the bottom edge as the nav slides away. */
+  /** Pushed over the shell, so the composer owns the bottom edge. */
   Chat: ChatParams;
-  /** The drawer's search capsule opens it. */
+  /** The chats' search capsule opens it. */
   Search: undefined;
   PullRequests: undefined;
   Usage: undefined;

@@ -41,7 +41,7 @@ function Greeting(props: GreetingProps & { readonly name: string | null }) {
       accessibilityRole="header"
       accessibilityLabel={`${hello} ${question}`}
     >
-      <T3Wordmark height={36} color={palette.ink} />
+      <T3Wordmark height={38.5} color={palette.ink} />
       <View style={styles.lines}>
         <MText
           variant="title1"
@@ -65,7 +65,8 @@ function Greeting(props: GreetingProps & { readonly name: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  block: { alignItems: "center", gap: 7, paddingHorizontal: 24 },
+  // The bottom padding lifts the block a little above the room's centre, as the reference sits.
+  block: { alignItems: "center", gap: 8, paddingHorizontal: 24, paddingBottom: 8 },
   lines: { alignItems: "center" },
-  line: { lineHeight: 31, letterSpacing: -0.2 },
+  line: { lineHeight: 32, letterSpacing: 0 },
 });

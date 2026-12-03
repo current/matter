@@ -26,6 +26,7 @@ import {
   CodeAppearancePreview,
   TerminalAppearancePreview,
 } from "../../../../settings/appearance/components/AppearancePreviews";
+import { NavigationSettingSection } from "../../navigation/NavigationSettingSection";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
@@ -50,6 +51,7 @@ export function AppearanceScreen() {
   return (
     <MGroupedScreen>
       <ColorSchemeSection />
+      <NavigationSettingSection />
       <ThemeSections />
       <TextSection />
       <TerminalSection />

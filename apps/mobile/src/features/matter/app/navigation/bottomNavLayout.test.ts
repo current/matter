@@ -7,23 +7,23 @@ const phone = { availableWidth: 402, bottomInset: 34 };
 describe("bottomNavMetrics", () => {
   it("matches the reference capsule with three items at default text size", () => {
     const metrics = bottomNavMetrics({ ...phone, count: 3, fontScale: 1 });
+    expect(metrics.width).toBeCloseTo(271.1, 1);
+    expect(metrics.pillWidth).toBeCloseTo(95.7, 1);
     expect(metrics).toMatchObject({
-      width: 275,
-      height: 62,
-      pillWidth: 97,
+      height: 63,
       pillHeight: 53,
-      spacing: 84.5,
-      iconSize: 23,
+      spacing: 82.7,
+      iconSize: 27,
       bottom: 19,
     });
-    expect(metrics.reserved).toBe(19 + 62 + 8);
+    expect(metrics.reserved).toBe(19 + 63 + 8);
   });
 
   it("grows icons up to 1.5× and no further", () => {
     const large = bottomNavMetrics({ ...phone, count: 3, fontScale: 1.35 });
     const largest = bottomNavMetrics({ ...phone, count: 3, fontScale: 3.1 });
-    expect(large.iconSize).toBe(31);
-    expect(largest.iconSize).toBe(35);
+    expect(large.iconSize).toBe(36);
+    expect(largest.iconSize).toBe(40);
     expect(largest.pillHeight).toBeGreaterThan(53);
   });
 
@@ -43,10 +43,11 @@ describe("bottomNavMetrics", () => {
 describe("bottomNavPillOffset", () => {
   it("lines the pill up under each slot", () => {
     const metrics = bottomNavMetrics({ ...phone, count: 3, fontScale: 1 });
-    expect(bottomNavPillOffset(metrics, 0)).toBe(4.5);
-    expect(bottomNavPillOffset(metrics, 2)).toBe(4.5 + 2 * 84.5);
-    expect(bottomNavPillOffset(metrics, 2) + metrics.pillWidth).toBeLessThanOrEqual(
+    expect(bottomNavPillOffset(metrics, 0)).toBeCloseTo(5, 1);
+    expect(bottomNavPillOffset(metrics, 2)).toBeCloseTo(5 + 2 * 82.7, 1);
+    expect(bottomNavPillOffset(metrics, 2) + metrics.pillWidth).toBeCloseTo(
       metrics.width - metrics.inset,
+      5,
     );
   });
 });

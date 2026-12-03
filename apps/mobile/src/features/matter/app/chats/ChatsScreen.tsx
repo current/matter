@@ -1,7 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ReactElement } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
@@ -32,8 +32,14 @@ const LIST_COLUMN_WIDTH = 360;
 /**
  * Chats, newest state first. On a compact window a chat pushes over the tabs; at regular width
  * it opens beside the list, kept in the route's `selected` param so rotation keeps it.
+ * `header` scrolls with the list above it (the drawer's search and sections). A host that shows
+ * chats itself (the iPad sidebar) passes `onOpen` and the chat it shows as `selected`.
  */
-export function ChatsScreen() {
+export function ChatsScreen(props: {
+  readonly header?: ReactElement;
+  readonly onOpen?: ((chat: ChatParams) => void) | null;
+  readonly selected?: ChatParams | null;
+}) {
   const gt = useGT();
   const navigation = useMatterNavigation<ChatsStackParamList>();
   const root = useMatterRootNavigation();
@@ -41,11 +47,18 @@ export function ChatsScreen() {
   // The window's width until the screen's own arrives, so a wide launch starts split.
   const windowWidth = useWindowDimensions().width;
   const [width, setWidth] = useState(windowWidth);
-  const split = width >= MATTER_REGULAR_WIDTH;
-  const selected = split ? (route.params?.selected ?? null) : null;
+  const hosted = props.onOpen != null;
+  const split = !hosted && width >= MATTER_REGULAR_WIDTH;
+  const selected = hosted
+    ? (props.selected ?? null)
+    : split
+      ? (route.params?.selected ?? null)
+      : null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
+    // Hosted in the drawer, the list is under another page's bar; only the Chats page sets it.
+    if (route.name !== "Chats") return;
     navigation.setOptions({
       unstable_headerRightItems: () => [
         {
@@ -81,11 +94,12 @@ export function ChatsScreen() {
         },
       ],
     });
-  }, [navigation, root, gt]);
+  }, [navigation, root, gt, route.name]);
 
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
-    if (split) navigation.setParams({ selected: chat });
+    if (props.onOpen) props.onOpen(chat);
+    else if (split) navigation.setParams({ selected: chat });
     else root.navigate("Chat", chat);
   };
 
@@ -96,7 +110,7 @@ export function ChatsScreen() {
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       <View style={split ? [styles.listColumn, { width: LIST_COLUMN_WIDTH }] : styles.fill}>
-        <ChatsList selected={selected} onOpen={open} />
+        <ChatsList selected={selected} onOpen={open} header={props.header} />
       </View>
       {split ? (
         <View style={styles.fill}>
@@ -120,6 +134,7 @@ export function ChatsScreen() {
 function ChatsList(props: {
   readonly selected: ChatParams | null;
   readonly onOpen: (chat: ChatParams) => void;
+  readonly header?: ReactElement | undefined;
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
@@ -141,9 +156,12 @@ function ChatsList(props: {
       contentInsetAdjustmentBehavior="automatic"
       style={styles.fill}
       ListHeaderComponent={
-        connectionState === "connected" || connectionState === "connecting" ? undefined : (
-          <OfflineNotice />
-        )
+        <>
+          {props.header}
+          {connectionState === "connected" || connectionState === "connecting" ? null : (
+            <OfflineNotice />
+          )}
+        </>
       }
       ListEmptyComponent={
         empty ? (
