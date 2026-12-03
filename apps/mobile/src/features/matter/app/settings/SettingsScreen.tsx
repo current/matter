@@ -1,85 +1,304 @@
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
+import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
+import { useLayoutEffect, useState } from "react";
+import type { ColorValue } from "react-native";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { useSettingsEnvironmentFilter } from "../../../settings/settings-environment-filter";
+import { filterSettingsSections } from "../../../settings/settings-search";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
-import { setMatterInterface } from "../matterInterfaceStore";
-import {
-  useMatterNavigation,
-  useMatterRootNavigation,
-  type SettingsStackParamList,
-} from "../navigation/matterRoutes";
+import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
+import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 
-/** Settings, grouped as the system's own app is. Phase 2 (package D) adds the rest of the classic pages. */
+type PageRoute = {
+  [Name in keyof SettingsStackParamList]: SettingsStackParamList[Name] extends undefined
+    ? Name
+    : never;
+}[keyof SettingsStackParamList];
+
+/** A product name, so it isn't translated. */
+const MATTER_CONNECT = "Matter Connect";
+
+interface SettingsEntry {
+  /** The classic page's id, so search also finds a page by the settings it holds. */
+  readonly id: string;
+  readonly label: string;
+  readonly route: PageRoute;
+  readonly icon: SFSymbol;
+  readonly tile: ColorValue;
+  readonly value?: string | null;
+  /** Machine settings: nothing to show until one is connected. */
+  readonly needsMachine?: boolean;
+}
+
+/** Settings, grouped as the system's own app is, with a search field for every page. */
 export function SettingsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<SettingsStackParamList>();
-  const root = useMatterRootNavigation();
   const { connectedEnvironments } = useRemoteConnectionStatus();
+  const { availableTargets } = useSettingsEnvironmentFilter();
+  const [query, setQuery] = useState("");
   const connected = connectedEnvironments.filter(
     (machine) => machine.connectionState === "connected",
   ).length;
   const version = Constants.expoConfig?.version ?? "0.0.0";
   const build = Application.nativeBuildVersion;
-  return (
-    <MGroupedScreen>
-      {hasCloudPublicConfig() ? (
-        <MSection>
-          <AccountRow onPress={() => root.navigate("Account")} />
-        </MSection>
-      ) : null}
-      <MSection iconInset>
-        <MRow
-          icon={{ name: "desktopcomputer", tile: MatterColors.blue }}
-          title={gt("Machines")}
-          value={
+  const cloud = hasCloudPublicConfig();
+  const noMachine = availableTargets.length === 0;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native bar's, set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerSearchBarOptions: {
+        placeholder: gt("Search"),
+        hideWhenScrolling: true,
+        onChangeText: (event) => setQuery(event.nativeEvent.text),
+        onCancelButtonPress: () => setQuery(""),
+      },
+    });
+  }, [navigation, gt]);
+
+  const sections: { readonly title?: string; readonly rows: readonly SettingsEntry[] }[] = [
+    {
+      rows: [
+        {
+          id: "SettingsEnvironments",
+          label: gt("Machines"),
+          route: "Machines",
+          icon: "desktopcomputer",
+          tile: MatterColors.blue,
+          value:
             connectedEnvironments.length === 0
               ? null
-              : gt("{connected} of {total}", { connected, total: connectedEnvironments.length })
-          }
-          onPress={() => navigation.navigate("Machines")}
-        />
-      </MSection>
-      <MSection iconInset>
-        <MRow
-          icon={{ name: PullRequestGlyph.pullRequest, tile: MatterColors.indigo }}
-          title={gt("Pull Requests")}
-          onPress={() => navigation.navigate("PullRequests")}
-        />
-        <MRow
-          icon={{ name: "gauge.with.dots.needle.33percent", tile: MatterColors.green }}
-          title={gt("Usage")}
-          onPress={() => navigation.navigate("Usage")}
-        />
-      </MSection>
-      <MSection
-        iconInset
-        footer={gt(
-          "Notifications, appearance, voice and the rest are in the classic interface for now.",
+              : gt("{connected} of {total}", { connected, total: connectedEnvironments.length }),
+        },
+        ...(cloud
+          ? [
+              {
+                id: "SettingsNotifications",
+                label: gt("Notifications"),
+                route: "Notifications" as const,
+                icon: "bell.badge.fill" as const,
+                tile: MatterColors.red,
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      rows: [
+        {
+          id: "SettingsOrganization",
+          label: gt("General"),
+          route: "General",
+          icon: "gearshape.fill",
+          tile: MatterColors.gray,
+        },
+        {
+          id: "SettingsAppearance",
+          label: gt("Appearance"),
+          route: "Appearance",
+          icon: "paintbrush.fill",
+          tile: MatterColors.blue,
+        },
+        {
+          id: "SettingsFollowUp",
+          label: gt("Chat"),
+          route: "ChatBehavior",
+          icon: "bubble.left.and.bubble.right.fill",
+          tile: MatterColors.green,
+        },
+        {
+          id: "SettingsVoice",
+          label: gt("Voice"),
+          route: "Voice",
+          icon: "waveform",
+          tile: MatterColors.red,
+        },
+        {
+          id: "SettingsKeyboard",
+          label: gt("Keyboard"),
+          route: "Keyboard",
+          icon: "keyboard.fill",
+          tile: MatterColors.gray,
+        },
+        {
+          id: "SettingsLanguage",
+          label: gt("Language"),
+          route: "Language",
+          icon: "globe",
+          tile: MatterColors.blue,
+        },
+      ],
+    },
+    {
+      title: gt("Agents"),
+      rows: [
+        {
+          id: "SettingsProviderAccounts",
+          label: gt("Providers"),
+          route: "Providers",
+          icon: "person.2.fill",
+          tile: MatterColors.indigo,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsThreads",
+          label: gt("Threads"),
+          route: "Threads",
+          icon: "text.bubble.fill",
+          tile: MatterColors.orange,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsScheduledTasks",
+          label: gt("Scheduled Tasks"),
+          route: "ScheduledTasks",
+          icon: "calendar.badge.clock",
+          tile: MatterColors.red,
+          needsMachine: true,
+        },
+      ],
+    },
+    {
+      title: gt("Code"),
+      rows: [
+        {
+          id: "SettingsProjectOverview",
+          label: gt("Projects"),
+          route: "Projects",
+          icon: "folder.fill",
+          tile: MatterColors.blue,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsEnvironmentSourceControl",
+          label: gt("Source Control"),
+          route: "SourceControl",
+          icon: "arrow.triangle.branch",
+          tile: MatterColors.gray,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsWorktrees",
+          label: gt("Worktrees"),
+          route: "Worktrees",
+          icon: "square.stack.3d.up.fill",
+          tile: MatterColors.green,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsPullRequests",
+          label: gt("Pull Requests"),
+          route: "PullRequests",
+          icon: PullRequestGlyph.pullRequest,
+          tile: MatterColors.indigo,
+        },
+        {
+          id: "SettingsUsage",
+          label: gt("Usage"),
+          route: "Usage",
+          icon: "gauge.with.dots.needle.33percent",
+          tile: MatterColors.green,
+        },
+      ],
+    },
+    {
+      rows: [
+        {
+          id: "SettingsEnvironmentMaintenance",
+          label: gt("Maintenance"),
+          route: "Maintenance",
+          icon: "wrench.and.screwdriver.fill",
+          tile: MatterColors.gray,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsLabs",
+          label: gt("Labs"),
+          route: "Labs",
+          icon: "flask.fill",
+          tile: MatterColors.indigo,
+          needsMachine: true,
+        },
+        {
+          id: "SettingsDeveloper",
+          label: gt("Developer"),
+          route: "Developer",
+          icon: "hammer.fill",
+          tile: MatterColors.gray,
+        },
+        {
+          id: "SettingsAbout",
+          label: gt("About"),
+          route: "About",
+          icon: "info.circle.fill",
+          tile: MatterColors.gray,
+          value: build ? `${version} (${build})` : version,
+        },
+      ],
+    },
+  ];
+
+  // Every page here takes no params, which the route-by-route overloads can't see through a union.
+  const open = navigation.navigate as (route: PageRoute) => void;
+  const trimmed = query.trim();
+  const shown = trimmed ? filterSettingsSections(sections, trimmed) : sections;
+  const row = (entry: SettingsEntry) => (
+    <MRow
+      key={entry.id}
+      icon={{ name: entry.icon, tile: entry.tile }}
+      title={entry.label}
+      value={entry.value}
+      disabled={entry.needsMachine === true && noMachine}
+      onPress={() => open(entry.route)}
+    />
+  );
+
+  if (trimmed) {
+    return (
+      <MGroupedScreen keyboard>
+        {shown.length === 0 ? (
+          <MEmptyState
+            symbol="magnifyingglass"
+            title={gt("No Results for “{query}”", { query: trimmed })}
+            description={gt("Check the spelling or try a new search.")}
+          />
+        ) : (
+          <MSection iconInset>{shown.flatMap((section) => section.rows.map(row))}</MSection>
         )}
-      >
-        <MRow
-          icon={{ name: "slider.horizontal.3", tile: MatterColors.gray }}
-          title={gt("All Settings")}
-          accessory="none"
-          action
-          onPress={() => setMatterInterface("classic")}
-        />
-        <MRow
-          icon={{ name: "hammer", tile: MatterColors.gray }}
-          title={gt("Developer")}
-          onPress={() => navigation.navigate("Developer")}
-        />
-      </MSection>
-      <MSection>
-        <MRow title={gt("Version")} value={build ? `${version} (${build})` : version} />
-      </MSection>
+      </MGroupedScreen>
+    );
+  }
+
+  return (
+    <MGroupedScreen keyboard>
+      {cloud ? (
+        <MSection>
+          <AccountRow onPress={() => navigation.navigate("MatterConnect")} />
+        </MSection>
+      ) : null}
+      {shown.map((section, index) => (
+        <MSection
+          key={section.title ?? index}
+          header={section.title}
+          iconInset
+          footer={
+            index === 2 && noMachine
+              ? gt("Connect a machine to change its agent and code settings.")
+              : undefined
+          }
+        >
+          {section.rows.map(row)}
+        </MSection>
+      ))}
     </MGroupedScreen>
   );
 }
@@ -87,13 +306,19 @@ export function SettingsScreen() {
 function AccountRow(props: { readonly onPress: () => void }) {
   const gt = useGT();
   const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const { user } = useUser();
+  const email = user?.primaryEmailAddress?.emailAddress ?? null;
   return (
     <MRow
       icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
-      title={isSignedIn ? gt("Account") : gt("Sign in to {product}", { product: "T3 Connect" })}
+      title={
+        isSignedIn
+          ? (user?.fullName ?? email ?? MATTER_CONNECT)
+          : gt("Sign in to {product}", { product: MATTER_CONNECT })
+      }
       subtitle={
         isSignedIn
-          ? gt("Signed in to {product}", { product: "T3 Connect" })
+          ? gt("{product}, registered servers", { product: MATTER_CONNECT })
           : gt("Reach your machines from anywhere.")
       }
       onPress={props.onPress}

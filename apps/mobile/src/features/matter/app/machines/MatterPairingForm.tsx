@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useIsFocused } from "@react-navigation/native";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
@@ -33,6 +34,8 @@ const RETICLE = 148;
 export function MatterPairingForm(props: {
   /** A pairing link's URL; only development builds pass one (see `pairingLinksAllowed`). */
   readonly pairingUrl?: string;
+  /** Adds the pairing as another route to this machine; pairing a different machine fails. */
+  readonly routeFor?: EnvironmentId;
   readonly onPaired: () => void;
 }) {
   const gt = useGT();
@@ -70,7 +73,7 @@ export function MatterPairingForm(props: {
     setOwnAttempt(true);
     setSubmitError(null);
     setSubmitting(true);
-    const outcome = await pairEnvironment(buildPairingUrl(host, code));
+    const outcome = await pairEnvironment(buildPairingUrl(host, code), props.routeFor);
     setSubmitting(false);
     setSubmitError(outcome.error);
     if (outcome.ok) {
@@ -230,7 +233,7 @@ export function MatterPairingForm(props: {
           onSubmitEditing={() => void submit()}
         />
       </MSection>
-      <MatterConnectSection />
+      {props.routeFor ? null : <MatterConnectSection />}
     </>
   );
 }

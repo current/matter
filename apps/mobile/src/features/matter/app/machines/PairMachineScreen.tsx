@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect } from "react";
 
@@ -11,19 +12,22 @@ export function PairMachineScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const route = useMatterRoute<MatterRootParamList, "PairMachine">();
+  const routeFor = route.params?.routeFor as EnvironmentId | undefined;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel is a native bar button, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerLeftItems: () => [
         { type: "button", label: gt("Cancel"), onPress: () => navigation.goBack() },
       ],
+      ...(routeFor ? { title: gt("Add Route") } : {}),
     });
-  }, [navigation, gt]);
+  }, [navigation, gt, routeFor]);
   return (
     <MGroupedScreen keyboard>
       <MatterPairingForm
         key={route.params?.pairingUrl ?? ""}
         pairingUrl={route.params?.pairingUrl}
+        routeFor={routeFor}
         onPaired={() => {
           if (navigation.canGoBack()) navigation.goBack();
         }}
