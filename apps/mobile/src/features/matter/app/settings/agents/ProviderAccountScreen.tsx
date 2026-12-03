@@ -100,7 +100,17 @@ function ProviderAccount(props: {
 
   return (
     <MGroupedScreen keyboard>
-      <MSection iconInset footer={environment.label}>
+      <MSection
+        iconInset
+        footer={
+          provider.enabled
+            ? environment.label
+            : gt(
+                "Turned off on {machine}. Turn it on there in Matter: Settings → Providers. Then sign in here.",
+                { machine: environment.label },
+              )
+        }
+      >
         <MRow
           title={account.name}
           subtitle={account.status}

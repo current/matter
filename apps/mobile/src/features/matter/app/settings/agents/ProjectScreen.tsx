@@ -315,7 +315,8 @@ function ProjectContent(props: {
             offline
               ? gt("Connect every machine with this project to change this.")
               : gt(
-                  "Pinned projects come first in project pickers. Archived ones are hidden from them; threads and files are kept.",
+                  "Pinned projects come first in project pickers. Archived ones are left out of them; threads and files are kept.",
+                  { $context: "archived projects" },
                 )
           }
         >
@@ -326,7 +327,11 @@ function ProjectContent(props: {
             onValueChange={(pinned) => void organize({ pinned })}
           />
           <MRow
-            title={group.archived ? gt("Unarchive Project") : gt("Archive Project")}
+            title={
+              group.archived
+                ? gt("Unarchive Project", { $context: "project" })
+                : gt("Archive Project", { $context: "project" })
+            }
             action
             accessory={isOrganizing ? "spinner" : "none"}
             disabled={isOrganizing || offline}
@@ -393,8 +398,8 @@ function ProjectContent(props: {
           header={
             members.length === 1
               ? gt("Repositories")
-              : gt("Repositories on {environment}", {
-                  environment: labelFor(member) ?? gt("Machine"),
+              : gt("Repositories in {folder}", {
+                  folder: member.workspaceRoot.split("/").filter(Boolean).at(-1) ?? member.title,
                 })
           }
         />

@@ -24,7 +24,7 @@ import { peerLinkEnvironment } from "../../../../state/peerLinks";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
-import { MMenuRow } from "../settings/kit/MSettingsRows";
+import { MMenuRow, MLeading } from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 
@@ -37,25 +37,31 @@ export function MachineDiagnosisSection(props: {
   const { diagnosis } = props;
   return (
     <>
-      <MSection header={gt("Diagnosis")}>
+      <MSection header={gt("Diagnosis")} iconInset>
         {diagnosis.hops.map((hop) => (
           <MRow
             key={hop.hop}
             leading={
-              <MSymbol
-                name={
-                  hop.result === "ok"
-                    ? "checkmark.circle.fill"
-                    : hop.result === "failed"
-                      ? "xmark.circle.fill"
-                      : "circle.dashed"
-                }
-                size={20}
-                type="hierarchical"
-                color={
-                  hop.result === "ok" ? "green" : hop.result === "failed" ? "red" : "tertiaryLabel"
-                }
-              />
+              <MLeading>
+                <MSymbol
+                  name={
+                    hop.result === "ok"
+                      ? "checkmark.circle.fill"
+                      : hop.result === "failed"
+                        ? "xmark.circle.fill"
+                        : "circle.dashed"
+                  }
+                  size={20}
+                  type="hierarchical"
+                  color={
+                    hop.result === "ok"
+                      ? "green"
+                      : hop.result === "failed"
+                        ? "red"
+                        : "tertiaryLabel"
+                  }
+                />
+              </MLeading>
             }
             title={hop.label}
             value={
@@ -71,20 +77,25 @@ export function MachineDiagnosisSection(props: {
       <MSection
         header={gt("What to Try")}
         footer={diagnosis.facts.map(([label, value]) => `${label}: ${value}`).join("\n")}
+        iconInset
       >
         {diagnosis.steps.map((step, index) => (
           <MRow
             key={step}
             leading={
-              <MSymbol
-                name={`${index + 1}.circle` as "1.circle"}
-                size={20}
-                color="secondaryLabel"
-              />
+              <MLeading>
+                <MSymbol
+                  name={`${index + 1}.circle` as "1.circle"}
+                  size={20}
+                  color="secondaryLabel"
+                />
+              </MLeading>
             }
             title={step}
           />
         ))}
+      </MSection>
+      <MSection>
         <MRow
           action
           title={gt("Copy Diagnostics")}
@@ -212,6 +223,7 @@ export function MachineLinkedSection(props: {
       footer={gt("Agents on {environment} can reach these machines.", {
         environment: props.environmentLabel,
       })}
+      iconInset
     >
       {links.data.links.map((link) => {
         const health = peerLinkHealth(link, now);
@@ -233,12 +245,14 @@ export function MachineLinkedSection(props: {
           <MRow
             key={link.environmentId}
             leading={
-              <MSymbol
-                name={ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
-                size={20}
-                type="hierarchical"
-                color={ok ? "green" : "orange"}
-              />
+              <MLeading>
+                <MSymbol
+                  name={ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
+                  size={20}
+                  type="hierarchical"
+                  color={ok ? "green" : "orange"}
+                />
+              </MLeading>
             }
             title={link.label}
             subtitle={status}

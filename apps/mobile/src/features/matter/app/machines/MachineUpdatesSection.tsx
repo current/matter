@@ -310,6 +310,7 @@ function ServerSections(props: {
       <MSection
         header={gt("Providers")}
         footer={<StatusFooter text={providersFooter} error={error?.scope === "providers"} />}
+        iconInset
       >
         {providers.map((provider) => (
           <ProviderVersionRow
@@ -320,6 +321,8 @@ function ServerSections(props: {
             onUpdate={() => requestProviderUpdate(provider)}
           />
         ))}
+      </MSection>
+      <MSection>
         <MRow
           action
           title={gt("Refresh Providers")}

@@ -7,8 +7,10 @@ import {
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { MRow, MSection } from "../ui/MList";
+import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
+import { MSymbol } from "../ui/MSymbol";
 import { machineStatus } from "./machineStatus";
 import { MatterConnectSection } from "./MatterConnectSection";
 
@@ -24,13 +26,18 @@ export function MachinesScreen() {
       <MSection
         header={gt("On this device")}
         footer={gt("Matter keeps each machine's chats in sync while it's on and reachable.")}
+        iconInset
       >
         {connectedEnvironments.map((machine) => {
           const status = machineStatus(machine, m);
           return (
             <MRow
               key={machine.environmentId}
-              leading={<MStatusDot tone={status.tone} />}
+              leading={
+                <MLeading>
+                  <MStatusDot tone={status.tone} />
+                </MLeading>
+              }
               title={machine.environmentLabel}
               subtitle={`${status.label} · ${
                 machine.isRelayManaged ? "Matter Connect" : machine.displayUrl
@@ -44,6 +51,11 @@ export function MachinesScreen() {
         })}
         <MRow
           action
+          leading={
+            <MLeading>
+              <MSymbol name="plus" size={20} color="secondaryLabel" />
+            </MLeading>
+          }
           title={gt("Add Machine…")}
           accessory="none"
           onPress={() => root.navigate("PairMachine")}

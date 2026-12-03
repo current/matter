@@ -86,8 +86,10 @@ export function ProjectsScreen() {
       ) : null}
       {archived.length > 0 ? (
         <MSection
-          header={gt("Archived")}
-          footer={gt("Archived projects are hidden from project pickers.")}
+          header={gt("Archived", { $context: "archived projects" })}
+          footer={gt("Archived projects are left out of project pickers.", {
+            $context: "archived projects",
+          })}
           iconInset
         >
           {archived.map(row)}

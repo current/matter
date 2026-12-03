@@ -28,6 +28,7 @@ import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
+import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
@@ -266,7 +267,7 @@ function RegisteredServers(props: {
     );
   }
   return (
-    <MSection header={header} footer={footer}>
+    <MSection header={header} footer={footer} iconInset>
       {list.map((environment) => {
         const linkedAt = new Date(environment.linkedAt);
         const linked = Number.isNaN(linkedAt.getTime())
@@ -296,15 +297,17 @@ function RegisteredServers(props: {
           >
             <MRow
               leading={
-                <MSymbol
-                  name={
-                    environment.endpoint.providerKind === "cloudflare_tunnel"
-                      ? "server.rack"
-                      : "dot.radiowaves.up.forward"
-                  }
-                  size={20}
-                  color="secondaryLabel"
-                />
+                <MLeading>
+                  <MSymbol
+                    name={
+                      environment.endpoint.providerKind === "cloudflare_tunnel"
+                        ? "server.rack"
+                        : "dot.radiowaves.up.forward"
+                    }
+                    size={20}
+                    color="secondaryLabel"
+                  />
+                </MLeading>
               }
               title={environment.label}
               subtitle={`${kind} · ${linked}`}
@@ -328,11 +331,16 @@ function AvailableMachines(props: {
     <MSection
       header={gt("Not on This Device")}
       footer={gt("Add a machine to sync its chats here through the relay.")}
+      iconInset
     >
       {available.map((entry) => (
         <MRow
           key={entry.environment.environmentId}
-          leading={<MStatusDot tone={entry.availability === "online" ? "running" : "offline"} />}
+          leading={
+            <MLeading>
+              <MStatusDot tone={entry.availability === "online" ? "running" : "offline"} />
+            </MLeading>
+          }
           title={entry.environment.label}
           subtitle={
             entry.availability === "online"
