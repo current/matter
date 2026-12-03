@@ -354,9 +354,10 @@ export function matterDesktopCopyPlugin() {
         return next === code ? null : { code: next, map: null };
       }
       if (!/\/apps\/desktop\/src\/.*\.ts$/.test(path)) return null;
-      const next = code.replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) =>
-        rebrandSource(match, path),
-      );
+      const next = code
+        .replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) => rebrandSource(match, path))
+        // Authorized clients shows this session label to the user.
+        .replace(/\blabel: "T3 Code Desktop"/g, 'label: "Matter Desktop"');
       return next === code ? null : { code: next, map: null };
     },
   };

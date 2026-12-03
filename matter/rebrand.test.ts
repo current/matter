@@ -2,7 +2,12 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rebrandCopy, rebrandSource, rebrandTerminologyText } from "./rebrand";
+import {
+  matterDesktopCopyPlugin,
+  rebrandCopy,
+  rebrandSource,
+  rebrandTerminologyText,
+} from "./rebrand";
 import { rebrandTimelineServerText } from "../apps/web/src/components/chat/matterRebrandTimelineText";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
@@ -263,5 +268,23 @@ describe("matter/rebrand", () => {
     }
 
     expect(remaining).toEqual([]);
+  });
+});
+
+describe("matter/rebrand desktop copy", () => {
+  it("names the desktop's own session Matter Desktop in Authorized clients", () => {
+    const path = NodePath.join(
+      REPO_ROOT,
+      "apps/desktop/src/backend/DesktopLocalEnvironmentAuth.ts",
+    );
+    const vitest = process.env.VITEST;
+    delete process.env.VITEST;
+    try {
+      const result = matterDesktopCopyPlugin().transform(NodeFS.readFileSync(path, "utf8"), path);
+      expect(result?.code).toContain('label: "Matter Desktop"');
+      expect(result?.code).not.toContain('"T3 Code Desktop"');
+    } finally {
+      process.env.VITEST = vitest;
+    }
   });
 });
