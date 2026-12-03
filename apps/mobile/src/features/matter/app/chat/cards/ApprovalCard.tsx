@@ -1,7 +1,6 @@
-import { AuthOrchestrationOperateScope, type RuntimeRequestId } from "@t3tools/contracts";
+import type { RuntimeRequestId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 
-import { useEnvironmentScope } from "../../../../../state/session";
 import {
   useQuietThreadStructure,
   useSelectedThreadPendingRequests,
@@ -10,6 +9,7 @@ import { useChatThread } from "../ChatThreadContext";
 import { APPROVAL_TITLES, approvalOutcome } from "./approvalOptions";
 import { ApprovalPanel } from "./ApprovalPanel";
 import type { MatterChatCardProps } from "./index";
+import { useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 import { useApprovalResponder } from "./useApprovalResponder";
 
@@ -34,13 +34,13 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
 /** Answers one of the chat's waiting approvals; the footer uses it for ones with no turn item. */
 export function PendingApproval(props: { readonly requestId: RuntimeRequestId }) {
   const thread = useChatThread();
-  const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+  const access = useOperateAccess(thread.environmentId);
   const approval = useSelectedThreadPendingRequests()?.approvals.find(
     (entry) => entry.requestId === props.requestId,
   );
   const responder = useApprovalResponder(thread, props.requestId);
   if (!approval) return null;
-  return <ApprovalPanel approval={approval} canOperate={canOperate} {...responder} />;
+  return <ApprovalPanel approval={approval} access={access} {...responder} />;
 }
 
 function SettledApproval(props: { readonly item: ApprovalItem }) {

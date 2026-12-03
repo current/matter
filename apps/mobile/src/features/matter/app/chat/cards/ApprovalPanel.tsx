@@ -29,6 +29,7 @@ import {
   isRefusalDecision,
 } from "./approvalOptions";
 import { CardHeader, CardSurface } from "./cardSurface";
+import type { OperateAccess } from "./operateAccess";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 
@@ -40,7 +41,7 @@ export function ApprovalPanel(props: {
   readonly approval: ThreadPendingApproval;
   /** The subagent asking, for an approval raised in a child thread. */
   readonly from?: string | null;
-  readonly canOperate: boolean;
+  readonly access: OperateAccess;
   /** The decision on its way to the server, if one is. */
   readonly responding: ProviderApprovalDecision | null;
   /** The decision the server took; the buttons stay down until the request goes. */
@@ -57,7 +58,8 @@ export function ApprovalPanel(props: {
   const warning = options.find((option) => option.warning)?.warning;
   const live = approval.responseCapability === "live";
   const sent = props.sent ?? null;
-  const disabled = !live || !props.canOperate || props.responding !== null || sent !== null;
+  const disabled =
+    !live || props.access !== "granted" || props.responding !== null || sent !== null;
   const title = approval.pushHooks
     ? m(PUSH_HOOKS_APPROVAL_QUESTION)
     : m(APPROVAL_TITLES[approval.requestKind]);
@@ -146,9 +148,13 @@ export function ApprovalPanel(props: {
         <MText variant="footnote" color="secondaryLabel">
           {gt("The agent that asked has stopped. Stop or restart the chat to continue.")}
         </MText>
-      ) : !props.canOperate ? (
+      ) : props.access === "denied" ? (
         <MText variant="footnote" color="secondaryLabel">
           {gt("This connection can't answer approvals.")}
+        </MText>
+      ) : props.access === "connecting" ? (
+        <MText variant="footnote" color="secondaryLabel">
+          {gt("Waiting for this chat's machine to connect.")}
         </MText>
       ) : null}
       {layout.kind === "pair" ? (
