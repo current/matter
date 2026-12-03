@@ -24,8 +24,12 @@ export function isWorkLogItem(item: TurnItem): boolean {
 export interface ChatPendingMessage {
   readonly messageId: string;
   readonly text: string;
+  /** What it replies to, so the row keeps its reply header when the server's copy arrives. */
+  readonly context: ChatUserItem["context"];
   readonly attachmentCount: number;
   readonly createdAtMs: number;
+  /** The server took it; its own copy hasn't arrived yet. */
+  readonly acknowledged: boolean;
 }
 
 export interface ChatWorkGroup {
@@ -100,7 +104,9 @@ export function buildChatRows(
     if (run.length === 0) return;
     const first = run[0]!.item;
     const key = `work:${first.id}`;
-    const live = run.some((entry) => RUNNING_STATUSES.has(entry.item.status));
+    // Between steps nothing runs, yet the turn's newest group is still being worked on.
+    const live =
+      run.some((entry) => RUNNING_STATUSES.has(entry.item.status)) || (trailing && options.working);
     const open = options.folds.get(key) ?? (trailing && options.working);
     rows.push({
       kind: "work-group",

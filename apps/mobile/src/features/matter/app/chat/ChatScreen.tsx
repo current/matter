@@ -11,6 +11,7 @@ import {
   FilePreviewModal,
   type FilePreviewSource,
 } from "../../../../components/ui/FilePreviewModal";
+import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useEnvironmentThread } from "../../../../state/threads";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
@@ -26,7 +27,7 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { MatterColors } from "../ui/tokens";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposerDock } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
 import { ChatTranscript } from "./ChatTranscript";
 
@@ -70,6 +71,12 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   useEnvironmentThread(thread.environmentId, thread.threadId);
   const canReply = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
+  // The selection catches up with a new chat a beat late; the chat's own thread knows its folder.
+  const shell = useQuietThreadShell(thread);
+  const project = useProject(
+    shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
+  );
+  const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
   const listRef = useRef<LegendListRef | null>(null);
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
   const composerBottomInset = useComposerBottomInset();
@@ -92,7 +99,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
       <View style={styles.screen}>
         <ChatTranscript
           thread={thread}
-          workspaceRoot={selectedThreadCwd}
+          workspaceRoot={workspaceRoot}
           canReply={canReply}
           listRef={listRef}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
@@ -102,7 +109,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
           onPreview={setPreview}
           onFarFromEndChange={setFarFromEnd}
         />
-        <ChatComposer
+        <ChatComposerDock
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
           scrollMessageToEnd={scrollMessageToEnd}

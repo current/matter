@@ -30,7 +30,11 @@ import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarke
 import { useQuietThreadShell } from "../../../../state/entities";
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
+import { acknowledgedThreadMessagesAtom } from "../../../../state/acknowledged-thread-messages";
+import type { QueuedThreadMessage } from "../../../../state/thread-outbox-model";
 import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
+import { selectPendingAcknowledgedMessages } from "../../../threads/pending-thread-feed";
+import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import {
   finishThreadMessageJump,
   pendingThreadMessageJump,
@@ -38,6 +42,7 @@ import {
 } from "../../../threads/threadMessageJump";
 import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
 import { ChatRowView } from "./ChatMessageRows";
+import { useMatterMotion } from "./chatMotion";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatTranscriptContext, type ChatTranscriptValue } from "./ChatTranscriptContext";
@@ -51,14 +56,36 @@ import { useLayoutMargin } from "../ui/tokens";
 const READABLE_WIDTH = 680;
 /** Following the newest text holds while the reader is within this of the end (spec §3). */
 const FOLLOW_END_PT = 24;
-const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, layout: true } };
+const FOLLOW_ON = { dataChange: true, itemLayout: true, layout: true } as const;
+/** New rows glide the history up (spec §3); Reduce Motion keeps the end without moving. */
+const FOLLOW_END = { animated: true, on: FOLLOW_ON } as const;
+const FOLLOW_END_STILL = { animated: false, on: FOLLOW_ON } as const;
 const NO_OUTBOX: ReadonlyArray<never> = [];
+
+function pendingMessage(message: QueuedThreadMessage, acknowledged: boolean): ChatPendingMessage {
+  return {
+    messageId: message.messageId,
+    text: message.text,
+    context: message.context,
+    attachmentCount: message.attachments.length,
+    createdAtMs: Date.parse(message.createdAt),
+    acknowledged,
+  };
+}
 const hasCard = (type: string) => MATTER_CHAT_CARDS[type] !== undefined;
 
 // The composer floats over the list, which keeps UIKit from finding it for the bar's scroll edge.
+// The transcript runs under the composer; the soft bottom edge blurs what passes beneath it.
+const CHAT_SCROLL_EDGES = {
+  top: "automatic",
+  bottom: "soft",
+  left: "hidden",
+  right: "hidden",
+} as const;
+
 function ChatScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   return (
-    <NativeScrollViewMarker style={styles.flex}>
+    <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
       <Animated.ScrollView {...props} />
     </NativeScrollViewMarker>
   );
@@ -93,6 +120,7 @@ export function ChatTranscript({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { reduced } = useMatterMotion();
   const { thread } = props;
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const margin = useLayoutMargin();
@@ -100,6 +128,7 @@ export function ChatTranscript({
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [far, setFar] = useState(false);
+  const [following, setFollowing] = useState(false);
 
   const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
@@ -107,12 +136,17 @@ export function ChatTranscript({
   const shell = useQuietThreadShell(thread);
   const working = threadRuntimeIsActive(shell?.runtime ?? null);
   const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
-  const pending: ReadonlyArray<ChatPendingMessage> = outbox.map((message) => ({
-    messageId: message.messageId,
-    text: message.text,
-    attachmentCount: message.attachments.length,
-    createdAtMs: Date.parse(message.createdAt),
-  }));
+  const sequence = useAtomValue(environmentThreadDetails.sequenceAtom(thread));
+  // A sent message leaves the outbox before the server's copy arrives; it stays on screen
+  // meanwhile (as the classic feed keeps it), so its row never unmounts and re-enters.
+  const acknowledged = selectPendingAcknowledgedMessages(
+    useAtomValue(acknowledgedThreadMessagesAtom),
+    { threadKey, queuedMessages: outbox, sequence, projectedMessages: undefined },
+  );
+  const pending: ReadonlyArray<ChatPendingMessage> = [
+    ...acknowledged.map((message) => pendingMessage(message, true)),
+    ...outbox.map((message) => pendingMessage(message, false)),
+  ];
   const rows = buildChatRows(entries, pending, { hasCard, folds, working });
 
   const markdownStyle = useChatMarkdownStyle();
@@ -122,6 +156,17 @@ export function ChatTranscript({
     onPreview: props.onPreview,
   });
   const width = viewport.width;
+  // The list learns the composer's height only from later inset changes; until then its end
+  // stops short of the composer, so it gets the current height as it attaches (as ThreadFeed).
+  const attachList = (list: LegendListRef | null) => {
+    listRef.current = list;
+    if (list === null) return;
+    const bottom = contentInsetEndAdjustment.get();
+    if (bottom > 0) list.reportContentInset({ bottom });
+    const state = list.getState();
+    setFollowing(state.isFollowingEnd);
+    return state.listen("isFollowingEnd", setFollowing);
+  };
   const columnWidth = Math.max(0, Math.min(width - margin * 2, READABLE_WIDTH));
   const value: ChatTranscriptValue = {
     environmentId: thread.environmentId,
@@ -131,6 +176,7 @@ export function ChatTranscript({
     markdownStyle,
     links,
     canReply: props.canReply,
+    workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
     onToggleGroup: (key, open) =>
       setFolds((current) => {
@@ -192,6 +238,18 @@ export function ChatTranscript({
     }
   };
 
+  // An animated follow lands on the end it started for; when a row grew under it (a table that
+  // measures late), the list waits out a half-second stall check before the next glide.
+  const handleMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    handleScroll(event);
+    const list = listRef.current;
+    if (list === null || jumpTo !== null) return;
+    const state = list.getState();
+    if (state.isFollowingEnd && state.distanceFromEnd > 1) {
+      void list.scrollToEnd({ animated: !reduced });
+    }
+  };
+
   const handleLayout = (event: LayoutChangeEvent) => {
     const next = {
       width: Math.round(event.nativeEvent.layout.width),
@@ -237,7 +295,7 @@ export function ChatTranscript({
           {width > 0 ? (
             // oxlint-disable-next-line t3code/require-registered-list-scroll -- ChatScrollView registers the native scroll view
             <KeyboardAwareLegendList
-              ref={listRef}
+              ref={attachList}
               dataKey={threadKey}
               style={styles.flex}
               data={rows}
@@ -257,17 +315,25 @@ export function ChatTranscript({
               keyboardLiftBehavior={props.sending ? "persistent" : "whenAtEnd"}
               keyboardDismissMode="interactive"
               keyboardShouldPersistTaps="always"
-              maintainScrollAtEnd={jumpTo !== null ? false : FOLLOW_END}
+              maintainScrollAtEnd={
+                jumpTo !== null ? false : reduced ? FOLLOW_END_STILL : FOLLOW_END
+              }
               maintainScrollAtEndThreshold={
                 viewport.height > 0 ? FOLLOW_END_PT / viewport.height : 0
               }
-              maintainVisibleContentPosition
+              // Anchoring re-reads estimated rows above when rows append, and nudges a list held at
+              // its end down a few points; at the end, following alone keeps the newest row in view.
+              maintainVisibleContentPosition={!following}
               alignItemsAtEnd
               initialScrollAtEnd
               estimatedListSize={viewport}
               estimatedItemSize={120}
+              // Rows hold their own fold and entrance state, so a reused row must remount.
+              recycleItems={false}
               drawDistance={600}
               onScroll={handleScroll}
+              // A throttled scroll can drop its last event; an animated scroll ends here.
+              onMomentumScrollEnd={handleMomentumScrollEnd}
               scrollEventThrottle={32}
               ListHeaderComponent={historyHeader}
               ListFooterComponent={
@@ -278,26 +344,31 @@ export function ChatTranscript({
                   />
                 </View>
               }
-              ListEmptyComponent={
-                loading ? (
-                  <View style={styles.empty}>
-                    <ActivityIndicator />
-                  </View>
-                ) : (
-                  <View style={styles.empty}>
-                    <MEmptyState
-                      symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
-                      title={status === "deleted" ? gt("Chat Deleted") : gt("No Messages Yet")}
-                      description={
-                        status === "deleted"
-                          ? gt("This chat was deleted on its machine.")
-                          : gt("Send a message to start.")
-                      }
-                    />
-                  </View>
-                )
-              }
             />
+          ) : null}
+          {rows.length === 0 && width > 0 ? (
+            // Over the list, not inside it: an end-aligned list would sink it under the composer.
+            <View
+              pointerEvents="none"
+              style={[
+                styles.empty,
+                { top: barInset, bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset },
+              ]}
+            >
+              {loading ? (
+                <ActivityIndicator />
+              ) : (
+                <MEmptyState
+                  symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
+                  title={status === "deleted" ? gt("Chat Deleted") : gt("No Messages Yet")}
+                  description={
+                    status === "deleted"
+                      ? gt("This chat was deleted on its machine.")
+                      : gt("Send a message to start.")
+                  }
+                />
+              )}
+            </View>
           ) : null}
         </View>
       </ChatTranscriptContext>
@@ -324,5 +395,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   history: { alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 4 },
   footer: { paddingBottom: 12 },
-  empty: { flex: 1, minHeight: 320, alignItems: "center", justifyContent: "center" },
+  empty: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
 });
