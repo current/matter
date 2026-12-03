@@ -4,7 +4,15 @@ import type { EnvironmentId, PlanId } from "@t3tools/contracts";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
@@ -157,26 +165,39 @@ function PlanApproveButton(props: {
 }) {
   const gt = useGT();
   const [approving, setApproving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const approve = useMatterProposedPlanApprove(props);
   return (
-    <CapsuleButton
-      title={gt("Approve", { $context: "verb, approves the agent's plan and starts it" })}
-      variant="filled"
-      loading={approving}
-      disabled={approve === null}
-      onPress={() => {
-        if (approve === null || approving) return;
-        setApproving(true);
-        void approve(props.markdown)
-          .then((result) => {
-            if (result._tag === "Success") {
-              successHaptic();
-              props.onApproved?.();
-            } else errorHaptic();
-          })
-          .finally(() => setApproving(false));
-      }}
-    />
+    <View style={styles.approve}>
+      <CapsuleButton
+        style={styles.inColumn}
+        title={gt("Approve", { $context: "verb, approves the agent's plan and starts it" })}
+        variant="filled"
+        loading={approving}
+        disabled={approve === null}
+        onPress={() => {
+          if (approve === null || approving) return;
+          setApproving(true);
+          setFailed(false);
+          void approve(props.markdown)
+            .then((result) => {
+              if (result._tag === "Success") {
+                successHaptic();
+                props.onApproved?.();
+              } else {
+                errorHaptic();
+                setFailed(true);
+              }
+            })
+            .finally(() => setApproving(false));
+        }}
+      />
+      {failed ? (
+        <MText variant="footnote" color="red" accessibilityRole="alert">
+          {gt("Couldn't start the plan. Try again.")}
+        </MText>
+      ) : null}
+    </View>
   );
 }
 
@@ -186,6 +207,7 @@ function CapsuleButton(props: {
   readonly loading?: boolean;
   readonly disabled?: boolean;
   readonly onPress: () => void;
+  readonly style?: ViewStyle;
 }) {
   const fill = useMatterTintFill();
   const tintOnFill = useMatterTintOnFill();
@@ -202,6 +224,7 @@ function CapsuleButton(props: {
         styles.capsule,
         { backgroundColor: filled ? fill : MatterColors.fill },
         { opacity: props.disabled ? 0.4 : pressed ? 0.7 : 1 },
+        props.style,
       ]}
     >
       {props.loading ? (
@@ -285,6 +308,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 120,
   },
+  approve: { flexGrow: 1, flexBasis: 120, gap: 6 },
+  inColumn: { flexGrow: 0, flexBasis: "auto" },
   sheet: { flex: 1 },
   sheetBar: {
     flexDirection: "row",

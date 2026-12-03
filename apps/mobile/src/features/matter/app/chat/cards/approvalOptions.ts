@@ -14,13 +14,13 @@ export const APPROVAL_TITLES: Record<ProviderRequestKind, string> = {
   permission: msg("Allow this?"),
 };
 
-const DEFAULT_LABELS: Partial<Record<ProviderApprovalDecision, string>> = {
+const DEFAULT_LABELS = {
   accept: msg("Allow", { $context: "verb, approves an agent's request once" }),
   acceptForSession: msg("Allow for This Chat", {
     $context: "approves the request for the session",
   }),
   decline: msg("Deny", { $context: "verb, rejects an agent's request" }),
-};
+} as const;
 
 /** The provider's own options, else Allow, Allow for This Chat and Deny. */
 export function approvalOptions(
@@ -30,7 +30,7 @@ export function approvalOptions(
   if (options && options.length > 0) return options;
   return (["accept", "acceptForSession", "decline"] as const).map((decision) => ({
     decision,
-    label: resolve(DEFAULT_LABELS[decision]!),
+    label: resolve(DEFAULT_LABELS[decision]),
   }));
 }
 
@@ -44,20 +44,17 @@ export type ApprovalLayout =
   /** Three or more, stacked and numbered, the accepting ones first and the refusals last. */
   | { readonly kind: "stack"; readonly options: ReadonlyArray<ProviderApprovalOption> };
 
-const isRefusal = (decision: ProviderApprovalDecision) =>
-  decision === "decline" || decision === "cancel";
+export function isRefusalDecision(decision: ProviderApprovalDecision): boolean {
+  return decision === "decline" || decision === "cancel";
+}
 
 export function approvalLayout(options: ReadonlyArray<ProviderApprovalOption>): ApprovalLayout {
-  const refusals = options.filter((option) => isRefusal(option.decision));
-  const accepts = options.filter((option) => !isRefusal(option.decision));
+  const refusals = options.filter((option) => isRefusalDecision(option.decision));
+  const accepts = options.filter((option) => !isRefusalDecision(option.decision));
   if (options.length === 2 && refusals.length === 1 && accepts.length === 1) {
     return { kind: "pair", deny: refusals[0]!, allow: accepts[0]! };
   }
   return { kind: "stack", options: [...accepts, ...refusals] };
-}
-
-export function isRefusalDecision(decision: ProviderApprovalDecision): boolean {
-  return isRefusal(decision);
 }
 
 /** How a settled approval reads in the transcript. */
@@ -73,5 +70,5 @@ export function approvalOutcome(
   if (request.status === "expired") return "expired";
   if (request.status === "cancelled") return "closed";
   if (request.decision === undefined) return "closed";
-  return isRefusal(request.decision) ? "denied" : "allowed";
+  return isRefusalDecision(request.decision) ? "denied" : "allowed";
 }

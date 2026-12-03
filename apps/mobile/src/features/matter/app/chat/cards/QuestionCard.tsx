@@ -1,5 +1,4 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
-import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -39,7 +38,6 @@ import type { MatterChatCardProps } from "./index";
 import { SettledRow } from "./SettledRow";
 
 type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
-type Question = ThreadPendingUserInput["questions"][number];
 
 const SINGLE_SELECT_ADVANCE_MS = 200;
 
@@ -68,6 +66,9 @@ export function PendingQuestions() {
   const input = requests.activePendingUserInput;
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
+  // Answered or skipped: stays locked until the request leaves the pending list, so the drafts
+  // the hook clears on success can't bring Submit back for a second send.
+  const [sent, setSent] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
@@ -88,7 +89,7 @@ export function PendingQuestions() {
     step.requestId === requestId ? step.index : 0,
   );
   const question = progress.activeQuestion;
-  const responding = requests.respondingUserInputId === requestId;
+  const responding = requests.respondingUserInputId === requestId || sent === requestId;
   const live = input.responseCapability !== "not_resumable";
   const disabled = !live || !canOperate || responding;
   const goTo = (index: number) => {
@@ -111,7 +112,10 @@ export function PendingQuestions() {
     }
     const result = await requests.onSubmitUserInput();
     if (result?._tag === "Failure") errorHaptic();
-    else if (result) successHaptic();
+    else if (result) {
+      setSent(requestId);
+      successHaptic();
+    }
   };
 
   const select = (value: string) => {
@@ -220,16 +224,13 @@ export function PendingQuestions() {
                 {question.options.length > 0 ? <CardSeparator inset={letterInset} /> : null}
                 <CustomAnswerRow
                   key={`${requestId}:${question.id}`}
-                  question={question}
                   letter={matterOptionKeyLabel(question.options.length)}
                   value={progress.customAnswer}
                   active={progress.usingCustomAnswer}
                   disabled={disabled}
-                  isLast={progress.isLastQuestion}
                   onChange={(text) =>
                     requests.onChangeUserInputCustomAnswer(requestId, question.id, text)
                   }
-                  onSubmit={() => void submit()}
                 />
               </>
             ) : null}
@@ -255,7 +256,9 @@ export function PendingQuestions() {
             onPress={() => {
               clearAdvance();
               selectionHaptic();
-              void requests.onDismissUserInput();
+              void requests.onDismissUserInput().then((result) => {
+                if (result?._tag === "Success") setSent(requestId);
+              });
             }}
             style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
           >
@@ -282,7 +285,7 @@ export function PendingQuestions() {
   );
 }
 
-/** "‹ 2 of 3 ›" as two 44pt chevrons around the count, like a page control you can tap. */
+/** "‹ 2/3 ›": two 44pt chevrons around the count. */
 function QuestionStepper(props: {
   readonly index: number;
   readonly total: number;
@@ -293,7 +296,7 @@ function QuestionStepper(props: {
   const scale = useMatterGlyphScale();
   const tint = useMatterTint();
   const chevron = (
-    name: "chevron.up" | "chevron.down",
+    name: "chevron.left" | "chevron.right",
     onPress: (() => void) | null,
     label: string,
   ) => (
@@ -313,7 +316,7 @@ function QuestionStepper(props: {
   );
   return (
     <View style={styles.stepper}>
-      {chevron("chevron.up", props.onPrevious, gt("Previous question"))}
+      {chevron("chevron.left", props.onPrevious, gt("Previous question"))}
       <MText
         variant="footnote"
         color="secondaryLabel"
@@ -325,7 +328,7 @@ function QuestionStepper(props: {
       >
         {props.index + 1}/{props.total}
       </MText>
-      {chevron("chevron.down", props.onNext, gt("Next question"))}
+      {chevron("chevron.right", props.onNext, gt("Next question"))}
     </View>
   );
 }
@@ -350,6 +353,7 @@ function OptionKey(props: { readonly label: string; readonly selected: boolean }
         variant="footnote"
         weight="600"
         tabular
+        maxFontSizeMultiplier={1.6}
         style={{ color: props.selected ? MatterColors.white : MatterColors.secondaryLabel }}
       >
         {props.label}
@@ -363,14 +367,11 @@ function OptionKey(props: { readonly label: string; readonly selected: boolean }
  * iOS keeps its autocorrection; it clears itself when an option replaces the answer.
  */
 function CustomAnswerRow(props: {
-  readonly question: Question;
   readonly letter: string;
   readonly value: string;
   readonly active: boolean;
   readonly disabled: boolean;
-  readonly isLast: boolean;
   readonly onChange: (text: string) => void;
-  readonly onSubmit: () => void;
 }) {
   const gt = useGT();
   const ref = useRef<TextInputInstance>(null);
@@ -384,7 +385,7 @@ function CustomAnswerRow(props: {
   }, [props.value]);
   return (
     <CardRow
-      accessibilityLabel={gt("Something else")}
+      accessible={false}
       selected={props.active}
       disabled={props.disabled}
       onPress={() => ref.current?.focus()}
@@ -397,13 +398,13 @@ function CustomAnswerRow(props: {
         multiline
         submitBehavior="newline"
         placeholder={gt("Something else…")}
-        placeholderTextColor={MatterColors.placeholder as unknown as string}
+        placeholderTextColor={MatterColors.placeholder}
         accessibilityLabel={gt("Your own answer")}
         onChangeText={(text) => {
           native.current = text;
           props.onChange(text);
         }}
-        style={[styles.input, { color: MatterColors.label as unknown as string }]}
+        style={[styles.input, { color: MatterColors.label }]}
       />
     </CardRow>
   );
@@ -445,10 +446,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
   const answer = props.item.questionAnswer;
   const questions = props.item.questions;
   if (!answer) {
-    const ended =
-      props.item.status === "cancelled" ||
-      props.item.status === "interrupted" ||
-      props.item.status === "completed";
+    const ended = !["idle", "pending", "running", "waiting"].includes(props.item.status);
     return (
       <SettledRow
         symbol="questionmark.bubble"

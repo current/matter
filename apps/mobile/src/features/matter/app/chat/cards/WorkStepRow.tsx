@@ -20,7 +20,8 @@ import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../../ui/tokens";
+import { useMatterTextScale } from "../../../kit/useMatterTextScale";
+import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
@@ -51,7 +52,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const gt = useGT();
   const m = useMessages();
   const transcript = useChatTranscript();
-  const scale = useMatterGlyphScale();
+  const scale = useMatterTextScale();
   const large = useAccessibilityTextSize();
   const [open, setOpen] = useState(false);
   const { item } = props.entry;
@@ -59,7 +60,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const failed = item.status === "failed";
   const label = chatWorkLabel(item, transcript.workspaceRoot, m);
   const opens = turnItemHasDetail(item);
-  const glyph = 13 * Math.min(scale, 1.8);
+  const glyph = 13 * scale;
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
     item.type === "command_execution" && item.exitCode !== undefined && item.exitCode !== 0

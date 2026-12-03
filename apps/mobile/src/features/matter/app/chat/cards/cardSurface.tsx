@@ -4,7 +4,12 @@ import { Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from "re
 
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, useMatterGlyphScale } from "../../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useAccessibilityTextSize,
+  useMatterGlyphScale,
+} from "../../ui/tokens";
 
 /** Cards sit on the chat's grey ground a step lighter, as a grouped cell sits on its list. */
 export const CARD_RADIUS = 22;
@@ -32,8 +37,10 @@ export function CardHeader(props: {
   readonly trailing?: ReactNode;
 }) {
   const scale = useMatterGlyphScale();
+  const large = useAccessibilityTextSize();
   const tile = 28 * Math.min(scale, 1.5);
-  return (
+  // At accessibility sizes the trailing control goes under the title, or it squeezes it to a word.
+  const header = (
     <View style={styles.header}>
       <View
         style={[
@@ -56,6 +63,13 @@ export function CardHeader(props: {
           </MText>
         ) : null}
       </View>
+      {large ? null : props.trailing}
+    </View>
+  );
+  if (!large || !props.trailing) return header;
+  return (
+    <View style={styles.headerStack}>
+      {header}
       {props.trailing}
     </View>
   );
@@ -70,24 +84,28 @@ export function CardRow(props: {
   readonly accessibilityRole?: "button" | "radio" | "checkbox";
   readonly accessibilityLabel?: string;
   readonly accessibilityHint?: string;
+  /** False when the row holds its own accessible control, such as a text field. */
+  readonly accessible?: boolean;
   readonly style?: ViewStyle;
 }) {
   return (
     <Pressable
+      accessible={props.accessible}
       accessibilityRole={props.accessibilityRole ?? "button"}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityHint={props.accessibilityHint}
       accessibilityState={{
         disabled: props.disabled === true,
-        ...(props.accessibilityRole === "radio" || props.accessibilityRole === "checkbox"
-          ? { checked: props.selected === true }
-          : {}),
+        ...(props.accessibilityRole === "radio"
+          ? { selected: props.selected === true }
+          : props.accessibilityRole === "checkbox"
+            ? { checked: props.selected === true }
+            : {}),
       }}
       disabled={props.disabled || !props.onPress}
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.row,
-        props.selected ? styles.rowSelected : null,
         { opacity: props.disabled ? 0.45 : pressed ? 0.6 : 1 },
         props.style,
       ]}
@@ -113,6 +131,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
   tile: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
   headerText: { flex: 1, minWidth: 0 },
+  headerStack: { gap: 4, alignItems: "flex-start" },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -121,10 +140,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginHorizontal: -12,
-    borderRadius: 14,
+    // Concentric with the card: the row sits 4pt inside its 22pt corner.
+    borderRadius: CARD_RADIUS - 4,
     borderCurve: "continuous",
   },
-  rowSelected: { backgroundColor: MatterColors.fill },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: MatterColors.separator,

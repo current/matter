@@ -8,7 +8,7 @@ import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-lo
 import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-const LIVE: ReadonlySet<string> = new Set(["pending", "running"]);
+const LIVE: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);
 const TOOL_TYPES: ReadonlySet<string> = new Set([
   "command_execution",
   "file_change",

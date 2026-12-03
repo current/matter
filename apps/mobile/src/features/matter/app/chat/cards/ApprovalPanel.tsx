@@ -279,6 +279,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   buttonFlex: { flexGrow: 1, flexBasis: 120 },
-  number: { width: 16, textAlign: "center" },
+  number: { minWidth: 16, textAlign: "center" },
   buttonLabel: { flexShrink: 1, flexGrow: 1 },
 });

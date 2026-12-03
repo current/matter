@@ -1,20 +1,17 @@
-import type { ProviderApprovalDecision } from "@t3tools/contracts";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type RuntimeRequestId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
 
 import { useEnvironmentScope } from "../../../../../state/session";
 import {
   useQuietThreadStructure,
   useSelectedThreadPendingRequests,
 } from "../../../../../state/use-thread-detail";
-import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
 import { useChatThread } from "../ChatThreadContext";
-import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { APPROVAL_TITLES, approvalOutcome } from "./approvalOptions";
 import { ApprovalPanel } from "./ApprovalPanel";
 import type { MatterChatCardProps } from "./index";
 import { SettledRow } from "./SettledRow";
+import { useApprovalResponder } from "./useApprovalResponder";
 
 type ApprovalItem = Extract<MatterChatCardProps["entry"]["item"], { type: "approval_request" }>;
 
@@ -35,38 +32,15 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
 }
 
 /** Answers one of the chat's waiting approvals; the footer uses it for ones with no turn item. */
-export function PendingApproval(props: { readonly requestId: string }) {
-  const gt = useGT();
+export function PendingApproval(props: { readonly requestId: RuntimeRequestId }) {
   const thread = useChatThread();
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
-  const requests = useSelectedThreadRequests();
-  const [responding, setResponding] = useState<ProviderApprovalDecision | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const approval = requests.activePendingApprovals.find(
+  const approval = useSelectedThreadPendingRequests()?.approvals.find(
     (entry) => entry.requestId === props.requestId,
   );
+  const responder = useApprovalResponder(thread, props.requestId);
   if (!approval) return null;
-  return (
-    <ApprovalPanel
-      approval={approval}
-      canOperate={canOperate}
-      responding={responding}
-      error={error}
-      onRespond={async (decision) => {
-        if (responding !== null) return;
-        setResponding(decision);
-        setError(null);
-        const result = await requests.onRespondToApproval(approval.requestId, decision);
-        setResponding(null);
-        if (result?._tag === "Failure") {
-          errorHaptic();
-          setError(gt("Couldn't send your answer. Try again."));
-        } else if (result) {
-          successHaptic();
-        }
-      }}
-    />
-  );
+  return <ApprovalPanel approval={approval} canOperate={canOperate} {...responder} />;
 }
 
 function SettledApproval(props: { readonly item: ApprovalItem }) {

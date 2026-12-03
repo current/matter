@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { StackActions } from "@react-navigation/native";
 import {
   matterSubagentCounts,
   matterSubagentDetail,
@@ -39,8 +40,12 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   const root = useMatterRootNavigation();
   const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
-  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const { item } = props;
+  // A string, so the row re-renders only when its own batch changes, not with every transcript edit.
+  const batchKey = useAtomValue(
+    environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
+    (entries) => subagentBatch(entries, item.id)?.join(",") ?? null,
+  );
   const tone = matterSubagentTone(item.status);
   const running = tone === "running";
   const title = formatSubagentDisplayTitle(item.title?.trim() || gt("Subagent"));
@@ -60,7 +65,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
         : durationMs !== null
           ? formatDuration(Math.max(0, durationMs), m)
           : null;
-  const batch = subagentBatch(entries, item.id);
+  const batch = batchKey === null ? null : (batchKey.split(",") as SubagentItem["status"][]);
   const mark = 17 * Math.min(scale, 1.6);
   const opens = item.childThreadId !== null;
 
@@ -75,10 +80,13 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
         onPress={() => {
           if (item.childThreadId === null) return;
           selectionHaptic();
-          root.navigate("Chat", {
-            environmentId: String(thread.environmentId),
-            threadId: String(item.childThreadId),
-          });
+          // Push, not navigate: navigating to the focused Chat route would only swap its params.
+          root.dispatch(
+            StackActions.push("Chat", {
+              environmentId: String(thread.environmentId),
+              threadId: String(item.childThreadId),
+            }),
+          );
         }}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
       >
@@ -136,7 +144,6 @@ function BatchSummary(props: { readonly statuses: ReadonlyArray<SubagentItem["st
   const gt = useGT();
   const counts = matterSubagentCounts(props.statuses);
   const parts = [gt("{count} subagents", { count: props.statuses.length })];
-  // Once every one is done the count says it all.
   if (counts.done !== props.statuses.length) {
     if (counts.running > 0) parts.push(gt("{count} running", { count: counts.running }));
     if (counts.done > 0) parts.push(gt("{count} done", { count: counts.done }));
