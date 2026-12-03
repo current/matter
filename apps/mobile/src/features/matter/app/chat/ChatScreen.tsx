@@ -1,7 +1,12 @@
 import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { NavigationRouteContext, StackActions, useRoute } from "@react-navigation/native";
-import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
@@ -67,8 +72,6 @@ function ChatBody(props: { readonly chat: ChatParams }) {
     environmentId: EnvironmentId.make(props.chat.environmentId),
     threadId: ThreadId.make(props.chat.threadId),
   };
-  // Subscribing keeps the thread loaded and streaming while it is open.
-  useEnvironmentThread(thread.environmentId, thread.threadId);
   const canReply = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   // The selection catches up with a new chat a beat late; the chat's own thread knows its folder.
@@ -96,6 +99,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
 
   return (
     <ThreadInspectorNavigationContext value={openLinkedThread}>
+      <KeepThreadLoaded thread={thread} />
       <View style={styles.screen}>
         <ChatTranscript
           thread={thread}
@@ -122,6 +126,15 @@ function ChatBody(props: { readonly chat: ChatParams }) {
       </View>
     </ThreadInspectorNavigationContext>
   );
+}
+
+/**
+ * Subscribing keeps the thread loaded and streaming while it is open. The whole thread changes
+ * with every event of a running turn, so the subscription renders nothing of its own.
+ */
+function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
+  useEnvironmentThread(props.thread.environmentId, props.thread.threadId);
+  return null;
 }
 
 const styles = StyleSheet.create({

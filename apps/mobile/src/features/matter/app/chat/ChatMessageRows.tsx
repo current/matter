@@ -252,7 +252,7 @@ function ChatUserRow(props: {
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
-      : transcript.working
+      : props.pending.queued
         ? gt("Queued", { $context: "a sent chat message waiting for the running turn to end" })
         : gt("Sending…");
   const pendingAttachments = props.pending?.attachmentCount ?? 0;

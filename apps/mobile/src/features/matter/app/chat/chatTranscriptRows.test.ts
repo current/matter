@@ -9,7 +9,12 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildChatRows, type ChatPendingMessage, type ChatRowOptions } from "./chatTranscriptRows";
+import {
+  buildChatRows,
+  reuseChatRows,
+  type ChatPendingMessage,
+  type ChatRowOptions,
+} from "./chatTranscriptRows";
 
 const threadId = ThreadId.make("thread");
 const runId = RunId.make("run");
@@ -148,6 +153,7 @@ describe("buildChatRows", () => {
         attachmentCount: 0,
         createdAtMs: 0,
         acknowledged: false,
+        queued: false,
       },
       {
         messageId: "m-next",
@@ -156,6 +162,7 @@ describe("buildChatRows", () => {
         attachmentCount: 1,
         createdAtMs: 1,
         acknowledged: false,
+        queued: false,
       },
     ];
     const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), pending, idle);
@@ -169,5 +176,37 @@ describe("buildChatRows", () => {
       hasCard: (type) => type === "assistant_message",
     });
     expect(rows.map((row) => row.kind)).toEqual(["user", "card"]);
+  });
+});
+
+describe("reuseChatRows", () => {
+  const items = entries([user("u", 0), reasoning("r", 1), command("c", 2), assistant("a", 3)]);
+  const waiting: ChatPendingMessage = {
+    messageId: "m-next",
+    text: "Next",
+    context: undefined,
+    attachmentCount: 0,
+    createdAtMs: 0,
+    acknowledged: false,
+    queued: false,
+  };
+
+  it("hands back the same array when a render changes no row", () => {
+    const first = buildChatRows(items, [waiting], idle);
+    const again = buildChatRows(items, [{ ...waiting }], idle);
+    expect(again).not.toBe(first);
+    expect(reuseChatRows(first, again)).toBe(first);
+  });
+
+  it("keeps the rows that held still when one changes", () => {
+    const first = buildChatRows(items, [], idle);
+    const opened = reuseChatRows(
+      first,
+      buildChatRows(items, [], { ...idle, folds: new Map([["work:r", true]]) }),
+    );
+    expect(opened).not.toBe(first);
+    expect(opened[0]).toBe(first[0]);
+    expect(opened[1]).not.toBe(first[1]);
+    expect(opened.at(-1)).toBe(first.at(-1));
   });
 });
