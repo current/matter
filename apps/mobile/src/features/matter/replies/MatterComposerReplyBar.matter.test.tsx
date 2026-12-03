@@ -110,7 +110,7 @@ describe("MatterSentReplyHeader", () => {
     startReply("user", "Can we refactor this?");
     const sent = takeMatterReplyForSend(threadKey, { text: "Yes", context: undefined });
     const view = render(<MatterSentReplyHeader text={sent.text} context={sent.context} />);
-    expect(view.container.textContent).toBe("you·Can we refactor this?");
+    expect(view.container.textContent).toBe("You·Can we refactor this?");
     act(() => view.container.querySelector("button")!.click());
     expect(pendingThreadMessageJump(threadKey)).toBe("msg-1");
     view.unmount();
