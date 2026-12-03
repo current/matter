@@ -1,11 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+import { useColorScheme } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import { resolveNativeMarkdownTypography } from "../../../../lib/appearancePreferences";
 import { markdownFileEmbedLabel, resolveMarkdownMediaPreview } from "../../../../lib/markdownMedia";
 import { resolveMarkdownLinkPresentation } from "../../../../lib/markdownLinks";
+import { themeColorContrastRatio, themeColorWithContrast } from "../../../../lib/mobileTheme";
 import { tryOpenExternalUrl } from "../../../../lib/openExternalUrl";
 // oxlint-disable-next-line t3code/no-mobile-uniwind-theme-escape-hatches -- the native markdown view takes resolved colors, as in ThreadFeed
 import { useUniwindTheme } from "../../../../lib/useUniwindTheme";
@@ -19,24 +21,32 @@ import { fileRoutePathSegments, resolveFileLinkPath } from "../../../files/fileP
 import { useAppearancePreferences } from "../../../settings/appearance/AppearancePreferencesProvider";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { selectionHaptic } from "../ui/haptics";
+import { CHAT_GROUND_HEX } from "./chatColors";
 
-/** Message text in the theme's markdown colors, at the reader's chosen size. */
+/**
+ * Message text in the theme's markdown colors, at the reader's chosen size. The theme tunes them
+ * for its canvas; on the chat's ground links keep their contrast and rules keep their weight.
+ */
 export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
   const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
+  const ground = CHAT_GROUND_HEX[useColorScheme() === "dark" ? "dark" : "light"];
+  const canvas = theme["--color-thread-canvas"];
+  const onGround = (color: string) =>
+    themeColorWithContrast(color, ground, themeColorContrastRatio(color, canvas));
   return {
     color: theme["--color-md-body"],
     strongColor: theme["--color-md-strong"],
     mutedColor: theme["--color-md-body"],
-    linkColor: theme["--color-md-link"],
+    linkColor: themeColorWithContrast(theme["--color-md-link"], [ground, canvas]),
     inlineCodeColor: theme["--color-foreground-secondary"],
     codeColor: theme["--color-md-code-text"],
     codeBackgroundColor: theme["--color-md-code-bg"],
     codeBlockBackgroundColor: theme["--color-md-code-bg"],
     fileTextColor: theme["--color-md-code-text"],
-    quoteMarkerColor: theme["--color-md-blockquote-border"],
-    dividerColor: theme["--color-md-hr"],
+    quoteMarkerColor: onGround(theme["--color-md-blockquote-border"]),
+    dividerColor: onGround(theme["--color-md-hr"]),
     fontSize: typography.fontSize,
     lineHeight: typography.lineHeight,
     headingFontSizes: typography.headingFontSizes,
