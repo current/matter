@@ -4,12 +4,9 @@ import { createV5StackNavigator } from "../../../../native/createV5StackNavigato
 import { useMatterDesignMachines } from "../api/matterDesign";
 import { CanvasScreen } from "../canvas/CanvasScreen";
 import { ChatsScreen } from "../chats/ChatsScreen";
-import { MachineScreen } from "../machines/MachineScreen";
-import { MachinesScreen } from "../machines/MachinesScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
 import { SearchScreen } from "../search/SearchScreen";
-import { DeveloperScreen } from "../settings/DeveloperScreen";
-import { SettingsScreen } from "../settings/SettingsScreen";
+import { MatterSettingsTab } from "../settings/MatterSettingsTab";
 import { TasksScreen } from "../tasks/TasksScreen";
 import { UsageScreen } from "../usage/UsageScreen";
 import { createMatterTabNavigator } from "./createMatterTabNavigator";
@@ -18,7 +15,6 @@ import type {
   ChatsStackParamList,
   MatterTabParamList,
   SearchStackParamList,
-  SettingsStackParamList,
   TasksStackParamList,
 } from "./matterRoutes";
 import { pageOptions, rootPageOptions } from "./matterScreenOptions";
@@ -27,7 +23,6 @@ const Tab = createMatterTabNavigator<MatterTabParamList>();
 const ChatsStack = createV5StackNavigator<ChatsStackParamList>();
 const TasksStack = createV5StackNavigator<TasksStackParamList>();
 const CanvasStack = createV5StackNavigator<CanvasStackParamList>();
-const SettingsStack = createV5StackNavigator<SettingsStackParamList>();
 const SearchStack = createV5StackNavigator<SearchStackParamList>();
 
 function ChatsTab() {
@@ -72,40 +67,6 @@ function CanvasTab() {
         options={rootPageOptions(gt("Canvas"))}
       />
     </CanvasStack.Navigator>
-  );
-}
-
-function SettingsTab() {
-  const gt = useGT();
-  return (
-    <SettingsStack.Navigator>
-      <SettingsStack.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={rootPageOptions(gt("Settings"))}
-      />
-      <SettingsStack.Screen
-        name="Machines"
-        component={MachinesScreen}
-        options={pageOptions(gt("Machines"))}
-      />
-      <SettingsStack.Screen name="Machine" component={MachineScreen} options={pageOptions("")} />
-      <SettingsStack.Screen
-        name="Developer"
-        component={DeveloperScreen}
-        options={pageOptions(gt("Developer"))}
-      />
-      <SettingsStack.Screen
-        name="PullRequests"
-        component={PullRequestsScreen}
-        options={pageOptions(gt("Pull Requests"))}
-      />
-      <SettingsStack.Screen
-        name="Usage"
-        component={UsageScreen}
-        options={pageOptions(gt("Usage"))}
-      />
-    </SettingsStack.Navigator>
   );
 }
 
@@ -155,7 +116,7 @@ export function MatterTabs() {
       ) : null}
       <Tab.Screen
         name="SettingsTab"
-        component={SettingsTab}
+        component={MatterSettingsTab}
         options={{ title: gt("Settings"), icon: "gearshape", selectedIcon: "gearshape.fill" }}
       />
       <Tab.Screen

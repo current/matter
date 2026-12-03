@@ -7,10 +7,14 @@ import type {
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
+import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
+
 export type ChatParams = { readonly environmentId: string; readonly threadId: string };
 export type PairMachineParams = {
   readonly pairingUrl?: string;
   readonly autoConnect?: string;
+  /** Pair another address for this saved machine instead of adding a new one. */
+  readonly routeFor?: string;
 };
 
 export type ChatsStackParamList = {
@@ -21,14 +25,7 @@ export type ChatsStackParamList = {
 };
 export type TasksStackParamList = { Tasks: undefined };
 export type CanvasStackParamList = { Canvas: undefined };
-export type SettingsStackParamList = {
-  Settings: undefined;
-  Machines: undefined;
-  Machine: { readonly environmentId: string };
-  Developer: undefined;
-  PullRequests: undefined;
-  Usage: undefined;
-};
+export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
 export type MatterTabParamList = {

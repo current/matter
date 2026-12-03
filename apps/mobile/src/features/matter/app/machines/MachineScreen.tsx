@@ -1,40 +1,74 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { environmentPresentations } from "../../../../state/presentation";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
+import { useConnectionDiagnosis } from "../../../connection/ConnectionDiagnosisDetails";
 import { useConnectionController } from "../../../connection/useConnectionController";
 import { useRetryEnvironment } from "../../../connection/useRetryEnvironment";
 import {
   useMatterNavigation,
+  useMatterRootNavigation,
   useMatterRoute,
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { successHaptic } from "../ui/haptics";
+import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
+import {
+  MachineDiagnosisSection,
+  MachineLinkedSection,
+  MachinePullRequestRoutingSection,
+} from "./MachineConnectionSections";
+import { MachinePermissionsSection, MachineRoutesSection } from "./MachineRoutesSection";
 import { machineStatus } from "./machineStatus";
+import { MachineUpdatesSections } from "./MachineUpdatesSection";
 
-/** One machine: its connection, an on/off switch that keeps it saved, rename and remove. */
+/**
+ * One machine: how it's reached, what this device may do there, Matter and provider updates on
+ * it, and rename, switch off or remove it here.
+ */
 export function MachineScreen() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useMatterNavigation<SettingsStackParamList>();
+  const root = useMatterRootNavigation();
   const route = useMatterRoute<SettingsStackParamList, "Machine">();
   const controller = useConnectionController();
   const retry = useRetryEnvironment();
   const { connectedEnvironments } = useRemoteConnectionStatus();
   const environmentId = route.params.environmentId as EnvironmentId;
   const machine = connectedEnvironments.find((entry) => entry.environmentId === environmentId);
+  const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
+  const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
   const title = machine?.environmentLabel ?? gt("Machine");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title follows a rename, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
 
-  if (!machine) return <MGroupedScreen>{null}</MGroupedScreen>;
-  const status = machineStatus(machine, m);
+  if (!machine) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="desktopcomputer.trianglebadge.exclamationmark"
+          title={gt("Machine Removed")}
+          description={gt("This machine is no longer saved on this device.")}
+        />
+      </MGroupedScreen>
+    );
+  }
+  const awaitingApproval = machine.isEnabled && presentation?.connection.awaitingApproval === true;
+  const status = awaitingApproval
+    ? { label: gt("Waiting for Approval"), tone: "needs" as const }
+    : machineStatus(machine, m);
+  const connected = machine.isEnabled && machine.connectionState === "connected";
+  const outdated = presentation?.entry.serverUpdateRequired === true;
+  const failing = machine.connectionState === "error" || machine.connectionState === "unsupported";
   const remove = () =>
     Dialog.confirm({
       title: gt("Remove from this device?"),
@@ -67,22 +101,31 @@ export function MachineScreen() {
         });
       },
     });
-  const failing = machine.connectionState === "error" || machine.connectionState === "unsupported";
   return (
     <MGroupedScreen>
       <MSection
         footer={
-          failing && machine.connectionError
-            ? machine.connectionErrorTraceId
-              ? `${machine.connectionError}\n${gt("Trace {id}", { id: machine.connectionErrorTraceId })}`
-              : machine.connectionError
-            : undefined
+          awaitingApproval
+            ? gt(
+                "Approve this device on {name}: Matter → Settings → Sharing & access. It connects as soon as you do.",
+                { name: machine.environmentLabel },
+              )
+            : failing && machine.connectionError
+              ? machine.connectionErrorTraceId
+                ? `${machine.connectionError}\n${gt("Trace {id}", { id: machine.connectionErrorTraceId })}`
+                : machine.connectionError
+              : machine.isRelayManaged
+                ? gt("Managed by {product}. Its routes update automatically.", {
+                    product: "Matter Connect",
+                  })
+                : undefined
         }
       >
-        <MRow
-          leading={<MStatusDot tone={status.tone} />}
-          title={gt("Status")}
-          value={status.label}
+        <MRow leading={<MStatusDot tone={status.tone} />} title={status.label} />
+        <MSwitchRow
+          title={gt("Use This Machine")}
+          value={machine.isEnabled}
+          onValueChange={(enabled) => void controller.setEnvironmentEnabled(environmentId, enabled)}
         />
         {machine.isEnabled && machine.connectionState !== "connected" ? (
           <MRow
@@ -96,23 +139,30 @@ export function MachineScreen() {
           />
         ) : null}
       </MSection>
-      <MSection header={gt("Connection")}>
-        <MRow
-          title={gt("Address")}
-          value={machine.isRelayManaged ? "Matter Connect" : machine.displayUrl}
-        />
-        <MRow
-          title={gt("Route")}
-          value={machine.isRelayManaged ? gt("Managed relay") : gt("Local network or tailnet")}
-        />
-      </MSection>
-      <MSection footer={gt("Switch a machine off to stop syncing it without forgetting it.")}>
-        <MSwitchRow
-          title={gt("Use This Machine")}
-          value={machine.isEnabled}
-          onValueChange={(enabled) => void controller.setEnvironmentEnabled(environmentId, enabled)}
-        />
-      </MSection>
+      {diagnosis ? (
+        <MachineDiagnosisSection hostLabel={machine.environmentLabel} diagnosis={diagnosis} />
+      ) : null}
+      <MachineRoutesSection
+        environmentId={environmentId}
+        connected={connected}
+        onAddRoute={() => root.navigate("PairMachine", { routeFor: environmentId })}
+      />
+      <MachineUpdatesSections
+        environmentId={environmentId}
+        label={machine.environmentLabel}
+        connected={connected}
+        outdated={outdated}
+      />
+      <MachinePermissionsSection
+        environmentId={environmentId}
+        connected={connected}
+        onOpen={() => navigation.navigate("MachinePermissions", { environmentId })}
+      />
+      <MachinePullRequestRoutingSection environmentId={environmentId} />
+      <MachineLinkedSection
+        environmentId={environmentId}
+        environmentLabel={machine.environmentLabel}
+      />
       <MSection>
         {machine.isRelayManaged ? null : (
           <MRow action title={gt("Rename…")} accessory="none" onPress={rename} />

@@ -1,0 +1,635 @@
+import { useAtomValue } from "@effect/atom-react";
+import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import { useFocusEffect } from "@react-navigation/native";
+import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
+import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
+import {
+  AuthOrchestrationOperateScope,
+  resolveEnvironmentMachineKind,
+  scheduledTaskThreadMode,
+  type ProjectId,
+  type ScheduledTask,
+} from "@t3tools/contracts";
+import type { SFSymbol } from "expo-symbols";
+import { useGT, useLocale, useMessages } from "gt-react-native";
+import { useEffectEvent, useLayoutEffect, useState } from "react";
+import { AppState, Pressable, PlatformColor, StyleSheet, useColorScheme, View } from "react-native";
+
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
+import * as Dialog from "../../../../../components/ui/Dialog";
+import { tryCopyTextWithHaptic } from "../../../../../lib/copyTextWithHaptic";
+import { useEnvironmentQuery } from "../../../../../state/query";
+import { serverEnvironment } from "../../../../../state/server";
+import { readEnvironmentScope, usePreparedConnection } from "../../../../../state/session";
+import { useAtomCommand } from "../../../../../state/use-atom-command";
+import { useScheduledTaskEditor } from "../../../../settings/scheduled-task-editor";
+import { editDraft } from "../../../../settings/scheduledTaskDraft";
+import { formatNextScheduledTaskRun } from "../../../../settings/scheduledTaskPresentation";
+import {
+  useSettingsEnvironmentFilter,
+  type SettingsTarget,
+} from "../../../../settings/settings-environment-filter";
+import { settingsTargetsForProject } from "../../../../settings/settings-environment-filter.logic";
+import { useMatterNavigation, useMatterRootNavigation } from "../../navigation/matterRoutes";
+import { errorHaptic, successHaptic } from "../../ui/haptics";
+import { MButton } from "../../ui/MButton";
+import { MEmptyState } from "../../ui/MEmptyState";
+import { MRow, MSection } from "../../ui/MList";
+import { MGroupedScreen } from "../../ui/MScreen";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterSpace, useMatterTint } from "../../ui/tokens";
+import { MNoteRow } from "../kit/MSettingsRows";
+import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { describeSchedule } from "./scheduledTaskFormat";
+
+const PRESSED = PlatformColor("systemGray4");
+
+const SCHEDULE_SYMBOL: Record<ScheduledTask["schedule"]["type"], SFSymbol> = {
+  fixed_time: "clock",
+  once: "calendar",
+  interval: "arrow.clockwise",
+  webhook: "bolt.horizontal",
+};
+
+type TaskAction = "edit" | "thread" | "run" | "toggle" | "copy" | "rotate" | "delete";
+
+/** Every connected machine's scheduled tasks, filtered by the bar's machine and project menu. */
+export function ScheduledTasksScreen() {
+  const gt = useGT();
+  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
+  const [now, setNow] = useState(Date.now);
+  useFocusEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const timer = setInterval(updateNow, 60_000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") updateNow();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  });
+  const {
+    availableTargets,
+    selectedTargets,
+    selectedIds,
+    selectAll,
+    toggleEnvironment,
+    selectableProjectGroups,
+    selectedProjectKey,
+    selectProject,
+    projectGroups,
+  } = useSettingsEnvironmentFilter();
+  const selectedGroup = projectGroups.find((group) => group.key === selectedProjectKey);
+  const visibleEnvironments = settingsTargetsForProject(
+    selectedTargets,
+    selectedProjectKey === null ? null : selectedGroup,
+  );
+  const { startEditor, draftForEnvironment } = useScheduledTaskEditor();
+  const newTask = (target: SettingsTarget | undefined) => {
+    if (!target) return;
+    startEditor({
+      environmentId: target.environmentId,
+      environmentLabel: target.label,
+      draft: draftForEnvironment(target.environmentId),
+    });
+    navigation.navigate("ScheduledTask", { environmentId: target.environmentId });
+  };
+  const editTask = (target: SettingsTarget, task: ScheduledTask) => {
+    startEditor({
+      environmentId: target.environmentId,
+      environmentLabel: target.label,
+      draft: editDraft(task),
+    });
+    navigation.navigate("ScheduledTask", { environmentId: target.environmentId, taskId: task.id });
+  };
+
+  const showMachines = availableTargets.length > 1;
+  const showProjects = selectableProjectGroups.length > 0;
+  const filtered = selectedIds !== null || selectedProjectKey !== null;
+  const firstVisible = visibleEnvironments[0];
+  const hasVisible = firstVisible !== undefined;
+  const onNewTask = useEffectEvent(() => newTask(firstVisible));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter menu and New Task are native bar items, set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      unstable_headerRightItems: (): NativeStackHeaderItem[] => [
+        ...(showMachines || showProjects
+          ? [
+              {
+                type: "menu" as const,
+                label: gt("Filter"),
+                icon: {
+                  type: "sfSymbol" as const,
+                  name: filtered
+                    ? ("line.3.horizontal.decrease.circle.fill" as const)
+                    : ("line.3.horizontal.decrease.circle" as const),
+                },
+                menu: {
+                  title: gt("Show Tasks From"),
+                  items: [
+                    ...(showMachines
+                      ? [
+                          {
+                            type: "submenu" as const,
+                            label: gt("Machines"),
+                            inline: true,
+                            items: [
+                              {
+                                type: "action" as const,
+                                label: gt("All Machines"),
+                                state: selectedIds === null ? ("on" as const) : ("off" as const),
+                                onPress: selectAll,
+                              },
+                              ...availableTargets.map((entry) => ({
+                                type: "action" as const,
+                                label: entry.label,
+                                subtitle: entry.displayUrl ?? undefined,
+                                icon: {
+                                  type: "sfSymbol" as const,
+                                  name: ENVIRONMENT_MACHINE_SYMBOLS[
+                                    resolveEnvironmentMachineKind(entry.serverConfig)
+                                  ],
+                                },
+                                state:
+                                  selectedIds !== null && selectedIds.has(entry.environmentId)
+                                    ? ("on" as const)
+                                    : ("off" as const),
+                                keepsMenuPresented: true,
+                                onPress: () => toggleEnvironment(entry.environmentId),
+                              })),
+                            ],
+                          },
+                        ]
+                      : []),
+                    ...(showProjects
+                      ? [
+                          {
+                            type: "submenu" as const,
+                            label: gt("Project"),
+                            inline: true,
+                            items: [
+                              {
+                                type: "action" as const,
+                                label: gt("All Projects"),
+                                state:
+                                  selectedProjectKey === null ? ("on" as const) : ("off" as const),
+                                onPress: () => selectProject(null),
+                              },
+                              ...selectableProjectGroups.map((group) => ({
+                                type: "action" as const,
+                                label: group.label,
+                                subtitle: group.archived ? gt("Archived") : undefined,
+                                state:
+                                  selectedProjectKey === group.key
+                                    ? ("on" as const)
+                                    : ("off" as const),
+                                onPress: () => selectProject(group.key),
+                              })),
+                            ],
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              },
+            ]
+          : []),
+        {
+          type: "button" as const,
+          label: gt("New Task"),
+          icon: { type: "sfSymbol" as const, name: "plus" },
+          disabled: !hasVisible,
+          onPress: () => onNewTask(),
+        },
+      ],
+    });
+  }, [
+    navigation,
+    gt,
+    showMachines,
+    showProjects,
+    filtered,
+    availableTargets,
+    selectedIds,
+    selectAll,
+    toggleEnvironment,
+    selectableProjectGroups,
+    selectedProjectKey,
+    selectProject,
+    hasVisible,
+  ]);
+
+  if (availableTargets.length === 0) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="clock.badge.questionmark"
+          title={gt("No Machines Connected")}
+          description={gt("Connect a machine to view and create scheduled tasks.")}
+        />
+      </MGroupedScreen>
+    );
+  }
+  if (visibleEnvironments.length === 0) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="line.3.horizontal.decrease.circle"
+          title={gt("No Matching Machines")}
+          description={gt("No machines match this filter. Change it in the filter menu.")}
+        />
+      </MGroupedScreen>
+    );
+  }
+  return (
+    <MGroupedScreen>
+      {visibleEnvironments.map((environment) => (
+        <EnvironmentTasks
+          key={environment.environmentId}
+          environment={environment}
+          now={now}
+          showHeader={showMachines}
+          alone={visibleEnvironments.length === 1}
+          projectIds={
+            selectedProjectKey === null
+              ? null
+              : (selectedGroup?.members
+                  .filter((member) => member.project.environmentId === environment.environmentId)
+                  .map((member) => member.project.id) ?? [])
+          }
+          onNew={() => newTask(environment)}
+          onEdit={(task) => editTask(environment, task)}
+        />
+      ))}
+    </MGroupedScreen>
+  );
+}
+
+function EnvironmentTasks(props: {
+  readonly environment: SettingsTarget;
+  readonly now: number;
+  readonly showHeader: boolean;
+  readonly alone: boolean;
+  readonly projectIds: readonly ProjectId[] | null;
+  readonly onNew: () => void;
+  readonly onEdit: (task: ScheduledTask) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  const root = useMatterRootNavigation();
+  const environmentId = props.environment.environmentId;
+  const tasks = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  );
+  const visibleTasks = tasks.data?.tasks.filter(
+    (task) => props.projectIds === null || props.projectIds.includes(task.projectId),
+  );
+  const canOperate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
+  );
+  const setEnabled = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
+    label: "scheduled task enabled",
+    reportFailure: false,
+  });
+  const runNow = useAtomCommand(serverEnvironment.runScheduledTaskNow, {
+    label: "scheduled task run",
+    reportFailure: false,
+  });
+  const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
+    label: "scheduled task delete",
+    reportFailure: false,
+  });
+  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
+    label: "scheduled task rotate webhook token",
+    reportFailure: false,
+  });
+  const preparedConnection = usePreparedConnection(environmentId);
+  const httpBaseUrl =
+    preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
+
+  const report = (title: string, result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      errorHaptic();
+      Dialog.alert(title, String(squashAtomCommandFailure(result)));
+      return false;
+    }
+    return result._tag === "Success";
+  };
+  const operate = (run: () => Promise<boolean>) => {
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    void run();
+  };
+
+  const act = (task: ScheduledTask, action: TaskAction) => {
+    if (action === "edit") return props.onEdit(task);
+    if (action === "thread") {
+      if (task.threadId !== null)
+        root.navigate("Chat", { environmentId, threadId: String(task.threadId) });
+      return;
+    }
+    if (action === "copy") {
+      const resolved =
+        task.schedule.type === "webhook" && task.webhook
+          ? webhookAddress(task.webhook, httpBaseUrl, m)
+          : null;
+      if (resolved?.copyable) void tryCopyTextWithHaptic(resolved.address);
+      return;
+    }
+    if (action === "run")
+      return operate(async () => {
+        const ok = report(
+          gt("Could Not Run Task"),
+          await runNow({ environmentId, input: { id: task.id } }),
+        );
+        if (ok) successHaptic();
+        return ok;
+      });
+    if (action === "toggle")
+      return operate(async () =>
+        report(
+          gt("Could Not Update Task"),
+          await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } }),
+        ),
+      );
+    if (action === "rotate")
+      return Dialog.confirm({
+        title: gt("Rotate URL?"),
+        message: gt("The current URL stops working immediately."),
+        confirmText: gt("Rotate", { $context: "verb, replace the webhook URL" }),
+        destructive: true,
+        onConfirm: () =>
+          operate(async () =>
+            report(
+              gt("Could Not Rotate URL"),
+              await rotate({ environmentId, input: { id: task.id } }),
+            ),
+          ),
+      });
+    Dialog.confirm({
+      title: gt("Delete Task?"),
+      message: task.title,
+      confirmText: gt("Delete"),
+      destructive: true,
+      onConfirm: () =>
+        operate(async () =>
+          report(
+            gt("Could Not Delete Task"),
+            await remove({ environmentId, input: { id: task.id } }),
+          ),
+        ),
+    });
+  };
+
+  const summaryLine = (task: ScheduledTask) => {
+    const schedule = describeSchedule(task, tasks.data?.timeZone, m, locale);
+    if (!task.enabled) return gt("{schedule} · Paused", { schedule });
+    return task.nextRunAt
+      ? gt("{schedule} · {nextRun}", {
+          schedule,
+          nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m),
+        })
+      : schedule;
+  };
+
+  if (props.alone && visibleTasks?.length === 0) {
+    return (
+      <MEmptyState
+        symbol="clock.badge"
+        title={
+          props.projectIds === null ? gt("No Scheduled Tasks") : gt("No Tasks in This Project")
+        }
+        description={gt("Scheduled tasks run a prompt on a timer or when a webhook arrives.")}
+      >
+        <MButton
+          title={gt("New Task")}
+          icon="plus"
+          size="small"
+          variant="tinted"
+          onPress={props.onNew}
+        />
+      </MEmptyState>
+    );
+  }
+
+  return (
+    <MSection
+      header={props.showHeader ? props.environment.label : undefined}
+      footer={
+        !canOperate && tasks.data
+          ? gt("This device can view scheduled tasks on this machine but can't change them.")
+          : undefined
+      }
+    >
+      {tasks.error ? (
+        <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
+          {tasks.error}
+        </MNoteRow>
+      ) : null}
+      {!tasks.error && !tasks.data ? (
+        <MRow title={gt("Loading Tasks…")} accessory="spinner" />
+      ) : null}
+      {visibleTasks?.length === 0 ? (
+        <MNoteRow>
+          {props.projectIds === null
+            ? gt("No scheduled tasks yet.")
+            : gt("No tasks in this project.")}
+        </MNoteRow>
+      ) : null}
+      {visibleTasks?.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          summary={summaryLine(task)}
+          canOperate={canOperate}
+          canCopy={
+            task.schedule.type === "webhook" &&
+            task.webhook !== undefined &&
+            webhookAddress(task.webhook, httpBaseUrl, m).copyable
+          }
+          onAction={(action) => act(task, action)}
+        />
+      ))}
+    </MSection>
+  );
+}
+
+function TaskRow(props: {
+  readonly task: ScheduledTask;
+  readonly summary: string;
+  readonly canOperate: boolean;
+  readonly canCopy: boolean;
+  readonly onAction: (action: TaskAction) => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const scheme = useColorScheme();
+  const { task } = props;
+  const webhook = task.schedule.type === "webhook";
+  const locked = props.canOperate ? undefined : { disabled: true };
+  const actions: MenuAction[] = [
+    {
+      id: "main",
+      title: "",
+      displayInline: true,
+      subactions: [
+        { id: "edit", title: gt("Edit"), image: "pencil" },
+        ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
+          ? [{ id: "thread", title: gt("Open Thread"), image: "bubble.left.and.text.bubble.right" }]
+          : []),
+        ...(webhook
+          ? []
+          : [{ id: "run", title: gt("Run Now"), image: "play", attributes: locked }]),
+        {
+          id: "toggle",
+          title: task.enabled ? gt("Pause") : gt("Resume"),
+          image: task.enabled ? "pause" : "play.circle",
+          attributes: locked,
+        },
+      ],
+    },
+    ...(webhook
+      ? [
+          {
+            id: "webhook",
+            title: "",
+            displayInline: true,
+            subactions: [
+              {
+                id: "copy",
+                title: gt("Copy Webhook URL"),
+                image: "doc.on.doc",
+                attributes: props.canCopy ? undefined : { disabled: true },
+              },
+              {
+                id: "rotate",
+                title: gt("Rotate URL"),
+                image: "arrow.triangle.2.circlepath",
+                attributes: locked,
+              },
+            ],
+          },
+        ]
+      : []),
+    {
+      id: "danger",
+      title: "",
+      displayInline: true,
+      subactions: [
+        {
+          id: "delete",
+          title: gt("Delete"),
+          image: "trash",
+          attributes: { destructive: true, ...locked },
+        },
+      ],
+    },
+  ];
+  const onPressAction = ({ nativeEvent }: { nativeEvent: { event: string } }) => {
+    const action = nativeEvent.event;
+    if (
+      action === "edit" ||
+      action === "thread" ||
+      action === "run" ||
+      action === "toggle" ||
+      action === "copy" ||
+      action === "rotate" ||
+      action === "delete"
+    )
+      props.onAction(action);
+  };
+  const theme = scheme === "dark" ? "dark" : "light";
+
+  return (
+    <MenuView
+      actions={actions}
+      themeVariant={theme}
+      shouldOpenOnLongPress
+      onPressAction={onPressAction}
+    >
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={task.title}
+          accessibilityHint={gt("Opens the task. Touch and hold for more actions.")}
+          onPress={() => props.onAction("edit")}
+          style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
+        >
+          <View style={styles.glyph}>
+            <MSymbol
+              name={SCHEDULE_SYMBOL[task.schedule.type]}
+              size={18}
+              weight="medium"
+              tintColor={task.enabled ? tint : undefined}
+              color="tertiaryLabel"
+            />
+          </View>
+          <View style={styles.text}>
+            <MText color={task.enabled ? "label" : "secondaryLabel"}>{task.title}</MText>
+            <MText variant="footnote" color="secondaryLabel">
+              {props.summary}
+            </MText>
+            {task.blockedByPolicy ? (
+              <MText variant="footnote" color="orange">
+                {task.blockedByPolicy}
+              </MText>
+            ) : null}
+            {task.lastRunError ? (
+              <MText variant="footnote" color="red" numberOfLines={3}>
+                {gt("Last run failed: {error}", { error: task.lastRunError })}
+              </MText>
+            ) : null}
+          </View>
+        </Pressable>
+        <MenuView
+          actions={actions}
+          themeVariant={theme}
+          shouldOpenOnLongPress={false}
+          isAnchoredToRight
+          onPressAction={onPressAction}
+        >
+          <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={gt("Actions for {title}", { title: task.title })}
+            style={styles.more}
+          >
+            <MSymbol name="ellipsis.circle" size={22} tintColor={tint} />
+          </View>
+        </MenuView>
+      </View>
+    </MenuView>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "stretch" },
+  main: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: MatterSpace.rowMinHeight + 8,
+    paddingLeft: 16,
+    paddingRight: 4,
+    paddingVertical: MatterSpace.rowVertical,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  glyph: { width: 24, alignItems: "center", alignSelf: "flex-start", paddingTop: 1 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  more: {
+    width: MatterSpace.hit,
+    flex: 1,
+    marginRight: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

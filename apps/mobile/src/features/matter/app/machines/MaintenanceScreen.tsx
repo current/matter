@@ -1,0 +1,169 @@
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+import { useGT } from "gt-react-native";
+
+import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
+import { serverEnvironment } from "../../../../state/server";
+import { useAtomCommand } from "../../../../state/use-atom-command";
+import type { SettingsTarget } from "../../../settings/settings-environment-filter";
+import { MNoteRow } from "../settings/kit/MSettingsRows";
+import { useMatterServerSettings } from "../settings/kit/useMatterServerSettings";
+import { useSettingsScopeMenu } from "../settings/kit/useSettingsScopeMenu";
+import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MRow, MSection, MSwitchRow } from "../ui/MList";
+import { MGroupedScreen } from "../ui/MScreen";
+
+/**
+ * Keeping machines healthy: database space to reclaim, each machine's Matter and provider
+ * updates, and how they behave around updates and sleep.
+ */
+export function MaintenanceScreen() {
+  const gt = useGT();
+  const navigation = useMatterNavigation<SettingsStackParamList>();
+  useSettingsScopeMenu({ projects: false });
+  const settings = useMatterServerSettings(["continueThreadsAfterServerUpdate"]);
+  const { selectedTargets, managedSubtitle } = settings;
+  if (selectedTargets.length === 0) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="wrench.and.screwdriver"
+          title={gt("No Machines Connected")}
+          description={gt("Connect a machine to manage its updates and storage.")}
+        />
+      </MGroupedScreen>
+    );
+  }
+  return (
+    <MGroupedScreen>
+      {settings.managedOrganizations.length > 0 ? (
+        <MSection>
+          <MNoteRow symbol="building.2">
+            {gt("Some settings are managed by {organizations} and can't be changed here.", {
+              organizations: settings.managedOrganizations.join(", "),
+            })}
+          </MNoteRow>
+        </MSection>
+      ) : null}
+      <DatabaseStorageSection
+        targets={selectedTargets.filter(
+          (target) => target.serverConfig.environment.capabilities.databaseStorage === true,
+        )}
+      />
+      <MSection
+        header={gt("Software Updates")}
+        footer={gt("Check for and install Matter and provider updates on each machine.")}
+      >
+        {selectedTargets.map((target) => (
+          <MRow
+            key={target.environmentId}
+            title={target.label}
+            subtitle={gt("Matter {version}", {
+              version: target.serverConfig.environment.serverVersion,
+            })}
+            onPress={() => navigation.navigate("Machine", { environmentId: target.environmentId })}
+          />
+        ))}
+      </MSection>
+      <MSection header={gt("Updates")}>
+        <MSwitchRow
+          title={gt("Check Provider Updates")}
+          subtitle={managedSubtitle(
+            "enableProviderUpdateChecks",
+            gt(
+              "Look for newer provider CLIs and model catalogs. When off, new models may not appear.",
+            ),
+          )}
+          value={settings.uniform("enableProviderUpdateChecks") ?? false}
+          disabled={settings.disabledFor("enableProviderUpdateChecks")}
+          onValueChange={(value) => settings.write({ enableProviderUpdateChecks: value })}
+        />
+        <MSwitchRow
+          title={gt("Continue After Restart")}
+          subtitle={managedSubtitle(
+            "continueThreadsAfterServerUpdate",
+            gt("Resume interrupted threads after an update or restart."),
+          )}
+          value={settings.uniform("continueThreadsAfterServerUpdate") ?? false}
+          disabled={settings.disabledFor("continueThreadsAfterServerUpdate")}
+          onValueChange={(value) => settings.write({ continueThreadsAfterServerUpdate: value })}
+        />
+      </MSection>
+      <MSection
+        footer={managedSubtitle(
+          "keepAwakeWhileAgentsWork",
+          gt(
+            "Stops the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+          ),
+        )}
+      >
+        <MSwitchRow
+          title={gt("Keep Awake While Agents Work")}
+          value={settings.uniform("keepAwakeWhileAgentsWork") ?? false}
+          disabled={settings.disabledFor("keepAwakeWhileAgentsWork")}
+          onValueChange={(value) => settings.write({ keepAwakeWhileAgentsWork: value })}
+        />
+      </MSection>
+    </MGroupedScreen>
+  );
+}
+
+/** Suggests `t3 doctor` on each machine whose database still holds at least 1 GiB of freed pages. */
+function DatabaseStorageSection(props: { readonly targets: readonly SettingsTarget[] }) {
+  const gt = useGT();
+  const recommendations = useAtomValue(
+    serverEnvironment.databaseCompactionRecommendations(
+      JSON.stringify(props.targets.map((target) => target.environmentId)),
+    ),
+  );
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const updatePreferences = useAtomCommand(saveMobilePreferences);
+  const dismissed = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.dismissedDatabaseStorageNotices ?? [])
+    : [];
+  const visible = recommendations.filter(
+    (recommendation) => !dismissed.includes(recommendation.environmentId),
+  );
+  if (visible.length === 0) return null;
+  return (
+    <MSection
+      header={gt("Reclaim Database Space")}
+      footer={gt(
+        "These databases still hold space freed by history cleanup. Tap one to copy its command, then run it on that machine. It restarts the background service; quit the desktop app first if it hosts the machine.",
+      )}
+    >
+      {visible.map(({ environmentId, status }) => (
+        <MRow
+          key={environmentId}
+          title={
+            props.targets.find((target) => target.environmentId === environmentId)?.label ?? ""
+          }
+          subtitle={status.compactCommand}
+          value={gt("{size} GB", { size: (status.reclaimableBytes / 1024 ** 3).toFixed(1) })}
+          accessory="none"
+          accessibilityHint={gt("Copies the command")}
+          onPress={() => copyTextWithHaptic(status.compactCommand, { target: "command" })}
+        />
+      ))}
+      <MRow
+        action
+        title={gt("Dismiss")}
+        accessory="none"
+        onPress={() =>
+          void updatePreferences({
+            transform: (current) => ({
+              dismissedDatabaseStorageNotices: [
+                ...new Set([
+                  ...(current.dismissedDatabaseStorageNotices ?? []),
+                  ...visible.map((recommendation) => recommendation.environmentId),
+                ]),
+              ],
+            }),
+          })
+        }
+      />
+    </MSection>
+  );
+}
