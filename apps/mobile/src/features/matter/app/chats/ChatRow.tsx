@@ -1,17 +1,39 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import type { MatterTimelineRowState } from "@t3tools/client-runtime/matter/timeline-feed";
-import { useMessages } from "gt-react-native";
-import { memo } from "react";
-import { PlatformColor, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { MenuView } from "@react-native-menu/menu";
+import { useGT, useMessages } from "gt-react-native";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  PlatformColor,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type ColorValue,
+} from "react-native";
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
+import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, type MatterColorName } from "../ui/tokens";
+import {
+  MatterColors,
+  useAccessibilityTextSize,
+  useMatterGlyphScale,
+  type MatterColorName,
+} from "../ui/tokens";
+import type { ChatRowActionSet, ChatRowState, ChatSwipeAction } from "./chatRowActions";
 import type { ChatsListEntry } from "./chatsTimeline";
 
-type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
+export type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 
 const STATE_COLOR: Record<MatterTimelineRowState["tone"], MatterColorName> = {
   needs: "orange",
@@ -21,25 +43,63 @@ const STATE_COLOR: Record<MatterTimelineRowState["tone"], MatterColorName> = {
   idle: "secondaryLabel",
 };
 
+/** Mail's swipe tiles: wide enough for a symbol over a one-word label. */
+const TILE_WIDTH = 74;
+const DOT = 9;
+const ICON_TOP = 14;
+
 function stateTime(state: MatterTimelineRowState): string {
   return "elapsed" in state ? state.elapsed : state.age;
 }
 
+// One swiped row at a time, as UITableView keeps it.
+let openRow: SwipeableMethods | null = null;
+
+/** Closes whichever row is swiped open, as a scroll does in Mail. */
+export function closeOpenChatRow() {
+  openRow?.close();
+  openRow = null;
+}
+
 /**
- * A chat in the list: project icon, title, and on line two the provider, project and branch.
- * The trailing edge names what it waits on, how long it has run, or how old it is. Older chats
- * take one line, as the Timeline files them.
+ * A chat in the list. At accessibility sizes the state and time lead line two, so the time
+ * never takes a line of its own. The leading dot marks unread (blue) or waiting on you (orange).
  */
-export const ChatRow = memo(function ChatRow(props: {
+interface ChatRowProps {
   readonly entry: ChatEntry;
   readonly project: EnvironmentProject | undefined;
   readonly selected: boolean;
   readonly margin: number;
+  /** What the row sits on, so a swiped row covers its tiles. */
+  readonly ground: ColorValue;
+  /** A sidebar marks the open chat with an inset rounded highlight, as iPad sidebars do. */
+  readonly inset?: boolean;
   readonly onOpen: (entry: ChatEntry) => void;
-}) {
+  /** Absent where rows only open chats. Read in the row so the memo holds across list updates. */
+  readonly shell?: EnvironmentThreadShell | undefined;
+  readonly actionsFor?: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
+  readonly onAction?: (thread: EnvironmentThreadShell, id: string) => void;
+  /** Line two in place of the provider and branch, such as a message match. */
+  readonly detail?: ReactNode;
+  readonly detailLabel?: string;
+}
+function ChatRowView(props: ChatRowProps) {
+  const gt = useGT();
   const m = useMessages();
-  // Accessibility text sizes stack the time under a wrapping title, as Mail does.
-  const stacked = useWindowDimensions().fontScale >= 1.6;
+  const dark = useColorScheme() === "dark";
+  const swipeable = useRef<SwipeableMethods>(null);
+  // Kept apart from `swipeable`, which React clears before an unmount's cleanup runs.
+  const opened = useRef<SwipeableMethods | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a row that unmounts while open (filtered out, archived elsewhere) must not keep swallowing taps
+  useEffect(() => {
+    const row = opened;
+    return () => {
+      if (openRow !== null && openRow === row.current) openRow = null;
+    };
+  }, []);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const stacked = useAccessibilityTextSize();
+  const dot = Math.round(DOT * Math.min(1.2, useMatterGlyphScale()));
   const { item, state, compact } = props.entry;
   const label = matterTimelineStateLabel(
     { tone: state.tone, needsKind: state.tone === "needs" ? state.kind : null },
@@ -61,71 +121,297 @@ export const ChatRow = memo(function ChatRow(props: {
     <ProviderIcon provider={item.driver ?? undefined} size={iconSize} />
   );
   const quiet = item.settled || item.snoozed;
-  return (
+  const needs = state.tone === "needs";
+  const badge: MatterColorName | null = needs ? "orange" : item.unread ? "blue" : null;
+  const act = (id: string) => {
+    closeOpenChatRow();
+    if (props.shell) props.onAction?.(props.shell, id);
+  };
+  const actionSet =
+    props.shell && props.actionsFor
+      ? props.actionsFor(props.shell, {
+          settled: item.settled,
+          snoozed: item.snoozed,
+          unread: item.unread,
+        })
+      : undefined;
+  const swipeActions = [...(actionSet?.leading ?? []), ...(actionSet?.trailing ?? [])];
+  const highlighted = props.selected || menuOpen;
+  const detailText = compact
+    ? null
+    : (props.detail ??
+      // At accessibility sizes a wrapped line never starts with a separator.
+      ((stacked ? props.entry.detail.replaceAll(" · ", "\u00A0· ") : props.entry.detail) || null));
+  const stateText = (
+    <MText variant="subheadline" color={STATE_COLOR[state.tone]} tabular>
+      {trailing}
+    </MText>
+  );
+
+  const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[item.title, label, props.entry.detail].filter(Boolean).join(", ")}
+      accessibilityLabel={[
+        item.title,
+        item.unread && !needs ? gt("Unread") : null,
+        label,
+        time,
+        props.detailLabel ?? props.entry.detail,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityState={{ selected: props.selected }}
-      onPress={() => props.onOpen(props.entry)}
-      style={({ pressed }) => [
+      accessibilityActions={swipeActions.flatMap((action) =>
+        action.menu ? [] : [{ name: action.id, label: action.label }],
+      )}
+      onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+      onPress={() => {
+        // A tap elsewhere in the same list first closes the swiped row, as Mail does.
+        if (actionSet && openRow) return closeOpenChatRow();
+        props.onOpen(props.entry);
+      }}
+      style={[
         styles.row,
-        { paddingLeft: props.margin, minHeight: compact ? 44 : 66 },
-        pressed || props.selected ? { backgroundColor: PlatformColor("systemGray5") } : null,
+        { paddingLeft: props.margin, minHeight: compact ? 44 : 66, backgroundColor: props.ground },
       ]}
     >
-      {item.unread ? <View style={[styles.unread, { left: props.margin / 2 - 4 }]} /> : null}
-      <View
-        style={[
-          styles.leading,
-          stacked ? styles.leadingTop : null,
-          { width: iconSize, opacity: quiet ? 0.5 : 1 },
-        ]}
-      >
-        {leading}
-      </View>
-      <View
-        style={[
-          styles.body,
-          { paddingRight: props.margin },
-          props.entry.last ? null : styles.separator,
-        ]}
-      >
-        <View style={stacked ? null : styles.line}>
-          <MText
-            numberOfLines={stacked ? 3 : 1}
-            weight={item.unread ? "600" : undefined}
-            color={quiet ? "secondaryLabel" : "label"}
-            style={styles.title}
+      {({ pressed }) => (
+        <>
+          {pressed || highlighted ? (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                props.inset ? styles.insetHighlight : null,
+                {
+                  backgroundColor:
+                    props.inset && props.selected && !pressed
+                      ? MatterColors.fill
+                      : PlatformColor("systemGray5"),
+                },
+              ]}
+            />
+          ) : null}
+          {badge ? (
+            <View
+              accessibilityElementsHidden
+              style={[
+                styles.badge,
+                {
+                  width: dot,
+                  height: dot,
+                  borderRadius: dot / 2,
+                  // At accessibility sizes the icon sits at the top, and the dot stays beside it.
+                  ...(stacked
+                    ? { top: ICON_TOP + iconSize / 2 - dot / 2 }
+                    : { top: "50%", marginTop: -dot / 2 }),
+                  left: Math.max(2, (props.margin - dot) / 2),
+                  backgroundColor: MatterColors[badge],
+                },
+              ]}
+            />
+          ) : null}
+          <View
+            style={[
+              styles.leading,
+              stacked ? styles.leadingTop : null,
+              { width: iconSize, opacity: quiet ? 0.5 : 1 },
+            ]}
           >
-            {item.title}
-          </MText>
-          <MText variant="subheadline" color={STATE_COLOR[state.tone]} tabular>
-            {trailing}
-          </MText>
-        </View>
-        {compact || props.entry.detail.length === 0 ? null : (
-          <MText variant="subheadline" color="secondaryLabel" numberOfLines={stacked ? 2 : 1}>
-            {props.entry.detail}
-          </MText>
-        )}
-      </View>
+            {leading}
+          </View>
+          <View
+            style={[
+              styles.body,
+              { paddingRight: props.margin },
+              props.entry.last || props.inset ? null : styles.separator,
+            ]}
+          >
+            <View style={stacked ? null : styles.line}>
+              <MText
+                numberOfLines={stacked ? 3 : 1}
+                weight={item.unread || needs ? "600" : undefined}
+                color={quiet ? "secondaryLabel" : "label"}
+                style={styles.title}
+              >
+                {item.title}
+              </MText>
+              {stacked ? null : stateText}
+            </View>
+            {stacked ? (
+              // The state leads line two, so it reads first and never sits alone on a line.
+              <MText variant="subheadline" color="secondaryLabel" numberOfLines={4}>
+                {stateText}
+                {detailText ? "\u00A0· " : null}
+                {detailText}
+              </MText>
+            ) : detailText ? (
+              <MText variant="subheadline" color="secondaryLabel" numberOfLines={2}>
+                {detailText}
+              </MText>
+            ) : null}
+          </View>
+        </>
+      )}
     </Pressable>
+  );
+
+  if (!actionSet) return row;
+  return (
+    <ReanimatedSwipeable
+      ref={swipeable}
+      friction={1}
+      leftThreshold={TILE_WIDTH / 2}
+      rightThreshold={TILE_WIDTH / 2}
+      overshootFriction={8}
+      containerStyle={{ backgroundColor: props.ground }}
+      renderLeftActions={
+        actionSet.leading.length === 0
+          ? undefined
+          : (progress) => (
+              <SwipeTiles
+                progress={progress}
+                actions={actionSet.leading}
+                onAction={act}
+                dark={dark}
+              />
+            )
+      }
+      renderRightActions={
+        actionSet.trailing.length === 0
+          ? undefined
+          : (progress) => (
+              <SwipeTiles
+                progress={progress}
+                actions={[...actionSet.trailing].reverse()}
+                onAction={act}
+                dark={dark}
+              />
+            )
+      }
+      onSwipeableWillOpen={() => {
+        opened.current = swipeable.current;
+        if (openRow && openRow !== opened.current) openRow.close();
+        openRow = opened.current;
+      }}
+      onSwipeableClose={() => {
+        if (openRow === opened.current) openRow = null;
+      }}
+    >
+      <MenuView
+        actions={[...actionSet.menu]}
+        title={item.title}
+        themeVariant={dark ? "dark" : "light"}
+        shouldOpenOnLongPress
+        onOpenMenu={() => setMenuOpen(true)}
+        onCloseMenu={() => setMenuOpen(false)}
+        onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
+      >
+        {row}
+      </MenuView>
+    </ReanimatedSwipeable>
+  );
+}
+
+/** What the row draws from its entry; the list rebuilds every entry on each thread update. */
+function entryLooks(entry: ChatEntry) {
+  const { item } = entry;
+  return JSON.stringify([
+    entry.state,
+    entry.compact,
+    entry.last,
+    entry.detail,
+    item.title,
+    item.unread,
+    item.settled,
+    item.snoozed,
+    item.driver,
+    item.projectKey,
+  ]);
+}
+
+export const ChatRow = memo(ChatRowView, (before, after) => {
+  for (const name of Object.keys({ ...before, ...after }) as Array<keyof ChatRowProps>) {
+    if (name === "entry") continue;
+    if (!Object.is(before[name], after[name])) return false;
+  }
+  return (
+    before.entry.key === after.entry.key && entryLooks(before.entry) === entryLooks(after.entry)
   );
 });
 
+function SwipeTiles(props: {
+  readonly progress: SharedValue<number>;
+  readonly actions: ReadonlyArray<ChatSwipeAction>;
+  readonly onAction: (id: string) => void;
+  readonly dark: boolean;
+}) {
+  // Closed tiles sit behind the row; hide them so nothing shows through at rest.
+  const shown = useAnimatedStyle(() => ({ opacity: props.progress.value > 0.01 ? 1 : 0 }));
+  return (
+    // Hidden from VoiceOver: the row offers the same actions as custom actions.
+    <Animated.View
+      style={[styles.tiles, shown]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {props.actions.map((action) => {
+        const tile = (pressed: boolean) => (
+          <View
+            style={[
+              styles.tile,
+              { backgroundColor: MatterColors[action.color], opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <MSymbol name={action.symbol} size={20} weight="medium" color="white" />
+            <MText
+              variant="footnote"
+              weight="500"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              maxFontSizeMultiplier={1.2}
+              style={styles.tileLabel}
+            >
+              {action.label}
+            </MText>
+          </View>
+        );
+        if (action.menu) {
+          return (
+            <MenuView
+              key={action.id}
+              actions={[...action.menu]}
+              title={action.label}
+              themeVariant={props.dark ? "dark" : "light"}
+              style={styles.tileSlot}
+              onPressAction={({ nativeEvent }) => props.onAction(nativeEvent.event)}
+            >
+              {tile(false)}
+            </MenuView>
+          );
+        }
+        return (
+          <Pressable
+            key={action.id}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            onPress={() => props.onAction(action.id)}
+            style={styles.tileSlot}
+          >
+            {({ pressed }) => tile(pressed)}
+          </Pressable>
+        );
+      })}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "stretch", gap: 12 },
-  unread: {
-    position: "absolute",
-    top: "50%",
-    marginTop: -4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: MatterColors.blue,
-  },
+  insetHighlight: { left: 8, right: 8, borderRadius: 12, borderCurve: "continuous" },
+  badge: { position: "absolute" },
   leading: { alignItems: "center", justifyContent: "center" },
-  leadingTop: { justifyContent: "flex-start", paddingTop: 14 },
+  leadingTop: { justifyContent: "flex-start", paddingTop: ICON_TOP },
   body: { flex: 1, minWidth: 0, justifyContent: "center", paddingVertical: 10, gap: 2 },
   separator: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -133,4 +419,8 @@ const styles = StyleSheet.create({
   },
   line: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   title: { flex: 1, minWidth: 0 },
+  tiles: { flexDirection: "row", alignItems: "stretch" },
+  tileSlot: { width: TILE_WIDTH },
+  tile: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 4 },
+  tileLabel: { color: MatterColors.white },
 });

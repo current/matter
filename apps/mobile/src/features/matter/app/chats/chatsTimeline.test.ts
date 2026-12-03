@@ -100,6 +100,26 @@ describe("buildChatsList", () => {
     ]);
   });
 
+  it("pages Archived: shows its limit, counts the unloaded ones, and ends in a more row", () => {
+    const archived = ["a", "b", "c"].map((key, index) =>
+      chat(key, { settled: true, settledAt: hoursAgo(index + 1), activityAt: hoursAgo(index + 1) }),
+    );
+    const settledId = buildChatsList({ items: archived, nowMs: NOW_MS, folds: {} }).find(
+      (entry) => entry.type === "section",
+    );
+    if (settledId?.type !== "section") throw new Error("expected a section");
+    const entries = buildChatsList({
+      items: archived,
+      nowMs: NOW_MS,
+      folds: { [settledId.section.id]: true },
+      archived: { limit: 2, total: 10 },
+    });
+    expect(entries.map((entry) => entry.type)).toEqual(["section", "chat", "chat", "more"]);
+    expect(entries[0]).toMatchObject({ count: 10 });
+    expect(entries[3]).toMatchObject({ hidden: 8 });
+    expect(entries[2]).toMatchObject({ last: false });
+  });
+
   it("names provider, project and branch on line two", () => {
     const [, row] = buildChatsList({
       items: [chat("a", { branch: "t3/fix-login" })],
