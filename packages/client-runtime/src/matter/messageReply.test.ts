@@ -82,6 +82,21 @@ describe("extractReplyExcerpt", () => {
     expect(extractReplyExcerpt("Run this\n```sh\nvp test\n```")).toBe("Run this. vp test");
   });
 
+  it("keeps a wrapped paragraph whole and ends only its blocks", () => {
+    expect(extractReplyExcerpt("Please fix the bug in\nthe parser\n\nThen ship it")).toBe(
+      "Please fix the bug in the parser. Then ship it",
+    );
+    expect(
+      extractReplyExcerpt("[old](t3-context://v1/response/response_1)\nMy reply\non two lines"),
+    ).toBe("My reply on two lines");
+  });
+
+  it("reads a table as cells, not pipes", () => {
+    expect(
+      extractReplyExcerpt("Results\n\n| Step | Result |\n| --- | --- |\n| Read | 1 file |"),
+    ).toBe("Results. Step, Result; Read, 1 file");
+  });
+
   it("drops nested reply cards and keeps other context labels", () => {
     expect(
       extractReplyExcerpt(
@@ -130,10 +145,15 @@ describe("buildMatterReplyRecord", () => {
     expect(resolveReplyRole(record!)).toBe("user");
   });
 
-  it("cites a multi-line message as sentences", () => {
-    expect(reply("assistant", "## Done\nTests pass", "msg-h")?.citation.text).toBe(
-      "Done. Tests pass",
-    );
+  it("cites the message's own words, its blocks apart, so excerpts still read as sentences", () => {
+    const record = reply("assistant", "## Done\nTests pass on\nevery target", "msg-h");
+    expect(record.citation.text).toBe("Done\n\nTests pass on every target");
+    expect(extractReplyExcerpt(record.citation.text)).toBe("Done. Tests pass on every target");
+    const provider = projectComposerContextForProvider({
+      text: token(record),
+      records: [record],
+    });
+    expect(provider).toContain("starts: Done Tests pass on every target");
   });
 
   it("returns null for a message with no text", () => {

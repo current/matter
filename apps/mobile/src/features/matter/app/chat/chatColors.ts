@@ -1,7 +1,7 @@
 import { DynamicColorIOS } from "react-native";
 
 /** The chat's ground: Sleeve's flat light grey, and black in dark mode, with cards a step lighter. */
-const CHAT_GROUND_RGB = { light: "244, 244, 244", dark: "0, 0, 0" } as const;
+export const CHAT_GROUND_RGB = { light: "244, 244, 244", dark: "0, 0, 0" } as const;
 export const CHAT_GROUND_HEX = { light: "#F4F4F4", dark: "#000000" } as const;
 export const CHAT_GROUND = DynamicColorIOS({
   light: `rgb(${CHAT_GROUND_RGB.light})`,

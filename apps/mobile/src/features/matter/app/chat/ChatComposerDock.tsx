@@ -2,7 +2,13 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useState } from "react";
-import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import {
+  StyleSheet,
+  View,
+  useColorScheme,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from "react-native";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
   FadeInDown,
@@ -32,6 +38,7 @@ import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
+import { CHAT_GROUND_RGB } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
@@ -203,21 +210,44 @@ export function ChatComposerDock(props: {
               run: () => void stopBackgroundWork(),
             }}
           />
-          <MatterChatComposer
-            environmentId={thread.environmentId}
-            threadId={thread.threadId}
-            readOnly={!canOperateThread}
-            hidden={composerHidden}
-            onSendStart={() => props.onSendingChange(true)}
-            onSent={onSent}
-          />
+          <View>
+            {composerHidden ? null : <ComposerBackdrop />}
+            <MatterChatComposer
+              environmentId={thread.environmentId}
+              threadId={thread.threadId}
+              readOnly={!canOperateThread}
+              hidden={composerHidden}
+              onSendStart={() => props.onSendingChange(true)}
+              onSent={onSent}
+            />
+          </View>
         </View>
       </View>
     </KeyboardStickyView>
   );
 }
 
+/**
+ * The page fading out behind the floating composer, so text scrolling under it doesn't show
+ * through its margins and the strip below it. Static: it never repaints while the list scrolls.
+ */
+function ComposerBackdrop() {
+  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.backdrop,
+        {
+          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0) 0%, rgba(${page}, 0.92) 45%, rgb(${page}) 70%)`,
+        },
+      ]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  backdrop: { position: "absolute", left: 0, right: 0, top: 12, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   // Centred over the composer, clear of its corners and of what folds open above it.

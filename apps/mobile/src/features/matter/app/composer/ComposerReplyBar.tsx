@@ -50,7 +50,7 @@ export function ComposerReplyBar(props: {
       ? gt("Replying to {titles}", { titles: subagentTitles })
       : role === "user"
         ? gt("Replying to yourself")
-        : gt("Replying to the agent");
+        : gt("Replying to Assistant");
     const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
     body = (
       <View style={styles.inset}>
