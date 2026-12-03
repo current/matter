@@ -289,7 +289,17 @@ html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"] {
   font-size: 14px;
 }
 
-html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"] > svg:first-child {
+/* The row's PickerRowContent: its icon cell, then the title column. */
+html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"] > :first-child {
+  column-gap: 10px;
+}
+
+html[data-matter-native]
+  [data-matter-link-picker]
+  [data-slot="command-item"]
+  > :first-child
+  > :first-child
+  > svg {
   color: var(--mla-ink-3);
 }
 
