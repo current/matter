@@ -1,9 +1,14 @@
 // ComposerCard's gap above the keys.
 const KEYBOARD_GAP = 8;
 
-/** How far the composer rises off the bottom edge to rest on the Tab Bar's nav. */
+// Room between the composer and the nav beyond the nav's own gap, so the card's shadow and the
+// nav's glass don't touch.
+const TABS_CLEARANCE = 6;
+
+/** How far the composer rises off the bottom edge to rest above the Tab Bar's nav. */
 export function homeComposerTabsLift(navReserved: number, restPadding: number): number {
-  return Math.max(0, navReserved - restPadding);
+  if (navReserved <= 0) return 0;
+  return Math.max(0, navReserved + TABS_CLEARANCE - restPadding);
 }
 
 /**

@@ -16,9 +16,15 @@ import {
 } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useState, type ReactNode } from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn, FadeOut, useSharedValue } from "react-native-reanimated";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  runOnJS,
+  useAnimatedReaction,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer } from "react-native-screens";
 
@@ -26,9 +32,11 @@ import { drawerWidthFor } from "../drawer/drawerMotion";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion } from "../drawer/useDrawerMotion";
 import { MenuDisc } from "../home/MenuDisc";
-import { MatterColors, MATTER_REGULAR_WIDTH, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, useLayoutMargin } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { MatterBottomNav } from "./MatterBottomNav";
+import { chatOpensInPage } from "./chatPlacement";
+import { isRegularShell } from "./regularShell";
 import type { ChatParams } from "./matterRoutes";
 import { ShellChromeContext, type MatterSection } from "./shellChrome";
 import { useShellPalette } from "./shellPalette";
@@ -105,12 +113,38 @@ function MatterShellNavigator({
   const drawer = useDrawerMotion(pageOffset, drawerWidthFor(window.width, window.fontScale));
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
-  if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
+  // UIKit infers a page's system margins when it joins the window, and only at edges that touch
+  // it; moving the page later changes nothing. A section first shown under the open drawer sits
+  // off the leading edge and would keep its large title there, so it mounts again once the page is
+  // home. It has only just appeared, so it has nothing to lose.
+  const [pageHome, setPageHome] = useState(true);
+  useAnimatedReaction(
+    () => pageOffset.get() === 0,
+    (now, before) => {
+      if (now !== before) runOnJS(setPageHome)(now);
+    },
+  );
+  const [unsettled, setUnsettled] = useState<ReadonlySet<string>>(() => new Set());
+  const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  if (!visited.has(focused.key)) {
+    setVisited(new Set(visited).add(focused.key));
+    if (!pageHome) setUnsettled(new Set(unsettled).add(focused.key));
+  }
+  if (pageHome && unsettled.size > 0) {
+    const next = new Map(mounts);
+    for (const key of unsettled) next.set(key, (next.get(key) ?? 0) + 1);
+    setMounts(next);
+    setUnsettled(new Set());
+  }
 
   const wide = isRegularShell(window.width);
   const navShows = tabs && !wide;
   const pageDrawer = !wide && !tabs;
   const onHome = descriptors[focused.key]!.options.home === true;
+  const inPage = chatOpensInPage({ wide, tabs });
+  const homeRoute = state.routes.find((route) => route.name === "HomeTab");
+  const selected = homeChat(state.routes);
+  const chat = inPage ? (selected ?? null) : null;
   const nav = bottomNavMetrics({
     count: state.routes.length,
     fontScale: window.fontScale,
@@ -132,11 +166,28 @@ function MatterShellNavigator({
       navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
     }
   };
-  const setHomeChat = (chat: ChatParams | undefined) => {
-    const home = state.routes.find((route) => route.name === "HomeTab");
-    if (home)
-      navigation.dispatch({ ...CommonActions.setParams({ selected: chat }), source: home.key });
+  const setHomeChat = (next: ChatParams | undefined) => {
+    if (homeRoute)
+      navigation.dispatch({
+        ...CommonActions.setParams({ selected: next }),
+        source: homeRoute.key,
+      });
   };
+  const closeDrawer = useEffectEvent(() => drawer.close());
+  const homeParams = homeRoute?.params;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat opened from outside the shell (Search, a sheet, a link) closes the drawer, whose offset lives on the UI thread
+  useEffect(() => {
+    // Every open, even of the chat already showing, is a new params object.
+    if (homeParams) closeDrawer();
+  }, [homeParams]);
+  const movePageChat = useEffectEvent((chat: ChatParams) => {
+    setHomeChat(undefined);
+    if (focused.name === "HomeTab") navigation.navigate("Chat", chat);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the stored navigation setting, read from a file, decides placement: under the Tab Bar a chat left in Home's place (a link read before the setting, a switch, an iPad narrowed) moves over the shell, or goes if Home isn't showing
+  useEffect(() => {
+    if (!inPage && selected) movePageChat(selected);
+  }, [inPage, selected]);
   const chrome = {
     nav,
     drawer: pageDrawer ? drawer : null,
@@ -147,16 +198,20 @@ function MatterShellNavigator({
     openSection: (section: MatterSection) => {
       const index = state.routeNames.indexOf(section);
       if (index >= 0) select(index);
-      if (wide && section === "HomeTab") setHomeChat(undefined);
+      if (inPage && section === "HomeTab") setHomeChat(undefined);
       drawer.close();
     },
-    openChat: wide
-      ? (chat: ChatParams) => {
-          setHomeChat(chat);
-          navigation.dispatch({ ...TabActions.jumpTo("HomeTab"), target: state.key });
+    openChat: inPage
+      ? (next: ChatParams) => {
+          // One action: jumpTo replaces the tab's params, so a setParams before it would be lost.
+          navigation.dispatch({
+            ...TabActions.jumpTo("HomeTab", { selected: next }),
+            target: state.key,
+          });
+          drawer.close();
         }
       : null,
-    chat: wide ? (homeChat(state.routes) ?? null) : null,
+    chat,
   };
 
   const scenes = (
@@ -170,7 +225,7 @@ function MatterShellNavigator({
         const menu = pageDrawer && !options.home && active && (route.state?.index ?? 0) === 0;
         return (
           <Screen
-            key={route.key}
+            key={`${route.key}:${mounts.get(route.key) ?? 0}`}
             enabled
             activityState={active ? 2 : 0}
             style={StyleSheet.absoluteFill}
@@ -232,7 +287,10 @@ function MatterShellNavigator({
               !pageDrawer
                 ? "none"
                 : onHome
-                  ? "page"
+                  ? // A chat in Home's place keeps its sideways drags (code, tables) for itself.
+                    chat
+                    ? "edge"
+                    : "page"
                   : (focused.state?.index ?? 0) === 0
                     ? "edge"
                     : "none"
@@ -294,10 +352,6 @@ type MatterShellTypeBag<ParamList extends ParamListBase> = NavigatorTypeBag<
   typeof MatterShellNavigator
 >;
 
-/** The iPad's regular width shows the sidebar; an iPhone keeps its navigation in landscape too. */
-export function isRegularShell(width: number) {
-  return Platform.OS === "ios" && Platform.isPad && width >= MATTER_REGULAR_WIDTH;
-}
 export function createMatterShellNavigator<const ParamList extends ParamListBase>(): TypedNavigator<
   MatterShellTypeBag<ParamList>
 > {

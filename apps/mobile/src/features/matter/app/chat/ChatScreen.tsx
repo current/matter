@@ -1,6 +1,6 @@
 import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import type { LegendListRef } from "@legendapp/list/react-native";
-import { NavigationRouteContext, StackActions, useRoute } from "@react-navigation/native";
+import { NavigationRouteContext, StackActions } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
@@ -41,21 +41,19 @@ import { ChatTranscript } from "./ChatTranscript";
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
 export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
 
-/** The pushed chat: the native bar over the transcript and composer. */
+/** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
-  useChatHeader(route.params);
-  return <ChatView chat={route.params} />;
+  useChatHeader(route.params, "pushed");
+  return <ChatBody chat={route.params} />;
 }
 
 /**
- * A chat's transcript and composer. Shared by the pushed screen and the regular-width split,
- * which has no bar of its own. The thread hooks read their chat from the route's params, so the
- * split gives them a Chat route of their own.
+ * The chat in Home's place: under the phone's drawer, or beside the iPad's sidebar. Its bar leads
+ * with the menu button instead of Back. The thread hooks read their chat from the route's params,
+ * so it gets a Chat route of its own.
  */
-export function ChatView(props: { readonly chat: ChatParams }) {
-  const route = useRoute();
-  if (route.name === "Chat") return <ChatBody chat={props.chat} />;
+export function PageChat(props: { readonly chat: ChatParams }) {
   return (
     <NavigationRouteContext.Provider
       value={{
@@ -64,9 +62,15 @@ export function ChatView(props: { readonly chat: ChatParams }) {
         params: props.chat,
       }}
     >
+      <PageChatHeader chat={props.chat} />
       <ChatBody chat={props.chat} />
     </NavigationRouteContext.Provider>
   );
+}
+
+function PageChatHeader(props: { readonly chat: ChatParams }) {
+  useChatHeader(props.chat, "page");
+  return null;
 }
 
 function ChatBody(props: { readonly chat: ChatParams }) {

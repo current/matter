@@ -10,6 +10,7 @@ const navigationCore = requireFromNative("@react-navigation/core") as Record<str
 const machines = { size: 1 };
 const startMatterAutoPair = vi.fn();
 let linksAllowed = true;
+let chatInPage = false;
 
 vi.mock("@react-navigation/native", () => navigationCore);
 vi.mock("expo-linking", () => ({ createURL: () => "t3code-dev://" }));
@@ -25,6 +26,7 @@ vi.mock("../../../connection/devAutoConnect", () => ({
 }));
 vi.mock("../machines/matterAutoPair", () => ({ startMatterAutoPair }));
 vi.mock("../matterInterfaceStore", () => ({ launchedMatterInterface: () => "matter" }));
+vi.mock("./regularShell", () => ({ chatOpensInPageNow: () => chatInPage }));
 
 const { matterPathnameFromState, matterStateFromPath } = await import("./matterLinking");
 
@@ -35,11 +37,38 @@ const pairPath = (extra = "") =>
 beforeEach(() => {
   machines.size = 1;
   linksAllowed = true;
+  chatInPage = false;
   startMatterAutoPair.mockClear();
 });
 
 describe("matterStateFromPath", () => {
-  it("opens a chat over the shell", () => {
+  it("opens a chat in Home's place where the drawer is", () => {
+    chatInPage = true;
+    expect(matterStateFromPath("threads/env-1/thread-1")).toEqual({
+      routes: [
+        {
+          name: "Main",
+          state: {
+            routes: [
+              {
+                name: "HomeTab",
+                params: { selected: { environmentId: "env-1", threadId: "thread-1" } },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it("leaves other links over the shell where the drawer is", () => {
+    chatInPage = true;
+    expect(matterStateFromPath("search")).toMatchObject({
+      routes: [{ name: "Main" }, { name: "Search" }],
+    });
+  });
+
+  it("opens a chat over the shell under the Tab Bar", () => {
     expect(matterStateFromPath("threads/env-1/thread-1")).toMatchObject({
       routes: [
         { name: "Main" },

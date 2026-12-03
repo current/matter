@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { displayCornerRadius, homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 
 describe("homeComposerTabsLift", () => {
-  it("lands the card on the nav's top edge", () => {
-    expect(homeComposerTabsLift(89, 25)).toBe(64);
+  it("rests the card clear of the nav's top edge", () => {
+    expect(homeComposerTabsLift(89, 25)).toBe(70);
     expect(homeComposerTabsLift(0, 25)).toBe(0);
   });
 });

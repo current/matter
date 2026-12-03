@@ -5,7 +5,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -21,10 +21,9 @@ import { useThreadListSearchMatches } from "../../../threads/useThreadListSearch
 import { ChatRow, type ChatEntry } from "../chats/ChatRow";
 import { chatEntryFor, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
-import { isRegularShell } from "../navigation/createMatterShellNavigator";
+import { useOpenChat } from "../navigation/useOpenChat";
 import {
   useMatterNavigation,
-  useMatterRootNavigation,
   type ChatParams,
   type SearchStackParamList,
 } from "../navigation/matterRoutes";
@@ -66,9 +65,8 @@ const RECENT_CHATS = 8;
 export function SearchScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<SearchStackParamList>();
-  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const margin = useLayoutMargin();
-  const width = useWindowDimensions().width;
   const searchBar = useRef<SearchBarCommands>(null);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
@@ -142,10 +140,9 @@ export function SearchScreen() {
       requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId as MessageId);
     }
     startOpeningEnvironmentThread(environmentId, threadId);
-    // At regular width the chat opens beside the sidebar, which this page goes back to.
-    if (isRegularShell(width))
-      root.navigate("Main", { screen: "HomeTab", params: { selected: chat } });
-    else root.navigate("Chat", chat);
+    // Beside the sidebar or under the drawer the chat replaces this page; under the Tab Bar it
+    // pushes over it.
+    openChat(chat);
   };
   const entryFor = (item: SearchMessageHit["item"], last: boolean): ChatEntry =>
     chatEntryFor(item, { nowMs, childNeedsYou: false, compact: false, last });

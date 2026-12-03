@@ -17,8 +17,9 @@ import {
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
-import { isRegularShell } from "../navigation/createMatterShellNavigator";
+import { isRegularShell } from "../navigation/regularShell";
 import { useShellPalette } from "../navigation/shellPalette";
+import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
@@ -48,6 +49,7 @@ export function ChatsScreen(props: {
   const gt = useGT();
   const navigation = useMatterNavigation<ChatsStackParamList>();
   const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const route = useMatterRoute<ChatsStackParamList, "Chats">();
   const windowWidth = useWindowDimensions().width;
 
@@ -95,7 +97,7 @@ export function ChatsScreen(props: {
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
     if (props.onOpen) props.onOpen(chat);
-    else root.navigate("Chat", chat);
+    else openChat(chat);
   };
 
   // The drawer and the iPad sidebar lie on the shell's drawer grey; the Chats page is grouped.

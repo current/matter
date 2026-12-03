@@ -29,6 +29,7 @@ import {
 } from "../../tasks/matterTasksList";
 import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -62,6 +63,7 @@ export function TasksScreen() {
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
   const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const reduceMotion = useReducedMotion();
   const tasks = useMachineTasks();
   const threads = useThreadShells();
@@ -173,7 +175,7 @@ export function TasksScreen() {
     });
   };
   const openThread = (ref: MatterTaskThreadRef) =>
-    root.navigate("Chat", { environmentId: ref.environmentId, threadId: ref.threadId });
+    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
   const onAction = useStableCallback(
     (entry: MatterTaskEntry, checked: boolean, action: TaskRowAction) => {
       if (typeof action === "object") return setStatus(entry, action.status);

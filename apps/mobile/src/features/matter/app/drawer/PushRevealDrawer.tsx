@@ -1,5 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   KeyboardController,
@@ -122,6 +129,11 @@ export function PushRevealDrawer(props: {
   }));
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
   const edgeStyle = useAnimatedStyle(() => ({ opacity: offset.get() > 0 ? 1 : 0 }));
+  // The page dims as it slides aside, so its cut-off edge reads as set back behind the drawer.
+  const dim = useColorScheme() === "dark" ? 0.3 : 0.14;
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: (Math.min(offset.get(), width) / width) * dim,
+  }));
 
   return (
     <View style={[styles.fill, { backgroundColor: palette.drawer }]}>
@@ -156,6 +168,9 @@ export function PushRevealDrawer(props: {
             importantForAccessibility={revealed ? "no-hide-descendants" : "auto"}
           >
             {props.children}
+            {props.drawer ? (
+              <Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
+            ) : null}
           </View>
           {/* The rim follows the page's rounded corners, so it never stops short of them. */}
           <Animated.View
@@ -191,4 +206,5 @@ const styles = StyleSheet.create({
   continuous: { borderCurve: "continuous" },
   rim: { borderWidth: StyleSheet.hairlineWidth },
   strip: { position: "absolute", top: 0, bottom: 0, left: 0 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: "black" },
 });
