@@ -1,9 +1,10 @@
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { ChatAssistantMarkdown } from "./ChatMessageRows";
+import { chatPlainTextMarkdown } from "./chatReplyExcerpt";
 import { useChatTranscript, type ChatTextSelection } from "./ChatTranscriptContext";
 import { selectionHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
@@ -11,7 +12,8 @@ import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
 
 /**
  * The message on a page sheet with its text selectable, from a message's Select Text. Touch and
- * hold on the transcript opens the message's menu, so selecting happens here.
+ * hold on the transcript opens the message's menu, so selecting happens here. A typed message
+ * goes through the same native Markdown view as a reply, escaped, for its selection handles.
  */
 export function ChatSelectTextSheet(props: {
   readonly selection: ChatTextSelection | null;
@@ -32,7 +34,13 @@ export function ChatSelectTextSheet(props: {
     >
       <View style={styles.sheet}>
         <View style={[styles.bar, { paddingHorizontal: transcript.margin }]}>
-          <MText variant="headline" weight="600" numberOfLines={1} style={styles.title}>
+          <MText
+            accessibilityRole="header"
+            variant="headline"
+            weight="600"
+            numberOfLines={1}
+            style={styles.title}
+          >
             {gt("Select Text")}
           </MText>
           <Pressable
@@ -56,22 +64,10 @@ export function ChatSelectTextSheet(props: {
           contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
         >
           <View style={{ width: transcript.columnWidth, alignSelf: "center" }}>
-            {shown === null ? null : shown.markdown ? (
-              <ChatAssistantMarkdown markdown={shown.text} />
-            ) : (
-              <Text
-                selectable
-                style={[
-                  styles.plain,
-                  {
-                    fontSize: transcript.markdownStyle.fontSize,
-                    lineHeight: transcript.markdownStyle.lineHeight,
-                    fontFamily: transcript.markdownStyle.fontFamily,
-                  },
-                ]}
-              >
-                {shown.text}
-              </Text>
+            {shown === null ? null : (
+              <ChatAssistantMarkdown
+                markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
+              />
             )}
           </View>
         </NativeScrollView>
@@ -95,5 +91,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   content: { paddingTop: 8, paddingBottom: 40 },
-  plain: { color: MatterColors.label },
 });

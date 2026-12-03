@@ -39,35 +39,96 @@ export function chatReplyExcerpt(text: string): string {
   return extractReplyExcerpt(closeReplyClauses(text));
 }
 
+export interface ChatPreviewRun {
+  readonly kind: "text" | "heading" | "code" | "quote";
+  /** The run's lines, ending in the break before the next run. */
+  readonly text: string;
+}
+
+const HEADING = /^\s{0,3}#{1,6}\s+/;
+const QUOTE = /^\s*>/;
+const ORDERED = /^\s*(\d+)[.)]\s+/;
+
 /**
- * A long reply as plain lines for the clipped preview its menu lifts: markup drops, lines and
- * code keep their breaks, list items keep a bullet and table rows read across.
+ * A reply as styled runs for the clipped preview its menu lifts: markup drops, headings, code and
+ * quotes keep their look, lines keep their breaks, list items keep their marker and table rows
+ * read across. Runs of one kind merge, so the preview stays one short `Text`.
  */
-export function chatPreviewText(markdown: string): string {
+export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
+  const lines: Array<{ readonly kind: ChatPreviewRun["kind"]; readonly text: string } | null> = [];
   let fenced = false;
-  const lines: string[] = [];
   for (const line of markdown.split(/\r?\n/)) {
     if (FENCE.test(line)) {
       fenced = !fenced;
       continue;
     }
     if (fenced) {
-      lines.push(line.trimEnd());
+      lines.push({ kind: "code", text: line.trimEnd() });
       continue;
     }
     if (line.includes("|") && TABLE_DIVIDER.test(line)) continue;
     const row = TABLE_ROW.exec(line);
-    const text = row
-      ? row[1]!
-          .split("|")
-          .map((cell) => stripReplyMarkdownToPlainText(cell))
-          .filter((cell) => cell.length > 0)
-          .join(" · ")
-      : stripReplyMarkdownToPlainText(line.replace(DETAILS_TAG, ""));
-    lines.push(!row && BULLET.test(line) ? `• ${text}` : text);
+    if (row) {
+      const cells = row[1]!
+        .split("|")
+        .map((cell) => stripReplyMarkdownToPlainText(cell))
+        .filter((cell) => cell.length > 0);
+      lines.push(cells.length > 0 ? { kind: "text", text: cells.join(" · ") } : null);
+      continue;
+    }
+    const text = stripReplyMarkdownToPlainText(line.replace(DETAILS_TAG, ""));
+    if (text.length === 0) {
+      lines.push(null);
+      continue;
+    }
+    const ordered = ORDERED.exec(line);
+    lines.push(
+      HEADING.test(line)
+        ? { kind: "heading", text }
+        : QUOTE.test(line)
+          ? { kind: "quote", text }
+          : {
+              kind: "text",
+              text: BULLET.test(line) ? `• ${text}` : ordered ? `${ordered[1]}. ${text}` : text,
+            },
+    );
   }
-  return lines
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const runs: Array<{ kind: ChatPreviewRun["kind"]; text: string }> = [];
+  let gap = false;
+  for (const line of lines) {
+    if (line === null) {
+      gap = runs.length > 0;
+      continue;
+    }
+    const last = runs.at(-1);
+    if (last) last.text += gap ? "\n\n" : "\n";
+    if (last && last.kind === line.kind) last.text += line.text;
+    else runs.push({ kind: line.kind, text: line.text });
+    gap = false;
+  }
+  return runs;
+}
+
+const MARKDOWN_PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g;
+
+/**
+ * Plain text as Markdown that renders it as written: punctuation escaped, leading spaces kept
+ * without starting a code block, and each line break a hard break, so a typed message can use
+ * the native selectable Markdown view.
+ */
+export function chatPlainTextMarkdown(text: string): string {
+  return text
+    .split(/\r?\n(?:[ \t]*\r?\n)+/)
+    .map((paragraph) =>
+      paragraph
+        .split(/\r?\n/)
+        .map((line) =>
+          line
+            .replace(MARKDOWN_PUNCTUATION, "\\$&")
+            .replace(/^[ \t]+/, (lead) => "\u00A0".repeat(lead.replace(/\t/g, "  ").length)),
+        )
+        .join("\\\n"),
+    )
+    .filter((paragraph) => paragraph.trim().length > 0)
+    .join("\n\n");
 }
