@@ -49,6 +49,7 @@ import { makeAntigravityAuth, type AntigravityAuth } from "../AntigravityAuth.ts
 import * as AntigravityInstallation from "../AntigravityInstallation.ts";
 import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
+import { makeMatterAntigravityUsageAfterTurn } from "./MatterAntigravityUsageAfterTurn.ts";
 import {
   antigravityAuthConfigIssue,
   antigravityAuthLabel,
@@ -476,6 +477,9 @@ export const AntigravityDriver: ProviderDriver<
       | { readonly identity: ExternalExecutableIdentity; readonly version: string }
       | undefined;
 
+    const usageAfterTurn = yield* makeMatterAntigravityUsageAfterTurn(
+      Effect.suspend(() => provider.snapshot.refreshUsage ?? Effect.void),
+    );
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterV2RuntimeInput,
     ): Effect.fn.Return<
@@ -519,6 +523,8 @@ export const AntigravityDriver: ProviderDriver<
       });
       return {
         ...runtime,
+        prompt: (payload, options) =>
+          runtime.prompt(payload, options).pipe(Effect.ensuring(usageAfterTurn)),
         setMode: (modeId: string) =>
           runtime.getModeState.pipe(
             Effect.flatMap((modeState) =>
