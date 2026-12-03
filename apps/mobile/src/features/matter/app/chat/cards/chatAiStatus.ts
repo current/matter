@@ -55,18 +55,44 @@ function toStatusRow(entry: StatusInput): MatterAiStatusRow {
 }
 
 /**
+ * How long a reply that just finished still reads as Writing. The turn ends a beat after its last
+ * reply does, and Thinking in that gap flashed a phase that never happened.
+ */
+export const CHAT_REPLY_SETTLE_MS = 2500;
+
+/**
  * The live turn's phase, read from the items since the last message the user sent: the newest
- * running step, a streaming reply, or Thinking when nothing runs. A waiting request wins.
+ * running step, a streaming reply (or one that just finished and nothing came after), or
+ * Thinking when nothing runs. A waiting request wins.
  */
 export function chatAiStatusPhase(
   entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
-  activity: { readonly awaitingUser: boolean },
+  activity: { readonly awaitingUser: boolean; readonly nowMs: number },
 ): MatterAiStatusPhase {
   const lastUser = entries.findLastIndex((entry) => entry.item.type === "user_message");
+  const last = entries.length - 1 > lastUser ? entries.at(-1)?.item : undefined;
+  if (
+    !activity.awaitingUser &&
+    last?.type === "assistant_message" &&
+    !last.streaming &&
+    activity.nowMs - DateTime.toEpochMillis(last.completedAt ?? last.updatedAt) <
+      CHAT_REPLY_SETTLE_MS
+  ) {
+    return "writing";
+  }
   const turn: ReadonlyArray<StatusInput> = ["working", ...entries.slice(lastUser + 1)];
   return deriveMatterAiStatusPhaseFrom(turn, toStatusRow, {
     awaitingUser: activity.awaitingUser,
     compacting: false,
     preparingWorktree: false,
   });
+}
+
+/**
+ * Whether the status shows a phase change at once instead of after the phase hold: a request
+ * arriving needs the reader now, leaving one means they just answered it, and Thinking over a
+ * reply already streaming would contradict the text on screen.
+ */
+export function chatAiStatusChangesAtOnce(from: MatterAiStatusPhase, to: MatterAiStatusPhase) {
+  return from === "input" || to === "input" || (from === "thinking" && to === "writing");
 }

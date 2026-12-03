@@ -15,6 +15,7 @@ import { useServerConfigs } from "../../../../../state/entities";
 import { orchestrationEnvironment } from "../../../../../state/orchestration";
 import { useTurnItemDetail } from "../../../../../state/queries";
 import { useEnvironmentQuery } from "../../../../../state/query";
+import { ChatFoldBody } from "../ChatMotionHeight";
 import { chatWorkLabel } from "../chatWorkLabel";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
@@ -135,11 +136,11 @@ export function WorkStepRow(props: MatterChatCardProps) {
           </MText>
         ) : null}
       </Pressable>
-      {open ? (
+      <ChatFoldBody open={open}>
         <View style={[styles.body, { paddingLeft: lane + gap }]}>
           <StepDetail entry={props.entry} />
         </View>
-      ) : null}
+      </ChatFoldBody>
     </View>
   );
 }

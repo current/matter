@@ -10,7 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { m } from "../../../../../i18n/messages";
 import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
-import { chatAiStatusPhase } from "./chatAiStatus";
+import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
 
 const at = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z");
@@ -54,6 +54,14 @@ const command = (
   input: "vp test run",
 });
 
+const reply = (id: string, streaming: boolean) =>
+  ({
+    ...base(id, streaming ? "running" : "completed"),
+    type: "assistant_message",
+    text: "Done",
+    streaming,
+  }) as unknown as OrchestrationV2TurnItem;
+
 const subagent = (id: string, status: OrchestrationV2TurnItem["status"]) =>
   ({
     ...base(id, status),
@@ -96,16 +104,42 @@ describe("approvalOptions", () => {
 });
 
 describe("chatAiStatusPhase", () => {
+  const nowMs = DateTime.toEpochMillis(at);
+
   it("names the running tool of the live turn", () => {
     expect(
-      chatAiStatusPhase(entries([user("u"), command("c", "running")]), { awaitingUser: false }),
+      chatAiStatusPhase(entries([user("u"), command("c", "running")]), {
+        awaitingUser: false,
+        nowMs,
+      }),
     ).toBe("running");
   });
 
   it("thinks when nothing runs, and asks for input while a request waits", () => {
     const turn = entries([command("old", "running"), user("u"), command("c", "completed")]);
-    expect(chatAiStatusPhase(turn, { awaitingUser: false })).toBe("thinking");
-    expect(chatAiStatusPhase(turn, { awaitingUser: true })).toBe("input");
+    expect(chatAiStatusPhase(turn, { awaitingUser: false, nowMs })).toBe("thinking");
+    expect(chatAiStatusPhase(turn, { awaitingUser: true, nowMs })).toBe("input");
+  });
+
+  it("keeps Writing between a turn's last reply and its end, not Thinking", () => {
+    const turn = entries([user("u"), reply("r", false)]);
+    expect(chatAiStatusPhase(turn, { awaitingUser: false, nowMs: nowMs + 500 })).toBe("writing");
+    expect(chatAiStatusPhase(turn, { awaitingUser: false, nowMs: nowMs + 60_000 })).toBe(
+      "thinking",
+    );
+    expect(chatAiStatusPhase(entries([user("u")]), { awaitingUser: false, nowMs })).toBe(
+      "thinking",
+    );
+  });
+});
+
+describe("chatAiStatusChangesAtOnce", () => {
+  it("shows a request, its answer and a reply starting at once, and holds the other phases", () => {
+    expect(chatAiStatusChangesAtOnce("thinking", "input")).toBe(true);
+    expect(chatAiStatusChangesAtOnce("input", "thinking")).toBe(true);
+    expect(chatAiStatusChangesAtOnce("thinking", "writing")).toBe(true);
+    expect(chatAiStatusChangesAtOnce("writing", "thinking")).toBe(false);
+    expect(chatAiStatusChangesAtOnce("thinking", "running")).toBe(false);
   });
 });
 

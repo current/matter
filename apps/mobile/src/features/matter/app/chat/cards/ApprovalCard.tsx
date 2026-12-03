@@ -5,6 +5,7 @@ import {
   useQuietThreadStructure,
   useSelectedThreadPendingRequests,
 } from "../../../../../state/use-thread-detail";
+import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { APPROVAL_TITLES, approvalOutcome } from "./approvalOptions";
 import { ApprovalPanel } from "./ApprovalPanel";
@@ -27,8 +28,15 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
   const pending = useSelectedThreadPendingRequests()?.approvals.some(
     (approval) => approval.requestId === props.item.requestId,
   );
-  if (pending) return <PendingApproval requestId={props.item.requestId} />;
-  return <SettledApproval item={props.item} />;
+  return (
+    <ChatSwap swapKey={pending ? "pending" : "settled"}>
+      {pending ? (
+        <PendingApproval requestId={props.item.requestId} />
+      ) : (
+        <SettledApproval item={props.item} />
+      )}
+    </ChatSwap>
+  );
 }
 
 /** Answers one of the chat's waiting approvals; the footer uses it for ones with no turn item. */

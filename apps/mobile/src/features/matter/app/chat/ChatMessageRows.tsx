@@ -17,9 +17,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
+  FadeOut,
   ReduceMotion,
   useAnimatedStyle,
-  useSharedValue,
   withSpring,
   withTiming,
   type EntryExitAnimationFunction,
@@ -46,6 +46,7 @@ import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMess
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_STEP_GLYPHS } from "./cards/WorkStepRow";
 import { ChatAttachments } from "./ChatAttachments";
+import { ChatEnterRow, ChatFadeRow, ChatFoldBody } from "./ChatMotionHeight";
 import { BUBBLE_COLOR, BUBBLE_HEX } from "./chatColors";
 import {
   ChatMessageMenu,
@@ -60,7 +61,7 @@ import {
   type ChatPreviewRun,
 } from "./chatReplyExcerpt";
 import { textExceedsHeight } from "./chatTextMetrics";
-import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
+import { useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
   MATTER_REDUCED_FADE_MS,
@@ -90,10 +91,16 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 /** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
-  const { margin, columnWidth } = useChatTranscript();
+  const { margin, columnWidth, arrived, environmentId, threadId } = useChatTranscript();
+  const grows = useEntersOnce(
+    `${environmentId}:${threadId}:${row.key}`,
+    row.kind === "pending" || arrived.has(row.key),
+  );
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   switch (row.kind) {
+    // A sent message keeps its full height from its first frame, so the list knows at once where
+    // its end is and glides there in one move while the bubble itself rises in.
     case "user":
       return (
         <View style={[frame, styles.userFrame]}>
@@ -106,6 +113,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               attachments={row.item.attachments}
               scheduledTaskId={row.item.scheduledTaskId}
               startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
+              grows={grows}
               pending={null}
             />
           </View>
@@ -123,6 +131,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               attachments={[]}
               scheduledTaskId={undefined}
               startedAtMs={row.message.createdAtMs}
+              grows={grows}
               pending={row.message}
             />
           </View>
@@ -130,37 +139,67 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "assistant":
       return (
+        // The reply fades in on its own (ChatAssistantRow).
         <View style={[frame, styles.assistantFrame]}>
           <View style={column}>
-            <ChatAssistantRow item={row.item} final={row.final} />
+            <ChatAssistantRow item={row.item} final={row.final} grows={grows} />
           </View>
         </View>
       );
     case "card":
       return (
-        <View style={[frame, styles.cardFrame]}>
-          <View style={column}>
-            <ChatCard entry={row.entry} />
+        // A card rises in when it is new; as it resolves it springs to its new height.
+        <ChatEnterRow enter={grows}>
+          <View style={[frame, styles.cardFrame]}>
+            <View style={column}>
+              <ChatCard entry={row.entry} />
+            </View>
           </View>
-        </View>
+        </ChatEnterRow>
       );
     case "work-group":
       return (
-        <View style={frame}>
-          <View style={column}>
-            <ChatWorkGroupHeader group={row.group} />
+        <ChatEnterRow enter={grows}>
+          <View style={frame}>
+            <View style={column}>
+              <ChatWorkGroupHeader group={row.group} />
+            </View>
           </View>
-        </View>
+        </ChatEnterRow>
       );
     case "work":
-      return (
-        <View style={[frame, row.last ? styles.workLast : null]}>
-          <View style={column}>
-            <ChatWorkRow entry={row.entry} />
-          </View>
-        </View>
-      );
+      return <ChatWorkStep row={row} frame={frame} column={column} />;
   }
+}
+
+/** How long after its group opens a step still grows in, rather than drawing at rest. */
+const STEP_APPEAR_MS = 700;
+
+/** A step of an open group: it grows in as the group opens or as it starts, and folds with it. */
+function ChatWorkStep(props: {
+  readonly row: Extract<ChatRow, { kind: "work" }>;
+  readonly frame: { readonly paddingHorizontal: number };
+  readonly column: { readonly width: number; readonly alignSelf: "center" };
+}) {
+  const transcript = useChatTranscript();
+  const { row } = props;
+  const openedAt = transcript.workOpenedAtMs.get(row.groupKey);
+  // oxlint-disable-next-line react/purity -- read once, as the step mounts.
+  const opening = openedAt !== undefined && Date.now() - openedAt < STEP_APPEAR_MS;
+  const appear = useEntersOnce(
+    // Each opening of its group is a new entrance; scrolling back to an open group is not.
+    `${transcript.environmentId}:${transcript.threadId}:${row.key}:${openedAt ?? 0}`,
+    opening || transcript.arrived.has(row.key),
+  );
+  return (
+    <ChatFadeRow open={!row.closing} enter={appear}>
+      <View style={[props.frame, row.last ? styles.workLast : null]}>
+        <View style={props.column}>
+          <ChatWorkRow entry={row.entry} />
+        </View>
+      </View>
+    </ChatFadeRow>
+  );
 }
 
 /**
@@ -211,6 +250,8 @@ function ChatUserRow(props: {
   readonly attachments: ChatUserItem["attachments"];
   readonly scheduledTaskId: ChatUserItem["scheduledTaskId"];
   readonly startedAtMs: number;
+  /** It came in while the chat showed, so it enters rather than drawing at rest. */
+  readonly grows: boolean;
   readonly pending: ChatPendingMessage | null;
 }) {
   const gt = useGT();
@@ -218,7 +259,7 @@ function ChatUserRow(props: {
   const { reduced } = useMatterMotion();
   const [enters] = useState(() => {
     if (ENTERED_MESSAGES.has(props.messageId)) return false;
-    const fresh = props.pending !== null || isFreshMs(props.startedAtMs);
+    const fresh = props.pending !== null || props.grows;
     if (fresh) rememberEntered(props.messageId);
     return fresh;
   });
@@ -392,6 +433,20 @@ function ChatUserRow(props: {
   );
 }
 
+/** Rows that already played their entrance, so one scrolled away and back draws at rest. */
+const ENTERED_ROWS = new Set<string>();
+
+/** Whether a row mounting now plays its entrance: once per row, the first time it wants to. */
+function useEntersOnce(key: string, wants: boolean): boolean {
+  const [enters] = useState(() => {
+    if (!wants || ENTERED_ROWS.has(key)) return false;
+    if (ENTERED_ROWS.size > 2000) ENTERED_ROWS.clear();
+    ENTERED_ROWS.add(key);
+    return true;
+  });
+  return enters;
+}
+
 /** Messages whose row already played its entrance, so a remounted row shows them still. */
 const ENTERED_MESSAGES = new Set<string>();
 
@@ -400,17 +455,16 @@ function rememberEntered(messageId: string) {
   ENTERED_MESSAGES.add(messageId);
 }
 
-/** `styles.userRow`'s gap, which the caption gives back as it folds. */
-const USER_ROW_GAP = 6;
 /** A send that lands sooner than this never shows "Sending…", so the row doesn't grow and fold. */
 const CAPTION_DELAY_MS = 700;
+const CAPTION_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
+const CAPTION_OUT = FadeOut.duration(160).reduceMotion(ReduceMotion.Never);
 
 /**
- * "Sending…" or "Queued" under a sent bubble, shown only when sending takes a while. It unfolds,
- * and once the server takes the message folds away with the row's gap, so nothing jumps.
+ * "Sending…" or "Queued" under a sent bubble, shown only when sending takes a while. It fades in
+ * and out; the list glides the rows below it.
  */
 function ChatPendingCaption(props: { readonly text: string | null; readonly sinceMs: number }) {
-  const { reduced } = useMatterMotion();
   const [due, setDue] = useState(() => Date.now() - props.sinceMs >= CAPTION_DELAY_MS);
   const waiting = !due && props.text !== null;
   const { sinceMs } = props;
@@ -421,51 +475,27 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
     return () => clearTimeout(timer);
   }, [waiting, sinceMs]);
   const text = due ? props.text : null;
-  const [kept, setKept] = useState(text);
-  if (text !== null && text !== kept) setKept(text);
-  const height = useSharedValue(0);
-  const shown = useSharedValue(text === null ? 0 : 1);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the caption's native unfold and fold
-  useEffect(() => {
-    const to = text === null ? 0 : 1;
-    shown.value = reduced
-      ? to
-      : withSpring(to, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never });
-  }, [text, reduced, shown]);
-  const style = useAnimatedStyle(() => ({
-    opacity: shown.value,
-    marginTop: -USER_ROW_GAP * (1 - shown.value),
-    ...(height.value > 0
-      ? { height: height.value * shown.value }
-      : shown.value < 1
-        ? { height: 0 }
-        : {}),
-  }));
-  if (kept === null) return null;
+  if (text === null) return null;
   return (
-    <Animated.View style={[styles.captionFold, style]}>
-      <View
-        onLayout={(event) => {
-          height.value = event.nativeEvent.layout.height;
-        }}
-      >
-        <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
-          {kept}
-        </MText>
-      </View>
+    <Animated.View key={text} entering={CAPTION_IN} exiting={CAPTION_OUT} style={styles.captionRow}>
+      <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
+        {text}
+      </MText>
     </Animated.View>
   );
 }
 
 /** An assistant reply. While it streams, only this row reads the live text. */
-function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly final: boolean }) {
+function ChatAssistantRow(props: {
+  readonly item: ChatAssistantItem;
+  readonly final: boolean;
+  readonly grows: boolean;
+}) {
   const gt = useGT();
   const transcript = useChatTranscript();
   const { reduced } = useMatterMotion();
   const { item } = props;
-  const [enters] = useState(
-    () => item.streaming || isFreshMs(DateTime.toEpochMillis(item.startedAt ?? item.updatedAt)),
-  );
+  const [enters] = useState(props.grows);
   const liveText = useAtomValue(
     item.streaming
       ? environmentThreadDetails.assistantMessageTextAtom(
@@ -686,7 +716,7 @@ function ChatDetailsFold(props: {
           {props.summary}
         </MText>
       </Pressable>
-      {open ? props.children : null}
+      <ChatFoldBody open={open}>{props.children}</ChatFoldBody>
     </View>
   );
 }
@@ -885,7 +915,7 @@ const styles = StyleSheet.create({
     minHeight: 24,
     paddingRight: 4,
   },
-  captionFold: { overflow: "hidden", alignItems: "flex-end" },
+  captionRow: { alignItems: "flex-end" },
   assistantAttachments: { paddingTop: 8 },
   // Invisible: VoiceOver finds it after the reply's own text and links.
   voiceOverActions: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1 },
