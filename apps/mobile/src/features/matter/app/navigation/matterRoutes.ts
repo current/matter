@@ -20,9 +20,9 @@ export type PairMachineParams = {
   readonly routeFor?: string;
 };
 
-/** The tab bar's Chats list. `selected` is the chat beside it at regular width. */
+/** The tab bar's Chats list. */
 export type ChatsStackParamList = {
-  Chats: { readonly selected?: ChatParams } | undefined;
+  Chats: undefined;
   PullRequests: undefined;
   PullRequest: PullRequestParams;
   Usage: undefined;

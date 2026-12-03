@@ -222,7 +222,9 @@ export function MRow(props: MRowProps) {
   const dimmed = props.disabled ? styles.dimmed : null;
   const main = (
     <>
-      {props.icon ? (
+      {/* At accessibility sizes the tile gives its width to the title, as Apple's guidance asks
+          of decorative glyphs, so a long word isn't broken mid-word. */}
+      {props.icon && !stackValue ? (
         <View style={dimmed}>
           <MRowTile icon={props.icon} />
         </View>
