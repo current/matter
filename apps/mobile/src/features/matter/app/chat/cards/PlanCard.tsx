@@ -117,6 +117,7 @@ function PlanOverview(props: { readonly item: PlanItem }) {
       ) : null}
       <View style={styles.actions}>
         <CapsuleButton
+          style={styles.slot}
           title={gt("View Plan")}
           variant="tinted"
           disabled={status === "writing"}
@@ -168,9 +169,8 @@ function PlanApproveButton(props: {
   const [failed, setFailed] = useState(false);
   const approve = useMatterProposedPlanApprove(props);
   return (
-    <View style={styles.approve}>
+    <View style={[styles.slot, styles.approve]}>
       <CapsuleButton
-        style={styles.inColumn}
         title={gt("Approve", { $context: "verb, approves the agent's plan and starts it" })}
         variant="filled"
         loading={approving}
@@ -305,11 +305,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
-    flexGrow: 1,
-    flexBasis: 120,
   },
-  approve: { flexGrow: 1, flexBasis: 120, gap: 6 },
-  inColumn: { flexGrow: 0, flexBasis: "auto" },
+  /** Each action shares the row, wrapping under the other when the text is large. */
+  slot: { flexGrow: 1, flexBasis: 120 },
+  approve: { gap: 6 },
   sheet: { flex: 1 },
   sheetBar: {
     flexDirection: "row",

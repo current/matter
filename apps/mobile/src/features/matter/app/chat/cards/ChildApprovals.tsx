@@ -6,6 +6,7 @@ import { useEnvironmentScope } from "../../../../../state/session";
 import { childThreadApprovalsAtom } from "../../../../../state/threads";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { useApprovalResponder } from "./useApprovalResponder";
+
 /** Approvals a subagent or delegated child is waiting on, answered here without opening it. */
 export function ChildApprovals(props: { readonly thread: ScopedThreadRef }) {
   const approvals = useAtomValue(childThreadApprovalsAtom(props.thread));
