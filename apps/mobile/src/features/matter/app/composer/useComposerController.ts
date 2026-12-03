@@ -141,6 +141,8 @@ export function useComposerController(input: {
   // From a send until the thread reports its run, the circle keeps the arrow: the draft has
   // cleared before stop is offered, and Voice Mode would flash between the two.
   const [awaitingRun, setAwaitingRun] = useState(false);
+  // From the tap until the send settles, whatever the field shows meanwhile.
+  const [dispatching, setDispatching] = useState(false);
   if (awaitingRun && (thread?.canStop ?? false)) setAwaitingRun(false);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
@@ -337,9 +339,12 @@ export function useComposerController(input: {
     }
     if (inFlightRef.current) return;
     inFlightRef.current = true;
+    // On the tap, with the press: waiting for the server would make it lag the release.
+    tapHaptic();
     // An earlier send's release would drop this send's arrow before its run is reported.
     clearTimeout(runWaitRef.current);
     if (thread !== null) setAwaitingRun(true);
+    setDispatching(true);
     await input.editorRef.current?.flushPendingInput();
     const atSend = getComposerDraftSnapshot(draftKey);
     const stillSendable = () => {
@@ -367,6 +372,7 @@ export function useComposerController(input: {
       }),
     );
     inFlightRef.current = false;
+    setDispatching(false);
     if (AsyncResult.isFailure(sent) || !sent.value.sent) {
       setAwaitingRun(false);
       if (AsyncResult.isFailure(sent)) {
@@ -376,7 +382,6 @@ export function useComposerController(input: {
     }
     // A message that starts no run (a command, a queued follow-up) releases the arrow.
     runWaitRef.current = setTimeout(() => setAwaitingRun(false), RUN_REPORT_WAIT_MS);
-    tapHaptic();
     const target = sent.value.thread;
     if (isSkillReloadCommand(atSend.text) && source.projectCwd && modelSelection !== null) {
       void refreshProviders({
@@ -492,6 +497,8 @@ export function useComposerController(input: {
   const showResume = !hasContent && !showStop && queuedEdit === null && resume !== null;
   const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false);
   const holdingSend = awaitingRun && !showStop;
+  // The draft is leaving, or has left and the run isn't reported yet: the send is in flight.
+  const sending = holdingSend && (dispatching || !hasContent);
   const circleKind = holdingSend
     ? "send"
     : resolveCircleKind({ showStop, showResume, hasContent, voiceModeAvailable });
@@ -527,7 +534,10 @@ export function useComposerController(input: {
           hint: undefined,
           disabled: !(thread?.canOperate ?? false),
           busy: false,
-          onPress: () => thread?.stop(),
+          onPress: () => {
+            tapHaptic();
+            thread?.stop();
+          },
         };
       case "resume":
         return {
@@ -549,8 +559,8 @@ export function useComposerController(input: {
         return {
           label: sendBlockedReason ?? sendPresentation.label,
           hint: undefined,
-          disabled: !canSend && !holdingSend,
-          busy: false,
+          disabled: sending || (!canSend && !holdingSend),
+          busy: sending,
           onPress: () => void handleSend(),
         };
     }

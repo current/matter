@@ -1,8 +1,14 @@
 import { useMessages, useGT } from "gt-react-native";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { LayoutAnimationConfig, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  LayoutAnimationConfig,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
@@ -13,6 +19,7 @@ import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matt
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { useLayoutMargin } from "../ui/tokens";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerFold } from "./ComposerFold";
@@ -28,6 +35,7 @@ import {
   COMPOSER_QUIET_INK,
   useComposerQuietInk,
 } from "./ComposerRow";
+import { COMPOSER_GROW_SPRING } from "./composerMotion";
 import { ComposerSuggestions } from "./ComposerSuggestions";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
@@ -68,10 +76,12 @@ export function ComposerCard(props: {
 }) {
   const metrics = useComposerMetrics();
   const bottom = useCardBottomPadding();
+  // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
+  const margin = useLayoutMargin();
   const { controller } = props;
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
-      <Animated.View style={[styles.outer, bottom]}>
+      <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
         <ReadOnlyCard metrics={metrics} />
       </Animated.View>
     );
@@ -82,11 +92,16 @@ export function ComposerCard(props: {
     menu.trigger !== null &&
     (menu.items.length > 0 || menu.trigger.kind === "pull-request");
   return (
-    <Animated.View style={[styles.outer, bottom, props.hidden ? styles.hidden : null]}>
+    <Animated.View
+      style={[{ paddingHorizontal: margin }, bottom, props.hidden ? styles.hidden : null]}
+    >
       {/* Opening a chat shows the card as it is; only later changes animate. */}
       <LayoutAnimationConfig skipEntering>
         {suggestionsOpen ? (
-          <View style={styles.suggestions} pointerEvents="box-none">
+          <View
+            style={[styles.suggestions, { left: margin, right: margin }]}
+            pointerEvents="box-none"
+          >
             <ComposerSuggestions
               items={menu.items}
               triggerKind={menu.trigger?.kind ?? null}
@@ -205,14 +220,16 @@ function EditorRow(props: {
   const [contentHeight, setContentHeight] = useState<number>(metrics.text.lineHeight);
   const [ghostHeight, setGhostHeight] = useState(0);
   const ghost = prediction?.text ?? null;
-  const editor = composerEditorMetrics({
-    lineHeight: metrics.text.lineHeight,
-    contentHeight,
-    inset: metrics.editorInset,
-    minHeight: metrics.control,
-    maxLines: metrics.maxLines,
-    maxHeight: metrics.maxEditorHeight,
-  });
+  const editorFor = (height: number) =>
+    composerEditorMetrics({
+      lineHeight: metrics.text.lineHeight,
+      contentHeight: height,
+      inset: metrics.editorInset,
+      minHeight: metrics.control,
+      maxLines: metrics.maxLines,
+      maxHeight: metrics.maxEditorHeight,
+    });
+  const editor = editorFor(contentHeight);
   // Scrolled text clips where a line rests unscrolled, so no part-line shows above or below.
   const editorClip = Math.floor(metrics.editorInset);
   // The native placeholder is one line; at the largest text sizes the full copy would truncate.
@@ -224,6 +241,7 @@ function EditorRow(props: {
     (placeholderWraps
       ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
       : fullPlaceholder);
+  const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
     approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;
   return (
@@ -232,12 +250,11 @@ function EditorRow(props: {
         styles.editorRow,
         {
           paddingHorizontal: metrics.textInset,
-          minHeight:
-            CARD_PAD + (ghost === null ? editor.height : Math.max(editor.height, ghostHeight)),
+          minHeight: ghost === null ? undefined : CARD_PAD + Math.max(editor.height, ghostHeight),
         },
       ]}
     >
-      <View style={{ overflow: "hidden", marginVertical: editorClip }}>
+      <Animated.View style={[styles.editorClip, { marginVertical: editorClip }, field.style]}>
         <ComposerEditor
           ref={editorRef}
           hidden={hidden}
@@ -270,15 +287,18 @@ function EditorRow(props: {
           maxLines={metrics.maxLines}
           caretColor={dark ? "#FFFFFF" : "#000000"}
           placeholderColor={dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light}
-          onContentSizeChange={({ height }) => setContentHeight(height)}
-          style={{ height: editor.height, marginVertical: -editorClip }}
+          onContentSizeChange={({ height }) => {
+            field.drive(editorFor(height).height - editorClip * 2);
+            setContentHeight(height);
+          }}
+          style={[styles.editor, { height: editor.frameHeight, top: -editorClip }]}
           textStyle={{
             fontSize: metrics.text.fontSize,
             lineHeight: metrics.text.lineHeight,
             color: dark ? "#FFFFFF" : "#000000",
           }}
         />
-      </View>
+      </Animated.View>
       {measuresPlaceholder ? (
         <View
           pointerEvents="none"
@@ -444,7 +464,6 @@ function ControlRow(props: {
                 metrics={metrics}
                 tokens={chips.compact.tokens}
                 compacts={chips.compact.compacts}
-                tint={dark ? MODE_INK.dark : MODE_INK.light}
                 disabled={controller.locked}
                 onToggle={() => {
                   selectionHaptic();
@@ -476,6 +495,28 @@ function ControlRow(props: {
   );
 }
 
+/**
+ * The field's visible height, which follows its lines on a quick critically damped spring, so a
+ * new line lifts the card instead of snapping it. The editor is pinned to the top of this clip, so
+ * the lines already written ride up with the card's top edge and the new line is uncovered below
+ * them; pinned to the bottom, the first line would vanish and slide back in on every wrap.
+ */
+function useFieldHeight(target: number) {
+  const reduced = useReducedMotion();
+  const height = useSharedValue(target);
+  const driven = useRef(target);
+  // The content-size event drives the spring itself, a render and an effect sooner than state
+  // would; re-aiming a running spring at the same target would restart its duration.
+  const drive = (next: number) => {
+    if (next === driven.current) return;
+    driven.current = next;
+    height.set(reduced ? next : withSpring(next, COMPOSER_GROW_SPRING));
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows target changes the content-size event didn't drive (text size, window height)
+  useEffect(() => drive(target));
+  return { style: useAnimatedStyle(() => ({ height: height.get() })), drive };
+}
+
 function ReadOnlyCard(props: { readonly metrics: ComposerMetrics }) {
   const gt = useGT();
   const quietInk = useComposerQuietInk();
@@ -505,10 +546,11 @@ function Previews(props: { readonly controller: ComposerController }) {
 }
 
 const styles = StyleSheet.create({
-  outer: { paddingHorizontal: 16 },
   hidden: { display: "none" },
-  suggestions: { position: "absolute", left: 16, right: 16, bottom: "100%", paddingBottom: 8 },
+  suggestions: { position: "absolute", bottom: "100%", paddingBottom: 8 },
   editorRow: { paddingTop: CARD_PAD },
+  editorClip: { overflow: "hidden" },
+  editor: { position: "absolute", left: 0, right: 0 },
   measure: { position: "absolute", top: 0, opacity: 0 },
   ghost: {
     position: "absolute",

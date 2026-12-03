@@ -28,7 +28,6 @@ import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useSelectedThreadRequests } from "../../../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { MatterMergeSettlePrompt } from "../../merge/MatterMergeSettlePrompt.matter";
-import { MatterWhisperPill } from "../../ribbon/MatterWhisperPill.matter";
 import { PendingApprovalCard } from "../../../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
 import { useThreadTurnSubagents } from "../../../threads/ThreadAgentsSheet";
@@ -40,6 +39,7 @@ import { MATTER_CHAT_CARDS } from "./cards";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { CHAT_GROUND_RGB } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
+import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
 const PANEL_ENTERING = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
@@ -204,7 +204,7 @@ export function ChatComposerDock(props: {
               />
             </Animated.View>
           ) : null}
-          <MatterWhisperPill
+          <ChatWorkPill
             environmentId={thread.environmentId}
             threadId={thread.threadId}
             subagents={turnSubagents?.subagents ?? []}
