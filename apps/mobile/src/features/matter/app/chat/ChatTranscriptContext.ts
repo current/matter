@@ -24,8 +24,6 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
-  /** The thread is running a turn: a waiting message is queued rather than sending. */
-  readonly working: boolean;
 }
 
 export const ChatTranscriptContext = createContext<ChatTranscriptValue | null>(null);

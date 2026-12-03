@@ -30,6 +30,8 @@ export interface ChatPendingMessage {
   readonly createdAtMs: number;
   /** The server took it; its own copy hasn't arrived yet. */
   readonly acknowledged: boolean;
+  /** Sent while a turn runs, so it waits for that turn to end. */
+  readonly queued: boolean;
 }
 
 export interface ChatWorkGroup {
@@ -152,6 +154,44 @@ export function buildChatRows(
     rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
   }
   return markFinalReplies(rows, options.working);
+}
+
+/**
+ * `next`, keeping each row of `previous` that holds the same values, and `previous` itself when no
+ * row changed. The list treats every new data array as a change and follows its end again, and a
+ * follow asked for while another glides waits for that one to settle, which stalls a reply's end.
+ */
+export function reuseChatRows(
+  previous: ReadonlyArray<ChatRow>,
+  next: ReadonlyArray<ChatRow>,
+): ReadonlyArray<ChatRow> {
+  const byKey = new Map(previous.map((row) => [row.key, row]));
+  let changed = previous.length !== next.length;
+  const rows = next.map((row, index) => {
+    const before = byKey.get(row.key);
+    const kept = before !== undefined && sameRow(before, row) ? before : row;
+    if (kept !== previous[index]) changed = true;
+    return kept;
+  });
+  return changed ? rows : previous;
+}
+
+type Fields = Readonly<Record<string, unknown>>;
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Entries and items come from the projection; groups and waiting messages are rebuilt each pass.
+const sameRow = (a: ChatRow, b: ChatRow) =>
+  sameFields(
+    a,
+    b,
+    (x, y) => x === y || (isFields(x) && isFields(y) && sameFields(x, y, Object.is)),
+  );
+
+function sameFields(a: Fields, b: Fields, same: (x: unknown, y: unknown) => boolean): boolean {
+  const keys = Object.keys(b);
+  return keys.length === Object.keys(a).length && keys.every((key) => same(a[key], b[key]));
 }
 
 /** Each turn's last reply ends it; while the thread works, its newest turn has not ended. */

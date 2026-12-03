@@ -4,6 +4,7 @@ import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import {
   useEffect,
@@ -46,7 +47,12 @@ import { useMatterMotion } from "./chatMotion";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatTranscriptContext, type ChatTranscriptValue } from "./ChatTranscriptContext";
-import { buildChatRows, type ChatPendingMessage, type ChatRow } from "./chatTranscriptRows";
+import {
+  buildChatRows,
+  reuseChatRows,
+  type ChatPendingMessage,
+  type ChatRow,
+} from "./chatTranscriptRows";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
@@ -57,12 +63,17 @@ const READABLE_WIDTH = 680;
 /** Following the newest text holds while the reader is within this of the end (spec §3). */
 const FOLLOW_END_PT = 24;
 const FOLLOW_ON = { dataChange: true, itemLayout: true, layout: true } as const;
-/** New rows glide the history up (spec §3); Reduce Motion keeps the end without moving. */
+/** New rows glide the history up (spec §3); growing text and Reduce Motion keep the end still. */
 const FOLLOW_END = { animated: true, on: FOLLOW_ON } as const;
 const FOLLOW_END_STILL = { animated: false, on: FOLLOW_ON } as const;
 const NO_OUTBOX: ReadonlyArray<never> = [];
+const NO_SEQUENCE_ATOM = Atom.make(0);
 
-function pendingMessage(message: QueuedThreadMessage, acknowledged: boolean): ChatPendingMessage {
+function pendingMessage(
+  message: QueuedThreadMessage,
+  acknowledged: boolean,
+  working: boolean,
+): ChatPendingMessage {
   return {
     messageId: message.messageId,
     text: message.text,
@@ -70,6 +81,7 @@ function pendingMessage(message: QueuedThreadMessage, acknowledged: boolean): Ch
     attachmentCount: message.attachments.length,
     createdAtMs: Date.parse(message.createdAt),
     acknowledged,
+    queued: !acknowledged && working,
   };
 }
 const hasCard = (type: string) => MATTER_CHAT_CARDS[type] !== undefined;
@@ -136,18 +148,40 @@ export function ChatTranscript({
   const shell = useQuietThreadShell(thread);
   const working = threadRuntimeIsActive(shell?.runtime ?? null);
   const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
-  const sequence = useAtomValue(environmentThreadDetails.sequenceAtom(thread));
   // A sent message leaves the outbox before the server's copy arrives; it stays on screen
   // meanwhile (as the classic feed keeps it), so its row never unmounts and re-enters.
-  const acknowledged = selectPendingAcknowledgedMessages(
-    useAtomValue(acknowledgedThreadMessagesAtom),
-    { threadKey, queuedMessages: outbox, sequence, projectedMessages: undefined },
+  const allAcknowledged = useAtomValue(acknowledgedThreadMessagesAtom);
+  const awaitsServer = allAcknowledged.some(
+    (message) => scopedThreadKey(message.environmentId, message.threadId) === threadKey,
   );
+  // The sequence moves with every event of a running turn; it matters only while one waits.
+  const sequence = useAtomValue(
+    awaitsServer ? environmentThreadDetails.sequenceAtom(thread) : NO_SEQUENCE_ATOM,
+  );
+  const acknowledged = selectPendingAcknowledgedMessages(allAcknowledged, {
+    threadKey,
+    queuedMessages: outbox,
+    sequence,
+    projectedMessages: undefined,
+  });
   const pending: ReadonlyArray<ChatPendingMessage> = [
-    ...acknowledged.map((message) => pendingMessage(message, true)),
-    ...outbox.map((message) => pendingMessage(message, false)),
+    ...acknowledged.map((message) => pendingMessage(message, true, working)),
+    ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
-  const rows = buildChatRows(entries, pending, { hasCard, folds, working });
+  const built = buildChatRows(entries, pending, { hasCard, folds, working });
+  const [shownRows, setShownRows] = useState(built);
+  const rows = reuseChatRows(shownRows, built);
+  if (rows !== shownRows) setShownRows(rows);
+  // A new message or step glides the history up. A reply's text grows in place (spec §3), as does
+  // any last row once it has measured: the list holds a follow asked for while an animated one
+  // glides until that one settles, which stalled a growing reply by half a second.
+  const [measuredTail, setMeasuredTail] = useState<string | null>(null);
+  const tail = rows.at(-1);
+  const tailKey = tail?.key ?? null;
+  const growsInPlace = tail?.kind === "assistant" || (tailKey !== null && tailKey === measuredTail);
+  const handleItemSizeChanged = ({ itemKey }: { readonly itemKey: string }) => {
+    if (itemKey === tailKey) setMeasuredTail(itemKey);
+  };
 
   const markdownStyle = useChatMarkdownStyle();
   const links = useChatLinkHandlers({
@@ -178,13 +212,7 @@ export function ChatTranscript({
     canReply: props.canReply,
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
-    onToggleGroup: (key, open) =>
-      setFolds((current) => {
-        const next = new Map(current);
-        next.set(key, open);
-        return next;
-      }),
-    working,
+    onToggleGroup: (key, open) => setFolds((current) => new Map(current).set(key, open)),
   };
 
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
@@ -235,18 +263,6 @@ export function ChatTranscript({
     if (nextFar !== far) {
       setFar(nextFar);
       props.onFarFromEndChange(nextFar);
-    }
-  };
-
-  // An animated follow lands on the end it started for; when a row grew under it (a table that
-  // measures late), the list waits out a half-second stall check before the next glide.
-  const handleMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    handleScroll(event);
-    const list = listRef.current;
-    if (list === null || jumpTo !== null) return;
-    const state = list.getState();
-    if (state.isFollowingEnd && state.distanceFromEnd > 1) {
-      void list.scrollToEnd({ animated: !reduced });
     }
   };
 
@@ -316,7 +332,7 @@ export function ChatTranscript({
               keyboardDismissMode="interactive"
               keyboardShouldPersistTaps="always"
               maintainScrollAtEnd={
-                jumpTo !== null ? false : reduced ? FOLLOW_END_STILL : FOLLOW_END
+                jumpTo !== null ? false : reduced || growsInPlace ? FOLLOW_END_STILL : FOLLOW_END
               }
               maintainScrollAtEndThreshold={
                 viewport.height > 0 ? FOLLOW_END_PT / viewport.height : 0
@@ -331,9 +347,10 @@ export function ChatTranscript({
               // Rows hold their own fold and entrance state, so a reused row must remount.
               recycleItems={false}
               drawDistance={600}
+              onItemSizeChanged={handleItemSizeChanged}
               onScroll={handleScroll}
               // A throttled scroll can drop its last event; an animated scroll ends here.
-              onMomentumScrollEnd={handleMomentumScrollEnd}
+              onMomentumScrollEnd={handleScroll}
               scrollEventThrottle={32}
               ListHeaderComponent={historyHeader}
               ListFooterComponent={
