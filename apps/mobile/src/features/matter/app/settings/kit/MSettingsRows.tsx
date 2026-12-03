@@ -57,7 +57,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
   const gt = useGT();
   const scheme = useColorScheme();
   const current = props.choices.find((choice) => choice.value === props.selected);
-  const valueLabel = current?.label ?? props.placeholder ?? gt("Mixed");
+  const valueLabel = current?.label ?? props.placeholder ?? gt`Mixed`;
   const actions: MenuAction[] = props.choices.map((choice, index) => ({
     id: String(index),
     title: choice.label,

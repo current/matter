@@ -56,10 +56,8 @@ function NotConfigured() {
     <MGroupedScreen>
       <MEmptyState
         symbol="globe"
-        title={gt("Not Available in This Build")}
-        description={gt(
-          "This build of Matter has no Matter Connect configuration. Pair machines on your network or tailnet instead.",
-        )}
+        title={gt`Not Available in This Build`}
+        description={gt`This build of Matter has no Matter Connect configuration. Pair machines on your network or tailnet instead.`}
       />
     </MGroupedScreen>
   );
@@ -85,12 +83,10 @@ function ConfiguredMatterConnectScreen() {
         <MEmptyState
           symbol="globe"
           title={PRODUCT}
-          description={gt(
-            "Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.",
-          )}
+          description={gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`}
         >
           <MButton
-            title={gt("Sign In")}
+            title={gt`Sign In`}
             disabled={!isLoaded}
             onPress={() => root.navigate("Account")}
           />
@@ -118,9 +114,9 @@ function ConfiguredMatterConnectScreen() {
       <MSection>
         <MRow
           icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
-          title={name ?? email ?? gt("Signed In")}
+          title={name ?? email ?? gt`Signed In`}
           subtitle={name !== null ? email : null}
-          accessibilityHint={gt("Opens your account: email, password and security")}
+          accessibilityHint={gt`Opens your account: email, password and security`}
           onPress={() => root.navigate("Account")}
         />
       </MSection>
@@ -129,15 +125,13 @@ function ConfiguredMatterConnectScreen() {
       <MSection>
         <MRow
           destructive
-          title={gt("Sign Out")}
+          title={gt`Sign Out`}
           accessory="none"
           onPress={() =>
             Dialog.confirm({
-              title: gt("Sign out of {product}?", { product: PRODUCT }),
-              message: gt(
-                "Machines you reach through the relay stop syncing on this device until you sign in again. Machines on your network or tailnet keep working.",
-              ),
-              confirmText: gt("Sign Out"),
+              title: gt`Sign out of ${{ product: PRODUCT }}?`,
+              message: gt`Machines you reach through the relay stop syncing on this device until you sign in again. Machines on your network or tailnet keep working.`,
+              confirmText: gt`Sign Out`,
               destructive: true,
               onConfirm: () => void signOut(),
             })
@@ -195,18 +189,18 @@ function RegisteredServers(props: {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt("Could not deregister the server.");
+        : gt`Could not deregister the server.`;
     const traceId = findErrorTraceId(cause);
     Dialog.alert(
-      gt("Could not deregister server"),
-      traceId ? gt("{message}\n\nTrace ID: {traceId}", { message, traceId }) : message,
+      gt`Could not deregister server`,
+      traceId ? gt`${{ message }}\n\nTrace ID: ${{ traceId }}` : message,
       traceId
         ? [
             {
-              text: gt("Copy Trace ID"),
+              text: gt`Copy Trace ID`,
               onPress: () => copyTextWithHaptic(traceId, { target: "connection-trace-id" }),
             },
-            { text: gt("OK"), style: "cancel" },
+            { text: gt`OK`, style: "cancel" },
           ]
         : undefined,
     );
@@ -214,12 +208,9 @@ function RegisteredServers(props: {
 
   const confirm = (environment: RelayClientEnvironmentRecord) =>
     Dialog.confirm({
-      title: gt("Deregister {server}?", { server: environment.label }),
-      message: gt(
-        "It's removed from this account: {product} access is revoked, any managed tunnel is removed, and a host space becomes available. Connections on your network or tailnet don't change.",
-        { product: PRODUCT },
-      ),
-      confirmText: gt("Deregister"),
+      title: gt`Deregister ${{ server: environment.label }}?`,
+      message: gt`It's removed from this account: ${{ product: PRODUCT }} access is revoked, any managed tunnel is removed, and a host space becomes available. Connections on your network or tailnet don't change.`,
+      confirmText: gt`Deregister`,
       destructive: true,
       onConfirm: () => void run(environment),
     });
@@ -232,22 +223,20 @@ function RegisteredServers(props: {
     (environment) => hidden.get(environment.environmentId) !== environment.linkedAt,
   );
   const loading = !servers.accountId || (servers.data === null && !servers.error);
-  const header = gt("Registered Servers");
-  const footer = gt(
-    "Servers linked to this account from their own Settings. Deregister one to free a host space.",
-  );
+  const header = gt`Registered Servers`;
+  const footer = gt`Servers linked to this account from their own Settings. Deregister one to free a host space.`;
   if (servers.error) {
     return (
       <MSection header={header} footer={servers.error}>
         <MRow
           leading={<MStatusDot tone="failed" />}
-          title={gt("Could not load servers")}
+          title={gt`Could not load servers`}
           value={null}
         />
         {servers.errorTraceId ? (
           <MRow
             action
-            title={gt("Copy Trace ID")}
+            title={gt`Copy Trace ID`}
             accessory="none"
             onPress={() =>
               copyTextWithHaptic(servers.errorTraceId!, { target: "connection-trace-id" })
@@ -260,7 +249,7 @@ function RegisteredServers(props: {
   if (loading) {
     return (
       <MSection header={header}>
-        <MRow title={gt("Loading servers…")} accessory="spinner" />
+        <MRow title={gt`Loading servers…`} accessory="spinner" />
       </MSection>
     );
   }
@@ -268,11 +257,9 @@ function RegisteredServers(props: {
     return (
       <MSection
         header={header}
-        footer={gt("Link a server from its local Settings to reach it through {product}.", {
-          product: PRODUCT,
-        })}
+        footer={gt`Link a server from its local Settings to reach it through ${{ product: PRODUCT }}.`}
       >
-        <MRow title={gt("No Servers Registered")} />
+        <MRow title={gt`No Servers Registered`} />
       </MSection>
     );
   }
@@ -281,21 +268,19 @@ function RegisteredServers(props: {
       {list.map((environment) => {
         const linkedAt = new Date(environment.linkedAt);
         const linked = Number.isNaN(linkedAt.getTime())
-          ? gt("Link date unavailable")
-          : gt("Linked {date}", {
-              date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(linkedAt),
-            });
+          ? gt`Link date unavailable`
+          : gt`Linked ${{ date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(linkedAt) }}`;
         const kind =
           environment.endpoint.providerKind === "cloudflare_tunnel"
-            ? gt("Managed tunnel")
-            : gt("Activity publishing only");
+            ? gt`Managed tunnel`
+            : gt`Activity publishing only`;
         return (
           <MenuView
             key={environment.environmentId}
             actions={[
               {
                 id: "deregister",
-                title: gt("Deregister…"),
+                title: gt`Deregister…`,
                 image: "trash",
                 attributes: { destructive: true, disabled: deregistering !== null },
               },
@@ -339,8 +324,8 @@ function AvailableMachines(props: {
   if (available.length === 0) return null;
   return (
     <MSection
-      header={gt("Not on This Device")}
-      footer={gt("Add a machine to sync its chats here through the relay.")}
+      header={gt`Not on This Device`}
+      footer={gt`Add a machine to sync its chats here through the relay.`}
       iconInset
     >
       {available.map((entry) => (
@@ -354,14 +339,14 @@ function AvailableMachines(props: {
           title={entry.environment.label}
           subtitle={
             entry.availability === "online"
-              ? gt("Online")
+              ? gt`Online`
               : entry.availability === "checking"
-                ? gt("Checking…")
-                : (entry.error ?? gt("Offline"))
+                ? gt`Checking…`
+                : (entry.error ?? gt`Offline`)
           }
           accessory={
             <MButton
-              title={gt("Add")}
+              title={gt`Add`}
               variant="tinted"
               size="small"
               onPress={() => {

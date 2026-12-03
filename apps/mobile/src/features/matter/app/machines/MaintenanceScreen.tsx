@@ -30,8 +30,8 @@ export function MaintenanceScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="wrench.and.screwdriver"
-          title={gt("No Machines Connected")}
-          description={gt("Connect a machine to manage its updates and storage.")}
+          title={gt`No Machines Connected`}
+          description={gt`Connect a machine to manage its updates and storage.`}
         />
       </MGroupedScreen>
     );
@@ -41,9 +41,7 @@ export function MaintenanceScreen() {
       {settings.managedOrganizations.length > 0 ? (
         <MSection>
           <MNoteRow symbol="building.2">
-            {gt("Some settings are managed by {organizations} and can't be changed here.", {
-              organizations: settings.managedOrganizations.join(", "),
-            })}
+            {gt`Some settings are managed by ${{ organizations: settings.managedOrganizations.join(", ") }} and can't be changed here.`}
           </MNoteRow>
         </MSection>
       ) : null}
@@ -53,42 +51,38 @@ export function MaintenanceScreen() {
         )}
       />
       <MSection
-        header={gt("Software Updates")}
-        footer={gt("Check for and install Matter and provider updates on each machine.")}
+        header={gt`Software Updates`}
+        footer={gt`Check for and install Matter and provider updates on each machine.`}
       >
         {selectedTargets.map((target) => (
           <MRow
             key={target.environmentId}
             title={target.label}
-            subtitle={gt("Matter {version}", {
-              version: target.serverConfig.environment.serverVersion,
-            })}
+            subtitle={gt`Matter ${{ version: target.serverConfig.environment.serverVersion }}`}
             onPress={() => navigation.navigate("Machine", { environmentId: target.environmentId })}
           />
         ))}
       </MSection>
       <MSection
-        header={gt("Automatic", {
-          $context: "settings section: what happens automatically around updates",
-        })}
+        header={gt({
+          context: "settings section: what happens automatically around updates",
+        })`Automatic`}
       >
         <MSwitchRow
-          title={gt("Check Provider Updates")}
+          title={gt`Check Provider Updates`}
           subtitle={managedSubtitle(
             "enableProviderUpdateChecks",
-            gt(
-              "Look for newer provider CLIs and model catalogs. When off, new models may not appear.",
-            ),
+            gt`Look for newer provider CLIs and model catalogs. When off, new models may not appear.`,
           )}
           value={settings.uniform("enableProviderUpdateChecks") ?? false}
           disabled={settings.disabledFor("enableProviderUpdateChecks")}
           onValueChange={(value) => settings.write({ enableProviderUpdateChecks: value })}
         />
         <MSwitchRow
-          title={gt("Continue After Restart")}
+          title={gt`Continue After Restart`}
           subtitle={managedSubtitle(
             "continueThreadsAfterServerUpdate",
-            gt("Resume interrupted threads after an update or restart."),
+            gt`Resume interrupted threads after an update or restart.`,
           )}
           value={settings.uniform("continueThreadsAfterServerUpdate") ?? false}
           disabled={settings.disabledFor("continueThreadsAfterServerUpdate")}
@@ -98,13 +92,11 @@ export function MaintenanceScreen() {
       <MSection
         footer={managedSubtitle(
           "keepAwakeWhileAgentsWork",
-          gt(
-            "Stops the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
-          ),
+          gt`Stops the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
         )}
       >
         <MSwitchRow
-          title={gt("Keep Awake While Agents Work")}
+          title={gt`Keep Awake While Agents Work`}
           value={settings.uniform("keepAwakeWhileAgentsWork") ?? false}
           disabled={settings.disabledFor("keepAwakeWhileAgentsWork")}
           onValueChange={(value) => settings.write({ keepAwakeWhileAgentsWork: value })}
@@ -133,10 +125,8 @@ function DatabaseStorageSection(props: { readonly targets: readonly SettingsTarg
   if (visible.length === 0) return null;
   return (
     <MSection
-      header={gt("Reclaim Database Space")}
-      footer={gt(
-        "These databases still hold space freed by history cleanup. Tap one to copy its command, then run it on that machine. It restarts the background service; quit the desktop app first if it hosts the machine.",
-      )}
+      header={gt`Reclaim Database Space`}
+      footer={gt`These databases still hold space freed by history cleanup. Tap one to copy its command, then run it on that machine. It restarts the background service; quit the desktop app first if it hosts the machine.`}
     >
       {visible.map(({ environmentId, status }) => (
         <MRow
@@ -145,15 +135,15 @@ function DatabaseStorageSection(props: { readonly targets: readonly SettingsTarg
             props.targets.find((target) => target.environmentId === environmentId)?.label ?? ""
           }
           subtitle={status.compactCommand}
-          value={gt("{size} GB", { size: (status.reclaimableBytes / 1024 ** 3).toFixed(1) })}
+          value={gt`${{ size: (status.reclaimableBytes / 1024 ** 3).toFixed(1) }} GB`}
           accessory="none"
-          accessibilityHint={gt("Copies the command")}
+          accessibilityHint={gt`Copies the command`}
           onPress={() => copyTextWithHaptic(status.compactCommand, { target: "command" })}
         />
       ))}
       <MRow
         action
-        title={gt("Dismiss")}
+        title={gt`Dismiss`}
         accessory="none"
         onPress={() =>
           void updatePreferences({

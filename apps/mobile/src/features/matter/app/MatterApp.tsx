@@ -64,7 +64,7 @@ export function MatterApp() {
             <Root.Screen
               name="PairMachine"
               component={PairMachineScreen}
-              options={sheetOptions(gt("Add Machine"))}
+              options={sheetOptions(gt`Add Machine`)}
             />
           </>
         ) : (
@@ -77,7 +77,7 @@ export function MatterApp() {
             <Root.Screen
               name="Pair"
               component={OnboardingPairScreen}
-              options={pageOptions(gt("Connect a Machine"))}
+              options={pageOptions(gt`Connect a Machine`)}
             />
           </>
         )}

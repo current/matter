@@ -61,18 +61,18 @@ export function WebhookSections(props: {
         rotateDisabled={props.rotateDisabled}
       />
       <MSection
-        header={gt("Delivery")}
+        header={gt`Delivery`}
         footer={
           <Footer error={props.errors.maxAge}>
-            {gt("Leave blank to run every request, however late it arrives.")}
+            {gt`Leave blank to run every request, however late it arrives.`}
           </Footer>
         }
       >
         <FieldRow
           stacked
-          title={gt("Skip Requests Older Than (Minutes)")}
+          title={gt`Skip Requests Older Than (Minutes)`}
           value={schedule.maxDeliveryAgeMinutes}
-          placeholder={gt("Run every request")}
+          placeholder={gt`Run every request`}
           keyboardType="number-pad"
           disabled={props.disabled}
           invalid={props.errors.maxAge !== null}
@@ -82,16 +82,16 @@ export function WebhookSections(props: {
         />
       </MSection>
       {schedule.filters.map((filter, index) => (
-        <MSection key={filter.id} header={gt("Filter {number}", { number: index + 1 })}>
+        <MSection key={filter.id} header={gt`Filter ${{ number: index + 1 }}`}>
           <FieldRow
-            title={gt("Path", { $context: "webhook payload field path" })}
+            title={gt({ context: "webhook payload field path" })`Path`}
             value={filter.path}
             placeholder="body.action"
             disabled={props.disabled}
             onChangeText={(path) => updateFilter(filter.id, { path })}
           />
           <MMenuRow
-            title={gt("Test", { $context: "noun, the comparison a webhook filter applies" })}
+            title={gt({ context: "noun, the comparison a webhook filter applies" })`Test`}
             choices={WEBHOOK_FILTER_OPS.map((option) => ({
               value: option.op,
               label: m(option.label),
@@ -102,7 +102,7 @@ export function WebhookSections(props: {
           />
           {filter.op === "exists" ? null : (
             <FieldRow
-              title={filter.op === "in" ? gt("Values") : gt("Value")}
+              title={filter.op === "in" ? gt`Values` : gt`Value`}
               value={filter.value}
               // oxlint-disable-next-line t3code/no-untranslated-copy -- webhook action values
               placeholder={filter.op === "in" ? "opened, reopened" : "opened"}
@@ -111,7 +111,7 @@ export function WebhookSections(props: {
             />
           )}
           <MRow
-            title={gt("Remove Filter")}
+            title={gt`Remove Filter`}
             destructive
             accessory="none"
             disabled={props.disabled}
@@ -120,14 +120,12 @@ export function WebhookSections(props: {
         </MSection>
       ))}
       <MSection
-        header={schedule.filters.length === 0 ? gt("Filters") : undefined}
+        header={schedule.filters.length === 0 ? gt`Filters` : undefined}
         footer={
           <Footer error={props.errors.filters}>
             {schedule.filters.length > 0
-              ? gt(
-                  "Runs only when every filter matches. Other requests are logged as filtered. Separate “is one of” values with commas; a value can't contain a comma.",
-                )
-              : gt("Without filters, every request runs the task.")}
+              ? gt`Runs only when every filter matches. Other requests are logged as filtered. Separate “is one of” values with commas; a value can't contain a comma.`
+              : gt`Without filters, every request runs the task.`}
           </Footer>
         }
       >
@@ -135,7 +133,7 @@ export function WebhookSections(props: {
           <MRow
             action
             leading={<MSymbol name="plus" size={20} color="secondaryLabel" />}
-            title={gt("Add Filter")}
+            title={gt`Add Filter`}
             accessory="none"
             disabled={props.disabled}
             onPress={() =>
@@ -149,12 +147,12 @@ export function WebhookSections(props: {
         ) : null}
       </MSection>
       <MSection
-        header={gt("Duplicates")}
-        footer={gt("Requests with the same key run only once within 7 days.")}
+        header={gt`Duplicates`}
+        footer={gt`Requests with the same key run only once within 7 days.`}
       >
         <FieldRow
           stacked
-          title={gt("Duplicate Request Key")}
+          title={gt`Duplicate Request Key`}
           value={schedule.replayKey}
           placeholder="{{headers.delivery-id}}"
           disabled={props.disabled}
@@ -162,18 +160,16 @@ export function WebhookSections(props: {
         />
       </MSection>
       <MSection
-        header={gt("Coalescing")}
+        header={gt`Coalescing`}
         footer={
           <Footer error={props.errors.dedupe}>
-            {gt(
-              "Coalescing runs the latest payload when the window from the first delivery closes. Empty keys run normally.",
-            )}
+            {gt`Coalescing runs the latest payload when the window from the first delivery closes. Empty keys run normally.`}
           </Footer>
         }
       >
         <FieldRow
           stacked
-          title={gt("Coalesce Key Template")}
+          title={gt`Coalesce Key Template`}
           value={schedule.coalesceKey}
           placeholder="{{body.id}}"
           disabled={props.disabled}
@@ -181,7 +177,7 @@ export function WebhookSections(props: {
         />
         <FieldRow
           stacked
-          title={gt("Coalesce Window (Seconds, 10–3600)")}
+          title={gt`Coalesce Window (Seconds, 10–3600)`}
           value={schedule.coalesceWindowSeconds}
           placeholder="120"
           keyboardType="number-pad"
@@ -216,24 +212,15 @@ function WebhookAddressSection(props: {
   const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
   return (
     <MSection
-      header={gt("Webhook")}
-      footer={gt(
-        "The prompt can use {body}, {headers}, {query}, {wholeBody} and {request}. The filled-in prompt is all the agent sees.",
-        {
-          body: "{{body.a.b}}",
-          headers: "{{headers.name}}",
-          query: "{{query.name}}",
-          wholeBody: "{{body}}",
-          request: "{{request}}",
-        },
-      )}
+      header={gt`Webhook`}
+      footer={gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
     >
       {task === null || resolved === null ? (
-        <MNoteRow>{gt("Save the task to get its webhook URL.")}</MNoteRow>
+        <MNoteRow>{gt`Save the task to get its webhook URL.`}</MNoteRow>
       ) : null}
       {task !== null && resolved !== null ? (
         <MRow
-          title={resolved.copyable ? gt("Webhook URL") : gt("Webhook Path")}
+          title={resolved.copyable ? gt`Webhook URL` : gt`Webhook Path`}
           subtitle={resolved.address}
           accessory={
             resolved.copyable ? (
@@ -242,7 +229,7 @@ function WebhookAddressSection(props: {
               "none"
             )
           }
-          accessibilityHint={resolved.copyable ? gt("Copies the URL to the clipboard") : undefined}
+          accessibilityHint={resolved.copyable ? gt`Copies the URL to the clipboard` : undefined}
           onPress={
             resolved.copyable ? () => void tryCopyTextWithHaptic(resolved.address) : undefined
           }
@@ -251,20 +238,20 @@ function WebhookAddressSection(props: {
       {resolved?.note ? <MNoteRow>{resolved.note}</MNoteRow> : null}
       {props.signatureConfigured ? (
         <MNoteRow symbol="checkmark.shield">
-          {gt("Signature check configured on desktop/web.")}
+          {gt`Signature check configured on desktop/web.`}
         </MNoteRow>
       ) : null}
       {task !== null && resolved !== null ? (
         <MRow
-          title={rotating ? gt("Rotating…") : gt("Rotate URL")}
+          title={rotating ? gt`Rotating…` : gt`Rotate URL`}
           destructive
           accessory={rotating ? "spinner" : "none"}
           disabled={props.rotateDisabled || rotating}
           onPress={() =>
             Dialog.confirm({
-              title: gt("Rotate URL?"),
-              message: gt("The current URL stops working immediately."),
-              confirmText: gt("Rotate", { $context: "verb, replace the webhook URL" }),
+              title: gt`Rotate URL?`,
+              message: gt`The current URL stops working immediately.`,
+              confirmText: gt({ context: "verb, replace the webhook URL" })`Rotate`,
               destructive: true,
               onConfirm: () => {
                 setRotating(true);
@@ -274,7 +261,7 @@ function WebhookAddressSection(props: {
                     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
                       errorHaptic();
                       Dialog.alert(
-                        gt("Could not rotate URL"),
+                        gt`Could not rotate URL`,
                         String(squashAtomCommandFailure(result)),
                       );
                     }

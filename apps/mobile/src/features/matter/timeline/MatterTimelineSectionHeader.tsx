@@ -66,11 +66,11 @@ export const MatterTimelineSectionHeader = memo(function MatterTimelineSectionHe
       accessibilityRole="button"
       accessibilityLabel={
         item.hiddenUnread
-          ? gt("{label}, {count}, has unread threads", { label, count: item.count })
-          : gt("{label}, {count}", { label, count: item.count })
+          ? gt`${{ label }}, ${{ count: item.count }}, has unread threads`
+          : gt`${{ label }}, ${{ count: item.count }}`
       }
       accessibilityState={{ expanded: item.open }}
-      accessibilityHint={item.open ? gt("Folds this section.") : gt("Unfolds this section.")}
+      accessibilityHint={item.open ? gt`Folds this section.` : gt`Unfolds this section.`}
       className={className}
       hitSlop={{ top: 4, bottom: 4 }}
       onPress={() => toggleMatterTimelineSection(item.sectionId, item.open)}

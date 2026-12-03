@@ -98,9 +98,9 @@ export function MachineRoutesSection(props: {
   };
   const confirmRemove = (route: ConnectionRoute) =>
     Dialog.confirm({
-      title: gt("Remove {route}?", { route: connectionRouteLabelText(route, messages) }),
+      title: gt`Remove ${{ route: connectionRouteLabelText(route, messages) }}?`,
       message: connectionRouteAddress(route) ?? undefined,
-      confirmText: gt("Remove"),
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () =>
         void removeRoute({ environmentId, routeId: connectionRouteId(route.target) }),
@@ -108,12 +108,12 @@ export function MachineRoutesSection(props: {
 
   return (
     <MSection
-      header={gt("Routes")}
+      header={gt`Routes`}
       iconInset
       footer={
         routes.length > 1
-          ? gt("Matter tries each route in this order. Tap one to move or remove it.")
-          : gt("Add another address, like a tailnet name, to reach this machine away from home.")
+          ? gt`Matter tries each route in this order. Tap one to move or remove it.`
+          : gt`Add another address, like a tailnet name, to reach this machine away from home.`
       }
     >
       {routes.map((route, index) => {
@@ -127,29 +127,29 @@ export function MachineRoutesSection(props: {
           address === null
             ? null
             : isLearned(route)
-              ? gt("{address} · found automatically", { address })
+              ? gt`${{ address }} · found automatically`
               : address,
           inUse
-            ? gt("In Use")
+            ? gt`In Use`
             : refused
-              ? gt("Sign-in refused. Pair this address again with Add Route.")
+              ? gt`Sign-in refused. Pair this address again with Add Route.`
               : id === unreachableRouteId
-                ? gt("Unreachable")
+                ? gt`Unreachable`
                 : null,
         ]
           .filter((part) => part !== null)
           .join("\n");
         const removable = canRemoveRoute(routes, route);
         const actions: MenuAction[] = [
-          ...(index > 0 ? [{ id: "up", title: gt("Move Up"), image: "arrow.up" }] : []),
+          ...(index > 0 ? [{ id: "up", title: gt`Move Up`, image: "arrow.up" }] : []),
           ...(index < routes.length - 1
-            ? [{ id: "down", title: gt("Move Down"), image: "arrow.down" }]
+            ? [{ id: "down", title: gt`Move Down`, image: "arrow.down" }]
             : []),
           ...(removable
             ? [
                 {
                   id: "remove",
-                  title: gt("Remove Route"),
+                  title: gt`Remove Route`,
                   image: "trash",
                   attributes: { destructive: true },
                 },
@@ -198,7 +198,7 @@ export function MachineRoutesSection(props: {
             <MSymbol name="plus" size={20} color="secondaryLabel" />
           </MLeading>
         }
-        title={gt("Add Route…")}
+        title={gt`Add Route…`}
         accessory="none"
         onPress={props.onAddRoute}
       />
@@ -255,14 +255,14 @@ export function MachinePermissionsSection(props: {
   const stacked = useWindowDimensions().fontScale >= 1.6;
   const summary =
     scopes === null
-      ? gt("Unavailable")
+      ? gt`Unavailable`
       : granted === scopes.length
-        ? gt("Full Access")
-        : gt("{granted} of {total}", { granted, total: scopes.length });
+        ? gt`Full Access`
+        : gt`${{ granted }} of ${{ total: scopes.length }}`;
   return (
     <MSection footer={unavailable ?? undefined}>
       <MRow
-        title={gt("Permissions")}
+        title={gt`Permissions`}
         value={stacked ? null : summary}
         subtitle={stacked ? summary : null}
         disabled={scopes === null}
@@ -285,9 +285,7 @@ export function MachinePermissionsList(props: {
   }
   return (
     <MSection
-      footer={gt(
-        "Applies to the route in use. Other routes may have different permissions and have not been checked.",
-      )}
+      footer={gt`Applies to the route in use. Other routes may have different permissions and have not been checked.`}
     >
       {scopes.map(({ scope, title, description, granted }) => (
         <MRow
@@ -301,7 +299,7 @@ export function MachinePermissionsList(props: {
               weight="semibold"
               color="tertiaryLabel"
               tintColor={granted ? tint : undefined}
-              accessibilityLabel={granted ? gt("Allowed") : gt("Not granted")}
+              accessibilityLabel={granted ? gt`Allowed` : gt`Not granted`}
             />
           }
         />

@@ -166,7 +166,7 @@ export function MatterNativeSettingsShell({
   const subtitle = titlePath ? NATIVE_SECTION_SUBTITLES[titlePath] : detailCopy?.subtitle;
   const parentPath = DETAIL_PAGE_PARENTS[pathname];
   const backLabel = parentPath
-    ? gt("Back to {section}", { section: m(SETTINGS_SECTION_LABELS[parentPath]) })
+    ? gt`Back to ${{ section: m(SETTINGS_SECTION_LABELS[parentPath]) }}`
     : undefined;
 
   return (
@@ -181,7 +181,7 @@ export function MatterNativeSettingsShell({
         <div
           ref={surfaceRef}
           role="region"
-          aria-label={gt("Settings")}
+          aria-label={gt`Settings`}
           data-app-modal=""
           tabIndex={-1}
           className="mla-pane"
@@ -220,7 +220,7 @@ export function MatterNativeSettingsShell({
 function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBack: () => void }) {
   const gt = useGT();
   const m = useMessages();
-  const navArea = workspaceAreaProps("settings-nav", 0, gt("Settings sections"));
+  const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
@@ -336,8 +336,8 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
               setActiveIndex(0);
             }}
             onKeyDown={onSearchKeyDown}
-            placeholder={gt("Search settings")}
-            aria-label={gt("Search settings")}
+            placeholder={gt`Search settings`}
+            aria-label={gt`Search settings`}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={isSearching && results.length > 0}
@@ -352,7 +352,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
             <button
               type="button"
               className="mla-nav-search-clear"
-              aria-label={gt("Clear settings search")}
+              aria-label={gt`Clear settings search`}
               onClick={() => {
                 clear();
                 searchRef.current?.focus();
@@ -375,7 +375,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
             <div
               id="mla-search-results"
               role="listbox"
-              aria-label={gt("Settings search results")}
+              aria-label={gt`Settings search results`}
               className="mla-nav-list"
             >
               {results.map((item, index) => {

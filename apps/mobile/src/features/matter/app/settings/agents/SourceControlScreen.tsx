@@ -51,9 +51,7 @@ export function SourceControlScreen() {
               key={environment.environmentId}
               environment={environment}
               header={
-                machines.length > 1
-                  ? gt("Hosts on {environment}", { environment: environment.label })
-                  : gt("Hosts")
+                machines.length > 1 ? gt`Hosts on ${{ environment: environment.label }}` : gt`Hosts`
               }
             />
           ))}
@@ -66,55 +64,50 @@ export function SourceControlScreen() {
                 environment={environment}
                 header={
                   machines.length > 1
-                    ? gt("Issue Trackers on {environment}", { environment: environment.label })
-                    : gt("Issue Trackers")
+                    ? gt`Issue Trackers on ${{ environment: environment.label }}`
+                    : gt`Issue Trackers`
                 }
               />
             ) : null,
           )}
       <MSection
-        header={gt("Pull Requests")}
+        header={gt`Pull Requests`}
         footer={settings.managedSubtitle(
           "removeAgentCreditsOnMerge",
-          gt(
-            "Remove recognized agent credits from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
-          ),
+          gt`Remove recognized agent credits from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.`,
         )}
       >
         <MServerSwitchRow
           settings={settings}
           settingKey="removeAgentCreditsOnMerge"
-          title={gt("Remove Agent Credits When Merging")}
+          title={gt`Remove Agent Credits When Merging`}
         />
       </MSection>
       <MSection
-        header={gt("Default Branch")}
+        header={gt`Default Branch`}
         footer={settings.managedSubtitle(
           "defaultAutoPull",
-          gt("Keep the default branch current when there are no local changes."),
+          gt`Keep the default branch current when there are no local changes.`,
         )}
       >
         <MServerSwitchRow
           settings={settings}
           settingKey="defaultAutoPull"
-          title={gt("Automatically Pull")}
+          title={gt`Automatically Pull`}
         />
       </MSection>
       <MSection
-        header={gt("Clones")}
+        header={gt`Clones`}
         footer={
           settings.projectSelected
-            ? gt("A machine-wide setting. Choose All Projects in Applies To to change it.")
-            : gt("Clones go to {path} under the Add project folder, like {tool}.", {
-                path: "github.com/owner/repo",
-                tool: "ghq",
-              })
+            ? gt`A machine-wide setting. Choose All Projects in Applies To to change it.`
+            : gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`
         }
       >
         <MServerSwitchRow
           settings={settings}
           settingKey="ghqCloneLayout"
-          title={gt("Clone Into Host Folders")}
+          title={gt`Clone Into Host Folders`}
         />
       </MSection>
     </MGroupedScreen>
@@ -152,7 +145,7 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
       header={props.header}
       iconInset
       footer={
-        discovery.error ?? gt("Choose a host to see its sign-in, or whether projects offer it.")
+        discovery.error ?? gt`Choose a host to see its sign-in, or whether projects offer it.`
       }
     >
       {items.map((item) => {
@@ -178,7 +171,7 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
         );
       })}
       <MRow
-        title={gt("Scan Again")}
+        title={gt`Scan Again`}
         action
         accessory={discovery.isPending ? "spinner" : "none"}
         leading={<MarkTile>{null}</MarkTile>}
@@ -204,7 +197,7 @@ function MachineTrackers(props: { readonly environment: SettingsTarget; readonly
     return query.error ? (
       <MSection header={props.header} footer={query.error}>
         <MRow
-          title={gt("Try Again")}
+          title={gt`Try Again`}
           action
           accessory={query.isPending ? "spinner" : "none"}
           onPress={query.refresh}
@@ -224,10 +217,10 @@ function MachineTrackers(props: { readonly environment: SettingsTarget; readonly
           }
           subtitle={
             !tracker.connected
-              ? gt("Not connected")
+              ? gt`Not connected`
               : tracker.account === null
-                ? gt("Sign-in refused")
-                : gt("Connected as {account}", { account: tracker.account })
+                ? gt`Sign-in refused`
+                : gt`Connected as ${{ account: tracker.account }}`
           }
           leading={
             <MarkTile>
@@ -249,16 +242,16 @@ function MachineTrackers(props: { readonly environment: SettingsTarget; readonly
 
 /** A host's state in a word or two; its page has the install and sign-in details. */
 function hostStatus(item: SourceControlProviderDiscoveryItem, gt: ReturnType<typeof useGT>) {
-  if (item.status !== "available") return gt("Not installed on this machine");
+  if (item.status !== "available") return gt`Not installed on this machine`;
   const { auth } = item;
   if (auth.status === "authenticated") {
     const account = Option.getOrNull(auth.account);
-    return account ? gt("Signed in as {account}", { account }) : gt("Signed in");
+    return account ? gt`Signed in as ${{ account }}` : gt`Signed in`;
   }
   if (auth.status === "unauthenticated") {
-    if (!item.executable) return gt("Not installed on this machine");
-    if (auth.accounts?.some((entry) => entry.authenticated)) return gt("Turned off");
-    return gt("Not signed in");
+    if (!item.executable) return gt`Not installed on this machine`;
+    if (auth.accounts?.some((entry) => entry.authenticated)) return gt`Turned off`;
+    return gt`Not signed in`;
   }
-  return gt("Couldn't check");
+  return gt`Couldn't check`;
 }

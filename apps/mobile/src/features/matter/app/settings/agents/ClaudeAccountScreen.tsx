@@ -46,7 +46,7 @@ export function ClaudeAccountScreen() {
   );
   const title =
     instanceId === null
-      ? gt("Add {provider} Account", { provider: "Claude" })
+      ? gt`Add ${{ provider: "Claude" }} Account`
       : (provider?.displayName ?? "Claude");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title names the account, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
@@ -55,8 +55,8 @@ export function ClaudeAccountScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="person.crop.circle.badge.questionmark"
-          title={gt("Account Unavailable")}
-          description={gt("Connect this machine to change its accounts.")}
+          title={gt`Account Unavailable`}
+          description={gt`Connect this machine to change its accounts.`}
         />
       </MGroupedScreen>
     );
@@ -118,7 +118,7 @@ function ClaudeAccountForm(props: {
       setError(
         failure instanceof Error
           ? (errorDisplayMessage(failure, m) ?? failure.message)
-          : gt("Could not save the {provider} account.", { provider: "Claude" }),
+          : gt`Could not save the ${{ provider: "Claude" }} account.`,
       );
     }
     return false;
@@ -144,12 +144,9 @@ function ClaudeAccountForm(props: {
     if (instanceId === null) return;
     const name = draft.name.trim() || props.initial.name || "Claude";
     Dialog.confirm({
-      title: gt("Remove {account}?", { account: name }),
-      message: gt(
-        "It leaves the model picker on {environment}. The config folder and its sign-in stay on the server.",
-        { environment: environment.label },
-      ),
-      confirmText: gt("Remove"),
+      title: gt`Remove ${{ account: name }}?`,
+      message: gt`It leaves the model picker on ${{ environment: environment.label }}. The config folder and its sign-in stay on the server.`,
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
         void run({ operation: "remove", instanceId }).then((removed) => {
@@ -164,35 +161,27 @@ function ClaudeAccountForm(props: {
     <MGroupedScreen keyboard>
       {props.status ? (
         <MSection>
-          <MRow title={gt("Status")} value={props.status} />
+          <MRow title={gt`Status`} value={props.status} />
         </MSection>
       ) : null}
       <MSection
-        header={adding ? gt("New Account") : gt("Account")}
-        footer={gt(
-          "Point at a {variable} folder on {environment} where {product} is already signed in. Sign in there with the {cli} first.",
-          {
-            variable: "CLAUDE_CONFIG_DIR",
-            environment: environment.label,
-            product: "Claude Code",
-            cli: "Claude CLI",
-          },
-        )}
+        header={adding ? gt`New Account` : gt`Account`}
+        footer={gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Sign in there with the ${{ cli: "Claude CLI" }} first.`}
       >
         <MTextFieldRow
-          title={gt("Name")}
+          title={gt`Name`}
           value={draft.name}
-          placeholder={gt("e.g. Work")}
+          placeholder={gt`e.g. Work`}
           autoCapitalize="words"
-          accessibilityLabel={gt("Account name")}
+          accessibilityLabel={gt`Account name`}
           disabled={pending}
           onChangeText={(name) => setDraft((current) => ({ ...current, name }))}
         />
         <MTextFieldRow
-          title={gt("Config Folder")}
+          title={gt`Config Folder`}
           value={draft.configDir}
-          placeholder={adding ? "~/.claude-work" : gt("Default")}
-          accessibilityLabel={gt("{provider} config folder", { provider: "Claude" })}
+          placeholder={adding ? "~/.claude-work" : gt`Default`}
+          accessibilityLabel={gt`${{ provider: "Claude" }} config folder`}
           disabled={pending}
           onChangeText={(configDir) => setDraft((current) => ({ ...current, configDir }))}
         />
@@ -206,7 +195,7 @@ function ClaudeAccountForm(props: {
       ) : null}
       <MSection>
         <MRow
-          title={adding ? gt("Add Account") : gt("Save")}
+          title={adding ? gt`Add Account` : gt`Save`}
           action
           accessory={pending ? "spinner" : "none"}
           disabled={pending || (adding ? !draft.name.trim() || !draft.configDir.trim() : !changed)}
@@ -216,7 +205,7 @@ function ClaudeAccountForm(props: {
       {removable ? (
         <MSection>
           <MRow
-            title={gt("Remove Account")}
+            title={gt`Remove Account`}
             destructive
             accessory="none"
             disabled={pending}

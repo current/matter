@@ -55,8 +55,8 @@ export function LabsScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="flask"
-          title={gt("No Betas")}
-          description={gt("Connect a machine that offers beta features to try them here.")}
+          title={gt`No Betas`}
+          description={gt`Connect a machine that offers beta features to try them here.`}
         />
       </MGroupedScreen>
     );
@@ -64,20 +64,16 @@ export function LabsScreen() {
   return (
     <MGroupedScreen>
       <MachineBetaSection
-        title={gt("Linked Environments")}
+        title={gt`Linked Environments`}
         machines={linked}
         setting="linkedEnvironmentsEnabled"
-        description={gt(
-          "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
-        )}
+        description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
       />
       <MachineBetaSection
-        title={gt("Fast Worktree Checkout")}
+        title={gt`Fast Worktree Checkout`}
         machines={fastCheckout}
         setting="fastWorktreeCheckout"
-        description={gt(
-          "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-        )}
+        description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
       />
       <AgentFeedbackSections machines={feedback} />
     </MGroupedScreen>
@@ -101,7 +97,7 @@ function MachineBetaSection(props: {
   });
   if (machines.length === 0) return null;
   return (
-    <MSection header={gt("Beta: {feature}", { feature: props.title })} footer={props.description}>
+    <MSection header={gt`Beta: ${{ feature: props.title }}`} footer={props.description}>
       {machines.map((environment) => {
         const policy = environment.serverConfig?.managedPolicy;
         const managed = isManagedSettingPath(policy, setting);
@@ -109,11 +105,7 @@ function MachineBetaSection(props: {
           <MSwitchRow
             key={environment.environmentId}
             title={environment.label}
-            subtitle={
-              managed
-                ? gt("Managed by {organization}.", { organization: policy?.organization })
-                : null
-            }
+            subtitle={managed ? gt`Managed by ${{ organization: policy?.organization }}.` : null}
             value={environment.serverConfig?.settings[setting] === true}
             disabled={managed || !writable.has(environment.environmentId)}
             onValueChange={(value) =>
@@ -143,16 +135,14 @@ function AgentFeedbackSections(props: { readonly machines: Machines }) {
     label: "agentFeedback beta update",
     reportFailure: true,
   });
-  const explanation = gt(
-    "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
-  );
+  const explanation = gt`Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.`;
   return machines.map((environment, index) => {
     const policy = environment.serverConfig?.managedPolicy;
     const managed = isManagedSettingPath(policy, "agentFeedback");
     const mode = environment.serverConfig?.settings.agentFeedback.mode;
     const last = index === machines.length - 1;
     const footer = [
-      managed ? gt("Managed by {organization}.", { organization: policy?.organization }) : null,
+      managed ? gt`Managed by ${{ organization: policy?.organization }}.` : null,
       last ? explanation : null,
     ]
       .filter((part) => part !== null)
@@ -162,8 +152,8 @@ function AgentFeedbackSections(props: { readonly machines: Machines }) {
         key={environment.environmentId}
         header={
           machines.length === 1
-            ? gt("Beta: Agent Feedback")
-            : gt("Beta: Agent Feedback · {label}", { label: environment.label })
+            ? gt`Beta: Agent Feedback`
+            : gt`Beta: Agent Feedback · ${{ label: environment.label }}`
         }
         footer={footer || undefined}
       >

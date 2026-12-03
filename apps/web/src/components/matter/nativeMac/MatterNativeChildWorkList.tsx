@@ -22,7 +22,7 @@ export function MatterNativeChildWorkList(props: {
 function MatterNativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) {
   const { child } = props;
   const gt = useGT();
-  const role = child.role || gt("Subagent");
+  const role = child.role || gt`Subagent`;
   const items = child.steps === null ? null : buildNativeChildActivityItems(child.steps);
   return (
     <section aria-label={role} data-matter-child-work>

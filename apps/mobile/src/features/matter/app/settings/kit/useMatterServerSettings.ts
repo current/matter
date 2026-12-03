@@ -142,7 +142,7 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
     reference,
     targetsKey,
     projectSelected,
-    projectLabel: selectedProject?.label ?? (projectSelected ? gt("Unavailable project") : null),
+    projectLabel: selectedProject?.label ?? (projectSelected ? gt`Unavailable project` : null),
     hasProjectOverrides: targets.some((target) =>
       projectKeys.some((key) => target.sources[key] === "project"),
     ),
@@ -161,7 +161,7 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
     /** A locked row keeps its explanation and says who manages it. */
     managedSubtitle: (key: string, subtitle: string) => {
       const reason = managed(key);
-      return reason === undefined ? subtitle : gt("{subtitle} {reason}", { subtitle, reason });
+      return reason === undefined ? subtitle : gt`${{ subtitle }} ${{ reason }}`;
     },
     disabledFor: (key: string) =>
       disabled ||

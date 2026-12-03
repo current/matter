@@ -12,7 +12,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as Clipboard from "expo-clipboard";
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useColorScheme } from "react-native";
 
@@ -61,7 +61,7 @@ export function ProjectScreen() {
     group?.members
       .map((entry) => entry.project)
       .filter((project) => connected.has(project.environmentId)) ?? [];
-  const title = group?.label ?? gt("Project");
+  const title = group?.label ?? gt`Project`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title follows a rename, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
   if (!group || members.length === 0) {
@@ -69,8 +69,8 @@ export function ProjectScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="folder.badge.questionmark"
-          title={gt("Project Unavailable")}
-          description={gt("This project has no checkout on a connected machine.")}
+          title={gt`Project Unavailable`}
+          description={gt`This project has no checkout on a connected machine.`}
         />
       </MGroupedScreen>
     );
@@ -157,10 +157,7 @@ function ProjectContent(props: {
     setIsOrganizing(true);
     for (const member of allMembers) {
       if (!readEnvironmentScope(member.environmentId, AuthOrchestrationOperateScope)) {
-        Dialog.alert(
-          gt("Failed to update project"),
-          gt("This connection can no longer change it."),
-        );
+        Dialog.alert(gt`Failed to update project`, gt`This connection can no longer change it.`);
         break;
       }
       const result = await organizeProject({
@@ -171,10 +168,10 @@ function ProjectContent(props: {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            gt('Failed to update "{project}"', { project: member.title }),
+            gt`Failed to update "${{ project: member.title }}"`,
             error instanceof Error
               ? (errorDisplayMessage(error, m) ?? error.message)
-              : gt("An error occurred."),
+              : gt`An error occurred.`,
           );
         }
         break;
@@ -207,10 +204,10 @@ function ProjectContent(props: {
     if (!denied) return true;
     const environment = labelFor(denied);
     Dialog.alert(
-      gt("Failed to remove project"),
+      gt`Failed to remove project`,
       environment
-        ? gt("This connection cannot change projects in {environment}.", { environment })
-        : gt("This connection cannot change projects in this environment."),
+        ? gt`This connection cannot change projects in ${{ environment }}.`
+        : gt`This connection cannot change projects in this environment.`,
     );
     return false;
   };
@@ -229,9 +226,9 @@ function ProjectContent(props: {
       m,
     );
     Dialog.confirm({
-      title: plan.targetKind === "checkout" ? gt("Remove Checkout?") : gt("Remove Project?"),
+      title: plan.targetKind === "checkout" ? gt`Remove Checkout?` : gt`Remove Project?`,
       message: plan.confirmationMessage,
-      confirmText: plan.targetKind === "checkout" ? gt("Remove Checkout") : gt("Remove Project"),
+      confirmText: plan.targetKind === "checkout" ? gt`Remove Checkout` : gt`Remove Project`,
       destructive: true,
       onCancel: props.finishRemoval,
       onConfirm: () => {
@@ -248,10 +245,10 @@ function ProjectContent(props: {
               if (!isAtomCommandInterrupted(result)) {
                 const error = squashAtomCommandFailure(result);
                 Dialog.alert(
-                  gt('Failed to remove "{project}"', { project: member.title }),
+                  gt`Failed to remove "${{ project: member.title }}"`,
                   error instanceof Error
                     ? (errorDisplayMessage(error, m) ?? error.message)
-                    : gt("An error occurred."),
+                    : gt`An error occurred.`,
                 );
               }
               return;
@@ -276,35 +273,39 @@ function ProjectContent(props: {
   };
 
   const removeLabel = props.hasOtherMembers
-    ? gt("Remove Checkout")
+    ? gt`Remove Checkout`
     : members.length > 1
-      ? gt("Remove Project Everywhere")
-      : gt("Remove Project");
+      ? gt`Remove Project Everywhere`
+      : gt`Remove Project`;
   const removeFooter = props.hasOtherMembers
-    ? gt(
-        "Deletes the connected machines' checkout entries and their threads. Machines that aren't connected and files on disk are not touched.",
-      )
+    ? gt`Deletes the connected machines' checkout entries and their threads. Machines that aren't connected and files on disk are not touched.`
     : members.length > 1
-      ? gt(
-          "{count, plural, other {Deletes all {count} checkout entries and their threads on every machine. Files on disk are not touched.}}",
+      ? gt`${plural(
           { count: members.length },
-        )
-      : gt("Deletes the project entry and its threads. Files on disk are not touched.");
+          {
+            other: part`Deletes all ${{ count: members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+          },
+        )}`
+      : gt`Deletes the project entry and its threads. Files on disk are not touched.`;
   const canRemoveCheckout = members.length > 1 || props.hasOtherMembers;
 
   return (
     <MGroupedScreen keyboard>
       <MSection
-        footer={gt("{count, plural, one {{count} checkout} other {{count} checkouts}}", {
-          count: members.length,
-        })}
+        footer={gt`${plural(
+          { count: members.length },
+          {
+            one: part`${{ count: members.length }} checkout`,
+            other: part`${{ count: members.length }} checkouts`,
+          },
+        )}`}
       >
         <MTextFieldRow
-          title={gt("Name")}
+          title={gt`Name`}
           value={displayName}
           placeholder={displayName}
           autoCapitalize="words"
-          accessibilityLabel={gt("Project name")}
+          accessibilityLabel={gt`Project name`}
           disabled={isSaving}
           onCommit={saveName}
         />
@@ -314,15 +315,14 @@ function ProjectContent(props: {
         <MSection
           footer={
             offline
-              ? gt("Connect every machine with this project to change this.")
-              : gt(
-                  "Pinned projects come first in project pickers. Archived ones are left out of them; threads and files are kept.",
-                  { $context: "archived projects" },
-                )
+              ? gt`Connect every machine with this project to change this.`
+              : gt({
+                  context: "archived projects",
+                })`Pinned projects come first in project pickers. Archived ones are left out of them; threads and files are kept.`
           }
         >
           <MSwitchRow
-            title={gt("Pin", { $context: "verb, keep the project at the top" })}
+            title={gt({ context: "verb, keep the project at the top" })`Pin`}
             value={group.pinned}
             disabled={isOrganizing || offline}
             onValueChange={(pinned) => void organize({ pinned })}
@@ -330,8 +330,8 @@ function ProjectContent(props: {
           <MRow
             title={
               group.archived
-                ? gt("Unarchive Project", { $context: "project" })
-                : gt("Archive Project", { $context: "project" })
+                ? gt({ context: "project" })`Unarchive Project`
+                : gt({ context: "project" })`Archive Project`
             }
             action
             accessory={isOrganizing ? "spinner" : "none"}
@@ -341,19 +341,19 @@ function ProjectContent(props: {
         </MSection>
       ) : null}
 
-      <MSection header={gt("Checkouts")}>
+      <MSection header={gt`Checkouts`}>
         {members.map((member) => {
           const environment = environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
           const removable = canRemoveCheckout && operable.has(member.environmentId);
           const actions: MenuAction[] = [
-            { id: "copy", title: gt("Copy Path"), image: "doc.on.doc" },
+            { id: "copy", title: gt`Copy Path`, image: "doc.on.doc" },
             ...(canRemoveCheckout
               ? [
                   {
                     id: "remove",
-                    title: gt("Remove Checkout"),
+                    title: gt`Remove Checkout`,
                     image: "trash",
                     attributes: {
                       destructive: true,
@@ -382,10 +382,9 @@ function ProjectContent(props: {
             >
               <MRow
                 title={member.workspaceRoot.split("/").filter(Boolean).at(-1) ?? member.title}
-                subtitle={[
-                  environment?.label ?? gt("Machine"),
-                  homePath(member.workspaceRoot),
-                ].join("\n")}
+                subtitle={[environment?.label ?? gt`Machine`, homePath(member.workspaceRoot)].join(
+                  "\n",
+                )}
                 subtitleLines={2}
                 accessory={<MSymbol name="ellipsis.circle" size={20} color="tertiaryLabel" />}
               />
@@ -400,10 +399,8 @@ function ProjectContent(props: {
           member={member}
           header={
             members.length === 1
-              ? gt("Repositories")
-              : gt("Repositories in {folder}", {
-                  folder: member.workspaceRoot.split("/").filter(Boolean).at(-1) ?? member.title,
-                })
+              ? gt`Repositories`
+              : gt`Repositories in ${{ folder: member.workspaceRoot.split("/").filter(Boolean).at(-1) ?? member.title }}`
           }
         />
       ))}

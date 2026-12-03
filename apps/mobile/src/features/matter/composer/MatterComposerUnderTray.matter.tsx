@@ -91,7 +91,7 @@ export function MatterComposerUnderTray(props: MatterComposerUnderTrayProps) {
 
   const permissionsTrigger = (
     <Pressable
-      accessibilityLabel={gt("Permissions: {mode}", { mode: runtimeModeLabel })}
+      accessibilityLabel={gt`Permissions: ${{ mode: runtimeModeLabel }}`}
       accessibilityRole="button"
       accessibilityState={{ disabled: !props.canChangeRuntimeMode }}
       disabled={!props.canChangeRuntimeMode}
@@ -136,8 +136,8 @@ export function MatterComposerUnderTray(props: MatterComposerUnderTrayProps) {
       >
         {props.onPressProject ? (
           <Pressable
-            accessibilityHint={gt("Opens the project picker")}
-            accessibilityLabel={gt("Project: {project}", { project: props.projectTitle })}
+            accessibilityHint={gt`Opens the project picker`}
+            accessibilityLabel={gt`Project: ${{ project: props.projectTitle }}`}
             accessibilityRole="button"
             hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
             onPress={props.onPressProject}
@@ -153,8 +153,8 @@ export function MatterComposerUnderTray(props: MatterComposerUnderTrayProps) {
           <Pressable
             accessibilityHint={
               props.workspaceMode === "local"
-                ? gt("Switches to a new worktree")
-                : gt("Switches to the current checkout")
+                ? gt`Switches to a new worktree`
+                : gt`Switches to the current checkout`
             }
             accessibilityLabel={workspaceLabel}
             accessibilityRole="button"
@@ -170,7 +170,7 @@ export function MatterComposerUnderTray(props: MatterComposerUnderTrayProps) {
 
         {props.canChangeRuntimeMode ? (
           <Menu
-            title={gt("Permissions")}
+            title={gt`Permissions`}
             actions={runtimeModeChoices.map((choice) => ({
               id: choice.mode,
               title: messages(choice.label),
@@ -196,7 +196,7 @@ export function MatterComposerUnderTray(props: MatterComposerUnderTrayProps) {
           <View className="ml-auto shrink-0">
             {props.onPressBranch ? (
               <Pressable
-                accessibilityLabel={gt("Branch: {branch}", { branch: props.branchLabel ?? "" })}
+                accessibilityLabel={gt`Branch: ${{ branch: props.branchLabel ?? "" }}`}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: props.branchDisabled }}
                 disabled={props.branchDisabled}

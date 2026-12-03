@@ -85,53 +85,49 @@ export function DiagnosticsScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("Sharing")}
-        footer={gt(
-          "Matter sends no crash reports and no connection traces. To share a startup crash, copy its report below.",
-        )}
+        header={gt`Sharing`}
+        footer={gt`Matter sends no crash reports and no connection traces. To share a startup crash, copy its report below.`}
       >
         <MSwitchRow
-          title={gt("Send Crash Reports")}
+          title={gt`Send Crash Reports`}
           value={false}
           disabled
           onValueChange={() => {}}
         />
         <MSwitchRow
-          title={gt("Send Connection Traces")}
+          title={gt`Send Connection Traces`}
           value={false}
           disabled
           onValueChange={() => {}}
         />
       </MSection>
       {state.status === "loading" ? (
-        <MSection header={gt("Startup Crashes")}>
-          <MRow title={gt("Reading crash log…")} accessory="spinner" />
+        <MSection header={gt`Startup Crashes`}>
+          <MRow title={gt`Reading crash log…`} accessory="spinner" />
         </MSection>
       ) : state.status === "unavailable" ? (
         <MSection
-          header={gt("Startup Crashes")}
-          footer={gt("Startup crash records are only kept in store and TestFlight builds.")}
+          header={gt`Startup Crashes`}
+          footer={gt`Startup crash records are only kept in store and TestFlight builds.`}
         >
-          <MRow title={gt("Crash Log Unavailable")} />
+          <MRow title={gt`Crash Log Unavailable`} />
         </MSection>
       ) : records.length === 0 ? (
-        <MSection header={gt("Startup Crashes")}>
-          <MRow title={gt("No Crashes in the Last 7 Days")} />
+        <MSection header={gt`Startup Crashes`}>
+          <MRow title={gt`No Crashes in the Last 7 Days`} />
         </MSection>
       ) : (
         <>
-          <MSection header={gt("Startup Crashes")}>
+          <MSection header={gt`Startup Crashes`}>
             {records.map((record) => (
               <CrashRow key={record.timestamp} record={record} />
             ))}
           </MSection>
           <MSection
-            footer={gt(
-              "Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.",
-            )}
+            footer={gt`Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.`}
           >
             <MRow
-              title={copied ? gt("Copied") : gt("Copy Crash Report")}
+              title={copied ? gt`Copied` : gt`Copy Crash Report`}
               action={!copied}
               accessory={copied ? "check" : "none"}
               onPress={() => void copyReport()}

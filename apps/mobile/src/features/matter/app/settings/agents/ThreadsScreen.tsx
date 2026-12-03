@@ -7,7 +7,7 @@ import {
   type ThreadEnvMode,
 } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 
 import { planAutoSettleSettingsSync } from "../../../../settings/autoSettleSettingsSync";
 import {
@@ -41,12 +41,12 @@ const PROJECT_KEYS: readonly ProjectScopedServerSettingKey[] = [
 
 const WORKSPACE_CHOICES: ReadonlyArray<{
   readonly mode: ThreadEnvMode | null;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
     mode: null,
-    label: msg("Inherit", { $context: "use the inherited value" }),
+    label: msg({ context: "use the inherited value" })`Inherit`,
     description: msg("Use the repository's matter.json, or the current checkout."),
   },
   {
@@ -106,7 +106,7 @@ export function ThreadsScreen() {
     <MGroupedScreen>
       <ServerSettingsHeader settings={settings} />
       <MSection
-        header={gt("Default Workspace")}
+        header={gt`Default Workspace`}
         footer={choiceFooter(gt, settings, "defaultThreadEnvMode", workspaceMixed)}
       >
         {WORKSPACE_CHOICES.filter(
@@ -123,7 +123,7 @@ export function ThreadsScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt("Default Permissions")}
+        header={gt`Default Permissions`}
         footer={choiceFooter(
           gt,
           settings,
@@ -145,7 +145,7 @@ export function ThreadsScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt("Response Streaming")}
+        header={gt`Response Streaming`}
         footer={choiceFooter(
           gt,
           settings,
@@ -165,16 +165,16 @@ export function ThreadsScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt("Preview Browser")}
+        header={gt`Preview Browser`}
         footer={settings.managedSubtitle(
           "enableAgentBrowserAccess",
-          gt("Allow agents to use the in-app preview browser."),
+          gt`Allow agents to use the in-app preview browser.`,
         )}
       >
         <MServerSwitchRow
           settings={settings}
           settingKey="enableAgentBrowserAccess"
-          title={gt("Agent Browser Access")}
+          title={gt`Agent Browser Access`}
         />
       </MSection>
       <AutoArchiveSections settings={settings} />
@@ -217,7 +217,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
     return (
       <MSwitchRow
         title={title}
-        subtitle={value === null && !settings.pending ? gt("Mixed") : null}
+        subtitle={value === null && !settings.pending ? gt`Mixed` : null}
         value={value === true}
         disabled={disabledFor(key)}
         onValueChange={(value) => settings.write({ [key]: value })}
@@ -229,50 +229,45 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
     .sort((left, right) => left - right)
     .map((days) => ({
       value: days,
-      label: gt("{count, plural, one {{count} day} other {{count} days}}", { count: days }),
+      label: gt`${plural(
+        { count: days },
+        { one: part`${{ count: days }} day`, other: part`${{ count: days }} days` },
+      )}`,
     }));
   return (
     <>
       {!settings.projectSelected ? (
         <>
           <MSection
-            header={gt("Usage Limits")}
-            footer={gt(
-              "Resume threads automatically when their usage limits reset. You can cancel it in each thread.",
-            )}
+            header={gt`Usage Limits`}
+            footer={gt`Resume threads automatically when their usage limits reset. You can cancel it in each thread.`}
           >
-            {usageSwitch("autoResumeLimitedThreads", gt("Resume After Usage Limits"))}
+            {usageSwitch("autoResumeLimitedThreads", gt`Resume After Usage Limits`)}
           </MSection>
           <MSection
-            footer={gt(
-              "Snooze threads until their usage limits reset. Turn on Resume After Usage Limits to continue the agent after the reset.",
-            )}
+            footer={gt`Snooze threads until their usage limits reset. Turn on Resume After Usage Limits to continue the agent after the reset.`}
           >
-            {usageSwitch("snoozeLimitedThreads", gt("Snooze Until Limits Reset"))}
+            {usageSwitch("snoozeLimitedThreads", gt`Snooze Until Limits Reset`)}
           </MSection>
           <MSection
-            footer={gt(
-              "Agents can read the usage left and are warned when they delegate to a used-up account.",
-            )}
+            footer={gt`Agents can read the usage left and are warned when they delegate to a used-up account.`}
           >
-            {usageSwitch("agentUsageLimitsVisible", gt("Agents See Usage Limits"))}
+            {usageSwitch("agentUsageLimitsVisible", gt`Agents See Usage Limits`)}
           </MSection>
         </>
       ) : null}
       <MSection
-        header={gt("Auto-Settle")}
-        footer={gt(
-          "Settle a thread when its pull request merges, or after it has been inactive for a while. Find them later in Settled.",
-        )}
+        header={gt`Auto-Settle`}
+        footer={gt`Settle a thread when its pull request merges, or after it has been inactive for a while. Find them later in Settled.`}
       >
         <MSwitchRow
-          title={gt("Settle Merged Threads")}
+          title={gt`Settle Merged Threads`}
           value={reference.settings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => settings.write({ sidebarAutoSettleOnMerge: value })}
         />
         <MSwitchRow
-          title={gt("Settle Inactive Threads")}
+          title={gt`Settle Inactive Threads`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -281,7 +276,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         />
         {afterDays !== null ? (
           <MMenuRow
-            title={gt("Inactive For")}
+            title={gt`Inactive For`}
             choices={dayChoices}
             selected={afterDays}
             disabled={disabledFor("sidebarAutoSettleAfterDays")}
@@ -291,16 +286,14 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
       </MSection>
       {!settings.pending && mismatches.length > 0 ? (
         <MSection
-          header={gt("Across Machines")}
-          footer={gt("Applies the values above to every machine in scope.")}
+          header={gt`Across Machines`}
+          footer={gt`Applies the values above to every machine in scope.`}
         >
           <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
-            {gt("Auto-archive settings differ on {machines}.", {
-              machines: mismatches.map((mismatch) => mismatch.label).join(", "),
-            })}
+            {gt`Auto-archive settings differ on ${{ machines: mismatches.map((mismatch) => mismatch.label).join(", ") }}.`}
           </MNoteRow>
           <MRow
-            title={gt("Apply Auto-Settle Settings")}
+            title={gt`Apply Auto-Settle Settings`}
             action
             accessory="none"
             disabled={disabledFor("sidebarAutoSettleOnMerge", "sidebarAutoSettleAfterDays")}

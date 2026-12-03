@@ -93,7 +93,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
 
   const contents = `${props.markdown.trimEnd()}\n`;
   const overview = parseMatterPlanOverview(props.markdown);
-  const title = overview.title ?? gt("Proposed plan");
+  const title = overview.title ?? gt`Proposed plan`;
   const displayedPlanMarkdown = stripDisplayedPlanMarkdown(props.markdown);
   const steps = overview.steps;
   const hiddenStepCount = Math.max(0, steps.length - COLLAPSED_STEP_COUNT);
@@ -104,7 +104,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
     const relativePath = path.trim();
     if (!canWrite || !props.workspaceRoot || saveInFlight.current) return;
     if (!relativePath) {
-      Dialog.alert(gt("Enter a workspace path"));
+      Dialog.alert(gt`Enter a workspace path`);
       return;
     }
     saveInFlight.current = true;
@@ -118,22 +118,20 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
       setSaving(false);
     });
     if (result._tag === "Success") {
-      Dialog.alert(gt("Plan saved to workspace"), result.value.relativePath);
+      Dialog.alert(gt`Plan saved to workspace`, result.value.relativePath);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt("Could not save plan"), errorDisplayMessage(error, m) ?? String(error));
+      Dialog.alert(gt`Could not save plan`, errorDisplayMessage(error, m) ?? String(error));
     }
   };
 
   const promptSaveToWorkspace = () => {
     Dialog.prompt({
-      title: gt("Save plan to workspace"),
+      title: gt`Save plan to workspace`,
       // The write replaces an existing file, and the RPC has no create-only mode.
-      message: gt(
-        "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
-      ),
+      message: gt`Enter a path relative to the thread's workspace. A file already at that path is replaced.`,
       initialValue: lastPath,
-      confirmText: gt("Save", { $context: "verb, confirm button" }),
+      confirmText: gt({ context: "verb, confirm button" })`Save`,
       onConfirm: (path) => void saveToWorkspace(path),
     });
   };
@@ -141,7 +139,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
   const handleCopyInSheet = async () => {
     const copied = await tryCopyTextWithHaptic(contents).catch(() => false);
     if (!copied) {
-      Dialog.alert(gt("Could not copy"), gt("Try again."));
+      Dialog.alert(gt`Could not copy`, gt`Try again.`);
       return;
     }
     setSheetCopiedAtMs(Date.now());
@@ -160,15 +158,15 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            gt("Could not approve plan"),
-            errorDisplayMessage(error, m) ?? gt("An error occurred while approving."),
+            gt`Could not approve plan`,
+            errorDisplayMessage(error, m) ?? gt`An error occurred while approving.`,
           );
         }
       })
       .catch((error: unknown) => {
         Dialog.alert(
-          gt("Could not approve plan"),
-          error instanceof Error ? error.message : gt("An error occurred while approving."),
+          gt`Could not approve plan`,
+          error instanceof Error ? error.message : gt`An error occurred while approving.`,
         );
       })
       .finally(() => {
@@ -188,17 +186,17 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
             type="monochrome"
           />
         </View>
-        <Text className="font-t3-medium text-sm text-foreground">{gt("Plan Overview")}</Text>
+        <Text className="font-t3-medium text-sm text-foreground">{gt`Plan Overview`}</Text>
         <View className="-mr-2 ml-auto flex-row items-center gap-0.5">
           <CopyTextButton
-            accessibilityLabel={gt("Copy plan")}
+            accessibilityLabel={gt`Copy plan`}
             text={contents}
             buttonSize={36}
             iconSize={15}
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Open full plan")}
+            accessibilityLabel={gt`Open full plan`}
             onPress={() => setSheetOpen(true)}
             hitSlop={4}
             className="h-9 w-9 items-center justify-center rounded-lg active:opacity-70"
@@ -239,7 +237,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
                 tintColorClassName="accent-foreground-secondary"
                 type="monochrome"
               />
-              <Text className="font-t3-medium text-sm text-foreground">{gt("To-dos")}</Text>
+              <Text className="font-t3-medium text-sm text-foreground">{gt`To-dos`}</Text>
               <Text
                 className="ml-auto font-sans text-sm text-foreground-muted"
                 style={{ fontVariant: ["tabular-nums"] }}
@@ -273,11 +271,10 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
                 </View>
                 <Text className="font-t3-medium text-sm text-foreground">
                   {stepsExpanded
-                    ? gt("Show less")
-                    : gt("{count} more", {
-                        count: hiddenStepCount,
-                        $context: "button that reveals more plan steps",
-                      })}
+                    ? gt`Show less`
+                    : gt({
+                        context: "button that reveals more plan steps",
+                      })`${{ count: hiddenStepCount }} more`}
                 </Text>
               </Pressable>
             ) : null}
@@ -292,17 +289,17 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
       <View className="mt-3 flex-row items-center justify-end gap-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("View Plan")}
+          accessibilityLabel={gt`View Plan`}
           onPress={() => setSheetOpen(true)}
           className="min-h-11 items-center justify-center rounded-full bg-grouped-card px-4 active:opacity-75"
         >
-          <Text className="font-t3-medium text-sm text-foreground">{gt("View Plan")}</Text>
+          <Text className="font-t3-medium text-sm text-foreground">{gt`View Plan`}</Text>
         </Pressable>
         {approvePlan !== null ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              approving ? gt("Approving…") : gt("Approve", { $context: "approve a plan" })
+              approving ? gt`Approving…` : gt({ context: "approve a plan" })`Approve`
             }
             accessibilityState={{ disabled: approving, busy: approving }}
             disabled={approving}
@@ -318,7 +315,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
                 approving ? "text-foreground-muted" : "text-prominent-action-foreground",
               )}
             >
-              {approving ? gt("Approving…") : gt("Approve", { $context: "approve a plan" })}
+              {approving ? gt`Approving…` : gt({ context: "approve a plan" })`Approve`}
             </Text>
           </Pressable>
         ) : null}
@@ -339,13 +336,13 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
               style={{ paddingBottom: Math.max(insets.bottom, 16) }}
             >
               <Button
-                label={sheetCopied ? gt("Copied!") : gt("Copy plan")}
+                label={sheetCopied ? gt`Copied!` : gt`Copy plan`}
                 tone="secondary"
                 onPress={() => void handleCopyInSheet()}
               />
               {canSaveToWorkspace ? (
                 <Button
-                  label={saving ? gt("Saving...") : gt("Save to workspace")}
+                  label={saving ? gt`Saving...` : gt`Save to workspace`}
                   tone="secondary"
                   disabled={saving}
                   onPress={promptSaveToWorkspace}
@@ -353,9 +350,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
               ) : null}
               {approvePlan !== null ? (
                 <Button
-                  label={
-                    approving ? gt("Approving…") : gt("Approve", { $context: "approve a plan" })
-                  }
+                  label={approving ? gt`Approving…` : gt({ context: "approve a plan" })`Approve`}
                   tone="contrast"
                   loading={approving}
                   disabled={approving}

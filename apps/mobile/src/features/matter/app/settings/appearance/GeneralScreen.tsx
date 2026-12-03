@@ -30,30 +30,30 @@ export function GeneralScreen() {
   }[] = [
     {
       mode: "repository",
-      label: gt("Group by Repository"),
-      description: gt("Matching repositories appear as one project."),
+      label: gt`Group by Repository`,
+      description: gt`Matching repositories appear as one project.`,
     },
     {
       mode: "repository_path",
-      label: gt("Group by Repository Path"),
-      description: gt("Keep monorepo paths separate."),
+      label: gt`Group by Repository Path`,
+      description: gt`Keep monorepo paths separate.`,
     },
     {
       mode: "separate",
-      label: gt("Keep Separate"),
-      description: gt("Show every workspace as its own project."),
+      label: gt`Keep Separate`,
+      description: gt`Show every workspace as its own project.`,
     },
   ];
   return (
     <MGroupedScreen>
       <MSection>
         <MRow
-          title={gt("Language")}
+          title={gt`Language`}
           value={languageLabel}
           onPress={() => navigation.navigate("Language")}
         />
       </MSection>
-      <MSection header={gt("Project Grouping")}>
+      <MSection header={gt`Project Grouping`}>
         {groupings.map((option) => (
           <MCheckRow
             key={option.mode}
@@ -66,11 +66,11 @@ export function GeneralScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt("New Threads")}
-        footer={gt("Start new threads in the last project you used on this device.")}
+        header={gt`New Threads`}
+        footer={gt`Start new threads in the last project you used on this device.`}
       >
         <MSwitchRow
-          title={gt("Use Last Project")}
+          title={gt`Use Last Project`}
           value={useLastProject}
           disabled={preferences === null}
           onValueChange={(value) => save({ useLastProjectForNewThreads: value })}

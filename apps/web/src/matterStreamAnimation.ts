@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 import {
   type RefObject,
   useEffect,
@@ -47,71 +47,67 @@ export const DEFAULT_MATTER_STREAM_ANIMATION: MatterStreamAnimation = "instant";
 
 export const MATTER_STREAM_ANIMATIONS: ReadonlyArray<{
   readonly id: MatterStreamAnimation;
-  readonly name: string;
-  readonly description: string;
+  readonly name: string | Msg;
+  readonly description: string | Msg;
 }> = [
   {
     id: "instant",
-    name: msg("Instant", { $context: "streaming text animation" }),
-    description: msg("Text appears as it arrives, with no motion", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Instant`,
+    description: msg({
+      context: "streaming text animation",
+    })`Text appears as it arrives, with no motion`,
   },
   {
     id: "blur",
-    name: msg("Blur Reveal", { $context: "streaming text animation" }),
-    description: msg("New words settle in from a soft blur, with a caret", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Blur Reveal`,
+    description: msg({
+      context: "streaming text animation",
+    })`New words settle in from a soft blur, with a caret`,
   },
   {
     id: "fade",
-    name: msg("Soft Fade", { $context: "streaming text animation" }),
-    description: msg("New words glide in with a light fade", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Soft Fade`,
+    description: msg({ context: "streaming text animation" })`New words glide in with a light fade`,
   },
   {
     id: "rise",
-    name: msg("Rise & Settle", { $context: "streaming text animation" }),
-    description: msg("New words lift gently into place", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Rise & Settle`,
+    description: msg({ context: "streaming text animation" })`New words lift gently into place`,
   },
   {
     id: "typewriter",
-    name: msg("Smooth Pace", { $context: "streaming text animation" }),
-    description: msg("Evens out bursts into a steady flow, with a caret", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Smooth Pace`,
+    description: msg({
+      context: "streaming text animation",
+    })`Evens out bursts into a steady flow, with a caret`,
   },
   {
     id: "rareui",
-    name: msg("RareUI", { $context: "streaming text animation; a component library name" }),
-    description: msg("Words land in uneven bursts and sharpen from a blur", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation; a component library name" })`RareUI`,
+    description: msg({
+      context: "streaming text animation",
+    })`Words land in uneven bursts and sharpen from a blur`,
   },
   {
     id: "ink",
-    name: msg("Ink", { $context: "streaming text animation" }),
-    description: msg("Each word develops quickly from a fine blur", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Ink`,
+    description: msg({
+      context: "streaming text animation",
+    })`Each word develops quickly from a fine blur`,
   },
   {
     id: "line",
-    name: msg("Line settle", { $context: "streaming text animation" }),
-    description: msg("The line being written sits light and settles once it is done", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Line settle`,
+    description: msg({
+      context: "streaming text animation",
+    })`The line being written sits light and settles once it is done`,
   },
   {
     id: "phrase",
-    name: msg("Phrase", { $context: "streaming text animation" }),
-    description: msg("A whole phrase lands at once, so nothing moves while you read", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Phrase`,
+    description: msg({
+      context: "streaming text animation",
+    })`A whole phrase lands at once, so nothing moves while you read`,
   },
 ];
 

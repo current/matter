@@ -11,7 +11,7 @@ import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { peerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
 import { AuthAccessReadScope, type EnvironmentId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import { useCallback, useContext, useState } from "react";
 import { AppState } from "react-native";
 
@@ -37,7 +37,7 @@ export function MachineDiagnosisSection(props: {
   const { diagnosis } = props;
   return (
     <>
-      <MSection header={gt("Diagnosis")} iconInset>
+      <MSection header={gt`Diagnosis`} iconInset>
         {diagnosis.hops.map((hop) => (
           <MRow
             key={hop.hop}
@@ -66,16 +66,16 @@ export function MachineDiagnosisSection(props: {
             title={hop.label}
             value={
               hop.result === "failed"
-                ? gt("Failed")
+                ? gt`Failed`
                 : hop.result === "unchecked"
-                  ? gt("Not checked")
+                  ? gt`Not checked`
                   : null
             }
           />
         ))}
       </MSection>
       <MSection
-        header={gt("What to Try")}
+        header={gt`What to Try`}
         footer={diagnosis.facts.map(([label, value]) => `${label}: ${value}`).join("\n")}
         iconInset
       >
@@ -98,7 +98,7 @@ export function MachineDiagnosisSection(props: {
       <MSection>
         <MRow
           action
-          title={gt("Copy Diagnostics")}
+          title={gt`Copy Diagnostics`}
           accessory="none"
           onPress={() =>
             copyTextWithHaptic(connectionDiagnosisText(props.hostLabel, diagnosis), {
@@ -109,7 +109,7 @@ export function MachineDiagnosisSection(props: {
         {diagnosis.moreInfoUrl ? (
           <MRow
             action
-            title={gt("More Info")}
+            title={gt`More Info`}
             accessory="none"
             onPress={() => void tryOpenExternalUrl(diagnosis.moreInfoUrl!)}
           />
@@ -121,12 +121,12 @@ export function MachineDiagnosisSection(props: {
 
 const ROUTING_CHOICES: ReadonlyArray<{
   readonly value: PullRequestRoutingPermission;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
     value: "off",
-    label: msg("Off", { $context: "pull request routing permission" }),
+    label: msg({ context: "pull request routing permission" })`Off`,
     description: msg("Keep source control requests on this machine."),
   },
   {
@@ -156,12 +156,10 @@ export function MachinePullRequestRoutingSection(props: { readonly environmentId
   const selected = pullRequestRoutingPermissionFor(entry, permissions);
   return (
     <MSection
-      footer={gt(
-        "Share pull request data and source control access with the other machines you turn this on for. Applies only to this device.",
-      )}
+      footer={gt`Share pull request data and source control access with the other machines you turn this on for. Applies only to this device.`}
     >
       <MMenuRow
-        title={gt("Pull Request Routing")}
+        title={gt`Pull Request Routing`}
         choices={ROUTING_CHOICES.map((choice) => ({
           value: choice.value,
           label: m(choice.label),
@@ -175,8 +173,8 @@ export function MachinePullRequestRoutingSection(props: { readonly environmentId
             setSaving(false);
             if (result._tag === "Failure")
               Dialog.alert(
-                gt("Could not save pull request routing"),
-                gt("Try again before leaving this screen."),
+                gt`Could not save pull request routing`,
+                gt`Try again before leaving this screen.`,
               );
           });
         }}
@@ -219,10 +217,8 @@ export function MachineLinkedSection(props: {
   const now = DateTime.makeUnsafe(nowMs);
   return (
     <MSection
-      header={gt("Linked from {environment}", { environment: props.environmentLabel })}
-      footer={gt("Agents on {environment} can reach these machines.", {
-        environment: props.environmentLabel,
-      })}
+      header={gt`Linked from ${{ environment: props.environmentLabel }}`}
+      footer={gt`Agents on ${{ environment: props.environmentLabel }} can reach these machines.`}
       iconInset
     >
       {links.data.links.map((link) => {
@@ -230,17 +226,20 @@ export function MachineLinkedSection(props: {
         const ok = health.kind === "reachable" && health.expiresInDays === null;
         const status =
           health.kind === "expired"
-            ? gt("Expired. Link it again with a new pairing code.")
+            ? gt`Expired. Link it again with a new pairing code.`
             : health.kind === "unreachable"
-              ? (health.detail ?? gt("Not answering right now."))
+              ? (health.detail ?? gt`Not answering right now.`)
               : health.kind === "failing"
                 ? health.detail
                 : health.expiresInDays !== null
-                  ? gt(
-                      "{count, plural, one {Expires in {count} day} other {Expires in {count} days}}",
+                  ? gt`${plural(
                       { count: health.expiresInDays },
-                    )
-                  : gt("Reachable");
+                      {
+                        one: part`Expires in ${{ count: health.expiresInDays }} day`,
+                        other: part`Expires in ${{ count: health.expiresInDays }} days`,
+                      },
+                    )}`
+                  : gt`Reachable`;
         return (
           <MRow
             key={link.environmentId}

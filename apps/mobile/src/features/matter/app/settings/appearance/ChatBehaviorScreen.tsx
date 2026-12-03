@@ -21,23 +21,20 @@ export function ChatBehaviorScreen() {
   }[] = [
     {
       behavior: "queue",
-      label: gt("Queue", { $context: "verb, follow-up behavior" }),
-      description: gt("Your message waits and runs after the current turn finishes."),
+      label: gt({ context: "verb, follow-up behavior" })`Queue`,
+      description: gt`Your message waits and runs after the current turn finishes.`,
     },
     {
       behavior: "steer",
-      label: gt("Steer", { $context: "verb, follow-up behavior" }),
-      description: gt("Your message reaches the agent right away, changing what it is working on."),
+      label: gt({ context: "verb, follow-up behavior" })`Steer`,
+      description: gt`Your message reaches the agent right away, changing what it is working on.`,
     },
   ];
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("While the Agent Is Running")}
-        footer={gt(
-          "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold {key} while sending.",
-          { key: "Command" },
-        )}
+        header={gt`While the Agent Is Running`}
+        footer={gt`Long-press the send button to use the other option for a single message. With a hardware keyboard, hold ${{ key: "Command" }} while sending.`}
       >
         {options.map((option) => (
           <MCheckRow

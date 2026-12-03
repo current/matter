@@ -194,8 +194,7 @@ export function CanvasPagesSection({
   });
   const openMenu = (item: (typeof items)[number], event: MouseEvent) => {
     event.preventDefault();
-    void showCanvasPageMenu({
-      gt,
+    void showCanvasPageMenu(gt, {
       pages,
       item,
       position: { x: event.clientX, y: event.clientY },
@@ -206,13 +205,13 @@ export function CanvasPagesSection({
   return (
     <section className="relative flex shrink-0 flex-col border-b border-border pt-1 pb-1.5">
       <TreeSectionHeader
-        title={gt("Pages")}
+        title={gt`Pages`}
         disclosure={{ open, onToggle: () => setOpen((value) => !value) }}
       >
         {pages.readOnly ? null : (
           <IconButton
-            label={gt("Add page")}
-            tooltip={gt("Add page")}
+            label={gt`Add page`}
+            tooltip={gt`Add page`}
             disabled={!pages.canCreate}
             onClick={() => {
               setOpen(true);
@@ -229,7 +228,7 @@ export function CanvasPagesSection({
         <div
           ref={list}
           role="listbox"
-          aria-label={gt("Pages")}
+          aria-label={gt`Pages`}
           data-canvas-pages-list=""
           className="overflow-y-auto"
           style={{ maxHeight: height }}
@@ -246,7 +245,7 @@ export function CanvasPagesSection({
                   key={item.id}
                   {...EXPLORER_ROW_PROPS}
                   role="option"
-                  aria-label={gt("Divider")}
+                  aria-label={gt`Divider`}
                   aria-disabled
                   aria-selected={false}
                   tabIndex={-1}
@@ -289,7 +288,7 @@ export function CanvasPagesSection({
                   renaming === page.id ? (
                     <TreeRowRenameInput
                       defaultValue={page.title}
-                      label={gt("Rename page")}
+                      label={gt`Rename page`}
                       maxLength={CANVAS_PAGE_TITLE_MAX_LENGTH}
                       onCancel={() => setRenaming(null)}
                       onDone={onRenameDone}
@@ -319,7 +318,7 @@ export function CanvasPagesSection({
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label={gt("Resize the pages list")}
+          aria-label={gt`Resize the pages list`}
           aria-valuenow={height}
           aria-valuemin={PAGES_MIN_HEIGHT}
           tabIndex={0}

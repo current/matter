@@ -20,14 +20,16 @@ type Action =
  * The page lists' context menu (the Pages section and the page switcher): a page has Rename,
  * Add divider, Icon (a submenu) and Delete; a divider has Duplicate and Remove.
  */
-export async function showCanvasPageMenu(input: {
-  gt: ReturnType<typeof useGT>;
-  pages: CanvasPageActions;
-  item: CanvasPageListItem<CanvasPage>;
-  position: { x: number; y: number };
-  onRename: (pageId: string) => void;
-}) {
-  const { gt, pages, item } = input;
+export async function showCanvasPageMenu(
+  gt: ReturnType<typeof useGT>,
+  input: {
+    pages: CanvasPageActions;
+    item: CanvasPageListItem<CanvasPage>;
+    position: { x: number; y: number };
+    onRename: (pageId: string) => void;
+  },
+) {
+  const { pages, item } = input;
   const api = readLocalApi();
   if (pages.readOnly || !api) return;
   const items: ContextMenuItem<Action>[] =
@@ -37,29 +39,29 @@ export async function showCanvasPageMenu(input: {
             ? [
                 {
                   id: "duplicate-divider" as const,
-                  label: gt("Duplicate", { $context: "page divider" }),
+                  label: gt({ context: "page divider" })`Duplicate`,
                 },
               ]
             : []),
           {
             id: "delete-divider",
-            label: gt("Remove divider"),
+            label: gt`Remove divider`,
             destructive: true,
             separatorBefore: pages.canAddDivider,
           },
         ]
       : [
           // F2 renames the focused page row (the Pages list and the page switcher).
-          { id: "rename", label: gt("Rename page"), detail: "F2" },
+          { id: "rename", label: gt`Rename page`, detail: "F2" },
           ...(pages.canAddDivider
-            ? [{ id: "add-divider" as const, label: gt("Add divider below") }]
+            ? [{ id: "add-divider" as const, label: gt`Add divider below` }]
             : []),
           {
             id: "icon:none",
-            label: gt("Icon", { $context: "page icon menu" }),
+            label: gt({ context: "page icon menu" })`Icon`,
             children: [
               ...(item.page.icon
-                ? [{ id: "icon:none" as const, label: gt("Default", { $context: "page icon" }) }]
+                ? [{ id: "icon:none" as const, label: gt({ context: "page icon" })`Default` }]
                 : []),
               ...CANVAS_PAGE_ICON_OPTIONS.map((icon, index) => ({
                 id: `icon:${icon}` as const,
@@ -73,7 +75,7 @@ export async function showCanvasPageMenu(input: {
             ? [
                 {
                   id: "delete" as const,
-                  label: gt("Delete page"),
+                  label: gt`Delete page`,
                   destructive: true,
                   separatorBefore: true,
                 },

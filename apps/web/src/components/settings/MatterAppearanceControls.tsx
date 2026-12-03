@@ -1,20 +1,20 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mk-*` classes come from the fork stylesheet matter/kit.css, which loads outside Tailwind. */
 import type { CSSProperties } from "react";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, type Msg } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { normalizeShellColor, relativeLuminance } from "../../../../../matter/shellTint";
 import { cn } from "../../lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
-export const SHELL_COLOR_LABELS: Record<string, string> = {
-  graphite: msg("Graphite", { $context: "window shell color" }),
-  "ocean-slate": msg("Ocean Slate", { $context: "window shell color" }),
-  "deep-indigo": msg("Deep Indigo", { $context: "window shell color" }),
-  "sage-moss": msg("Sage Moss", { $context: "window shell color" }),
-  "warm-terracotta": msg("Warm Terracotta", { $context: "window shell color" }),
-  "dusk-plum": msg("Dusk Plum", { $context: "window shell color" }),
-  "rose-clay": msg("Rose Clay", { $context: "window shell color" }),
-  "obsidian-amber": msg("Obsidian Amber", { $context: "window shell color" }),
+export const SHELL_COLOR_LABELS: Record<string, string | Msg> = {
+  graphite: msg({ context: "window shell color" })`Graphite`,
+  "ocean-slate": msg({ context: "window shell color" })`Ocean Slate`,
+  "deep-indigo": msg({ context: "window shell color" })`Deep Indigo`,
+  "sage-moss": msg({ context: "window shell color" })`Sage Moss`,
+  "warm-terracotta": msg({ context: "window shell color" })`Warm Terracotta`,
+  "dusk-plum": msg({ context: "window shell color" })`Dusk Plum`,
+  "rose-clay": msg({ context: "window shell color" })`Rose Clay`,
+  "obsidian-amber": msg({ context: "window shell color" })`Obsidian Amber`,
 };
 
 // Layout stays in utilities so the swatch keeps its size where matter/kit.css is not loaded (tests).
@@ -94,7 +94,7 @@ export function CustomColorSwatch({
             {selected && value ? <SwatchCheck color={value} /> : null}
             <input
               type="color"
-              aria-label={selected ? gt("Custom color (selected)") : gt("Custom color")}
+              aria-label={selected ? gt`Custom color (selected)` : gt`Custom color`}
               className="absolute inset-0 size-full cursor-pointer rounded-full opacity-0"
               value={value ?? "#5b6068"}
               onChange={(event) => {
@@ -105,7 +105,7 @@ export function CustomColorSwatch({
           </label>
         }
       />
-      <TooltipPopup>{gt("Custom color")}</TooltipPopup>
+      <TooltipPopup>{gt`Custom color`}</TooltipPopup>
     </Tooltip>
   );
 }

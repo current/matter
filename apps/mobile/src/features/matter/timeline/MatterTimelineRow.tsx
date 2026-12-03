@@ -30,7 +30,7 @@ const LINE_TWO_LINE_HEIGHT = 16;
 const TITLE_ICON_SIZE = 16;
 const LINE_TWO_MARK_SIZE = 12;
 
-const NO_PROJECT = msg("No project", { $context: "a thread that belongs to no project" });
+const NO_PROJECT = msg({ context: "a thread that belongs to no project" })`No project`;
 
 /** The status column's light: amber waits on you, green runs, red failed, blue unread. */
 const LIGHT_CLASS = {

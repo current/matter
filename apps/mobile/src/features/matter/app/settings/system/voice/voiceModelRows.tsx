@@ -1,6 +1,6 @@
 import type { EnvironmentSpeechModel } from "@t3tools/contracts";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { T, useGT, useLocale, Var } from "gt-react-native";
+import { T, useGT, useLocale, Var, plural, part } from "gt-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
@@ -37,9 +37,13 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
   const languages =
     // A single-language model's score already names its language.
     model.languages.length > 1
-      ? gt("{count, plural, one {# language} other {# languages}}", {
-          count: model.languages.length,
-        })
+      ? gt`${plural(
+          { count: model.languages.length },
+          {
+            one: part`${{ count: model.languages.length }} language`,
+            other: part`${{ count: model.languages.length }} languages`,
+          },
+        )}`
       : score
         ? null
         : languageLabel(model.languages[0] ?? "", locale);
@@ -60,12 +64,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
       : []),
     ...(data && data.secondsPer30s.accelerated !== null
       ? ([
-          [
-            "speed",
-            gt("{seconds} s / 30 s", {
-              seconds: Number(data.secondsPer30s.accelerated.toFixed(2)),
-            }),
-          ],
+          ["speed", gt`${{ seconds: Number(data.secondsPer30s.accelerated.toFixed(2)) }} s / 30 s`],
         ] as const)
       : []),
     ...(languages ? ([["languages", languages]] as const) : []),
@@ -124,7 +123,7 @@ export function VoiceModelRow(props: {
         name="arrow.down.circle.fill"
         size={22}
         color="tertiaryLabel"
-        accessibilityLabel={gt("Downloaded")}
+        accessibilityLabel={gt`Downloaded`}
       />
     ) : downloading ? (
       model.state === "verifying" ? (
@@ -144,10 +143,10 @@ export function VoiceModelRow(props: {
       }}
       accessibilityHint={
         downloading
-          ? gt("Cancels the download")
+          ? gt`Cancels the download`
           : model.state === "installed"
             ? undefined
-            : gt("Downloads this model")
+            : gt`Downloads this model`
       }
       disabled={disabled}
       onPress={onPress}
@@ -160,8 +159,8 @@ export function VoiceModelRow(props: {
           <>
             <MText variant="footnote" color="secondaryLabel">
               {model.state === "verifying"
-                ? gt("Verifying download…")
-                : gt("{percent}% downloaded · Tap to cancel", { percent })}
+                ? gt`Verifying download…`
+                : gt`${{ percent }}% downloaded · Tap to cancel`}
             </MText>
             {model.state === "verifying" ? null : <ProgressBar percent={percent} />}
           </>

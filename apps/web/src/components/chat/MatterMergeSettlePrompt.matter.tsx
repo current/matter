@@ -82,7 +82,7 @@ export function MatterMergeSettlePrompt(props: {
     const result = await settleThread(ref);
     if (result._tag === "Failure") {
       toastManager.add(
-        stackedThreadToast({ type: "error", title: gt("Could not update the thread") }),
+        stackedThreadToast({ type: "error", title: gt`Could not update the thread` }),
       );
     }
   };
@@ -97,9 +97,9 @@ export function MatterMergeSettlePrompt(props: {
         data-matter-merge-prompt=""
       >
         <MERGED.Icon className={MERGED.toneClassName} />
-        <AlertTitle>{gt("Pull request #{number} merged", { number: prNumber })}</AlertTitle>
+        <AlertTitle>{gt`Pull request #${{ number: prNumber }} merged`}</AlertTitle>
         <AlertDescription>
-          {gt("Settle this thread? It moves to Settled in the sidebar.")}
+          {gt`Settle this thread? It moves to Settled in the sidebar.`}
         </AlertDescription>
         <AlertAction>
           <Button
@@ -107,10 +107,10 @@ export function MatterMergeSettlePrompt(props: {
             variant="ghost"
             onClick={() => dismissMergeSettlePrompt(threadKey, prNumber)}
           >
-            {gt("Keep")}
+            {gt`Keep`}
           </Button>
           <Button size="xs" variant="outline" onClick={() => void settle()}>
-            {gt("Settle")}
+            {gt`Settle`}
           </Button>
         </AlertAction>
       </Alert>

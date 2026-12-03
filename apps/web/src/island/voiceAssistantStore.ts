@@ -330,13 +330,9 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
       const detailSuffix = req.detail ? ` to run ${req.detail}` : "";
       return {
         spokenText: m(
-          msg("{threadTitle}{scope} needs approval{detailSuffix}. Say approve or deny.", {
-            threadTitle: req.threadTitle,
-            scope,
-            detailSuffix,
-          }),
+          msg`${{ threadTitle: req.threadTitle }}${{ scope }} needs approval${{ detailSuffix }}. Say approve or deny.`,
         ),
-        shortLabel: m(msg("Approval: {threadTitle}", { threadTitle: req.threadTitle })),
+        shortLabel: m(msg`Approval: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: true,
       };
     }
@@ -345,13 +341,9 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
       const promptSuffix = prompt ? ` ${prompt}` : "";
       return {
         spokenText: m(
-          msg("{threadTitle}{scope} has a question.{promptSuffix}", {
-            threadTitle: req.threadTitle,
-            scope,
-            promptSuffix,
-          }),
+          msg`${{ threadTitle: req.threadTitle }}${{ scope }} has a question.${{ promptSuffix }}`,
         ),
-        shortLabel: m(msg("Question: {threadTitle}", { threadTitle: req.threadTitle })),
+        shortLabel: m(msg`Question: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: true,
       };
     }
@@ -359,25 +351,16 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
       const detailSuffix = req.detail ? ` ${req.detail}` : "";
       return {
         spokenText: m(
-          msg("{threadTitle}{scope} failed.{detailSuffix}", {
-            threadTitle: req.threadTitle,
-            scope,
-            detailSuffix,
-          }),
+          msg`${{ threadTitle: req.threadTitle }}${{ scope }} failed.${{ detailSuffix }}`,
         ),
-        shortLabel: m(msg("Failed: {threadTitle}", { threadTitle: req.threadTitle })),
+        shortLabel: m(msg`Failed: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: false,
       };
     }
     case "limited":
       return {
-        spokenText: m(
-          msg("{threadTitle}{scope} hit a usage limit.", {
-            threadTitle: req.threadTitle,
-            scope,
-          }),
-        ),
-        shortLabel: m(msg("Limit: {threadTitle}", { threadTitle: req.threadTitle })),
+        spokenText: m(msg`${{ threadTitle: req.threadTitle }}${{ scope }} hit a usage limit.`),
+        shortLabel: m(msg`Limit: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: false,
       };
     case "completed": {
@@ -387,22 +370,13 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
         spokenText:
           extraCount > 0
             ? m(
-                msg("{threadTitle} and {extraCount} more{scope} finished.", {
-                  threadTitle: req.threadTitle,
-                  extraCount: String(extraCount),
-                  scope,
-                }),
+                msg`${{ threadTitle: req.threadTitle }} and ${{ extraCount: String(extraCount) }} more${{ scope }} finished.`,
               )
-            : m(
-                msg("{threadTitle}{scope} finished.", {
-                  threadTitle: req.threadTitle,
-                  scope,
-                }),
-              ),
+            : m(msg`${{ threadTitle: req.threadTitle }}${{ scope }} finished.`),
         shortLabel:
           extraCount > 0
-            ? m(msg("{count} threads finished", { count: String(total) }))
-            : m(msg("Finished: {threadTitle}", { threadTitle: req.threadTitle })),
+            ? m(msg`${{ count: String(total) }} threads finished`)
+            : m(msg`Finished: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: false,
       };
     }

@@ -50,7 +50,7 @@ export function LicensesScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placeholder: gt("Search Packages"),
+        placeholder: gt`Search Packages`,
         hideWhenScrolling: false,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
       },
@@ -62,8 +62,8 @@ export function LicensesScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="doc.text"
-          title={gt("Notices Unavailable")}
-          description={gt("License notices are unavailable in this build.")}
+          title={gt`Notices Unavailable`}
+          description={gt`License notices are unavailable in this build.`}
         />
       </MGroupedScreen>
     );
@@ -85,8 +85,8 @@ export function LicensesScreen() {
       ListEmptyComponent={
         <MEmptyState
           symbol="magnifyingglass"
-          title={gt("No Results")}
-          description={gt("No licenses match that search.")}
+          title={gt`No Results`}
+          description={gt`No licenses match that search.`}
         />
       }
       renderItem={({ item, index }: { item: ThirdPartyLicenseEntry; index: number }) => (
@@ -125,8 +125,8 @@ export function LicenseScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="doc.text"
-          title={gt("Notice Unavailable")}
-          description={gt("This license notice is unavailable.")}
+          title={gt`Notice Unavailable`}
+          description={gt`This license notice is unavailable.`}
         />
       </MGroupedScreen>
     );
@@ -140,17 +140,17 @@ export function LicenseScreen() {
       <MSection footer={details}>
         {sourceUrl ? (
           <MRow
-            title={gt("Project Source")}
+            title={gt`Project Source`}
             action
             accessory="none"
-            accessibilityHint={gt("Opens the project website")}
+            accessibilityHint={gt`Opens the project website`}
             onPress={() => void tryOpenExternalUrl(sourceUrl)}
           />
         ) : (
           <MRow title={entry.name} />
         )}
       </MSection>
-      <MSection header={gt("License")}>
+      <MSection header={gt`License`}>
         <View style={styles.notice}>
           <MText selectable variant="footnote" style={styles.mono}>
             {entry.noticeText}

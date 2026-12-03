@@ -66,16 +66,14 @@ export function useCanvasSelectionCard(threadId: ThreadId): CanvasSelectionCardD
       first.kind === "frame" ? frame.title : layerLabel(indexLayers(frame.layers), first.layerId);
     const shown =
       selection.items.length > 1
-        ? gt("{name} + {count} more", { name, count: selection.items.length - 1 })
+        ? gt`${{ name }} + ${{ count: selection.items.length - 1 }} more`
         : name;
     const width = breakpointOf(first, activeBreakpoint);
     const breakpoint = frame.breakpoints?.find((item) => item.width === width);
     return {
       kind: first.kind,
       label: [
-        first.kind === "frame"
-          ? shown
-          : gt("{selection} · {frame}", { selection: shown, frame: frame.title }),
+        first.kind === "frame" ? shown : gt`${{ selection: shown }} · ${{ frame: frame.title }}`,
         breakpoint?.name,
       ]
         .filter(Boolean)
@@ -143,7 +141,7 @@ const LABEL_TAIL = /\s[-–—·/|]\s[^-–—·/|]{1,24}$/u;
 /** One line: the selection's glyph and name (a layer with its frame), and ×. */
 export function CanvasSelectionCard({ card }: { card: CanvasSelectionCardData }) {
   const gt = useGT();
-  const removeLabel = gt("Don't send this selection");
+  const removeLabel = gt`Don't send this selection`;
   const Glyph = card.kind === "frame" ? FrameIcon : LayersIcon;
   // A long label is cut before its last segment, so it never ends on a dangling separator.
   const tail = LABEL_TAIL.exec(card.label)?.[0] ?? "";

@@ -24,7 +24,7 @@ export function MatterSwitchableAccounts({
   return (
     <fieldset className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
       <legend className="pb-1 text-xs text-muted-foreground">
-        {legend ?? gt("Can be switched to")}
+        {legend ?? gt`Can be switched to`}
       </legend>
       <ul>
         {candidates.map((entry) => (

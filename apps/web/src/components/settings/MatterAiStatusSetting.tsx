@@ -55,9 +55,9 @@ function AiStatusPreview({ style }: { readonly style: MatterAiStatusStyle }) {
   }, []);
 
   const current = AI_STATUS_PREVIEW_STEPS[step];
-  const time = gt("{seconds}s", { seconds });
+  const time = gt`${{ seconds }}s`;
   if (style === "default") {
-    const label = current ? gt("Working for {time}", { time }) : gt("Worked for {time}", { time });
+    const label = current ? gt`Working for ${{ time }}` : gt`Worked for ${{ time }}`;
     return (
       <span
         data-matter-ai-status-preview="default"
@@ -68,7 +68,7 @@ function AiStatusPreview({ style }: { readonly style: MatterAiStatusStyle }) {
     );
   }
   if (!current) {
-    return <MatterAiStatus icon="done" label={gt("Worked for {time}", { time })} active={false} />;
+    return <MatterAiStatus icon="done" label={gt`Worked for ${{ time }}`} active={false} />;
   }
   const config = MATTER_AI_STATUS_PHASES[current.phase];
   return (
@@ -91,15 +91,13 @@ export function MatterAiStatusSetting() {
   return (
     <SettingsRow
       id="matter-ai-status"
-      title={gt("AI status")}
-      description={gt(
-        "How the status above a running reply shows what the agent is doing. It disappears when the turn ends.",
-      )}
+      title={gt`AI status`}
+      description={gt`How the status above a running reply shows what the agent is doing. It disappears when the turn ends.`}
       devicePreference
       resetAction={
         style !== DEFAULT_MATTER_AI_STATUS_STYLE ? (
           <SettingResetButton
-            ariaLabel={gt("Reset AI status to default")}
+            ariaLabel={gt`Reset AI status to default`}
             onClick={() => setStyle(DEFAULT_MATTER_AI_STATUS_STYLE)}
           />
         ) : null
@@ -114,14 +112,14 @@ export function MatterAiStatusSetting() {
             variant="ghost-muted"
             size="icon-xs"
             className="-me-1 shrink-0"
-            aria-label={gt("Replay preview")}
+            aria-label={gt`Replay preview`}
             onClick={() => setReplay((count) => count + 1)}
           >
             <RotateCcwIcon />
           </Button>
         </div>
         <RadioGroup
-          aria-label={gt("AI status")}
+          aria-label={gt`AI status`}
           value={style}
           onValueChange={(value) => {
             if (isMatterAiStatusStyle(value)) setStyle(value);

@@ -27,11 +27,11 @@ export function ProjectsScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="folder"
-          title={gt("No Projects")}
+          title={gt`No Projects`}
           description={
             availableTargets.length === 0
-              ? gt("Connect a machine to manage its projects.")
-              : gt("Projects you add on a connected machine show here.")
+              ? gt`Connect a machine to manage its projects.`
+              : gt`Projects you add on a connected machine show here.`
           }
         />
       </MGroupedScreen>
@@ -75,21 +75,21 @@ export function ProjectsScreen() {
   return (
     <MGroupedScreen>
       {pinned.length > 0 ? (
-        <MSection header={gt("Pinned")} iconInset>
+        <MSection header={gt`Pinned`} iconInset>
           {pinned.map(row)}
         </MSection>
       ) : null}
       {open.length > 0 ? (
-        <MSection header={pinned.length > 0 ? gt("Projects") : undefined} iconInset>
+        <MSection header={pinned.length > 0 ? gt`Projects` : undefined} iconInset>
           {open.map(row)}
         </MSection>
       ) : null}
       {archived.length > 0 ? (
         <MSection
-          header={gt("Archived", { $context: "archived projects" })}
-          footer={gt("Archived projects are left out of project pickers.", {
-            $context: "archived projects",
-          })}
+          header={gt({ context: "archived projects" })`Archived`}
+          footer={gt({
+            context: "archived projects",
+          })`Archived projects are left out of project pickers.`}
           iconInset
         >
           {archived.map(row)}

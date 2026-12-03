@@ -77,7 +77,7 @@ export function MatterDesignNavItem({
       onClick={() => go(open)}
     >
       {icon ?? <PaletteIcon aria-hidden />}
-      <span>{gt("Design", { $context: "sidebar link to Matter Design, the design canvas" })}</span>
+      <span>{gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`}</span>
     </button>
   );
 }
@@ -91,7 +91,7 @@ export function matterDesignPaletteItem(
     kind: "action",
     value: "action:matter-design",
     searchTerms: ["design", "canvas", "mockup", "layout", "frames", "figma", "matter design"],
-    title: gt("Open Matter Design"),
+    title: gt`Open Matter Design`,
     icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: MATTER_DESIGN_PATH });
@@ -117,7 +117,7 @@ function OpenBoundWorkItem({ threadId }: { threadId: ThreadId }) {
       }
     >
       <PaletteIcon aria-hidden />
-      <MenuItemLabel>{gt("Open in Matter Design")}</MenuItemLabel>
+      <MenuItemLabel>{gt`Open in Matter Design`}</MenuItemLabel>
     </MenuItem>
   );
 }

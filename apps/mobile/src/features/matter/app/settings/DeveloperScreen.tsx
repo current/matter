@@ -11,12 +11,10 @@ export function DeveloperScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        footer={gt(
-          "Shows the previous interface, which has every feature while this one is rebuilt. To come back, turn on New Interface in its Settings → About.",
-        )}
+        footer={gt`Shows the previous interface, which has every feature while this one is rebuilt. To come back, turn on New Interface in its Settings → About.`}
       >
         <MSwitchRow
-          title={gt("Classic Interface")}
+          title={gt`Classic Interface`}
           icon={{ name: "rectangle.on.rectangle", tile: MatterColors.gray }}
           value={value === "classic"}
           onValueChange={(on) => setMatterInterface(on ? "classic" : "matter")}

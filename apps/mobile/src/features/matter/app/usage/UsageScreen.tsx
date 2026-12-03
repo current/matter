@@ -24,8 +24,8 @@ export function UsageScreen() {
       {pools.length === 0 ? (
         <MEmptyState
           symbol="gauge.with.dots.needle.0percent"
-          title={gt("No Limits Reported")}
-          description={gt("Providers on your connected machines haven't reported usage yet.")}
+          title={gt`No Limits Reported`}
+          description={gt`Providers on your connected machines haven't reported usage yet.`}
         />
       ) : (
         pools.map((pool) => (
@@ -34,15 +34,13 @@ export function UsageScreen() {
               <MRow
                 key={window.id}
                 title={window.label}
-                value={gt("{percent}% left", { percent: Math.round(window.remainingPercent) })}
+                value={gt`${{ percent: Math.round(window.remainingPercent) }}% left`}
               />
             ))}
           </MSection>
         ))
       )}
-      <MPlaceholderNote
-        description={gt("Meters, resets and spend are coming to this interface.")}
-      />
+      <MPlaceholderNote description={gt`Meters, resets and spend are coming to this interface.`} />
     </MGroupedScreen>
   );
 }

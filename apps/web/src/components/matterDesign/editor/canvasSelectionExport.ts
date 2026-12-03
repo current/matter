@@ -7,7 +7,7 @@ import {
   designWorkTokens,
   withDesignTokenStyle,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 import { downloadBlob } from "../lib/downloadBlob";
 import type { CanvasExportTarget } from "~/components/matterDesign/lib/canvasExport";
@@ -271,9 +271,15 @@ export function makeCanvasExportActions(editor: CanvasEditorApi) {
     runCanvasJob(inlineProgress ? null : m(msg("Exporting…")), job, {
       success: (files) =>
         files > 0
-          ? m(msg("{count, plural, one {Exported {count} file} other {Exported {count} files}}"), {
-              count: files,
-            })
+          ? m(
+              msg`${plural(
+                { count: files },
+                {
+                  one: part`Exported ${{ count: files }} file`,
+                  other: part`Exported ${{ count: files }} files`,
+                },
+              )}`,
+            )
           : null,
       failure: failure(m(msg("Export failed"))),
     });

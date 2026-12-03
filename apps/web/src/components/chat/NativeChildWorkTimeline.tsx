@@ -172,7 +172,7 @@ function NativeChildInlineSection(props: {
 }) {
   const { child, showHeader, workspaceRoot } = props;
   const gt = useGT();
-  const role = child.role || gt("Subagent");
+  const role = child.role || gt`Subagent`;
   const items =
     child.steps === null ? null : buildNativeChildActivityItems(child.steps, { workspaceRoot });
 
@@ -261,19 +261,19 @@ function NativeChildToolRow(props: {
   const verbLabel = (() => {
     switch (item.verb) {
       case "read":
-        return gt("Read");
+        return gt`Read`;
       case "edit":
         return <T>Edit</T>;
       case "write":
-        return gt("Write");
+        return gt`Write`;
       case "command":
-        return gt("Command");
+        return gt`Command`;
       case "search":
-        return gt("Search");
+        return gt`Search`;
       case "message":
-        return gt("Send message");
+        return gt`Send message`;
       case "subagent":
-        return gt("Subagent");
+        return gt`Subagent`;
       case "tool":
         return item.toolName;
     }
@@ -307,10 +307,10 @@ function NativeChildToolRow(props: {
       trailing={
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
           {item.running ? (
-            <span>{gt("Running", { $context: "status of background work" })}</span>
+            <span>{gt({ context: "status of background work" })`Running`}</span>
           ) : item.failed ? (
             <span className="text-destructive-foreground">
-              {gt("Failed", { $context: "thread status" })}
+              {gt({ context: "thread status" })`Failed`}
             </span>
           ) : null}
           {hasDetails ? (
@@ -343,7 +343,7 @@ function NativeChildToolRow(props: {
         <WorkLogDetails>
           {item.inputText.trim().length > 0 ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{gt("Input")}</span>
+              <span className="text-xs font-medium text-muted-foreground">{gt`Input`}</span>
               <pre
                 data-matter-child-work-well
                 className="max-h-48 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-all text-foreground"
@@ -354,7 +354,7 @@ function NativeChildToolRow(props: {
           ) : null}
           {item.outputText !== null && item.outputText.length > 0 ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{gt("Activity")}</span>
+              <span className="text-xs font-medium text-muted-foreground">{gt`Activity`}</span>
               <pre
                 data-matter-child-work-well
                 className="max-h-64 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground"
@@ -399,10 +399,10 @@ function NativeChildOutputRow(props: {
       trailing={
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
           {item.running ? (
-            <span>{gt("Running", { $context: "status of background work" })}</span>
+            <span>{gt({ context: "status of background work" })`Running`}</span>
           ) : item.failed ? (
             <span className="text-destructive-foreground">
-              {gt("Failed", { $context: "thread status" })}
+              {gt({ context: "thread status" })`Failed`}
             </span>
           ) : null}
           {expanded ? (

@@ -40,11 +40,9 @@ export function StorageScreen() {
 
   const confirmClearMachine = (environment: EnvironmentClientCacheSummary) =>
     Dialog.confirm({
-      title: gt("Clear cache for {environment}?", { environment: labelFor(environment) }),
-      message: gt(
-        "This removes offline threads, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.",
-      ),
-      confirmText: gt("Clear Cache"),
+      title: gt`Clear cache for ${{ environment: labelFor(environment) }}?`,
+      message: gt`This removes offline threads, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.`,
+      confirmText: gt`Clear Cache`,
       destructive: true,
       onConfirm: () =>
         clearCache({ type: "environment", environmentId: environment.environmentId }),
@@ -52,11 +50,9 @@ export function StorageScreen() {
 
   const confirmClearAll = () =>
     Dialog.confirm({
-      title: gt("Clear all client caches?"),
-      message: gt(
-        "This removes offline data for every environment. Connections, credentials, account data, and app preferences stay intact.",
-      ),
-      confirmText: gt("Clear All Caches"),
+      title: gt`Clear all client caches?`,
+      message: gt`This removes offline data for every environment. Connections, credentials, account data, and app preferences stay intact.`,
+      confirmText: gt`Clear All Caches`,
       destructive: true,
       onConfirm: () => clearCache({ type: "all" }),
     });
@@ -66,8 +62,8 @@ export function StorageScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="exclamationmark.triangle"
-          title={gt("Storage Unavailable")}
-          description={gt("Restart the app and try again.")}
+          title={gt`Storage Unavailable`}
+          description={gt`Restart the app and try again.`}
         />
       </MGroupedScreen>
     );
@@ -76,7 +72,7 @@ export function StorageScreen() {
     return (
       <MGroupedScreen>
         <MSection>
-          <MRow title={gt("Inspecting cached data…")} accessory="spinner" />
+          <MRow title={gt`Inspecting cached data…`} accessory="spinner" />
         </MSection>
       </MGroupedScreen>
     );
@@ -86,15 +82,15 @@ export function StorageScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="internaldrive"
-          title={gt("No Cached Data")}
-          description={gt("Offline cache records will appear here after environments are used.")}
+          title={gt`No Cached Data`}
+          description={gt`Offline cache records will appear here after environments are used.`}
         />
       </MGroupedScreen>
     );
   }
   return (
     <MGroupedScreen>
-      <MSection header={gt("Machine Caches")} iconInset>
+      <MSection header={gt`Machine Caches`} iconInset>
         {machines.map((environment) => (
           <MRow
             key={environment.environmentId}
@@ -117,7 +113,7 @@ export function StorageScreen() {
             value={formatBytes(environment.payloadBytes)}
             accessory="none"
             disabled={clearing}
-            accessibilityHint={gt("Clears this machine's cached data")}
+            accessibilityHint={gt`Clears this machine's cached data`}
             onPress={() => confirmClearMachine(environment)}
           />
         ))}
@@ -125,14 +121,12 @@ export function StorageScreen() {
       <MSection
         footer={
           AsyncResult.isFailure(clearResult)
-            ? gt("Client storage is temporarily unavailable. Try again after restarting the app.")
-            : gt(
-                "Tap a machine to clear its cache. Clearing caches never removes environment connections, credentials, account data, or appearance preferences.",
-              )
+            ? gt`Client storage is temporarily unavailable. Try again after restarting the app.`
+            : gt`Tap a machine to clear its cache. Clearing caches never removes environment connections, credentials, account data, or appearance preferences.`
         }
       >
         <MRow
-          title={gt("Clear All Caches")}
+          title={gt`Clear All Caches`}
           value={formatBytes(summary.payloadBytes)}
           destructive
           accessory={clearing ? "spinner" : "none"}

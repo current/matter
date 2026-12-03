@@ -405,7 +405,7 @@ export function CanvasEditorProvider({
   const fail = (cause: unknown) =>
     toastManager.add({
       type: "error",
-      title: gt("Could not save the change. Retry before leaving."),
+      title: gt`Could not save the change. Retry before leaving.`,
       description: cause instanceof Error ? cause.message : undefined,
     });
 
@@ -433,7 +433,7 @@ export function CanvasEditorProvider({
     const api = cache.api;
     const latest = latestWork();
     const before = latest.pages.find((item) => item.id === targetPageId);
-    if (!before) throw new Error(gt("Could not save the change. Retry before leaving."));
+    if (!before) throw new Error(gt`Could not save the change. Retry before leaving.`);
     const base = { workId: latest.id, pageId: targetPageId };
     if (change.kind === "selection") {
       setStoredSelection(latest.id, targetPageId, change.items);
@@ -612,7 +612,7 @@ export function CanvasEditorProvider({
 
   // Commands are built once and read the editor as it is when they run.
   const commands = makeCanvasCommands(getEditor, {
-    frameTitle: (number) => gt("Frame {number}", { number }),
+    frameTitle: (number) => gt`Frame ${{ number }}`,
     importImage: (input) => runCanvasWrite(cache, input.workId, () => cache.api.importImage(input)),
     addFonts: (families) => addCanvasFonts(cache, getEditor().work, families),
     copyAssets: (input) =>
@@ -632,9 +632,9 @@ export function CanvasEditorProvider({
       );
     },
     imageJob: (job) =>
-      runCanvasJob(gt("Adding image…"), job, {
+      runCanvasJob(gt`Adding image…`, job, {
         failure: (cause) => ({
-          title: gt("Could not save the change. Retry before leaving."),
+          title: gt`Could not save the change. Retry before leaving.`,
           description: cause instanceof Error ? cause.message : undefined,
         }),
       }),

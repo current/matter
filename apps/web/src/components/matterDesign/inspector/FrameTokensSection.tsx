@@ -19,15 +19,13 @@ export function FrameTokensSection({ model }: { model: InspectorModel }) {
   if (designWorkTokens(work).length === 0 && current === null) return null;
   const pageMode = page.tokenMode ?? activeTokenMode(work);
   return (
-    <InspectorSection title={gt("Tokens")}>
+    <InspectorSection title={gt`Tokens`}>
       <TokenModeSelect
         work={work}
         value={current === MIXED ? null : (current ?? null)}
         mixed={current === MIXED}
-        inheritLabel={gt("Page mode ({mode})", {
-          mode: tokenModeName(designTokenModes(work), pageMode),
-        })}
-        ariaLabel={gt("Frame token mode")}
+        inheritLabel={gt`Page mode (${{ mode: tokenModeName(designTokenModes(work), pageMode) }})`}
+        ariaLabel={gt`Frame token mode`}
         disabled={model.readOnly}
         onChange={(mode) =>
           void model.editor.run({

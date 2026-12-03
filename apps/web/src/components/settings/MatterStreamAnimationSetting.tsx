@@ -158,22 +158,18 @@ export function MatterStreamAnimationSetting() {
     readReducedMotion,
     () => false,
   );
-  const sample = gt(
-    "Moved the session store behind `reconnect()`, so a dropped socket resumes mid-turn and every streamed word lands exactly once.",
-  );
+  const sample = gt`Moved the session store behind \`reconnect()\`, so a dropped socket resumes mid-turn and every streamed word lands exactly once.`;
 
   return (
     <SettingsRow
       id="matter-stream-animation"
-      title={gt("Streaming text")}
-      description={gt(
-        "How new words appear while an assistant replies. Finished messages always render plain. Reduced motion shows text instantly.",
-      )}
+      title={gt`Streaming text`}
+      description={gt`How new words appear while an assistant replies. Finished messages always render plain. Reduced motion shows text instantly.`}
       devicePreference
       resetAction={
         animation !== DEFAULT_MATTER_STREAM_ANIMATION ? (
           <SettingResetButton
-            ariaLabel={gt("Reset streaming text to default")}
+            ariaLabel={gt`Reset streaming text to default`}
             onClick={() => setAnimation(DEFAULT_MATTER_STREAM_ANIMATION)}
           />
         ) : null
@@ -193,14 +189,14 @@ export function MatterStreamAnimationSetting() {
             variant="ghost-muted"
             size="icon-xs"
             className="-me-1 -mt-0.5 shrink-0"
-            aria-label={gt("Replay preview")}
+            aria-label={gt`Replay preview`}
             onClick={() => setReplay((count) => count + 1)}
           >
             <RotateCcwIcon />
           </Button>
         </div>
         <RadioGroup
-          aria-label={gt("Streaming text")}
+          aria-label={gt`Streaming text`}
           value={animation}
           onValueChange={(value) => {
             if (isMatterStreamAnimation(value)) setAnimation(value);

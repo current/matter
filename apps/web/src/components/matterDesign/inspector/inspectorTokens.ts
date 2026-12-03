@@ -110,7 +110,7 @@ export function useTokenActions(work: CanvasWork) {
   const report = (cause: unknown) => {
     toastManager.add({
       type: "error",
-      title: gt("Could not save the tokens"),
+      title: gt`Could not save the tokens`,
       description: cause instanceof Error ? cause.message : undefined,
     });
   };
@@ -147,7 +147,7 @@ export function useTokenActions(work: CanvasWork) {
       } catch (cause) {
         toastManager.add({
           type: "error",
-          title: gt("Could not import the project's tokens"),
+          title: gt`Could not import the project's tokens`,
           description: cause instanceof Error ? cause.message : undefined,
         });
       }

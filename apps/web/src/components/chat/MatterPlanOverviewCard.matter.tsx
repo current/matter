@@ -12,6 +12,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -32,6 +33,7 @@ import {
 } from "../ui/dialog";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { AssistantCitationSource } from "./AssistantCitationSource";
 import { findRevealRef } from "./markdownFindContext";
 import { matterAnimatedHeightRef } from "./matterCardMotion.matter";
 import {
@@ -72,6 +74,10 @@ export interface MatterPlanOverviewCardProps {
   readonly autoApproveEligible?: boolean;
   /** Overrides the per-device setting; tests pass it. */
   readonly autoApprove?: boolean;
+  /** Makes the plan's text citable and opens the plan when a citation jumps to it. */
+  readonly citationSource?:
+    | Omit<ComponentProps<typeof AssistantCitationSource>, "children">
+    | undefined;
   /** The save-to-workspace dialog, owned by ProposedPlanCard. */
   readonly children?: ReactNode;
 }
@@ -92,6 +98,7 @@ export function MatterPlanOverviewCard({
   onApprove,
   autoApproveEligible = true,
   autoApprove,
+  citationSource,
   children,
 }: MatterPlanOverviewCardProps) {
   const gt = useGT();
@@ -126,6 +133,28 @@ export function MatterPlanOverviewCard({
     setAutoApproveCancelled(true);
   };
 
+  const citedKey =
+    citationSource?.request?.citation.messageId === citationSource?.messageId
+      ? (citationSource?.request?.key ?? null)
+      : null;
+  // A row remounted after its jump landed must not reopen a plan the user hid.
+  const [lastCitedKey, setLastCitedKey] = useState<string | null>(() =>
+    citationSource?.request?.activationRef.current.scrolled ? citedKey : null,
+  );
+  if (citedKey !== lastCitedKey) {
+    setLastCitedKey(citedKey);
+    if (citedKey !== null) {
+      setAutoApproveCancelled(true);
+      setPlanOpen(true);
+    }
+  }
+  const citable = (content: ReactNode) =>
+    citationSource ? (
+      <AssistantCitationSource {...citationSource}>{content}</AssistantCitationSource>
+    ) : (
+      content
+    );
+
   const revealRef = findRevealRef(() => {
     disarmAutoApprove();
     setPlanOpen(true);
@@ -135,9 +164,9 @@ export function MatterPlanOverviewCard({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt("Could not approve plan"),
+        title: gt`Could not approve plan`,
         description:
-          error instanceof Error ? error.message : gt("An error occurred while approving."),
+          error instanceof Error ? error.message : gt`An error occurred while approving.`,
       }),
     );
   };
@@ -161,18 +190,18 @@ export function MatterPlanOverviewCard({
   };
 
   return (
-    <article data-matter-plan="" aria-label={gt("Plan Overview")}>
+    <article data-matter-plan="" aria-label={gt`Plan Overview`}>
       <header data-matter-qp-header="">
         <span data-matter-qp-glyph="plan" aria-hidden>
           <ListChecksIcon />
         </span>
-        <span data-matter-qp-heading="">{gt("Plan Overview")}</span>
+        <span data-matter-qp-heading="">{gt`Plan Overview`}</span>
         <span data-matter-plan-tools="">
-          <PlanTool label={gt("Download as markdown")} onClick={onDownload}>
+          <PlanTool label={gt`Download as markdown`} onClick={onDownload}>
             <DownloadIcon aria-hidden />
           </PlanTool>
           <PlanTool
-            label={gt("Open full plan")}
+            label={gt`Open full plan`}
             onClick={() => {
               disarmAutoApprove();
               setDialogOpen(true);
@@ -194,7 +223,7 @@ export function MatterPlanOverviewCard({
             <>
               <div data-matter-plan-todos-header="">
                 <ListChecksIcon aria-hidden />
-                <span>{gt("To-dos")}</span>
+                <span>{gt`To-dos`}</span>
                 <span data-matter-plan-count="">{steps.length}</span>
               </div>
               <div data-matter-height="" ref={matterAnimatedHeightRef}>
@@ -220,24 +249,25 @@ export function MatterPlanOverviewCard({
                 >
                   <span data-matter-plan-more-glyph={stepsExpanded ? "less" : "more"} aria-hidden />
                   {stepsExpanded
-                    ? gt("Show less")
-                    : gt("{count} more", {
-                        count: hiddenStepCount,
-                        $context: "button that reveals more plan steps",
-                      })}
+                    ? gt`Show less`
+                    : gt({
+                        context: "button that reveals more plan steps",
+                      })`${{ count: hiddenStepCount }} more`}
                 </button>
               ) : null}
             </>
           ) : (
             <div data-matter-plan-preview="">
-              <ChatMarkdown
-                text={displayedPlanMarkdown}
-                cwd={cwd}
-                environmentId={environmentId}
-                threadRef={threadRef}
-                isStreaming={false}
-                headingLevelOffset={3}
-              />
+              {citable(
+                <ChatMarkdown
+                  text={displayedPlanMarkdown}
+                  cwd={cwd}
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                  isStreaming={false}
+                  headingLevelOffset={3}
+                />,
+              )}
             </div>
           )}
         </div>
@@ -251,14 +281,16 @@ export function MatterPlanOverviewCard({
           data-thread-find-text="true"
           data-thread-find-fold={planOpen ? undefined : ""}
         >
-          <ChatMarkdown
-            text={displayedPlanMarkdown}
-            cwd={cwd}
-            environmentId={environmentId}
-            threadRef={threadRef}
-            isStreaming={false}
-            headingLevelOffset={3}
-          />
+          {citable(
+            <ChatMarkdown
+              text={displayedPlanMarkdown}
+              cwd={cwd}
+              environmentId={environmentId}
+              threadRef={threadRef}
+              isStreaming={false}
+              headingLevelOffset={3}
+            />,
+          )}
         </div>
       ) : null}
 
@@ -283,7 +315,7 @@ export function MatterPlanOverviewCard({
               setPlanOpen((open) => !open);
             }}
           >
-            {planOpen ? gt("Hide Plan") : gt("View Plan")}
+            {planOpen ? gt`Hide Plan` : gt`View Plan`}
           </button>
           {onApprove !== null ? (
             <button
@@ -293,7 +325,7 @@ export function MatterPlanOverviewCard({
               disabled={!canApprove}
               onClick={approve}
             >
-              {approving ? gt("Approving…") : gt("Approve", { $context: "approve a plan" })}
+              {approving ? gt`Approving…` : gt({ context: "approve a plan" })`Approve`}
               <span data-matter-qp-enter="" aria-hidden>
                 ↵
               </span>
@@ -319,7 +351,7 @@ export function MatterPlanOverviewCard({
           </DialogPanel>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={onCopy}>
-              {isCopied ? gt("Copied!") : gt("Copy to clipboard")}
+              {isCopied ? gt`Copied!` : gt`Copy to clipboard`}
             </Button>
             {onSaveToWorkspace ? (
               <Button
@@ -330,11 +362,11 @@ export function MatterPlanOverviewCard({
                   onSaveToWorkspace();
                 }}
               >
-                {gt("Save to workspace")}
+                {gt`Save to workspace`}
               </Button>
             ) : null}
             <Button size="sm" onClick={onDownload}>
-              {gt("Download as markdown")}
+              {gt`Download as markdown`}
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -462,7 +494,7 @@ function AutoApproveCountdown({
         type="button"
         data-matter-plan-auto-ring=""
         data-paused={paused ? "" : undefined}
-        aria-label={gt("Cancel auto-approve")}
+        aria-label={gt`Cancel auto-approve`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setFocused(true)}
@@ -482,12 +514,10 @@ function AutoApproveCountdown({
         </svg>
         <XIcon data-matter-plan-auto-cancel="" aria-hidden />
         <span data-matter-plan-auto-tip="" aria-hidden>
-          {gt("Cancel", { $context: "cancel auto-approve" })}
+          {gt({ context: "cancel auto-approve" })`Cancel`}
         </span>
       </button>
-      <span data-matter-plan-auto-label="">
-        {gt("Auto Approve in {seconds}s", { seconds: secondsLeft })}
-      </span>
+      <span data-matter-plan-auto-label="">{gt`Auto Approve in ${{ seconds: secondsLeft }}s`}</span>
     </div>
   );
 }

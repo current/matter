@@ -1,4 +1,4 @@
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   BellIcon,
   FolderIcon,
@@ -23,20 +23,20 @@ import { useMatterIconPack, useMatterIconPackState } from "../../matterIconPack"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 
-const PACK_DESCRIPTIONS: Record<IconPackId, string> = {
-  "sf-symbols-fill": msg("Apple's filled system glyphs", { $context: "icon pack" }),
-  "solar-bold": msg("Bold, soft shapes, as in Clonk", { $context: "icon pack" }),
-  "solar-duotone": msg("Solar with a tinted second layer", { $context: "icon pack" }),
-  "phosphor-fill": msg("Solid, rounded Phosphor shapes", { $context: "icon pack" }),
-  "heroicons-solid": msg("Tailwind's solid set", { $context: "icon pack" }),
-  "remix-fill": msg("Crisp, filled product glyphs", { $context: "icon pack" }),
-  "mingcute-fill": msg("Plump, friendly solids", { $context: "icon pack" }),
-  "fluent-filled": msg("Microsoft's filled system icons", { $context: "icon pack" }),
-  "ionicons-solid": msg("Ionic's solid app icons", { $context: "icon pack" }),
-  "material-rounded-fill": msg("Google's filled, rounded symbols", { $context: "icon pack" }),
-  "tabler-filled": msg("Solid Tabler shapes, line arrows", { $context: "icon pack" }),
-  hugeicons: msg("Synara's outlines, solid panel glyphs", { $context: "icon pack" }),
-  "lucide-orca": msg("Thin 1.5 strokes, as in Orca", { $context: "icon pack" }),
+const PACK_DESCRIPTIONS: Record<IconPackId, string | Msg> = {
+  "sf-symbols-fill": msg({ context: "icon pack" })`Apple's filled system glyphs`,
+  "solar-bold": msg({ context: "icon pack" })`Bold, soft shapes, as in Clonk`,
+  "solar-duotone": msg({ context: "icon pack" })`Solar with a tinted second layer`,
+  "phosphor-fill": msg({ context: "icon pack" })`Solid, rounded Phosphor shapes`,
+  "heroicons-solid": msg({ context: "icon pack" })`Tailwind's solid set`,
+  "remix-fill": msg({ context: "icon pack" })`Crisp, filled product glyphs`,
+  "mingcute-fill": msg({ context: "icon pack" })`Plump, friendly solids`,
+  "fluent-filled": msg({ context: "icon pack" })`Microsoft's filled system icons`,
+  "ionicons-solid": msg({ context: "icon pack" })`Ionic's solid app icons`,
+  "material-rounded-fill": msg({ context: "icon pack" })`Google's filled, rounded symbols`,
+  "tabler-filled": msg({ context: "icon pack" })`Solid Tabler shapes, line arrows`,
+  hugeicons: msg({ context: "icon pack" })`Synara's outlines, solid panel glyphs`,
+  "lucide-orca": msg({ context: "icon pack" })`Thin 1.5 strokes, as in Orca`,
 };
 
 const PREVIEW_ICONS = {
@@ -87,13 +87,13 @@ export function MatterIconPackSetting() {
   return (
     <SettingsRow
       id="matter-icon-pack"
-      title={gt("Icon pack")}
-      description={gt("Choose the icon set used across the app. Changes apply instantly.")}
+      title={gt`Icon pack`}
+      description={gt`Choose the icon set used across the app. Changes apply instantly.`}
       devicePreference
       resetAction={
         pack !== DEFAULT_ICON_PACK ? (
           <SettingResetButton
-            ariaLabel={gt("Reset icon pack to default")}
+            ariaLabel={gt`Reset icon pack to default`}
             onClick={() => setIconPack(DEFAULT_ICON_PACK)}
           />
         ) : null
@@ -109,7 +109,7 @@ export function MatterIconPackSetting() {
               if (open) preloadIconPacks();
             }}
           >
-            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Icon pack")}>
+            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Icon pack`}>
               <SelectValue>{current?.label}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>

@@ -39,26 +39,26 @@ export function useTaskThreadStateLabel() {
   return (state: MatterTaskThreadState, thread: EnvironmentThreadShell | null) => {
     switch (state) {
       case "running":
-        return gt("Running");
+        return gt`Running`;
       case "needs":
         switch (thread === null ? null : resolveSidebarRowStatus(thread)) {
           case "approval":
-            return gt("Approval");
+            return gt`Approval`;
           case "input":
-            return gt("Question");
+            return gt`Question`;
           case "limited":
-            return gt("Usage limit");
+            return gt`Usage limit`;
           default:
-            return gt("Needs you");
+            return gt`Needs you`;
         }
       case "plan":
-        return gt("Plan ready");
+        return gt`Plan ready`;
       case "done":
-        return gt("Done", { $context: "an agent thread finished its work" });
+        return gt({ context: "an agent thread finished its work" })`Done`;
       case "failed":
-        return gt("Failed");
+        return gt`Failed`;
       default:
-        return gt("Idle", { $context: "an agent thread is not working right now" });
+        return gt({ context: "an agent thread is not working right now" })`Idle`;
     }
   };
 }
@@ -84,10 +84,7 @@ export function TaskThreadChip({ threadRef }: { readonly threadRef: MatterTaskTh
       type="button"
       className="mtk-chip mtk-thread-chip"
       data-state={state}
-      aria-label={gt("{state}. Open thread: {title}", {
-        state: label(state, thread),
-        title: thread.title,
-      })}
+      aria-label={gt`${{ state: label(state, thread) }}. Open thread: ${{ title: thread.title }}`}
       onClick={(event) => {
         event.stopPropagation();
         openThread(threadRef);

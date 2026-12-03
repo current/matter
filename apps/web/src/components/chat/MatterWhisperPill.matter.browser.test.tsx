@@ -171,7 +171,7 @@ describe("MatterWhisperPill", () => {
     await expect.element(page.getByText("Lineage · 2 running")).toBeVisible();
     const popup = document.querySelector<HTMLElement>("[data-matter-lineage-popup='pill']")!;
     expect(popup.hasAttribute("data-matter-frosted")).toBe(true);
-    expect(getComputedStyle(popup).borderRadius).toBe("12px");
+    expect(getComputedStyle(popup).borderRadius).toBe("10px");
     await expect.element(page.getByText("Build a")).toBeVisible();
     await expect.element(page.getByText("Build b")).toBeVisible();
 

@@ -137,7 +137,7 @@ export function DevinBotAddonSettings({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={isCopied ? gt("Copied") : gt("Copy command")}
+              aria-label={isCopied ? gt`Copied` : gt`Copy command`}
               onClick={() => copyToClipboard(command, undefined)}
             >
               {isCopied ? <CheckIcon /> : <CopyIcon />}

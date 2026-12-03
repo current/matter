@@ -71,8 +71,8 @@ function MissingDraft() {
     <MGroupedScreen>
       <MEmptyState
         symbol="clock.badge.questionmark"
-        title={gt("No Task Open")}
-        description={gt("Open a scheduled task first.")}
+        title={gt`No Task Open`}
+        description={gt`Open a scheduled task first.`}
       />
     </MGroupedScreen>
   );
@@ -116,8 +116,8 @@ export function ScheduledTaskProjectScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="folder"
-          title={gt("No Projects")}
-          description={gt("Add a project on this machine to schedule tasks in it.")}
+          title={gt`No Projects`}
+          description={gt`Add a project on this machine to schedule tasks in it.`}
         />
       </MGroupedScreen>
     );
@@ -127,7 +127,7 @@ export function ScheduledTaskProjectScreen() {
       <MSection
         footer={
           editor.draft.threadId !== null
-            ? gt("Choosing another project stops runs going to the current thread.")
+            ? gt`Choosing another project stops runs going to the current thread.`
             : undefined
         }
       >
@@ -135,7 +135,7 @@ export function ScheduledTaskProjectScreen() {
           <MCheckRow
             key={project.id}
             title={project.title}
-            subtitle={project.archivedAt != null ? gt("Archived") : homePath(project.workspaceRoot)}
+            subtitle={project.archivedAt != null ? gt`Archived` : homePath(project.workspaceRoot)}
             checked={project.id === editor.draft.projectId}
             onPress={() => {
               setEditor((current) =>
@@ -158,7 +158,7 @@ export function ScheduledTaskModelScreen() {
   const { editor, setEditor } = useScheduledTaskEditor();
   const environmentId = editor?.environmentId ?? null;
   const config = useEnvironmentServerConfig(environmentId);
-  const query = useBarSearch(gt("Search models"));
+  const query = useBarSearch(gt`Search models`);
   const refreshProvidersCommand = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -247,7 +247,7 @@ export function ScheduledTaskModelScreen() {
               (result) => {
                 setRefreshing(false);
                 const error = providerCatalogRefreshError(result);
-                if (error) Dialog.alert(gt("Could Not Refresh Models"), error);
+                if (error) Dialog.alert(gt`Could Not Refresh Models`, error);
               },
             );
           }}
@@ -255,7 +255,7 @@ export function ScheduledTaskModelScreen() {
       }
     >
       {needle.length === 0 && selectedOption ? (
-        <MSection header={gt("Options")}>
+        <MSection header={gt`Options`}>
           {descriptors.map((descriptor) =>
             descriptor.type === "select" ? (
               <MMenuRow
@@ -290,7 +290,7 @@ export function ScheduledTaskModelScreen() {
             ),
           )}
           <MMenuRow
-            title={gt("Permissions")}
+            title={gt`Permissions`}
             choices={runtimeChoices.map((choice) => ({
               value: choice.mode,
               label: m(choice.label),
@@ -305,9 +305,9 @@ export function ScheduledTaskModelScreen() {
       {groups.length === 0 ? (
         <MEmptyState
           symbol="cpu"
-          title={needle ? gt("No Matching Models") : gt("No Models Available")}
+          title={needle ? gt`No Matching Models` : gt`No Models Available`}
           description={
-            needle ? undefined : gt("Set up a provider on this machine to choose its models.")
+            needle ? undefined : gt`Set up a provider on this machine to choose its models.`
           }
         />
       ) : (
@@ -319,7 +319,7 @@ export function ScheduledTaskModelScreen() {
                 title={option.label}
                 subtitle={
                   option.isUnavailable
-                    ? gt("Unavailable")
+                    ? gt`Unavailable`
                     : option.subtitle && option.subtitle !== group.providerLabel
                       ? option.subtitle
                       : null
@@ -349,7 +349,7 @@ export function ScheduledTaskBranchScreen() {
   const { editor, setEditor } = useScheduledTaskEditor();
   const projects = useScheduledTaskProjects(editor?.environmentId ?? null, editor?.draft ?? null);
   const project = projects.find((entry) => entry.id === editor?.draft.projectId) ?? null;
-  const query = useBarSearch(gt("Find a branch"));
+  const query = useBarSearch(gt`Find a branch`);
   const debouncedQuery = useDebouncedValue(query, 150);
   const branches = usePaginatedBranches({
     environmentId: editor?.environmentId ?? null,
@@ -367,7 +367,7 @@ export function ScheduledTaskBranchScreen() {
       : scheduledTaskWorktreeBaseRef("", branches.refs);
   const loading =
     query.trim() !== debouncedQuery.trim() || (branches.isPending && branches.data === null);
-  const error = project ? branches.error : gt("This project is no longer available.");
+  const error = project ? branches.error : gt`This project is no longer available.`;
   const setDraft = (update: (draft: ScheduledTaskDraft) => ScheduledTaskDraft) =>
     setEditor((current) => (current ? { ...current, draft: update(current.draft) } : current));
 
@@ -376,9 +376,9 @@ export function ScheduledTaskBranchScreen() {
       keyboard
       refreshControl={<RefreshControl refreshing={false} onRefresh={branches.refresh} />}
     >
-      <MSection footer={gt("New worktrees start from the remote's copy of the branch.")}>
+      <MSection footer={gt`New worktrees start from the remote's copy of the branch.`}>
         <MSwitchRow
-          title={gt("Start from Remote")}
+          title={gt`Start from Remote`}
           value={editor.draft.startFromOrigin}
           onValueChange={(startFromOrigin) => setDraft((draft) => ({ ...draft, startFromOrigin }))}
         />
@@ -392,17 +392,17 @@ export function ScheduledTaskBranchScreen() {
               {error}
             </MNoteRow>
             {project ? (
-              <MRow title={gt("Try Again")} action accessory="none" onPress={branches.refresh} />
+              <MRow title={gt`Try Again`} action accessory="none" onPress={branches.refresh} />
             ) : null}
           </MSection>
         ) : (
           <MEmptyState
             symbol="arrow.triangle.branch"
-            title={query ? gt("No Matching Branches") : gt("No Branches")}
+            title={query ? gt`No Matching Branches` : gt`No Branches`}
           />
         )
       ) : (
-        <MSection header={gt("Base Branch")}>
+        <MSection header={gt`Base Branch`}>
           {visible.map((branch) => (
             <MCheckRow
               key={`${branch.remoteName ?? "local"}:${branch.name}:${branch.worktreePath ?? ""}`}
@@ -417,7 +417,7 @@ export function ScheduledTaskBranchScreen() {
           ))}
           {branches.data?.nextCursor != null ? (
             <MRow
-              title={branches.isFetchingNextPage ? gt("Loading…") : gt("Show More Branches")}
+              title={branches.isFetchingNextPage ? gt`Loading…` : gt`Show More Branches`}
               action
               accessory={branches.isFetchingNextPage ? "spinner" : "none"}
               disabled={branches.isFetchingNextPage}
@@ -440,7 +440,7 @@ export function ScheduledTaskThreadScreen() {
   const threadId = editor?.draft.threadId ?? null;
   const currentLabel = useScheduledTaskDestinationLabel(environmentId, threadId);
   const shells = useVisibleThreadShells();
-  const query = useBarSearch(gt("Search threads, including older ones"));
+  const query = useBarSearch(gt`Search threads, including older ones`);
   // Mounts older settled threads matching the query, which shells may leave out.
   useThreadSearch(
     environmentId !== null && projectId !== null ? [environmentId] : [],
@@ -493,18 +493,18 @@ export function ScheduledTaskThreadScreen() {
         </MSection>
       ) : null}
       {threads.length > 0 ? (
-        <MSection header={gt("Threads")}>
+        <MSection header={gt`Threads`}>
           {threads.map((thread) => (
             <MCheckRow
               key={thread.id}
-              title={thread.title.trim() || gt("Untitled Thread")}
+              title={thread.title.trim() || gt`Untitled Thread`}
               checked={false}
               onPress={() => pick(thread)}
             />
           ))}
         </MSection>
       ) : needle.length > 0 && !showsCurrent ? (
-        <MEmptyState symbol="magnifyingglass" title={gt("No Matching Threads")} />
+        <MEmptyState symbol="magnifyingglass" title={gt`No Matching Threads`} />
       ) : null}
     </MGroupedScreen>
   );

@@ -345,7 +345,7 @@ export function layerLabel(index: LayerIndex, id: string): string {
   if (node.type === "element" && node.attributes["data-name"]?.trim())
     return node.attributes["data-name"].trim();
   if (node.type === "text")
-    return clipText(node.text.trim()) || m(msg("Text", { $context: "a text layer" }));
+    return clipText(node.text.trim()) || m(msg({ context: "a text layer" })`Text`);
   const texts = node.children.flatMap((child) => {
     const layer = index.nodes.get(child);
     return layer?.type === "text" ? [layer.text] : [];

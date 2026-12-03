@@ -81,10 +81,7 @@ export function describeSchedule(
   if (task.schedule.type === "once") {
     const runAt = new Date(task.schedule.runAt);
     return resolve(
-      msg("Once, {date} at {time}", {
-        date: runAt.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }),
-        time: runAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-      }),
+      msg`Once, ${{ date: runAt.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) }} at ${{ time: runAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}`,
     );
   }
   if (task.schedule.type === "interval")
@@ -95,6 +92,6 @@ export function describeSchedule(
   const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
   const time = formatTimeOfDay(task.schedule.timeOfDay);
   return zone === undefined
-    ? resolve(msg("{days} at {time}", { days, time }))
-    : resolve(msg("{days} at {time} {zone}", { days, time, zone }));
+    ? resolve(msg`${{ days }} at ${{ time }}`)
+    : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
 }

@@ -80,8 +80,8 @@ function enableChoice(commit: () => void, gt: ReturnType<typeof useGT>) {
     successHaptic();
   } catch {
     Dialog.alert(
-      gt("Could not enable cloud dictation"),
-      gt("Check device storage and choose the provider again."),
+      gt`Could not enable cloud dictation`,
+      gt`Check device storage and choose the provider again.`,
     );
   }
 }
@@ -108,8 +108,8 @@ export function VoiceCloudScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer.trianglebadge.exclamationmark"
-          title={gt("Machine Not Found")}
-          description={gt("This machine is no longer paired.")}
+          title={gt`Machine Not Found`}
+          description={gt`This machine is no longer paired.`}
         />
       </MGroupedScreen>
     );
@@ -121,15 +121,15 @@ export function VoiceCloudScreen() {
           <MRow
             title={
               !connection
-                ? gt("Machine not connected")
+                ? gt`Machine not connected`
                 : keys._tag === "Failure"
-                  ? gt("Could not load keys")
-                  : gt("Checking API keys…")
+                  ? gt`Could not load keys`
+                  : gt`Checking API keys…`
             }
             accessory={connection && keys._tag !== "Failure" ? "spinner" : "none"}
           />
           {connection && keys._tag === "Failure" ? (
-            <MRow title={gt("Try Again")} action accessory="none" onPress={reload} />
+            <MRow title={gt`Try Again`} action accessory="none" onPress={reload} />
           ) : null}
         </MSection>
       </MGroupedScreen>
@@ -142,9 +142,7 @@ export function VoiceCloudScreen() {
     <MGroupedScreen>
       <MSection
         iconInset
-        footer={gt("Audio is sent through {environment} using its API key.", {
-          environment: environment.label,
-        })}
+        footer={gt`Audio is sent through ${{ environment: environment.label }} using its API key.`}
       >
         {CloudSpeechProvider.literals.map((provider) => {
           const label = CLOUD_SPEECH_LABELS[provider];
@@ -165,26 +163,24 @@ export function VoiceCloudScreen() {
               disabled={key === undefined || (!key && !canManage)}
               subtitle={
                 key === undefined
-                  ? gt("Update the machine to use this provider")
+                  ? gt`Update the machine to use this provider`
                   : isActive && routed
                     ? activeModel
                     : key
                       ? routed
-                        ? gt("API key saved · choose a model to use it")
-                        : gt("API key saved")
+                        ? gt`API key saved · choose a model to use it`
+                        : gt`API key saved`
                       : canManage
-                        ? gt("Add an API key to use this provider")
-                        : gt("Ask an administrator of this machine to add an API key")
+                        ? gt`Add an API key to use this provider`
+                        : gt`Ask an administrator of this machine to add an API key`
               }
               onPress={() => {
                 if (routed) return open(provider, true);
                 if (!key) return open(provider, true);
                 Dialog.confirm({
-                  title: gt("Use {provider} for dictation?", { provider: label }),
-                  message: gt("{disclosure} Select This device to stop sharing.", {
-                    disclosure: cloudSpeechDisclosure(provider, environment.label, messages),
-                  }),
-                  confirmText: gt("Use {provider}", { provider: label }),
+                  title: gt`Use ${{ provider: label }} for dictation?`,
+                  message: gt`${{ disclosure: cloudSpeechDisclosure(provider, environment.label, messages) }} Select This device to stop sharing.`,
+                  confirmText: gt`Use ${{ provider: label }}`,
                   onConfirm: () => enableChoice(pendingCloudVoiceChoice(id, provider), gt),
                 });
               }}
@@ -197,10 +193,10 @@ export function VoiceCloudScreen() {
           <MRow
             title={
               active.provider !== "openrouter"
-                ? gt("Manage {provider} Key", { provider: CLOUD_SPEECH_LABELS[active.provider] })
+                ? gt`Manage ${{ provider: CLOUD_SPEECH_LABELS[active.provider] }} Key`
                 : canManage
-                  ? gt("Change Model or Key")
-                  : gt("Change Model")
+                  ? gt`Change Model or Key`
+                  : gt`Change Model`
             }
             onPress={() => open(active.provider, false)}
           />
@@ -221,8 +217,8 @@ export function VoiceCloudProviderScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer.trianglebadge.exclamationmark"
-          title={gt("Machine Not Found")}
-          description={gt("This machine is no longer paired.")}
+          title={gt`Machine Not Found`}
+          description={gt`This machine is no longer paired.`}
         />
       </MGroupedScreen>
     );
@@ -302,8 +298,8 @@ function ProviderEditor(props: {
     } catch {
       setSaving(false);
       Dialog.alert(
-        gt("Could not update the API key"),
-        gt("Check the machine's connection and your settings permissions."),
+        gt`Could not update the API key`,
+        gt`Check the machine's connection and your settings permissions.`,
       );
       return;
     }
@@ -320,15 +316,15 @@ function ProviderEditor(props: {
           <MRow
             title={
               !connection
-                ? gt("Machine not connected")
+                ? gt`Machine not connected`
                 : keys._tag === "Failure"
-                  ? gt("Could not load keys")
-                  : gt("Checking API keys…")
+                  ? gt`Could not load keys`
+                  : gt`Checking API keys…`
             }
             accessory={connection && keys._tag !== "Failure" ? "spinner" : "none"}
           />
           {connection && keys._tag === "Failure" ? (
-            <MRow title={gt("Try Again")} action accessory="none" onPress={reload} />
+            <MRow title={gt`Try Again`} action accessory="none" onPress={reload} />
           ) : null}
         </MSection>
       </MGroupedScreen>
@@ -363,23 +359,14 @@ function ProviderEditor(props: {
   };
   const keyFooter =
     draft && !credential
-      ? (source?.invalidReferenceMessage ?? gt("Enter a valid API key."))
+      ? (source?.invalidReferenceMessage ?? gt`Enter a valid API key.`)
       : routed
         ? key && !credential
-          ? gt(
-              "Uses the API key saved on this machine. The model choice applies only to this device.",
-            )
-          : gt("Anyone with dictation access to {environment} can bill this key.", {
-              environment: environment.label,
-            })
+          ? gt`Uses the API key saved on this machine. The model choice applies only to this device.`
+          : gt`Anyone with dictation access to ${{ environment: environment.label }} can bill this key.`
         : props.enable
-          ? gt("Anyone with dictation access to {environment} can bill this key.", {
-              environment: environment.label,
-            })
-          : gt(
-              "Updates the {company} key on {environment}. Your dictation destination stays the same.",
-              { company, environment: environment.label },
-            );
+          ? gt`Anyone with dictation access to ${{ environment: environment.label }} can bill this key.`
+          : gt`Updates the ${{ company }} key on ${{ environment: environment.label }}. Your dictation destination stays the same.`;
 
   return (
     <MGroupedScreen keyboard>
@@ -391,7 +378,7 @@ function ProviderEditor(props: {
             </View>
           }
           title={company}
-          value={isActive ? gt("In Use") : key ? gt("Key Saved") : gt("No Key")}
+          value={isActive ? gt`In Use` : key ? gt`Key Saved` : gt`No Key`}
         />
       </MSection>
       {routed ? (
@@ -404,30 +391,30 @@ function ProviderEditor(props: {
             onChange={setModel}
           />
         ) : (
-          <MSection header={gt("Model")}>
+          <MSection header={gt`Model`}>
             <MRow
               title={
                 AsyncResult.isFailure(models)
-                  ? gt("Could not load models")
-                  : gt("Loading transcription models…")
+                  ? gt`Could not load models`
+                  : gt`Loading transcription models…`
               }
               accessory={AsyncResult.isFailure(models) ? "none" : "spinner"}
             />
             {AsyncResult.isFailure(models) ? (
-              <MRow title={gt("Try Again")} action accessory="none" onPress={reloadModels} />
+              <MRow title={gt`Try Again`} action accessory="none" onPress={reloadModels} />
             ) : null}
           </MSection>
         )
       ) : null}
       {canManage ? (
-        <MSection header={gt("API Key")} footer={keyFooter}>
+        <MSection header={gt`API Key`} footer={keyFooter}>
           {sources.length > 0 ? (
             <MMenuRow
-              title={gt("Source")}
+              title={gt`Source`}
               choices={[
                 {
                   value: LITERAL_SOURCE,
-                  label: gt("Value", { $context: "enter the secret value directly" }),
+                  label: gt({ context: "enter the secret value directly" })`Value`,
                 },
                 ...sources.map((candidate) => ({
                   value: candidate.id as string,
@@ -452,12 +439,12 @@ function ProviderEditor(props: {
             disabled={saving}
             placeholder={
               source?.referencePlaceholder ??
-              (key ? gt("Saved key · enter a new one to replace") : gt("API Key"))
+              (key ? gt`Saved key · enter a new one to replace` : gt`API Key`)
             }
             accessibilityLabel={
               sourceId
-                ? gt("{provider} API key reference", { provider: label })
-                : gt("{provider} API key", { provider: label })
+                ? gt`${{ provider: label }} API key reference`
+                : gt`${{ provider: label }} API key`
             }
           />
         </MSection>
@@ -466,9 +453,7 @@ function ProviderEditor(props: {
         <MSection>
           {routed && !key && !canManage ? (
             <MRow
-              title={gt("Ask an administrator to add an {provider} key", {
-                provider: "OpenRouter",
-              })}
+              title={gt`Ask an administrator to add an ${{ provider: "OpenRouter" }} key`}
               disabled
             />
           ) : (
@@ -476,11 +461,11 @@ function ProviderEditor(props: {
               title={
                 routed
                   ? isActive
-                    ? gt("Save")
-                    : gt("Save and Use")
+                    ? gt`Save`
+                    : gt`Save and Use`
                   : props.enable
-                    ? gt("Save and Use")
-                    : gt("Save Key")
+                    ? gt`Save and Use`
+                    : gt`Save Key`
               }
               action
               accessory={saving ? "spinner" : "none"}
@@ -490,18 +475,15 @@ function ProviderEditor(props: {
           )}
           {key && canManage ? (
             <MRow
-              title={gt("Remove Key from Machine")}
+              title={gt`Remove Key from Machine`}
               destructive
               accessory="none"
               disabled={saving}
               onPress={() =>
                 Dialog.confirm({
-                  title: gt("Remove the {provider} key from {environment}?", {
-                    provider: label,
-                    environment: environment.label,
-                  }),
-                  message: gt("Everyone using it for dictation will lose access."),
-                  confirmText: gt("Remove Key"),
+                  title: gt`Remove the ${{ provider: label }} key from ${{ environment: environment.label }}?`,
+                  message: gt`Everyone using it for dictation will lose access.`,
+                  confirmText: gt`Remove Key`,
                   destructive: true,
                   onConfirm: () => void changeKey(null),
                 })
@@ -535,13 +517,10 @@ function ModelPicker(props: {
     props.current !== undefined && !props.models.some((model) => model.id === props.current);
   return (
     <MSection
-      header={gt("Model")}
+      header={gt`Model`}
       footer={
         delisted
-          ? gt(
-              "{provider} no longer lists {model}. Dictation stays off until you choose another model.",
-              { provider: "OpenRouter", model: props.current },
-            )
+          ? gt`${{ provider: "OpenRouter" }} no longer lists ${{ model: props.current }}. Dictation stays off until you choose another model.`
           : undefined
       }
     >
@@ -549,8 +528,8 @@ function ModelPicker(props: {
         symbol="magnifyingglass"
         value={query}
         onChangeText={setQuery}
-        placeholder={gt("Search Transcription Models")}
-        accessibilityLabel={gt("Search {provider} models", { provider: "OpenRouter" })}
+        placeholder={gt`Search Transcription Models`}
+        accessibilityLabel={gt`Search ${{ provider: "OpenRouter" }} models`}
         disabled={props.disabled}
       />
       {selected && !shown.some((model) => model.id === selected.id) ? (
@@ -573,10 +552,10 @@ function ModelPicker(props: {
         />
       ))}
       {matches.length === 0 ? (
-        <MRow title={gt("No transcription model matches.")} disabled />
+        <MRow title={gt`No transcription model matches.`} disabled />
       ) : matches.length > shown.length ? (
         <MRow
-          title={gt("Show All {count} Models", { count: matches.length })}
+          title={gt`Show All ${{ count: matches.length }} Models`}
           action
           accessory="none"
           onPress={() => setShowAll(true)}

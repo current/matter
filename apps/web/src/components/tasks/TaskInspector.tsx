@@ -79,7 +79,7 @@ export function TaskInspector({
     actions.update(task.id, patch).then(
       () => true,
       () => {
-        toastManager.add({ type: "error", title: gt("Could not save the task") });
+        toastManager.add({ type: "error", title: gt`Could not save the task` });
         return false;
       },
     );
@@ -90,7 +90,7 @@ export function TaskInspector({
   return (
     <aside
       className="mtk-inspector"
-      aria-label={gt("Task details")}
+      aria-label={gt`Task details`}
       onKeyDown={(event) => {
         // Menus portal out but still bubble here; their own Escape only closes the menu.
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -109,7 +109,7 @@ export function TaskInspector({
         <button
           type="button"
           className="mtk-icon-button"
-          aria-label={gt("Close task")}
+          aria-label={gt`Close task`}
           onClick={onClose}
         >
           <XIcon aria-hidden />
@@ -175,7 +175,7 @@ function TaskTitleField({
   return (
     <input
       className="mtk-inspector-title"
-      aria-label={gt("Task title")}
+      aria-label={gt`Task title`}
       value={draft}
       maxLength={MATTER_TASK_TITLE_MAX_LENGTH}
       onChange={(event) => setDraft(event.target.value)}
@@ -202,8 +202,8 @@ function TaskNoteField({
   return (
     <textarea
       className="mtk-inspector-note"
-      aria-label={gt("Note")}
-      placeholder={gt("Add a note")}
+      aria-label={gt`Note`}
+      placeholder={gt`Add a note`}
       value={draft}
       maxLength={MATTER_TASK_NOTE_MAX_LENGTH}
       rows={1}
@@ -220,13 +220,13 @@ export function usePriorityLabel() {
   return (priority: MatterTaskPriority) => {
     switch (priority) {
       case "high":
-        return gt("High", { $context: "task priority" });
+        return gt({ context: "task priority" })`High`;
       case "medium":
-        return gt("Medium", { $context: "task priority" });
+        return gt({ context: "task priority" })`Medium`;
       case "low":
-        return gt("Low", { $context: "task priority" });
+        return gt({ context: "task priority" })`Low`;
       default:
-        return gt("No priority");
+        return gt`No priority`;
     }
   };
 }
@@ -249,41 +249,41 @@ function TaskSchedulePicker({
       <PopoverPrimitive.Trigger
         className="mtk-icon-button"
         data-active={active ? "" : undefined}
-        aria-label={gt("Due date and priority")}
+        aria-label={gt`Due date and priority`}
       >
         <CalendarIcon aria-hidden />
       </PopoverPrimitive.Trigger>
       <PopoverPopup align="start" padding="compact">
         <div className="mtk-popover-body">
-          <span className="mtk-popover-label">{gt("Due date")}</span>
+          <span className="mtk-popover-label">{gt`Due date`}</span>
           <div className="mtk-quick-dates">
             <button
               type="button"
               className="mk-chip"
               onClick={() => onChange({ dueDate: localIsoDate(today) })}
             >
-              {gt("Today")}
+              {gt`Today`}
             </button>
             <button
               type="button"
               className="mk-chip"
               onClick={() => onChange({ dueDate: localIsoDate(tomorrow) })}
             >
-              {gt("Tomorrow")}
+              {gt`Tomorrow`}
             </button>
             <button
               type="button"
               className="mk-chip"
               onClick={() => onChange({ dueDate: localIsoDate(nextWeek) })}
             >
-              {gt("Next week")}
+              {gt`Next week`}
             </button>
           </div>
           <div className="mtk-date-row">
             <input
               type="date"
               className="mtk-date-input"
-              aria-label={gt("Due date")}
+              aria-label={gt`Due date`}
               value={task.dueDate ?? ""}
               onChange={(event) =>
                 onChange({ dueDate: event.target.value === "" ? null : event.target.value })
@@ -295,19 +295,19 @@ function TaskSchedulePicker({
                 className="mtk-link"
                 onClick={() => onChange({ dueDate: null })}
               >
-                {gt("Clear")}
+                {gt`Clear`}
               </button>
             ) : null}
           </div>
-          <span className="mtk-popover-label">{gt("Priority")}</span>
+          <span className="mtk-popover-label">{gt`Priority`}</span>
           <MatterSegmented
-            label={gt("Priority")}
+            label={gt`Priority`}
             value={task.priority}
             options={(["none", "low", "medium", "high"] as const).map((priority) => ({
               value: priority,
               label:
                 priority === "none"
-                  ? gt("None", { $context: "no task priority" })
+                  ? gt({ context: "no task priority" })`None`
                   : priorityLabel(priority),
             }))}
             onChange={(priority) => onChange({ priority })}
@@ -336,12 +336,12 @@ function TaskProjectPicker({
       <MenuPrimitive.Trigger
         className={variant === "icon" ? "mtk-icon-button" : "mtk-picker"}
         data-active={project ? "" : undefined}
-        aria-label={gt("Project")}
+        aria-label={gt`Project`}
       >
         <FolderIcon aria-hidden />
         {variant === "pill" ? (
           <>
-            <span className="mtk-picker-text">{project?.title ?? gt("Project")}</span>
+            <span className="mtk-picker-text">{project?.title ?? gt`Project`}</span>
             <ChevronDownIcon aria-hidden className="mtk-chevron" />
           </>
         ) : null}
@@ -352,7 +352,7 @@ function TaskProjectPicker({
           onValueChange={(value: string) => onChange(value === "" ? null : value)}
         >
           <MenuRadioItem closeOnClick value="">
-            {gt("No project")}
+            {gt`No project`}
           </MenuRadioItem>
           {projects.length > 0 ? <MenuSeparator /> : null}
           {projects.map((candidate) => (
@@ -381,12 +381,12 @@ function TaskMoreMenu({
   const statusLabel = useTaskStatusLabel();
   return (
     <Menu>
-      <MenuPrimitive.Trigger className="mtk-icon-button" aria-label={gt("More task actions")}>
+      <MenuPrimitive.Trigger className="mtk-icon-button" aria-label={gt`More task actions`}>
         <EllipsisIcon aria-hidden />
       </MenuPrimitive.Trigger>
       <MenuPopup align="start">
         <MenuGroup>
-          <MenuGroupLabel>{gt("Move to")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Move to`}</MenuGroupLabel>
           <MenuRadioGroup
             value={task.status}
             onValueChange={(value: MatterTaskStatus) => onChange({ status: value })}
@@ -416,12 +416,12 @@ function TaskMoreMenu({
                 interactionMode: task.interactionMode,
               })
               .catch(() =>
-                toastManager.add({ type: "error", title: gt("Could not duplicate the task") }),
+                toastManager.add({ type: "error", title: gt`Could not duplicate the task` }),
               )
           }
         >
           <CopyIcon aria-hidden />
-          {gt("Duplicate")}
+          {gt`Duplicate`}
         </MenuItem>
         <MenuItem
           variant="destructive"
@@ -430,12 +430,12 @@ function TaskMoreMenu({
             void actions
               .remove(task.id)
               .catch(() =>
-                toastManager.add({ type: "error", title: gt("Could not delete the task") }),
+                toastManager.add({ type: "error", title: gt`Could not delete the task` }),
               );
           }}
         >
           <Trash2Icon aria-hidden />
-          {gt("Delete")}
+          {gt`Delete`}
         </MenuItem>
       </MenuPopup>
     </Menu>
@@ -484,13 +484,13 @@ function TaskAgentSection({
 
   const start = async () => {
     if (!project) {
-      toastManager.add({ type: "error", title: gt("Pick a project for the agent to work in") });
+      toastManager.add({ type: "error", title: gt`Pick a project for the agent to work in` });
       return;
     }
     if (!choice) {
       toastManager.add({
         type: "error",
-        title: gt("No agent is ready. Sign in to a provider first."),
+        title: gt`No agent is ready. Sign in to a provider first.`,
       });
       return;
     }
@@ -511,7 +511,7 @@ function TaskAgentSection({
     if (outcome.ref === null) {
       toastManager.add({
         type: "error",
-        title: gt("Could not start the agent"),
+        title: gt`Could not start the agent`,
         description: outcome.error instanceof Error ? outcome.error.message : undefined,
       });
       return;
@@ -530,14 +530,14 @@ function TaskAgentSection({
     if (!linkedSaved) return;
     toastManager.add({
       type: "success",
-      title: gt("Agent started"),
-      actionProps: { children: gt("Open thread"), onClick: () => openThread(linkedThreadRef) },
+      title: gt`Agent started`,
+      actionProps: { children: gt`Open thread`, onClick: () => openThread(linkedThreadRef) },
     });
   };
 
   return (
-    <section className="mtk-agent" aria-label={gt("Hand it to an agent")}>
-      <h3 className="mtk-agent-title">{gt("Hand it to an agent")}</h3>
+    <section className="mtk-agent" aria-label={gt`Hand it to an agent`}>
+      <h3 className="mtk-agent-title">{gt`Hand it to an agent`}</h3>
       {hasLinkedThread && task.linkedThreadRef ? (
         <div className="mtk-agent-linked" data-state={linked.state}>
           <span className="mtk-dot" aria-hidden />
@@ -550,7 +550,7 @@ function TaskAgentSection({
             className="mtk-link"
             onClick={() => task.linkedThreadRef && openThread(task.linkedThreadRef)}
           >
-            {gt("Open thread")}
+            {gt`Open thread`}
             <ArrowUpRightIcon aria-hidden />
           </button>
         </div>
@@ -565,10 +565,10 @@ function TaskAgentSection({
         />
         {choice && choice.effortChoices.length > 0 ? (
           <Menu>
-            <MenuPrimitive.Trigger className="mtk-picker" aria-label={gt("Effort")}>
+            <MenuPrimitive.Trigger className="mtk-picker" aria-label={gt`Effort`}>
               <span className="mtk-picker-text">
                 {choice.effortChoices.find((entry) => entry.id === choice.effort)?.label ??
-                  gt("Effort")}
+                  gt`Effort`}
               </span>
               <ChevronDownIcon aria-hidden className="mtk-chevron" />
             </MenuPrimitive.Trigger>
@@ -596,27 +596,25 @@ function TaskAgentSection({
       {moreOpen ? (
         <div className="mtk-agent-more">
           <MatterSegmented
-            label={gt("Workspace")}
+            label={gt`Workspace`}
             value={task.workspaceMode}
             options={[
-              { value: "local", label: gt("Local") },
-              { value: "worktree", label: gt("Worktree") },
+              { value: "local", label: gt`Local` },
+              { value: "worktree", label: gt`Worktree` },
             ]}
             onChange={(workspaceMode) => onChange({ workspaceMode })}
           />
           <MatterSegmented
-            label={gt("Mode")}
+            label={gt`Mode`}
             value={task.interactionMode}
             options={[
               {
                 value: "default",
-                label: gt("Default", {
-                  $context: "agent interaction mode that just does the work",
-                }),
+                label: gt({ context: "agent interaction mode that just does the work" })`Default`,
               },
               {
                 value: "plan",
-                label: gt("Plan", { $context: "agent interaction mode that plans first" }),
+                label: gt({ context: "agent interaction mode that plans first" })`Plan`,
               },
             ]}
             onChange={(interactionMode) => onChange({ interactionMode })}
@@ -630,7 +628,7 @@ function TaskAgentSection({
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          {moreOpen ? gt("Fewer options") : gt("More options")}
+          {moreOpen ? gt`Fewer options` : gt`More options`}
         </button>
         <button
           ref={startRef}
@@ -640,7 +638,7 @@ function TaskAgentSection({
           aria-busy={starting}
           onClick={() => void start()}
         >
-          {hasLinkedThread ? gt("Start new run") : gt("Start")}
+          {hasLinkedThread ? gt`Start new run` : gt`Start`}
         </button>
       </div>
     </section>
@@ -658,13 +656,13 @@ function TaskModelPicker({
 }) {
   const gt = useGT();
   if (!choice) {
-    return <span className="mtk-picker mtk-picker-empty">{gt("No agent ready")}</span>;
+    return <span className="mtk-picker mtk-picker-empty">{gt`No agent ready`}</span>;
   }
   return (
     <Menu>
       <MenuPrimitive.Trigger
         className="mtk-picker mtk-picker-model"
-        aria-label={gt("Agent and model")}
+        aria-label={gt`Agent and model`}
       >
         <ProviderInstanceIcon
           driverKind={choice.provider.driver}

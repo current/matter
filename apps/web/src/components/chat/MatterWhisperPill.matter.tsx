@@ -12,7 +12,7 @@ import {
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   BotIcon,
   CalendarClockIcon,
@@ -92,7 +92,7 @@ export function useMatterLineageModel(props: LineageThreadProps) {
   const rows = deriveMatterWhisperRows({
     subagents,
     backgroundTasks: props.backgroundWork.tasks,
-    fallbackTitle: gt("Subagent"),
+    fallbackTitle: gt`Subagent`,
   });
   const sideChatCount = relationshipShells.filter(
     (thread) =>
@@ -227,7 +227,7 @@ function LineageRow(props: {
               <button
                 type="button"
                 data-matter-lineage-row-stop
-                aria-label={gt("Stop {title}", { title: row.title })}
+                aria-label={gt`Stop ${{ title: row.title }}`}
                 disabled={props.stopDisabled}
                 data-stopping={props.stopping || undefined}
                 onClick={() => props.onStop(row)}
@@ -258,8 +258,8 @@ function CloudRunLineageRow({ run }: { readonly run: MatterCloudRun }) {
         data-matter-lineage-row-open
         aria-label={
           needsInput
-            ? gt("{title}, cloud run, needs you", { title: run.title })
-            : gt("{title}, cloud run", { title: run.title })
+            ? gt`${{ title: run.title }}, cloud run, needs you`
+            : gt`${{ title: run.title }}, cloud run`
         }
         onClick={() => closeMatterLineagePopover()}
       >
@@ -336,7 +336,7 @@ export function MatterLineagePopoverContent(
       return next;
     });
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt("Could not stop subagent") });
+      toastManager.add({ type: "error", title: gt`Could not stop subagent` });
     }
   };
   const stoppableRows = rows.filter((row) => row.stopTarget !== null);
@@ -353,19 +353,19 @@ export function MatterLineagePopoverContent(
   if (props.view !== "main") {
     const title =
       props.view === "previous"
-        ? gt("Previous agents")
+        ? gt`Previous agents`
         : props.view === "sideChats"
-          ? gt("Side chats")
+          ? gt`Side chats`
           : props.view === "servers"
-            ? gt("Servers")
-            : gt("Automations");
+            ? gt`Servers`
+            : gt`Automations`;
     return (
       <div data-matter-lineage data-view={props.view}>
         <div data-matter-lineage-header>
           <button
             type="button"
             data-matter-lineage-back
-            aria-label={gt("Back to lineage")}
+            aria-label={gt`Back to lineage`}
             onClick={() => setMatterLineageView("main")}
           >
             <ChevronLeftIcon aria-hidden />
@@ -425,7 +425,7 @@ export function MatterLineagePopoverContent(
         ) : null}
       </div>
       {runningCount > 0 ? (
-        <ul data-matter-lineage-rows aria-label={gt("Running agents")}>
+        <ul data-matter-lineage-rows aria-label={gt`Running agents`}>
           {cloudRuns.map((run) => (
             <CloudRunLineageRow key={run.id} run={run} />
           ))}
@@ -585,20 +585,25 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const label =
     needsYouCount > 0
       ? runningCount > needsYouCount
-        ? gt("{needs} needs you · {running} running", {
-            needs: needsYouCount,
-            running: runningCount - needsYouCount,
-          })
-        : gt("{count} needs you", { count: needsYouCount })
+        ? gt`${{ needs: needsYouCount }} needs you · ${{ running: runningCount - needsYouCount }} running`
+        : gt`${{ count: needsYouCount }} needs you`
       : runningCount > 0
-        ? gt("{count} running", { count: runningCount })
+        ? gt`${{ count: runningCount }} running`
         : servers.length > 0
-          ? gt("{count, plural, one {{count} server} other {{count} servers}}", {
-              count: servers.length,
-            })
-          : gt("{count, plural, one {{count} automation} other {{count} automations}} running", {
-              count: runningAutomations,
-            });
+          ? gt`${plural(
+              { count: servers.length },
+              {
+                one: part`${{ count: servers.length }} server`,
+                other: part`${{ count: servers.length }} servers`,
+              },
+            )}`
+          : gt`${plural(
+              { count: runningAutomations },
+              {
+                one: part`${{ count: runningAutomations }} automation`,
+                other: part`${{ count: runningAutomations }} automations`,
+              },
+            )} running`;
   return (
     <div data-matter-whisper-pill-row>
       <MatterLineagePopover
@@ -615,7 +620,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 type="button"
                 data-matter-whisper-pill
                 data-open={(active && open) || undefined}
-                aria-label={gt("Lineage: {label}", { label })}
+                aria-label={gt`Lineage: ${{ label }}`}
               />
             }
           >
@@ -659,9 +664,9 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             <span data-matter-whisper-label aria-hidden>
               {needsYouCount > 0 ? (
                 <>
-                  <span data-tone="needs">{gt("{count} needs you", { count: needsYouCount })}</span>
+                  <span data-tone="needs">{gt`${{ count: needsYouCount }} needs you`}</span>
                   {runningCount > needsYouCount
-                    ? ` · ${gt("{count} running", { count: runningCount - needsYouCount })}`
+                    ? ` · ${gt`${{ count: runningCount - needsYouCount }} running`}`
                     : null}
                 </>
               ) : (
@@ -680,9 +685,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                   <span data-matter-whisper-server-count>{servers.length}</span>
                 ) : null}
                 <span className="sr-only">
-                  {gt("Servers on ports {ports}", {
-                    ports: servers.map((server) => server.port).join(", "),
-                  })}
+                  {gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`}
                 </span>
               </span>
             ) : null}

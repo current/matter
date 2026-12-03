@@ -171,10 +171,8 @@ export function NotificationsScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="bell.slash"
-          title={gt("Notifications Unavailable")}
-          description={gt("Notifications require {product} in this app build.", {
-            product: "T3 Connect",
-          })}
+          title={gt`Notifications Unavailable`}
+          description={gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
         />
       </MGroupedScreen>
     );
@@ -232,13 +230,11 @@ function ConfiguredNotificationsScreen() {
 
   const promptSignIn = () => {
     Dialog.alert(
-      gt("Sign in to {product}", { product: "T3 Connect" }),
-      gt("Live Activity updates require {product} so relay can deliver updates to this device.", {
-        product: "T3 Connect",
-      }),
+      gt`Sign in to ${{ product: "T3 Connect" }}`,
+      gt`Live Activity updates require ${{ product: "T3 Connect" }} so relay can deliver updates to this device.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Continue"), onPress: () => root.navigate("Account") },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Continue`, onPress: () => root.navigate("Account") },
       ],
     );
   };
@@ -257,10 +253,8 @@ function ConfiguredNotificationsScreen() {
     if (!isLiveActivityEnvironmentUpdateError(error)) return false;
     refreshManagedRelayEnvironments();
     Dialog.alert(
-      gt("Some environments were updated"),
-      gt("The device setting was not saved. The new setting was applied to: {environments}.", {
-        environments: error.updatedEnvironments.join(", "),
-      }),
+      gt`Some environments were updated`,
+      gt`The device setting was not saved. The new setting was applied to: ${{ environments: error.updatedEnvironments.join(", ") }}.`,
     );
     return true;
   }
@@ -286,10 +280,8 @@ function ConfiguredNotificationsScreen() {
 
   const alertOlderServers = () =>
     Dialog.alert(
-      gt("Some environments need an update"),
-      gt(
-        "The device preference was saved. Update older environment servers to apply the setting there.",
-      ),
+      gt`Some environments need an update`,
+      gt`The device preference was saved. Update older environment servers to apply the setting there.`,
     );
 
   const requestNotifications = async () => {
@@ -305,8 +297,8 @@ function ConfiguredNotificationsScreen() {
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         Dialog.alert(
-          gt("Notifications unavailable"),
-          failureMessage(result, gt("Could not request notification permission.")),
+          gt`Notifications unavailable`,
+          failureMessage(result, gt`Could not request notification permission.`),
         );
       }
       return;
@@ -315,11 +307,8 @@ function ConfiguredNotificationsScreen() {
       setNotificationStatus("enabled");
       if (!agentAwarenessNotificationsReady()) {
         Dialog.alert(
-          gt("Couldn't finish enabling notifications"),
-          gt(
-            "Notification access was granted, but this device could not be registered with {product}. Notifications will start once registration succeeds.",
-            { product: "T3 Connect" },
-          ),
+          gt`Couldn't finish enabling notifications`,
+          gt`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
         );
       }
       return;
@@ -327,22 +316,22 @@ function ConfiguredNotificationsScreen() {
     if (result.value.type === "unsupported") {
       setNotificationStatus("unsupported");
       Dialog.alert(
-        gt("Notifications unavailable"),
-        gt("Agent notifications are unavailable on this platform."),
+        gt`Notifications unavailable`,
+        gt`Agent notifications are unavailable on this platform.`,
       );
       return;
     }
     setNotificationStatus("disabled");
     if (result.value.canAskAgain) {
-      Dialog.alert(gt("Notifications disabled"), gt("Notifications were not enabled."));
+      Dialog.alert(gt`Notifications disabled`, gt`Notifications were not enabled.`);
       return;
     }
     Dialog.alert(
-      gt("Notifications disabled"),
-      gt("Notifications were denied for this app. Open Settings to enable them."),
+      gt`Notifications disabled`,
+      gt`Notifications were denied for this app. Open Settings to enable them.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: openSettings },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: openSettings },
       ],
     );
   };
@@ -353,8 +342,8 @@ function ConfiguredNotificationsScreen() {
     if (tokenResult._tag === "Failure") {
       setLiveActivityStatus("disabled");
       Dialog.alert(
-        gt("Live Activities unavailable"),
-        failureMessage(tokenResult, gt("Could not enable agent activity updates.")),
+        gt`Live Activities unavailable`,
+        failureMessage(tokenResult, gt`Could not enable agent activity updates.`),
       );
       return;
     }
@@ -369,8 +358,8 @@ function ConfiguredNotificationsScreen() {
       if (isAtomCommandInterrupted(updateResult)) return;
       if (reportPartialEnvironmentUpdate(squashAtomCommandFailure(updateResult))) return;
       Dialog.alert(
-        gt("Live Activities unavailable"),
-        failureMessage(updateResult, gt("Could not enable agent activity updates.")),
+        gt`Live Activities unavailable`,
+        failureMessage(updateResult, gt`Could not enable agent activity updates.`),
       );
       return;
     }
@@ -381,20 +370,15 @@ function ConfiguredNotificationsScreen() {
       alertOlderServers();
     } else if (getAgentAwarenessRegistrationStatus() === "registered") {
       Dialog.alert(
-        gt("Live Activities enabled"),
+        gt`Live Activities enabled`,
         connections.length > 0
-          ? gt("Agent activity updates are enabled for eligible environments.")
-          : gt(
-              "Agent activity updates are enabled. Add an environment to start receiving updates.",
-            ),
+          ? gt`Agent activity updates are enabled for eligible environments.`
+          : gt`Agent activity updates are enabled. Add an environment to start receiving updates.`,
       );
     } else {
       Dialog.alert(
-        gt("Couldn't finish enabling activity updates"),
-        gt(
-          "This device could not be registered with {product}, so activity updates won't appear yet. They'll start once registration succeeds.",
-          { product: "T3 Connect" },
-        ),
+        gt`Couldn't finish enabling activity updates`,
+        gt`This device could not be registered with ${{ product: "T3 Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
       );
     }
   };
@@ -449,11 +433,11 @@ function ConfiguredNotificationsScreen() {
       return;
     }
     Dialog.alert(
-      gt("Disable notifications"),
-      gt("Open system Settings to disable notifications for {product}.", { product: "T3 Code" }),
+      gt`Disable notifications`,
+      gt`Open system Settings to disable notifications for ${{ product: "T3 Code" }}.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: openSettings },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: openSettings },
       ],
     );
   };
@@ -463,33 +447,27 @@ function ConfiguredNotificationsScreen() {
       {signedOut ? (
         <MSection
           iconInset
-          footer={gt(
-            "Notifications and Live Activities reach this iPhone through Matter Connect. Sign in to turn them on.",
-          )}
+          footer={gt`Notifications and Live Activities reach this iPhone through Matter Connect. Sign in to turn them on.`}
         >
           <MRow
             icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
-            title={gt("Sign in to {product}", { product: "T3 Connect" })}
-            subtitle={gt("Reach your machines from anywhere.")}
+            title={gt`Sign in to ${{ product: "T3 Connect" }}`}
+            subtitle={gt`Reach your machines from anywhere.`}
             onPress={() => root.navigate("Account")}
           />
         </MSection>
       ) : null}
       {signedOut ? null : (
         <MSection
-          header={gt("Agent Activity")}
+          header={gt`Agent Activity`}
           footer={
             pushAvailable
-              ? gt(
-                  "Get a notification when an agent needs you or finishes, and follow running agents on the Lock Screen and in the Dynamic Island.",
-                )
-              : gt(
-                  "This build of the app can't receive push notifications, so agent notifications and Live Activities are off.",
-                )
+              ? gt`Get a notification when an agent needs you or finishes, and follow running agents on the Lock Screen and in the Dynamic Island.`
+              : gt`This build of the app can't receive push notifications, so agent notifications and Live Activities are off.`
           }
         >
           <MSwitchRow
-            title={gt("Device Notifications")}
+            title={gt`Device Notifications`}
             disabled={
               !pushAvailable ||
               notificationStatus === "checking" ||
@@ -499,7 +477,7 @@ function ConfiguredNotificationsScreen() {
             onValueChange={changeDeviceNotifications}
           />
           <MSwitchRow
-            title={gt("Live Activity Updates")}
+            title={gt`Live Activity Updates`}
             disabled={
               !pushAvailable ||
               !isLoaded ||
@@ -517,12 +495,10 @@ function ConfiguredNotificationsScreen() {
       )}
       {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
         <MSection
-          footer={gt(
-            "This iPhone still asks for Live Activity updates from before you signed out. They can't arrive until you sign in again, and you can stop asking without signing in.",
-          )}
+          footer={gt`This iPhone still asks for Live Activity updates from before you signed out. They can't arrive until you sign in again, and you can stop asking without signing in.`}
         >
           <MRow
-            title={gt("Stop Asking for Live Activities")}
+            title={gt`Stop Asking for Live Activities`}
             action
             accessory="none"
             onPress={() => void changeLiveActivities(false)}

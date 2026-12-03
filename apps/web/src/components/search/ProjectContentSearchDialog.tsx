@@ -67,6 +67,7 @@ function SearchOptionButton(props: {
           pressed={props.active}
           size="segmented"
           variant="segmented"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={props.onClick}
         />
       }
@@ -81,10 +82,10 @@ function EmptyContentSearchDialog() {
   const gt = useGT();
   return (
     <CommandPaletteContent
-      aria-label={gt("Search project contents")}
-      escapeLabel={gt("Back")}
-      footerActionLabel={gt("Open file")}
-      inputProps={{ disabled: true, placeholder: gt("Search project contents…") }}
+      aria-label={gt`Search project contents`}
+      escapeLabel={gt`Back`}
+      footerActionLabel={gt`Open file`}
+      inputProps={{ disabled: true, placeholder: gt`Search project contents…` }}
       mode="none"
       panelSize="fill"
       testId="project-content-search"
@@ -168,9 +169,9 @@ function OpenContentSearchDialog(props: {
 
   return (
     <CommandPaletteContent
-      aria-label={gt("Search file contents in {project}", { project: target.projectName })}
-      escapeLabel={gt("Back")}
-      footerActionLabel={gt("Open file")}
+      aria-label={gt`Search file contents in ${{ project: target.projectName }}`}
+      escapeLabel={gt`Back`}
+      footerActionLabel={gt`Open file`}
       inputAccessory={
         <div
           data-matter-search-options=""
@@ -179,7 +180,7 @@ function OpenContentSearchDialog(props: {
           <SearchOptionButton
             active={caseSensitive}
             disabled={!search.canReadFiles}
-            label={gt("Match case")}
+            label={gt`Match case`}
             onClick={() => setCaseSensitive((current) => !current)}
           >
             {/* oxlint-disable-next-line t3code/no-untranslated-copy -- match-case glyph; the label carries the meaning */}
@@ -188,7 +189,7 @@ function OpenContentSearchDialog(props: {
           <SearchOptionButton
             active={wholeWord}
             disabled={!search.canReadFiles}
-            label={gt("Match whole word")}
+            label={gt`Match whole word`}
             onClick={() => setWholeWord((current) => !current)}
           >
             <span className="underline decoration-2 underline-offset-2">ab</span>
@@ -196,7 +197,7 @@ function OpenContentSearchDialog(props: {
           <SearchOptionButton
             active={useRegex}
             disabled={!search.canReadFiles}
-            label={gt("Use regular expression")}
+            label={gt`Use regular expression`}
             onClick={() => setUseRegex((current) => !current)}
           >
             .*
@@ -206,7 +207,7 @@ function OpenContentSearchDialog(props: {
       inputProps={{
         className: "pe-30",
         disabled: !search.canReadFiles,
-        placeholder: gt("Search in {project}", { project: target.projectName }),
+        placeholder: gt`Search in ${{ project: target.projectName }}`,
         onKeyDown: (event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "ArrowDown" && matches.length > 0) {
@@ -250,15 +251,9 @@ function OpenContentSearchDialog(props: {
               <T>Invalid regular expression</T>
             </span>
           ) : search.truncated ? (
-            gt("{results}+ results in {files} files", {
-              results: matches.length.toLocaleString(),
-              files: fileCount.toLocaleString(),
-            })
+            gt`${{ results: matches.length.toLocaleString() }}+ results in ${{ files: fileCount.toLocaleString() }} files`
           ) : (
-            gt("{results} results in {files} files", {
-              results: matches.length.toLocaleString(),
-              files: fileCount.toLocaleString(),
-            })
+            gt`${{ results: matches.length.toLocaleString() }} results in ${{ files: fileCount.toLocaleString() }} files`
           )}
         </div>
       ) : null}
@@ -269,12 +264,12 @@ function OpenContentSearchDialog(props: {
           className="flex flex-1 items-center justify-center px-6 text-center text-sm text-muted-foreground"
         >
           {search.isCheckingAccess
-            ? gt("Checking file access…")
+            ? gt`Checking file access…`
             : !search.canReadFiles
               ? search.error
               : search.hasQuery && !search.isPending && !search.error
-                ? gt("No results found.")
-                : gt("Type to search across your project.")}
+                ? gt`No results found.`
+                : gt`Type to search across your project.`}
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" scrollFade>

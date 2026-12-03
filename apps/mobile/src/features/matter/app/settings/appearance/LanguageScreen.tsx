@@ -12,7 +12,7 @@ import { useDevicePreferences } from "./useDevicePreferences";
 export function useLanguageLabel() {
   const gt = useGT();
   const language = useLanguagePreference();
-  return SUPPORTED_LOCALES.includes(language) ? nativeLanguageName(language) : gt("System Default");
+  return SUPPORTED_LOCALES.includes(language) ? nativeLanguageName(language) : gt`System Default`;
 }
 
 export function LanguageScreen() {
@@ -20,7 +20,7 @@ export function LanguageScreen() {
   const { ready, save } = useDevicePreferences();
   const language = useLanguagePreference();
   const options = [
-    { language: SYSTEM_LANGUAGE, label: gt("System Default") },
+    { language: SYSTEM_LANGUAGE, label: gt`System Default` },
     ...SUPPORTED_LOCALES.map((locale) => ({ language: locale, label: nativeLanguageName(locale) })),
   ];
   return (

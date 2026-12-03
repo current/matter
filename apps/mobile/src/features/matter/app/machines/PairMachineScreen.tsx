@@ -17,9 +17,9 @@ export function PairMachineScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerLeftItems: () => [
-        { type: "button", label: gt("Cancel"), onPress: () => navigation.goBack() },
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
-      ...(routeFor ? { title: gt("Add Route") } : {}),
+      ...(routeFor ? { title: gt`Add Route` } : {}),
     });
   }, [navigation, gt, routeFor]);
   return (

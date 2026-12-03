@@ -1,4 +1,4 @@
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowUpIcon, GitBranchIcon, PlusIcon } from "lucide-react";
 import { SHELL_COLOR_PRESETS } from "../../../../../matter/shellTint";
 import {
@@ -29,27 +29,27 @@ import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings } from "./useScopedSettings";
 
-const MATERIAL_LABELS: Record<MatterComposerMaterial, string> = {
-  solid: msg("Solid", { $context: "chat composer material" }),
-  frosted: msg("Frosted", { $context: "chat composer material" }),
-  glass: msg("Glass", { $context: "chat composer material" }),
-  tinted: msg("Tinted", { $context: "chat composer material" }),
-  minimal: msg("Minimal", { $context: "chat composer material" }),
+const MATERIAL_LABELS: Record<MatterComposerMaterial, string | Msg> = {
+  solid: msg({ context: "chat composer material" })`Solid`,
+  frosted: msg({ context: "chat composer material" })`Frosted`,
+  glass: msg({ context: "chat composer material" })`Glass`,
+  tinted: msg({ context: "chat composer material" })`Tinted`,
+  minimal: msg({ context: "chat composer material" })`Minimal`,
 };
 
-const SCROLL_EDGE_LABELS: Record<MatterScrollEdge, string> = {
-  fade: msg("Fade", { $context: "scroll edge style" }),
-  shadow: msg("Shadow", { $context: "scroll edge style" }),
-  blur: msg("Blur", { $context: "scroll edge style" }),
-  frost: msg("Frost", { $context: "scroll edge style" }),
-  off: msg("Off", { $context: "scroll edge style" }),
+const SCROLL_EDGE_LABELS: Record<MatterScrollEdge, string | Msg> = {
+  fade: msg({ context: "scroll edge style" })`Fade`,
+  shadow: msg({ context: "scroll edge style" })`Shadow`,
+  blur: msg({ context: "scroll edge style" })`Blur`,
+  frost: msg({ context: "scroll edge style" })`Frost`,
+  off: msg({ context: "scroll edge style" })`Off`,
 };
 
-const SHAPE_LABELS: Record<MatterComposerShape, string> = {
-  shelf: msg("Shelf", { $context: "chat composer style" }),
-  floating: msg("Floating", { $context: "chat composer style" }),
-  compact: msg("Compact", { $context: "chat composer style" }),
-  pill: msg("Pill", { $context: "chat composer style" }),
+const SHAPE_LABELS: Record<MatterComposerShape, string | Msg> = {
+  shelf: msg({ context: "chat composer style" })`Shelf`,
+  floating: msg({ context: "chat composer style" })`Floating`,
+  compact: msg({ context: "chat composer style" })`Compact`,
+  pill: msg({ context: "chat composer style" })`Pill`,
 };
 
 // A product name and code, so they stay untranslated.
@@ -88,7 +88,7 @@ function ScrollEdgePreview() {
         className="topbar-scroll-fade h-full overflow-y-auto [scrollbar-width:none]"
       >
         <div className="space-y-2.5 px-6 py-6 text-sm leading-5 text-foreground/80">
-          <p>{gt("Reconnects now keep their queue. The change in the session store:")}</p>
+          <p>{gt`Reconnects now keep their queue. The change in the session store:`}</p>
           <div className="overflow-hidden rounded-lg border border-border/60 font-mono text-xs leading-6">
             {PREVIEW_DIFF.map((line) => (
               <div key={line.code} className={line.className}>
@@ -96,7 +96,7 @@ function ScrollEdgePreview() {
               </div>
             ))}
           </div>
-          <p className="text-muted-foreground">{gt("Ran the suite: 214 passed.")}</p>
+          <p className="text-muted-foreground">{gt`Ran the suite: 214 passed.`}</p>
         </div>
       </div>
       <MatterScrollEdgeBlur />
@@ -117,7 +117,7 @@ function ComposerPreview() {
       className="pointer-events-none relative mt-3 h-56 overflow-hidden rounded-xl border border-border/60 bg-background select-none"
     >
       <div className="space-y-2.5 px-6 pt-4 text-sm leading-5 text-foreground/80">
-        <p>{gt("Reconnects now keep their queue. The change in the session store:")}</p>
+        <p>{gt`Reconnects now keep their queue. The change in the session store:`}</p>
         <div className="overflow-hidden rounded-lg border border-border/60 font-mono text-xs leading-6">
           {PREVIEW_DIFF.map((line) => (
             <div key={line.code} className={line.className}>
@@ -125,7 +125,7 @@ function ComposerPreview() {
             </div>
           ))}
         </div>
-        <p className="text-muted-foreground">{gt("Ran the suite: 214 passed.")}</p>
+        <p className="text-muted-foreground">{gt`Ran the suite: 214 passed.`}</p>
       </div>
       <div className="absolute inset-x-4 bottom-3 mx-auto max-w-md">
         <div data-matter-composer="" data-context-row="" className="relative isolate">
@@ -134,7 +134,7 @@ function ComposerPreview() {
             className="relative z-10 after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit] after:border"
           >
             <div data-chat-composer-body="" className="text-sm leading-5">
-              <span className="text-(--mc-placeholder)">{gt("Ask for follow-up changes")}</span>
+              <span className="text-(--mc-placeholder)">{gt`Ask for follow-up changes`}</span>
             </div>
             <div data-chat-composer-footer="" className="flex items-center">
               <PlusIcon className="size-4 text-(--mc-text)" />
@@ -146,7 +146,7 @@ function ComposerPreview() {
           </div>
           <div data-slot="composer-context-strip" className="flex items-center">
             <span className="ps-1.5 font-medium text-(--mc-text)">Matter</span>
-            <span className="ps-2">{gt("Local")}</span>
+            <span className="ps-2">{gt`Local`}</span>
             <span className="ms-auto inline-flex items-center gap-1.5 pe-1.5">
               <GitBranchIcon className="size-3" />
               main
@@ -174,12 +174,12 @@ export function MatterComposerAppearanceSettings() {
     <>
       <SettingsRow
         {...searchableSetting("matter-scroll-fade")}
-        description={gt("How chat and pages meet the top edge as they scroll under it.")}
+        description={gt`How chat and pages meet the top edge as they scroll under it.`}
         devicePreference
         resetAction={
           appearance.scrollEdge !== defaults.scrollEdge ? (
             <SettingResetButton
-              ariaLabel={gt("Reset scroll edge to default")}
+              ariaLabel={gt`Reset scroll edge to default`}
               onClick={() => update({ scrollEdge: defaults.scrollEdge })}
             />
           ) : null
@@ -192,11 +192,11 @@ export function MatterComposerAppearanceSettings() {
                 if (isScrollEdge(value)) update({ scrollEdge: value });
               }}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Scroll edge")}>
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Scroll edge`}>
                 <SelectValue>{m(SCROLL_EDGE_LABELS[appearance.scrollEdge])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="fade">{gt("Fade (default)")}</SelectItem>
+                <SelectItem value="fade">{gt`Fade (default)`}</SelectItem>
                 <SelectItem value="shadow">{m(SCROLL_EDGE_LABELS.shadow)}</SelectItem>
                 <SelectItem value="blur">{m(SCROLL_EDGE_LABELS.blur)}</SelectItem>
                 <SelectItem value="frost">{m(SCROLL_EDGE_LABELS.frost)}</SelectItem>
@@ -211,12 +211,12 @@ export function MatterComposerAppearanceSettings() {
 
       <SettingsRow
         {...searchableSetting("matter-composer-material")}
-        description={gt("How the chat composer is painted over the conversation behind it.")}
+        description={gt`How the chat composer is painted over the conversation behind it.`}
         devicePreference
         resetAction={
           material !== defaults.material ? (
             <SettingResetButton
-              ariaLabel={gt("Reset composer material to default")}
+              ariaLabel={gt`Reset composer material to default`}
               onClick={() => update({ material: defaults.material })}
             />
           ) : null
@@ -232,12 +232,12 @@ export function MatterComposerAppearanceSettings() {
               <SelectTrigger
                 size="sm"
                 className="w-full min-w-0"
-                aria-label={gt("Composer material")}
+                aria-label={gt`Composer material`}
               >
                 <SelectValue>{m(MATERIAL_LABELS[material])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="solid">{gt("Solid (default)")}</SelectItem>
+                <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
                 <SelectItem value="frosted">{m(MATERIAL_LABELS.frosted)}</SelectItem>
                 <SelectItem value="glass">{m(MATERIAL_LABELS.glass)}</SelectItem>
                 <SelectItem value="tinted">{m(MATERIAL_LABELS.tinted)}</SelectItem>
@@ -252,14 +252,12 @@ export function MatterComposerAppearanceSettings() {
 
       <SettingsRow
         {...searchableSetting("matter-composer-shape")}
-        description={gt(
-          "The composer's shape, from the default shelf to a soft pill. Shelf keeps branch and worktree controls under every chat.",
-        )}
+        description={gt`The composer's shape, from the default shelf to a soft pill. Shelf keeps branch and worktree controls under every chat.`}
         devicePreference
         resetAction={
           appearance.shape !== defaults.shape ? (
             <SettingResetButton
-              ariaLabel={gt("Reset composer style to default")}
+              ariaLabel={gt`Reset composer style to default`}
               onClick={() => update({ shape: defaults.shape })}
             />
           ) : null
@@ -272,11 +270,11 @@ export function MatterComposerAppearanceSettings() {
                 if (isShape(value)) update({ shape: value });
               }}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Composer style")}>
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Composer style`}>
                 <SelectValue>{m(SHAPE_LABELS[appearance.shape])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="shelf">{gt("Shelf (default)")}</SelectItem>
+                <SelectItem value="shelf">{gt`Shelf (default)`}</SelectItem>
                 <SelectItem value="floating">{m(SHAPE_LABELS.floating)}</SelectItem>
                 <SelectItem value="compact">{m(SHAPE_LABELS.compact)}</SelectItem>
                 <SelectItem value="pill">{m(SHAPE_LABELS.pill)}</SelectItem>
@@ -289,12 +287,12 @@ export function MatterComposerAppearanceSettings() {
       {composerMaterialIsTranslucent(material) ? (
         <SettingsRow
           {...searchableSetting("setting-matter-composer-transparency")}
-          description={gt("How much of the conversation shows through the composer.")}
+          description={gt`How much of the conversation shows through the composer.`}
           devicePreference
           resetAction={
             appearance.transparency !== defaults.transparency ? (
               <SettingResetButton
-                ariaLabel={gt("Reset composer transparency to default")}
+                ariaLabel={gt`Reset composer transparency to default`}
                 onClick={() => update({ transparency: defaults.transparency })}
               />
             ) : null
@@ -302,7 +300,7 @@ export function MatterComposerAppearanceSettings() {
           control={
             <AppearanceSlider
               id="matter-composer-transparency"
-              label={gt("Composer transparency")}
+              label={gt`Composer transparency`}
               value={appearance.transparency}
               min={MIN_COMPOSER_TRANSPARENCY}
               max={MAX_COMPOSER_TRANSPARENCY}
@@ -316,12 +314,12 @@ export function MatterComposerAppearanceSettings() {
       {composerMaterialHasBlurControl(material) ? (
         <SettingsRow
           {...searchableSetting("setting-matter-composer-blur")}
-          description={gt("How strongly the conversation behind the composer is blurred.")}
+          description={gt`How strongly the conversation behind the composer is blurred.`}
           devicePreference
           resetAction={
             appearance.blur !== defaults.blur ? (
               <SettingResetButton
-                ariaLabel={gt("Reset composer blur to default")}
+                ariaLabel={gt`Reset composer blur to default`}
                 onClick={() => update({ blur: defaults.blur })}
               />
             ) : null
@@ -329,12 +327,12 @@ export function MatterComposerAppearanceSettings() {
           control={
             <AppearanceSlider
               id="matter-composer-blur"
-              label={gt("Composer blur")}
+              label={gt`Composer blur`}
               value={appearance.blur}
               min={MIN_COMPOSER_BLUR}
               max={MAX_COMPOSER_BLUR}
               step={2}
-              display={appearance.blur === 0 ? gt("Off") : `${appearance.blur}px`}
+              display={appearance.blur === 0 ? gt`Off` : `${appearance.blur}px`}
               onChange={(blur) => update({ blur })}
             />
           }
@@ -344,14 +342,12 @@ export function MatterComposerAppearanceSettings() {
       {material !== "minimal" ? (
         <SettingsRow
           {...searchableSetting("matter-composer-color")}
-          description={gt(
-            "Tint the composer. Colors adapt to light and dark so the prompt stays readable.",
-          )}
+          description={gt`Tint the composer. Colors adapt to light and dark so the prompt stays readable.`}
           devicePreference
           resetAction={
             !isDefaultColor ? (
               <SettingResetButton
-                ariaLabel={gt("Reset composer color to default")}
+                ariaLabel={gt`Reset composer color to default`}
                 onClick={() => update({ color: defaults.color })}
               />
             ) : null
@@ -359,12 +355,12 @@ export function MatterComposerAppearanceSettings() {
           control={
             <div
               role="group"
-              aria-label={gt("Composer color")}
+              aria-label={gt`Composer color`}
               className="flex flex-wrap items-center gap-2 py-0.5"
             >
               {material === "tinted" ? (
                 <ColorSwatch
-                  label={gt("Default (match shell)")}
+                  label={gt`Default (match shell)`}
                   color={shellColor}
                   selected={color === null || color === "shell"}
                   className="bg-sidebar"
@@ -374,14 +370,14 @@ export function MatterComposerAppearanceSettings() {
               ) : (
                 <>
                   <ColorSwatch
-                    label={gt("Default")}
+                    label={gt`Default`}
                     color={null}
                     selected={color === null}
                     className="bg-card"
                     onSelect={() => update({ color: null })}
                   />
                   <ColorSwatch
-                    label={gt("Match shell")}
+                    label={gt`Match shell`}
                     color={shellColor}
                     selected={color === "shell"}
                     className="bg-sidebar"

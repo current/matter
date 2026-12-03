@@ -43,15 +43,13 @@ export function MatterUiFontSetting() {
   return (
     <SettingsRow
       id="matter-ui-font"
-      title={gt("UI font")}
-      description={gt(
-        "The typeface for the whole interface. Code keeps the code font. Licensed faces are used when installed, otherwise a bundled open stand-in.",
-      )}
+      title={gt`UI font`}
+      description={gt`The typeface for the whole interface. Code keeps the code font. Licensed faces are used when installed, otherwise a bundled open stand-in.`}
       devicePreference
       resetAction={
         font !== DEFAULT_MATTER_UI_FONT ? (
           <SettingResetButton
-            ariaLabel={gt("Reset UI font to default")}
+            ariaLabel={gt`Reset UI font to default`}
             onClick={() => {
               applyMatterUiFont(document.documentElement, DEFAULT_MATTER_UI_FONT);
               setFont(DEFAULT_MATTER_UI_FONT);
@@ -62,7 +60,7 @@ export function MatterUiFontSetting() {
     >
       <div className="pt-3 pb-2">
         <RadioGroup
-          aria-label={gt("UI font")}
+          aria-label={gt`UI font`}
           value={font}
           onValueChange={(value) => {
             if (!isMatterUiFont(value)) return;
@@ -90,10 +88,10 @@ function MatterUiFontTile({ definition }: { readonly definition: MatterUiFontDef
     definition.standIn === undefined
       ? null
       : installed
-        ? gt("Installed")
+        ? gt`Installed`
         : unavailable
-          ? gt("Not installed")
-          : gt("{font} stand-in", { font: definition.standIn });
+          ? gt`Not installed`
+          : gt`${{ font: definition.standIn }} stand-in`;
 
   return (
     <RadioPrimitive.Root
@@ -129,7 +127,7 @@ function MatterUiFontTile({ definition }: { readonly definition: MatterUiFontDef
         className="block truncate text-xl leading-tight tracking-tight text-foreground"
         style={{ fontFamily: definition.stack }}
       >
-        {gt("Ship the agent.")}
+        {gt`Ship the agent.`}
       </span>
     </RadioPrimitive.Root>
   );

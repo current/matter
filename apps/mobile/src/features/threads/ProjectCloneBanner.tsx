@@ -32,7 +32,7 @@ export function ProjectCloneBanner(props: {
             {projectCloneProgressSummary(clone, m)}
           </Text>
         </View>
-        <BannerAction label={gt("Cancel")} onPress={props.onCancel} />
+        <BannerAction label={gt`Cancel`} onPress={props.onCancel} />
       </View>
     );
   }
@@ -40,17 +40,13 @@ export function ProjectCloneBanner(props: {
   return (
     <MatterNotice
       tone={cancelled ? "warning" : "danger"}
-      title={
-        cancelled
-          ? gt("Cancelled cloning {name}", { name })
-          : gt("Failed to clone {name}", { name })
-      }
+      title={cancelled ? gt`Cancelled cloning ${{ name }}` : gt`Failed to clone ${{ name }}`}
       message={clone.error ?? ""}
       messageNumberOfLines={3}
       actions={
         <>
-          <BannerAction label={gt("Remove project")} onPress={props.onRemove} />
-          <BannerAction label={gt("Retry")} onPress={props.onRetry} />
+          <BannerAction label={gt`Remove project`} onPress={props.onRemove} />
+          <BannerAction label={gt`Retry`} onPress={props.onRetry} />
         </>
       }
     />

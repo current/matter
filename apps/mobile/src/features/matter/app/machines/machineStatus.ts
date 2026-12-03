@@ -1,23 +1,23 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../i18n/messages";
 import type { ConnectedEnvironmentSummary } from "../../../../state/remote-runtime-types";
 import type { MatterStatusTone } from "../ui/MStatusDot";
 
-const PHASE_LABEL: Record<EnvironmentConnectionPhase, string> = {
-  available: msg("Available", { $context: "machine connection state" }),
-  offline: msg("Offline", { $context: "machine connection state" }),
-  connecting: msg("Connecting…", { $context: "machine connection state" }),
-  reconnecting: msg("Reconnecting…", { $context: "machine connection state" }),
-  connected: msg("Connected", { $context: "machine connection state" }),
-  error: msg("Can't connect", { $context: "machine connection state" }),
-  unsupported: msg("Needs an update", {
-    $context: "machine connection state, the machine runs a version this app can't use",
-  }),
+const PHASE_LABEL: Record<EnvironmentConnectionPhase, string | Msg> = {
+  available: msg({ context: "machine connection state" })`Available`,
+  offline: msg({ context: "machine connection state" })`Offline`,
+  connecting: msg({ context: "machine connection state" })`Connecting…`,
+  reconnecting: msg({ context: "machine connection state" })`Reconnecting…`,
+  connected: msg({ context: "machine connection state" })`Connected`,
+  error: msg({ context: "machine connection state" })`Can't connect`,
+  unsupported: msg({
+    context: "machine connection state, the machine runs a version this app can't use",
+  })`Needs an update`,
 };
 
-const OFF = msg("Off", { $context: "machine connection state, switched off on this device" });
+const OFF = msg({ context: "machine connection state, switched off on this device" })`Off`;
 
 /** What a machine row says about its connection, in words and as a status light. */
 export function machineStatus(

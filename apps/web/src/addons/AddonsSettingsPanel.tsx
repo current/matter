@@ -74,7 +74,7 @@ export function AddonsSettingsPanel() {
       ))}
       {registry.error ? (
         <p className="px-3 text-sm text-destructive-foreground sm:px-4" role="alert">
-          {gt("Could not reach the server's add-on settings: {error}", { error: registry.error })}
+          {gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}
         </p>
       ) : null}
     </SettingsPageContainer>
@@ -176,7 +176,7 @@ function AddonRow({
             checked={state.enabled}
             disabled={pending || !canWrite}
             onCheckedChange={(checked) => onToggle(Boolean(checked))}
-            aria-label={gt("Enable {name}", { name: title })}
+            aria-label={gt`Enable ${{ name: title }}`}
           />
         </div>
       }

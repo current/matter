@@ -135,11 +135,7 @@ export async function startDesignCompare(input: {
   if (url === null) {
     fail(
       m(msg("Open your app in the preview first")),
-      m(
-        msg("{route} is a route, so it opens on the site the preview shows.", {
-          route: frame.liveUrl,
-        }),
-      ),
+      m(msg`${{ route: frame.liveUrl }} is a route, so it opens on the site the preview shows.`),
     );
     return false;
   }

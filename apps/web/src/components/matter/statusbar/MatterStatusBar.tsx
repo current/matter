@@ -56,7 +56,7 @@ export function MatterStatusBar() {
         ref={markStatusBarHost}
         className="msb"
         data-matter-statusbar=""
-        aria-label={gt("Status bar")}
+        aria-label={gt`Status bar`}
       >
         <StatusBarItems />
       </footer>
@@ -86,12 +86,12 @@ function StatusBarLead() {
   return (
     <div className="msb msb-lead" data-matter-statusbar="">
       <Item
-        label={gt("Settings")}
+        label={gt`Settings`}
         current={onSettings}
         onClick={() => void navigate({ to: "/settings" })}
       >
         <GearGlyph />
-        <span className="msb-t">{gt("Settings")}</span>
+        <span className="msb-t">{gt`Settings`}</span>
       </Item>
     </div>
   );
@@ -198,7 +198,7 @@ function BranchItem({ shown }: { shown: ShownThread }) {
   if (!branch) return null;
   return (
     <Item
-      label={diffOpen ? gt("Hide changes") : gt("View changes on {branch}", { branch })}
+      label={diffOpen ? gt`Hide changes` : gt`View changes on ${{ branch }}`}
       current={diffOpen}
       fill
       onClick={() => useRightPanelStore.getState().toggle(shown.ref, "diff")}
@@ -236,8 +236,8 @@ function ContextItem({ threadRef }: { threadRef: ScopedThreadRef }) {
   return (
     <PopoverItem
       align="end"
-      label={gt("Context window {percent}% full", { percent })}
-      trigger={<Meter label={gt("Context")} percent={percent} />}
+      label={gt`Context window ${{ percent }}% full`}
+      trigger={<Meter label={gt`Context`} percent={percent} />}
     >
       <div className="msb-pop-pad">
         <ThreadDetailsContext usage={usage} />
@@ -274,16 +274,16 @@ function HostItem() {
   const navigate = useNavigate();
   const environment = usePrimaryEnvironment();
   const updateStatus = useDesktopUpdateState()?.status;
-  const fullLabel = environment?.serverConfig?.environment.label ?? gt("This Mac");
+  const fullLabel = environment?.serverConfig?.environment.label ?? gt`This Mac`;
   const tone = hostDotTone(environment?.connection.phase, updateStatus);
   const status =
     tone === "error"
-      ? gt("Disconnected")
+      ? gt`Disconnected`
       : tone === "connecting"
-        ? gt("Connecting")
+        ? gt`Connecting`
         : tone === "update"
-          ? gt("Update available")
-          : gt("Connected");
+          ? gt`Update available`
+          : gt`Connected`;
   return (
     <Item
       label={`${fullLabel} · ${status}`}
@@ -312,12 +312,7 @@ function UsageMeters({ limit }: { limit: number }) {
   const nowMs = Date.parse(`${nowMinute}:00Z`);
   const openUsage = () => void navigate({ to: "/usage" });
   return meters.map((meter) => {
-    const label = gt("{provider} {window}: {percent}% used ({account})", {
-      provider: meter.providerName,
-      window: meter.windowLabel,
-      percent: meter.usedPercent,
-      account: meter.accountName,
-    });
+    const label = gt`${{ provider: meter.providerName }} ${{ window: meter.windowLabel }}: ${{ percent: meter.usedPercent }}% used (${{ account: meter.accountName }})`;
     const content = (
       <Meter
         label={meter.providerName}

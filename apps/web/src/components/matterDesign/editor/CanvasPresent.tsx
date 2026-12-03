@@ -294,7 +294,7 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
       ref={dialog}
       role="dialog"
       aria-modal="true"
-      aria-label={gt("Present")}
+      aria-label={gt`Present`}
       tabIndex={-1}
       data-canvas-present=""
       style={{ "--canvas-page-color": page?.color ?? "var(--canvas-backdrop)" } as CSSProperties}
@@ -345,9 +345,7 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
             ) : null}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {gt("This page has no frames to present.")}
-          </p>
+          <p className="text-sm text-muted-foreground">{gt`This page has no frames to present.`}</p>
         )}
       </div>
       <div className="flex shrink-0 justify-center px-2 pb-3">
@@ -359,8 +357,8 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
           )}
         >
           <IconButton
-            label={gt("Back")}
-            tooltip={gt("Back")}
+            label={gt`Back`}
+            tooltip={gt`Back`}
             size="icon-sm"
             disabled={history.length < 2}
             onClick={back}
@@ -378,7 +376,7 @@ function CanvasPresentPlayer({ request }: { request: CanvasPresentRequest }) {
               onPick={setWidth}
             />
           ) : null}
-          <IconButton label={gt("Close")} tooltip={gt("Close")} size="icon-sm" onClick={close}>
+          <IconButton label={gt`Close`} tooltip={gt`Close`} size="icon-sm" onClick={close}>
             <XIcon />
           </IconButton>
         </div>
@@ -402,7 +400,7 @@ function PresentWidthMenu({
     <Menu>
       <MenuTrigger
         render={
-          <Button variant="ghost" size="xs" aria-label={gt("Width")}>
+          <Button variant="ghost" size="xs" aria-label={gt`Width`}>
             <span className="tabular-nums">{shown}</span>
             <ChevronDownIcon />
           </Button>

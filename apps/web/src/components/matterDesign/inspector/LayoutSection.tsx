@@ -144,7 +144,7 @@ export function LayoutSection({ model }: { model: InspectorModel }) {
   const readOnly = model.readOnly;
   return (
     <InspectorSection
-      title={gt("Layout")}
+      title={gt`Layout`}
       headerAction={
         readOnly ? null : freeform ? (
           <AlignActions model={model} />
@@ -161,14 +161,12 @@ export function LayoutSection({ model }: { model: InspectorModel }) {
         <>
           {!readOnly && (plain.length > 0 || wrapsLayers) ? (
             <InspectorActionRow
-              label={wrapsLayers ? gt("Wrap in flex") : gt("Add flex")}
+              label={wrapsLayers ? gt`Wrap in flex` : gt`Add flex`}
               hint={canvasShortcutLabelFor({ id: "add-flex" }) ?? undefined}
               onClick={() => void model.editor.commands.addFlex()}
             />
           ) : null}
-          {grid ? (
-            <span className="text-2xs text-muted-foreground">{gt("Grid layout")}</span>
-          ) : null}
+          {grid ? <span className="text-2xs text-muted-foreground">{gt`Grid layout`}</span> : null}
           <PaddingRows model={model} targets={model.targets} />
         </>
       )}
@@ -183,10 +181,10 @@ function ResizeActions({ model }: { model: InspectorModel }) {
   return (
     <>
       <IconButton
-        label={gt("Hug the content")}
+        label={gt`Hug the content`}
         tooltip={
           <ShortcutTooltip
-            label={gt("Hug the content")}
+            label={gt`Hug the content`}
             shortcut={canvasShortcutLabelFor({ id: "resize-to", mode: "fit" })}
           />
         }
@@ -196,10 +194,10 @@ function ResizeActions({ model }: { model: InspectorModel }) {
         <InspectorIcon icon={ShrinkIcon} />
       </IconButton>
       <IconButton
-        label={gt("Fill the parent")}
+        label={gt`Fill the parent`}
         tooltip={
           <ShortcutTooltip
-            label={gt("Fill the parent")}
+            label={gt`Fill the parent`}
             shortcut={canvasShortcutLabelFor({ id: "resize-to", mode: "fill" })}
           />
         }
@@ -246,7 +244,7 @@ function AlignActions({ model }: { model: InspectorModel }) {
       <Menu>
         <MenuTrigger
           render={
-            <IconButton label={gt("Distribute")} tooltip={gt("Distribute")}>
+            <IconButton label={gt`Distribute`} tooltip={gt`Distribute`}>
               <EllipsisIcon className="size-3.5" />
             </IconButton>
           }
@@ -256,14 +254,14 @@ function AlignActions({ model }: { model: InspectorModel }) {
             disabled={model.targets.length < 3}
             onClick={() => void distributeSelection(model, "y")}
           >
-            {gt("Distribute vertically")}
+            {gt`Distribute vertically`}
             <MenuShortcut>{canvasShortcutLabelFor({ id: "distribute", axis: "y" })}</MenuShortcut>
           </MenuItem>
           <MenuItem
             disabled={model.targets.length < 3}
             onClick={() => void distributeSelection(model, "x")}
           >
-            {gt("Distribute horizontally")}
+            {gt`Distribute horizontally`}
             <MenuShortcut>{canvasShortcutLabelFor({ id: "distribute", axis: "x" })}</MenuShortcut>
           </MenuItem>
         </MenuPopup>
@@ -345,12 +343,12 @@ function FrameGeometry({ model }: { model: InspectorModel }) {
   return (
     <>
       <InspectorRow>
-        {field("x", gt("X"), gt("X position"))}
-        {field("y", gt("Y"), gt("Y position"))}
+        {field("x", gt`X`, gt`X position`)}
+        {field("y", gt`Y`, gt`Y position`)}
       </InspectorRow>
       <InspectorRow>
-        {field("width", gt("W"), gt("Width"))}
-        {field("height", gt("H"), gt("Height"))}
+        {field("width", gt`W`, gt`Width`)}
+        {field("height", gt`H`, gt`Height`)}
       </InspectorRow>
     </>
   );
@@ -385,8 +383,8 @@ function LayerGeometry({ model }: { model: InspectorModel }) {
       </InspectorRow>
       {absolute ? (
         <InspectorRow>
-          <PinSelect model={model} axis="x" ariaLabel={gt("Horizontal constraint")} />
-          <PinSelect model={model} axis="y" ariaLabel={gt("Vertical constraint")} />
+          <PinSelect model={model} axis="x" ariaLabel={gt`Horizontal constraint`} />
+          <PinSelect model={model} axis="y" ariaLabel={gt`Vertical constraint`} />
         </InspectorRow>
       ) : null}
     </>
@@ -412,9 +410,9 @@ function RotationField({ model }: { model: InspectorModel }) {
   return (
     <InspectorNumberField
       label={<InspectorIcon icon={RotateCwIcon} small />}
-      labelTooltip={gt("Rotation")}
+      labelTooltip={gt`Rotation`}
       suffix="°"
-      ariaLabel={gt("Rotation")}
+      ariaLabel={gt`Rotation`}
       {...mixedNumber(model.value(rotationOf))}
       unit="deg"
       min={-3600}
@@ -434,8 +432,8 @@ function Rotate90Button({ model }: { model: InspectorModel }) {
   const gt = useGT();
   return (
     <IconButton
-      label={gt("Rotate 90°")}
-      tooltip={gt("Rotate 90° clockwise (⌥ for counterclockwise)")}
+      label={gt`Rotate 90°`}
+      tooltip={gt`Rotate 90° clockwise (⌥ for counterclockwise)`}
       className="text-muted-foreground"
       onClick={(event) => {
         const step = event.altKey ? -90 : 90;
@@ -461,8 +459,8 @@ function PositionField({ model, axis }: { model: InspectorModel; axis: PinAxis }
   });
   return (
     <InspectorNumberField
-      label={<FieldLetter>{axis === "x" ? gt("X") : gt("Y")}</FieldLetter>}
-      ariaLabel={axis === "x" ? gt("X position") : gt("Y position")}
+      label={<FieldLetter>{axis === "x" ? gt`X` : gt`Y`}</FieldLetter>}
+      ariaLabel={axis === "x" ? gt`X position` : gt`Y position`}
       {...mixedNumber(model.value(offset))}
       decimals={1}
       disabled={model.readOnly}
@@ -496,16 +494,16 @@ function PinSelect({
   const options =
     axis === "x"
       ? [
-          { value: "start" as const, label: gt("Left") },
-          { value: "end" as const, label: gt("Right") },
-          { value: "stretch" as const, label: gt("Left and right") },
-          { value: "center" as const, label: gt("Center") },
+          { value: "start" as const, label: gt`Left` },
+          { value: "end" as const, label: gt`Right` },
+          { value: "stretch" as const, label: gt`Left and right` },
+          { value: "center" as const, label: gt`Center` },
         ]
       : [
-          { value: "start" as const, label: gt("Top") },
-          { value: "end" as const, label: gt("Bottom") },
-          { value: "stretch" as const, label: gt("Top and bottom") },
-          { value: "center" as const, label: gt("Center") },
+          { value: "start" as const, label: gt`Top` },
+          { value: "end" as const, label: gt`Bottom` },
+          { value: "stretch" as const, label: gt`Top and bottom` },
+          { value: "center" as const, label: gt`Center` },
         ];
   return (
     <InspectorSelect<Pin>
@@ -549,10 +547,10 @@ function SizeField({ model, axis }: { model: InspectorModel; axis: SizingAxis })
     ),
   );
   const unit = relative ? "%" : "px";
-  const name = isWidth(axis) ? gt("Width") : gt("Height");
+  const name = isWidth(axis) ? gt`Width` : gt`Height`;
   return (
     <InspectorNumberField
-      label={<FieldLetter>{isWidth(axis) ? gt("W") : gt("H")}</FieldLetter>}
+      label={<FieldLetter>{isWidth(axis) ? gt`W` : gt`H`}</FieldLetter>}
       ariaLabel={name}
       {...number}
       decimals={1}
@@ -566,15 +564,15 @@ function SizeField({ model, axis }: { model: InspectorModel; axis: SizingAxis })
       trailing={
         <InspectorSelect<SizingMode>
           chip
-          ariaLabel={gt("{name} sizing", { name })}
+          ariaLabel={gt`${{ name }} sizing`}
           value={single(mode)}
           mixed={isMixed(mode)}
           disabled={model.readOnly}
           options={[
-            { value: "fixed", label: gt("Fixed") },
-            { value: "fit", label: gt("Fit") },
-            { value: "fill", label: gt("Fill") },
-            { value: "relative", label: gt("Relative") },
+            { value: "fixed", label: gt`Fixed` },
+            { value: "fit", label: gt`Fit` },
+            { value: "fill", label: gt`Fill` },
+            { value: "relative", label: gt`Relative` },
           ]}
           onChange={(next) =>
             void model.commit((target) =>
@@ -608,7 +606,7 @@ function LayerOptions({ model }: { model: InspectorModel }) {
   return (
     <div className="flex flex-col gap-2 pt-0.5">
       <InspectorCheckbox
-        label={gt("Absolute position")}
+        label={gt`Absolute position`}
         checked={absolute === true}
         indeterminate={isMixed(absolute)}
         disabled={model.readOnly}
@@ -625,7 +623,7 @@ function LayerOptions({ model }: { model: InspectorModel }) {
         }
       />
       <InspectorCheckbox
-        label={gt("Clip content")}
+        label={gt`Clip content`}
         checked={clipped === true}
         indeterminate={isMixed(clipped)}
         disabled={model.readOnly}
@@ -729,28 +727,28 @@ function FlexGroup({
           document.documentElement.removeAttribute(SPACING_FOCUS_ATTRIBUTE);
       }}
     >
-      <InspectorSubheader title={gt("Flex")}>
+      <InspectorSubheader title={gt`Flex`}>
         <InspectorToggleGroup<"row" | "column">
           compact
-          ariaLabel={gt("Direction")}
+          ariaLabel={gt`Direction`}
           value={state.direction}
           disabled={disabled}
           options={[
             {
               value: "row",
-              label: gt("Row"),
+              label: gt`Row`,
               icon: <InspectorIcon icon={ArrowRightIcon} small />,
             },
             {
               value: "column",
-              label: gt("Column"),
+              label: gt`Column`,
               icon: <InspectorIcon icon={ArrowDownIcon} small />,
             },
           ]}
           onChange={(next) => commit((target) => flowPatch(target, { column: next === "column" }))}
         />
         <InspectorToggle
-          label={gt("Wrap")}
+          label={gt`Wrap`}
           pressed={state.wrap === true}
           disabled={disabled}
           onPressedChange={(pressed) => commit((target) => flowPatch(target, { wrap: pressed }))}
@@ -763,8 +761,8 @@ function FlexGroup({
               <MenuTrigger
                 render={
                   <IconButton
-                    label={gt("More flex options")}
-                    tooltip={gt("More flex options")}
+                    label={gt`More flex options`}
+                    tooltip={gt`More flex options`}
                     size="icon-xs"
                   >
                     <EllipsisIcon className="size-3.5" />
@@ -777,17 +775,17 @@ function FlexGroup({
                   disabled={state.column && crossDisabled}
                   onCheckedChange={(checked) => spread("horizontal", checked)}
                 >
-                  {gt("Space between horizontally")}
+                  {gt`Space between horizontally`}
                 </MenuCheckboxItem>
                 <MenuCheckboxItem
                   checked={vertical === true}
                   disabled={!state.column && crossDisabled}
                   onCheckedChange={(checked) => spread("vertical", checked)}
                 >
-                  {gt("Space between vertically")}
+                  {gt`Space between vertically`}
                 </MenuCheckboxItem>
                 <MenuSub>
-                  <MenuSubTrigger>{gt("Align to baseline")}</MenuSubTrigger>
+                  <MenuSubTrigger>{gt`Align to baseline`}</MenuSubTrigger>
                   <MenuSubPopup>
                     <MenuCheckboxItem
                       checked={state.baseline === "first"}
@@ -795,7 +793,7 @@ function FlexGroup({
                         commit({ "align-items": checked ? "baseline" : null })
                       }
                     >
-                      {gt("First line")}
+                      {gt`First line`}
                     </MenuCheckboxItem>
                     <MenuCheckboxItem
                       checked={state.baseline === "last"}
@@ -803,17 +801,17 @@ function FlexGroup({
                         commit({ "align-items": checked ? "last baseline" : null })
                       }
                     >
-                      {gt("Last line")}
+                      {gt`Last line`}
                     </MenuCheckboxItem>
                   </MenuSubPopup>
                 </MenuSub>
               </MenuPopup>
             </Menu>
             <IconButton
-              label={gt("Remove flex")}
+              label={gt`Remove flex`}
               tooltip={
                 <ShortcutTooltip
-                  label={gt("Remove flex")}
+                  label={gt`Remove flex`}
                   shortcut={canvasShortcutLabelFor({ id: "remove-flex" })}
                 />
               }
@@ -871,9 +869,9 @@ function FlexBody({
           icon={(axis === "main") === column ? SeparatorHorizontalIcon : SeparatorVerticalIcon}
         />
       }
-      labelTooltip={axis === "main" ? gt("Gap") : gt("Line gap")}
-      suffix={axis === "main" ? gt("Gap") : gt("Line gap")}
-      ariaLabel={axis === "main" ? gt("Gap") : gt("Line gap")}
+      labelTooltip={axis === "main" ? gt`Gap` : gt`Line gap`}
+      suffix={axis === "main" ? gt`Gap` : gt`Line gap`}
+      ariaLabel={axis === "main" ? gt`Gap` : gt`Line gap`}
       {...mixedNumber(mergeValues(targets.map(axis === "main" ? mainGapOf : crossGapOf)))}
       min={0}
       disabled={disabled}
@@ -962,7 +960,7 @@ function AlignmentGrid({
   return (
     <div
       role="group"
-      aria-label={gt("Alignment")}
+      aria-label={gt`Alignment`}
       data-variant={baseline ? "baseline" : undefined}
       // The segmented controls' track, so the pad reads as one of the inspector's controls.
       className="grid h-15.5 w-16 shrink-0 grid-cols-3 grid-rows-3 rounded-md bg-input/40 p-0.5"
@@ -976,10 +974,7 @@ function AlignmentGrid({
               type="button"
               disabled={disabled}
               aria-pressed={active}
-              aria-label={gt("Align {vertical} {horizontal}", {
-                vertical: m(VERTICAL_KEYS[y]),
-                horizontal: m(HORIZONTAL_KEYS[x]),
-              })}
+              aria-label={gt`Align ${{ vertical: m(VERTICAL_KEYS[y]) }} ${{ horizontal: m(HORIZONTAL_KEYS[x]) }}`}
               className={cn(
                 "flex justify-center rounded-sm outline-none transition-colors hover:bg-background/55 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none dark:hover:bg-input/32",
                 active && baseline ? "items-end pb-1" : "items-center",
@@ -1067,7 +1062,7 @@ function PaddingRows({
   const side = (name: (typeof SIDES)[number]) => merge((target) => sides(target)[name]);
   const toggle = (
     <InspectorToggle
-      label={gt("Individual padding")}
+      label={gt`Individual padding`}
       pressed={individual}
       onPressedChange={setIndividual}
     >
@@ -1078,12 +1073,12 @@ function PaddingRows({
   return individual ? (
     <div className={cn("flex min-w-0 flex-col", dense ? "gap-1.5" : "gap-2")}>
       <InspectorRow dense={dense} trailing={toggle}>
-        {field(["padding-left"], ArrowLeftToLineIcon, gt("Left padding"), side("left"))}
-        {field(["padding-top"], ArrowUpToLineIcon, gt("Top padding"), side("top"))}
+        {field(["padding-left"], ArrowLeftToLineIcon, gt`Left padding`, side("left"))}
+        {field(["padding-top"], ArrowUpToLineIcon, gt`Top padding`, side("top"))}
       </InspectorRow>
       <InspectorRow dense={dense} trailing={<TrailingSlot />}>
-        {field(["padding-right"], ArrowRightToLineIcon, gt("Right padding"), side("right"))}
-        {field(["padding-bottom"], ArrowDownToLineIcon, gt("Bottom padding"), side("bottom"))}
+        {field(["padding-right"], ArrowRightToLineIcon, gt`Right padding`, side("right"))}
+        {field(["padding-bottom"], ArrowDownToLineIcon, gt`Bottom padding`, side("bottom"))}
       </InspectorRow>
     </div>
   ) : (
@@ -1091,13 +1086,13 @@ function PaddingRows({
       {field(
         ["padding-left", "padding-right"],
         MoveHorizontalIcon,
-        gt("Horizontal padding"),
+        gt`Horizontal padding`,
         pair("left", "right"),
       )}
       {field(
         ["padding-top", "padding-bottom"],
         MoveVerticalIcon,
-        gt("Vertical padding"),
+        gt`Vertical padding`,
         pair("top", "bottom"),
       )}
     </InspectorRow>

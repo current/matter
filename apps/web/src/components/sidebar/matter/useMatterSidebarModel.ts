@@ -204,7 +204,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
           type: "error",
           title,
           description:
-            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
         }),
       );
     }
@@ -246,7 +246,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     setRenamingKey(null);
     const trimmed = title.trim();
     if (trimmed.length === 0) {
-      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (trimmed === item.title) return;
@@ -256,7 +256,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         environmentId: item.ref.environmentId,
         input: { threadId: item.ref.threadId, title: trimmed },
       });
-      reportFailure(gt("Failed to rename thread"), result);
+      reportFailure(gt`Failed to rename thread`, result);
     })();
   };
 
@@ -278,7 +278,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         const target = pinned.get(write.id);
         if (target === undefined) continue;
         const result = await reorderPinnedThread(target.ref, write.orderKey);
-        if (reportFailure(gt("Failed to reorder pinned threads"), result)) return;
+        if (reportFailure(gt`Failed to reorder pinned threads`, result)) return;
       }
     })();
   };

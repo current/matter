@@ -132,39 +132,37 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
   }, [config, threadId]);
 
   const labels = {
-    goal: gt("Goal"),
-    done: gt("Done so far"),
-    state: gt("Where it stands"),
-    next: gt("Next"),
+    goal: gt`Goal`,
+    done: gt`Done so far`,
+    state: gt`Where it stands`,
+    next: gt`Next`,
   };
   const shown =
     view.phase === "ready" ? view.recap : view.phase === "loading" ? view.stale : view.stale;
   const isEmptyState = view.phase === "error" && matterRecapProblemIsFinal(view.problem);
   const problemText: Record<MatterRecapProblem, string> = {
-    not_found: gt("This thread no longer exists."),
-    nothing_to_recap: gt("Nothing to recap yet: the agent hasn't replied."),
-    no_account: gt(
-      "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
-    ),
-    failed: gt("Couldn't make a recap. Try again."),
-    unsupported: gt("The server this thread runs on can't make recaps."),
-    offline: gt("Couldn't reach the server this thread runs on."),
+    not_found: gt`This thread no longer exists.`,
+    nothing_to_recap: gt`Nothing to recap yet: the agent hasn't replied.`,
+    no_account: gt`No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.`,
+    failed: gt`Couldn't make a recap. Try again.`,
+    unsupported: gt`The server this thread runs on can't make recaps.`,
+    offline: gt`Couldn't reach the server this thread runs on.`,
   };
   const status =
     view.phase === "loading"
       ? view.stale === null
-        ? gt("Reading the thread…")
-        : gt("Updating with the newest messages…")
+        ? gt`Reading the thread…`
+        : gt`Updating with the newest messages…`
       : view.phase === "ready"
-        ? gt("Updated {age}", { age: formatRelativeTimeLabel(view.recap.generatedAt) })
+        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt) }}`
         : null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && closeMatterThreadRecap()}>
       <DialogPopup className="max-w-lg" data-matter-thread-recap="">
         <DialogHeader>
-          <DialogTitle>{thread?.title ?? gt("Recap")}</DialogTitle>
-          {thread === null ? null : <DialogDescription>{gt("Recap")}</DialogDescription>}
+          <DialogTitle>{thread?.title ?? gt`Recap`}</DialogTitle>
+          {thread === null ? null : <DialogDescription>{gt`Recap`}</DialogDescription>}
         </DialogHeader>
         <DialogPanel>
           {view.phase === "error" ? (
@@ -238,7 +236,7 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
                 void loadRecap(config, threadId, controller.signal, setView);
               }}
             >
-              {gt("Try again")}
+              {gt`Try again`}
             </Button>
           ) : null}
           {view.phase === "ready" ? (
@@ -252,16 +250,16 @@ function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef })
                 )
               }
             >
-              {isCopied ? gt("Copied!") : gt("Copy as Markdown")}
+              {isCopied ? gt`Copied!` : gt`Copy as Markdown`}
             </Button>
           ) : null}
           {view.phase === "ready" ? (
             <Button size="sm" onClick={closeMatterThreadRecap}>
-              {gt("Done")}
+              {gt`Done`}
             </Button>
           ) : (
             <Button variant="ghost" size="sm" onClick={closeMatterThreadRecap}>
-              {gt("Close")}
+              {gt`Close`}
             </Button>
           )}
         </DialogFooter>

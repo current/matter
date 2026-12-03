@@ -46,7 +46,7 @@ function OpenClassicButton() {
     <MButton
       variant="tinted"
       size="small"
-      title={gt("Open in Classic Interface")}
+      title={gt`Open in Classic Interface`}
       onPress={() => setMatterInterface("classic")}
     />
   );

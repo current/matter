@@ -83,7 +83,7 @@ export function SourceControlProviderScreen() {
   const title =
     item?.label ??
     definition?.label ??
-    gt("Provider", { $context: "settings page of one source control provider" });
+    gt({ context: "settings page of one source control provider" })`Provider`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title names the host, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
   if (!environment || !definition) {
@@ -91,8 +91,8 @@ export function SourceControlProviderScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer.trianglebadge.exclamationmark"
-          title={gt("Machine Unavailable")}
-          description={gt("Connect this machine to change its settings.")}
+          title={gt`Machine Unavailable`}
+          description={gt`Connect this machine to change its settings.`}
         />
       </MGroupedScreen>
     );
@@ -125,12 +125,10 @@ export function SourceControlProviderScreen() {
         />
       </MSection>
       <MSection
-        footer={gt("Offer {provider} when adding or publishing a project.", {
-          provider: definition.label,
-        })}
+        footer={gt`Offer ${{ provider: definition.label }} when adding or publishing a project.`}
       >
         <MSwitchRow
-          title={gt("Offer for Projects")}
+          title={gt`Offer for Projects`}
           value={offered}
           disabled={disabled}
           onValueChange={(value) =>
@@ -163,7 +161,7 @@ export function SourceControlProviderScreen() {
           environment={environment}
           definition={definition}
           credentials={credentials}
-          header={appSignIn ? gt("Or Use Your Own Token") : gt("Token")}
+          header={appSignIn ? gt`Or Use Your Own Token` : gt`Token`}
           disabled={disabled}
           onSaved={discovery.refresh}
         />
@@ -203,13 +201,10 @@ function AppSignInSection(props: {
     void Clipboard.setStringAsync(prompt.userCode).catch(() => undefined);
     Dialog.alert(
       prompt.userCode,
-      gt(
-        "Enter this code on {host}, then approve {app}. It is copied. The server finishes signing in even if you leave the app.",
-        { host: "GitHub", app: appSignIn.appName },
-      ),
+      gt`Enter this code on ${{ host: "GitHub" }}, then approve ${{ app: appSignIn.appName }}. It is copied. The server finishes signing in even if you leave the app.`,
       [
         {
-          text: gt("Cancel"),
+          text: gt`Cancel`,
           style: "cancel",
           onPress: () => {
             attempt.current = null;
@@ -218,7 +213,7 @@ function AppSignInSection(props: {
           },
         },
         {
-          text: gt("Open {host}", { host: "GitHub" }),
+          text: gt`Open ${{ host: "GitHub" }}`,
           onPress: () => openUrl(prompt.verificationUri),
         },
       ],
@@ -230,7 +225,7 @@ function AppSignInSection(props: {
     const started = await start({ environmentId, input });
     if (started._tag !== "Success") {
       setPending(null);
-      Dialog.alert(gt("Could not start the sign-in"), causeMessage(started.cause));
+      Dialog.alert(gt`Could not start the sign-in`, causeMessage(started.cause));
       return;
     }
     const prompt = started.value;
@@ -242,16 +237,14 @@ function AppSignInSection(props: {
     attempt.current = null;
     setPending(null);
     if (finished._tag === "Success") successHaptic();
-    else Dialog.alert(gt("Sign-in did not finish"), causeMessage(finished.cause));
+    else Dialog.alert(gt`Sign-in did not finish`, causeMessage(finished.cause));
   };
 
   const signOut = () =>
     Dialog.confirm({
-      title: gt("Sign Out of {app}?", { app: appSignIn.appName }),
-      message: gt("{host} requests go back to your own token or the CLI login.", {
-        host: "GitHub",
-      }),
-      confirmText: gt("Sign Out"),
+      title: gt`Sign Out of ${{ app: appSignIn.appName }}?`,
+      message: gt`${{ host: "GitHub" }} requests go back to your own token or the CLI login.`,
+      confirmText: gt`Sign Out`,
       destructive: true,
       onConfirm: () =>
         void updateSettings({
@@ -267,24 +260,21 @@ function AppSignInSection(props: {
 
   return (
     <MSection
-      header={gt("Sign In", { $context: "settings section title" })}
+      header={gt({ context: "settings section title" })`Sign In`}
       footer={
         signedIn
-          ? gt(
-              "Signed in. {host} requests use the app's higher rate limit, in repositories where the app is installed.",
-              { host: "GitHub" },
-            )
-          : gt("A far higher API rate limit than a personal token or CLI login.")
+          ? gt`Signed in. ${{ host: "GitHub" }} requests use the app's higher rate limit, in repositories where the app is installed.`
+          : gt`A far higher API rate limit than a personal token or CLI login.`
       }
     >
       {signedIn ? (
-        <MRow title={appSignIn.appName} value={gt("Signed In")} />
+        <MRow title={appSignIn.appName} value={gt`Signed In`} />
       ) : (
         <MRow
-          title={gt("Sign In With {app}", { app: appSignIn.appName })}
+          title={gt`Sign In With ${{ app: appSignIn.appName }}`}
           value={
             pending !== null && pending !== "starting"
-              ? gt("Enter {code}", { code: pending.userCode })
+              ? gt`Enter ${{ code: pending.userCode }}`
               : null
           }
           action
@@ -298,7 +288,7 @@ function AppSignInSection(props: {
       )}
       {signedIn ? (
         <MRow
-          title={gt("Install on an Organization")}
+          title={gt`Install on an Organization`}
           action
           accessory={<OpenGlyph />}
           onPress={() => openUrl(appSignIn.installUrl)}
@@ -306,7 +296,7 @@ function AppSignInSection(props: {
       ) : null}
       {signedIn ? (
         <MRow
-          title={gt("Sign Out")}
+          title={gt`Sign Out`}
           destructive
           accessory="none"
           disabled={props.disabled}
@@ -332,7 +322,7 @@ function TokenSection(props: {
   // Translates the GitHub definition's English `tokenAccess`, as the web settings do.
   const tokenAccess =
     definition.kind === "github"
-      ? gt("read and write access to pull requests and contents")
+      ? gt`read and write access to pull requests and contents`
       : credentials.tokenAccess;
   const { tokens } = readHostCredentialSettings(
     props.environment.serverConfig.settings,
@@ -378,12 +368,9 @@ function TokenSection(props: {
   };
   const remove = () =>
     Dialog.confirm({
-      title: gt("Remove the Token for {host}?", { host: target }),
-      message: gt("The server goes back to {envVar} or the {cliName} login.", {
-        envVar: credentials.tokenEnvVar,
-        cliName: credentials.cliName,
-      }),
-      confirmText: gt("Remove", { $context: "verb, removes a saved token" }),
+      title: gt`Remove the Token for ${{ host: target }}?`,
+      message: gt`The server goes back to ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`,
+      confirmText: gt({ context: "verb, removes a saved token" })`Remove`,
       destructive: true,
       onConfirm: () => void save(""),
     });
@@ -392,26 +379,14 @@ function TokenSection(props: {
     <>
       <MSection
         header={props.header}
-        footer={`${gt(
-          "A token saved here is used before {envVar} and the {cliName} login, so {provider} works without the {cliLabel}. Give it {access}.",
-          {
-            envVar: credentials.tokenEnvVar,
-            cliName: credentials.cliName,
-            provider: definition.label,
-            cliLabel: credentials.cliLabel,
-            access: tokenAccess,
-          },
-        )} ${
+        footer={`${gt`A token saved here is used before ${{ envVar: credentials.tokenEnvVar }} and the ${{ cliName: credentials.cliName }} login, so ${{ provider: definition.label }} works without the ${{ cliLabel: credentials.cliLabel }}. Give it ${{ access: tokenAccess }}.`} ${
           savedHosts.length === 0
-            ? gt("No token saved; the server uses {envVar} or the {cliName} login.", {
-                envVar: credentials.tokenEnvVar,
-                cliName: credentials.cliName,
-              })
-            : gt("Saved for {hosts}.", { hosts: savedHosts.join(", ") })
+            ? gt`No token saved; the server uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
+            : gt`Saved for ${{ hosts: savedHosts.join(", ") }}.`
         }`}
       >
         <MTextFieldRow
-          title={gt("Host", { $context: "source control host name field" })}
+          title={gt({ context: "source control host name field" })`Host`}
           value={host}
           placeholder={defaultHost}
           keyboardType="url"
@@ -420,16 +395,16 @@ function TokenSection(props: {
         />
         <MTextFieldRow
           key={`token:${generation}`}
-          title={gt("Token", { $context: "access token field" })}
+          title={gt({ context: "access token field" })`Token`}
           secure
           value={draft}
-          placeholder={saved ? gt("Saved") : gt("Required")}
-          accessibilityLabel={gt("{provider} token", { provider: definition.label })}
+          placeholder={saved ? gt`Saved` : gt`Required`}
+          accessibilityLabel={gt`${{ provider: definition.label }} token`}
           disabled={locked}
           onChangeText={setDraft}
         />
         <MRow
-          title={saved ? gt("Replace Token") : gt("Save Token")}
+          title={saved ? gt`Replace Token` : gt`Save Token`}
           action
           accessory={saving ? "spinner" : "none"}
           disabled={locked || !target || !draft.trim()}
@@ -437,7 +412,7 @@ function TokenSection(props: {
         />
         {target || defaultHost ? (
           <MRow
-            title={gt("Create a Token")}
+            title={gt`Create a Token`}
             action
             accessory={<OpenGlyph />}
             onPress={() => openUrl(credentials.newTokenUrl(target || defaultHost))}
@@ -454,7 +429,7 @@ function TokenSection(props: {
       {saved ? (
         <MSection>
           <MRow
-            title={gt("Remove Token")}
+            title={gt`Remove Token`}
             destructive
             accessory="none"
             disabled={locked}
@@ -544,7 +519,7 @@ function HostFieldsSection(props: {
   return (
     <>
       <MSection
-        header={gt("Credentials")}
+        header={gt`Credentials`}
         footer={descriptions.length > 0 ? descriptions.join("\n") : undefined}
       >
         {fields.map((field) => (
@@ -556,7 +531,7 @@ function HostFieldsSection(props: {
             placeholder={
               field.secret
                 ? isSet(field.key)
-                  ? gt("Saved")
+                  ? gt`Saved`
                   : field.label
                 : typeof saved[field.key] === "string" && saved[field.key] !== ""
                   ? String(saved[field.key])
@@ -567,7 +542,7 @@ function HostFieldsSection(props: {
           />
         ))}
         <MRow
-          title={gt("Save")}
+          title={gt`Save`}
           action
           accessory={saving ? "spinner" : "none"}
           disabled={locked || Object.keys(changed).length === 0}
@@ -584,14 +559,14 @@ function HostFieldsSection(props: {
       {fields.some((field) => isSet(field.key)) ? (
         <MSection>
           <MRow
-            title={gt("Remove Credentials")}
+            title={gt`Remove Credentials`}
             destructive
             accessory="none"
             disabled={locked}
             onPress={() =>
               Dialog.confirm({
-                title: gt("Remove {provider} Credentials?", { provider: definition.label }),
-                confirmText: gt("Remove", { $context: "verb, removes saved credentials" }),
+                title: gt`Remove ${{ provider: definition.label }} Credentials?`,
+                confirmText: gt({ context: "verb, removes saved credentials" })`Remove`,
                 destructive: true,
                 onConfirm: () =>
                   void save(Object.fromEntries(fields.map((field) => [field.key, ""]))),

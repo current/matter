@@ -99,7 +99,7 @@ export function PromptRow(props: {
     <View style={styles.promptRow}>
       <View style={styles.promptLine}>
         <TextInput
-          accessibilityLabel={gt("Prompt")}
+          accessibilityLabel={gt`Prompt`}
           value={props.value}
           onChangeText={props.onChange}
           selection={props.selection}
@@ -108,7 +108,7 @@ export function PromptRow(props: {
           multiline
           scrollEnabled={false}
           textAlignVertical="top"
-          placeholder={gt("What should the agent do each time?")}
+          placeholder={gt`What should the agent do each time?`}
           placeholderTextColor={MatterColors.placeholder}
           cursorColor={tint}
           selectionColor={tint}
@@ -203,12 +203,12 @@ export function RepeatRow(props: {
       subactions: [
         {
           id: "every_day",
-          title: gt("Every Day"),
+          title: gt`Every Day`,
           state: props.weekdays.length === 7 ? "on" : "off",
         },
         {
           id: "weekdays",
-          title: gt("Weekdays"),
+          title: gt`Weekdays`,
           state: isWeekdays(props.weekdays) ? "on" : "off",
         },
       ],
@@ -229,12 +229,12 @@ export function RepeatRow(props: {
     <View
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`${gt("Repeat")}, ${value}`}
+      accessibilityLabel={`${gt`Repeat`}, ${value}`}
       accessibilityState={{ disabled: props.disabled === true }}
       style={styles.row}
     >
       <MText color={props.disabled ? "tertiaryLabel" : "label"} style={styles.grow}>
-        {gt("Repeat", { $context: "noun, which days a task repeats on" })}
+        {gt({ context: "noun, which days a task repeats on" })`Repeat`}
       </MText>
       <View style={styles.menuValue}>
         <MText color="secondaryLabel" numberOfLines={2} style={styles.valueText}>

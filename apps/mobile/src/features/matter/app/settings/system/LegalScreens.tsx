@@ -36,13 +36,13 @@ function legalDocumentUrl(document: LegalDocumentKind) {
 export function legalDocumentTitle(document: LegalDocumentKind, gt: ReturnType<typeof useGT>) {
   switch (document) {
     case "legal":
-      return gt("Legal Notices");
+      return gt`Legal Notices`;
     case "privacy":
-      return gt("Privacy Policy");
+      return gt`Privacy Policy`;
     case "terms":
-      return gt("Terms of Service");
+      return gt`Terms of Service`;
     case "security":
-      return gt("Security Policy");
+      return gt`Security Policy`;
   }
 }
 
@@ -81,7 +81,7 @@ export function LegalDocumentScreen() {
       unstable_headerRightItems: () => [
         {
           type: "button",
-          label: gt("Open in Safari"),
+          label: gt`Open in Safari`,
           icon: { type: "sfSymbol", name: "safari" },
           onPress: () => void tryOpenExternalUrl(externalUrl),
         },
@@ -94,12 +94,12 @@ export function LegalDocumentScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="exclamationmark.triangle"
-          title={gt("Couldn’t Load Page")}
+          title={gt`Couldn’t Load Page`}
           description={loadError}
         >
           <View style={styles.actions}>
             <MButton
-              title={gt("Try Again")}
+              title={gt`Try Again`}
               size="small"
               onPress={() => {
                 setLoadError(null);
@@ -107,7 +107,7 @@ export function LegalDocumentScreen() {
               }}
             />
             <MButton
-              title={gt("Open in Safari")}
+              title={gt`Open in Safari`}
               size="small"
               variant="plain"
               onPress={() => void tryOpenExternalUrl(documentUrl)}
@@ -144,13 +144,11 @@ export function LegalDocumentScreen() {
         if (isLegalDocumentUrl(event.nativeEvent.url)) setShownUrl(event.nativeEvent.url);
       }}
       onError={(event) =>
-        setLoadError(event.nativeEvent.description || gt("The page could not be loaded."))
+        setLoadError(event.nativeEvent.description || gt`The page could not be loaded.`)
       }
       onHttpError={(event) => {
         if (!isLegalDocumentUrl(event.nativeEvent.url)) return;
-        setLoadError(
-          gt("The server returned status {status}.", { status: event.nativeEvent.statusCode }),
-        );
+        setLoadError(gt`The server returned status ${{ status: event.nativeEvent.statusCode }}.`);
       }}
       renderLoading={() => (
         <View style={styles.loading}>

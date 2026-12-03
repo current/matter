@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadId } from "@t3tools/contracts";
 import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -160,7 +160,7 @@ export default function CanvasWorkView({
   const failed = (cause: unknown) =>
     toastManager.add({
       type: "error",
-      title: gt("Could not save the change. Retry before leaving."),
+      title: gt`Could not save the change. Retry before leaving.`,
       description: cause instanceof Error ? cause.message : undefined,
     });
   const exportJson = async () => {
@@ -177,36 +177,40 @@ export default function CanvasWorkView({
   /** The page as PNG or the work as PDF, rendered in this window under a progress toast. */
   const exportWork = (format: "png" | "pdf") =>
     runCanvasJob(
-      gt("Exporting…"),
+      gt`Exporting…`,
       async () => {
         await exportCanvasFile(
           cache.api,
           workId,
           format,
           page?.id,
-          gt("Could not load this canvas."),
+          gt`Could not load this canvas.`,
         );
         return 1;
       },
       {
         success: (files) =>
-          gt("{count, plural, one {Exported {count} file} other {Exported {count} files}}", {
-            count: files,
-          }),
+          gt`${plural(
+            { count: files },
+            {
+              one: part`Exported ${{ count: files }} file`,
+              other: part`Exported ${{ count: files }} files`,
+            },
+          )}`,
         failure: (cause) => ({
-          title: gt("Export failed"),
+          title: gt`Export failed`,
           description: cause instanceof Error ? cause.message : undefined,
         }),
       },
     );
 
-  const actionsLabel = work ? gt("Actions for {title}", { title: work.title }) : "";
+  const actionsLabel = work ? gt`Actions for ${{ title: work.title }}` : "";
   const actions = work ? (
     <>
       {activeChat && environmentId && (
         <IconButton
-          label={gt("Back to chat")}
-          tooltip={gt("Back to chat")}
+          label={gt`Back to chat`}
+          tooltip={gt`Back to chat`}
           tooltipSide="bottom"
           size="icon-sm"
           onClick={() => {
@@ -234,17 +238,13 @@ export default function CanvasWorkView({
           }
         />
         <MenuPopup align="end">
-          <MenuItem onClick={() => setOrganizing(true)}>{gt("Rename and organize")}</MenuItem>
+          <MenuItem onClick={() => setOrganizing(true)}>{gt`Rename and organize`}</MenuItem>
           <MenuSub>
-            <MenuSubTrigger>
-              {gt("Export", { $context: "submenu of export formats" })}
-            </MenuSubTrigger>
+            <MenuSubTrigger>{gt({ context: "submenu of export formats" })`Export`}</MenuSubTrigger>
             <MenuSubPopup>
-              <MenuItem onClick={() => void exportWork("png")}>
-                {gt("Current page as PNG")}
-              </MenuItem>
-              <MenuItem onClick={() => void exportWork("pdf")}>{gt("All pages as PDF")}</MenuItem>
-              <MenuItem onClick={() => void exportJson()}>{gt("Export editable canvas")}</MenuItem>
+              <MenuItem onClick={() => void exportWork("png")}>{gt`Current page as PNG`}</MenuItem>
+              <MenuItem onClick={() => void exportWork("pdf")}>{gt`All pages as PDF`}</MenuItem>
+              <MenuItem onClick={() => void exportJson()}>{gt`Export editable canvas`}</MenuItem>
             </MenuSubPopup>
           </MenuSub>
           <MenuItem
@@ -253,7 +253,7 @@ export default function CanvasWorkView({
                 const copy = await cache.api.duplicate({
                   workId,
                   id: randomUUID(),
-                  title: gt("{title} (copy)", { title: work.title.slice(0, 105) }),
+                  title: gt`${{ title: work.title.slice(0, 105) }} (copy)`,
                 });
                 await navigate({
                   to: "/design/$workId",
@@ -265,24 +265,24 @@ export default function CanvasWorkView({
               }
             }}
           >
-            {gt("Duplicate")}
+            {gt`Duplicate`}
           </MenuItem>
           <MenuItem
             disabled={readOnly && !work.archivedAt}
             onClick={() => void setArchived(!work.archivedAt)}
           >
             {readOnly && !work.archivedAt
-              ? gt("Restore the parent folder first")
+              ? gt`Restore the parent folder first`
               : work.archivedAt
-                ? gt("Restore", { $context: "unarchive a design canvas" })
-                : gt("Archive", { $context: "verb, archive a design canvas" })}
+                ? gt({ context: "unarchive a design canvas" })`Restore`
+                : gt({ context: "verb, archive a design canvas" })`Archive`}
           </MenuItem>
         </MenuPopup>
       </Menu>
     </>
   ) : null;
 
-  const title = gt("Design", { $context: "sidebar link to Matter Design, the design canvas" });
+  const title = gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`;
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       {work ? (
@@ -309,7 +309,7 @@ export default function CanvasWorkView({
   const organize =
     organizing && work ? (
       <CanvasResourceDialog
-        title={gt("Rename and organize")}
+        title={gt`Rename and organize`}
         initial={{ title: work.title, folderId: work.folderId, projectId: work.projectId }}
         folders={folders.data?.folders ?? []}
         work

@@ -733,7 +733,7 @@ export function GrokBotCharacter({
   }, [expression.motionEligible, reducedMotion, systemReducedMotion]);
 
   const statusText = m(ACTIVITY_LABELS[activityState]);
-  const ariaLabel = m(msg("{name} ({status})", { name, status: statusText }));
+  const ariaLabel = m(msg`${{ name }} (${{ status: statusText }})`);
   const showSheen = size !== "xs";
   const smallBoost = size === "xs" ? 1.12 : 1;
 

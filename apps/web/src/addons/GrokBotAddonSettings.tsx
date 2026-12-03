@@ -91,16 +91,16 @@ export function GrokBotAddonSettings({
   };
 
   const statusText = busy
-    ? gt("Testing the connection…")
+    ? gt`Testing the connection…`
     : connected
       ? // The row's status already says Connected; only a detail adds anything.
         (status.detail ?? null)
       : status.kind === "connecting"
-        ? gt("Connecting to Grok Bot…")
+        ? gt`Connecting to Grok Bot…`
         : status.kind === "app_unavailable"
-          ? gt("Install Grok Bot on this Mac, then test the connection.")
+          ? gt`Install Grok Bot on this Mac, then test the connection.`
           : status.kind === "enabled_unconfigured"
-            ? gt("Grok Bot is installed but its debug port isn't open.")
+            ? gt`Grok Bot is installed but its debug port isn't open.`
             : (status.detail ?? m(ADDON_STATUS_LABELS[status.kind]));
 
   return (
@@ -204,7 +204,7 @@ export function GrokBotAddonSettings({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={isCopied ? gt("Copied") : gt("Copy command")}
+              aria-label={isCopied ? gt`Copied` : gt`Copy command`}
               onClick={() => copyToClipboard(command, undefined)}
             >
               {isCopied ? <CheckIcon /> : <CopyIcon />}
