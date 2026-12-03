@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe("matterStateFromPath", () => {
-  it("opens a chat over the tabs", () => {
+  it("opens a chat over the shell", () => {
     expect(matterStateFromPath("threads/env-1/thread-1")).toMatchObject({
       routes: [
         { name: "Main" },
@@ -56,7 +56,32 @@ describe("matterStateFromPath", () => {
     expect(tab?.state?.routes.map((route) => route.name)).toEqual(["Settings", "Machines"]);
   });
 
-  it("presents pairing over the tabs, prefilled", () => {
+  it("lands Settings pages on their own page, Settings beneath", () => {
+    const pageUnder = (path: string) =>
+      matterStateFromPath(path)
+        ?.routes.find((route) => route.name === "Main")
+        ?.state?.routes[0]?.state?.routes.map((route) => route.name);
+    expect(pageUnder("settings/about")).toEqual(["Settings", "About"]);
+    expect(pageUnder("settings/microphone")).toEqual(["Settings", "Voice"]);
+    expect(pageUnder("settings/agent-behavior")).toEqual(["Settings", "Threads"]);
+    expect(pageUnder("settings/environments/env-1/permissions")).toEqual([
+      "Settings",
+      "MachinePermissions",
+    ]);
+    expect(pageUnder("settings/scheduled-tasks/new")).toEqual(["Settings", "ScheduledTaskSheet"]);
+  });
+
+  it("opens search, pull requests and usage over Home", () => {
+    for (const [path, name] of [
+      ["search", "Search"],
+      ["pull-requests", "PullRequests"],
+      ["usage", "Usage"],
+    ] as const) {
+      expect(matterStateFromPath(path)?.routes.map((route) => route.name)).toEqual(["Main", name]);
+    }
+  });
+
+  it("presents pairing over the shell, prefilled", () => {
     expect(matterStateFromPath(pairPath())).toEqual({
       routes: [{ name: "Main" }, { name: "PairMachine", params: { pairingUrl: PAIRING_URL } }],
     });
@@ -84,16 +109,13 @@ describe("matterStateFromPath", () => {
         { name: "Chat", params: { environmentId: "env-1", threadId: "thread-1" } },
       ],
     });
-    const settings = matterStateFromPath("settings/about")?.routes[0];
+    const settings = matterStateFromPath("settings/thread-rows")?.routes[0];
     expect(settings?.state?.routes[0]).toMatchObject({
       name: "SettingsTab",
       state: { routes: [{ name: "Settings" }] },
     });
-    const chats = matterStateFromPath("new?project=p")?.routes[0];
-    expect(chats?.state?.routes[0]).toMatchObject({
-      name: "ChatsTab",
-      state: { routes: [{ name: "Chats" }] },
-    });
+    const home = matterStateFromPath("new?project=p")?.routes[0];
+    expect(home?.state?.routes[0]).toMatchObject({ name: "HomeTab" });
   });
 
   it("keeps onboarding until a machine is saved", () => {
@@ -121,7 +143,7 @@ describe("matterPathnameFromState", () => {
     ).toBe("/");
   });
 
-  it("names the chat open beside the list", () => {
+  it("names the chat open beside the drawer's list", () => {
     const tabs = (selected: object | undefined) => ({
       index: 0,
       routes: [
@@ -130,16 +152,7 @@ describe("matterPathnameFromState", () => {
           name: "Main",
           state: {
             index: 0,
-            routes: [
-              {
-                key: "chats-tab",
-                name: "ChatsTab",
-                state: {
-                  index: 0,
-                  routes: [{ key: "chats", name: "Chats", params: { selected } }],
-                },
-              },
-            ],
+            routes: [{ key: "home", name: "HomeTab", params: { selected } }],
           },
         },
       ],
