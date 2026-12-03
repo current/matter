@@ -65,7 +65,7 @@ function Greeting(props: GreetingProps & { readonly name: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  block: { alignItems: "center", gap: 12, paddingHorizontal: 24 },
+  block: { alignItems: "center", gap: 7, paddingHorizontal: 24 },
   lines: { alignItems: "center" },
-  line: { lineHeight: 33, letterSpacing: 0.2 },
+  line: { lineHeight: 31, letterSpacing: -0.2 },
 });

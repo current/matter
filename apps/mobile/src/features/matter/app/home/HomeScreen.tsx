@@ -1,53 +1,32 @@
-import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent } from "react";
-import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useState } from "react";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { drawerWidthFor } from "../drawer/drawerMotion";
-import { MatterDrawer } from "../drawer/MatterDrawer";
-import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
-import { useDrawerMotion, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterSpace } from "../ui/tokens";
+import { MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { HeaderDisc } from "./HeaderDisc";
-import { HOME_COMPOSER_EMPTY_HEIGHT, HomeComposerStandIn } from "./HomeComposerStandIn";
+import { HomeComposerStandIn } from "./HomeComposerStandIn";
 import { HomeGreeting } from "./HomeGreeting";
-import { HOME_COMPOSER_MARGIN, homeComposerLift, homeComposerRestBottom } from "./homeLayout";
+import { homeComposerLift, homeComposerRestBottom } from "./homeLayout";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
-const HEADER_MARGIN = 16;
 const COMPOSER_MAX_WIDTH = 640;
 /** The greeting keeps this much room from the header and the composer, or fades away. */
 const GREETING_CLEARANCE = 16;
-
-/**
- * Sleeve's Home: the greeting and a composer that starts a new chat. On a phone the page slides
- * aside to show the Chats drawer beneath it; at regular width the drawer is the shell's sidebar.
- */
-export function HomeScreen() {
-  const gt = useGT();
-  const chrome = useShellChrome();
-  const window = useWindowDimensions();
-  const motion = useDrawerMotion(chrome.homeOffset, drawerWidthFor(window.width));
-  const navigation = useNavigation();
-  const closeDrawer = useEffectEvent(() => motion.close());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reselecting Home in the nav (a navigator event) closes the drawer
-  useEffect(() => navigation.addListener("tabPress" as never, () => closeDrawer()), [navigation]);
-
-  if (chrome.sidebar) return <HomePage motion={null} />;
-  return (
-    <PushRevealDrawer motion={motion} drawer={<MatterDrawer />} closeLabel={gt("Close chats")}>
-      <HomePage motion={motion} />
-    </PushRevealDrawer>
-  );
-}
+/** Returning from a section, the composer rises this far into place as the nav sinks. */
+const ENTER_RISE = 24;
 
 /** A connected machine to start chats on, else any saved one. */
 function useHomeEnvironmentId(): string | null {
@@ -56,7 +35,12 @@ function useHomeEnvironmentId(): string | null {
   return (connected ?? environments[0])?.environmentId ?? null;
 }
 
-function HomePage(props: { readonly motion: DrawerMotion | null }) {
+/**
+ * Sleeve's Home: the greeting and a composer that starts a new chat, with no nav. On a phone the
+ * shell's page slides aside to show the drawer beneath it; at regular width the drawer is the
+ * shell's sidebar.
+ */
+export function HomeScreen() {
   const gt = useGT();
   const palette = useShellPalette();
   const chrome = useShellChrome();
@@ -64,13 +48,25 @@ function HomePage(props: { readonly motion: DrawerMotion | null }) {
   const root = useMatterRootNavigation();
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
-  const restBottom = homeComposerRestBottom(chrome.nav, insets.bottom);
+  const reducedMotion = useReducedMotion();
+  const enter = chrome.homeEnter;
+  const margin = useLayoutMargin();
+  const restBottom = homeComposerRestBottom(insets.bottom);
   const headerBottom = insets.top + MatterSpace.hit;
+  // The composer grows with text size and with what's typed; the greeting keeps above it.
+  const [composerHeight, setComposerHeight] = useState(0);
   const region = useSharedValue(0);
   const block = useSharedValue(0);
 
   const composerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -homeComposerLift(-keyboard.height.get(), restBottom) }],
+    opacity: enter.get(),
+    transform: [
+      {
+        translateY:
+          -homeComposerLift(-keyboard.height.get(), restBottom) +
+          (reducedMotion ? 0 : (1 - enter.get()) * ENTER_RISE),
+      },
+    ],
   }));
   // The greeting stays centred in the room the keyboard leaves, and fades if it no longer fits.
   const greetingStyle = useAnimatedStyle(() => {
@@ -82,15 +78,15 @@ function HomePage(props: { readonly motion: DrawerMotion | null }) {
     };
   });
 
-  const { motion } = props;
+  const motion = chrome.drawer;
   return (
     <View style={[styles.fill, { backgroundColor: palette.ground }]}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} />
       <Animated.View
-        pointerEvents="box-none"
+        pointerEvents="none"
         style={[
           styles.greeting,
-          { top: headerBottom, bottom: restBottom + HOME_COMPOSER_EMPTY_HEIGHT },
+          { top: headerBottom, bottom: restBottom + composerHeight },
           greetingStyle,
         ]}
         onLayout={(event) => {
@@ -108,14 +104,14 @@ function HomePage(props: { readonly motion: DrawerMotion | null }) {
           styles.header,
           {
             paddingTop: insets.top,
-            paddingLeft: insets.left + HEADER_MARGIN,
-            paddingRight: insets.right + HEADER_MARGIN,
+            paddingLeft: insets.left + margin,
+            paddingRight: insets.right + margin,
           },
         ]}
       >
         {motion ? (
           <HeaderDisc
-            label={motion.revealed ? gt("Close chats") : gt("Open chats")}
+            label={motion.revealed ? gt("Close menu") : gt("Menu")}
             expanded={motion.revealed}
             onPress={motion.toggle}
           >
@@ -139,13 +135,16 @@ function HomePage(props: { readonly motion: DrawerMotion | null }) {
           styles.composerDock,
           {
             bottom: restBottom,
-            paddingLeft: insets.left + HOME_COMPOSER_MARGIN,
-            paddingRight: insets.right + HOME_COMPOSER_MARGIN,
+            paddingLeft: insets.left + margin,
+            paddingRight: insets.right + margin,
           },
           composerStyle,
         ]}
       >
-        <View style={styles.composer}>
+        <View
+          style={styles.composer}
+          onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
+        >
           <HomeComposerStandIn
             environmentId={environmentId}
             onSent={(chat) => root.navigate("Chat", chat)}

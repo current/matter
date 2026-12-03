@@ -7,8 +7,16 @@ const MAX_WIDTH = 340;
 /** Points per second past which a release follows the flick instead of the halfway mark. */
 const FLICK_VELOCITY = 500;
 
-export function drawerWidthFor(windowWidth: number): number {
-  return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, windowWidth * OPEN_FRACTION)));
+/** At accessibility text sizes the chats need the room, so only a 60pt strip of page stays. */
+const ACCESSIBILITY_SCALE = 1.6;
+const ACCESSIBILITY_STRIP = 60;
+const ACCESSIBILITY_MAX_WIDTH = 360;
+
+export function drawerWidthFor(windowWidth: number, fontScale = 1): number {
+  const regular = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, windowWidth * OPEN_FRACTION)));
+  if (fontScale < ACCESSIBILITY_SCALE) return regular;
+  const roomy = Math.min(ACCESSIBILITY_MAX_WIDTH, windowWidth - ACCESSIBILITY_STRIP);
+  return Math.round(Math.max(regular, roomy));
 }
 
 /** Where a released drag settles: a flick wins, otherwise whichever side is nearer. */
@@ -27,8 +35,8 @@ export function drawerDragOffset(raw: number, width: number): number {
   return width + (over * 40) / (over + 40);
 }
 
-/** A tap: critically damped, settled in about a third of a second like the reference. */
-export const DRAWER_TAP_SPRING = { duration: 300, dampingRatio: 1 } satisfies WithSpringConfig;
+/** A tap: critically damped, 90% there in about 0.19s and settled by about 0.3s, as Sleeve's is. */
+export const DRAWER_TAP_SPRING = { duration: 450, dampingRatio: 1 } satisfies WithSpringConfig;
 
 /** A release keeps the finger's speed; it may ease past open, never past closed. */
 export function drawerReleaseSpring(open: boolean, velocity: number): WithSpringConfig {

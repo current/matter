@@ -46,8 +46,9 @@ function CanvasTab() {
 }
 
 /**
- * Home (with the Chats drawer) · Tasks · Canvas (while Matter Design is on somewhere) · Settings,
- * on Dockside's floating nav. Search, Pull Requests and Usage open from the drawer.
+ * Home (the chat home, over the drawer) · Tasks · Canvas (while Matter Design is on somewhere) ·
+ * Settings. The drawer reaches every section, plus Search, Pull Requests and Usage; Dockside's
+ * nav joins them on every section but Home.
  */
 export function MatterShell() {
   const gt = useGT();
@@ -61,13 +62,17 @@ export function MatterShell() {
           title: gt("Home"),
           icon: "house",
           selectedIcon: "house.fill",
-          ownsBottomEdge: true,
+          home: true,
         }}
       />
       <Shell.Screen
         name="TasksTab"
         component={TasksTab}
-        options={{ title: gt("Tasks"), icon: "checklist" }}
+        options={{
+          title: gt("Tasks"),
+          icon: "list.bullet.clipboard",
+          selectedIcon: "list.bullet.clipboard.fill",
+        }}
       />
       {design.machines.length > 0 ? (
         <Shell.Screen

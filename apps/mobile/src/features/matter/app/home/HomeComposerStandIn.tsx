@@ -1,12 +1,19 @@
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { useShellPalette } from "../navigation/shellPalette";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterSpace } from "../ui/tokens";
+import { MatterSpace, useMatterGlyphScale } from "../ui/tokens";
 
 /** The props package G's composer takes; Home mounts it without `threadId` to start a chat. */
 export interface MatterComposerProps {
@@ -18,8 +25,8 @@ export interface MatterComposerProps {
   readonly onSent?: (createdThreadRef: ChatParams) => void;
 }
 
-/** The empty card's height; Home rests the greeting above it. */
-export const HOME_COMPOSER_EMPTY_HEIGHT = 91;
+/** The empty card's height at the default text size. */
+const EMPTY_HEIGHT = 91;
 const SEND_CIRCLE = 36;
 const MAX_LINES = 6;
 const LINE_HEIGHT = 22;
@@ -34,6 +41,11 @@ export function HomeComposerStandIn(props: MatterComposerProps) {
   const palette = useShellPalette();
   const [text, setText] = useState("");
   const { entries } = useChatsTimeline();
+  // Text sizes scale the field's lines, so its bounds scale with them; glyphs grow up to 1.5x. The
+  // circle stops at 1.2x so it stays inside the card's corner, centred where it is by default.
+  const fontScale = useWindowDimensions().fontScale;
+  const glyph = Math.min(1.5, useMatterGlyphScale());
+  const circle = Math.round(SEND_CIRCLE * Math.min(1.2, glyph));
   if (props.hidden) return null;
   const hasText = text.trim().length > 0;
   const send = () => {
@@ -72,23 +84,36 @@ export function HomeComposerStandIn(props: MatterComposerProps) {
         placeholder={gt("Ask Matter anything")}
         placeholderTextColor={palette.secondaryInk}
         accessibilityLabel={gt("Message")}
-        style={[styles.field, { color: palette.ink }]}
+        style={[
+          styles.field,
+          {
+            color: palette.ink,
+            minHeight: LINE_HEIGHT * fontScale + 8,
+            maxHeight: LINE_HEIGHT * fontScale * MAX_LINES + 8,
+          },
+        ]}
       />
       <View style={styles.bar}>
         <IconTarget label={gt("Add")} onPress={() => {}}>
-          <MSymbol name="plus" size={21} weight="regular" tintColor={palette.ink} />
+          <MSymbol name="plus" size={16 * glyph} weight="regular" tintColor={palette.ink} />
         </IconTarget>
         <View style={styles.fill} />
         {hasText ? null : (
           <IconTarget label={gt("Dictate")} onPress={() => {}}>
-            <MSymbol name="mic" size={21} weight="regular" tintColor={palette.ink} />
+            <MSymbol name="mic" size={21 * glyph} weight="regular" tintColor={palette.ink} />
           </IconTarget>
         )}
         <IconTarget label={hasText ? gt("Send") : gt("Voice Mode")} onPress={send}>
-          <View style={[styles.circle, { backgroundColor: palette.voice }]}>
+          <View
+            style={[
+              styles.circle,
+              { width: circle, height: circle, borderRadius: circle / 2 },
+              { backgroundColor: palette.voice },
+            ]}
+          >
             <MSymbol
               name={hasText ? "arrow.up" : "waveform"}
-              size={17}
+              size={17 * Math.min(1.2, glyph)}
               weight={hasText ? "bold" : "semibold"}
               tintColor="#FFFFFF"
             />
@@ -119,7 +144,7 @@ function IconTarget(props: {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   card: {
-    minHeight: HOME_COMPOSER_EMPTY_HEIGHT,
+    minHeight: EMPTY_HEIGHT,
     borderRadius: 28,
     borderCurve: "continuous",
     paddingTop: 13,
@@ -127,8 +152,6 @@ const styles = StyleSheet.create({
   },
   field: {
     marginHorizontal: 20,
-    minHeight: LINE_HEIGHT + 8,
-    maxHeight: LINE_HEIGHT * MAX_LINES + 8,
     paddingTop: 4,
     paddingBottom: 4,
     fontSize: 17,
@@ -142,9 +165,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   circle: {
-    width: SEND_CIRCLE,
-    height: SEND_CIRCLE,
-    borderRadius: SEND_CIRCLE / 2,
     alignItems: "center",
     justifyContent: "center",
   },

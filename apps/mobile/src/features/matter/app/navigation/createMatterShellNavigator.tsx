@@ -14,16 +14,21 @@ import {
   type TypedNavigator,
 } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
+import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer } from "react-native-screens";
 
+import { drawerWidthFor } from "../drawer/drawerMotion";
+import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
+import { useDrawerMotion } from "../drawer/useDrawerMotion";
 import { MatterColors, MATTER_REGULAR_WIDTH } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
+import { NAV_SWAP_DURATION } from "./MatterBottomNav";
 import { MatterBottomNav } from "./MatterBottomNav";
-import { ShellChromeContext } from "./shellChrome";
+import { ShellChromeContext, type MatterSection } from "./shellChrome";
 import { useShellPalette } from "./shellPalette";
 
 export interface MatterShellOptions {
@@ -31,10 +36,10 @@ export interface MatterShellOptions {
   readonly icon: SFSymbol;
   readonly selectedIcon?: SFSymbol;
   /**
-   * Home lays itself out around the nav. Every other scene ends above it, so its last rows stay
-   * reachable; content fades out just above the nav.
+   * The chat home: no nav (its composer owns the bottom edge), and the only scene a drag opens
+   * the drawer from. Every other scene ends above the nav, its content fading out just above it.
    */
-  readonly ownsBottomEdge?: boolean;
+  readonly home?: boolean;
 }
 
 type MatterShellEvents = {
@@ -55,14 +60,15 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
   unknown
 > &
   TabRouterOptions & {
-    /** Shown beside the scenes at regular width (iPad): the drawer, always open. */
+    /** Under the page on a phone, beside the scenes at regular width (iPad), always open there. */
     readonly sidebar: ReactNode;
   };
 
 /**
- * The app's shell: one scene per nav item, Dockside's floating nav over them, and at regular
- * width the drawer as a sidebar. A scene mounts the first time it's chosen and stays mounted
- * (detached while hidden), so each item keeps its place.
+ * The app's shell: one scene per section. On a phone the scenes share one page that slides aside
+ * to show the drawer, and every section but Home floats Dockside's nav, which rides with the page.
+ * At regular width the drawer is a sidebar and there is no nav. A scene mounts the first time
+ * it's chosen and stays mounted (detached while hidden), so each section keeps its place.
  */
 function MatterShellNavigator({
   id,
@@ -80,28 +86,37 @@ function MatterShellNavigator({
     MatterShellOptions,
     MatterShellEvents
   >(TabRouter, { id, initialRouteName, backBehavior, children, screenOptions, screenListeners });
+  const gt = useGT();
   const palette = useShellPalette();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const homeOffset = useSharedValue(0);
+  const pageOffset = useSharedValue(0);
+  const drawer = useDrawerMotion(pageOffset, drawerWidthFor(window.width, window.fontScale));
+  const homeEnter = useSharedValue(1);
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
   if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
 
   const wide = window.width >= MATTER_REGULAR_WIDTH;
+  const onHome = descriptors[focused.key]!.options.home === true;
   const nav = bottomNavMetrics({
     count: state.routes.length,
     fontScale: window.fontScale,
-    availableWidth: window.width - (wide ? SIDEBAR_WIDTH : 0),
+    availableWidth: window.width,
     bottomInset: insets.bottom,
   });
-  const chrome = { homeOffset, nav, sidebar: wide };
 
   const select = (index: number) => {
     const route = state.routes[index]!;
     const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
     if (index !== state.index) {
+      if (!wide && descriptors[route.key]?.options.home && !onHome) {
+        homeEnter.set(0);
+        homeEnter.set(
+          withTiming(1, { duration: NAV_SWAP_DURATION, easing: Easing.out(Easing.cubic) }),
+        );
+      }
       navigation.dispatch({ ...TabActions.jumpTo(route.name), target: state.key });
       return;
     }
@@ -111,48 +126,74 @@ function MatterShellNavigator({
       navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
     }
   };
+  const chrome = {
+    nav,
+    drawer: wide ? null : drawer,
+    sidebar: wide,
+    sections: state.routeNames as ReadonlyArray<MatterSection>,
+    section: focused.name as MatterSection,
+    openSection: (section: MatterSection) => {
+      const index = state.routeNames.indexOf(section);
+      if (index >= 0) select(index);
+      drawer.close();
+    },
+    homeEnter,
+  };
+
+  const scenes = (
+    <ScreenContainer style={styles.fill}>
+      {state.routes.map((route, index) => {
+        if (!visited.has(route.key)) return null;
+        const { options, render } = descriptors[route.key]!;
+        const active = index === state.index;
+        const reserved = options.home || wide ? 0 : nav.reserved;
+        return (
+          <Screen
+            key={route.key}
+            enabled
+            activityState={active ? 2 : 0}
+            style={StyleSheet.absoluteFill}
+            accessibilityElementsHidden={!active}
+            importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+          >
+            {options.home ? (
+              render()
+            ) : (
+              <View style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}>
+                {render()}
+                {reserved > 0 ? (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.sceneFade,
+                      { bottom: reserved, experimental_backgroundImage: palette.sceneFade },
+                    ]}
+                  />
+                ) : null}
+              </View>
+            )}
+          </Screen>
+        );
+      })}
+    </ScreenContainer>
+  );
 
   return (
     <NavigationContent>
       <ShellChromeContext value={chrome}>
-        <View style={[styles.fill, styles.row, { backgroundColor: palette.drawer }]}>
-          {wide ? <View style={styles.sidebar}>{sidebar}</View> : null}
-          <View style={styles.fill}>
-            <ScreenContainer style={styles.fill}>
-              {state.routes.map((route, index) => {
-                if (!visited.has(route.key)) return null;
-                const { options, render } = descriptors[route.key]!;
-                const active = index === state.index;
-                return (
-                  <Screen
-                    key={route.key}
-                    enabled
-                    activityState={active ? 2 : 0}
-                    style={StyleSheet.absoluteFill}
-                    accessibilityElementsHidden={!active}
-                    importantForAccessibility={active ? "auto" : "no-hide-descendants"}
-                  >
-                    {options.ownsBottomEdge ? (
-                      render()
-                    ) : (
-                      <View style={[styles.fill, styles.grouped, { paddingBottom: nav.reserved }]}>
-                        {render()}
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            styles.sceneFade,
-                            {
-                              bottom: nav.reserved,
-                              experimental_backgroundImage: palette.sceneFade,
-                            },
-                          ]}
-                        />
-                      </View>
-                    )}
-                  </Screen>
-                );
-              })}
-            </ScreenContainer>
+        {wide ? (
+          <View style={[styles.fill, styles.row, { backgroundColor: palette.drawer }]}>
+            <View style={styles.sidebar}>{sidebar}</View>
+            <View style={styles.fill}>{scenes}</View>
+          </View>
+        ) : (
+          <PushRevealDrawer
+            motion={drawer}
+            drawer={sidebar}
+            closeLabel={gt("Close menu")}
+            dragOpens={onHome}
+          >
+            {scenes}
             <MatterBottomNav
               items={state.routes.map((route) => {
                 const { options } = descriptors[route.key]!;
@@ -166,12 +207,10 @@ function MatterShellNavigator({
               selectedIndex={state.index}
               onSelect={select}
               metrics={nav}
-              rideOffset={
-                !wide && descriptors[focused.key]!.options.ownsBottomEdge ? homeOffset : null
-              }
+              visible={!onHome}
             />
-          </View>
-        </View>
+          </PushRevealDrawer>
+        )}
       </ShellChromeContext>
     </NavigationContent>
   );
