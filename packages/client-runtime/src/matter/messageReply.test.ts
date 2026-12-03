@@ -93,8 +93,12 @@ describe("extractReplyExcerpt", () => {
 
   it("reads a table as cells, not pipes", () => {
     expect(
-      extractReplyExcerpt("Results\n\n| Step | Result |\n| --- | --- |\n| Read | 1 file |"),
+      extractReplyExcerpt("Results\n\n| Step | Result |\n| --- | --- |\n| Read | `1 file` |"),
     ).toBe("Results. Step, Result; Read, 1 file");
+  });
+
+  it("keeps a full-width stop instead of adding one", () => {
+    expect(extractReplyExcerpt("完成了。\n\n下一步")).toBe("完成了。 下一步");
   });
 
   it("drops nested reply cards and keeps other context labels", () => {

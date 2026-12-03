@@ -247,7 +247,8 @@ function ComposerBackdrop() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { position: "absolute", left: 0, right: 0, top: 12, bottom: 0 },
+  // Starts above the card, so a line scrolling under its top edge fades instead of being cut.
+  backdrop: { position: "absolute", left: 0, right: 0, top: -24, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   // Centred over the composer, clear of its corners and of what folds open above it.
