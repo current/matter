@@ -315,6 +315,50 @@ export function resolveCircleKind(input: {
   return "voice";
 }
 
+/** Sleeve's muted blue, measured on its reference; it stays the same in dark mode. */
+export const COMPOSER_VOICE_BLUE = "#5B79A9";
+
+// Opaque so the fill can cross-fade between states. The ink is the label colour; the idle fill
+// is systemGray5, which reads as unavailable rather than as a dimmed version of ready.
+const CIRCLE_INK = { light: "#1C1C1E", dark: "#F2F2F7" } as const;
+const CIRCLE_ON_INK = { light: "#FFFFFF", dark: "#000000" } as const;
+const CIRCLE_IDLE_FILL = { light: "#E5E5EA", dark: "#2C2C2E" } as const;
+const CIRCLE_IDLE_INK = { light: "#AEAEB2", dark: "#636366" } as const;
+
+export type ComposerCircleGlyph = "wave" | "arrow" | "spinner" | "stop" | "play";
+
+/**
+ * How the circle looks in each state, so no two read alike: Voice Mode keeps Sleeve's blue; a
+ * send that can't go yet is a grey disc with a grey arrow; ready, sending, stop and resume are
+ * the solid ink disc, told apart by their glyph.
+ */
+export function composerCircleLook(input: {
+  readonly kind: ComposerCircleKind;
+  readonly disabled: boolean;
+  readonly busy: boolean;
+  readonly dark: boolean;
+}): { readonly fill: string; readonly ink: string; readonly glyph: ComposerCircleGlyph } {
+  const scheme = input.dark ? "dark" : "light";
+  if (input.kind === "voice") {
+    return {
+      fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : COMPOSER_VOICE_BLUE,
+      ink: input.disabled ? CIRCLE_IDLE_INK[scheme] : "#FFFFFF",
+      glyph: "wave",
+    };
+  }
+  const glyph: ComposerCircleGlyph = input.busy
+    ? "spinner"
+    : input.kind === "stop"
+      ? "stop"
+      : input.kind === "resume"
+        ? "play"
+        : "arrow";
+  if (input.disabled && !input.busy) {
+    return { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph };
+  }
+  return { fill: CIRCLE_INK[scheme], ink: CIRCLE_ON_INK[scheme], glyph };
+}
+
 /**
  * Which quiet chips fit in the control row between + and the mic. The mode pill outranks the
  * model chip, since it is the only place that shows the mode; both fold into the + menu at
@@ -422,6 +466,9 @@ export function composerEditorMetrics(input: {
   return {
     height: Math.max(input.minHeight, Math.min(ceiling, natural)),
     scrollEnabled: natural >= ceiling,
+    // The native field always takes the scroll ceiling and the card clips it to `height`, so a
+    // wrapped line lands below the clip instead of scrolling the field until the clip catches up.
+    frameHeight: ceiling,
   };
 }
 

@@ -1,7 +1,14 @@
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, type ColorValue } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type ColorValue,
+} from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -14,7 +21,8 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "../../../voice-input/voiceInputMete
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { COMPOSER_CIRCLE_BLUE, useComposerQuietInk } from "./ComposerRow";
+import { composerCircleLook } from "./composerLogic";
+import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
 const BAR_WIDTH = 3;
@@ -94,6 +102,8 @@ export function ComposerDictation(props: {
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const showsWaveform = recording && !metrics.accessibilitySize;
   const circle = metrics.circle;
+  const dark = useColorScheme() === "dark";
+  const done = composerCircleLook({ kind: "send", disabled: !props.canConfirm, busy: false, dark });
   return (
     <Animated.View
       entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
@@ -124,6 +134,8 @@ export function ComposerDictation(props: {
       >
         {showsWaveform ? (
           <>
+            {/* The system's recording mark: it is listening until Done or ×. */}
+            <View style={[styles.recording, { backgroundColor: MatterColors.red }]} />
             <Waveform levels={props.audioLevels} height={Math.round(metrics.text.lineHeight)} />
             <MText variant="callout" tabular style={[styles.time, { color: quietInk }]}>
               {time}
@@ -162,17 +174,11 @@ export function ComposerDictation(props: {
               width: circle,
               height: circle,
               borderRadius: circle / 2,
-              backgroundColor: COMPOSER_CIRCLE_BLUE,
-              opacity: props.canConfirm ? 1 : 0.4,
+              backgroundColor: done.fill,
             },
           ]}
         >
-          <MSymbol
-            name="checkmark"
-            size={metrics.circleGlyph}
-            weight="bold"
-            tintColor={MatterColors.white}
-          />
+          <MSymbol name="checkmark" size={metrics.circleGlyph} weight="bold" tintColor={done.ink} />
         </View>
       </Pressable>
     </Animated.View>
@@ -195,4 +201,5 @@ const styles = StyleSheet.create({
   },
   bar: { width: BAR_WIDTH, borderRadius: BAR_WIDTH / 2 },
   time: { minWidth: 36, textAlign: "right" },
+  recording: { width: 8, height: 8, borderRadius: 4 },
 });

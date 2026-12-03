@@ -35,6 +35,7 @@ import {
 import { CHAT_GROUND } from "./chatColors";
 import { ChatComposerDock } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
+import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { useMatterMotion } from "./chatMotion";
 import { ChatTranscript } from "./ChatTranscript";
 
@@ -151,6 +152,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
           onPreview={setPreview}
           onFarFromEndChange={setFarFromEnd}
         />
+        <ChatHeaderEdge />
         <ChatComposerDock
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}

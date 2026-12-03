@@ -10,19 +10,16 @@ import {
   View,
   type ColorValue,
 } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import type { ComposerCircleKind } from "./composerLogic";
+import { composerCircleLook, type ComposerCircleKind } from "./composerLogic";
 import { useComposerMotion } from "./composerMotion";
 import type { ComposerMetrics } from "./useComposerMetrics";
-
-/** Sleeve's muted blue, measured on its reference; it stays the same in dark mode. */
-export const COMPOSER_CIRCLE_BLUE = "#5B79A9";
 
 /** Sleeve's placeholder grey, a neutral one rather than the theme's blue-grey. */
 export const COMPOSER_QUIET_INK = { light: "#636363", dark: "#98989D" } as const;
@@ -86,12 +83,12 @@ function MicGlyph(props: { readonly size: number }) {
 // Sleeve's Voice Mode glyph is Hugeicons' audio-wave-01 (MIT): seven bars, the third tallest.
 const WAVE_PATH = "M9 3v18M6 7v10m6-11v12m3-9v6m3-8v10m3-6v2M3 11v2";
 
-function WaveGlyph(props: { readonly size: number }) {
+function WaveGlyph(props: { readonly size: number; readonly color: string }) {
   return (
     <Svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none">
       <Path
         d={WAVE_PATH}
-        stroke={MatterColors.white}
+        stroke={props.color}
         strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -190,18 +187,20 @@ export function ComposerQuietChip(props: {
   );
 }
 
-/** Compacting before the next send, as a quiet chip: tinted while it will compact. */
+/**
+ * The context window, as a quiet count: compacting before the next send is a toggle, shown the way
+ * iOS shows a toggled toolbar item, on a soft fill. Words stay in the card's grey either way, so
+ * the count never reads as a link.
+ */
 export function ComposerCompactChip(props: {
   readonly metrics: ComposerMetrics;
   readonly tokens: string;
   readonly compacts: boolean;
-  readonly tint: ColorValue;
   readonly disabled: boolean;
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
   const quietInk = useComposerQuietInk();
-  const ink = props.compacts ? props.tint : quietInk;
   return (
     <Pressable
       accessibilityRole="switch"
@@ -210,25 +209,37 @@ export function ComposerCompactChip(props: {
       disabled={props.disabled}
       onPress={props.onToggle}
       style={({ pressed }) => [
-        styles.chip,
+        styles.countTarget,
         { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : pressed ? 0.5 : 1 },
       ]}
     >
-      <MSymbol
-        name="arrow.down.right.and.arrow.up.left"
-        size={props.metrics.smallGlyph}
-        weight="medium"
-        tintColor={ink}
-      />
-      <MText
-        variant="subheadline"
-        weight="500"
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.6}
-        style={[styles.chipText, { color: ink }]}
+      <Animated.View
+        style={[
+          styles.count,
+          {
+            backgroundColor: props.compacts ? MatterColors.fill : "transparent",
+            transitionProperty: "backgroundColor",
+            transitionDuration: 160,
+          },
+        ]}
       >
-        {props.tokens}
-      </MText>
+        <MSymbol
+          name="arrow.down.right.and.arrow.up.left"
+          size={props.metrics.smallGlyph - 1}
+          weight="medium"
+          tintColor={quietInk}
+        />
+        <MText
+          variant="footnote"
+          weight="500"
+          tabular
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.6}
+          style={[styles.chipText, { color: quietInk }]}
+        >
+          {props.tokens}
+        </MText>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -262,16 +273,17 @@ export function ComposerMic(props: {
   );
 }
 
-const CIRCLE_GLYPH: Record<Exclude<ComposerCircleKind, "voice">, SFSymbol> = {
-  send: "arrow.up",
+const CIRCLE_SYMBOL: Record<"arrow" | "stop" | "play", SFSymbol> = {
+  arrow: "arrow.up",
   stop: "stop.fill",
-  resume: "play.fill",
+  play: "play.fill",
 };
 
 /**
- * The blue circle at row 2's end: Voice Mode on an empty draft, Send once there is text, Stop
- * while a run streams. The circle stays put and its glyph morphs (scale and fade on the default
- * spring; a fade under Reduce Motion).
+ * The circle at row 2's end: Voice Mode on an empty draft, Send once there is text, a spinner
+ * while the message is on its way, then Stop while the run streams. Each state has its own fill
+ * and glyph (`composerCircleLook`); the fill cross-fades and the glyph morphs (scale and fade on
+ * the default spring; a fade under Reduce Motion). It sinks a little under the finger.
  */
 export function ComposerCircle(props: {
   readonly kind: ComposerCircleKind;
@@ -288,54 +300,68 @@ export function ComposerCircle(props: {
   };
 }) {
   const motion = useComposerMotion();
+  const dark = useColorScheme() === "dark";
   const { metrics, kind } = props;
   const circle = metrics.circle;
+  const busy = props.busy === true;
+  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark });
+  const pressed = useSharedValue(0);
+  const press = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - 0.08 * pressed.get() }],
+  }));
+  const pressTo = (to: number) => {
+    if (motion.reduced) return;
+    pressed.set(withTiming(to, { duration: to === 1 ? 90 : 160 }));
+  };
   const button = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
       accessibilityHint={props.accessibilityHint}
-      accessibilityState={{ disabled: props.disabled, busy: props.busy === true }}
+      accessibilityState={{ disabled: props.disabled, busy }}
       disabled={props.disabled}
       onPress={props.onPress}
-      style={({ pressed }) => [
-        styles.center,
-        { width: metrics.target, height: metrics.target },
-        pressed ? styles.pressed : null,
-      ]}
+      onPressIn={() => pressTo(1)}
+      onPressOut={() => pressTo(0)}
+      style={[styles.center, { width: metrics.target, height: metrics.target }]}
     >
-      <View
+      <Animated.View
         style={[
           styles.center,
           {
             width: circle,
             height: circle,
             borderRadius: circle / 2,
-            backgroundColor: COMPOSER_CIRCLE_BLUE,
-            opacity: props.disabled ? 0.4 : 1,
+            backgroundColor: look.fill,
+            transitionProperty: "backgroundColor",
+            transitionDuration: 180,
+            transitionTimingFunction: "ease-out",
           },
+          press,
         ]}
       >
         <Animated.View
-          key={props.busy ? "busy" : kind}
+          key={look.glyph}
           entering={motion.glyphEntering}
           exiting={motion.glyphExiting}
           style={styles.glyph}
         >
-          {props.busy ? (
-            <ActivityIndicator size="small" color={MatterColors.white} />
-          ) : kind === "voice" ? (
-            <WaveGlyph size={Math.round(circle * 0.58)} />
+          {look.glyph === "spinner" ? (
+            <ActivityIndicator size="small" color={look.ink} />
+          ) : look.glyph === "wave" ? (
+            <WaveGlyph size={Math.round(circle * 0.58)} color={look.ink} />
           ) : (
             <MSymbol
-              name={CIRCLE_GLYPH[kind]}
-              size={kind === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph}
-              weight={kind === "send" ? "bold" : "semibold"}
-              tintColor={MatterColors.white}
+              name={CIRCLE_SYMBOL[look.glyph]}
+              size={
+                look.glyph === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph
+              }
+              weight={look.glyph === "arrow" ? "bold" : "semibold"}
+              tintColor={look.ink}
             />
           )}
         </Animated.View>
-      </View>
+      </Animated.View>
     </Pressable>
   );
   if (!props.menu || props.disabled) return button;
@@ -348,7 +374,6 @@ export function ComposerCircle(props: {
 
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.7, transform: [{ scale: 0.94 }] },
   glyph: {
     position: "absolute",
     top: 0,
@@ -369,4 +394,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   chipText: { flexShrink: 1 },
+  countTarget: { justifyContent: "center", paddingHorizontal: 4, minWidth: 0 },
+  count: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    minHeight: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    borderCurve: "continuous",
+  },
 });

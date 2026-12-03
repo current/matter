@@ -10,6 +10,7 @@ import {
   SUBHEADLINE_RAMP,
   buildModelMenuActions,
   buildPlusMenuActions,
+  composerCircleLook,
   composerControlHeight,
   composerEditorInset,
   composerEditorMetrics,
@@ -330,12 +331,12 @@ describe("Dynamic Type metrics", () => {
         maxLines: 4,
         maxHeight: 400,
       });
-    expect(metrics(0)).toEqual({ height: 44, scrollEnabled: false });
-    expect(metrics(22)).toEqual({ height: 44, scrollEnabled: false });
-    expect(metrics(66)).toEqual({ height: 88, scrollEnabled: false });
+    expect(metrics(0)).toEqual({ height: 44, scrollEnabled: false, frameHeight: 110 });
+    expect(metrics(22)).toEqual({ height: 44, scrollEnabled: false, frameHeight: 110 });
+    expect(metrics(66)).toEqual({ height: 88, scrollEnabled: false, frameHeight: 110 });
     // The native editor reports four lines for any longer text, so the cap itself scrolls.
-    expect(metrics(88)).toEqual({ height: 110, scrollEnabled: true });
-    expect(metrics(400)).toEqual({ height: 110, scrollEnabled: true });
+    expect(metrics(88)).toEqual({ height: 110, scrollEnabled: true, frameHeight: 110 });
+    expect(metrics(400)).toEqual({ height: 110, scrollEnabled: true, frameHeight: 110 });
   });
 
   it("caps the editor below its line limit when the window is short", () => {
@@ -348,7 +349,7 @@ describe("Dynamic Type metrics", () => {
         maxLines: 6,
         maxHeight: 200,
       }),
-    ).toEqual({ height: 200, scrollEnabled: true });
+    ).toEqual({ height: 200, scrollEnabled: true, frameHeight: 200 });
   });
 });
 
@@ -373,5 +374,42 @@ describe("withoutContextTokens", () => {
   it("keeps tokens it wasn't asked to drop", () => {
     const doc = token("d", "file");
     expect(withoutContextTokens(`${token("a")} ${doc}`, ids)).toBe(doc);
+  });
+});
+
+describe("composerCircleLook", () => {
+  const look = (input: Partial<Parameters<typeof composerCircleLook>[0]>) =>
+    composerCircleLook({ kind: "send", disabled: false, busy: false, dark: false, ...input });
+
+  it("fills a ready send with the ink, so it never reads as disabled", () => {
+    expect(look({})).toEqual({ fill: "#1C1C1E", ink: "#FFFFFF", glyph: "arrow" });
+    expect(look({ dark: true })).toEqual({ fill: "#F2F2F7", ink: "#000000", glyph: "arrow" });
+  });
+
+  it("greys an empty or blocked send", () => {
+    expect(look({ disabled: true })).toEqual({ fill: "#E5E5EA", ink: "#AEAEB2", glyph: "arrow" });
+  });
+
+  it("keeps the ink fill while a send is in flight, with a spinner", () => {
+    expect(look({ disabled: true, busy: true })).toEqual({
+      fill: "#1C1C1E",
+      ink: "#FFFFFF",
+      glyph: "spinner",
+    });
+  });
+
+  it("draws stop and resume as ink circles with their own glyphs", () => {
+    expect(look({ kind: "stop" }).glyph).toBe("stop");
+    expect(look({ kind: "resume" }).glyph).toBe("play");
+    expect(look({ kind: "stop" }).fill).toBe(look({}).fill);
+  });
+
+  it("keeps Voice Mode blue with a white wave, grey when unavailable", () => {
+    expect(look({ kind: "voice" })).toEqual({ fill: "#5B79A9", ink: "#FFFFFF", glyph: "wave" });
+    expect(look({ kind: "voice", disabled: true, dark: true })).toEqual({
+      fill: "#2C2C2E",
+      ink: "#636366",
+      glyph: "wave",
+    });
   });
 });
