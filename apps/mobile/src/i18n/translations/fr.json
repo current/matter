@@ -13663,9 +13663,107 @@
       }
     ]
   ],
-  "c25a10bc2e13fccf": "Canvas Is Coming",
-  "371ebbe266f1bbe2": "Browsing and commenting on your designs is coming to this interface.",
-  "a14cb98489aaf098": "Matter Design is on",
+  "5f155af7f164baae": "Matter Design was turned off on this machine. Turn it back on in Settings → Add-ons there.",
+  "6953fbaf3f38d6f8": ["Couldn’t read this machine’s designs: ", ["error"]],
+  "688b18b22b909ec2": [
+    "No designs on ",
+    ["machine"],
+    " yet. Ask an agent to design something, or start one on that machine."
+  ],
+  "aa75fbca9003283d": ["Showing the last list read. ", ["error"]],
+  "1a3cc4b384039274": "Matter Design Is Off",
+  "e405010f587f52c0": "Turn on Matter Design in Settings → Add-ons on your machine, then come back to browse and comment on its designs here.",
+  "fe27d7dea47bc13f": "No Designs Yet",
+  "27bd382e065ba946": "Designs your agents make in Matter Design show up here.",
+  "a5ac201b5a699141": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " frame"],
+        "other": [["count"], " frames"]
+      }
+    ]
+  ],
+  "9077b42c6fe32d46": [["frames"], " · ", ["time"]],
+  "61fa35f7f6ae7ab2": [["title"], ", ", ["detail"]],
+  "a84979df63307213": "Couldn’t Post the Comment",
+  "a7d8e77a5684164b": "Couldn’t Send the Reply",
+  "d7710829d1fd4db6": "Couldn’t Update the Comment",
+  "720adfae972196cd": "Post",
+  "8b92c6afeddb403f": "Send & Ask",
+  "8d847813655f9c98": "Send",
+  "5e282788880426ea": "Resolve",
+  "38b2af1f31c29c4e": "Reopen",
+  "c100f67c096f4e91": "Discard This Comment?",
+  "d00799814234027c": "What you typed will be lost.",
+  "17ae49a1c53d1576": "Keep Editing",
+  "a76d8832b9928965": "Discard",
+  "09632c98d97e062c": "Comment Not Found",
+  "6ee8e7f72aadb0a7": "It may have been deleted on the canvas.",
+  "9d144faab6dcf498": "No chat has worked on this design yet, so there is no agent to ask.",
+  "27b3fa19f47c0dd3": ["Sends the comment to ", ["chat"], " too, which starts a turn there."],
+  "a0c0ac6724047d6b": "the design’s chat",
+  "1ad0367a2316ab08": ["Also send it to ", ["chat"], "."],
+  "9c8078301b2690f3": "Resolved. Reopen it to keep the conversation going.",
+  "6ab3692ae3b9fe84": ["Asked the agent ", ["time"], " ago."],
+  "30f6db03422ec848": "Comment",
+  "9a726dafca1759f6": "Reply",
+  "687d9e0b04e5d23e": "Add a comment",
+  "955fcb1dfe41a034": "Ask the Agent",
+  "55e9c2b884f3bc26": "You",
+  "d78247d5e06f9a7f": "Agent",
+  "b37504b0506720eb": "Couldn’t Read the Comments",
+  "9bddbff7ef8c9404": "Deleted frame",
+  "bc8ccbc339c3b31e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reply"],
+        "other": [["count"], " replies"]
+      }
+    ]
+  ],
+  "9d8cdb530dc5ef2e": ["Pin ", ["number"], ", unread replies"],
+  "c7640e4a50d49ea3": ["Pin ", ["number"]],
+  "33db9717f03232b4": "Unread",
+  "c957968c678bcf0e": ["Couldn’t refresh, so this is the last copy read: ", ["error"]],
+  "ebf6b36368f518d9": "No Comments",
+  "765db62085293b3d": "Open a frame and touch and hold anywhere on it to leave a comment.",
+  "adad901b59c67ff6": "Touch and hold anywhere on the frame to leave a comment.",
+  "420b33435d137cc5": "Open",
+  "f463f33c481d2911": "Resolved",
+  "d4e5370c1e612d09": "Mode",
+  "4be078020ac9cd30": "Show In",
+  "2647ceeca6888bb1": "This frame’s mode",
+  "da6f6b6621828e06": "Comments",
+  "7b97cda08d8e9275": ["Comments, ", ["count"], " open"],
+  "a2296889a92c7329": "Couldn’t Open This Frame",
+  "fa7fa5e724413fa0": ["Comment ", ["number"], ", unread replies"],
+  "106072f2a7244f54": ["Comment ", ["number"]],
+  "e9b83417f8007cbc": [["frame"], ", a frame of ", ["work"], ". Pinch to zoom."],
+  "3876b6e9d81e3961": "Couldn’t Open This Design",
+  "0f21cefcf834a0f6": "Nothing on this page yet.",
+  "75cc4bd8984ab8a2": "No Frames Yet",
+  "91be31f3c20b9047": "Frames an agent or you draw on this design show up here.",
+  "21949c59a1c14a11": [
+    ["size"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comment"],
+        "other": [["count"], " comments"]
+      }
+    ]
+  ],
+  "574aaaac67ae69b7": [["title"], ", ", ["detail"], ", unread replies"],
+  "fb5c8f81e8083f72": "Canvas",
+  "e6cff966a5af289a": "Comments",
+  "28c764d192d6f933": "New Comment",
+  "22ee2f212031762d": "Comment",
   "ba05a3976fb5cc66": "Save Image",
   "f747c8b786a53648": "Automation",
   "4faff3377cba96cf": "Agent",
@@ -13686,7 +13784,6 @@
   ],
   "c39f8c832a963deb": "Actions for this message",
   "ac0528f71338a957": "Select Text",
-  "9a726dafca1759f6": "Reply",
   "63bcbc2793efea94": ["In reply to ", ["author"], ": ", ["excerpt"]],
   "763b7afcff6e9a51": "Shows the quoted message",
   "70f3aa25e0cb560f": [
@@ -13725,7 +13822,6 @@
   "cbc8c349c33c0b8b": "More",
   "0d765f52cb8612ee": ["Pull Request #", ["number"]],
   "b549063c5ec364d3": "Step",
-  "33db9717f03232b4": "Unread",
   "0a00af34f16c12bb": "Unread chats inside",
   "d70be6c583b0c8c9": "Couldn’t Load Older Chats. Try Again.",
   "d9ab546500559f8d": [
@@ -13798,7 +13894,6 @@
   "0f1909a227fab25a": "Talk with the agent hands-free",
   "bbf9419b8e6f5802": "Home",
   "923f23c203c37117": "Tasks",
-  "fb5c8f81e8083f72": "Canvas",
   "30c41e21bd8c338b": "Search chats",
   "0c302dc2fe6fada0": ["Hey ", ["name"], ","],
   "439a52cb83ba20aa": "Hey there,",
@@ -14092,8 +14187,6 @@
   "25105124ef9b1300": "It may have been deleted on another device.",
   "00a00acea1956c96": "Couldn’t Add the Task",
   "94446adec3ac3232": "Discard This Task?",
-  "d00799814234027c": "What you typed will be lost.",
-  "17ae49a1c53d1576": "Keep Editing",
   "971f0dd3ab5cfb80": "Discard",
   "2917bd784a2f2876": "Couldn’t Save the Task",
   "5a1ca63ec0a1464f": "Couldn’t Delete the Task",
@@ -14135,7 +14228,6 @@
   "20236f33bc2e30b7": "In Progress",
   "53f76f21e5424c9e": "In Review",
   "977ebd795e9e8290": "Done",
-  "8a69e47e8a687906": "Open in Classic Interface",
   "45b9b0961aee2e5a": "No Machines",
   "a2d820feb500b360": "Add or turn on a machine to see its providers’ usage limits.",
   "ceca1d9150a8f926": "Usage limits show once one of your machines is reachable.",

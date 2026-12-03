@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useMatterDesignMachines } from "../api/matterDesign";
-import { CanvasScreen } from "../canvas/CanvasScreen";
+import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
@@ -18,7 +18,6 @@ import { UsageScreen } from "../usage/UsageScreen";
 import { createMatterShellNavigator, isRegularShell } from "./createMatterShellNavigator";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import type {
-  CanvasStackParamList,
   ChatsStackParamList,
   MatterShellParamList,
   PullRequestsStackParamList,
@@ -28,7 +27,6 @@ import { pageOptions, rootPageOptions } from "./matterScreenOptions";
 
 const Shell = createMatterShellNavigator<MatterShellParamList>();
 const ChatsStack = createV5StackNavigator<ChatsStackParamList>();
-const CanvasStack = createV5StackNavigator<CanvasStackParamList>();
 const PullRequestsStack = createV5StackNavigator<PullRequestsStackParamList>();
 const UsageStack = createV5StackNavigator<UsageStackParamList>();
 
@@ -58,19 +56,6 @@ function ChatsTab() {
         options={{ ...pageOptions(gt`Usage`), headerLargeTitle: true }}
       />
     </ChatsStack.Navigator>
-  );
-}
-
-function CanvasTab() {
-  const gt = useGT();
-  return (
-    <CanvasStack.Navigator>
-      <CanvasStack.Screen
-        name="Canvas"
-        component={CanvasScreen}
-        options={rootPageOptions(gt`Canvas`)}
-      />
-    </CanvasStack.Navigator>
   );
 }
 
@@ -149,7 +134,7 @@ export function MatterShell() {
       {design.machines.length > 0 ? (
         <Shell.Screen
           name="CanvasTab"
-          component={CanvasTab}
+          component={MatterCanvasTab}
           options={{
             title: gt`Canvas`,
             icon: "square.on.square.dashed",
