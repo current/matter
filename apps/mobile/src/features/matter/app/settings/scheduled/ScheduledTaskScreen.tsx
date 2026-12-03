@@ -183,7 +183,13 @@ export function ScheduledTaskScreen() {
     disabled: saving,
   });
 
-  usePreventRemove(hasChanges || saving, ({ data }) => {
+  const dirty = hasChanges || saving;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sheet's swipe is the parent stack's native option; it closes only while there is nothing to lose
+  useLayoutEffect(() => {
+    navigation.getParent()?.setOptions({ gestureEnabled: !dirty });
+  }, [navigation, dirty]);
+
+  usePreventRemove(dirty, ({ data }) => {
     if (saved.current) {
       navigation.dispatch(data.action);
       return;
@@ -537,7 +543,7 @@ function TaskForm(props: {
   };
   const onSave = useEffectEvent(() => void save());
 
-  const title = draft.task ? gt("Edit Task") : gt("New Task");
+  const title = draft.task ? gt("Edit Scheduled Task") : gt("New Scheduled Task");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({

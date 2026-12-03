@@ -36,8 +36,8 @@ const SHEET_OPTIONS = {
   presentation: "formSheet",
   headerShown: false,
   sheetAllowedDetents: [1],
-  // Cancel is the way out, so a stray drag can't drop a half-written task.
-  gestureEnabled: false,
+  // The editor turns the swipe off while it holds unsaved changes.
+  gestureEnabled: true,
   contentStyle: { backgroundColor: MatterColors.groupedBackground },
 } as NativeStackNavigationOptions;
 

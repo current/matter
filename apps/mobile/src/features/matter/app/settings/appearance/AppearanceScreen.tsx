@@ -1,6 +1,6 @@
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { AppText } from "../../../../../components/ui/AppText";
 import {
@@ -68,14 +68,28 @@ function ColorSchemeSection() {
     { value: "light", label: gt("Light", { $context: "light appearance" }) },
     { value: "dark", label: gt("Dark", { $context: "dark appearance" }) },
   ];
+  // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
+  const large = useWindowDimensions().fontScale >= 1.6;
   return (
     <MSection header={gt("Color Scheme")}>
-      <MSegmentedRow
-        choices={choices}
-        selected={themeMode}
-        disabled={!isReady}
-        onSelect={setThemeMode}
-      />
+      {large ? (
+        choices.map((choice) => (
+          <MCheckRow
+            key={choice.value}
+            title={choice.label}
+            checked={themeMode === choice.value}
+            disabled={!isReady}
+            onPress={() => setThemeMode(choice.value)}
+          />
+        ))
+      ) : (
+        <MSegmentedRow
+          choices={choices}
+          selected={themeMode}
+          disabled={!isReady}
+          onSelect={setThemeMode}
+        />
+      )}
     </MSection>
   );
 }
