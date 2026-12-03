@@ -8,6 +8,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
+import { m } from "../../../../../i18n/messages";
 import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
 import { chatAiStatusPhase } from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
@@ -64,7 +65,7 @@ const subagent = (id: string, status: OrchestrationV2TurnItem["status"]) =>
     prompt: "Look",
   }) as unknown as OrchestrationV2TurnItem;
 
-const resolve = (message: string) => message;
+const resolve = m;
 
 describe("approvalOptions", () => {
   it("offers Allow, Allow for This Chat and Deny when the provider names none", () => {

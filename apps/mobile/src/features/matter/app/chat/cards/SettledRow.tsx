@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../../ui/tokens";
+import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
+import { useWorkLane } from "./workLane";
 
 const TONES = {
   green: MatterColors.green,
@@ -26,7 +27,7 @@ export function SettledRow(props: {
   readonly children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const scale = useMatterGlyphScale();
+  const { glyph, lane, gap } = useWorkLane();
   const large = useAccessibilityTextSize();
   const opens = props.children !== undefined || Boolean(props.detail);
   return (
@@ -41,10 +42,10 @@ export function SettledRow(props: {
           selectionHaptic();
           setOpen((value) => !value);
         }}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
+        style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >
-        <View style={[styles.glyph, { width: 15 * scale }]}>
-          <MSymbol name={props.symbol} size={13 * scale} tintColor={TONES[props.tone]} />
+        <View style={[styles.glyph, { width: lane }]}>
+          <MSymbol name={props.symbol} size={glyph} tintColor={TONES[props.tone]} />
         </View>
         <MText
           variant="footnote"
@@ -59,7 +60,7 @@ export function SettledRow(props: {
         </MText>
       </Pressable>
       {open ? (
-        <View style={[styles.body, { paddingLeft: 15 * scale + 8 }]}>
+        <View style={[styles.body, { paddingLeft: lane + gap }]}>
           {props.children ??
             (props.detail ? (
               <MText variant="footnote" color="secondaryLabel" selectable>
@@ -73,7 +74,7 @@ export function SettledRow(props: {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
+  row: { flexDirection: "row", alignItems: "center", minHeight: 32 },
   glyph: { alignItems: "center" },
   text: { flexShrink: 1 },
   body: { paddingBottom: 6, gap: 6 },

@@ -36,7 +36,7 @@ export function useApprovalResponder(thread: ScopedThreadRef, requestId: Runtime
     }
     if (isAtomCommandInterrupted(result)) return;
     errorHaptic();
-    setError(gt("Couldn't send your answer. Try again."));
+    setError(gt`Couldn't send your answer. Try again.`);
   };
   return { responding, sent, error, onRespond };
 }

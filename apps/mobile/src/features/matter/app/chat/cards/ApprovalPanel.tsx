@@ -8,9 +8,9 @@ import {
   type ThreadPendingApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { ProviderApprovalDecision, ProviderApprovalOption } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
 import { MSymbol } from "../../ui/MSymbol";
@@ -28,7 +28,8 @@ import {
   approvalOptions,
   isRefusalDecision,
 } from "./approvalOptions";
-import { CardHeader, CardSurface } from "./cardSurface";
+import { CardHeader, CardNote, CardSurface } from "./cardSurface";
+import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
 import type { OperateAccess } from "./operateAccess";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
@@ -60,12 +61,11 @@ export function ApprovalPanel(props: {
   const sent = props.sent ?? null;
   const disabled =
     !live || props.access !== "granted" || props.responding !== null || sent !== null;
-  const title = approval.pushHooks
-    ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-    : m(APPROVAL_TITLES[approval.requestKind]);
-  const caption = props.from
-    ? gt("From {agent}", { agent: props.from })
-    : (approval.appName ?? null);
+  const title =
+    (approval.pushHooks
+      ? m(PUSH_HOOKS_APPROVAL_QUESTION)
+      : m(APPROVAL_TITLES[approval.requestKind])) ?? "";
+  const caption = props.from ? gt`From ${{ agent: props.from }}` : (approval.appName ?? null);
   const detail = !approval.pushHooks && approval.detail ? approvalTextParts(approval.detail) : null;
 
   return (
@@ -85,7 +85,11 @@ export function ApprovalPanel(props: {
                 {row.label}
               </MText>
               <View style={styles.well}>
-                <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+                <Text
+                  selectable
+                  maxFontSizeMultiplier={MONO_MAX_SCALE}
+                  style={[styles.code, { color: MatterColors.label }]}
+                >
                   {row.name ? `${row.name}  ` : null}
                   {row.code}
                 </Text>
@@ -98,21 +102,26 @@ export function ApprovalPanel(props: {
         <View style={styles.well}>
           {detail.hiddenLength > 0 ? (
             <>
-              <ScrollView style={styles.longText} nestedScrollEnabled>
+              <ScrollWell maxHeight={200}>
                 <ApprovalText parts={detail.parts} />
-              </ScrollView>
+              </ScrollWell>
               <MText variant="footnote" color="secondaryLabel" style={styles.gapNote}>
-                {gt(
-                  "{count, plural, one {… {hidden} character in the middle is not shown.} other {… {hidden} characters in the middle are not shown.}} The text ends with:",
-                  { count: detail.hiddenLength, hidden: detail.hiddenLength.toLocaleString() },
-                )}
+                {gt`${plural(
+                  { count: detail.hiddenLength },
+                  {
+                    one: part`… ${{ hidden: detail.hiddenLength.toLocaleString() }} character in the middle is not shown.`,
+                    other: part`… ${{ hidden: detail.hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                  },
+                )} The text ends with:`}
               </MText>
-              <ApprovalText parts={detail.tail} />
+              <ScrollWell maxHeight={120}>
+                <ApprovalText parts={detail.tail} />
+              </ScrollWell>
             </>
           ) : (
-            <ScrollView style={styles.longText} nestedScrollEnabled>
+            <ScrollWell maxHeight={200}>
               <ApprovalText parts={detail.parts} />
-            </ScrollView>
+            </ScrollWell>
           )}
         </View>
       ) : null}
@@ -140,22 +149,21 @@ export function ApprovalPanel(props: {
         </Pressable>
       ) : null}
       {warning ? (
-        <MText variant="footnote" style={{ color: MatterColors.orange }}>
-          {warning}
-        </MText>
+        <View style={styles.warning}>
+          <MSymbol name="exclamationmark.triangle.fill" size={13} tintColor={MatterColors.orange} />
+          <MText variant="footnote" color="label" style={styles.warningText}>
+            {warning}
+          </MText>
+        </View>
       ) : null}
       {!live ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("The agent that asked has stopped. Stop or restart the chat to continue.")}
-        </MText>
+        <CardNote>
+          {gt`The agent that asked has stopped. Stop or restart the chat to continue.`}
+        </CardNote>
       ) : props.access === "denied" ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("This connection can't answer approvals.")}
-        </MText>
+        <CardNote>{gt`This connection can't answer approvals.`}</CardNote>
       ) : props.access === "connecting" ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("Waiting for this chat's machine to connect.")}
-        </MText>
+        <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       {layout.kind === "pair" ? (
         <View style={styles.pair}>
@@ -227,10 +235,9 @@ function ApprovalButton(props: {
       accessibilityRole="button"
       accessibilityLabel={
         props.sent
-          ? gt("{answer}, sent", {
-              answer: props.option.label,
-              $context: "an approval answer that reached the agent",
-            })
+          ? gt({
+              context: "an approval answer that reached the agent",
+            })`${{ answer: props.option.label }}, sent`
           : props.option.label
       }
       accessibilityState={{ disabled: props.disabled, busy: props.responding }}
@@ -259,7 +266,7 @@ function ApprovalButton(props: {
             tintColor={ink}
           />
           <MText variant="body" weight="600" style={{ color: ink }}>
-            {gt("Sent", { $context: "an answer that reached the agent" })}
+            {gt({ context: "an answer that reached the agent" })`Sent`}
           </MText>
         </View>
       ) : (
@@ -278,7 +285,11 @@ function ApprovalButton(props: {
 
 function ApprovalText(props: { readonly parts: ReadonlyArray<ApprovalTextPart> }) {
   return (
-    <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+    <Text
+      selectable
+      maxFontSizeMultiplier={MONO_MAX_SCALE}
+      style={[styles.code, { color: MatterColors.label }]}
+    >
       {props.parts.map((part, index) =>
         part.named ? (
           // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
@@ -303,7 +314,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  longText: { maxHeight: 200 },
+  warning: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  warningText: { flex: 1, minWidth: 0 },
   code: { fontFamily: MONO, fontSize: 14, lineHeight: 20 },
   gapNote: { paddingVertical: 6 },
   explained: { paddingTop: 4 },

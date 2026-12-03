@@ -1,6 +1,13 @@
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type ColorValue,
+  type ViewStyle,
+} from "react-native";
 
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -116,6 +123,18 @@ export function CardRow(props: {
 }
 
 /** A hairline between card rows, starting at the text column as UIKit insets separators. */
+/** A card's one-line state under its content; `busy` leads it with a spinner while it waits. */
+export function CardNote(props: { readonly busy?: boolean; readonly children: ReactNode }) {
+  return (
+    <View style={styles.note}>
+      {props.busy ? <ActivityIndicator size="small" /> : null}
+      <MText variant="footnote" color="secondaryLabel" style={styles.noteText}>
+        {props.children}
+      </MText>
+    </View>
+  );
+}
+
 export function CardSeparator(props: { readonly inset: number }) {
   return <View style={[styles.separator, { marginLeft: props.inset }]} />;
 }
@@ -129,6 +148,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   header: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
+  note: { flexDirection: "row", alignItems: "center", gap: 8 },
+  noteText: { flex: 1, minWidth: 0 },
   tile: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
   headerText: { flex: 1, minWidth: 0 },
   headerStack: { gap: 4, alignItems: "flex-start" },

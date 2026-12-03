@@ -19,8 +19,9 @@ import { useVisibleSecondClock } from "../../../../threads/use-visible-second-cl
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useMatterGlyphScale } from "../../ui/tokens";
+import { MatterColors } from "../../ui/tokens";
 import { chatAiStatusPhase } from "./chatAiStatus";
+import { useWorkLane } from "./workLane";
 
 const SWAP_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 
@@ -77,7 +78,6 @@ function LiveStatus(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const scale = useMatterGlyphScale();
   const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread));
   const phase = useHeldValue(
     chatAiStatusPhase(entries, { awaitingUser: props.awaitingUser }),
@@ -95,17 +95,17 @@ function LiveStatus(props: {
       ? null
       : seconds > 0
         ? formatDuration(seconds * 1000, m)
-        : gt("{seconds}s", { seconds: 0 });
-  const glyph = 15 * scale;
+        : gt`${{ seconds: 0 }}s`;
+  const { glyph, lane, gap } = useWorkLane();
   return (
     <View
       accessible
-      accessibilityLabel={elapsed ? gt("{status}, {elapsed}", { status: label, elapsed }) : label}
-      style={styles.row}
+      accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
+      style={[styles.row, { gap }]}
     >
-      <Animated.View key={phase} entering={SWAP_IN} style={[styles.glyph, { width: glyph + 4 }]}>
+      <Animated.View key={phase} entering={SWAP_IN} style={[styles.glyph, { width: lane }]}>
         {phase === "input" ? (
-          <View style={[styles.dot, { width: 8 * scale, height: 8 * scale }]} />
+          <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
         ) : (
           <MSymbol name={PHASE_SYMBOLS[phase]} size={glyph} color="secondaryLabel" />
         )}
@@ -120,7 +120,7 @@ function LiveStatus(props: {
         </MText>
       </Animated.View>
       {elapsed ? (
-        <MText variant="footnote" color="tertiaryLabel" tabular>
+        <MText variant="footnote" color="secondaryLabel" tabular>
           {elapsed}
         </MText>
       ) : null}
@@ -129,7 +129,7 @@ function LiveStatus(props: {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingTop: 4 },
+  row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
   glyph: { alignItems: "center", justifyContent: "center" },
   dot: { borderRadius: 99, backgroundColor: MatterColors.orange },
   label: { flexShrink: 1 },
