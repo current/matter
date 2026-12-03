@@ -202,6 +202,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
 
   return (
     <div
+      data-matter-terminal-drawer=""
       className={cn(
         "grid shrink-0 overflow-clip",
         active ? (expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]") : "hidden",
