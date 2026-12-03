@@ -24,14 +24,12 @@ export const matterNavigationRef = createNavigationContainerRef<MatterRootParamL
 
 /** Same paths as the classic app, so notifications, widgets, shortcuts and old links still land. */
 const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
-  // A linked chat or page opens over the tabs, with its stack's root beneath it to go back to.
+  // A linked chat or page opens over the shell, with Home beneath it to go back to.
   initialRouteName: "Main",
   screens: {
     Main: {
       screens: {
-        ChatsTab: {
-          screens: { Chats: "", PullRequests: "pull-requests", Usage: "usage" },
-        },
+        HomeTab: "",
         TasksTab: { screens: { Tasks: "tasks" } },
         CanvasTab: { screens: { Canvas: "canvas" } },
         SettingsTab: {
@@ -39,13 +37,43 @@ const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
             Settings: "settings",
             Machines: "settings/environments",
             Machine: "settings/environments/:environmentId",
+            MachinePermissions: "settings/environments/:environmentId/permissions",
+            Maintenance: "settings/maintenance",
+            MatterConnect: "settings/matter-connect",
             Developer: "settings/developer",
+            Usage: "settings/usage",
+            Appearance: "settings/appearance",
+            Language: "settings/language",
+            Keyboard: "settings/keyboard",
+            ChatBehavior: "settings/follow-ups",
+            General: "settings/general",
+            Notifications: "settings/notifications",
+            Voice: { path: "settings/voice", alias: ["settings/microphone"] },
+            Labs: "settings/labs",
+            Diagnostics: "settings/diagnostics",
+            Storage: "settings/client-storage",
+            Licenses: "settings/open-source-licenses",
+            License: "settings/open-source-licenses/:entryKey",
+            Legal: "settings/legal",
+            About: "settings/about",
+            Providers: "settings/provider-accounts",
+            Threads: {
+              path: "settings/new-threads",
+              alias: ["settings/agent-behavior", "settings/thread-preferences"],
+            },
+            Worktrees: "settings/worktrees",
+            SourceControl: "settings/source-control",
+            Projects: "settings/project",
+            ScheduledTasks: "settings/scheduled-tasks",
+            ScheduledTaskSheet: { screens: { ScheduledTask: "settings/scheduled-tasks/new" } },
           },
         },
-        SearchTab: { screens: { Search: "search" } },
       },
     },
     Chat: "threads/:environmentId/:threadId",
+    Search: "search",
+    PullRequests: "pull-requests",
+    Usage: "usage",
     PairMachine: { path: "connections/new", alias: ["settings/environment-new"] },
   },
 };
@@ -58,10 +86,7 @@ type LinkState = PartialState<NavigationState>;
 
 // React Navigation types `initialRouteName` only one navigator deep, so a link to a page below a
 // tab's root gets that root put beneath it here, to go back to.
-const STACK_ROOTS: Readonly<Record<string, string>> = {
-  ChatsTab: "Chats",
-  SettingsTab: "Settings",
-};
+const STACK_ROOTS: Readonly<Record<string, string>> = { SettingsTab: "Settings" };
 
 function withStackRoots(state: LinkState): LinkState {
   return {
@@ -87,8 +112,8 @@ function pairRouteParams(state: LinkState | undefined): PairMachineParams | null
   return route ? ((route.params ?? {}) as PairMachineParams) : null;
 }
 
-// Pages only the classic app has (a chat's terminal, Settings → About, the New Chat quick action)
-// open the nearest page this app has above them.
+// Pages only the classic app has (a chat's terminal, the New Chat quick action) open the nearest
+// page this app has above them.
 function stateFromKnownPath(path: string): LinkState | undefined {
   const state = getStateFromPath<MatterRootParamList>(path, config) as LinkState | undefined;
   if (state) return state;
@@ -172,7 +197,7 @@ export function linkToMatterPath(href: string): void {
 
 /**
  * The pathname notifications compare against, to stay quiet for the chat on screen: a pushed chat,
- * or the one open beside the list at regular width.
+ * or the one open beside the drawer's list at regular width.
  */
 export function matterPathnameFromState(state: NavigationState | undefined): string {
   const chat = focusedChat(state);
@@ -188,6 +213,6 @@ function focusedChat(state: NavigationState | undefined): ChatParams | null {
       ? { environmentId: params.environmentId, threadId: params.threadId }
       : null;
   }
-  if (route.name === "Chats") return params?.selected ?? null;
+  if (route.name === "HomeTab") return params?.selected ?? null;
   return focusedChat(route.state as NavigationState | undefined);
 }
