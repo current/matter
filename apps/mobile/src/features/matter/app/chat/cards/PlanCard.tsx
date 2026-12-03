@@ -2,7 +2,7 @@ import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-par
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, PlanId } from "@t3tools/contracts";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -66,14 +66,14 @@ function PlanOverview(props: { readonly item: PlanItem }) {
   const approvable = status === "active" && !working && !awaitingUser;
   const caption =
     status === "writing"
-      ? gt("Writing plan…")
+      ? gt`Writing plan…`
       : status === "completed"
-        ? gt("Approved", { $context: "a proposed plan the user approved" })
+        ? gt({ context: "a proposed plan the user approved" })`Approved`
         : status === "superseded"
-          ? gt("Replaced by a newer plan")
-          : gt("Proposed plan");
+          ? gt`Replaced by a newer plan`
+          : gt`Proposed plan`;
   const tint = status === "completed" ? MatterColors.green : MatterColors.indigo;
-  const title = overview.title ?? gt("Plan", { $context: "noun, an agent's proposed plan" });
+  const title = overview.title ?? gt({ context: "noun, an agent's proposed plan" })`Plan`;
 
   return (
     <CardSurface>
@@ -108,9 +108,13 @@ function PlanOverview(props: { readonly item: PlanItem }) {
               color="secondaryLabel"
               style={{ paddingLeft: 16 * Math.min(scale, 1.6) + 10 }}
             >
-              {gt("{count, plural, one {# more step} other {# more steps}}", {
-                count: steps.length - SHOWN_STEPS,
-              })}
+              {gt`${plural(
+                { count: steps.length - SHOWN_STEPS },
+                {
+                  one: part`${{ count: steps.length - SHOWN_STEPS }} more step`,
+                  other: part`${{ count: steps.length - SHOWN_STEPS }} more steps`,
+                },
+              )}`}
             </MText>
           ) : null}
         </View>
@@ -118,7 +122,7 @@ function PlanOverview(props: { readonly item: PlanItem }) {
       <View style={styles.actions}>
         <CapsuleButton
           style={styles.slot}
-          title={gt("View Plan")}
+          title={gt`View Plan`}
           variant="tinted"
           disabled={status === "writing"}
           onPress={() => {
@@ -171,7 +175,7 @@ function PlanApproveButton(props: {
   return (
     <View style={[styles.slot, styles.approve]}>
       <CapsuleButton
-        title={gt("Approve", { $context: "verb, approves the agent's plan and starts it" })}
+        title={gt({ context: "verb, approves the agent's plan and starts it" })`Approve`}
         variant="filled"
         loading={approving}
         disabled={approve === null}
@@ -194,7 +198,7 @@ function PlanApproveButton(props: {
       />
       {failed ? (
         <MText variant="footnote" color="red" accessibilityRole="alert">
-          {gt("Couldn't start the plan. Try again.")}
+          {gt`Couldn't start the plan. Try again.`}
         </MText>
       ) : null}
     </View>
@@ -243,7 +247,7 @@ function CapsuleButton(props: {
   );
 }
 
-/** The whole plan on a page sheet, as Mail opens a message: Done to close, Approve beside it. */
+/** The whole plan on a page sheet: Done to close, Approve at its end, once it has been read. */
 function PlanSheet(props: {
   readonly open: boolean;
   readonly title: string;
@@ -271,7 +275,7 @@ function PlanSheet(props: {
             style={({ pressed }) => [styles.sheetDone, { opacity: pressed ? 0.6 : 1 }]}
           >
             <MText variant="body" weight="600" style={{ color: tint }}>
-              {gt("Done", { $context: "closes a sheet" })}
+              {gt({ context: "closes a sheet" })`Done`}
             </MText>
           </Pressable>
         </View>

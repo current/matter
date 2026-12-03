@@ -59,7 +59,7 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
         <SettledRow
           symbol="checkmark.shield"
           tone="green"
-          label={gt("Allowed", { $context: "a settled approval the user allowed" })}
+          label={gt({ context: "a settled approval the user allowed" })`Allowed`}
           detail={what}
         />
       );
@@ -68,17 +68,17 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
         <SettledRow
           symbol="xmark.shield"
           tone="red"
-          label={gt("Denied", { $context: "a settled approval the user denied" })}
+          label={gt({ context: "a settled approval the user denied" })`Denied`}
           detail={request?.feedback ? `${what}\n${request.feedback}` : what}
         />
       );
     case "expired":
       return (
-        <SettledRow symbol="clock" tone="secondary" label={gt("Approval expired")} detail={what} />
+        <SettledRow symbol="clock" tone="secondary" label={gt`Approval expired`} detail={what} />
       );
     case "closed":
       return (
-        <SettledRow symbol="shield" tone="secondary" label={gt("Approval closed")} detail={what} />
+        <SettledRow symbol="shield" tone="secondary" label={gt`Approval closed`} detail={what} />
       );
   }
 }

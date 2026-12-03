@@ -1,6 +1,6 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
 import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -34,7 +34,7 @@ import {
   useMatterTintFill,
   useMatterTintOnFill,
 } from "../../ui/tokens";
-import { CardHeader, CardRow, CardSeparator, CardSurface } from "./cardSurface";
+import { CardHeader, CardNote, CardRow, CardSeparator, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
@@ -71,6 +71,7 @@ export function PendingQuestions() {
   const input = requests.activePendingUserInput;
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
+  const [failedRequestId, setFailedRequestId] = useState<string | null>(null);
   // Answered or skipped stays locked until the request leaves the pending list: the hook clears
   // the drafts on success, which would otherwise bring Submit back for a second send.
   const sent = useRequestAnswer(thread, requestId) !== null;
@@ -115,9 +116,12 @@ export function PendingQuestions() {
       goTo(progress.questionIndex + 1);
       return;
     }
+    setFailedRequestId(null);
     const result = await requests.onSubmitUserInput();
-    if (result?._tag === "Failure") errorHaptic();
-    else if (result) {
+    if (result?._tag === "Failure") {
+      errorHaptic();
+      setFailedRequestId(requestId);
+    } else if (result) {
       markRequestAnswered(thread, requestId, "answered");
       successHaptic();
     }
@@ -140,8 +144,8 @@ export function PendingQuestions() {
 
   const title =
     progress.total > 1
-      ? gt("{count} Questions", { count: progress.total })
-      : gt("Question", { $context: "card title, the agent asks the user" });
+      ? gt`${{ count: progress.total }} Questions`
+      : gt({ context: "card title, the agent asks the user" })`Question`;
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
   const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
@@ -176,7 +180,7 @@ export function PendingQuestions() {
           />
           {question.multiSelect ? (
             <MText variant="footnote" color="secondaryLabel">
-              {gt("Select all that apply.")}
+              {gt`Select all that apply.`}
             </MText>
           ) : null}
           <View>
@@ -204,7 +208,22 @@ export function PendingQuestions() {
                     onPress={() => select(value)}
                     style={stacked ? styles.stackedRow : undefined}
                   >
-                    <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                    {stacked ? (
+                      // The trailing column is gone at these sizes, so the check joins the key.
+                      <View style={styles.keyLine}>
+                        <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                        {selected ? (
+                          <MSymbol
+                            name="checkmark"
+                            size={15 * scale}
+                            weight="semibold"
+                            tintColor={tint}
+                          />
+                        ) : null}
+                      </View>
+                    ) : (
+                      <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                    )}
                     <View style={stacked ? styles.stackedText : styles.optionText}>
                       <MText variant="body">{option.label}</MText>
                       {description ? (
@@ -245,36 +264,37 @@ export function PendingQuestions() {
         </>
       ) : null}
       {!live ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("The agent that asked has stopped. Stop or restart the chat to continue.")}
-        </MText>
+        <CardNote>
+          {gt`The agent that asked has stopped. Stop or restart the chat to continue.`}
+        </CardNote>
       ) : access === "denied" ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("This connection can't answer questions.")}
-        </MText>
+        <CardNote>{gt`This connection can't answer questions.`}</CardNote>
       ) : access === "connecting" ? (
-        <MText variant="footnote" color="secondaryLabel">
-          {gt("Waiting for this chat's machine to connect.")}
-        </MText>
+        <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       <View style={styles.actions}>
         {input.dismissible ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityHint={gt("Tells the agent you won't answer")}
+            accessibilityHint={gt`Tells the agent you won't answer`}
             disabled={disabled}
             hitSlop={8}
             onPress={() => {
               clearAdvance();
               selectionHaptic();
+              setFailedRequestId(null);
               void requests.onDismissUserInput().then((result) => {
                 if (result?._tag === "Success") markRequestAnswered(thread, requestId, "answered");
+                else if (result?._tag === "Failure") {
+                  errorHaptic();
+                  setFailedRequestId(requestId);
+                }
               });
             }}
             style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
           >
             <MText variant="body" style={{ color: tint }}>
-              {gt("Skip", { $context: "button, declines to answer the agent's questions" })}
+              {gt({ context: "button, declines to answer the agent's questions" })`Skip`}
             </MText>
           </Pressable>
         ) : null}
@@ -282,12 +302,12 @@ export function PendingQuestions() {
         <SubmitButton
           title={
             sent
-              ? gt("Sent", { $context: "an answer that reached the agent" })
+              ? gt({ context: "an answer that reached the agent" })`Sent`
               : responding
-                ? gt("Sending…")
+                ? gt`Sending…`
                 : progress.isLastQuestion
-                  ? gt("Submit", { $context: "button that sends the answers to the agent" })
-                  : gt("Continue", { $context: "button that goes to the next question" })
+                  ? gt({ context: "button that sends the answers to the agent" })`Submit`
+                  : gt({ context: "button that goes to the next question" })`Continue`
           }
           loading={responding}
           sent={sent}
@@ -295,6 +315,16 @@ export function PendingQuestions() {
           onPress={() => void submit()}
         />
       </View>
+      {failedRequestId === requestId ? (
+        <MText
+          variant="footnote"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ color: MatterColors.red }}
+        >
+          {gt`Couldn't send your answer. Try again.`}
+        </MText>
+      ) : null}
     </CardSurface>
   );
 }
@@ -330,19 +360,16 @@ function QuestionStepper(props: {
   );
   return (
     <View style={styles.stepper}>
-      {chevron("chevron.left", props.onPrevious, gt("Previous question"))}
+      {chevron("chevron.left", props.onPrevious, gt`Previous question`)}
       <MText
         variant="footnote"
         color="secondaryLabel"
         tabular
-        accessibilityLabel={gt("Question {index} of {total}", {
-          index: props.index + 1,
-          total: props.total,
-        })}
+        accessibilityLabel={gt`Question ${{ index: props.index + 1 }} of ${{ total: props.total }}`}
       >
         {props.index + 1}/{props.total}
       </MText>
-      {chevron("chevron.right", props.onNext, gt("Next question"))}
+      {chevron("chevron.right", props.onNext, gt`Next question`)}
     </View>
   );
 }
@@ -420,9 +447,9 @@ function CustomAnswerRow(props: {
         editable={!props.disabled}
         multiline
         submitBehavior="newline"
-        placeholder={gt("Something else…")}
+        placeholder={gt`Something else…`}
         placeholderTextColor={MatterColors.placeholder}
-        accessibilityLabel={gt("Your own answer")}
+        accessibilityLabel={gt`Your own answer`}
         onChangeText={(text) => {
           native.current = text;
           props.onChange(text);
@@ -484,7 +511,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
       <SettledRow
         symbol="questionmark.bubble"
         tone="secondary"
-        label={ended ? gt("Question skipped") : gt("Question waiting")}
+        label={ended ? gt`Question skipped` : gt`Question waiting`}
         detail={questions.map((question) => question.question).join(" · ")}
       />
     );
@@ -502,9 +529,10 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
     <SettledRow
       symbol="checkmark.bubble"
       tone="green"
-      label={gt("{count, plural, one {Answered} other {Answered # questions}}", {
-        count: pairs.length,
-      })}
+      label={gt`${plural(
+        { count: pairs.length },
+        { one: part`Answered`, other: part`Answered ${{ count: pairs.length }} questions` },
+      )}`}
       detail={summary}
     >
       {pairs.map((pair) => (
@@ -513,7 +541,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
             {pair.question}
           </MText>
           <MText variant="subheadline" style={{ color: tintOnFill }}>
-            {pair.answer || gt("No answer")}
+            {pair.answer || gt`No answer`}
           </MText>
         </View>
       ))}
@@ -524,6 +552,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   optionText: { flex: 1, minWidth: 0, gap: 2 },
+  keyLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   stackedRow: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
   stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
   key: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },

@@ -22,6 +22,7 @@ import { MText } from "../../ui/MText";
 import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
 import { subagentBatch, type SubagentItem } from "./subagentBatch";
+import { useWorkLane } from "./workLane";
 
 /**
  * One subagent on one line: its provider's mark (in colour while it runs), its task and latest
@@ -51,7 +52,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   );
   const tone = matterSubagentTone(item.status);
   const running = tone === "running";
-  const title = formatSubagentDisplayTitle(item.title?.trim() || gt("Subagent"));
+  const title = formatSubagentDisplayTitle(item.title?.trim() || gt`Subagent`);
   const detail = running
     ? matterSubagentDetail(item.progress, title)
     : matterSubagentDetail(item.result ?? item.progress);
@@ -60,15 +61,17 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
       ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
       : null;
   const trailing = running
-    ? gt("Running", { $context: "a subagent still working" })
+    ? gt({ context: "a subagent still working" })`Running`
     : tone === "failed"
-      ? gt("Failed")
+      ? gt`Failed`
       : tone === "stopped"
-        ? gt("Stopped")
+        ? gt`Stopped`
         : durationMs !== null
           ? formatDuration(Math.max(0, durationMs), m)
           : null;
-  const mark = 17 * Math.min(scale, 1.6);
+  const { lane, gap } = useWorkLane();
+  // The provider mark fills the work log's glyph column, so titles start on the steps' edge.
+  const mark = lane;
   const opens = item.childThreadId !== null;
 
   return (
@@ -81,7 +84,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
       <Pressable
         accessibilityRole={opens ? "button" : undefined}
         accessibilityLabel={[title, detail, trailing].filter(Boolean).join(", ")}
-        accessibilityHint={opens ? gt("Opens the subagent's chat") : undefined}
+        accessibilityHint={opens ? gt`Opens the subagent's chat` : undefined}
         disabled={!opens}
         onPress={() => {
           if (item.childThreadId === null) return;
@@ -94,7 +97,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
             }),
           );
         }}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
+        style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >
         <View style={{ width: mark, height: mark }}>
           {running ? (
@@ -118,7 +121,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
             {title}
           </MText>
           {detail ? (
-            <MText variant="subheadline" color="tertiaryLabel">
+            <MText variant="subheadline" color="secondaryLabel">
               {`  ${detail}`}
             </MText>
           ) : null}
@@ -127,7 +130,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
           <MText
             variant="footnote"
             tabular
-            color={tone === "failed" ? "red" : "tertiaryLabel"}
+            color={tone === "failed" ? "red" : "secondaryLabel"}
             style={styles.trailing}
           >
             {trailing}
@@ -151,18 +154,18 @@ function batchSummaryText(
   gt: ReturnType<typeof useGT>,
 ): string {
   const counts = matterSubagentCounts(statuses);
-  const parts = [gt("{count} subagents", { count: statuses.length })];
+  const parts = [gt`${{ count: statuses.length }} subagents`];
   if (counts.done !== statuses.length) {
-    if (counts.running > 0) parts.push(gt("{count} running", { count: counts.running }));
-    if (counts.done > 0) parts.push(gt("{count} done", { count: counts.done }));
-    if (counts.failed > 0) parts.push(gt("{count} failed", { count: counts.failed }));
-    if (counts.stopped > 0) parts.push(gt("{count} stopped", { count: counts.stopped }));
+    if (counts.running > 0) parts.push(gt`${{ count: counts.running }} running`);
+    if (counts.done > 0) parts.push(gt`${{ count: counts.done }} done`);
+    if (counts.failed > 0) parts.push(gt`${{ count: counts.failed }} failed`);
+    if (counts.stopped > 0) parts.push(gt`${{ count: counts.stopped }} stopped`);
   }
   return parts.join(" · ");
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: MatterSpace.hit },
+  row: { flexDirection: "row", alignItems: "center", minHeight: MatterSpace.hit },
   text: { flex: 1, minWidth: 0 },
   trailing: { flexShrink: 0 },
   batch: { paddingTop: 4, paddingBottom: 2 },

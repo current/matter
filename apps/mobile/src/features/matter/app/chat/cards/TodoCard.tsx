@@ -21,8 +21,8 @@ export function TodoCard(props: MatterChatCardProps) {
       <CardHeader
         symbol={finished ? "checkmark" : "checklist"}
         tint={finished ? MatterColors.green : MatterColors.blue}
-        title={gt("To-dos")}
-        caption={gt("{done} of {total} done", { done, total: item.steps.length })}
+        title={gt`To-dos`}
+        caption={gt`${{ done }} of ${{ total: item.steps.length }} done`}
       />
       {item.explanation?.trim() ? (
         <MText variant="subheadline" color="secondaryLabel" numberOfLines={3}>
@@ -40,10 +40,10 @@ export function TodoCard(props: MatterChatCardProps) {
               accessible
               accessibilityLabel={`${step.text}, ${
                 completed
-                  ? gt("done", { $context: "a to-do's state" })
+                  ? gt({ context: "a to-do's state" })`done`
                   : running
-                    ? gt("in progress", { $context: "a to-do's state" })
-                    : gt("not started", { $context: "a to-do's state" })
+                    ? gt({ context: "a to-do's state" })`in progress`
+                    : gt({ context: "a to-do's state" })`not started`
               }`}
             >
               <MSymbol
@@ -57,7 +57,7 @@ export function TodoCard(props: MatterChatCardProps) {
                 variant="subheadline"
                 weight={running ? "600" : undefined}
                 color={completed ? "secondaryLabel" : "label"}
-                style={[styles.stepText, completed ? styles.done : null]}
+                style={styles.stepText}
               >
                 {step.text}
               </MText>
@@ -73,5 +73,4 @@ const styles = StyleSheet.create({
   steps: { gap: 8 },
   step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   stepText: { flex: 1 },
-  done: { textDecorationLine: "line-through" },
 });

@@ -6,9 +6,9 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
 import type { SFSymbol } from "expo-symbols";
-import { useGT, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
 import { useServerConfigs } from "../../../../../state/entities";
@@ -20,9 +20,10 @@ import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { useMatterTextScale } from "../../../kit/useMatterTextScale";
 import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
+import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
+import { useWorkLane } from "./workLane";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 /** Long output scrolls inside its well instead of pushing the chat down a screen. */
@@ -53,7 +54,6 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const gt = useGT();
   const m = useMessages();
   const transcript = useChatTranscript();
-  const scale = useMatterTextScale();
   const large = useAccessibilityTextSize();
   const [open, setOpen] = useState(false);
   const { item } = props.entry;
@@ -61,7 +61,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const failed = item.status === "failed";
   const label = chatWorkLabel(item, transcript.workspaceRoot, m);
   const opens = turnItemHasDetail(item);
-  const glyph = 13 * scale;
+  const { glyph, lane, gap } = useWorkLane();
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
     item.type === "command_execution" && item.exitCode !== undefined && item.exitCode !== 0
@@ -75,12 +75,18 @@ export function WorkStepRow(props: MatterChatCardProps) {
         accessibilityState={opens ? { expanded: open } : undefined}
         accessibilityLabel={[
           label,
-          failed ? gt("Failed", { $context: "a work step that failed" }) : null,
+          failed ? gt({ context: "a work step that failed" })`Failed` : null,
           counts
-            ? gt("{added} lines added, {removed} removed", {
-                added: counts.additions,
-                removed: counts.deletions,
-              })
+            ? gt`${plural(
+                { count: counts.additions },
+                {
+                  one: part`1 line added`,
+                  other: part`${{ count: counts.additions }} lines added`,
+                },
+              )}, ${plural(
+                { count: counts.deletions },
+                { one: part`1 removed`, other: part`${{ count: counts.deletions }} removed` },
+              )}`
             : null,
         ]
           .filter(Boolean)
@@ -91,9 +97,9 @@ export function WorkStepRow(props: MatterChatCardProps) {
           selectionHaptic();
           setOpen((value) => !value);
         }}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
+        style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >
-        <View style={[styles.glyph, { width: glyph + 2 }]}>
+        <View style={[styles.glyph, { width: lane }]}>
           <MSymbol
             name={
               failed ? "exclamationmark.triangle" : (WORK_STEP_GLYPHS[item.type] ?? "circle.dotted")
@@ -112,19 +118,25 @@ export function WorkStepRow(props: MatterChatCardProps) {
           {label}
         </MText>
         {counts && (counts.additions > 0 || counts.deletions > 0) ? (
-          <MText variant="footnote" tabular style={styles.trailing}>
-            <MText variant="footnote" tabular color="green">{`+${counts.additions}`}</MText>{" "}
-            <MText variant="footnote" tabular color="red">{`−${counts.deletions}`}</MText>
+          <MText variant="footnote" tabular color="secondaryLabel" style={styles.trailing}>
+            <MText variant="footnote" tabular color="green">
+              +
+            </MText>
+            {`${counts.additions} `}
+            <MText variant="footnote" tabular color="red">
+              −
+            </MText>
+            {counts.deletions}
           </MText>
         ) : null}
         {exit !== null && !open ? (
           <MText variant="footnote" tabular color="red" style={styles.trailing}>
-            {gt("exit {code}", { code: exit, $context: "a command's nonzero exit code" })}
+            {gt({ context: "a command's nonzero exit code" })`exit ${{ code: exit }}`}
           </MText>
         ) : null}
       </Pressable>
       {open ? (
-        <View style={[styles.body, { paddingLeft: glyph + 2 + 8 }]}>
+        <View style={[styles.body, { paddingLeft: lane + gap }]}>
           <StepDetail entry={props.entry} />
         </View>
       ) : null}
@@ -189,7 +201,11 @@ function CommandDetail(props: {
     <View style={styles.detail}>
       <Well>
         {command ? (
-          <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+          <Text
+            selectable
+            maxFontSizeMultiplier={MONO_MAX_SCALE}
+            style={[styles.code, { color: MatterColors.label }]}
+          >
             <Text style={{ color: MatterColors.tertiaryLabel }}>$ </Text>
             {command}
           </Text>
@@ -199,7 +215,7 @@ function CommandDetail(props: {
       </Well>
       {exit !== undefined && exit !== 0 ? (
         <MText variant="footnote" tabular color="red">
-          {gt("Exited with code {code}", { code: exit })}
+          {gt`Exited with code ${{ code: exit }}`}
         </MText>
       ) : null}
     </View>
@@ -222,12 +238,12 @@ function StreamedOutput(props: { readonly entry: MatterChatCardProps["entry"] })
     <OutputNote
       text={
         error
-          ? gt("Couldn't load output: {error}", { error })
+          ? gt`Couldn't load output: ${{ error }}`
           : data === null || data === undefined
-            ? gt("Loading output…")
+            ? gt`Loading output…`
             : data.running
-              ? gt("No output yet.")
-              : gt("No output.")
+              ? gt`No output yet.`
+              : gt`No output.`
       }
     />
   );
@@ -248,12 +264,12 @@ function FetchedOutput(props: { readonly entry: MatterChatCardProps["entry"] }) 
     <OutputNote
       text={
         detail.error
-          ? gt("Couldn't load output: {error}", { error: detail.error })
+          ? gt`Couldn't load output: ${{ error: detail.error }}`
           : fetches && !detail.data
-            ? gt("Loading output…")
+            ? gt`Loading output…`
             : isLive(props.entry.item)
-              ? gt("No output yet.")
-              : gt("No output.")
+              ? gt`No output yet.`
+              : gt`No output.`
       }
     />
   );
@@ -292,24 +308,36 @@ function relativePath(path: string, root: string | null): string {
 
 function DiffText(props: { readonly diff: string }) {
   return (
-    <ScrollView style={styles.scroll} nestedScrollEnabled>
-      <Text selectable style={styles.code}>
+    <ScrollWell maxHeight={WELL_MAX_HEIGHT}>
+      <Text selectable maxFontSizeMultiplier={MONO_MAX_SCALE} style={styles.code}>
         {props.diff.split("\n").map((line, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- a diff's lines never reorder
           <Text key={index} style={{ color: diffLineColor(line) }}>
             {index > 0 ? "\n" : ""}
-            {line}
+            {diffMark(line) ? (
+              <>
+                <Text style={{ color: diffMark(line) }}>{line.slice(0, 1)}</Text>
+                {line.slice(1)}
+              </>
+            ) : (
+              line
+            )}
           </Text>
         ))}
       </Text>
-    </ScrollView>
+    </ScrollWell>
   );
 }
 
-function diffLineColor(line: string) {
+/** Added and removed lines keep their words in ink; only the leading sign takes the colour. */
+function diffMark(line: string) {
   if (line.startsWith("+") && !line.startsWith("+++")) return MatterColors.green;
   if (line.startsWith("-") && !line.startsWith("---")) return MatterColors.red;
-  if (line.startsWith("@@")) return MatterColors.tertiaryLabel;
+  return null;
+}
+
+function diffLineColor(line: string) {
+  if (line.startsWith("@@")) return MatterColors.secondaryLabel;
   return MatterColors.label;
 }
 
@@ -322,7 +350,11 @@ function QueryDetail(props: {
   return (
     <Well>
       {props.query ? (
-        <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+        <Text
+          selectable
+          maxFontSizeMultiplier={MONO_MAX_SCALE}
+          style={[styles.code, { color: MatterColors.label }]}
+        >
           {props.query}
         </Text>
       ) : null}
@@ -330,7 +362,7 @@ function QueryDetail(props: {
       {props.output ? (
         <OutputText text={props.output} tone={props.failed ? "red" : undefined} />
       ) : (
-        <OutputNote text={gt("No results.")} />
+        <OutputNote text={gt`No results.`} />
       )}
     </Well>
   );
@@ -345,13 +377,22 @@ function ToolDetail(props: {
   return (
     <Well>
       {call.args?.map((argument) => (
-        <Text key={argument.key} selectable style={[styles.code, { color: MatterColors.label }]}>
+        <Text
+          key={argument.key}
+          selectable
+          maxFontSizeMultiplier={MONO_MAX_SCALE}
+          style={[styles.code, { color: MatterColors.label }]}
+        >
           <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
           {argument.text}
         </Text>
       ))}
       {call.argsText ? (
-        <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+        <Text
+          selectable
+          maxFontSizeMultiplier={MONO_MAX_SCALE}
+          style={[styles.code, { color: MatterColors.label }]}
+        >
           {call.argsText}
         </Text>
       ) : null}
@@ -367,9 +408,10 @@ function Well(props: { readonly children: ReactNode }) {
 
 function OutputText(props: { readonly text: string; readonly tone?: "red" }) {
   return (
-    <ScrollView style={styles.scroll} nestedScrollEnabled>
+    <ScrollWell maxHeight={WELL_MAX_HEIGHT}>
       <Text
         selectable
+        maxFontSizeMultiplier={MONO_MAX_SCALE}
         style={[
           styles.code,
           { color: props.tone ? MatterColors.red : MatterColors.secondaryLabel },
@@ -377,7 +419,7 @@ function OutputText(props: { readonly text: string; readonly tone?: "red" }) {
       >
         {props.text.trimEnd()}
       </Text>
-    </ScrollView>
+    </ScrollWell>
   );
 }
 
@@ -390,7 +432,7 @@ function OutputNote(props: { readonly text: string }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
+  row: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   glyph: { alignItems: "center" },
   label: { flexShrink: 1, flexGrow: 1 },
   trailing: { flexShrink: 0 },
@@ -406,6 +448,5 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wellRule: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
-  scroll: { maxHeight: WELL_MAX_HEIGHT },
   code: { fontFamily: MONO, fontSize: 13, lineHeight: 18 },
 });

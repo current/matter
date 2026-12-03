@@ -5,27 +5,27 @@ import type {
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
+import type { MessageResolver } from "../../../../../i18n/messages";
+
 /** What an approval asks, by kind, as a question the buttons answer. */
-export const APPROVAL_TITLES: Record<ProviderRequestKind, string> = {
-  command: msg("Run this command?"),
-  "file-read": msg("Read this file?"),
-  "file-change": msg("Make these changes?"),
-  "mcp-elicitation": msg("Share this information?"),
-  permission: msg("Allow this?"),
+export const APPROVAL_TITLES: Record<ProviderRequestKind, Parameters<MessageResolver>[0]> = {
+  command: msg`Run this command?`,
+  "file-read": msg`Read this file?`,
+  "file-change": msg`Make these changes?`,
+  "mcp-elicitation": msg`Share this information?`,
+  permission: msg`Allow this?`,
 };
 
 const DEFAULT_LABELS = {
-  accept: msg("Allow", { $context: "verb, approves an agent's request once" }),
-  acceptForSession: msg("Allow for This Chat", {
-    $context: "approves the request for the session",
-  }),
-  decline: msg("Deny", { $context: "verb, rejects an agent's request" }),
+  accept: msg({ context: "verb, approves an agent's request once" })`Allow`,
+  acceptForSession: msg({ context: "approves the request for the session" })`Allow for This Chat`,
+  decline: msg({ context: "verb, rejects an agent's request" })`Deny`,
 } as const;
 
 /** The provider's own options, else Allow, Allow for This Chat and Deny. */
 export function approvalOptions(
   options: ReadonlyArray<ProviderApprovalOption> | undefined,
-  resolve: (message: string) => string,
+  resolve: MessageResolver,
 ): ReadonlyArray<ProviderApprovalOption> {
   if (options && options.length > 0) return options;
   return (["accept", "acceptForSession", "decline"] as const).map((decision) => ({
