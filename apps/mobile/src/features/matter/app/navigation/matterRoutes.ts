@@ -9,6 +9,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
 import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
+import type { MatterCanvasStackParamList } from "../canvas/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
 
@@ -28,7 +29,7 @@ export type ChatsStackParamList = {
   Usage: undefined;
 };
 export type TasksStackParamList = MatterTasksStackParamList;
-export type CanvasStackParamList = { Canvas: undefined };
+export type CanvasStackParamList = MatterCanvasStackParamList;
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
