@@ -51,8 +51,12 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { ChatAttachments } from "./ChatAttachments";
-import { ChatMessageMenu, type ChatMessageMenuItem } from "./ChatMessageMenu";
-import { chatPreviewText, chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
+import {
+  ChatMessageMenu,
+  chatMessageAccessibility,
+  type ChatMessageMenuItem,
+} from "./ChatMessageMenu";
+import { chatPreviewRuns, chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
 import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
@@ -277,6 +281,7 @@ function ChatUserRow(props: {
           width={Math.min(bubbleWidth, 300)}
           align="trailing"
           onPreview={transcript.onPreview}
+          reply={menu.find((item) => item.id === "reply") ?? null}
         />
       ) : null}
       {sender !== null ? (
@@ -288,12 +293,25 @@ function ChatUserRow(props: {
       {bubbleText.length > 0 ? (
         <ChatMessageMenu
           items={menu}
-          preview={tall.is ? { text: bubbleText, width: bubbleWidth } : null}
+          preview={
+            tall.is ? { runs: [{ kind: "text", text: bubbleText }], width: bubbleWidth } : null
+          }
           style={{ maxWidth: bubbleWidth }}
         >
           <View
-            accessibilityRole="text"
-            accessibilityHint={gt("Touch and hold for message actions")}
+            {...chatMessageAccessibility(
+              bubbleText,
+              long
+                ? [
+                    ...menu,
+                    {
+                      id: "fold",
+                      title: folded ? gt("Show more") : gt("Show less"),
+                      onPress: () => setExpanded((open) => !open),
+                    },
+                  ]
+                : menu,
+            )}
             onLayout={tall.onLayout}
             style={[styles.bubble, { maxWidth: bubbleWidth }]}
           >
@@ -440,50 +458,31 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
           })
       : null,
   );
-  const tall = useTallMessage();
   const hasText = text.trim().length > 0;
-  const lift = Math.min(LIFT_INSET, transcript.margin);
+  const runs = item.streaming ? [] : chatPreviewRuns(text);
   return (
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
-      {hasText ? null : <MatterReplyHighlight messageId={item.messageId} />}
+      <MatterReplyHighlight messageId={item.messageId} />
       {hasText ? (
-        // A streaming reply has no menu yet; it keeps the host so its text never remounts.
+        // A streaming reply has no menu yet; it keeps the host so its text never remounts. The
+        // reply has no bubble to lift, so its text lifts on the system's platter instead.
         <ChatMessageMenu
           items={item.streaming ? [] : menu}
-          preview={
-            tall.is && !item.streaming
-              ? { text: chatPreviewText(text), width: transcript.columnWidth }
-              : null
-          }
-          style={{
-            width: transcript.columnWidth + lift * 2,
-            marginHorizontal: -lift,
-            marginVertical: -LIFT_INSET_VERTICAL,
-          }}
+          preview={{ runs, width: transcript.columnWidth }}
+          style={{ width: transcript.columnWidth }}
         >
-          {/* The page colour, invisible at rest, is the card the reply lifts on. */}
-          <View style={[styles.assistantLift, { paddingHorizontal: lift }]}>
-            <View onLayout={tall.onLayout} style={{ width: transcript.columnWidth }}>
-              {/* The highlight reaches 4pt past its box; this box takes it out to the card's edge. */}
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  left: 4 - lift,
-                  right: 4 - lift,
-                  top: 4 - LIFT_INSET_VERTICAL,
-                  bottom: 4 - LIFT_INSET_VERTICAL,
-                }}
-              >
-                <MatterReplyHighlight messageId={item.messageId} />
-              </View>
-              <MatterStreamingMessageScope
-                streaming={item.streaming}
-                imageWidth={transcript.columnWidth}
-              >
-                <ChatAssistantMarkdown markdown={text} />
-              </MatterStreamingMessageScope>
-            </View>
+          <View
+            {...(item.streaming
+              ? {}
+              : chatMessageAccessibility(runs.map((run) => run.text).join(""), menu))}
+            style={{ width: transcript.columnWidth }}
+          >
+            <MatterStreamingMessageScope
+              streaming={item.streaming}
+              imageWidth={transcript.columnWidth}
+            >
+              <ChatAssistantMarkdown markdown={text} />
+            </MatterStreamingMessageScope>
           </View>
         </ChatMessageMenu>
       ) : null}
@@ -495,6 +494,7 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
             width={Math.min(transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}
+            reply={menu.find((entry) => entry.id === "reply") ?? null}
           />
         </View>
       ) : null}
@@ -520,7 +520,7 @@ function useMessageMenu(
     {
       id: "select",
       title: gt("Select Text"),
-      symbol: "selection.pin.in.out",
+      symbol: "text.cursor",
       onPress: () => onSelectText({ text, markdown }),
     },
     {
@@ -540,10 +540,6 @@ function useMessageMenu(
         ...items,
       ];
 }
-
-/** How far a reply's lift card reaches past its text. */
-const LIFT_INSET = 12;
-const LIFT_INSET_VERTICAL = 6;
 
 /** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
 const TALL_FRACTION = 0.5;
@@ -680,7 +676,7 @@ function ChatReplyHeader(props: {
         { maxWidth: props.maxWidth, opacity: pressed ? 0.55 : 1 },
       ]}
     >
-      <MSymbol name="arrowshape.turn.up.left.fill" size={glyph} color="secondaryLabel" />
+      <MSymbol name="arrowshape.turn.up.left" size={glyph} color="secondaryLabel" />
       <MText
         variant="footnote"
         color="secondaryLabel"
@@ -837,7 +833,6 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   captionFold: { overflow: "hidden", alignItems: "flex-end" },
-  assistantLift: { paddingVertical: LIFT_INSET_VERTICAL, backgroundColor: MatterColors.background },
   assistantAttachments: { paddingTop: 8 },
   details: { paddingVertical: 4 },
   detailsSummary: {

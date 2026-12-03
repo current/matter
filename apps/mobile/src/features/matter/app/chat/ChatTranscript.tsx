@@ -72,6 +72,9 @@ const FOLLOW_ON = { dataChange: true, itemLayout: true, layout: true } as const;
 const FOLLOW_END = { animated: true, on: FOLLOW_ON } as const;
 const FOLLOW_END_STILL = { animated: false, on: FOLLOW_ON } as const;
 const NO_OUTBOX: ReadonlyArray<never> = [];
+/** How far below the header a jump lands a reply's target. */
+const JUMP_CLEARANCE = 12;
+
 const NO_SEQUENCE_ATOM = Atom.make(0);
 
 function pendingMessage(
@@ -239,9 +242,12 @@ export function ChatTranscript({
   const landJump = useEffectEvent((index: number, loading: boolean, hasMore: boolean) => {
     if (jumpTo === null) return;
     if (index >= 0) {
+      // A target taller than the screen lands by its top, clear of the header, not cut off above it.
       void listRef.current?.scrollToIndex({
         index,
         viewPosition: 0.25,
+        viewPositionFallback: "start",
+        viewOffset: JUMP_CLEARANCE,
         animated: true,
       });
       finishThreadMessageJump(threadKey);
