@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -40,12 +41,17 @@ import { useModelMentions } from "../../../../state/model-mentions";
 import { useLinkedEnvironments } from "../../../../state/peerLinks";
 import { environmentThreadDetails } from "../../../../state/threads";
 import { MatterReplyHighlight } from "../../replies/MatterReplyHighlight.matter";
-import { MatterSentReplyHeader } from "../../replies/MatterSentReplyHeader.matter";
-import { matterReplyBubbleText, replyToMatterMessage } from "../../replies/matterReplies";
+import {
+  jumpToMatterReplyTarget,
+  matterLeadingReply,
+  matterReplyBubbleText,
+  replyToMatterMessage,
+} from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { ChatAttachments } from "./ChatAttachments";
+import { chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
 import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
 import {
   MATTER_ASSISTANT_FADE,
@@ -268,7 +274,7 @@ function ChatUserRow(props: {
           {sender}
         </MText>
       ) : null}
-      <MatterSentReplyHeader text={props.text} context={props.context} />
+      <ChatReplyHeader text={props.text} context={props.context} maxWidth={bubbleWidth} />
       {bubbleText.length > 0 ? (
         <Menu
           shouldOpenOnLongPress
@@ -288,7 +294,7 @@ function ChatUserRow(props: {
                 threadId: transcript.threadId,
                 messageId: props.messageId,
                 itemId: props.itemId,
-                text: bubbleText,
+                text: closeReplyClauses(bubbleText),
               });
             }
           }}
@@ -555,7 +561,7 @@ function ChatReplyActions(props: { readonly item: ChatAssistantItem; readonly te
               threadId: transcript.threadId,
               messageId: item.messageId,
               itemId: item.id,
-              text,
+              text: closeReplyClauses(text),
             });
           }}
         />
@@ -602,6 +608,55 @@ function ChatCard(props: { readonly entry: ChatTurnEntry }) {
       threadId={transcript.threadId}
       entry={props.entry}
     />
+  );
+}
+
+/** What a sent message replies to, over its bubble; a tap scrolls to the quoted message. */
+function ChatReplyHeader(props: {
+  readonly text: string;
+  readonly context: ChatUserItem["context"];
+  readonly maxWidth: number;
+}) {
+  const gt = useGT();
+  const lines = useAccessibilityLines();
+  const glyph = 11 * useMatterTextScale();
+  const record = matterLeadingReply(props.text, props.context);
+  if (record === null) return null;
+  const author = record.subagents?.length
+    ? record.subagents.map((subagent) => subagent.title).join(", ")
+    : resolveReplyRole(record) === "user"
+      ? gt("You", { $context: "author of the message a sent reply quotes" })
+      : gt("Assistant", { $context: "author of the message a sent reply quotes" });
+  const excerpt = chatReplyExcerpt(record.citation.text) || record.label;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt("Replying to {author}: {excerpt}", { author, excerpt })}
+      accessibilityHint={gt("Shows the quoted message")}
+      hitSlop={{ top: 10, bottom: 6, left: 10, right: 10 }}
+      onPress={() => {
+        selectionHaptic();
+        jumpToMatterReplyTarget(record);
+      }}
+      style={({ pressed }) => [
+        styles.replyHeader,
+        { maxWidth: props.maxWidth, opacity: pressed ? 0.55 : 1 },
+      ]}
+    >
+      <MSymbol name="arrowshape.turn.up.left.fill" size={glyph} color="secondaryLabel" />
+      <MText
+        variant="footnote"
+        color="secondaryLabel"
+        numberOfLines={lines}
+        style={styles.flexText}
+      >
+        <MText variant="footnote" color="secondaryLabel" weight="600">
+          {author}
+        </MText>
+        {"  "}
+        {excerpt}
+      </MText>
+    </Pressable>
   );
 }
 
@@ -737,6 +792,13 @@ const styles = StyleSheet.create({
   bubbleText: { color: MatterColors.label },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
   caption: { paddingRight: 4 },
+  replyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 24,
+    paddingRight: 4,
+  },
   captionFold: { overflow: "hidden", alignItems: "flex-end" },
   assistantAttachments: { paddingTop: 8 },
   details: { paddingVertical: 4 },
