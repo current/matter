@@ -110,6 +110,7 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { perfProbe } from "./features/development/perf-probe-hooks";
+import { MatterInterfaceGate, matterLinkToAppPath } from "./features/matter/app/MatterApp";
 
 import "../global.css";
 
@@ -172,7 +173,7 @@ function appLinkAction(href: string): NavigationAction {
 }
 
 function linkToAppPath(href: string): void {
-  linkToRootPath(href, appLinkAction);
+  matterLinkToAppPath(href, () => linkToRootPath(href, appLinkAction));
 }
 
 const Navigation = createStaticNavigation(RootStack);
@@ -316,13 +317,15 @@ function AppContent() {
             {/* native-stack needs the theme's dark flag to select dark native headers. */}
             <GlobalVoiceInputControl>
               <NativeLayoutMetricsProvider>
-                <Navigation
-                  ref={attachRootNavigation}
-                  linking={appLinking}
-                  onReady={handleNavigationReady}
-                  theme={navigationTheme}
-                  onStateChange={handleNavigationStateChange}
-                />
+                <MatterInterfaceGate>
+                  <Navigation
+                    ref={attachRootNavigation}
+                    linking={appLinking}
+                    onReady={handleNavigationReady}
+                    theme={navigationTheme}
+                    onStateChange={handleNavigationStateChange}
+                  />
+                </MatterInterfaceGate>
                 <Dialog.Host />
                 <ThreadArrangementHost />
                 <ProjectChipIconRasterizer />

@@ -17,6 +17,7 @@ import {
   registerHiddenUpdateTap,
   runAppUpdateCheck,
 } from "../updates/app-updates";
+import { MatterInterfaceSwitchRow } from "../matter/app/settings/MatterInterfaceSwitchRow";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -129,6 +130,7 @@ function AppSettingsSection() {
 
   return (
     <SettingsSection title={gt("App", { $context: "settings section about this mobile app" })}>
+      <MatterInterfaceSwitchRow />
       <SettingsRow
         icon="internaldrive"
         label={gt("Client Storage")}

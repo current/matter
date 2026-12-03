@@ -1,0 +1,152 @@
+import * as NodeModule from "node:module";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+// @react-navigation/native pulls in react-native; the linking helpers live in core.
+const requireFromNative = NodeModule.createRequire(
+  NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
+);
+const navigationCore = requireFromNative("@react-navigation/core") as Record<string, unknown>;
+
+const machines = { size: 1 };
+const startMatterAutoPair = vi.fn();
+let linksAllowed = true;
+
+vi.mock("@react-navigation/native", () => navigationCore);
+vi.mock("expo-linking", () => ({ createURL: () => "t3code-dev://" }));
+vi.mock("@t3tools/shared/connectAuth", () => ({ DEFAULT_HOSTED_APP_URL: "https://app.example" }));
+vi.mock("../../../../connection/catalog", () => ({ environmentCatalog: {} }));
+vi.mock("../../../../lib/appLinking", () => ({ shouldHandleAppLink: () => true }));
+vi.mock("../../../../state/atom-registry", () => ({
+  appAtomRegistry: { get: () => ({ entries: machines }) },
+}));
+vi.mock("../../../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
+vi.mock("../../../connection/devAutoConnect", () => ({
+  pairingLinksAllowed: () => linksAllowed,
+}));
+vi.mock("../machines/matterAutoPair", () => ({ startMatterAutoPair }));
+vi.mock("../matterInterfaceStore", () => ({ launchedMatterInterface: () => "matter" }));
+
+const { matterPathnameFromState, matterStateFromPath } = await import("./matterLinking");
+
+const PAIRING_URL = "http://127.0.0.1:3000/pair#token=abc";
+const pairPath = (extra = "") =>
+  `connections/new?pairingUrl=${encodeURIComponent(PAIRING_URL)}${extra}`;
+
+beforeEach(() => {
+  machines.size = 1;
+  linksAllowed = true;
+  startMatterAutoPair.mockClear();
+});
+
+describe("matterStateFromPath", () => {
+  it("opens a chat over the tabs", () => {
+    expect(matterStateFromPath("threads/env-1/thread-1")).toMatchObject({
+      routes: [
+        { name: "Main" },
+        { name: "Chat", params: { environmentId: "env-1", threadId: "thread-1" } },
+      ],
+    });
+  });
+
+  it("puts a tab's root under a page linked below it", () => {
+    const state = matterStateFromPath("settings/environments");
+    const main = state?.routes.find((route) => route.name === "Main");
+    const tab = main?.state?.routes[0];
+    expect(tab?.name).toBe("SettingsTab");
+    expect(tab?.state?.routes.map((route) => route.name)).toEqual(["Settings", "Machines"]);
+  });
+
+  it("presents pairing over the tabs, prefilled", () => {
+    expect(matterStateFromPath(pairPath())).toEqual({
+      routes: [{ name: "Main" }, { name: "PairMachine", params: { pairingUrl: PAIRING_URL } }],
+    });
+    expect(matterStateFromPath("settings/environment-new")).toEqual({
+      routes: [{ name: "Main" }, { name: "PairMachine", params: {} }],
+    });
+    expect(startMatterAutoPair).not.toHaveBeenCalled();
+  });
+
+  it("auto-connects only when asked and allowed", () => {
+    matterStateFromPath(pairPath("&autoConnect=1"));
+    expect(startMatterAutoPair).toHaveBeenCalledWith(PAIRING_URL);
+    startMatterAutoPair.mockClear();
+    linksAllowed = false;
+    expect(matterStateFromPath(pairPath("&autoConnect=1"))).toEqual({
+      routes: [{ name: "Main" }, { name: "PairMachine", params: {} }],
+    });
+    expect(startMatterAutoPair).not.toHaveBeenCalled();
+  });
+
+  it("opens the nearest page above one only the classic app has", () => {
+    expect(matterStateFromPath("threads/env-1/thread-1/terminal")).toMatchObject({
+      routes: [
+        { name: "Main" },
+        { name: "Chat", params: { environmentId: "env-1", threadId: "thread-1" } },
+      ],
+    });
+    const settings = matterStateFromPath("settings/about")?.routes[0];
+    expect(settings?.state?.routes[0]).toMatchObject({
+      name: "SettingsTab",
+      state: { routes: [{ name: "Settings" }] },
+    });
+    const chats = matterStateFromPath("new?project=p")?.routes[0];
+    expect(chats?.state?.routes[0]).toMatchObject({
+      name: "ChatsTab",
+      state: { routes: [{ name: "Chats" }] },
+    });
+  });
+
+  it("keeps onboarding until a machine is saved", () => {
+    machines.size = 0;
+    expect(matterStateFromPath("threads/env-1/thread-1")).toBeUndefined();
+    expect(matterStateFromPath(pairPath())).toEqual({
+      routes: [{ name: "Welcome" }, { name: "Pair", params: { pairingUrl: PAIRING_URL } }],
+    });
+  });
+});
+
+describe("matterPathnameFromState", () => {
+  it("names the open chat for notifications", () => {
+    expect(
+      matterPathnameFromState({
+        index: 1,
+        routes: [
+          { key: "main", name: "Main" },
+          { key: "chat", name: "Chat", params: { environmentId: "e", threadId: "t" } },
+        ],
+      } as never),
+    ).toBe("/threads/e/t");
+    expect(
+      matterPathnameFromState({ index: 0, routes: [{ key: "main", name: "Main" }] } as never),
+    ).toBe("/");
+  });
+
+  it("names the chat open beside the list", () => {
+    const tabs = (selected: object | undefined) => ({
+      index: 0,
+      routes: [
+        {
+          key: "main",
+          name: "Main",
+          state: {
+            index: 0,
+            routes: [
+              {
+                key: "chats-tab",
+                name: "ChatsTab",
+                state: {
+                  index: 0,
+                  routes: [{ key: "chats", name: "Chats", params: { selected } }],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(matterPathnameFromState(tabs({ environmentId: "e", threadId: "t" }) as never)).toBe(
+      "/threads/e/t",
+    );
+    expect(matterPathnameFromState(tabs(undefined) as never)).toBe("/");
+  });
+});
