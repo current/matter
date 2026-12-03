@@ -157,7 +157,7 @@ export function useCanvasCommentActions() {
   const fail = (cause: unknown) =>
     toastManager.add({
       type: "error",
-      title: gt("Could not save the change. Retry before leaving."),
+      title: gt`Could not save the change. Retry before leaving.`,
       description: cause instanceof Error ? cause.message : undefined,
     });
   /** Saves one change and publishes the new work; throws on failure. */
@@ -191,7 +191,7 @@ export function useCanvasCommentActions() {
     /** Deletes one reply after a confirmation. */
     deleteMessage: async (thread: CanvasCommentThread, messageId: string) => {
       if (
-        !(await ensureLocalApi().dialogs.confirm(gt("Delete this message? This cannot be undone.")))
+        !(await ensureLocalApi().dialogs.confirm(gt`Delete this message? This cannot be undone.`))
       )
         return false;
       return run({ type: "delete_message", threadId: thread.id, messageId });
@@ -208,10 +208,10 @@ export function useCanvasCommentActions() {
     resolve: async (thread: CanvasCommentThread) => {
       if (!(await setStatus(thread, "resolved"))) return false;
       toastManager.add({
-        title: gt("Comment resolved"),
+        title: gt`Comment resolved`,
         timeout: 8000,
         actionProps: {
-          children: gt("Undo"),
+          children: gt`Undo`,
           onClick: () => void setStatus(thread, "open"),
         },
       });
@@ -221,7 +221,7 @@ export function useCanvasCommentActions() {
     remove: async (thread: CanvasCommentThread) => {
       if (
         !(await ensureLocalApi().dialogs.confirm(
-          gt("Delete this comment thread? This cannot be undone."),
+          gt`Delete this comment thread? This cannot be undone.`,
         ))
       )
         return false;
@@ -485,7 +485,7 @@ function AskAgentToggle({
         disabled={disabled}
         onCheckedChange={(next) => onChange(next === true)}
       />
-      {gt("Ask the agent")}
+      {gt`Ask the agent`}
     </label>
   );
 }
@@ -527,14 +527,14 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
   const empty = !text.trim();
   return (
     <CommentSurface
-      label={gt("Comment")}
+      label={gt`Comment`}
       // As wide as the text, so a short comment stays one line.
       className="min-h-9 w-max max-w-104 min-w-72 origin-left items-center gap-1.5 rounded-bl-sm py-1.25 ps-3 pe-1.25"
       // Vertically centred on the pin.
       style={{ left: PIN + CARD_GAP, top: -PIN - 5 }}
       // Unsent text asks first ("Discard changes?").
       onEscape={() =>
-        void confirmDiscard(text, gt("Discard changes?")).then((discard) => {
+        void confirmDiscard(text, gt`Discard changes?`).then((discard) => {
           if (discard) onDone();
         })
       }
@@ -547,13 +547,13 @@ function NewCommentComposer({ pending, onDone }: { pending: Pending; onDone: () 
         autoFocus
         rows={1}
         value={text}
-        placeholder={gt("Add a comment")}
+        placeholder={gt`Add a comment`}
         className={COMMENT_FIELD_CLASS_NAME}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => onCommentFieldKeyDown(event, (ask) => void submit(ask || asking))}
       />
       {chat && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
-      <SendButton label={gt("Post")} disabled={empty || busy} onClick={() => void submit(asking)} />
+      <SendButton label={gt`Post`} disabled={empty || busy} onClick={() => void submit(asking)} />
     </CommentSurface>
   );
 }
@@ -583,7 +583,7 @@ function CommentThreadCard({
     if (unread && !editor.readOnly) void actions.markRead(thread);
   }, [thread.id, unread]);
   const close = () =>
-    void confirmDiscard(editing ? editing.text : reply, gt("Discard changes?")).then((discard) => {
+    void confirmDiscard(editing ? editing.text : reply, gt`Discard changes?`).then((discard) => {
       if (discard) onClose();
     });
   // An archived work is read only: the thread can be read, not changed (the server refuses).
@@ -627,8 +627,8 @@ function CommentThreadCard({
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{title}</span>
         {!writable ? null : open ? (
           <IconButton
-            label={gt("Resolve")}
-            tooltip={gt("Resolve")}
+            label={gt`Resolve`}
+            tooltip={gt`Resolve`}
             onClick={() =>
               void actions.resolve(thread).then((resolved) => {
                 if (resolved) onClose();
@@ -639,8 +639,8 @@ function CommentThreadCard({
           </IconButton>
         ) : (
           <IconButton
-            label={gt("Reopen")}
-            tooltip={gt("Reopen")}
+            label={gt`Reopen`}
+            tooltip={gt`Reopen`}
             onClick={() => void actions.reopen(thread)}
           >
             <RestoreIcon className="size-3.5" />
@@ -650,7 +650,7 @@ function CommentThreadCard({
           <Menu>
             <MenuTrigger
               render={
-                <IconButton label={gt("More")} tooltip={gt("More")}>
+                <IconButton label={gt`More`} tooltip={gt`More`}>
                   <MoreHorizontalIcon className="size-3.5" />
                 </IconButton>
               }
@@ -661,7 +661,7 @@ function CommentThreadCard({
               {canAsk && (
                 <>
                   <MenuItem onClick={() => void send(true)}>
-                    {gt("Ask agent")}
+                    {gt`Ask agent`}
                     <MenuShortcut>{mac ? "⌘↵" : "Ctrl ↵"}</MenuShortcut>
                   </MenuItem>
                   <MenuSeparator />
@@ -675,12 +675,12 @@ function CommentThreadCard({
                   })
                 }
               >
-                {gt("Delete")}
+                {gt`Delete`}
               </MenuItem>
             </MenuPopup>
           </Menu>
         )}
-        <IconButton label={gt("Close")} tooltip={gt("Close")} onClick={close}>
+        <IconButton label={gt`Close`} tooltip={gt`Close`} onClick={close}>
           <Cancel01Icon className="size-3.5" />
         </IconButton>
       </div>
@@ -699,7 +699,7 @@ function CommentThreadCard({
                     <Menu>
                       <MenuTrigger
                         render={
-                          <IconButton label={gt("Message actions")} tooltip={gt("Message actions")}>
+                          <IconButton label={gt`Message actions`} tooltip={gt`Message actions`}>
                             <MoreHorizontalIcon className="size-3" strokeWidth={2} />
                           </IconButton>
                         }
@@ -710,7 +710,7 @@ function CommentThreadCard({
                         <MenuItem
                           onClick={() => setEditing({ id: message.id, text: message.text })}
                         >
-                          {gt("Edit")}
+                          {gt`Edit`}
                         </MenuItem>
                         <MenuItem
                           variant="destructive"
@@ -722,7 +722,7 @@ function CommentThreadCard({
                               : actions.deleteMessage(thread, message.id))
                           }
                         >
-                          {gt("Delete")}
+                          {gt`Delete`}
                         </MenuItem>
                       </MenuPopup>
                     </Menu>
@@ -735,7 +735,7 @@ function CommentThreadCard({
                     autoFocus
                     rows={2}
                     value={editing.text}
-                    aria-label={gt("Edit")}
+                    aria-label={gt`Edit`}
                     onChange={(event) => setEditing({ id: message.id, text: event.target.value })}
                     onKeyDown={(event) => {
                       if (event.key === "Escape") {
@@ -746,7 +746,7 @@ function CommentThreadCard({
                   />
                   <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="xs" onClick={() => setEditing(null)}>
-                      {gt("Cancel")}
+                      {gt`Cancel`}
                     </Button>
                     <Button
                       size="xs"
@@ -759,7 +759,7 @@ function CommentThreadCard({
                           })
                       }
                     >
-                      {gt("Save")}
+                      {gt`Save`}
                     </Button>
                   </div>
                 </div>
@@ -774,7 +774,7 @@ function CommentThreadCard({
       </ol>
       {thread.askedAt && (
         <p className="px-3 pb-2 text-2xs text-muted-foreground">
-          {gt("Sent to the agent")}
+          {gt`Sent to the agent`}
           {` · ${formatRelativeTimeLabel(thread.askedAt, undefined, messages)}`}
         </p>
       )}
@@ -785,7 +785,7 @@ function CommentThreadCard({
             <textarea
               rows={1}
               value={reply}
-              placeholder={gt("Reply")}
+              placeholder={gt`Reply`}
               className={COMMENT_FIELD_CLASS_NAME}
               onChange={(event) => setReply(event.target.value)}
               onKeyDown={(event) =>
@@ -795,7 +795,7 @@ function CommentThreadCard({
             {canAsk && <AskAgentToggle checked={asking} disabled={busy} onChange={setAsking} />}
             {/* Ticked with nothing written, it sends the thread as it stands, as ⌘↵ does. */}
             <SendButton
-              label={asking && canAsk && !reply.trim() ? gt("Ask agent") : gt("Reply")}
+              label={asking && canAsk && !reply.trim() ? gt`Ask agent` : gt`Reply`}
               disabled={busy || (asking && canAsk ? false : !reply.trim())}
               onClick={() => void send(asking)}
             />

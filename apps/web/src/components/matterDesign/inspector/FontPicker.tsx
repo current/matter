@@ -183,8 +183,8 @@ export function FontPicker({
         aria-pressed={on}
         aria-label={
           on
-            ? gt("Remove {name} from favorites", { name: family })
-            : gt("Add {name} to favorites", { name: family })
+            ? gt`Remove ${{ name: family }} from favorites`
+            : gt`Add ${{ name: family }} to favorites`
         }
         className={cn(
           "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:text-foreground",
@@ -232,10 +232,10 @@ export function FontPicker({
       onApply(fontFamilyValue(family, entry.category));
       return;
     }
-    setError(gt("Could not add {name}", { name: family }));
+    setError(gt`Could not add ${{ name: family }}`);
     toastManager.add({
       type: "error",
-      title: gt("Could not add {name}", { name: family }),
+      title: gt`Could not add ${{ name: family }}`,
       description: added.message,
     });
   };
@@ -294,7 +294,7 @@ export function FontPicker({
       >
         <ComboboxTrigger
           ref={triggerRef}
-          aria-label={gt("Font family")}
+          aria-label={gt`Font family`}
           render={<SelectButton size="xs" className="w-full min-w-0" />}
         >
           <span className="flex min-w-0 items-center gap-1.5">
@@ -322,26 +322,26 @@ export function FontPicker({
               size="sm"
               showTrigger={false}
               startAddon={<SearchIcon className="size-3.5" />}
-              placeholder={showFavorites ? gt("Search your favorites") : gt("Search fonts")}
+              placeholder={showFavorites ? gt`Search your favorites` : gt`Search fonts`}
             />
           </div>
           <div className="px-2 pt-1.5">
             <SegmentedPicker<"fonts" | "favorites">
-              ariaLabel={gt("Font lists")}
+              ariaLabel={gt`Font lists`}
               value={tab}
               options={[
-                { value: "fonts", label: gt("All fonts") },
-                { value: "favorites", label: gt("Favorites") },
+                { value: "fonts", label: gt`All fonts` },
+                { value: "favorites", label: gt`Favorites` },
               ]}
               onValueChange={setTab}
             />
           </div>
           <ComboboxEmpty>
             {showFavorites && favorites.length === 0
-              ? gt("Star a font to keep it here")
+              ? gt`Star a font to keep it here`
               : catalog.isPending && !offline
-                ? gt("Loading fonts…")
-                : gt("No matches found")}
+                ? gt`Loading fonts…`
+                : gt`No matches found`}
           </ComboboxEmpty>
           <ComboboxList scrollAreaClassName="max-h-72">
             {showFavorites ? (
@@ -349,24 +349,24 @@ export function FontPicker({
             ) : (
               <>
                 {group(
-                  gt("In this canvas"),
+                  gt`In this canvas`,
                   installedMatches.map((item) => item.family),
                   0,
                 )}
                 {group(
-                  gt("System"),
+                  gt`System`,
                   systemMatches.map((item) => item.family),
                   systemOffset,
                 )}
                 {group(
-                  isMacPlatform(navigator.platform) ? gt("On this Mac") : gt("On this computer"),
+                  isMacPlatform(navigator.platform) ? gt`On this Mac` : gt`On this computer`,
                   computerMatches.map((item) => item.family),
                   computerOffset,
                 )}
                 {catalogMatches.length > 0 ? (
                   <ComboboxPrimitive.Group>
                     <ComboboxPrimitive.GroupLabel className={GROUP_LABEL_CLASS_NAME}>
-                      {gt("Google Fonts")}
+                      {gt`Google Fonts`}
                     </ComboboxPrimitive.GroupLabel>
                     {catalogMatches.map(({ family, category }, index) =>
                       row(family, catalogOffset + index, category),
@@ -379,9 +379,7 @@ export function FontPicker({
                     value={custom}
                     className="group/font"
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      {gt("Use “{name}”", { name: custom })}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{gt`Use “${{ name: custom }}”`}</span>
                   </ComboboxItem>
                 )}
               </>
@@ -389,9 +387,7 @@ export function FontPicker({
           </ComboboxList>
           {offline && !showFavorites ? (
             <p className="border-t border-border/70 px-3 py-2 text-2xs text-muted-foreground">
-              {gt(
-                "Google Fonts unavailable offline. Fonts in this canvas and on this computer still work.",
-              )}
+              {gt`Google Fonts unavailable offline. Fonts in this canvas and on this computer still work.`}
             </p>
           ) : null}
         </ComboboxPopup>

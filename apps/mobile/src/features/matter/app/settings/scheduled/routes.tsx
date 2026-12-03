@@ -48,27 +48,27 @@ function ScheduledTaskSheet() {
       <TaskSheetStack.Screen
         name="ScheduledTask"
         component={ScheduledTaskScreen}
-        options={pageOptions(gt("Scheduled Task"))}
+        options={pageOptions(gt`Scheduled Task`)}
       />
       <TaskSheetStack.Screen
         name="ScheduledTaskProject"
         component={ScheduledTaskProjectScreen}
-        options={pageOptions(gt("Project"))}
+        options={pageOptions(gt`Project`)}
       />
       <TaskSheetStack.Screen
         name="ScheduledTaskModel"
         component={ScheduledTaskModelScreen}
-        options={pageOptions(gt("Model"))}
+        options={pageOptions(gt`Model`)}
       />
       <TaskSheetStack.Screen
         name="ScheduledTaskBranch"
         component={ScheduledTaskBranchScreen}
-        options={pageOptions(gt("Base Branch"))}
+        options={pageOptions(gt`Base Branch`)}
       />
       <TaskSheetStack.Screen
         name="ScheduledTaskThread"
         component={ScheduledTaskThreadScreen}
-        options={pageOptions(gt("Thread"))}
+        options={pageOptions(gt`Thread`)}
       />
     </TaskSheetStack.Navigator>
   );
@@ -80,7 +80,7 @@ export function scheduledPages(Stack: MatterSettingsStack, gt: ReturnType<typeof
       key="ScheduledTasks"
       name="ScheduledTasks"
       component={ScheduledTasksScreen}
-      options={pageOptions(gt("Scheduled Tasks"))}
+      options={pageOptions(gt`Scheduled Tasks`)}
     />,
     <Stack.Screen
       key="ScheduledTaskSheet"

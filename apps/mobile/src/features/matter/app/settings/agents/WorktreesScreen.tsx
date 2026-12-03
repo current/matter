@@ -4,7 +4,7 @@ import {
   type ServerSettingsPatch,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { MCheckRow, MTextFieldRow } from "../kit/MSettingsRows";
@@ -29,17 +29,17 @@ const PROJECT_KEYS: readonly ProjectScopedServerSettingKey[] = [
 
 const SUBMODULE_CHOICES: ReadonlyArray<{
   readonly mode: WorktreeSubmodules | null;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
     mode: null,
-    label: msg("Inherit", { $context: "use the inherited value" }),
+    label: msg({ context: "use the inherited value" })`Inherit`,
     description: msg("Use the repository's matter.json, or initialize recursively."),
   },
   {
     mode: "recursive",
-    label: msg("Recursive", { $context: "initialize submodules recursively" }),
+    label: msg({ context: "initialize submodules recursively" })`Recursive`,
     description: msg("Initialize nested submodules too."),
   },
   {
@@ -49,7 +49,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<{
   },
   {
     mode: "none",
-    label: msg("Skip", { $context: "do not initialize submodules" }),
+    label: msg({ context: "do not initialize submodules" })`Skip`,
     description: msg("Leave submodules empty for a setup script."),
   },
 ];
@@ -61,15 +61,13 @@ const NAMING_MODES = {
   },
   semantic: {
     label: msg("Semantic Prefix"),
-    description: msg("Let the model choose {examples}, or another prefix.", {
-      examples: "feat/, fix/, refactor/",
-    }),
+    description: msg`Let the model choose ${{ examples: "feat/, fix/, refactor/" }}, or another prefix.`,
   },
   custom: {
     label: msg("Custom Instructions"),
     description: msg("Generate the complete name with no added prefix or suffix."),
   },
-} satisfies Record<BranchNamingMode, { label: string; description: string }>;
+} satisfies Record<BranchNamingMode, { label: string; description: string | Msg }>;
 
 export function WorktreesScreen() {
   const gt = useGT();
@@ -88,22 +86,20 @@ export function WorktreesScreen() {
     <MGroupedScreen keyboard>
       <ServerSettingsHeader settings={settings} />
       <MSection
-        header={gt("New Worktrees")}
+        header={gt`New Worktrees`}
         footer={settings.managedSubtitle(
           "newWorktreesStartFromOrigin",
-          gt(
-            "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
-          ),
+          gt`Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.`,
         )}
       >
         <MServerSwitchRow
           settings={settings}
           settingKey="newWorktreesStartFromOrigin"
-          title={gt("Start From Remote")}
+          title={gt`Start From Remote`}
         />
       </MSection>
       <MSection
-        header={gt("Submodules")}
+        header={gt`Submodules`}
         footer={choiceFooter(gt, settings, "worktreeSubmodules", submodulesMixed)}
       >
         {SUBMODULE_CHOICES.filter(
@@ -159,7 +155,7 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
   return (
     <>
       <MSection
-        header={gt("Branch Naming")}
+        header={gt`Branch Naming`}
         footer={choiceFooter(gt, settings, "branchNamingMode", mode === null)}
       >
         {BranchNamingMode.literals.map((entry) => (
@@ -177,19 +173,15 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
         <MSection
           footer={settings.managedSubtitle(
             "branchNamePrefix",
-            gt("Use {short} or {slash} for {example}. Leave empty for no prefix.", {
-              short: "t3",
-              slash: "t3/",
-              example: "t3/add-search",
-            }),
+            gt`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`,
           )}
         >
           <MTextFieldRow
             key={prefix ?? ""}
-            title={gt("Prefix")}
+            title={gt`Prefix`}
             value={prefix ?? ""}
-            placeholder={prefix === null ? gt("Mixed") : gt("No Prefix")}
-            accessibilityLabel={gt("Branch prefix")}
+            placeholder={prefix === null ? gt`Mixed` : gt`No Prefix`}
+            accessibilityLabel={gt`Branch prefix`}
             disabled={settings.disabledFor("branchNamePrefix")}
             onChangeText={(text) => edit("branchNamePrefix", text)}
             onCommit={() => send(take("branchNamePrefix"))}
@@ -198,10 +190,10 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
       ) : null}
       {mode === "custom" ? (
         <MSection
-          header={gt("Instructions")}
+          header={gt`Instructions`}
           footer={settings.managedSubtitle(
             "branchNameInstructions",
-            gt("Appended to the prompt that names new branches."),
+            gt`Appended to the prompt that names new branches.`,
           )}
         >
           <MTextFieldRow
@@ -211,12 +203,10 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
             value={instructions ?? ""}
             placeholder={
               instructions === null
-                ? gt("Mixed. Enter instructions for all selected targets.")
-                : gt("Use {prefix} followed by the issue ID and a short description.", {
-                    prefix: "julius/",
-                  })
+                ? gt`Mixed. Enter instructions for all selected targets.`
+                : gt`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`
             }
-            accessibilityLabel={gt("Branch naming instructions")}
+            accessibilityLabel={gt`Branch naming instructions`}
             disabled={settings.disabledFor("branchNameInstructions")}
             onChangeText={(text) => edit("branchNameInstructions", text)}
             onCommit={() => send(take("branchNameInstructions"))}

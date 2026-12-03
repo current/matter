@@ -87,7 +87,7 @@ function rowMenuHandler(model: MatterSidebarModel, item: MatterThreadItem) {
 }
 
 function noActivityLabel(gt: ReturnType<typeof useGT>): string {
-  return gt("No activity", { $context: "thread status: agent has sent nothing" });
+  return gt({ context: "thread status: agent has sent nothing" })`No activity`;
 }
 
 function ThreadTrailing({
@@ -147,11 +147,7 @@ function SubagentRow({
   const active = item.key === model.activeThreadKey;
   const label =
     status.age ??
-    (status.tone === "needs"
-      ? gt("Needs you")
-      : status.tone === "failed"
-        ? gt("Failed")
-        : gt("Done"));
+    (status.tone === "needs" ? gt`Needs you` : status.tone === "failed" ? gt`Failed` : gt`Done`);
   return (
     <li data-matter-subagent={item.key}>
       <div
@@ -250,11 +246,8 @@ function ThreadRow({
               aria-expanded={expanded}
               aria-label={
                 expanded
-                  ? gt("Hide subagents of {title}", { title: item.title })
-                  : gt("Show {count} subagents of {title}", {
-                      count: subagents.length + cloudRuns.length,
-                      title: item.title,
-                    })
+                  ? gt`Hide subagents of ${{ title: item.title }}`
+                  : gt`Show ${{ count: subagents.length + cloudRuns.length }} subagents of ${{ title: item.title }}`
               }
               onClick={onToggle}
             >
@@ -276,7 +269,7 @@ function ThreadRow({
         )}
       </div>
       {hasSubagents && expanded ? (
-        <ul className="mfs-tree" aria-label={gt("Subagents of {title}", { title: item.title })}>
+        <ul className="mfs-tree" aria-label={gt`Subagents of ${{ title: item.title }}`}>
           {cloudRuns.map((run) => (
             <MatterDefaultCloudRunRow key={run.id} run={run} nowMs={model.nowMs} />
           ))}
@@ -295,10 +288,10 @@ function ThreadRow({
                 <button
                   type="button"
                   className="mfs-hit"
-                  aria-label={gt("Show {count} more subagents", { count: hidden })}
+                  aria-label={gt`Show ${{ count: hidden }} more subagents`}
                   onClick={onShowAll}
                 />
-                <span className="mfs-t mfs-more">{gt("{count} more", { count: hidden })}</span>
+                <span className="mfs-t mfs-more">{gt`${{ count: hidden }} more`}</span>
               </div>
             </li>
           ) : null}
@@ -336,12 +329,9 @@ function ThreadGroup({
   jumpLabels: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
-  const name = group.name ?? gt("No project");
+  const name = group.name ?? gt`No project`;
   return (
-    <section
-      aria-label={onToggleCollapsed ? name : gt("Recent")}
-      data-matter-group={group.key ?? ""}
-    >
+    <section aria-label={onToggleCollapsed ? name : gt`Recent`} data-matter-group={group.key ?? ""}>
       {onToggleCollapsed ? (
         <button
           type="button"
@@ -366,7 +356,7 @@ function ThreadGroup({
           {collapsed && group.items.some((item) => item.attention === "running") ? (
             <span
               role="img"
-              aria-label={gt("Running")}
+              aria-label={gt`Running`}
               className="mfs-dot"
               style={{ background: "var(--success)" }}
             />
@@ -454,8 +444,8 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
   const atDefault = filter === "all" && projectFilter === null && !searching;
   const scopeName =
     projectFilter === null
-      ? gt("All activity")
-      : (projects.find((project) => project.key === projectFilter)?.name ?? gt("All activity"));
+      ? gt`All activity`
+      : (projects.find((project) => project.key === projectFilter)?.name ?? gt`All activity`);
   const activeProjectKey =
     items.find((item) => item.key === activeThreadKey)?.projectKey ??
     children.find((item) => item.key === activeThreadKey)?.projectKey ??
@@ -531,11 +521,11 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
     <div className="mfs" data-matter-sidebar="default">
       <div className="mfs-ws">
         <MatterBrandMenu onNavigate={closeMobile} />
-        <MatterTip label={gt("All activity")}>
+        <MatterTip label={gt`All activity`}>
           <button
             type="button"
             className="mfs-wi"
-            aria-label={gt("Show all activity")}
+            aria-label={gt`Show all activity`}
             data-on={atDefault ? "" : undefined}
             onClick={resetView}
           >
@@ -554,14 +544,14 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={onSearchKeyDown}
-            placeholder={gt("Search threads")}
-            aria-label={gt("Search threads")}
+            placeholder={gt`Search threads`}
+            aria-label={gt`Search threads`}
           />
           {query !== "" ? (
             <button
               type="button"
               className="mfs-clear"
-              aria-label={gt("Clear thread search")}
+              aria-label={gt`Clear thread search`}
               onClick={() => setQuery("")}
             >
               <XIcon aria-hidden />
@@ -576,12 +566,12 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           onClick={() => actions.newThread(projectFilter ?? activeProjectKey)}
         >
           <SquarePenIcon aria-hidden />
-          {gt("New thread")}
+          {gt`New thread`}
           {newThreadHint ? <em>{newThreadHint}</em> : null}
         </button>
       </div>
 
-      <nav className="mfs-qn" aria-label={gt("Sidebar navigation")}>
+      <nav className="mfs-qn" aria-label={gt`Sidebar navigation`}>
         <button
           type="button"
           className="mfs-ni"
@@ -589,7 +579,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           onClick={() => go(() => void navigate({ to: "/tasks" }))}
         >
           <ListChecksIcon aria-hidden />
-          <span>{gt("Tasks")}</span>
+          <span>{gt`Tasks`}</span>
         </button>
         <button
           type="button"
@@ -600,7 +590,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           }
         >
           <IssueGlyph.issue aria-hidden />
-          <span>{gt("Issues", { $context: "sidebar link to the list of issues" })}</span>
+          <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
         </button>
         <button
           type="button"
@@ -617,7 +607,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           }
         >
           <PullRequestGlyph.pullRequest aria-hidden />
-          <span>{gt("PRs")}</span>
+          <span>{gt`PRs`}</span>
           {openPullRequests > 0 ? <em>{openPullRequests}</em> : null}
         </button>
         <button
@@ -627,7 +617,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
         >
           <ClockIcon aria-hidden />
-          <span>{gt("Automations")}</span>
+          <span>{gt`Automations`}</span>
         </button>
         <MatterDesignNavItem className="mfs-ni" pathname={pathname} go={go} />
         <button
@@ -637,7 +627,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
           onClick={() => setFilter((current) => (current === "needs" ? "all" : "needs"))}
         >
           <BellIcon aria-hidden />
-          <span>{gt("Needs you")}</span>
+          <span>{gt`Needs you`}</span>
           {needsCount > 0 ? <span className="mfs-cnt">{needsCount}</span> : null}
         </button>
       </nav>
@@ -646,7 +636,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
         <MenuPrimitive.Root>
           <MenuPrimitive.Trigger
             className="mfs-scope"
-            aria-label={gt("Activity scope: {scope}", { scope: scopeName })}
+            aria-label={gt`Activity scope: ${{ scope: scopeName }}`}
           >
             <span>{scopeName}</span>
             <ChevronRightIcon aria-hidden />
@@ -660,7 +650,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
             >
               <MatterMenuRadioItem
                 value={ALL_ACTIVITY}
-                label={gt("All activity")}
+                label={gt`All activity`}
                 hint={<em>{items.filter((item) => !item.settled && !item.snoozed).length}</em>}
               />
               {projects.map((project) => {
@@ -675,7 +665,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
                         {summary?.running ? (
                           <span
                             role="img"
-                            aria-label={gt("Running")}
+                            aria-label={gt`Running`}
                             className="mfs-dot"
                             style={{ background: "var(--success)" }}
                           />
@@ -689,11 +679,11 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
             </MenuPrimitive.RadioGroup>
           </MatterMenuPopup>
         </MenuPrimitive.Root>
-        <MatterTip label={sort === "project" ? gt("Sorted by project") : gt("Sorted by recent")}>
+        <MatterTip label={sort === "project" ? gt`Sorted by project` : gt`Sorted by recent`}>
           <button
             type="button"
             className="mfs-sort"
-            aria-label={sort === "project" ? gt("Sort by recent activity") : gt("Group by project")}
+            aria-label={sort === "project" ? gt`Sort by recent activity` : gt`Group by project`}
             onClick={() => setSort(sort === "project" ? "recent" : "project")}
           >
             <ArrowUpDownIcon aria-hidden />
@@ -703,7 +693,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
 
       <div className="mfs-list">
         {searching ? (
-          <section aria-label={gt("Search results")}>
+          <section aria-label={gt`Search results`}>
             <ul>
               {results.map((item) => {
                 const jumpLabel = jumpLabels?.get(item.key);
@@ -739,7 +729,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
                 );
               })}
             </ul>
-            {results.length === 0 ? <p className="mfs-empty">{gt("No threads match")}</p> : null}
+            {results.length === 0 ? <p className="mfs-empty">{gt`No threads match`}</p> : null}
           </section>
         ) : (
           <>
@@ -764,7 +754,7 @@ export function MatterDefaultSidebar({ model }: { model: MatterSidebarModel }) {
             })}
             {nothingListed ? (
               <p className="mfs-empty">
-                {filter === "needs" ? gt("Nothing needs you right now.") : gt("No threads yet.")}
+                {filter === "needs" ? gt`Nothing needs you right now.` : gt`No threads yet.`}
               </p>
             ) : null}
           </>

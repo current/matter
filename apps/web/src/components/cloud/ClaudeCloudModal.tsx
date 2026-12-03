@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, Var, plural, part } from "gt-react";
 import { CloudIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -172,18 +172,14 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
   };
 
   const titles: Record<ClaudeCloudDialogMode, string> = {
-    launch: gt("Send to Claude Cloud"),
-    teleport: gt("Teleport Claude Cloud session"),
-    followup: gt("Send a follow-up to Claude Cloud"),
+    launch: gt`Send to Claude Cloud`,
+    teleport: gt`Teleport Claude Cloud session`,
+    followup: gt`Send a follow-up to Claude Cloud`,
   };
   const descriptions: Record<ClaudeCloudDialogMode, string> = {
-    launch: gt(
-      "Runs the task in a Claude Cloud VM on your Claude plan, starting from the pushed branch.",
-    ),
-    teleport: gt(
-      "Checks the session's branch out in a fresh worktree and opens it here as a thread.",
-    ),
-    followup: gt("Sends a message to a running Claude Cloud session."),
+    launch: gt`Runs the task in a Claude Cloud VM on your Claude plan, starting from the pushed branch.`,
+    teleport: gt`Checks the session's branch out in a fresh worktree and opens it here as a thread.`,
+    followup: gt`Sends a message to a running Claude Cloud session.`,
   };
   const selectedProject = projects.find((project) => project.id === projectId);
 
@@ -217,8 +213,8 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
                     setProjectId(value as ProjectId);
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={gt("Project")}>
-                    <SelectValue>{selectedProject?.title ?? gt("Choose a project")}</SelectValue>
+                  <SelectTrigger size="sm" aria-label={gt`Project`}>
+                    <SelectValue>{selectedProject?.title ?? gt`Choose a project`}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
                     {projects.map((project) => (
@@ -252,7 +248,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
                 </span>
                 <Input
                   value={title}
-                  placeholder={gt("Optional")}
+                  placeholder={gt`Optional`}
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </label>
@@ -266,10 +262,10 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
                 value={prompt}
                 placeholder={
                   mode === "launch"
-                    ? gt("Run the full test suite and fix any failures.")
+                    ? gt`Run the full test suite and fix any failures.`
                     : mode === "followup"
-                      ? gt("How is it going?")
-                      : gt("Summarize where this session left off.")
+                      ? gt`How is it going?`
+                      : gt`Summarize where this session left off.`
                 }
                 onChange={(event) => setPrompt(event.target.value)}
               />
@@ -306,7 +302,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
             {outcome?.kind === "replied" ? (
               <div className="flex flex-col items-start gap-2" role="status">
                 <p className="text-sm whitespace-pre-wrap">
-                  {outcome.reply ?? gt("Sent. The session didn't reply yet.")}
+                  {outcome.reply ?? gt`Sent. The session didn't reply yet.`}
                 </p>
                 {sessionId !== null ? (
                   <Button
@@ -324,9 +320,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
               </div>
             ) : outcome?.kind === "teleported" ? (
               <p className="text-sm" role="status">
-                {gt("Teleported into {path}. Its thread will appear once the session imports.", {
-                  path: outcome.worktreePath,
-                })}
+                {gt`Teleported into ${{ path: outcome.worktreePath }}. Its thread will appear once the session imports.`}
               </p>
             ) : null}
 
@@ -345,17 +339,17 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
             disabled={busy}
             onClick={closeClaudeCloudDialog}
           >
-            {outcome === null ? gt("Cancel") : gt("Close")}
+            {outcome === null ? gt`Cancel` : gt`Close`}
           </Button>
           {outcome === null ? (
             <Button type="button" size="sm" disabled={!canSubmit} onClick={() => void submit()}>
               {mode === "launch"
                 ? unpushed && pushFirst
-                  ? gt("Push and launch")
-                  : gt("Launch")
+                  ? gt`Push and launch`
+                  : gt`Launch`
                 : mode === "teleport"
-                  ? gt("Teleport")
-                  : gt("Send")}
+                  ? gt`Teleport`
+                  : gt`Send`}
             </Button>
           ) : null}
         </DialogFooter>
@@ -383,10 +377,7 @@ function EligibilityNotes({
         <p className="flex gap-2 text-destructive-foreground" data-matter-eligibility="blocker">
           <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
           <span>
-            {gt("{account} can't run cloud sessions: {detail}", {
-              account: eligibility.account.displayName,
-              detail: eligibility.account.detail ?? eligibility.account.problem ?? "",
-            })}
+            {gt`${{ account: eligibility.account.displayName }} can't run cloud sessions: ${{ detail: eligibility.account.detail ?? eligibility.account.problem ?? "" }}`}
           </span>
         </p>
       ) : null}
@@ -410,11 +401,14 @@ function EligibilityNotes({
         <label className="flex items-center justify-between gap-3" data-matter-eligibility="">
           <span className="text-muted-foreground">
             {repository?.hasUpstream
-              ? gt(
-                  "{count, plural, =1 {{branch} has 1 unpushed commit.} other {{branch} has {count} unpushed commits.}}",
-                  { count: repository.aheadCount, branch: repository.branch ?? "" },
-                )
-              : gt("{branch} hasn't been pushed yet.", { branch: repository?.branch ?? "" })}
+              ? gt`${plural(
+                  { count: repository.aheadCount },
+                  {
+                    "=1": part`${{ branch: repository.branch ?? "" }} has 1 unpushed commit.`,
+                    other: part`${{ branch: repository.branch ?? "" }} has ${{ count: repository.aheadCount }} unpushed commits.`,
+                  },
+                )}`
+              : gt`${{ branch: repository?.branch ?? "" }} hasn't been pushed yet.`}
           </span>
           <span className="flex items-center gap-2">
             <T>Push first</T>
@@ -422,7 +416,7 @@ function EligibilityNotes({
               size="sm"
               checked={pushFirst}
               onCheckedChange={(checked) => onPushFirstChange(Boolean(checked))}
-              aria-label={gt("Push first")}
+              aria-label={gt`Push first`}
             />
           </span>
         </label>

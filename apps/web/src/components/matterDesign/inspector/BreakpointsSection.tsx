@@ -12,7 +12,7 @@ import {
   designBreakpointStyleAttribute,
   designBreakpointsProblem,
 } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { MinusIcon, MonitorIcon, PlusIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 
 import { Button } from "../../ui/button";
@@ -93,7 +93,7 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
   );
   const custom = customWidth(frame);
   const full = breakpoints.length >= DESIGN_FRAME_MAX_BREAKPOINTS;
-  const addLabel = gt("Add a breakpoint");
+  const addLabel = gt`Add a breakpoint`;
   const addMenu = readOnly ? null : (
     <Menu>
       <MenuTrigger
@@ -115,8 +115,8 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
           </MenuItem>
         ))}
         {custom === null ? null : (
-          <MenuItem onClick={() => add(customName(frame, gt("Custom")), custom)}>
-            <span className="min-w-0 flex-1 truncate">{gt("Custom width")}</span>
+          <MenuItem onClick={() => add(customName(frame, gt`Custom`), custom)}>
+            <span className="min-w-0 flex-1 truncate">{gt`Custom width`}</span>
             <MenuItemDetail>{custom}</MenuItemDetail>
           </MenuItem>
         )}
@@ -125,12 +125,8 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
   );
 
   return (
-    <InspectorSection
-      title={gt("Breakpoints")}
-      empty={breakpoints.length === 0}
-      headerMenu={addMenu}
-    >
-      <ul className="flex min-w-0 flex-col gap-2" aria-label={gt("Breakpoints")}>
+    <InspectorSection title={gt`Breakpoints`} empty={breakpoints.length === 0} headerMenu={addMenu}>
+      <ul className="flex min-w-0 flex-col gap-2" aria-label={gt`Breakpoints`}>
         {breakpoints.map((breakpoint, index) => {
           const isActive = breakpoint.width === active;
           const update = (change: Partial<Entry>) => {
@@ -141,14 +137,17 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
           const count = overrideCount(frame, breakpoint.width);
           const removeLabel =
             count > 0
-              ? gt(
-                  "{count, plural, one {Remove {name} and its override on # layer} other {Remove {name} and its overrides on # layers}}",
-                  { count, name: breakpoint.name },
-                )
-              : gt("Remove {name}", { name: breakpoint.name });
+              ? gt`${plural(
+                  { count },
+                  {
+                    one: part`Remove ${{ name: breakpoint.name }} and its override on ${{ count }} layer`,
+                    other: part`Remove ${{ name: breakpoint.name }} and its overrides on ${{ count }} layers`,
+                  },
+                )}`
+              : gt`Remove ${{ name: breakpoint.name }}`;
           const editLabel = isActive
-            ? gt("Back to the base frame")
-            : gt("Edit at {name}", { name: breakpoint.name });
+            ? gt`Back to the base frame`
+            : gt`Edit at ${{ name: breakpoint.name }}`;
           return (
             <li
               key={breakpoint.width}
@@ -176,7 +175,7 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
                   <input
                     // Remounts with the stored name, dropping a draft the frame refused.
                     key={breakpoint.name}
-                    aria-label={gt("Breakpoint name")}
+                    aria-label={gt`Breakpoint name`}
                     className={INSPECTOR_INPUT_CLASS_NAME}
                     defaultValue={breakpoint.name}
                     disabled={readOnly}
@@ -196,8 +195,8 @@ export function BreakpointsSection({ model }: { model: InspectorModel }) {
                   />
                 </label>
                 <InspectorNumberField
-                  label={<span className="text-muted-foreground">{gt("W")}</span>}
-                  ariaLabel={gt("Breakpoint width")}
+                  label={<span className="text-muted-foreground">{gt`W`}</span>}
+                  ariaLabel={gt`Breakpoint width`}
                   value={breakpoint.width}
                   decimals={0}
                   min={DESIGN_FRAME_MIN_SIZE}
@@ -293,16 +292,14 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
           className="-me-1.5"
           onClick={() => editor.setBreakpoint(frame.id, null)}
         >
-          {gt("Done")}
+          {gt`Done`}
         </Button>
       </header>
       <div className="flex flex-col gap-2 px-3 pt-1 pb-4">
         <p className="text-2xs text-muted-foreground">
-          {gt("Changes here apply at {width}px and below. Text edits apply to every width.", {
-            width,
-          })}
+          {gt`Changes here apply at ${{ width }}px and below. Text edits apply to every width.`}
         </p>
-        <InspectorSubheader title={gt("Overrides")} dimmed={overrides.length === 0}>
+        <InspectorSubheader title={gt`Overrides`} dimmed={overrides.length === 0}>
           {overrides.length > 0 && !readOnly ? (
             <Button
               variant="ghost-muted"
@@ -310,16 +307,16 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
               className="-me-1.5"
               onClick={() => reset(overrides.map((declaration) => declaration.property))}
             >
-              {gt("Reset all")}
+              {gt`Reset all`}
             </Button>
           ) : (
             <span className="text-2xs text-muted-foreground tabular-nums">{overrides.length}</span>
           )}
         </InspectorSubheader>
         {overrides.length === 0 ? (
-          <p className="text-2xs text-muted-foreground">{gt("Same as the wider layout.")}</p>
+          <p className="text-2xs text-muted-foreground">{gt`Same as the wider layout.`}</p>
         ) : (
-          <ul className="flex min-w-0 flex-col gap-1" aria-label={gt("Overrides")}>
+          <ul className="flex min-w-0 flex-col gap-1" aria-label={gt`Overrides`}>
             {overrides.map((declaration) => (
               <li
                 key={declaration.property}
@@ -334,8 +331,8 @@ export function BreakpointOverridesSection({ model }: { model: InspectorModel })
                 </span>
                 {readOnly ? null : (
                   <IconButton
-                    label={gt("Reset {name}", { name: declaration.property })}
-                    tooltip={gt("Reset")}
+                    label={gt`Reset ${{ name: declaration.property }}`}
+                    tooltip={gt`Reset`}
                     className="-me-1"
                     onClick={() => reset([declaration.property])}
                   >

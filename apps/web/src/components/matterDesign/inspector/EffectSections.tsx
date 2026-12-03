@@ -143,7 +143,7 @@ export function ShadowSection({ model }: { model: InspectorModel }) {
     );
   return (
     <InspectorSection
-      title={gt("Shadow")}
+      title={gt`Shadow`}
       empty={empty}
       disabled={readOnly}
       onAdd={add}
@@ -153,7 +153,7 @@ export function ShadowSection({ model }: { model: InspectorModel }) {
             <Menu>
               <MenuTrigger
                 render={
-                  <IconButton label={gt("Shadow type")} tooltip={gt("Shadow type")}>
+                  <IconButton label={gt`Shadow type`} tooltip={gt`Shadow type`}>
                     <EllipsisIcon className="size-3.5" />
                   </IconButton>
                 }
@@ -167,16 +167,16 @@ export function ShadowSection({ model }: { model: InspectorModel }) {
                   }}
                 >
                   <MenuRadioItem closeOnClick value="box">
-                    {gt("Box shadow")}
+                    {gt`Box shadow`}
                   </MenuRadioItem>
                   <MenuRadioItem closeOnClick value="drop">
-                    {gt("Drop shadow")}
+                    {gt`Drop shadow`}
                   </MenuRadioItem>
                 </MenuRadioGroup>
               </MenuPopup>
             </Menu>
           )}
-          <IconButton label={gt("Add shadow")} tooltip={gt("Add shadow")} onClick={add}>
+          <IconButton label={gt`Add shadow`} tooltip={gt`Add shadow`} onClick={add}>
             <PlusIcon className="size-3.5" />
           </IconButton>
         </>
@@ -184,7 +184,7 @@ export function ShadowSection({ model }: { model: InspectorModel }) {
     >
       {mixed ? (
         <InspectorMixedRow
-          label={gt("Mixed shadows · click to unify")}
+          label={gt`Mixed shadows · click to unify`}
           disabled={readOnly}
           onReplace={() => commit(lists[0] ?? [])}
         />
@@ -243,19 +243,19 @@ export function InnerShadowSection({ model }: { model: InspectorModel }) {
     shared.map((shadow, at) => (at === index ? { ...shadow, ...change } : shadow));
   return (
     <InspectorSection
-      title={gt("Inner shadow")}
+      title={gt`Inner shadow`}
       empty={empty}
       disabled={model.readOnly}
       onAdd={add}
       headerAction={
-        <IconButton label={gt("Add inner shadow")} tooltip={gt("Add inner shadow")} onClick={add}>
+        <IconButton label={gt`Add inner shadow`} tooltip={gt`Add inner shadow`} onClick={add}>
           <PlusIcon className="size-3.5" />
         </IconButton>
       }
     >
       {mixed ? (
         <InspectorMixedRow
-          label={gt("Mixed inner shadows · click to unify")}
+          label={gt`Mixed inner shadows · click to unify`}
           disabled={model.readOnly}
           onReplace={() => commit(lists[0] ?? [])}
         />
@@ -267,7 +267,7 @@ export function InnerShadowSection({ model }: { model: InspectorModel }) {
               key={index}
               model={model}
               shadow={shadow}
-              title={gt("Inner shadow")}
+              title={gt`Inner shadow`}
               spread
               onPreview={(change) => preview(replace(index, change))}
               onCommit={(change) => commit(replace(index, change))}
@@ -326,7 +326,7 @@ function ShadowRow({
       <InspectorPropertyRow
         active={open}
         disabled={model.readOnly}
-        removeLabel={gt("Remove {name}", { name: title })}
+        removeLabel={gt`Remove ${{ name: title }}`}
         onRemove={onRemove}
       >
         <PopoverTrigger
@@ -360,18 +360,18 @@ function ShadowRow({
       >
         <div className="flex w-56 flex-col gap-1.5">
           <PopoverTitle className="mb-0.5">{title}</PopoverTitle>
-          <InspectorRow label={gt("Offset")}>
-            {field("x", <FieldLetter>{gt("X")}</FieldLetter>, gt("Shadow X offset"))}
-            {field("y", <FieldLetter>{gt("Y")}</FieldLetter>, gt("Shadow Y offset"))}
+          <InspectorRow label={gt`Offset`}>
+            {field("x", <FieldLetter>{gt`X`}</FieldLetter>, gt`Shadow X offset`)}
+            {field("y", <FieldLetter>{gt`Y`}</FieldLetter>, gt`Shadow Y offset`)}
           </InspectorRow>
-          <InspectorRow label={gt("Blur")}>
-            {field("blur", <InspectorIcon icon={DropletsIcon} />, gt("Blur"), 0)}
-            {spread ? field("spread", <InspectorIcon icon={MoveIcon} />, gt("Spread")) : null}
+          <InspectorRow label={gt`Blur`}>
+            {field("blur", <InspectorIcon icon={DropletsIcon} />, gt`Blur`, 0)}
+            {spread ? field("spread", <InspectorIcon icon={MoveIcon} />, gt`Spread`) : null}
           </InspectorRow>
-          <InspectorRow label={gt("Color")} columns={1}>
+          <InspectorRow label={gt`Color`} columns={1}>
             <ColorField
               value={shadow.color}
-              ariaLabel={gt("Shadow color")}
+              ariaLabel={gt`Shadow color`}
               tokens={false}
               disabled={model.readOnly}
               frameRoot={frameRootOf(model)}
@@ -430,12 +430,7 @@ export function FiltersSection({ model }: { model: InspectorModel }) {
       filterGroupPatch(target, "layer", [defaultFilter("blur"), ...filterGroupOf(target, "layer")]),
     );
   return (
-    <InspectorSection
-      title={gt("Filters")}
-      empty={empty}
-      disabled={model.readOnly}
-      onAdd={addLayer}
-    >
+    <InspectorSection title={gt`Filters`} empty={empty} disabled={model.readOnly} onAdd={addLayer}>
       <FilterGroupRows model={model} group="layer" lists={layerLists} />
       <FilterGroupRows model={model} group="backdrop" lists={backdropLists} />
     </InspectorSection>
@@ -455,7 +450,7 @@ function FilterGroupRows({
   const disabled = model.readOnly;
   const mixed = !sameList(lists);
   const shared = mixed ? [] : (lists[0] ?? []);
-  const title = group === "layer" ? gt("Layer") : gt("Backdrop");
+  const title = group === "layer" ? gt`Layer` : gt`Backdrop`;
   const commit = (next: readonly FilterEntry[]) =>
     void model.commit((target) => filterGroupPatch(target, group, next));
   const preview = (next: readonly FilterEntry[]) =>
@@ -468,8 +463,8 @@ function FilterGroupRows({
       <InspectorSubheader title={title} dimmed={!mixed && shared.length === 0}>
         {disabled ? null : (
           <IconButton
-            label={gt("Add {name}", { name: title })}
-            tooltip={gt("Add {name}", { name: title })}
+            label={gt`Add ${{ name: title }}`}
+            tooltip={gt`Add ${{ name: title }}`}
             onClick={add}
           >
             <PlusIcon />
@@ -480,8 +475,8 @@ function FilterGroupRows({
         <InspectorMixedRow
           label={
             group === "layer"
-              ? gt("Mixed layer filters · click to unify")
-              : gt("Mixed backdrop filters · click to unify")
+              ? gt`Mixed layer filters · click to unify`
+              : gt`Mixed backdrop filters · click to unify`
           }
           disabled={disabled}
           onReplace={() => commit(lists[0] ?? [])}
@@ -489,7 +484,7 @@ function FilterGroupRows({
       ) : shared.length > 0 ? (
         <InspectorSortableList
           ids={shared.map((_, index) => `${group}-${index}`)}
-          reorderLabel={(index) => gt("Reorder filter {number}", { number: index + 1 })}
+          reorderLabel={(index) => gt`Reorder filter ${{ number: index + 1 }}`}
           disabled={disabled}
           onReorder={(from, to) => commit(moveItem(shared, from, to))}
         >
@@ -524,7 +519,7 @@ function FilterRow({
   const gt = useGT();
   const m = useMessages();
   const remove = disabled ? null : (
-    <IconButton label={gt("Remove filter")} tooltip={gt("Remove filter")} onClick={onRemove}>
+    <IconButton label={gt`Remove filter`} tooltip={gt`Remove filter`} onClick={onRemove}>
       <MinusIcon className="size-3.5" />
     </IconButton>
   );
@@ -551,7 +546,7 @@ function FilterRow({
               "flex-1 truncate font-mono text-2xs text-muted-foreground",
             )}
           >
-            {gt("Drop shadow")}
+            {gt`Drop shadow`}
           </span>
         )}
         {remove}
@@ -563,14 +558,14 @@ function FilterRow({
     <div className="flex min-w-0 items-center gap-0.5">
       <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
         <InspectorSelect<FilterType>
-          ariaLabel={gt("Filter type")}
+          ariaLabel={gt`Filter type`}
           value={entry.type}
           disabled={disabled}
           options={FILTER_TYPES.map((type) => ({ value: type, label: m(FILTER_KEYS[type]) }))}
           onChange={(type) => onCommit(defaultFilter(type))}
         />
         <InspectorNumberField
-          ariaLabel={gt("{name} amount", { name: m(FILTER_KEYS[entry.type]) })}
+          ariaLabel={gt`${{ name: m(FILTER_KEYS[entry.type]) }} amount`}
           suffix={unit === "deg" ? "°" : unit}
           value={entry.amount}
           unit={unit}

@@ -32,14 +32,14 @@ function ChatsTab() {
       <ChatsStack.Screen
         name="Chats"
         component={ChatsScreen}
-        options={rootPageOptions(gt("Chats"), false)}
+        options={rootPageOptions(gt`Chats`, false)}
       />
       <ChatsStack.Screen
         name="PullRequests"
         component={PullRequestsScreen}
-        options={pageOptions(gt("Pull Requests"))}
+        options={pageOptions(gt`Pull Requests`)}
       />
-      <ChatsStack.Screen name="Usage" component={UsageScreen} options={pageOptions(gt("Usage"))} />
+      <ChatsStack.Screen name="Usage" component={UsageScreen} options={pageOptions(gt`Usage`)} />
     </ChatsStack.Navigator>
   );
 }
@@ -51,7 +51,7 @@ function TasksTab() {
       <TasksStack.Screen
         name="Tasks"
         component={TasksScreen}
-        options={rootPageOptions(gt("Tasks"))}
+        options={rootPageOptions(gt`Tasks`)}
       />
     </TasksStack.Navigator>
   );
@@ -64,7 +64,7 @@ function CanvasTab() {
       <CanvasStack.Screen
         name="Canvas"
         component={CanvasScreen}
-        options={rootPageOptions(gt("Canvas"))}
+        options={rootPageOptions(gt`Canvas`)}
       />
     </CanvasStack.Navigator>
   );
@@ -77,7 +77,7 @@ function SearchTab() {
       <SearchStack.Screen
         name="Search"
         component={SearchScreen}
-        options={rootPageOptions(gt("Search"), false)}
+        options={rootPageOptions(gt`Search`, false)}
       />
     </SearchStack.Navigator>
   );
@@ -93,7 +93,7 @@ export function MatterTabs() {
         name="ChatsTab"
         component={ChatsTab}
         options={{
-          title: gt("Chats"),
+          title: gt`Chats`,
           icon: "bubble.left.and.bubble.right",
           selectedIcon: "bubble.left.and.bubble.right.fill",
         }}
@@ -101,14 +101,14 @@ export function MatterTabs() {
       <Tab.Screen
         name="TasksTab"
         component={TasksTab}
-        options={{ title: gt("Tasks"), icon: "checklist" }}
+        options={{ title: gt`Tasks`, icon: "checklist" }}
       />
       {design.machines.length > 0 ? (
         <Tab.Screen
           name="CanvasTab"
           component={CanvasTab}
           options={{
-            title: gt("Canvas"),
+            title: gt`Canvas`,
             icon: "square.on.square.dashed",
             selectedIcon: "square.on.square",
           }}
@@ -117,12 +117,12 @@ export function MatterTabs() {
       <Tab.Screen
         name="SettingsTab"
         component={MatterSettingsTab}
-        options={{ title: gt("Settings"), icon: "gearshape", selectedIcon: "gearshape.fill" }}
+        options={{ title: gt`Settings`, icon: "gearshape", selectedIcon: "gearshape.fill" }}
       />
       <Tab.Screen
         name="SearchTab"
         component={SearchTab}
-        options={{ title: gt("Search"), icon: "magnifyingglass", search: true }}
+        options={{ title: gt`Search`, icon: "magnifyingglass", search: true }}
       />
     </Tab.Navigator>
   );

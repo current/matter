@@ -153,7 +153,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
             {cover && (
               <span
                 role="img"
-                aria-label={gt("Cover")}
+                aria-label={gt`Cover`}
                 data-canvas-cover-marker=""
                 className="flex shrink-0"
               >
@@ -164,7 +164,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
               <span data-canvas-ui="" className="flex w-40 min-w-0">
                 <TreeRowRenameInput
                   defaultValue={frame.title}
-                  label={gt("Rename frame")}
+                  label={gt`Rename frame`}
                   maxLength={120}
                   onCancel={() => onRename(frame.id, null)}
                   onCommit={(value) => onRename(frame.id, value)}
@@ -178,7 +178,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
             {locked && (
               <span
                 role="img"
-                aria-label={gt("Locked")}
+                aria-label={gt`Locked`}
                 data-canvas-frame-locked=""
                 className="flex shrink-0"
               >
@@ -191,7 +191,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
               data-canvas-frame-rename-hint=""
               className="ms-2 hidden h-[22px] shrink-0 items-center text-2xs text-muted-foreground/72 group-hover/frame-label:flex"
             >
-              {gt("Double-click to rename")}
+              {gt`Double-click to rename`}
             </span>
           )}
         </div>
@@ -348,7 +348,7 @@ function CanvasAgentName({ threadId }: { threadId: ThreadId | null }) {
       data-canvas-agent-name=""
       className="min-w-0 shrink truncate text-2xs font-medium text-(--canvas-agent)"
     >
-      {name ?? gt("Working", { $context: "an agent is editing this design frame" })}
+      {name ?? gt({ context: "an agent is editing this design frame" })`Working`}
     </span>
   );
 }

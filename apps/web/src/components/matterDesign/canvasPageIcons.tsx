@@ -44,21 +44,21 @@ const GLYPHS: Record<CanvasPageIcon, LucideIcon> = {
 /** A page icon's name in the Page icon menu. */
 export function canvasPageIconLabel(icon: CanvasPageIcon, gt: ReturnType<typeof useGT>): string {
   const labels: Record<CanvasPageIcon, string> = {
-    pen: gt("Sketch", { $context: "page icon" }),
-    bezier: gt("Paths", { $context: "page icon" }),
-    image: gt("Pictures", { $context: "page icon" }),
-    table: gt("Data", { $context: "page icon" }),
-    slides: gt("Slides", { $context: "page icon" }),
-    plan: gt("Plan", { $context: "page icon" }),
-    swatch: gt("Colors", { $context: "page icon" }),
-    "bar-chart": gt("Bar chart", { $context: "page icon" }),
-    "line-chart": gt("Line chart", { $context: "page icon" }),
-    "pie-chart": gt("Pie chart", { $context: "page icon" }),
-    phone: gt("Mobile", { $context: "page icon" }),
-    dashboard: gt("Dashboard", { $context: "page icon" }),
-    components: gt("Components", { $context: "page icon" }),
-    sparkle: gt("Ideas", { $context: "page icon" }),
-    archive: gt("Parked", { $context: "page icon" }),
+    pen: gt({ context: "page icon" })`Sketch`,
+    bezier: gt({ context: "page icon" })`Paths`,
+    image: gt({ context: "page icon" })`Pictures`,
+    table: gt({ context: "page icon" })`Data`,
+    slides: gt({ context: "page icon" })`Slides`,
+    plan: gt({ context: "page icon" })`Plan`,
+    swatch: gt({ context: "page icon" })`Colors`,
+    "bar-chart": gt({ context: "page icon" })`Bar chart`,
+    "line-chart": gt({ context: "page icon" })`Line chart`,
+    "pie-chart": gt({ context: "page icon" })`Pie chart`,
+    phone: gt({ context: "page icon" })`Mobile`,
+    dashboard: gt({ context: "page icon" })`Dashboard`,
+    components: gt({ context: "page icon" })`Components`,
+    sparkle: gt({ context: "page icon" })`Ideas`,
+    archive: gt({ context: "page icon" })`Parked`,
   };
   return labels[icon];
 }

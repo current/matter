@@ -18,16 +18,14 @@ export function NoSettingsTargets(props: { readonly projectSelected: boolean }) 
   return props.projectSelected ? (
     <MEmptyState
       symbol="folder.badge.questionmark"
-      title={gt("No Checkout")}
-      description={gt(
-        "This project has no checkout on a connected machine. Choose another in Applies To.",
-      )}
+      title={gt`No Checkout`}
+      description={gt`This project has no checkout on a connected machine. Choose another in Applies To.`}
     />
   ) : (
     <MEmptyState
       symbol="desktopcomputer"
-      title={gt("No Connected Machine")}
-      description={gt("Connect a machine, or choose one in Applies To.")}
+      title={gt`No Connected Machine`}
+      description={gt`Connect a machine, or choose one in Applies To.`}
     />
   );
 }
@@ -41,28 +39,26 @@ export function ServerSettingsHeader(props: { readonly settings: MatterServerSet
       {settings.managedOrganizations.length > 0 ? (
         <MSection>
           <MNoteRow symbol="building.2">
-            {gt("Some settings are managed by {organizations} and can't be changed here.", {
-              organizations: settings.managedOrganizations.join(", "),
-            })}
+            {gt`Some settings are managed by ${{ organizations: settings.managedOrganizations.join(", ") }} and can't be changed here.`}
           </MNoteRow>
         </MSection>
       ) : null}
       {settings.projectSelected ? (
         <MSection
-          header={gt("{project} Overrides", { project: settings.projectLabel ?? "" })}
+          header={gt`${{ project: settings.projectLabel ?? "" }} Overrides`}
           footer={
             settings.hasProjectOverrides
-              ? gt("This project overrides some machine defaults on this page.")
-              : gt("This project uses the machine defaults. Changes here apply only to it.")
+              ? gt`This project overrides some machine defaults on this page.`
+              : gt`This project uses the machine defaults. Changes here apply only to it.`
           }
         >
           {settings.hasProjectOverrides ? (
             <MRow
-              title={gt("Clear Project Overrides")}
+              title={gt`Clear Project Overrides`}
               destructive
               accessory={settings.pending ? "spinner" : "none"}
               disabled={!settings.canWrite || settings.pending}
-              accessibilityHint={gt("Use the machine defaults for this project")}
+              accessibilityHint={gt`Use the machine defaults for this project`}
               onPress={settings.clearProjectOverrides}
             />
           ) : null}
@@ -83,8 +79,8 @@ export function choiceFooter(
     settings.managed(key),
     !settings.pending && mixed
       ? settings.projectSelected
-        ? gt("Mixed: the project's checkouts use different values.")
-        : gt("Mixed: the machines use different values.")
+        ? gt`Mixed: the project's checkouts use different values.`
+        : gt`Mixed: the machines use different values.`
       : undefined,
   ].filter((part): part is string => part !== undefined);
   return parts.length > 0 ? parts.join(" ") : undefined;
@@ -107,7 +103,7 @@ export function MServerSwitchRow(props: {
   return (
     <MSwitchRow
       title={props.title}
-      subtitle={value === null && !settings.pending ? gt("Mixed") : null}
+      subtitle={value === null && !settings.pending ? gt`Mixed` : null}
       value={value === true}
       disabled={settings.disabledFor(settingKey)}
       onValueChange={(next) => settings.write({ [settingKey]: next })}

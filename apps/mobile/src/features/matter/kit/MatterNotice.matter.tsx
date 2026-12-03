@@ -91,7 +91,7 @@ export function MatterNotice(props: MatterNoticeProps) {
         {props.onDismiss ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={props.dismissLabel ?? gt("Dismiss message")}
+            accessibilityLabel={props.dismissLabel ?? gt`Dismiss message`}
             onPress={props.onDismiss}
             hitSlop={10}
             className="items-center justify-center active:opacity-60"

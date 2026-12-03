@@ -24,17 +24,14 @@ export function MatterSentReplyHeader(props: {
   const author =
     subagentTitles ??
     (resolveReplyRole(record) === "user"
-      ? gt("you", { $context: "lowercase author tag in a sent reply reference" })
-      : gt("assistant", { $context: "lowercase author tag in a sent reply reference" }));
+      ? gt({ context: "lowercase author tag in a sent reply reference" })`you`
+      : gt({ context: "lowercase author tag in a sent reply reference" })`assistant`);
   const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Go to replied message from {author}: {excerpt}", {
-        author,
-        excerpt,
-      })}
+      accessibilityLabel={gt`Go to replied message from ${{ author }}: ${{ excerpt }}`}
       hitSlop={4}
       className="mr-1 mb-1 max-w-[80%] min-w-0 flex-row items-center gap-1 px-1.5 py-0.5"
       style={({ pressed }) => ({ opacity: pressed ? 0.52 : 1 })}

@@ -13,7 +13,7 @@ import type {
   ProviderInstanceId,
   ServerProvider,
 } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
 import { use, useState } from "react";
 
@@ -93,7 +93,7 @@ function MatterWorkflowOpeningBlock(props: Props) {
     );
   return (
     <section
-      aria-label={gt("Workflow started: {title}", { title: headline.title })}
+      aria-label={gt`Workflow started: ${{ title: headline.title }}`}
       className="pb-2"
       data-workflow-opening
     >
@@ -105,7 +105,7 @@ function MatterWorkflowOpeningBlock(props: Props) {
             </span>
           </span>
           <span data-matter-subagent-heading>
-            <span data-matter-wl-verb>{gt("Workflow")}</span>
+            <span data-matter-wl-verb>{gt`Workflow`}</span>
             {target === null ? null : (
               <span data-matter-wl-target data-matter-workflow-name data-thread-find-text="true">
                 {target}
@@ -114,9 +114,13 @@ function MatterWorkflowOpeningBlock(props: Props) {
             {members.length > 0 ? (
               <span aria-live="polite" data-matter-workflow-tally>
                 <span data-matter-subagent-count>
-                  {gt("{count, plural, one {{count} agent} other {{count} agents}}", {
-                    count: members.length,
-                  })}
+                  {gt`${plural(
+                    { count: members.length },
+                    {
+                      one: part`${{ count: members.length }} agent`,
+                      other: part`${{ count: members.length }} agents`,
+                    },
+                  )}`}
                 </span>
                 <MatterSubagentTally statuses={members.map((member) => member.status)} />
               </span>
@@ -141,7 +145,7 @@ function MatterWorkflowOpeningBlock(props: Props) {
                   {phases.map((phase) => (
                     <section
                       key={phase.index}
-                      aria-label={gt("{title} phase", { title: phase.title })}
+                      aria-label={gt`${{ title: phase.title }} phase`}
                       data-matter-workflow-phase
                     >
                       <h4 data-matter-workflow-phase-heading>
@@ -218,7 +222,7 @@ function MatterWorkflowMemberRow(props: {
               <button
                 type="button"
                 data-v2-item-type="subagent"
-                aria-label={gt("Open {title}", { title: member.title })}
+                aria-label={gt`Open ${{ title: member.title }}`}
                 aria-description={member.status}
                 {...trigger((intent) => props.onOpenThread(threadId, intent))}
                 className="group/subagent cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"

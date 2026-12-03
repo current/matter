@@ -38,7 +38,7 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="Providers"
       name="Providers"
       component={ProvidersScreen}
-      options={pageOptions(gt("Providers"))}
+      options={pageOptions(gt`Providers`)}
     />,
     <Stack.Screen
       key="ProviderAccount"
@@ -56,19 +56,19 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="Threads"
       name="Threads"
       component={ThreadsScreen}
-      options={pageOptions(gt("Threads"))}
+      options={pageOptions(gt`Threads`)}
     />,
     <Stack.Screen
       key="Worktrees"
       name="Worktrees"
       component={WorktreesScreen}
-      options={pageOptions(gt("Worktrees"))}
+      options={pageOptions(gt`Worktrees`)}
     />,
     <Stack.Screen
       key="SourceControl"
       name="SourceControl"
       component={SourceControlScreen}
-      options={pageOptions(gt("Source Control"))}
+      options={pageOptions(gt`Source Control`)}
     />,
     <Stack.Screen
       key="SourceControlProvider"
@@ -86,7 +86,7 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="Projects"
       name="Projects"
       component={ProjectsScreen}
-      options={pageOptions(gt("Projects"))}
+      options={pageOptions(gt`Projects`)}
     />,
     <Stack.Screen
       key="Project"

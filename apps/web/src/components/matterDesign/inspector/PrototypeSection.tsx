@@ -59,13 +59,13 @@ export function CanvasInspectorTabs() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts this inspector as shown for its work in the prototype store while mounted, which the canvas arrows read
   useEffect(() => showInspector(workId), [showInspector, workId]);
   const tabs: ReadonlyArray<readonly [CanvasInspectorTab, string]> = [
-    ["design", gt("Design", { $context: "design inspector tab" })],
-    ["prototype", gt("Prototype", { $context: "design inspector tab" })],
+    ["design", gt({ context: "design inspector tab" })`Design`],
+    ["prototype", gt({ context: "design inspector tab" })`Prototype`],
   ];
   return (
     <div
       role="tablist"
-      aria-label={gt("Inspector tabs")}
+      aria-label={gt`Inspector tabs`}
       className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2"
     >
       {tabs.map(([value, label]) => (
@@ -182,30 +182,30 @@ export function PrototypeSection() {
     }));
 
   const typeOptions: { value: DesignLinkTransitionType; label: string }[] = [
-    { value: "instant", label: gt("Instant", { $context: "prototype transition" }) },
-    { value: "dissolve", label: gt("Dissolve", { $context: "prototype transition" }) },
-    { value: "slide", label: gt("Slide", { $context: "prototype transition" }) },
-    { value: "push", label: gt("Push", { $context: "prototype transition" }) },
+    { value: "instant", label: gt({ context: "prototype transition" })`Instant` },
+    { value: "dissolve", label: gt({ context: "prototype transition" })`Dissolve` },
+    { value: "slide", label: gt({ context: "prototype transition" })`Slide` },
+    { value: "push", label: gt({ context: "prototype transition" })`Push` },
   ];
   const directionOptions: { value: DesignLinkDirection; label: string; icon: ReactNode }[] = [
     {
       value: "left",
-      label: gt("Left", { $context: "prototype transition direction" }),
+      label: gt({ context: "prototype transition direction" })`Left`,
       icon: <ArrowLeftIcon />,
     },
     {
       value: "right",
-      label: gt("Right", { $context: "prototype transition direction" }),
+      label: gt({ context: "prototype transition direction" })`Right`,
       icon: <ArrowRightIcon />,
     },
     {
       value: "up",
-      label: gt("Up", { $context: "prototype transition direction" }),
+      label: gt({ context: "prototype transition direction" })`Up`,
       icon: <ArrowUpIcon />,
     },
     {
       value: "down",
-      label: gt("Down", { $context: "prototype transition direction" }),
+      label: gt({ context: "prototype transition direction" })`Down`,
       icon: <ArrowDownIcon />,
     },
   ];
@@ -214,9 +214,9 @@ export function PrototypeSection() {
   return (
     <div className="flex flex-col pb-3">
       {selectedFrames.length > 0 && (
-        <InspectorSection title={gt("Flow")}>
+        <InspectorSection title={gt`Flow`}>
           <InspectorCheckbox
-            label={gt("Flow start")}
+            label={gt`Flow start`}
             checked={flowStarts > 0 && flowStarts === selectedFrames.length}
             indeterminate={flowStarts > 0 && flowStarts < selectedFrames.length}
             disabled={readOnly}
@@ -230,15 +230,15 @@ export function PrototypeSection() {
         </InspectorSection>
       )}
       {linkable.length > 0 && (
-        <InspectorSection title={gt("Interaction")}>
-          <InspectorRow label={gt("Link to")} columns={1}>
+        <InspectorSection title={gt`Interaction`}>
+          <InspectorRow label={gt`Link to`} columns={1}>
             <InspectorSelect
-              ariaLabel={gt("Link to")}
+              ariaLabel={gt`Link to`}
               value={target}
               mixed={target === null}
               disabled={readOnly}
               options={[
-                { value: NO_TARGET, label: gt("None", { $context: "no link target" }) },
+                { value: NO_TARGET, label: gt({ context: "no link target" })`None` },
                 ...targetFrames.map((frame) => ({ value: frame.id, label: frame.title })),
               ]}
               onChange={setTarget}
@@ -251,15 +251,15 @@ export function PrototypeSection() {
               className="-mt-1.5 ms-18 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
             >
               <span className="min-w-0 truncate">
-                {gt("Via {layer}", {
+                {gt`Via ${{
                   layer: inheritedComponent
                     ? componentLabel(inheritedComponent)
                     : layerLabel(onlyIndex, inheritedId),
-                })}
+                }}`}
               </span>
               <IconButton
-                label={gt("Select layer", { $context: "select the layer a link comes from" })}
-                tooltip={gt("Select layer", { $context: "select the layer a link comes from" })}
+                label={gt({ context: "select the layer a link comes from" })`Select layer`}
+                tooltip={gt({ context: "select the layer a link comes from" })`Select layer`}
                 className="ms-auto shrink-0 text-muted-foreground"
                 onClick={() =>
                   editor.select([{ kind: "layer", frameId: only.frameId, layerId: inheritedId }])
@@ -270,9 +270,9 @@ export function PrototypeSection() {
             </p>
           )}
           {linked && (
-            <InspectorRow label={gt("Animation")} columns={1}>
+            <InspectorRow label={gt`Animation`} columns={1}>
               <InspectorSelect
-                ariaLabel={gt("Animation")}
+                ariaLabel={gt`Animation`}
                 value={type}
                 mixed={type === null}
                 disabled={readOnly}
@@ -282,9 +282,9 @@ export function PrototypeSection() {
             </InspectorRow>
           )}
           {linked && (type === "slide" || type === "push") && (
-            <InspectorRow label={gt("Direction")} columns={1}>
+            <InspectorRow label={gt`Direction`} columns={1}>
               <InspectorToggleGroup
-                ariaLabel={gt("Direction")}
+                ariaLabel={gt`Direction`}
                 value={direction}
                 disabled={readOnly}
                 options={directionOptions}
@@ -293,9 +293,9 @@ export function PrototypeSection() {
             </InspectorRow>
           )}
           {linked && type !== null && type !== "instant" && (
-            <InspectorRow label={gt("Duration")} columns={1}>
+            <InspectorRow label={gt`Duration`} columns={1}>
               <InspectorNumberField
-                ariaLabel={gt("Duration")}
+                ariaLabel={gt`Duration`}
                 suffix="ms"
                 unit="ms"
                 value={durationMs}
@@ -315,14 +315,14 @@ export function PrototypeSection() {
           )}
         </InspectorSection>
       )}
-      <InspectorSection title={gt("Prototype", { $context: "inspector section" })}>
+      <InspectorSection title={gt({ context: "inspector section" })`Prototype`}>
         {selection.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            {gt("Select a layer to link it to another frame, or a frame to start a flow there.")}
+            {gt`Select a layer to link it to another frame, or a frame to start a flow there.`}
           </p>
         )}
         <InspectorActionRow
-          label={gt("Present")}
+          label={gt`Present`}
           hint={canvasShortcutLabelFor({ id: "present" }) ?? undefined}
           disabled={!canPresent}
           onClick={() => openCanvasPresent(editor)}

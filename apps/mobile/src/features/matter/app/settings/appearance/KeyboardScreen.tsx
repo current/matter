@@ -23,26 +23,20 @@ export function KeyboardScreen() {
   }[] = [
     {
       behavior: "send",
-      label: gt("Send Message"),
-      description: gt("{returnKey} sends the message. {shiftReturn} inserts a new line.", {
-        returnKey: "Return",
-        shiftReturn: "Shift-Return",
-      }),
+      label: gt`Send Message`,
+      description: gt`${{ returnKey: "Return" }} sends the message. ${{ shiftReturn: "Shift-Return" }} inserts a new line.`,
     },
     {
       behavior: "newline",
-      label: gt("Insert New Line"),
-      description: gt("{returnKey} inserts a new line. {sendKeys} sends the message.", {
-        returnKey: "Return",
-        sendKeys: "Command-Return",
-      }),
+      label: gt`Insert New Line`,
+      description: gt`${{ returnKey: "Return" }} inserts a new line. ${{ sendKeys: "Command-Return" }} sends the message.`,
     },
   ];
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("Return Key")}
-        footer={gt("Applies to the composer when a hardware keyboard is connected.")}
+        header={gt`Return Key`}
+        footer={gt`Applies to the composer when a hardware keyboard is connected.`}
       >
         {options.map((option) => (
           <MCheckRow

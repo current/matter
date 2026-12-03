@@ -99,22 +99,22 @@ export function MatterVoiceModeBar(props: {
     state.phase === "error" && state.error
       ? state.error
       : state.muted
-        ? gt("Muted", { $context: "Voice Mode status" })
+        ? gt({ context: "Voice Mode status" })`Muted`
         : speaking
-          ? state.activeBriefingLabel || gt("Speaking", { $context: "Voice Mode status" })
+          ? state.activeBriefingLabel || gt({ context: "Voice Mode status" })`Speaking`
           : state.phase === "thinking" || state.phase === "acting"
-            ? state.statusLabel || gt("Working on it…")
+            ? state.statusLabel || gt`Working on it…`
             : state.phase === "transcribing"
-              ? gt("Transcribing…")
+              ? gt`Transcribing…`
               : state.handsFreeActive
-                ? gt("Listening", { $context: "Voice Mode status" })
-                : gt("Paused", { $context: "Voice Mode status" });
+                ? gt({ context: "Voice Mode status" })`Listening`
+                : gt({ context: "Voice Mode status" })`Paused`;
 
   const scope = state.scopedThread;
   const origin = state.originThread;
   const scopeKey = scope ? voiceModeThreadKey(scope.environmentId, scope.threadId) : null;
   const scopeLabel =
-    scope === null ? gt("All workspace") : scopeKey !== props.hostThreadKey ? scope.title : null;
+    scope === null ? gt`All workspace` : scopeKey !== props.hostThreadKey ? scope.title : null;
   const turns = state.recentTurns.slice(-2);
   // The store keeps the last utterance; once it lands as a turn bubble it isn't news here.
   const lastUserTurn = state.recentTurns.findLast((turn) => turn.role === "user");
@@ -137,10 +137,10 @@ export function MatterVoiceModeBar(props: {
   };
 
   const waveLabel = speaking
-    ? gt("Interrupt", { $context: "verb, stops the spoken reply" })
+    ? gt({ context: "verb, stops the spoken reply" })`Interrupt`
     : state.handsFreeActive
-      ? gt("Pause listening")
-      : gt("Resume listening");
+      ? gt`Pause listening`
+      : gt`Resume listening`;
 
   return (
     <div
@@ -211,7 +211,7 @@ export function MatterVoiceModeBar(props: {
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label={gt("Voice Mode options")}
+                aria-label={gt`Voice Mode options`}
                 className="shrink-0"
               />
             }
@@ -223,7 +223,7 @@ export function MatterVoiceModeBar(props: {
               <>
                 <MenuGroup>
                   <MenuGroupLabel>
-                    {gt("Talk about", { $context: "Voice Mode scope menu heading" })}
+                    {gt({ context: "Voice Mode scope menu heading" })`Talk about`}
                   </MenuGroupLabel>
                   <MenuRadioGroup
                     value={scope === null ? "workspace" : "thread"}
@@ -235,7 +235,7 @@ export function MatterVoiceModeBar(props: {
                       <span className="block max-w-56 truncate">{origin.title}</span>
                     </MenuRadioItem>
                     <MenuRadioItem value="workspace" closeOnClick>
-                      {gt("All workspace")}
+                      {gt`All workspace`}
                     </MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
@@ -249,13 +249,13 @@ export function MatterVoiceModeBar(props: {
                 updateVoiceAssistantSettings({ proactiveBriefings: checked })
               }
             >
-              {gt("Spoken briefings")}
+              {gt`Spoken briefings`}
             </MenuCheckboxItem>
             <MenuItem
               disabled={state.recentTurns.length === 0}
               onClick={() => clearVoiceAssistantHistory()}
             >
-              {gt("Clear conversation")}
+              {gt`Clear conversation`}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -264,7 +264,7 @@ export function MatterVoiceModeBar(props: {
                 void navigate({ to: "/settings/voice", hash: "matter-voice-assistant" });
               }}
             >
-              {gt("Voice settings…")}
+              {gt`Voice settings…`}
             </MenuItem>
           </MenuPopup>
         </Menu>
@@ -274,8 +274,8 @@ export function MatterVoiceModeBar(props: {
           variant={state.muted ? "destructive-outline" : "ghost"}
           aria-label={
             state.muted
-              ? gt("Unmute", { $context: "verb, microphone" })
-              : gt("Mute", { $context: "verb, microphone" })
+              ? gt({ context: "verb, microphone" })`Unmute`
+              : gt({ context: "verb, microphone" })`Mute`
           }
           aria-pressed={state.muted}
           disabled={!state.handsFreeActive}
@@ -292,7 +292,7 @@ export function MatterVoiceModeBar(props: {
           className="shrink-0"
         >
           <XIcon />
-          {gt("End", { $context: "verb, ends Voice Mode" })}
+          {gt({ context: "verb, ends Voice Mode" })`End`}
         </Button>
       </div>
     </div>

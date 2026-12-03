@@ -101,7 +101,7 @@ export function CommentMeta({
   return (
     <span className="truncate text-2xs text-muted-foreground">
       <span className="font-medium text-foreground">
-        {author.kind === "user" ? gt("You") : gt("Agent")}
+        {author.kind === "user" ? gt`You` : gt`Agent`}
       </span>
       {` · ${formatRelativeTimeLabel(createdAt, undefined, messages)}`}
     </span>
@@ -199,7 +199,7 @@ export function CommentPin({
       type="button"
       data-canvas-ui=""
       data-canvas-comment-pin=""
-      aria-label={unreadShown && label ? gt("{label}, unread", { label }) : label}
+      aria-label={unreadShown && label ? gt`${{ label }}, unread` : label}
       aria-expanded={active}
       className="pointer-events-auto absolute bottom-0 left-0 flex rounded-full rounded-bl-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onPointerEnter={() => setHovered(true)}

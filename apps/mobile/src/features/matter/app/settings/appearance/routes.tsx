@@ -22,31 +22,31 @@ export function appearancePages(Stack: MatterSettingsStack, gt: ReturnType<typeo
       key="Appearance"
       name="Appearance"
       component={AppearanceScreen}
-      options={pageOptions(gt("Appearance"))}
+      options={pageOptions(gt`Appearance`)}
     />,
     <Stack.Screen
       key="Language"
       name="Language"
       component={LanguageScreen}
-      options={pageOptions(gt("Language"))}
+      options={pageOptions(gt`Language`)}
     />,
     <Stack.Screen
       key="Keyboard"
       name="Keyboard"
       component={KeyboardScreen}
-      options={pageOptions(gt("Keyboard"))}
+      options={pageOptions(gt`Keyboard`)}
     />,
     <Stack.Screen
       key="ChatBehavior"
       name="ChatBehavior"
       component={ChatBehaviorScreen}
-      options={pageOptions(gt("Chat"))}
+      options={pageOptions(gt`Chat`)}
     />,
     <Stack.Screen
       key="General"
       name="General"
       component={GeneralScreen}
-      options={pageOptions(gt("General"))}
+      options={pageOptions(gt`General`)}
     />,
   ];
 }

@@ -23,7 +23,7 @@ function useResetLabel() {
         hour: "numeric",
         minute: "2-digit",
       }).format(at);
-      return gt("Resets {time}", { time, $context: "a usage limit resets at a weekday and time" });
+      return gt({ context: "a usage limit resets at a weekday and time" })`Resets ${{ time }}`;
     }
     const hours = Math.floor(ms / 3_600_000);
     const minutes = Math.floor((ms % 3_600_000) / 60_000);
@@ -34,7 +34,7 @@ function useResetLabel() {
     const duration = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(
       hours > 0 ? [unit(hours, "hour"), unit(minutes, "minute")] : [unit(minutes, "minute")],
     );
-    return gt("Resets in {duration}", { duration });
+    return gt`Resets in ${{ duration }}`;
   };
 }
 
@@ -106,20 +106,17 @@ export function MatterUsagePopover({
                 <div className="mup-head">
                   <span>
                     {single
-                      ? gt("Usage limits · {plan}", {
-                          plan: planName(provider),
-                          $context: "popover heading: a provider's usage limits and its plan name",
-                        })
-                      : gt("{account} · {plan}", {
-                          account: provider.displayName ?? provider.instanceId,
-                          plan: planName(provider),
-                          $context: "popover heading: an account's name and its plan name",
-                        })}
+                      ? gt({
+                          context: "popover heading: a provider's usage limits and its plan name",
+                        })`Usage limits · ${{ plan: planName(provider) }}`
+                      : gt({
+                          context: "popover heading: an account's name and its plan name",
+                        })`${{ account: provider.displayName ?? provider.instanceId }} · ${{ plan: planName(provider) }}`}
                   </span>
                   {index === 0 ? (
                     <PopoverPrimitive.Close
                       className="mup-open"
-                      aria-label={gt("Open usage")}
+                      aria-label={gt`Open usage`}
                       onClick={onOpenUsage}
                     >
                       <ArrowUpRightIcon aria-hidden />
@@ -143,10 +140,7 @@ export function MatterUsagePopover({
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={used}
-                          aria-label={gt("{label}: {percent}% used", {
-                            label: window.label,
-                            percent: used,
-                          })}
+                          aria-label={gt`${{ label: window.label }}: ${{ percent: used }}% used`}
                         >
                           <i style={{ width: `${used}%` }} />
                         </span>

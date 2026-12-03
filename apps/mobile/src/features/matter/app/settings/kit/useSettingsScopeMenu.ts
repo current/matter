@@ -38,7 +38,7 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
       unstable_headerRightItems: () => [
         {
           type: "menu",
-          label: gt("Applies To"),
+          label: gt`Applies To`,
           icon: {
             type: "sfSymbol",
             name: filtered
@@ -46,18 +46,18 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
               : "line.3.horizontal.decrease.circle",
           },
           menu: {
-            title: gt("Changes here apply to"),
+            title: gt`Changes here apply to`,
             items: [
               ...(showMachines
                 ? [
                     {
                       type: "submenu" as const,
-                      label: gt("Machines"),
+                      label: gt`Machines`,
                       inline: true,
                       items: [
                         {
                           type: "action" as const,
-                          label: gt("All Machines"),
+                          label: gt`All Machines`,
                           state: selectedIds === null ? ("on" as const) : ("off" as const),
                           onPress: selectAll,
                         },
@@ -86,19 +86,19 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
                 ? [
                     {
                       type: "submenu" as const,
-                      label: gt("Project"),
+                      label: gt`Project`,
                       inline: true,
                       items: [
                         {
                           type: "action" as const,
-                          label: gt("All Projects"),
+                          label: gt`All Projects`,
                           state: selectedProjectKey === null ? ("on" as const) : ("off" as const),
                           onPress: () => selectProject(null),
                         },
                         ...selectableProjectGroups.map((group) => ({
                           type: "action" as const,
                           label: group.label,
-                          subtitle: group.archived ? gt("Archived") : undefined,
+                          subtitle: group.archived ? gt`Archived` : undefined,
                           state:
                             selectedProjectKey === group.key ? ("on" as const) : ("off" as const),
                           onPress: () => selectProject(group.key),

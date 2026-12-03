@@ -21,14 +21,14 @@ function ConfiguredMatterConnectSection() {
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const navigation = useMatterRootNavigation();
   const controller = useConnectionController();
-  const header = gt("Or Use the Managed Relay");
+  const header = gt`Or Use the Managed Relay`;
   if (!isSignedIn) {
     return (
       <MSection header={header}>
         <MRow
           icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
-          title={gt("Sign in to {product}", { product: "T3 Connect" })}
-          subtitle={gt("Reach your machines from anywhere, no network setup.")}
+          title={gt`Sign in to ${{ product: "T3 Connect" }}`}
+          subtitle={gt`Reach your machines from anywhere, no network setup.`}
           disabled={!isLoaded}
           onPress={() => navigation.navigate("Account")}
         />
@@ -40,7 +40,7 @@ function ConfiguredMatterConnectSection() {
     <MSection
       header={header}
       footer={
-        available.length === 0 ? gt("Machines signed in to your account show up here.") : undefined
+        available.length === 0 ? gt`Machines signed in to your account show up here.` : undefined
       }
       iconInset
     >
@@ -55,13 +55,13 @@ function ConfiguredMatterConnectSection() {
           title={entry.environment.label}
           subtitle={
             entry.availability === "online"
-              ? gt("Online")
+              ? gt`Online`
               : entry.availability === "checking"
-                ? gt("Checking…")
-                : (entry.error ?? gt("Offline"))
+                ? gt`Checking…`
+                : (entry.error ?? gt`Offline`)
           }
           accessory="none"
-          value={gt("Add")}
+          value={gt`Add`}
           onPress={() => {
             void controller.connectRelayEnvironment(entry.environment);
             successHaptic();

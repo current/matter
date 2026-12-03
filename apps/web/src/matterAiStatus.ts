@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 import { createContext } from "react";
 import {
   deriveMatterAiStatusPhaseFrom,
@@ -22,20 +22,20 @@ export const DEFAULT_MATTER_AI_STATUS_STYLE: MatterAiStatusStyle = "default";
 
 export const MATTER_AI_STATUS_STYLES: ReadonlyArray<{
   readonly id: MatterAiStatusStyle;
-  readonly name: string;
-  readonly description: string;
+  readonly name: string | Msg;
+  readonly description: string | Msg;
 }> = [
   {
     id: "default",
-    name: msg("Default", { $context: "AI status style" }),
-    description: msg("A working timer above the reply", { $context: "AI status style" }),
+    name: msg({ context: "AI status style" })`Default`,
+    description: msg({ context: "AI status style" })`A working timer above the reply`,
   },
   {
     id: "rareui",
-    name: msg("RareUI", { $context: "AI status style; a component library name" }),
-    description: msg("An animated icon and label for what the agent is doing right now", {
-      $context: "AI status style",
-    }),
+    name: msg({ context: "AI status style; a component library name" })`RareUI`,
+    description: msg({
+      context: "AI status style",
+    })`An animated icon and label for what the agent is doing right now`,
   },
 ];
 
@@ -57,19 +57,19 @@ export function useMatterAiStatusStyle() {
 
 export type { MatterAiStatusIcon, MatterAiStatusPhase };
 
-const MATTER_AI_STATUS_LABELS: Record<MatterAiStatusPhase, string> = {
-  thinking: msg("Thinking", { $context: "AI status" }),
-  searching: msg("Searching", { $context: "AI status" }),
-  reading: msg("Reading", { $context: "AI status" }),
-  browsing: msg("Browsing", { $context: "AI status" }),
-  editing: msg("Editing", { $context: "AI status" }),
-  running: msg("Running command", { $context: "AI status" }),
-  delegating: msg("Delegating", { $context: "AI status" }),
-  working: msg("Working", { $context: "AI status" }),
-  writing: msg("Writing", { $context: "AI status" }),
-  input: msg("Needs your input", { $context: "AI status" }),
-  compacting: msg("Compacting", { $context: "AI status" }),
-  setup: msg("Setting up worktree", { $context: "AI status" }),
+const MATTER_AI_STATUS_LABELS: Record<MatterAiStatusPhase, string | Msg> = {
+  thinking: msg({ context: "AI status" })`Thinking`,
+  searching: msg({ context: "AI status" })`Searching`,
+  reading: msg({ context: "AI status" })`Reading`,
+  browsing: msg({ context: "AI status" })`Browsing`,
+  editing: msg({ context: "AI status" })`Editing`,
+  running: msg({ context: "AI status" })`Running command`,
+  delegating: msg({ context: "AI status" })`Delegating`,
+  working: msg({ context: "AI status" })`Working`,
+  writing: msg({ context: "AI status" })`Writing`,
+  input: msg({ context: "AI status" })`Needs your input`,
+  compacting: msg({ context: "AI status" })`Compacting`,
+  setup: msg({ context: "AI status" })`Setting up worktree`,
 };
 
 export const MATTER_AI_STATUS_PHASES = Object.fromEntries(
@@ -79,7 +79,7 @@ export const MATTER_AI_STATUS_PHASES = Object.fromEntries(
   ]),
 ) as Record<
   MatterAiStatusPhase,
-  { readonly label: string; readonly icon: MatterAiStatusIcon; readonly active: boolean }
+  { readonly label: string | Msg; readonly icon: MatterAiStatusIcon; readonly active: boolean }
 >;
 
 function toStatusRow(row: TimelineRow): MatterAiStatusRow {

@@ -38,7 +38,7 @@ export function CanvasPageMenu({
       onDelete={(id) => void pages.remove(id)}
       onEntryContextMenu={(id, position, rename) => {
         const item = pages.items.find((entry) => entry.id === id);
-        if (item) void showCanvasPageMenu({ gt, pages, item, position, onRename: rename });
+        if (item) void showCanvasPageMenu(gt, { pages, item, position, onRename: rename });
       }}
     />
   );

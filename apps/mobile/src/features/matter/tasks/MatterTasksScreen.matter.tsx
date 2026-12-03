@@ -100,7 +100,7 @@ export function MatterTasksScreen() {
         ) ?? null);
 
   const saveFailed = (error: unknown) =>
-    Dialog.alert(gt("Could not save the task"), describeMatterTaskError(error, m));
+    Dialog.alert(gt`Could not save the task`, describeMatterTaskError(error, m));
   const setStatus = (entry: MatterTaskEntry, status: MatterTaskStatus) => {
     if (status === entry.task.status) return;
     matterTasksActions.update(entry.environmentId, entry.task.id, { status }).catch(saveFailed);
@@ -128,8 +128,8 @@ export function MatterTasksScreen() {
                 withNativeGlassHeaderItem({
                   type: "button",
                   axisBehavior: "horizontalOnly",
-                  label: gt("New task"),
-                  accessibilityLabel: gt("New task"),
+                  label: gt`New task`,
+                  accessibilityLabel: gt`New task`,
                   icon: { type: "sfSymbol", name: "plus" },
                   onPress: () => setSheet({ kind: "new" }),
                 }),
@@ -144,8 +144,8 @@ export function MatterTasksScreen() {
       return (
         <EmptyState
           variant="plain"
-          title={gt("No environment connected")}
-          detail={gt("Connect an environment to see its tasks.")}
+          title={gt`No environment connected`}
+          detail={gt`Connect an environment to see its tasks.`}
         />
       );
     }
@@ -153,8 +153,8 @@ export function MatterTasksScreen() {
       return (
         <EmptyState
           variant="plain"
-          title={gt("Tasks aren't available")}
-          detail={gt("Your connected servers don't keep tasks. Update Matter on your computer.")}
+          title={gt`Tasks aren't available`}
+          detail={gt`Your connected servers don't keep tasks. Update Matter on your computer.`}
         />
       );
     }
@@ -163,9 +163,9 @@ export function MatterTasksScreen() {
       return (
         <EmptyState
           variant="plain"
-          title={gt("Couldn't load tasks")}
+          title={gt`Couldn't load tasks`}
           detail={tasks.errors[0]!.message}
-          actionLabel={gt("Try again")}
+          actionLabel={gt`Try again`}
           onAction={() => void tasks.refresh()}
         />
       );
@@ -174,10 +174,10 @@ export function MatterTasksScreen() {
       return (
         <EmptyState
           variant="plain"
-          title={gt("No tasks")}
-          detail={gt("Capture something to do, then hand it to an agent when you're ready.")}
+          title={gt`No tasks`}
+          detail={gt`Capture something to do, then hand it to an agent when you're ready.`}
           {...(canAdd
-            ? { actionLabel: gt("New task"), onAction: () => setSheet({ kind: "new" }) }
+            ? { actionLabel: gt`New task`, onAction: () => setSheet({ kind: "new" }) }
             : {})}
         />
       );
@@ -210,7 +210,7 @@ export function MatterTasksScreen() {
                   className="px-2 text-danger-foreground"
                 >
                   {tasks.sources.length > 1
-                    ? gt("{server}: {message}", { server: environment.label, message })
+                    ? gt`${{ server: environment.label }}: ${{ message }}`
                     : message}
                 </Text>
               ))}
@@ -220,16 +220,13 @@ export function MatterTasksScreen() {
                 return (
                   <ListSection
                     key={section.id}
-                    title={gt("{section} · {count}", {
-                      section: title,
-                      count: section.entries.length,
-                    })}
+                    title={gt`${{ section: title }} · ${{ count: section.entries.length }}`}
                     trailing={
                       section.id === "done" ? (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={
-                            showDone ? gt("Hide finished tasks") : gt("Show finished tasks")
+                            showDone ? gt`Hide finished tasks` : gt`Show finished tasks`
                           }
                           hitSlop={8}
                           className="px-2 active:opacity-60"
@@ -237,8 +234,8 @@ export function MatterTasksScreen() {
                         >
                           <Text textRole="footnote" className="font-t3-medium text-primary-text">
                             {showDone
-                              ? gt("Hide", { $context: "fold a list section" })
-                              : gt("Show", { $context: "unfold a list section" })}
+                              ? gt({ context: "fold a list section" })`Hide`
+                              : gt({ context: "unfold a list section" })`Show`}
                           </Text>
                         </Pressable>
                       ) : undefined
@@ -324,16 +321,16 @@ function MatterTaskRow(props: {
   const press = () => (opensThread && linkedRef ? props.onOpenThread(linkedRef) : props.onOpen());
 
   const actions: MenuAction[] = [
-    ...(linkedRef ? [{ id: "thread", title: gt("Open thread"), image: "text.bubble" }] : []),
-    { id: "open", title: gt("Edit task"), image: "pencil" },
+    ...(linkedRef ? [{ id: "thread", title: gt`Open thread`, image: "text.bubble" }] : []),
+    { id: "open", title: gt`Edit task`, image: "pencil" },
     {
       id: "toggle",
-      title: done ? gt("Mark as not done") : gt("Mark as done"),
+      title: done ? gt`Mark as not done` : gt`Mark as done`,
       image: done ? "circle" : "checkmark.circle",
     },
     {
       id: "move",
-      title: gt("Move to", { $context: "menu, move a task to another status" }),
+      title: gt({ context: "menu, move a task to another status" })`Move to`,
       image: "arrow.right.circle",
       subactions: MATTER_TASK_STATUS_OPTIONS.map((status) => ({
         id: `status:${status}`,
@@ -343,7 +340,7 @@ function MatterTaskRow(props: {
     },
     {
       id: "delete",
-      title: gt("Delete", { $context: "verb, delete a task" }),
+      title: gt({ context: "verb, delete a task" })`Delete`,
       image: "trash",
       attributes: { destructive: true },
     },
@@ -362,7 +359,7 @@ function MatterTaskRow(props: {
         accessibilityRole="checkbox"
         accessibilityLabel={task.title}
         accessibilityState={{ checked: done }}
-        accessibilityHint={done ? gt("Marks the task as not done") : gt("Marks the task as done")}
+        accessibilityHint={done ? gt`Marks the task as not done` : gt`Marks the task as done`}
         className="items-center justify-center py-3 pl-4 pr-3 active:opacity-60"
         hitSlop={4}
         onPress={toggleDone}
@@ -387,22 +384,20 @@ function MatterTaskRow(props: {
           accessibilityLabel={[
             task.title,
             ...detail.map((part) => part.text),
-            mark
-              ? gt("Priority: {priority}", { priority: matterTaskPriorityLabel(task.priority, m) })
-              : null,
+            mark ? gt`Priority: ${{ priority: matterTaskPriorityLabel(task.priority, m) }}` : null,
           ]
             .filter(Boolean)
             .join(", ")}
-          accessibilityHint={opensThread ? gt("Opens the task's thread") : gt("Opens the task")}
+          accessibilityHint={opensThread ? gt`Opens the task's thread` : gt`Opens the task`}
           accessibilityActions={[
             { name: "activate" },
             {
               name: "toggle",
-              label: done ? gt("Mark as not done") : gt("Mark as done"),
+              label: done ? gt`Mark as not done` : gt`Mark as done`,
             },
-            ...(opensThread ? [{ name: "edit", label: gt("Edit task") }] : []),
-            ...(linkedRef && !opensThread ? [{ name: "thread", label: gt("Open thread") }] : []),
-            { name: "delete", label: gt("Delete", { $context: "verb, delete a task" }) },
+            ...(opensThread ? [{ name: "edit", label: gt`Edit task` }] : []),
+            ...(linkedRef && !opensThread ? [{ name: "thread", label: gt`Open thread` }] : []),
+            { name: "delete", label: gt({ context: "verb, delete a task" })`Delete` },
           ]}
           onAccessibilityAction={({ nativeEvent }) => {
             if (nativeEvent.actionName === "activate") press();
@@ -473,12 +468,12 @@ function MatterTaskRow(props: {
       onSwipeableWillOpen={props.onSwipeableWillOpen}
       primaryAction={{
         accessibilityLabel: done
-          ? gt("Mark {title} as not done", { title: task.title })
-          : gt("Mark {title} as done", { title: task.title }),
+          ? gt`Mark ${{ title: task.title }} as not done`
+          : gt`Mark ${{ title: task.title }} as done`,
         icon: done ? "arrow.uturn.backward" : "checkmark",
         label: done
-          ? gt("Undo", { $context: "swipe action, reopen a finished task" })
-          : gt("Done", { $context: "swipe action, finish a task" }),
+          ? gt({ context: "swipe action, reopen a finished task" })`Undo`
+          : gt({ context: "swipe action, finish a task" })`Done`,
         onPress: toggleDone,
       }}
       simultaneousWith={props.scrollGesture}

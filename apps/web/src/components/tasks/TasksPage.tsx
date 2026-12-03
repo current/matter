@@ -83,24 +83,24 @@ export function TasksPage() {
 
   return (
     <MatterInsetPage
-      label={gt("Tasks")}
+      label={gt`Tasks`}
       breadcrumb={
         <WorkspaceBreadcrumbText className="mtk-crumb">
-          {gt("Tasks")}
+          {gt`Tasks`}
           {loaded ? (
-            <span className="mtk-crumb-count">{gt("{count} to do", { count: remaining })}</span>
+            <span className="mtk-crumb-count">{gt`${{ count: remaining }} to do`}</span>
           ) : null}
         </WorkspaceBreadcrumbText>
       }
       actions={
-        <div className="mk-seg" role="radiogroup" aria-label={gt("Tasks view")}>
+        <div className="mk-seg" role="radiogroup" aria-label={gt`Tasks view`}>
           <button
             type="button"
             role="radio"
             aria-checked={view === "list"}
             onClick={() => changeView("list")}
           >
-            {gt("List", { $context: "tasks view" })}
+            {gt({ context: "tasks view" })`List`}
           </button>
           <button
             type="button"
@@ -108,7 +108,7 @@ export function TasksPage() {
             aria-checked={view === "kanban"}
             onClick={() => changeView("kanban")}
           >
-            {gt("Kanban", { $context: "tasks board view" })}
+            {gt({ context: "tasks board view" })`Kanban`}
           </button>
         </div>
       }
@@ -175,7 +175,7 @@ function useCreateTask(actions: MatterTasksActions) {
     try {
       return await actions.create(input);
     } catch {
-      toastManager.add({ type: "error", title: gt("Could not add the task") });
+      toastManager.add({ type: "error", title: gt`Could not add the task` });
       return null;
     }
   };
@@ -212,17 +212,14 @@ function TaskListView({
     <div className="mtk-scroll">
       <div className="mtk-list">
         <header className="mtk-list-head">
-          <h1>{gt("Tasks")}</h1>
+          <h1>{gt`Tasks`}</h1>
           <p className="mtk-sub">
             <span>
               {!loaded
-                ? gt("Loading…")
+                ? gt`Loading…`
                 : awaiting.length > 0
-                  ? gt("{count} to do · {awaiting} awaiting you", {
-                      count: remaining,
-                      awaiting: awaiting.length,
-                    })
-                  : gt("{count} to do", { count: remaining })}
+                  ? gt`${{ count: remaining }} to do · ${{ awaiting: awaiting.length }} awaiting you`
+                  : gt`${{ count: remaining }} to do`}
             </span>
             {completedCount > 0 ? (
               <button
@@ -232,22 +229,20 @@ function TaskListView({
                 onClick={() => setShowCompleted((shown) => !shown)}
               >
                 {showCompleted
-                  ? gt("Hide completed")
-                  : gt("Show completed ({count})", { count: completedCount })}
+                  ? gt`Hide completed`
+                  : gt`Show completed (${{ count: completedCount }})`}
               </button>
             ) : null}
           </p>
-          {error ? (
-            <p className="mtk-error">{gt("Tasks could not load: {error}", { error })}</p>
-          ) : null}
+          {error ? <p className="mtk-error">{gt`Tasks could not load: ${{ error }}`}</p> : null}
         </header>
         {awaiting.length > 0 ? (
           <section className="mtk-awaiting">
             <h2 className="mtk-section-head">
-              {gt("Awaiting you")}
+              {gt`Awaiting you`}
               <span className="mtk-section-count">{awaiting.length}</span>
             </h2>
-            <ul className="mtk-rows" aria-label={gt("Awaiting you")}>
+            <ul className="mtk-rows" aria-label={gt`Awaiting you`}>
               {awaiting.map((task) => (
                 <TaskRow
                   key={task.id}
@@ -263,11 +258,11 @@ function TaskListView({
         ) : null}
         {awaiting.length > 0 && rest.length > 0 ? (
           <h2 className="mtk-section-head" data-tone="muted">
-            {gt("Open", { $context: "tasks that are not done yet" })}
+            {gt({ context: "tasks that are not done yet" })`Open`}
             <span className="mtk-section-count">{rest.length}</span>
           </h2>
         ) : null}
-        <ul className="mtk-rows" aria-label={gt("To do")}>
+        <ul className="mtk-rows" aria-label={gt`To do`}>
           {rest.map((task) => (
             <TaskRow
               key={task.id}
@@ -282,11 +277,11 @@ function TaskListView({
         <TaskQuickAdd
           actions={actions}
           status="todo"
-          placeholder={gt("Add a task, or press Tab to hand it to an agent")}
+          placeholder={gt`Add a task, or press Tab to hand it to an agent`}
           onHandOff={onHandOff}
         />
         {completed.length > 0 ? (
-          <ul className="mtk-rows mtk-rows-done" aria-label={gt("Completed")}>
+          <ul className="mtk-rows mtk-rows-done" aria-label={gt`Completed`}>
             {completed.map((task) => (
               <TaskRow
                 key={task.id}
@@ -319,12 +314,12 @@ function TaskCheck({
       className="mtk-check"
       role="checkbox"
       aria-checked={done}
-      aria-label={done ? gt("Mark as not done") : gt("Mark as done")}
+      aria-label={done ? gt`Mark as not done` : gt`Mark as done`}
       onClick={(event) => {
         event.stopPropagation();
         void actions
           .update(task.id, { status: done ? "todo" : "done" })
-          .catch(() => toastManager.add({ type: "error", title: gt("Could not save the task") }));
+          .catch(() => toastManager.add({ type: "error", title: gt`Could not save the task` }));
       }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
@@ -349,11 +344,11 @@ function TaskMeta({
     due === null
       ? null
       : due.relativeDays === 0
-        ? gt("Today")
+        ? gt`Today`
         : due.relativeDays === 1
-          ? gt("Tomorrow")
+          ? gt`Tomorrow`
           : due.relativeDays === -1
-            ? gt("Yesterday")
+            ? gt`Yesterday`
             : due.label;
   return (
     <span className="mtk-meta">
@@ -361,7 +356,7 @@ function TaskMeta({
         <span
           className="mtk-priority"
           data-priority={task.priority}
-          aria-label={gt("Priority: {priority}", { priority: priorityLabel(task.priority) })}
+          aria-label={gt`Priority: ${{ priority: priorityLabel(task.priority) }}`}
         >
           {task.priority === "high" ? "!!!" : task.priority === "medium" ? "!!" : "!"}
         </span>
@@ -457,7 +452,7 @@ function TaskQuickAdd({
       <span className="mtk-add-ring" aria-hidden />
       <input
         className="mtk-add-input"
-        aria-label={gt("New task")}
+        aria-label={gt`New task`}
         placeholder={placeholder}
         value={title}
         maxLength={MATTER_TASK_TITLE_MAX_LENGTH}
@@ -508,7 +503,7 @@ function TaskBoardView({
     if (!planned) return;
     void actions
       .move([planned])
-      .catch(() => toastManager.add({ type: "error", title: gt("Could not move the task") }));
+      .catch(() => toastManager.add({ type: "error", title: gt`Could not move the task` }));
   };
 
   const targetFromPointer = (
@@ -553,7 +548,7 @@ function TaskBoardView({
   };
 
   return (
-    <div className="mtk-board" aria-label={gt("Task board")}>
+    <div className="mtk-board" aria-label={gt`Task board`}>
       {MATTER_TASK_STATUSES.map((status) => {
         const column = columns[status];
         const isTarget = dragId !== null && dropTarget?.status === status;
@@ -628,7 +623,7 @@ function TaskBoardView({
                 <TaskQuickAdd
                   actions={actions}
                   status={status}
-                  placeholder={gt("Task title")}
+                  placeholder={gt`Task title`}
                   onHandOff={onHandOff}
                   autoFocus
                   onDismiss={() => setAddingTo(null)}
@@ -640,7 +635,7 @@ function TaskBoardView({
                   onClick={() => setAddingTo(status)}
                 >
                   <PlusIcon aria-hidden />
-                  {gt("Add task")}
+                  {gt`Add task`}
                 </button>
               )}
             </section>
@@ -648,11 +643,11 @@ function TaskBoardView({
               <section
                 className="mtk-column"
                 data-status="awaiting"
-                aria-label={gt("Awaiting You", { $context: "task board column" })}
+                aria-label={gt({ context: "task board column" })`Awaiting You`}
               >
                 <header className="mtk-column-head">
                   <span className="mtk-column-dot" aria-hidden />
-                  <h2>{gt("Awaiting You", { $context: "task board column" })}</h2>
+                  <h2>{gt({ context: "task board column" })`Awaiting You`}</h2>
                   <span className="mtk-count">{awaiting.length}</span>
                 </header>
                 <ul className="mtk-cards">

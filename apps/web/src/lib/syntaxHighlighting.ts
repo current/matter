@@ -1,7 +1,6 @@
-import "@t3tools/client-runtime/assembly-highlighting";
+import "@t3tools/client-runtime/highlighting-extensions";
 import {
   getSharedHighlighter,
-  setCustomExtension,
   type DiffsHighlighter,
   type HighlighterTypes,
   type SupportedLanguages,
@@ -9,11 +8,6 @@ import {
 
 import { DIFF_THEME_NAMES } from "./diffRendering";
 import { matterDiffThemeName } from "./matterDiffContrast.matter";
-
-// Highlights has no lexer for these dialects, so they use their base language's.
-setCustomExtension("luau", "lua");
-setCustomExtension("xsl", "xml");
-setCustomExtension("xslt", "xml");
 
 /**
  * Highlights' hand-written WASM lexers tokenize large files 10-40x faster than

@@ -243,30 +243,30 @@ export function MatterVoiceModeScreen(
     const liveTitle = visibleShells.find(
       (shell) => shell.environmentId === scope.environmentId && shell.id === scope.threadId,
     )?.title;
-    return liveTitle?.trim() || scope.title?.trim() || gt("Untitled thread");
+    return liveTitle?.trim() || scope.title?.trim() || gt`Untitled thread`;
   };
   const activeScopedTitle = resolveScopeTitle(scopedThread);
   const originScopeTitle = resolveScopeTitle(originScope);
 
   const labels: Record<VoicePhase, string> = {
-    starting: gt("Starting…"),
-    listening: gt("Listening"),
-    hearing: gt("Listening…"),
-    transcribing: gt("Transcribing…"),
-    thinking: gt("Thinking…"),
-    speaking: gt("Speaking · tap to interrupt"),
-    muted: gt("Muted"),
-    paused: gt("Tap to talk"),
-    error: gt("Something went wrong"),
+    starting: gt`Starting…`,
+    listening: gt`Listening`,
+    hearing: gt`Listening…`,
+    transcribing: gt`Transcribing…`,
+    thinking: gt`Thinking…`,
+    speaking: gt`Speaking · tap to interrupt`,
+    muted: gt`Muted`,
+    paused: gt`Tap to talk`,
+    error: gt`Something went wrong`,
   };
   const orbHint =
     snapshot.phase === "speaking"
-      ? gt("Interrupt")
+      ? gt`Interrupt`
       : snapshot.phase === "hearing" || snapshot.phase === "listening"
-        ? gt("Send now")
+        ? gt`Send now`
         : snapshot.phase === "thinking" || snapshot.phase === "transcribing"
-          ? gt("Cancel")
-          : gt("Start listening");
+          ? gt`Cancel`
+          : gt`Start listening`;
   const approval = snapshot.pendingApprovals[0] ?? null;
 
   const sendDraft = () => {
@@ -285,7 +285,7 @@ export function MatterVoiceModeScreen(
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Close voice mode")}
+          accessibilityLabel={gt`Close voice mode`}
           onPress={() => navigation.goBack()}
           className="size-11 items-center justify-center rounded-full active:opacity-70"
           style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
@@ -295,7 +295,7 @@ export function MatterVoiceModeScreen(
         <Pressable
           accessibilityRole="switch"
           accessibilityState={{ checked: snapshot.handsFree }}
-          accessibilityLabel={gt("Hands-free")}
+          accessibilityLabel={gt`Hands-free`}
           onPress={() => session.setHandsFree(!snapshot.handsFree)}
           className="rounded-full px-4 py-2.5 active:opacity-70"
           style={{
@@ -306,7 +306,7 @@ export function MatterVoiceModeScreen(
             className="text-sm font-semibold"
             style={{ color: snapshot.handsFree ? "#4DE3B5" : "rgba(255,255,255,0.7)" }}
           >
-            {snapshot.handsFree ? gt("Hands-free on") : gt("Tap to talk")}
+            {snapshot.handsFree ? gt`Hands-free on` : gt`Tap to talk`}
           </Text>
         </Pressable>
       </View>
@@ -331,7 +331,7 @@ export function MatterVoiceModeScreen(
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Switch to all workspace")}
+                accessibilityLabel={gt`Switch to all workspace`}
                 hitSlop={10}
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -341,7 +341,7 @@ export function MatterVoiceModeScreen(
                 style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
               >
                 <Text className="text-xs font-medium" style={{ color: "rgba(255,255,255,0.78)" }}>
-                  {gt("All workspace")}
+                  {gt`All workspace`}
                 </Text>
               </Pressable>
             </View>
@@ -354,11 +354,11 @@ export function MatterVoiceModeScreen(
                 className="shrink-0 text-xs font-medium"
                 style={{ color: "rgba(255,255,255,0.7)" }}
               >
-                {gt("All workspace")}
+                {gt`All workspace`}
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Focus {title}", { title: originScopeTitle })}
+                accessibilityLabel={gt`Focus ${{ title: originScopeTitle }}`}
                 hitSlop={10}
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -423,7 +423,7 @@ export function MatterVoiceModeScreen(
           style={{ backgroundColor: "rgba(255,184,107,0.12)", gap: 10 }}
         >
           <Text className="text-xs font-semibold uppercase" style={{ color: "#FFB86B" }}>
-            {gt("Approval needed")}
+            {gt`Approval needed`}
           </Text>
           <Text className="text-base font-semibold" style={{ color: "rgba(255,255,255,0.95)" }}>
             {approval.title}
@@ -439,7 +439,7 @@ export function MatterVoiceModeScreen(
               style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
             >
               <Text className="text-base font-semibold" style={{ color: "#FFFFFF" }}>
-                {gt("Decline")}
+                {gt`Decline`}
               </Text>
             </Pressable>
             <Pressable
@@ -449,7 +449,7 @@ export function MatterVoiceModeScreen(
               style={{ backgroundColor: "#FFB86B" }}
             >
               <Text className="text-base font-semibold" style={{ color: "#1A1205" }}>
-                {gt("Allow")}
+                {gt`Allow`}
               </Text>
             </Pressable>
           </View>
@@ -479,8 +479,8 @@ export function MatterVoiceModeScreen(
             returnKeyType="send"
             placeholder={
               activeScopedTitle !== null
-                ? gt("Message {title}", { title: activeScopedTitle })
-                : gt("Type instead")
+                ? gt`Message ${{ title: activeScopedTitle }}`
+                : gt`Type instead`
             }
             placeholderTextColor="rgba(255,255,255,0.4)"
             className="min-h-12 flex-1 rounded-full px-4 text-base"
@@ -488,7 +488,7 @@ export function MatterVoiceModeScreen(
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Send")}
+            accessibilityLabel={gt`Send`}
             onPress={sendDraft}
             className="size-12 items-center justify-center rounded-full active:opacity-70"
             style={{ backgroundColor: "#4DA3FF" }}
@@ -503,14 +503,14 @@ export function MatterVoiceModeScreen(
         style={{ gap: 28, paddingBottom: insets.bottom + 16, paddingTop: 4 }}
       >
         <RoundButton
-          label={snapshot.muted ? gt("Unmute") : gt("Mute")}
+          label={snapshot.muted ? gt`Unmute` : gt`Mute`}
           danger={snapshot.muted}
           onPress={() => session.setMuted(!snapshot.muted)}
         >
           <SymbolView name="mic" size={22} tintColor="#FFFFFF" weight="semibold" />
         </RoundButton>
         <RoundButton
-          label={gt("Type instead")}
+          label={gt`Type instead`}
           active={textOpen}
           onPress={() => setTextOpen((open) => !open)}
         >

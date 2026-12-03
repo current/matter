@@ -204,9 +204,7 @@ function ShaderTypePicker({
       <PopoverTrigger
         ref={triggerRef}
         disabled={disabled}
-        render={
-          <SelectButton size="xs" className="w-full min-w-0" aria-label={gt("Shader type")} />
-        }
+        render={<SelectButton size="xs" className="w-full min-w-0" aria-label={gt`Shader type`} />}
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <ShaderThumbnail type={value} className="h-3.5 w-5" />
@@ -222,10 +220,10 @@ function ShaderTypePicker({
         variant="solid"
       >
         <div className="flex w-80 flex-col gap-2">
-          <PopoverTitle>{gt("Shader type")}</PopoverTitle>
+          <PopoverTitle>{gt`Shader type`}</PopoverTitle>
           <div
             role="listbox"
-            aria-label={gt("Shader type")}
+            aria-label={gt`Shader type`}
             // The scrollbar runs in the popup's end padding, clear of the last column's tiles.
             className="-me-3 grid snap-y snap-mandatory grid-cols-3 overflow-y-auto pe-3"
             style={{
@@ -264,13 +262,13 @@ function ShaderTypePicker({
                         >
                           <ImageIcon aria-hidden className="size-2.5" strokeWidth={2} />
                         </TooltipTrigger>
-                        <TooltipPopup>{gt("Filters an image")}</TooltipPopup>
+                        <TooltipPopup>{gt`Filters an image`}</TooltipPopup>
                       </Tooltip>
                     ) : null}
                   </span>
                   <span className="min-w-0 truncate px-0.5">
                     {designShaderLabel(type)}
-                    {needsImage ? <span className="sr-only">{gt(", needs an image")}</span> : null}
+                    {needsImage ? <span className="sr-only">{gt`, needs an image`}</span> : null}
                   </span>
                 </button>
               );
@@ -291,25 +289,26 @@ type ParamControl =
 
 const ROTATION_PARAM = "rotation";
 
-function paramControl({
-  name,
-  spec,
-  value,
-  model,
-  images,
-  gt,
-  onPreview,
-  onCommit,
-}: {
-  name: string;
-  spec: DesignShaderParamSpec;
-  value: DesignShaderParamValue | undefined;
-  model: InspectorModel;
-  images: ReadonlyArray<{ id: string; name: string }>;
-  gt: ReturnType<typeof useGT>;
-  onPreview: (patch: ParamPatch) => void;
-  onCommit: (patch: ParamPatch) => void;
-}): ParamControl {
+function paramControl(
+  gt: ReturnType<typeof useGT>,
+  {
+    name,
+    spec,
+    value,
+    model,
+    images,
+    onPreview,
+    onCommit,
+  }: {
+    name: string;
+    spec: DesignShaderParamSpec;
+    value: DesignShaderParamValue | undefined;
+    model: InspectorModel;
+    images: ReadonlyArray<{ id: string; name: string }>;
+    onPreview: (patch: ParamPatch) => void;
+    onCommit: (patch: ParamPatch) => void;
+  },
+): ParamControl {
   const label = paramLabel(name);
   const disabled = model.readOnly;
   const wide = label.length > HALF_CAPTION_MAX;
@@ -362,8 +361,8 @@ function paramControl({
             <InspectorSubheader title={label}>
               {spec.kind === "colors" && colors.length < spec.max && !disabled ? (
                 <IconButton
-                  label={gt("Add color")}
-                  tooltip={gt("Add color")}
+                  label={gt`Add color`}
+                  tooltip={gt`Add color`}
                   className="-me-1"
                   onClick={() => onCommit(write([...colors, colors.at(-1) ?? "#ffffff"]))}
                 >
@@ -377,9 +376,7 @@ function paramControl({
                 key={index}
                 value={color}
                 ariaLabel={
-                  spec.kind === "colors"
-                    ? gt("{name} {index}", { name: label, index: index + 1 })
-                    : label
+                  spec.kind === "colors" ? gt`${{ name: label }} ${{ index: index + 1 }}` : label
                 }
                 tokens={false}
                 disabled={disabled}
@@ -392,7 +389,7 @@ function paramControl({
                   const parsed = parseDesignShaderColor(next);
                   if (parsed) onCommit(write(at(index, parsed)));
                 }}
-                removeLabel={spec.kind === "colors" ? gt("Remove color") : undefined}
+                removeLabel={spec.kind === "colors" ? gt`Remove color` : undefined}
                 onRemove={
                   spec.kind === "colors" && colors.length > 1
                     ? () => onCommit(write(colors.filter((_, position) => position !== index)))
@@ -444,7 +441,7 @@ function paramControl({
             caption={label}
             value={typeof value === "string" ? value : ""}
             options={[
-              { value: "", label: gt("None", { $context: "no image chosen" }) },
+              { value: "", label: gt({ context: "no image chosen" })`None` },
               ...images.map((image) => ({ value: `matter-asset:${image.id}`, label: image.name })),
             ]}
             disabled={disabled}
@@ -547,23 +544,22 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
     .filter(([name]) => SIZING_SHOWN.has(name))
     .toSorted(([a], [b]) => SIZING_ORDER.indexOf(a) - SIZING_ORDER.indexOf(b));
   const control = ([name, spec]: readonly [string, DesignShaderParamSpec]) =>
-    paramControl({
+    paramControl(gt, {
       name,
       spec,
       value: layer.params[name],
       model,
       images,
-      gt,
       onPreview: (patch) => preview({ params: merged(patch) }),
       onCommit: commitParams,
     });
   return (
-    <InspectorSection title={gt("Shader")} disabled={model.readOnly}>
+    <InspectorSection title={gt`Shader`} disabled={model.readOnly}>
       <ShaderTypePicker value={layer.type} disabled={model.readOnly} onChange={changeType} />
       <InspectorRow>
         <InspectorNumberField
-          suffix={<FieldCaption>{gt("Speed")}</FieldCaption>}
-          ariaLabel={gt("Speed")}
+          suffix={<FieldCaption>{gt`Speed`}</FieldCaption>}
+          ariaLabel={gt`Speed`}
           value={layer.speed}
           unit=""
           min={DESIGN_SHADER_SPEED.min}
@@ -578,12 +574,12 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
         <InspectorNumberField
           suffix={
             <FieldCaption>
-              {gt("Frame", { $context: "the animation moment a shader still shows" })}
+              {gt({ context: "the animation moment a shader still shows" })`Frame`}
             </FieldCaption>
           }
-          ariaLabel={gt("Still frame")}
+          ariaLabel={gt`Still frame`}
           value={layer.frame}
-          text={gt("{ms} ms", { ms: layer.frame })}
+          text={gt`${{ ms: layer.frame }} ms`}
           unit=""
           min={DESIGN_SHADER_FRAME.min}
           max={DESIGN_SHADER_FRAME.max}
@@ -598,7 +594,7 @@ export function ShaderSection({ model }: { model: InspectorModel }) {
       <ParamControls controls={own.map(control)} />
       {sizing.length > 0 ? (
         <div className="flex flex-col gap-1.5 pt-1">
-          <InspectorSubheader title={gt("Sizing")} />
+          <InspectorSubheader title={gt`Sizing`} />
           <ParamControls controls={sizing.map(control)} />
         </div>
       ) : null}

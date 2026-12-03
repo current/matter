@@ -15,8 +15,8 @@ export function MatterInterfaceSwitchRow() {
   return (
     <SettingsSwitchRow
       icon="iphone"
-      label={gt("New Interface")}
-      subtitle={gt("The rebuilt, native iPhone and iPad app.")}
+      label={gt`New Interface`}
+      subtitle={gt`The rebuilt, native iPhone and iPad app.`}
       value={value === "matter"}
       onValueChange={(on) => setMatterInterface(on ? "matter" : "classic")}
     />

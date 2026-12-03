@@ -129,44 +129,44 @@ export function PathSections({ model }: { model: InspectorModel }) {
   return (
     <>
       <InspectorSection
-        title={gt("Shape fill")}
+        title={gt`Shape fill`}
         empty={filled.length === 0}
         disabled={disabled}
         onAdd={() => commit({ fill: DEFAULT_FILL })}
       >
         <ColorField
           value={fill ?? null}
-          ariaLabel={gt("Shape fill color")}
+          ariaLabel={gt`Shape fill color`}
           tokens={false}
           disabled={disabled}
           frameRoot={frameRootOf(model)}
           onPreview={(next) => preview({ fill: next })}
           onCommit={(next) => commit({ fill: next })}
-          removeLabel={gt("Remove {name}", { name: gt("Shape fill") })}
+          removeLabel={gt`Remove ${{ name: gt`Shape fill` }}`}
           onRemove={() => commit({ fill: "none" })}
         />
       </InspectorSection>
       <InspectorSection
-        title={gt("Shape stroke")}
+        title={gt`Shape stroke`}
         empty={stroked.length === 0}
         disabled={disabled}
         onAdd={() => commit({ stroke: DEFAULT_STROKE, "stroke-width": "1" })}
       >
         <ColorField
           value={stroke ?? null}
-          ariaLabel={gt("Shape stroke color")}
+          ariaLabel={gt`Shape stroke color`}
           tokens={false}
           disabled={disabled}
           frameRoot={frameRootOf(model)}
           onPreview={(next) => preview({ stroke: next })}
           onCommit={(next) => commit({ stroke: next })}
-          removeLabel={gt("Remove {name}", { name: gt("Shape stroke") })}
+          removeLabel={gt`Remove ${{ name: gt`Shape stroke` }}`}
           onRemove={() => commit({ stroke: "none" })}
         />
         <InspectorRow>
           <InspectorNumberField
             label={<InspectorIcon icon={SquareIcon} />}
-            ariaLabel={gt("Stroke width")}
+            ariaLabel={gt`Stroke width`}
             value={isMixed(width) ? null : (width ?? null)}
             mixed={isMixed(width)}
             unit=""
@@ -183,26 +183,26 @@ export function PathSections({ model }: { model: InspectorModel }) {
         </InspectorRow>
         <InspectorRow>
           <InspectorSelect<LineCap>
-            ariaLabel={gt("Stroke cap")}
+            ariaLabel={gt`Stroke cap`}
             value={single(cap)}
             mixed={isMixed(cap)}
             disabled={disabled}
             options={[
-              { value: "butt", label: gt("Butt cap") },
-              { value: "round", label: gt("Round cap") },
-              { value: "square", label: gt("Square cap") },
+              { value: "butt", label: gt`Butt cap` },
+              { value: "round", label: gt`Round cap` },
+              { value: "square", label: gt`Square cap` },
             ]}
             onChange={(next) => commit({ "stroke-linecap": next })}
           />
           <InspectorSelect<LineJoin>
-            ariaLabel={gt("Stroke join")}
+            ariaLabel={gt`Stroke join`}
             value={single(join)}
             mixed={isMixed(join)}
             disabled={disabled}
             options={[
-              { value: "miter", label: gt("Miter join") },
-              { value: "round", label: gt("Round join") },
-              { value: "bevel", label: gt("Bevel join") },
+              { value: "miter", label: gt`Miter join` },
+              { value: "round", label: gt`Round join` },
+              { value: "bevel", label: gt`Bevel join` },
             ]}
             onChange={(next) => commit({ "stroke-linejoin": next })}
           />

@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import {
   MATTER_NATIVE_STREAM_ANIMATION_IDS,
   type MatterNativeStreamAnimationId,
@@ -27,31 +27,30 @@ import {
 import { matterStreamPreviewArrivals, PREVIEW_TURN_END_DELAY_MS } from "./matterStreamPreview";
 
 const STREAM_ANIMATION_COPY: Readonly<
-  Record<MatterNativeStreamAnimationId, { readonly name: string; readonly description: string }>
+  Record<
+    MatterNativeStreamAnimationId,
+    { readonly name: string | Msg; readonly description: string | Msg }
+  >
 > = {
   instant: {
-    name: msg("Instant", { $context: "streaming text animation" }),
-    description: msg("Text appears as it arrives, with no motion", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Instant`,
+    description: msg({
+      context: "streaming text animation",
+    })`Text appears as it arrives, with no motion`,
   },
   fade: {
-    name: msg("Soft Fade", { $context: "streaming text animation" }),
-    description: msg("New words glide in with a light fade", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Soft Fade`,
+    description: msg({ context: "streaming text animation" })`New words glide in with a light fade`,
   },
   typewriter: {
-    name: msg("Smooth Pace", { $context: "streaming text animation" }),
-    description: msg("Evens out bursts into a steady flow", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Smooth Pace`,
+    description: msg({ context: "streaming text animation" })`Evens out bursts into a steady flow`,
   },
   phrase: {
-    name: msg("Phrase", { $context: "streaming text animation" }),
-    description: msg("A whole phrase lands at once, so nothing moves while you read", {
-      $context: "streaming text animation",
-    }),
+    name: msg({ context: "streaming text animation" })`Phrase`,
+    description: msg({
+      context: "streaming text animation",
+    })`A whole phrase lands at once, so nothing moves while you read`,
   },
 };
 
@@ -132,13 +131,11 @@ export function MatterStreamAnimationSection() {
   const reduceMotion = useReduceMotionEnabled();
   const textStyle = usePreviewTextStyle();
   const [replay, setReplay] = useState(0);
-  const sample = gt(
-    "Moved the session store behind `reconnect()`, so a dropped socket resumes mid-turn and every streamed word lands exactly once.",
-  );
+  const sample = gt`Moved the session store behind \`reconnect()\`, so a dropped socket resumes mid-turn and every streamed word lands exactly once.`;
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Streaming text")}>
+      <SettingsSection title={gt`Streaming text`}>
         <View className="flex-row items-start gap-3 p-4">
           <View className="min-w-0 flex-1">
             <StreamPreview
@@ -150,7 +147,7 @@ export function MatterStreamAnimationSection() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Replay preview")}
+            accessibilityLabel={gt`Replay preview`}
             hitSlop={8}
             className="mt-0.5 size-8 items-center justify-center rounded-full bg-subtle"
             onPress={() => setReplay((count) => count + 1)}

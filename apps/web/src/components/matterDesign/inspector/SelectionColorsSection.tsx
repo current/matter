@@ -1,7 +1,7 @@
 import type { DesignLayerEdit } from "@t3tools/contracts";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { useState } from "react";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { selectionKey, type CanvasSelectionItem } from "../canvasStores";
 import { Button } from "../../ui/button";
 import { ColorField } from "./ColorField";
@@ -203,14 +203,14 @@ export function SelectionColorsSection({ model }: { model: InspectorModel }) {
   };
 
   return (
-    <InspectorSection title={gt("Selection colors")}>
+    <InspectorSection title={gt`Selection colors`}>
       <ul className="flex flex-col gap-1.5">
         {shown.map((group, index) => (
           // oxlint-disable-next-line no-array-index-key -- rows are positional while one is edited (the list is frozen then)
           <li key={index} className="min-w-0 list-none">
             <ColorField
               value={toCssColor(group.color)}
-              ariaLabel={gt("Selection color {number}", { number: index + 1 })}
+              ariaLabel={gt`Selection color ${{ number: index + 1 }}`}
               disabled={model.readOnly}
               frameRoot={frameRootOf(model)}
               onPreview={(next) => preview(group, next)}
@@ -227,10 +227,14 @@ export function SelectionColorsSection({ model }: { model: InspectorModel }) {
           onClick={() => setShowAll((value) => !value)}
         >
           {showAll
-            ? gt("Show fewer")
-            : gt("{count, plural, one {Show {count} color} other {Show all {count} colors}}", {
-                count: colors.length,
-              })}
+            ? gt`Show fewer`
+            : gt`${plural(
+                { count: colors.length },
+                {
+                  one: part`Show ${{ count: colors.length }} color`,
+                  other: part`Show all ${{ count: colors.length }} colors`,
+                },
+              )}`}
         </Button>
       ) : null}
     </InspectorSection>

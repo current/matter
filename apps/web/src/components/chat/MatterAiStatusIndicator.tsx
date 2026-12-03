@@ -130,7 +130,7 @@ export function MatterThinkingTimelineRow({
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
     liveAnswerPreview ??
-    gt("Thinking");
+    gt`Thinking`;
   const icon: MatterAiStatusIcon = row.label !== undefined ? "analyzing" : "thinking";
   const status = <MatterAiStatus icon={icon} label={label} active={live} />;
 

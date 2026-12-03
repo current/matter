@@ -85,14 +85,14 @@ export function ChatView(props: { readonly chat: ChatParams }) {
         <View style={styles.empty}>
           <MEmptyState
             symbol="bubble.left"
-            title={gt("No Messages Yet")}
-            description={gt("Messages in this chat show up here.")}
+            title={gt`No Messages Yet`}
+            description={gt`Messages in this chat show up here.`}
           />
         </View>
       }
       ListFooterComponent={
         <MPlaceholderNote
-          description={gt("Replying, approvals and the work log are coming to this interface.")}
+          description={gt`Replying, approvals and the work log are coming to this interface.`}
         />
       }
       renderItem={({ item: message }) =>

@@ -131,7 +131,7 @@ export function ScheduledTasksScreen() {
           ? [
               {
                 type: "menu" as const,
-                label: gt("Filter"),
+                label: gt`Filter`,
                 icon: {
                   type: "sfSymbol" as const,
                   name: filtered
@@ -139,18 +139,18 @@ export function ScheduledTasksScreen() {
                     : ("line.3.horizontal.decrease.circle" as const),
                 },
                 menu: {
-                  title: gt("Show Tasks From"),
+                  title: gt`Show Tasks From`,
                   items: [
                     ...(showMachines
                       ? [
                           {
                             type: "submenu" as const,
-                            label: gt("Machines"),
+                            label: gt`Machines`,
                             inline: true,
                             items: [
                               {
                                 type: "action" as const,
-                                label: gt("All Machines"),
+                                label: gt`All Machines`,
                                 state: selectedIds === null ? ("on" as const) : ("off" as const),
                                 onPress: selectAll,
                               },
@@ -179,12 +179,12 @@ export function ScheduledTasksScreen() {
                       ? [
                           {
                             type: "submenu" as const,
-                            label: gt("Project"),
+                            label: gt`Project`,
                             inline: true,
                             items: [
                               {
                                 type: "action" as const,
-                                label: gt("All Projects"),
+                                label: gt`All Projects`,
                                 state:
                                   selectedProjectKey === null ? ("on" as const) : ("off" as const),
                                 onPress: () => selectProject(null),
@@ -192,7 +192,7 @@ export function ScheduledTasksScreen() {
                               ...selectableProjectGroups.map((group) => ({
                                 type: "action" as const,
                                 label: group.label,
-                                subtitle: group.archived ? gt("Archived") : undefined,
+                                subtitle: group.archived ? gt`Archived` : undefined,
                                 state:
                                   selectedProjectKey === group.key
                                     ? ("on" as const)
@@ -210,7 +210,7 @@ export function ScheduledTasksScreen() {
           : []),
         {
           type: "button" as const,
-          label: gt("New Scheduled Task"),
+          label: gt`New Scheduled Task`,
           icon: { type: "sfSymbol" as const, name: "plus" },
           disabled: !hasVisible,
           onPress: () => onNewTask(),
@@ -238,8 +238,8 @@ export function ScheduledTasksScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="clock.badge.questionmark"
-          title={gt("No Machines Connected")}
-          description={gt("Connect a machine to view and create scheduled tasks.")}
+          title={gt`No Machines Connected`}
+          description={gt`Connect a machine to view and create scheduled tasks.`}
         />
       </MGroupedScreen>
     );
@@ -249,8 +249,8 @@ export function ScheduledTasksScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="line.3.horizontal.decrease.circle"
-          title={gt("No Matching Machines")}
-          description={gt("No machines match this filter. Change it in the filter menu.")}
+          title={gt`No Matching Machines`}
+          description={gt`No machines match this filter. Change it in the filter menu.`}
         />
       </MGroupedScreen>
     );
@@ -353,7 +353,7 @@ function EnvironmentTasks(props: {
     if (action === "run")
       return operate(async () => {
         const ok = report(
-          gt("Could Not Run Task"),
+          gt`Could Not Run Task`,
           await runNow({ environmentId, input: { id: task.id } }),
         );
         if (ok) successHaptic();
@@ -362,33 +362,33 @@ function EnvironmentTasks(props: {
     if (action === "toggle")
       return operate(async () =>
         report(
-          gt("Could Not Update Task"),
+          gt`Could Not Update Task`,
           await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } }),
         ),
       );
     if (action === "rotate")
       return Dialog.confirm({
-        title: gt("Rotate URL?"),
-        message: gt("The current URL stops working immediately."),
-        confirmText: gt("Rotate", { $context: "verb, replace the webhook URL" }),
+        title: gt`Rotate URL?`,
+        message: gt`The current URL stops working immediately.`,
+        confirmText: gt({ context: "verb, replace the webhook URL" })`Rotate`,
         destructive: true,
         onConfirm: () =>
           operate(async () =>
             report(
-              gt("Could Not Rotate URL"),
+              gt`Could Not Rotate URL`,
               await rotate({ environmentId, input: { id: task.id } }),
             ),
           ),
       });
     Dialog.confirm({
-      title: gt("Delete Task?"),
+      title: gt`Delete Task?`,
       message: task.title,
-      confirmText: gt("Delete"),
+      confirmText: gt`Delete`,
       destructive: true,
       onConfirm: () =>
         operate(async () =>
           report(
-            gt("Could Not Delete Task"),
+            gt`Could Not Delete Task`,
             await remove({ environmentId, input: { id: task.id } }),
           ),
         ),
@@ -397,12 +397,9 @@ function EnvironmentTasks(props: {
 
   const summaryLine = (task: ScheduledTask) => {
     const schedule = describeSchedule(task, tasks.data?.timeZone, m, locale);
-    if (!task.enabled) return gt("{schedule} · Paused", { schedule });
+    if (!task.enabled) return gt`${{ schedule }} · Paused`;
     return task.nextRunAt
-      ? gt("{schedule} · {nextRun}", {
-          schedule,
-          nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m),
-        })
+      ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m) }}`
       : schedule;
   };
 
@@ -410,13 +407,11 @@ function EnvironmentTasks(props: {
     return (
       <MEmptyState
         symbol="clock.badge"
-        title={
-          props.projectIds === null ? gt("No Scheduled Tasks") : gt("No Tasks in This Project")
-        }
-        description={gt("Scheduled tasks run a prompt on a timer or when a webhook arrives.")}
+        title={props.projectIds === null ? gt`No Scheduled Tasks` : gt`No Tasks in This Project`}
+        description={gt`Scheduled tasks run a prompt on a timer or when a webhook arrives.`}
       >
         <MButton
-          title={gt("New Scheduled Task")}
+          title={gt`New Scheduled Task`}
           icon="plus"
           size="small"
           variant="tinted"
@@ -431,7 +426,7 @@ function EnvironmentTasks(props: {
       header={props.showHeader ? props.environment.label : undefined}
       footer={
         !canOperate && tasks.data
-          ? gt("This device can view scheduled tasks on this machine but can't change them.")
+          ? gt`This device can view scheduled tasks on this machine but can't change them.`
           : undefined
       }
     >
@@ -440,14 +435,10 @@ function EnvironmentTasks(props: {
           {tasks.error}
         </MNoteRow>
       ) : null}
-      {!tasks.error && !tasks.data ? (
-        <MRow title={gt("Loading Tasks…")} accessory="spinner" />
-      ) : null}
+      {!tasks.error && !tasks.data ? <MRow title={gt`Loading Tasks…`} accessory="spinner" /> : null}
       {visibleTasks?.length === 0 ? (
         <MNoteRow>
-          {props.projectIds === null
-            ? gt("No scheduled tasks yet.")
-            : gt("No tasks in this project.")}
+          {props.projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
         </MNoteRow>
       ) : null}
       {visibleTasks?.map((task) => (
@@ -487,16 +478,14 @@ function TaskRow(props: {
       title: "",
       displayInline: true,
       subactions: [
-        { id: "edit", title: gt("Edit"), image: "pencil" },
+        { id: "edit", title: gt`Edit`, image: "pencil" },
         ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-          ? [{ id: "thread", title: gt("Open Thread"), image: "bubble.left.and.text.bubble.right" }]
+          ? [{ id: "thread", title: gt`Open Thread`, image: "bubble.left.and.text.bubble.right" }]
           : []),
-        ...(webhook
-          ? []
-          : [{ id: "run", title: gt("Run Now"), image: "play", attributes: locked }]),
+        ...(webhook ? [] : [{ id: "run", title: gt`Run Now`, image: "play", attributes: locked }]),
         {
           id: "toggle",
-          title: task.enabled ? gt("Pause") : gt("Resume"),
+          title: task.enabled ? gt`Pause` : gt`Resume`,
           image: task.enabled ? "pause" : "play.circle",
           attributes: locked,
         },
@@ -511,13 +500,13 @@ function TaskRow(props: {
             subactions: [
               {
                 id: "copy",
-                title: gt("Copy Webhook URL"),
+                title: gt`Copy Webhook URL`,
                 image: "doc.on.doc",
                 attributes: props.canCopy ? undefined : { disabled: true },
               },
               {
                 id: "rotate",
-                title: gt("Rotate URL"),
+                title: gt`Rotate URL`,
                 image: "arrow.triangle.2.circlepath",
                 attributes: locked,
               },
@@ -532,7 +521,7 @@ function TaskRow(props: {
       subactions: [
         {
           id: "delete",
-          title: gt("Delete"),
+          title: gt`Delete`,
           image: "trash",
           attributes: { destructive: true, ...locked },
         },
@@ -565,7 +554,7 @@ function TaskRow(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={task.title}
-          accessibilityHint={gt("Opens the task. Touch and hold for more actions.")}
+          accessibilityHint={gt`Opens the task. Touch and hold for more actions.`}
           onPress={() => props.onAction("edit")}
           style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
         >
@@ -590,7 +579,7 @@ function TaskRow(props: {
             ) : null}
             {task.lastRunError ? (
               <MText variant="footnote" color="red" numberOfLines={3}>
-                {gt("Last run failed: {error}", { error: task.lastRunError })}
+                {gt`Last run failed: ${{ error: task.lastRunError }}`}
               </MText>
             ) : null}
           </View>
@@ -605,7 +594,7 @@ function TaskRow(props: {
           <View
             accessible
             accessibilityRole="button"
-            accessibilityLabel={gt("Actions for {title}", { title: task.title })}
+            accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
             style={styles.more}
           >
             <MSymbol name="ellipsis.circle" size={22} tintColor={tint} />

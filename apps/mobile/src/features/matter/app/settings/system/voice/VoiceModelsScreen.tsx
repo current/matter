@@ -26,7 +26,7 @@ export function VoiceModelsScreen() {
   const { environments } = useEnvironments();
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
-    gt("This machine");
+    gt`This machine`;
   const voice = useVoiceModels(environmentId, label);
   const benchmarks = new Map(
     (
@@ -41,7 +41,7 @@ export function VoiceModelsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placeholder: gt("Models or Languages"),
+        placeholder: gt`Models or Languages`,
         hideWhenScrolling: false,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
       },
@@ -68,15 +68,8 @@ export function VoiceModelsScreen() {
           iconInset
           footer={
             voice.canManage
-              ? gt(
-                  "{environment} transcribes with the checked model. Downloads run on {environment}.",
-                  {
-                    environment: label,
-                  },
-                )
-              : gt("This connection can’t change settings on {environment}.", {
-                  environment: label,
-                })
+              ? gt`${{ environment: label }} transcribes with the checked model. Downloads run on ${{ environment: label }}.`
+              : gt`This connection can’t change settings on ${{ environment: label }}.`
           }
         >
           {models.map((model) => (
@@ -90,11 +83,11 @@ export function VoiceModelsScreen() {
       ) : (
         <MEmptyState
           symbol={needle ? "magnifyingglass" : "waveform"}
-          title={needle ? gt("No Results") : gt("No Transcription Models")}
+          title={needle ? gt`No Results` : gt`No Transcription Models`}
           description={
             needle
-              ? gt("Try another name or language.")
-              : gt("{environment} has no models to list.", { environment: label })
+              ? gt`Try another name or language.`
+              : gt`${{ environment: label }} has no models to list.`
           }
         />
       )}

@@ -93,22 +93,6 @@ html[data-matter-native] [data-matter-feed-card="ask"] {
   box-shadow: var(--mla-card-shadow);
 }
 
-/* Under its step, the card runs from the step's name to the durations' edge. The step row
-   (TimelineRow) starts its name past the mark's `size-5` and its `gap-2.5` (30px), a branch's rows
-   add their `ps-1` (34px), and the durations end inside the row's `pe-2` (8px), plus the pointer's
-   `w-3` and its `gap-2.5` once the feed is wide (`@2xl/feed`, 30px). */
-html[data-matter-native] [data-matter-step-ask] {
-  margin-inline: 30px 8px;
-}
-html[data-matter-native] [data-matter-step-branch] [data-matter-step-ask] {
-  margin-inline-start: 34px;
-}
-@container feed (min-width: 42rem) {
-  html[data-matter-native] [data-matter-step-ask] {
-    margin-inline-end: 30px;
-  }
-}
-
 /* Under the steps (below @2xl/feed), What happened's hairline ends where the step rows' durations
    do, inside the rows' `pe-2`, not at the column's outer edge. */
 @container feed (width < 42rem) {

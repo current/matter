@@ -84,7 +84,7 @@ function OffloadPresetRow() {
   };
 
   return (
-    <WelcomeSection title={gt("Claude Cloud")}>
+    <WelcomeSection title={gt`Claude Cloud`}>
       <div className="flex min-h-10 items-center gap-3 py-1 pl-8" data-claude-cloud-welcome="">
         <div className="min-w-0 flex-1">
           <span className="truncate text-sm font-medium text-foreground">
@@ -112,7 +112,7 @@ function OffloadPresetRow() {
             }
           }}
         >
-          <SelectTrigger size="sm" className="w-40 shrink-0" aria-label={gt("Offload heavy work")}>
+          <SelectTrigger size="sm" className="w-40 shrink-0" aria-label={gt`Offload heavy work`}>
             <SelectValue>{m(CLAUDE_CLOUD_OFFLOAD_POLICY_LABELS[policy ?? "balanced"])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>

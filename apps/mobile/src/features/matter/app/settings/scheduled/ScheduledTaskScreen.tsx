@@ -169,7 +169,7 @@ export function ScheduledTaskScreen() {
     );
   const voiceInput = useVoiceInputController({
     ownerKey,
-    label: editor?.draft.title.trim() || gt("Scheduled Task"),
+    label: editor?.draft.title.trim() || gt`Scheduled Task`,
     selection,
     readDraftMessage: () => {
       const current = readEditor();
@@ -195,14 +195,14 @@ export function ScheduledTaskScreen() {
       return;
     }
     if (saving) {
-      Dialog.alert(gt("Saving Task"), gt("Wait for the task to finish saving before leaving."));
+      Dialog.alert(gt`Saving Task`, gt`Wait for the task to finish saving before leaving.`);
       return;
     }
     Dialog.confirm({
-      title: gt("Discard Changes?"),
-      message: gt("Your unsaved changes will be lost."),
-      cancelText: gt("Keep Editing"),
-      confirmText: gt("Discard Changes"),
+      title: gt`Discard Changes?`,
+      message: gt`Your unsaved changes will be lost.`,
+      cancelText: gt`Keep Editing`,
+      confirmText: gt`Discard Changes`,
       destructive: true,
       onConfirm: () => {
         if (voiceInput.isBusy) voiceInput.cancel();
@@ -217,18 +217,18 @@ export function ScheduledTaskScreen() {
   if (!editor || waitsForLink) {
     return (
       <MGroupedScreen>
-        <EditorChrome navigation={navigation} title={gt("Scheduled Task")} />
+        <EditorChrome navigation={navigation} title={gt`Scheduled Task`} />
         {waitsForLink && linkTasks.error ? (
           <MEmptyState
             symbol="exclamationmark.triangle"
-            title={gt("Couldn't Load Task")}
+            title={gt`Couldn't Load Task`}
             description={linkTasks.error}
           />
         ) : waitsForLink && linkTasks.data && linkedTask === null ? (
           <MEmptyState
             symbol="clock.badge.questionmark"
-            title={gt("Task Not Found")}
-            description={gt("This task no longer exists.")}
+            title={gt`Task Not Found`}
+            description={gt`This task no longer exists.`}
           />
         ) : waitsForLink ? (
           <View style={{ paddingVertical: 24 }}>
@@ -237,11 +237,11 @@ export function ScheduledTaskScreen() {
         ) : (
           <MEmptyState
             symbol="clock.badge.questionmark"
-            title={gt("No Machine Connected")}
+            title={gt`No Machine Connected`}
             description={
               availableTargets.length === 0
-                ? gt("Connect a machine to create a scheduled task.")
-                : gt("No machines match the current filter. Change it to create a task.")
+                ? gt`Connect a machine to create a scheduled task.`
+                : gt`No machines match the current filter. Change it to create a task.`
             }
           />
         )}
@@ -328,7 +328,7 @@ function EditorChrome(props: { readonly navigation: Navigation; readonly title: 
       title,
       headerBackVisible: false,
       unstable_headerLeftItems: () => [
-        { type: "button", label: gt("Cancel"), onPress: () => navigation.goBack() },
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: () => [],
     });
@@ -427,46 +427,39 @@ function TaskForm(props: {
     const filterResult = parseWebhookFilterDrafts(current.schedule.filters, m);
     const filterError = webhook && "error" in filterResult ? filterResult.error : null;
     const missingTask = [
-      !current.title.trim() ? gt("Add a name.") : null,
-      !current.prompt.trim() ? gt("Add a prompt.") : null,
+      !current.title.trim() ? gt`Add a name.` : null,
+      !current.prompt.trim() ? gt`Add a prompt.` : null,
     ].filter((entry) => entry !== null);
     return {
       task: missingTask.length > 0 ? missingTask.join(" ") : null,
       context: !current.projectId
-        ? gt("Choose a project.")
+        ? gt`Choose a project.`
         : !projects.some((project) => project.id === current.projectId)
-          ? gt("Choose a project on this machine.")
+          ? gt`Choose a project on this machine.`
           : !current.modelSelection
-            ? gt("Choose a model.")
+            ? gt`Choose a model.`
             : null,
       workspace:
         current.workspace === "existing_worktree" && !current.checkoutPath.trim()
-          ? gt("Enter the checkout path.")
+          ? gt`Enter the checkout path.`
           : null,
       schedule:
         current.schedule.mode === "once" && !offersOnce
-          ? gt(
-              "This machine runs an older {product}. Update it to schedule a one-time task, or pick another schedule.",
-              { product: "T3 Code" },
-            )
+          ? gt`This machine runs an older ${{ product: "T3 Code" }}. Update it to schedule a one-time task, or pick another schedule.`
           : parsed === null && !webhook
             ? current.schedule.mode === "fixed_time"
-              ? gt("Choose at least one day.")
+              ? gt`Choose at least one day.`
               : current.schedule.mode === "once"
-                ? gt("Choose a date and time.")
+                ? gt`Choose a date and time.`
                 : null
             : null,
       maxAge: maxAgeInvalid
-        ? gt("Enter whole minutes from 1 to {max}, or leave it blank.", {
-            max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
-          })
+        ? gt`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`
         : null,
       filters: filterError,
       dedupe:
         webhook && parsed === null && !maxAgeInvalid && filterError === null
-          ? gt(
-              "Each dedupe key must contain a valid request placeholder. The coalesce window must be whole seconds from 10 to 3600, or blank.",
-            )
+          ? gt`Each dedupe key must contain a valid request placeholder. The coalesce window must be whole seconds from 10 to 3600, or blank.`
           : null,
     };
   };
@@ -535,7 +528,7 @@ function TaskForm(props: {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
         errorHaptic();
-        Dialog.alert(gt("Could Not Save Task"), String(squashAtomCommandFailure(result)));
+        Dialog.alert(gt`Could Not Save Task`, String(squashAtomCommandFailure(result)));
       }
       return;
     }
@@ -543,19 +536,19 @@ function TaskForm(props: {
   };
   const onSave = useEffectEvent(() => void save());
 
-  const title = draft.task ? gt("Edit Scheduled Task") : gt("New Scheduled Task");
+  const title = draft.task ? gt`Edit Scheduled Task` : gt`New Scheduled Task`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       title,
       headerBackVisible: false,
       unstable_headerLeftItems: () => [
-        { type: "button", label: gt("Cancel"), onPress: () => navigation.goBack() },
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: () => [
         {
           type: "button",
-          label: draft.task ? gt("Save") : gt("Add"),
+          label: draft.task ? gt`Save` : gt`Add`,
           variant: "done",
           disabled: saveDisabled,
           onPress: () => onSave(),
@@ -574,23 +567,17 @@ function TaskForm(props: {
         option.selection.model === shownSelection?.model,
     )?.label ??
     shownSelection?.model ??
-    (modelOptions.length ? gt("Choose") : gt("None Available"));
+    (modelOptions.length ? gt`Choose` : gt`None Available`);
   const destinationFooter =
     draft.threadMode === "new_thread"
-      ? gt("Each run starts a new thread.")
+      ? gt`Each run starts a new thread.`
       : draft.threadMode === "continue"
         ? draft.threadId === null
-          ? gt(
-              "Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.",
-            )
-          : gt("Runs continue one conversation. Deleting it also deletes this task.")
+          ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
+          : gt`Runs continue one conversation. Deleting it also deletes this task.`
         : draft.threadId === null
-          ? gt(
-              "Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.",
-            )
-          : gt(
-              "Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.",
-            );
+          ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
+          : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`;
   const intervalInvalid = !(parseIntervalMinutes(draft.schedule.intervalMinutes) >= 1);
 
   return (
@@ -604,17 +591,17 @@ function TaskForm(props: {
           <MSection>
             {taskMissing ? (
               <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
-                {gt("This task no longer exists.")}
+                {gt`This task no longer exists.`}
               </MNoteRow>
             ) : null}
             {environmentUnavailable ? (
               <MNoteRow symbol="bolt.horizontal.circle" tone="orange">
-                {gt("This machine is disconnected. Reconnect before saving.")}
+                {gt`This machine is disconnected. Reconnect before saving.`}
               </MNoteRow>
             ) : null}
             {!canOperate && !environmentUnavailable ? (
               <MNoteRow symbol="lock.fill">
-                {gt("This device can view scheduled tasks on this machine but can't change them.")}
+                {gt`This device can view scheduled tasks on this machine but can't change them.`}
               </MNoteRow>
             ) : null}
           </MSection>
@@ -622,16 +609,16 @@ function TaskForm(props: {
 
         <MSection footer={<Footer error={errors.task} />}>
           <FieldRow
-            title={gt("Name")}
+            title={gt`Name`}
             value={draft.title}
-            placeholder={gt("Check for issues")}
+            placeholder={gt`Check for issues`}
             autoCapitalize="sentences"
             disabled={saving}
             onChangeText={(value) => setDraft((current) => ({ ...current, title: value }))}
           />
           {props.promptRow}
           <MSwitchRow
-            title={gt("Enabled", { $context: "switch label, whether the task runs" })}
+            title={gt({ context: "switch label, whether the task runs" })`Enabled`}
             value={draft.enabled}
             disabled={saving}
             onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
@@ -642,16 +629,16 @@ function TaskForm(props: {
           footer={
             <Footer error={errors.context}>
               {draft.threadId !== null
-                ? gt("Runs in an existing thread use that thread's model.")
+                ? gt`Runs in an existing thread use that thread's model.`
                 : null}
             </Footer>
           }
         >
           {draft.task || props.availableTargets.length < 2 || !editable ? (
-            <MRow title={gt("Runs On")} value={props.environmentLabel} />
+            <MRow title={gt`Runs On`} value={props.environmentLabel} />
           ) : (
             <MMenuRow
-              title={gt("Runs On")}
+              title={gt`Runs On`}
               choices={props.availableTargets.map((target) => ({
                 value: target.environmentId,
                 label: target.label,
@@ -668,15 +655,13 @@ function TaskForm(props: {
             />
           )}
           <MRow
-            title={gt("Project")}
-            value={
-              selectedProject?.title ?? (projects.length ? gt("Choose") : gt("None Available"))
-            }
+            title={gt`Project`}
+            value={selectedProject?.title ?? (projects.length ? gt`Choose` : gt`None Available`)}
             disabled={!editable || projects.length === 0}
             onPress={() => navigation.navigate("ScheduledTaskProject")}
           />
           <MRow
-            title={gt("Model")}
+            title={gt`Model`}
             value={modelLabel}
             // The saved selection only seeds new threads; bound runs ignore it.
             disabled={!editable || draft.threadId !== null}
@@ -684,13 +669,13 @@ function TaskForm(props: {
           />
         </MSection>
 
-        <MSection header={gt("Workspace")} footer={<Footer error={errors.workspace} />}>
+        <MSection header={gt`Workspace`} footer={<Footer error={errors.workspace} />}>
           <MMenuRow
-            title={gt("Run In")}
+            title={gt`Run In`}
             choices={[
-              { value: "worktree" as const, label: gt("New Worktree") },
-              { value: "root" as const, label: gt("Project Checkout") },
-              { value: "existing_worktree" as const, label: gt("Specific Checkout") },
+              { value: "worktree" as const, label: gt`New Worktree` },
+              { value: "root" as const, label: gt`Project Checkout` },
+              { value: "existing_worktree" as const, label: gt`Specific Checkout` },
             ]}
             selected={draft.workspace}
             disabled={saving}
@@ -698,7 +683,7 @@ function TaskForm(props: {
           />
           {draft.workspace === "worktree" ? (
             <MRow
-              title={gt("Base Branch")}
+              title={gt`Base Branch`}
               value={resolveNewTaskBranchLabel(
                 {
                   branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
@@ -714,7 +699,7 @@ function TaskForm(props: {
           {draft.workspace === "existing_worktree" ? (
             <FieldRow
               stacked
-              title={gt("Checkout Path")}
+              title={gt`Checkout Path`}
               value={draft.checkoutPath}
               placeholder="/Users/me/project-feature"
               disabled={saving}
@@ -730,7 +715,7 @@ function TaskForm(props: {
         </MSection>
 
         <MSection
-          header={offersThreadModes ? gt("Runs Go To") : gt("Destination")}
+          header={offersThreadModes ? gt`Runs Go To` : gt`Destination`}
           footer={destinationFooter}
         >
           {offersThreadModes
@@ -753,10 +738,10 @@ function TaskForm(props: {
             : null}
           {!offersThreadModes || draft.threadMode !== "new_thread" ? (
             <MRow
-              title={gt("Thread")}
+              title={gt`Thread`}
               value={
                 draft.threadId === null && draft.threadMode !== "new_thread"
-                  ? gt("Started by the First Run")
+                  ? gt`Started by the First Run`
                   : destinationLabel
               }
               disabled={!draft.projectId || !editable}
@@ -766,41 +751,39 @@ function TaskForm(props: {
         </MSection>
 
         <MSection
-          header={gt("Schedule", { $context: "noun, section heading" })}
+          header={gt({ context: "noun, section heading" })`Schedule`}
           footer={
             <Footer error={errors.schedule}>
               {draft.schedule.mode === "fixed_time"
-                ? gt("Times use the machine's time zone, which may differ from your phone's.")
+                ? gt`Times use the machine's time zone, which may differ from your phone's.`
                 : draft.schedule.mode === "interval"
                   ? intervalInvalid
                     ? null
                     : draft.task?.schedule.type === "interval" &&
                         draft.task.schedule.everyMs < 60_000
-                      ? gt(
-                          "This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.",
-                        )
+                      ? gt`This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.`
                       : null
                   : draft.schedule.mode === "webhook"
-                    ? gt("Runs each time the machine receives a request at the task's URL.")
+                    ? gt`Runs each time the machine receives a request at the task's URL.`
                     : null}
             </Footer>
           }
         >
           <MSegmentedRow
             choices={[
-              { value: "fixed_time" as const, label: gt("At a Time") },
+              { value: "fixed_time" as const, label: gt`At a Time` },
               // Older servers reject one-time schedules on save.
               ...(offersOnce || draft.schedule.mode === "once"
                 ? [
                     {
                       value: "once" as const,
-                      label: gt("Once", { $context: "one-time schedule option" }),
+                      label: gt({ context: "one-time schedule option" })`Once`,
                     },
                   ]
                 : []),
-              { value: "interval" as const, label: gt("Interval") },
+              { value: "interval" as const, label: gt`Interval` },
               ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
-                ? [{ value: "webhook" as const, label: gt("Webhook") }]
+                ? [{ value: "webhook" as const, label: gt`Webhook` }]
                 : []),
             ]}
             selected={draft.schedule.mode}
@@ -825,7 +808,7 @@ function TaskForm(props: {
           />
           {draft.schedule.mode === "fixed_time" ? (
             <DateRow
-              title={gt("Time", { $context: "time of day" })}
+              title={gt({ context: "time of day" })`Time`}
               value={timeOfDayDate(draft.schedule.timeOfDay)}
               components={["hourAndMinute"]}
               trailing={timeZone}
@@ -844,7 +827,7 @@ function TaskForm(props: {
           ) : null}
           {draft.schedule.mode === "once" ? (
             <DateRow
-              title={gt("Runs At")}
+              title={gt`Runs At`}
               value={runAtDate(draft.schedule.runAt)}
               components={["date", "hourAndMinute"]}
               disabled={saving}
@@ -855,7 +838,7 @@ function TaskForm(props: {
           ) : null}
           {draft.schedule.mode === "interval" ? (
             <FieldRow
-              title={gt("Minutes Between Runs")}
+              title={gt`Minutes Between Runs`}
               value={draft.schedule.intervalMinutes}
               keyboardType="decimal-pad"
               disabled={saving}
@@ -867,14 +850,12 @@ function TaskForm(props: {
           ) : null}
           {draft.schedule.mode === "interval" && intervalInvalid ? (
             <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
-              {gt("Intervals must be at least 1 minute. Update this interval before saving.")}
+              {gt`Intervals must be at least 1 minute. Update this interval before saving.`}
             </MNoteRow>
           ) : null}
           {draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
             <MNoteRow symbol="lock.fill" tone="orange">
-              {gt("{reason} Switch the task to a timer, or turn it off, to save it.", {
-                reason: webhookDenial,
-              })}
+              {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
             </MNoteRow>
           ) : null}
         </MSection>

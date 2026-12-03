@@ -2,7 +2,7 @@ import type { DesignFrame } from "@t3tools/contracts";
 import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { designPageTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { claimShortcuts } from "../lib/shortcutClaims";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -232,14 +232,17 @@ export function CanvasViewport({
     // unless it only dismissed the comment being written.
     onCommentMissed: () => {
       if (!isWritingComment())
-        showCanvasToast(gt("Comments attach to a frame. Click inside one."), "info");
+        showCanvasToast(gt`Comments attach to a frame. Click inside one.`, "info");
     },
     onRenameFrame: setRenaming,
     onHandleDoubleClick: (axes, fill) =>
       void resizeSelectionTo(inspectorModelOf(editor), fill ? "fill" : "fit", axes),
-    newText: gt("Text"),
+    newText: gt`Text`,
     countLabel: (count) =>
-      gt("{count, plural, one {{count} selected} other {{count} selected}}", { count }),
+      gt`${plural(
+        { count },
+        { one: part`${{ count }} selected`, other: part`${{ count }} selected` },
+      )}`,
   });
   const gestureActive = useStableCallback(() => gestures.active());
   const wheelPaused = useStableCallback(() => gestures.panning());
@@ -306,9 +309,7 @@ export function CanvasViewport({
     store.toggleUi();
     if (useCanvasEditorStore.getState().uiHidden)
       showCanvasToast(
-        gt("UI hidden. Press {shortcut} to show it", {
-          shortcut: canvasShortcutLabelFor({ id: "toggle-ui" }) ?? ".",
-        }),
+        gt`UI hidden. Press ${{ shortcut: canvasShortcutLabelFor({ id: "toggle-ui" }) ?? "." }} to show it`,
       );
   };
 
@@ -333,10 +334,10 @@ export function CanvasViewport({
         return void commands.duplicate();
       case "copy-styles":
         commands.copyStyles();
-        return showCanvasToast(gt("Styles copied"));
+        return showCanvasToast(gt`Styles copied`);
       case "paste-styles":
         if (!commands.canPasteStyles()) return;
-        return void commands.pasteStyles().then(() => showCanvasToast(gt("Styles pasted")));
+        return void commands.pasteStyles().then(() => showCanvasToast(gt`Styles pasted`));
       case "wrap":
         return void commands.wrap();
       case "create-component":
@@ -344,7 +345,7 @@ export function CanvasViewport({
       case "frame-selection":
         return void commands.frameSelection();
       case "unlock-all":
-        return void commands.unlockAll().then(() => showCanvasToast(gt("All layers unlocked")));
+        return void commands.unlockAll().then(() => showCanvasToast(gt`All layers unlocked`));
       case "remove-flex":
         return void commands.removeFlex();
       case "clip-content":
@@ -378,7 +379,7 @@ export function CanvasViewport({
           : shortcut.digit === 0
             ? 100
             : shortcut.digit * 10;
-        showCanvasToast(gt("Opacity {percent}%", { percent }));
+        showCanvasToast(gt`Opacity ${{ percent }}%`);
         return void commands.setOpacity(percent);
       }
       case "page": {
@@ -406,9 +407,7 @@ export function CanvasViewport({
         const store = useCanvasEditorStore.getState();
         store.toggleComments();
         return showCanvasToast(
-          useCanvasEditorStore.getState().commentsHidden
-            ? gt("Comments hidden")
-            : gt("Comments shown"),
+          useCanvasEditorStore.getState().commentsHidden ? gt`Comments hidden` : gt`Comments shown`,
         );
       }
       case "toggle-layout-grid":
@@ -737,7 +736,7 @@ export function CanvasViewport({
       ref={root}
       tabIndex={0}
       role="application"
-      aria-label={gt("Design canvas")}
+      aria-label={gt`Design canvas`}
       data-canvas-viewport=""
       data-canvas-page={page.id}
       style={
@@ -807,9 +806,7 @@ export function CanvasViewport({
         <Empty data-canvas-empty-hint="" className="pointer-events-none absolute inset-0">
           <EmptyHeader>
             <EmptyDescription>
-              {gt("Press {key} to draw a frame, or ask the agent in the chat.", {
-                key: canvasShortcutLabelFor({ id: "tool", tool: "frame" }),
-              })}
+              {gt`Press ${{ key: canvasShortcutLabelFor({ id: "tool", tool: "frame" }) }} to draw a frame, or ask the agent in the chat.`}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

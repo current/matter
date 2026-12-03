@@ -299,11 +299,11 @@ export const CanvasOverlay = memo(function CanvasOverlay({
     ? { width: sizingModeOf(singleTarget, "width"), height: sizingModeOf(singleTarget, "height") }
     : null;
   const sizingNames = {
-    fit: gt("Fit"),
-    fill: gt("Fill"),
-    relative: gt("Relative"),
-    w: gt("W"),
-    h: gt("H"),
+    fit: gt`Fit`,
+    fill: gt`Fill`,
+    relative: gt`Relative`,
+    w: gt`W`,
+    h: gt`H`,
   };
   const chipParts = (rect: WorldRect) => sizeBadgeParts(rect, singleModes, sizingNames);
   const chipMeta = (rect: WorldRect) => chipParts(rect).map((part) => part.text);

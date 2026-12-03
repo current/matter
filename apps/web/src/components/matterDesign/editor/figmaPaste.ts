@@ -13,7 +13,7 @@ import {
 } from "@t3tools/contracts";
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 import { randomUUID } from "~/lib/utils";
 import { runCanvasWrite, type CanvasCache } from "../canvasWorkCache";
@@ -90,17 +90,23 @@ async function pasteFrames(editor: CanvasEditorApi, paste: FigmaPaste, center: P
 const NOTES: Record<FigmaNoteKind, (count: number) => string> = {
   image: (count) =>
     m(
-      msg(
-        "{count, plural, one {An image fill became a gray placeholder} other {{count} image fills became gray placeholders}}: Figma does not copy image files",
-      ),
-      { count },
+      msg`${plural(
+        { count },
+        {
+          one: "An image fill became a gray placeholder",
+          other: part`${{ count }} image fills became gray placeholders`,
+        },
+      )}: Figma does not copy image files`,
     ),
   vector: (count) =>
     m(
-      msg(
-        "{count, plural, one {A vector without path data became a placeholder} other {{count} vectors without path data became placeholders}}",
-      ),
-      { count },
+      msg`${plural(
+        { count },
+        {
+          one: "A vector without path data became a placeholder",
+          other: part`${{ count }} vectors without path data became placeholders`,
+        },
+      )}`,
     ),
   mask: () => m(msg("Masks were left out; the layers they clipped show in full")),
   gradient: () => m(msg("Some gradients were approximated")),
@@ -108,10 +114,13 @@ const NOTES: Record<FigmaNoteKind, (count: number) => string> = {
   instance: () => m(msg("Some component instances came without their main component's layers")),
   unsupported: (count) =>
     m(
-      msg(
-        "{count, plural, one {A FigJam or widget layer was skipped} other {{count} FigJam or widget layers were skipped}}",
-      ),
-      { count },
+      msg`${plural(
+        { count },
+        {
+          one: "A FigJam or widget layer was skipped",
+          other: part`${{ count }} FigJam or widget layers were skipped`,
+        },
+      )}`,
     ),
   "too-many": () => m(msg("The copy had too many layers; the rest were left out")),
 };
@@ -196,9 +205,7 @@ export async function pasteFigma(
   );
   if (missingFonts.length)
     lines.push(
-      m(msg("Text in these fonts uses a fallback: {families}"), {
-        families: missingFonts.join(", "),
-      }),
+      m(msg`Text in these fonts uses a fallback: ${{ families: missingFonts.join(", ") }}`),
     );
   if (lines.length)
     toastManager.add({

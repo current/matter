@@ -156,16 +156,16 @@ function useHostStatus() {
   const gt = useGT();
   const environment = usePrimaryEnvironment();
   const updateStatus = useDesktopUpdateState()?.status;
-  const fullLabel = environment?.serverConfig?.environment.label ?? gt("This Mac");
+  const fullLabel = environment?.serverConfig?.environment.label ?? gt`This Mac`;
   const tone = hostDotTone(environment?.connection.phase, updateStatus);
   const status =
     tone === "error"
-      ? { color: "var(--destructive)", label: gt("Disconnected") }
+      ? { color: "var(--destructive)", label: gt`Disconnected` }
       : tone === "connecting"
-        ? { color: "var(--mfs-warning)", label: gt("Connecting") }
+        ? { color: "var(--mfs-warning)", label: gt`Connecting` }
         : tone === "update"
-          ? { color: "var(--info)", label: gt("Update available") }
-          : { color: "var(--mfs-success)", label: gt("Connected") };
+          ? { color: "var(--info)", label: gt`Update available` }
+          : { color: "var(--mfs-success)", label: gt`Connected` };
   return { fullLabel, label: shortHostLabel(fullLabel), tone, status };
 }
 
@@ -189,7 +189,7 @@ export function MatterBrandMenu({
   };
   return (
     <MenuPrimitive.Root>
-      <MenuPrimitive.Trigger className="mfs-wn" aria-label={gt("Matter menu")}>
+      <MenuPrimitive.Trigger className="mfs-wn" aria-label={gt`Matter menu`}>
         <T3Wordmark aria-hidden className="mfs-logo" />
         <span>{"Matter"}</span>
         {caret ?? <ChevronDownIcon aria-hidden className="mfs-caret" />}
@@ -197,32 +197,32 @@ export function MatterBrandMenu({
       <MatterMenuPopup>
         <MatterMenuItem
           icon={<SettingsIcon aria-hidden />}
-          label={gt("Settings")}
+          label={gt`Settings`}
           onClick={() => go(() => void navigate({ to: "/settings" }))}
         />
         <MatterMenuItem
           icon={<ChartNoAxesColumnIcon aria-hidden />}
-          label={gt("Usage")}
+          label={gt`Usage`}
           onClick={() => go(() => void navigate({ to: "/usage" }))}
         />
         {voiceEnabled ? (
           <MatterMenuItem
             icon={<RadioIcon aria-hidden />}
-            label={gt("Voice Mode")}
+            label={gt`Voice Mode`}
             onClick={() => go(() => setVoiceModeOpen(true))}
           />
         ) : null}
         <div className="mk-menu-sep" />
         <MenuPrimitive.Group>
           <MenuPrimitive.GroupLabel className="mk-menu-label">
-            {gt("Sidebar layout")}
+            {gt`Sidebar layout`}
           </MenuPrimitive.GroupLabel>
           <MenuPrimitive.RadioGroup
             value={layout}
             onValueChange={(value: MatterSidebarLayout) => setLayout(value)}
           >
-            <MatterMenuRadioItem value="inbox" label={gt("Default")} />
-            <MatterMenuRadioItem value="timeline" label={gt("Timeline")} />
+            <MatterMenuRadioItem value="inbox" label={gt`Default`} />
+            <MatterMenuRadioItem value="timeline" label={gt`Timeline`} />
           </MenuPrimitive.RadioGroup>
           {layout === "timeline" ? (
             <>
@@ -237,7 +237,7 @@ export function MatterBrandMenu({
                     <CheckIcon aria-hidden className="mk-menu-check" />
                   </MenuPrimitive.CheckboxItemIndicator>
                 </span>
-                <span className="mk-menu-text">{gt("Show active subagents")}</span>
+                <span className="mk-menu-text">{gt`Show active subagents`}</span>
               </MenuPrimitive.CheckboxItem>
             </>
           ) : null}
@@ -299,14 +299,14 @@ function CrewBotRow({
   const unread = bot.unreadCount > 0;
   const age = compactAge(botActivityAt(bot), nowMs);
   const status = needsYou ? (
-    <span className="mfs-need">{gt("Needs you")}</span>
+    <span className="mfs-need">{gt`Needs you`}</span>
   ) : bot.status === "working" ? (
     <span className="mfs-st" data-tone="running" data-bot-working="">
       <span aria-hidden className="mfs-dot bg-success" />
       {age || m(BOT_ACTIVITY_LABELS.working)}
     </span>
   ) : unread ? (
-    <span className="mfs-a">{gt("{count} new", { count: bot.unreadCount })}</span>
+    <span className="mfs-a">{gt`${{ count: bot.unreadCount }} new`}</span>
   ) : (
     <span className="mfs-a">
       {age || (bot.status === "idle" ? null : m(BOT_ACTIVITY_LABELS[bot.status]))}
@@ -318,7 +318,7 @@ function CrewBotRow({
         to="/bots/$providerId/$botId"
         params={{ providerId: bot.providerId, botId: bot.remoteBotId }}
         aria-current={active ? "page" : undefined}
-        aria-label={`${bot.name}, ${needsYou ? gt("Needs you") : m(BOT_ACTIVITY_LABELS[bot.status])}`}
+        aria-label={`${bot.name}, ${needsYou ? gt`Needs you` : m(BOT_ACTIVITY_LABELS[bot.status])}`}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
       >
@@ -345,8 +345,8 @@ export function MatterCrew({
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
   if (crew.bots.length === 0 && cloud === null) return null;
   return (
-    <section className="mfs-crew" aria-label={gt("Crew")}>
-      <h3 className="mfs-lab">{gt("Crew")}</h3>
+    <section className="mfs-crew" aria-label={gt`Crew`}>
+      <h3 className="mfs-lab">{gt`Crew`}</h3>
       <ul>
         {crew.bots.map((bot, index) => (
           <CrewBotRow
@@ -365,16 +365,16 @@ export function MatterCrew({
 function resetText(meter: MatterUsageMeter, nowMs: number, gt: ReturnType<typeof useGT>) {
   // A reset that already passed means the meter is stale until the next poll; skip the time.
   if (meter.resetsAt === null || !(Date.parse(meter.resetsAt) > nowMs)) {
-    return gt("{percent}% left", { percent: 100 - meter.usedPercent });
+    return gt`${{ percent: 100 - meter.usedPercent }}% left`;
   }
   const soon = formatResetLabel(meter.resetsAt, nowMs);
-  if (soon !== null) return gt("Resets in {duration}", { duration: soon });
+  if (soon !== null) return gt`Resets in ${{ duration: soon }}`;
   const when = new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(meter.resetsAt));
-  return gt("Resets {when}", { when });
+  return gt`Resets ${{ when }}`;
 }
 
 /** Footer A's meters, pure so tests can render them without a server. */
@@ -390,7 +390,7 @@ export function MatterUsageMeters({
   const gt = useGT();
   if (meters.length === 0) return null;
   return (
-    <div className="mfs-mg" role="group" aria-label={gt("Usage limits")}>
+    <div className="mfs-mg" role="group" aria-label={gt`Usage limits`}>
       {meters.map((meter) => {
         const label = `${meter.providerName} ${meter.windowLabel}`;
         const reset = resetText(meter, nowMs, gt);
@@ -400,11 +400,7 @@ export function MatterUsageMeters({
             <button
               type="button"
               className="mfs-m"
-              aria-label={gt("{label}: {percent}% used. {reset}", {
-                label,
-                percent: meter.usedPercent,
-                reset,
-              })}
+              aria-label={gt`${{ label }}: ${{ percent: meter.usedPercent }}% used. ${{ reset }}`}
               onClick={onOpen}
             >
               <span className="mfs-ln">
@@ -477,10 +473,7 @@ export function MatterFooter({ nowMs }: { nowMs: number }) {
             <button
               type="button"
               className="mfs-host"
-              aria-label={gt("{host}, {status}", {
-                host: host.fullLabel,
-                status: host.status.label,
-              })}
+              aria-label={gt`${{ host: host.fullLabel }}, ${{ status: host.status.label }}`}
               onClick={() => go(() => void navigate({ to: "/settings/connections" }))}
             >
               {host.tone !== null ? (
@@ -493,11 +486,11 @@ export function MatterFooter({ nowMs }: { nowMs: number }) {
               <span>{host.label}</span>
             </button>
           </MatterTip>
-          <MatterTip label={gt("Settings")} side="top">
+          <MatterTip label={gt`Settings`} side="top">
             <button
               type="button"
               className="mfs-gear"
-              aria-label={gt("Settings")}
+              aria-label={gt`Settings`}
               aria-current={onSettings ? "page" : undefined}
               onClick={() =>
                 go(() =>

@@ -50,25 +50,25 @@ export function ChatsScreen() {
       unstable_headerRightItems: () => [
         {
           type: "menu",
-          label: gt("More"),
+          label: gt`More`,
           icon: { type: "sfSymbol", name: "ellipsis" },
           menu: {
             items: [
               {
                 type: "action",
-                label: gt("Pull Requests"),
+                label: gt`Pull Requests`,
                 icon: { type: "sfSymbol", name: PullRequestGlyph.pullRequest },
                 onPress: () => navigation.navigate("PullRequests"),
               },
               {
                 type: "action",
-                label: gt("Usage"),
+                label: gt`Usage`,
                 icon: { type: "sfSymbol", name: "gauge.with.dots.needle.33percent" },
                 onPress: () => navigation.navigate("Usage"),
               },
               {
                 type: "action",
-                label: gt("Machines"),
+                label: gt`Machines`,
                 icon: { type: "sfSymbol", name: "desktopcomputer" },
                 onPress: () =>
                   root.navigate("Main", {
@@ -106,8 +106,8 @@ export function ChatsScreen() {
             <View style={styles.noSelection}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
-                title={gt("No Chat Selected")}
-                description={gt("Choose a chat to read it here.")}
+                title={gt`No Chat Selected`}
+                description={gt`Choose a chat to read it here.`}
               />
             </View>
           )}
@@ -150,8 +150,8 @@ function ChatsList(props: {
           <View style={styles.empty}>
             <MEmptyState
               symbol="bubble.left.and.bubble.right"
-              title={gt("No Chats Yet")}
-              description={gt("Chats you start in Matter on your Mac show up here.")}
+              title={gt`No Chats Yet`}
+              description={gt`Chats you start in Matter on your Mac show up here.`}
             />
           </View>
         ) : undefined
@@ -196,7 +196,7 @@ function SectionHeader(props: {
         {title}
       </MText>
       {hiddenUnread ? (
-        <View accessibilityLabel={gt("Unread chats inside")} style={styles.sectionUnread} />
+        <View accessibilityLabel={gt`Unread chats inside`} style={styles.sectionUnread} />
       ) : null}
       {section.foldable ? (
         <MText variant="subheadline" color="secondaryLabel" tabular>
@@ -252,10 +252,10 @@ function OfflineNotice() {
       <MSymbol name="wifi.exclamationmark" size={20} color="orange" />
       <View style={styles.fill}>
         <MText variant="subheadline" weight="600">
-          {gt("Not connected")}
+          {gt`Not connected`}
         </MText>
         <MText variant="footnote" color="secondaryLabel">
-          {gt("Showing saved chats. Check your machines.")}
+          {gt`Showing saved chats. Check your machines.`}
         </MText>
       </View>
       <MSymbol name="chevron.forward" size={13} weight="semibold" color="tertiaryLabel" />

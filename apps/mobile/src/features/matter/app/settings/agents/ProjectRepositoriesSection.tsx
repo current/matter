@@ -15,7 +15,7 @@ import {
   type ProjectTrackedFolder,
   type WorkspaceFolderState,
 } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";
 import { useColorScheme } from "react-native";
 
@@ -28,10 +28,10 @@ import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { MRow, MSection } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 
-const FOLDER_STATE_LABELS: Record<WorkspaceFolderState, string> = {
+const FOLDER_STATE_LABELS: Record<WorkspaceFolderState, string | Msg> = {
   git: msg("Git repository"),
-  plain: msg("Folder", { $context: "a plain folder that is not a Git repository" }),
-  missing: msg("Missing", { $context: "folder state: not found on disk" }),
+  plain: msg({ context: "a plain folder that is not a Git repository" })`Folder`,
+  missing: msg({ context: "folder state: not found on disk" })`Missing`,
 };
 
 /** A checkout's tracked folders: paths on its own machine, so each checkout has its own section. */
@@ -91,8 +91,8 @@ export function ProjectRepositoriesSection(props: {
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         Dialog.alert(
-          gt("Failed to update repositories"),
-          error instanceof Error ? error.message : gt("An error occurred."),
+          gt`Failed to update repositories`,
+          error instanceof Error ? error.message : gt`An error occurred.`,
         );
       }
       return;
@@ -102,11 +102,9 @@ export function ProjectRepositoriesSection(props: {
 
   const remove = (folder: ProjectTrackedFolder) =>
     Dialog.confirm({
-      title: gt("Remove {name}?", { name: folder.name }),
-      message: gt("Agents in this project stop working in {name}. Files on disk are not touched.", {
-        name: folder.name,
-      }),
-      confirmText: gt("Remove", { $context: "verb, removes a folder from the project" }),
+      title: gt`Remove ${{ name: folder.name }}?`,
+      message: gt`Agents in this project stop working in ${{ name: folder.name }}. Files on disk are not touched.`,
+      confirmText: gt({ context: "verb, removes a folder from the project" })`Remove`,
       destructive: true,
       onConfirm: () => void save({ untrack: folder.path }),
     });
@@ -114,8 +112,8 @@ export function ProjectRepositoriesSection(props: {
   const add = (folder: ProjectTrackedFolder) => {
     if (appendTrackedFolders(added, [folder]) === null) {
       Dialog.alert(
-        gt("Too Many Folders"),
-        gt("A project can cover up to {max} folders.", { max: PROJECT_TRACKED_FOLDERS_MAX }),
+        gt`Too Many Folders`,
+        gt`A project can cover up to ${{ max: PROJECT_TRACKED_FOLDERS_MAX }} folders.`,
       );
       return;
     }
@@ -127,9 +125,7 @@ export function ProjectRepositoriesSection(props: {
   return (
     <MSection
       header={props.header}
-      footer={gt(
-        "Repositories inside this project's folder are part of it as soon as they are there.",
-      )}
+      footer={gt`Repositories inside this project's folder are part of it as soon as they are there.`}
     >
       {folders.map((folder) => {
         const row = (
@@ -156,7 +152,7 @@ export function ProjectRepositoriesSection(props: {
             actions={[
               {
                 id: "remove",
-                title: gt("Remove From Project"),
+                title: gt`Remove From Project`,
                 image: "minus.circle",
                 attributes: { destructive: true },
               },
@@ -173,8 +169,8 @@ export function ProjectRepositoriesSection(props: {
       {suggested.map((folder) => (
         <MRow
           key={`add:${folder.path}`}
-          title={gt("Add {name}", { name: folder.name })}
-          subtitle={gt("Listed in the workspace file · {path}", { path: folder.path })}
+          title={gt`Add ${{ name: folder.name }}`}
+          subtitle={gt`Listed in the workspace file · ${{ path: folder.path }}`}
           action
           accessory="none"
           disabled={!canEdit || isBusy}

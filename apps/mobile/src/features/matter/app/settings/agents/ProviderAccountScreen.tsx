@@ -32,7 +32,7 @@ export function ProviderAccountScreen() {
   const provider = useMachineProviders(environment).find(
     (entry) => entry.instanceId === route.params.instanceId,
   );
-  const title = provider?.displayName ?? provider?.driver ?? gt("Provider");
+  const title = provider?.displayName ?? provider?.driver ?? gt`Provider`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title names the provider, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
   if (!environment || !provider) {
@@ -40,8 +40,8 @@ export function ProviderAccountScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="person.crop.circle.badge.questionmark"
-          title={gt("Provider Unavailable")}
-          description={gt("Connect this machine to change its providers.")}
+          title={gt`Provider Unavailable`}
+          description={gt`Connect this machine to change its providers.`}
         />
       </MGroupedScreen>
     );
@@ -71,22 +71,17 @@ function ProviderAccount(props: {
   const fieldKey = `${account.interactionKey}:${generation}`;
   const signOut = () =>
     Dialog.confirm({
-      title: gt("Sign Out of {provider}?", { provider: account.name }),
-      message: gt(
-        "Running threads sharing this sign-in on {environment} will stop. Thread history is kept.",
-        { environment: environment.label },
-      ),
-      confirmText: gt("Sign Out"),
+      title: gt`Sign Out of ${{ provider: account.name }}?`,
+      message: gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
+      confirmText: gt`Sign Out`,
       destructive: true,
       onConfirm: account.signOut,
     });
   const removeMethod = (methodId: string, methodName: string) =>
     Dialog.confirm({
-      title: gt("Remove {method}?", { method: methodName }),
-      message: gt("Removes this incomplete connection from {environment}.", {
-        environment: environment.label,
-      }),
-      confirmText: gt("Remove"),
+      title: gt`Remove ${{ method: methodName }}?`,
+      message: gt`Removes this incomplete connection from ${{ environment: environment.label }}.`,
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => account.removeMethod(methodId),
     });
@@ -105,10 +100,7 @@ function ProviderAccount(props: {
         footer={
           provider.enabled
             ? environment.label
-            : gt(
-                "Turned off on {machine}. Turn it on there in Matter: Settings → Providers. Then sign in here.",
-                { machine: environment.label },
-              )
+            : gt`Turned off on ${{ machine: environment.label }}. Turn it on there in Matter: Settings → Providers. Then sign in here.`
         }
       >
         <MRow
@@ -123,11 +115,11 @@ function ProviderAccount(props: {
         />
         {account.email ? (
           <MRow
-            title={gt("Email")}
+            title={gt`Email`}
             value={revealed ? account.email : "••••••@••••••"}
             accessory="none"
             accessibilityHint={
-              revealed ? gt("Hides the account email") : gt("Reveals the account email")
+              revealed ? gt`Hides the account email` : gt`Reveals the account email`
             }
             onPress={() => setRevealed((value) => !value)}
           />
@@ -144,20 +136,18 @@ function ProviderAccount(props: {
 
       {showFlow ? (
         <MSection
-          header={gt("Sign-In")}
+          header={gt`Sign-In`}
           footer={
             interaction?.type === "deviceCode"
-              ? gt("Enter the code on the sign-in page. Tap it to copy.")
+              ? gt`Enter the code on the sign-in page. Tap it to copy.`
               : account.showCallback
-                ? gt(
-                    "If the sign-in page ends on a localhost address that doesn't load, paste that address here.",
-                  )
+                ? gt`If the sign-in page ends on a localhost address that doesn't load, paste that address here.`
                 : undefined
           }
         >
           {interaction?.type === "deviceCode" ? (
             <MRow
-              title={gt("Code")}
+              title={gt`Code`}
               value={interaction.userCode}
               accessory={<TrailingSymbol name="doc.on.doc" />}
               onPress={() => {
@@ -167,7 +157,7 @@ function ProviderAccount(props: {
           ) : null}
           {account.url !== null ? (
             <MRow
-              title={gt("Open Sign-In Page")}
+              title={gt`Open Sign-In Page`}
               action
               accessory={<TrailingSymbol name="arrow.up.forward" />}
               disabled={account.disabled}
@@ -184,17 +174,17 @@ function ProviderAccount(props: {
           {interaction?.type === "terminal" ? (
             <MTextFieldRow
               key={`terminal:${fieldKey}`}
-              title={gt("Response")}
+              title={gt`Response`}
               secure
               value={values.input ?? ""}
-              placeholder={gt("Terminal response")}
+              placeholder={gt`Terminal response`}
               disabled={account.disabled}
               onChangeText={(value) => setValue("input", value.slice(0, 4_095))}
             />
           ) : null}
           {interaction?.type === "terminal" ? (
             <MRow
-              title={gt("Send Response")}
+              title={gt`Send Response`}
               action
               accessory="none"
               disabled={account.disabled}
@@ -216,7 +206,7 @@ function ProviderAccount(props: {
             : null}
           {interaction?.type === "credentials" ? (
             <MRow
-              title={gt("Connect")}
+              title={gt`Connect`}
               action
               accessory="none"
               disabled={account.disabled}
@@ -226,17 +216,17 @@ function ProviderAccount(props: {
           {account.showCallback ? (
             <MTextFieldRow
               key={`callback:${fieldKey}`}
-              title={gt("Final URL")}
+              title={gt`Final URL`}
               keyboardType="url"
               value={values.callback ?? ""}
-              placeholder={gt("Final localhost URL")}
+              placeholder={gt`Final localhost URL`}
               disabled={account.disabled}
               onChangeText={(value) => setValue("callback", value.slice(0, 16_384))}
             />
           ) : null}
           {account.showCallback ? (
             <MRow
-              title={gt("Continue")}
+              title={gt`Continue`}
               action
               accessory="none"
               disabled={account.disabled || !values.callback?.trim()}
@@ -245,7 +235,7 @@ function ProviderAccount(props: {
           ) : null}
           {account.active && account.state?.flowId ? (
             <MRow
-              title={gt("Cancel Sign-In")}
+              title={gt`Cancel Sign-In`}
               destructive
               accessory="none"
               disabled={account.disabled}
@@ -258,11 +248,7 @@ function ProviderAccount(props: {
       {account.canSignIn ? (
         <MSection
           header={
-            account.signedIn
-              ? gt("Change Account")
-              : multipleMethods
-                ? gt("Sign In With")
-                : undefined
+            account.signedIn ? gt`Change Account` : multipleMethods ? gt`Sign In With` : undefined
           }
         >
           {multipleMethods ? (
@@ -281,10 +267,10 @@ function ProviderAccount(props: {
             <MRow
               title={
                 account.signedIn
-                  ? gt("Change Account")
+                  ? gt`Change Account`
                   : account.usesCredentials
-                    ? gt("Connect")
-                    : gt("Sign In")
+                    ? gt`Connect`
+                    : gt`Sign In`
               }
               action
               accessory="none"
@@ -296,9 +282,9 @@ function ProviderAccount(props: {
       ) : null}
 
       {account.documentationUrl ? (
-        <MSection footer={gt("This provider signs in outside the app. Its docs explain how.")}>
+        <MSection footer={gt`This provider signs in outside the app. Its docs explain how.`}>
           <MRow
-            title={gt("Open Setup Guide")}
+            title={gt`Open Setup Guide`}
             action
             accessory={<TrailingSymbol name="arrow.up.forward" />}
             onPress={account.openDocs}
@@ -308,8 +294,8 @@ function ProviderAccount(props: {
 
       {account.removableMethods.length > 0 ? (
         <MSection
-          header={gt("Incomplete Connections")}
-          footer={gt("Remove a connection that was started but never finished.")}
+          header={gt`Incomplete Connections`}
+          footer={gt`Remove a connection that was started but never finished.`}
         >
           {account.removableMethods.map((method) => (
             <MRow
@@ -327,7 +313,7 @@ function ProviderAccount(props: {
       {account.canSignOut ? (
         <MSection>
           <MRow
-            title={gt("Sign Out")}
+            title={gt`Sign Out`}
             destructive
             accessory="none"
             disabled={account.disabled || account.state === null}

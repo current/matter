@@ -1,5 +1,5 @@
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useWindowDimensions, View } from "react-native";
 
 import { AppText } from "../../../../../components/ui/AppText";
@@ -34,11 +34,11 @@ import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
 import { useDevicePreferences } from "./useDevicePreferences";
 
-const THEME_NAMES: Readonly<Record<string, string>> = {
-  grove: msg("Grove", { $context: "color theme name" }),
-  ocean: msg("Ocean", { $context: "color theme name" }),
-  ember: msg("Ember", { $context: "color theme name" }),
-  iris: msg("Iris", { $context: "color theme name" }),
+const THEME_NAMES: Readonly<Record<string, string | Msg>> = {
+  grove: msg({ context: "color theme name" })`Grove`,
+  ocean: msg({ context: "color theme name" })`Ocean`,
+  ember: msg({ context: "color theme name" })`Ember`,
+  iris: msg({ context: "color theme name" })`Iris`,
 };
 
 const FONT_SIZE_SYMBOLS = {
@@ -64,14 +64,14 @@ function ColorSchemeSection() {
   const gt = useGT();
   const { isReady, themeMode, setThemeMode } = useAppearancePreferences();
   const choices: MChoice<MobileThemeMode>[] = [
-    { value: "system", label: gt("System", { $context: "appearance follows the system" }) },
-    { value: "light", label: gt("Light", { $context: "light appearance" }) },
-    { value: "dark", label: gt("Dark", { $context: "dark appearance" }) },
+    { value: "system", label: gt({ context: "appearance follows the system" })`System` },
+    { value: "light", label: gt({ context: "light appearance" })`Light` },
+    { value: "dark", label: gt({ context: "dark appearance" })`Dark` },
   ];
   // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
   const large = useWindowDimensions().fontScale >= 1.6;
   return (
-    <MSection header={gt("Color Scheme")}>
+    <MSection header={gt`Color Scheme`}>
       {large ? (
         choices.map((choice) => (
           <MCheckRow
@@ -117,13 +117,13 @@ function ThemeSections() {
   const usage = (id: MobileThemeId) => {
     const light = themeIds.light === id;
     const dark = themeIds.dark === id;
-    if (light && !dark) return gt("Used in light mode");
-    if (dark && !light) return gt("Used in dark mode");
+    if (light && !dark) return gt`Used in light mode`;
+    if (dark && !light) return gt`Used in dark mode`;
     return null;
   };
   return (
     <>
-      <MSection header={gt("Themes")} iconInset>
+      <MSection header={gt`Themes`} iconInset>
         {themes.map((theme) => (
           <MCheckRow
             key={theme.id}
@@ -136,16 +136,16 @@ function ThemeSections() {
           />
         ))}
       </MSection>
-      <MSection footer={gt("Choose a different theme for light and dark mode.")}>
+      <MSection footer={gt`Choose a different theme for light and dark mode.`}>
         <MMenuRow
-          title={gt("Light Mode")}
+          title={gt`Light Mode`}
           choices={choices}
           selected={themeIds.light}
           disabled={!isReady}
           onSelect={(id) => setThemeIdForAppearance("light", id)}
         />
         <MMenuRow
-          title={gt("Dark Mode")}
+          title={gt`Dark Mode`}
           choices={choices}
           selected={themeIds.dark}
           disabled={!isReady}
@@ -172,64 +172,64 @@ function TextSection() {
   const fonts: MChoice<MobileFontId>[] = [
     {
       value: "system",
-      label: gt("System", { $context: "font choice: the device's own system font" }),
+      label: gt({ context: "font choice: the device's own system font" })`System`,
       description: "SF Pro",
     },
     {
       value: "dm-sans",
-      label: gt("DM Sans", { $context: "font choice: the DM Sans typeface name" }),
+      label: gt({ context: "font choice: the DM Sans typeface name" })`DM Sans`,
     },
   ];
   const monoFonts: MChoice<MobileMonoFontId>[] = [
     {
       value: "system",
-      label: gt("System", { $context: "font choice: the device's own system font" }),
+      label: gt({ context: "font choice: the device's own system font" })`System`,
       description: "SF Mono",
     },
     {
       value: "meslo",
-      label: gt("MesloLGS NF", { $context: "font choice: the MesloLGS NF typeface name" }),
-      description: gt("Includes Nerd Font symbols", {
-        $context: "font choice detail: the font has terminal prompt icons",
-      }),
+      label: gt({ context: "font choice: the MesloLGS NF typeface name" })`MesloLGS NF`,
+      description: gt({
+        context: "font choice detail: the font has terminal prompt icons",
+      })`Includes Nerd Font symbols`,
     },
   ];
   return (
     <MSection
-      header={gt("Text", { $context: "settings section for text size" })}
-      footer={gt("The monospace font sets code, diffs, and the terminal.")}
+      header={gt({ context: "settings section for text size" })`Text`}
+      footer={gt`The monospace font sets code, diffs, and the terminal.`}
     >
       <TextPreview fontSize={appearance.baseFontSize} />
       <MSliderRow
-        title={gt("Text Size")}
+        title={gt`Text Size`}
         value={appearance.baseFontSize}
         min={MIN_BASE_FONT_SIZE}
         max={MAX_BASE_FONT_SIZE}
         step={BASE_FONT_SIZE_STEP}
-        valueLabel={gt("{size} pt", { size: appearance.baseFontSize })}
+        valueLabel={gt`${{ size: appearance.baseFontSize }} pt`}
         {...FONT_SIZE_SYMBOLS}
         disabled={!isReady}
-        accessibilityLabel={gt("Text Size")}
+        accessibilityLabel={gt`Text Size`}
         onCommit={setBaseFontSize}
       />
       <MMenuRow
-        title={gt("Font", { $context: "settings row for the app typeface" })}
+        title={gt({ context: "settings row for the app typeface" })`Font`}
         choices={fonts}
         selected={fontId}
         disabled={!isReady}
         onSelect={setFontId}
       />
       <MMenuRow
-        title={gt("Monospace Font", {
-          $context: "settings row for the typeface of code, diffs, and the terminal",
-        })}
+        title={gt({
+          context: "settings row for the typeface of code, diffs, and the terminal",
+        })`Monospace Font`}
         choices={monoFonts}
         selected={monoFontId}
         disabled={!isReady}
         onSelect={setMonoFontId}
       />
       <MSwitchRow
-        title={gt("Render Math")}
+        title={gt`Render Math`}
         value={mathRenderingEnabled}
         disabled={!isReady}
         onValueChange={setMathRenderingEnabled}
@@ -243,10 +243,10 @@ function TerminalSection() {
   const { isReady, appearance, setTerminalFontSize } = useAppearancePreferences();
   const custom = appearance.isTerminalFontSizeCustom;
   return (
-    <MSection header={gt("Terminal", { $context: "settings section for the terminal" })}>
+    <MSection header={gt({ context: "settings section for the terminal" })`Terminal`}>
       <TerminalAppearancePreview fontSize={appearance.terminalFontSize} />
       <MSwitchRow
-        title={gt("Custom Font Size")}
+        title={gt`Custom Font Size`}
         value={custom}
         disabled={!isReady}
         onValueChange={(enabled) =>
@@ -255,15 +255,15 @@ function TerminalSection() {
       />
       {custom ? (
         <MSliderRow
-          title={gt("Font Size")}
+          title={gt`Font Size`}
           value={appearance.terminalFontSize}
           min={MIN_TERMINAL_FONT_SIZE}
           max={MAX_TERMINAL_FONT_SIZE}
           step={TERMINAL_FONT_SIZE_STEP}
-          valueLabel={gt("{size} pt", { size: appearance.terminalFontSize.toFixed(1) })}
+          valueLabel={gt`${{ size: appearance.terminalFontSize.toFixed(1) }} pt`}
           {...FONT_SIZE_SYMBOLS}
           disabled={!isReady}
-          accessibilityLabel={gt("Terminal font size")}
+          accessibilityLabel={gt`Terminal font size`}
           onCommit={setTerminalFontSize}
         />
       ) : null}
@@ -277,35 +277,35 @@ function CodeSection() {
   const custom = appearance.isCodeFontSizeCustom;
   return (
     <MSection
-      header={gt("Code & Diffs")}
-      footer={gt("Word break wraps long lines instead of scrolling them sideways.")}
+      header={gt`Code & Diffs`}
+      footer={gt`Word break wraps long lines instead of scrolling them sideways.`}
     >
       <CodeAppearancePreview
         fontSize={appearance.codeFontSize}
         wordBreak={appearance.codeWordBreak}
       />
       <MSwitchRow
-        title={gt("Custom Font Size")}
+        title={gt`Custom Font Size`}
         value={custom}
         disabled={!isReady}
         onValueChange={(enabled) => setCodeFontSize(enabled ? appearance.codeFontSize : null)}
       />
       {custom ? (
         <MSliderRow
-          title={gt("Font Size")}
+          title={gt`Font Size`}
           value={appearance.codeFontSize}
           min={MIN_CODE_FONT_SIZE}
           max={MAX_CODE_FONT_SIZE}
           step={CODE_FONT_SIZE_STEP}
-          valueLabel={gt("{size} pt", { size: appearance.codeFontSize })}
+          valueLabel={gt`${{ size: appearance.codeFontSize }} pt`}
           {...FONT_SIZE_SYMBOLS}
           disabled={!isReady}
-          accessibilityLabel={gt("Code font size")}
+          accessibilityLabel={gt`Code font size`}
           onCommit={setCodeFontSize}
         />
       ) : null}
       <MSwitchRow
-        title={gt("Word Break")}
+        title={gt`Word Break`}
         value={appearance.codeWordBreak}
         disabled={!isReady}
         onValueChange={setCodeWordBreak}
@@ -319,17 +319,15 @@ function ToolCallsSection() {
   const { preferences, ready, save } = useDevicePreferences();
   const selected = preferences === null ? null : (preferences.toolCallVisibility ?? "showAll");
   const options: { readonly value: ToolCallVisibility; readonly label: string }[] = [
-    { value: "showAll", label: gt("Show All") },
-    { value: "hideSuccessful", label: gt("Hide Successful") },
-    { value: "hideAll", label: gt("Hide All") },
-    { value: "zen", label: gt("Zen", { $context: "tool call visibility: only final answers" }) },
+    { value: "showAll", label: gt`Show All` },
+    { value: "hideSuccessful", label: gt`Hide Successful` },
+    { value: "hideAll", label: gt`Hide All` },
+    { value: "zen", label: gt({ context: "tool call visibility: only final answers" })`Zen` },
   ];
   return (
     <MSection
-      header={gt("Tool Calls in Chat")}
-      footer={gt(
-        "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-      )}
+      header={gt`Tool Calls in Chat`}
+      footer={gt`Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.`}
     >
       {options.map((option) => (
         <MCheckRow

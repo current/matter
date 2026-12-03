@@ -27,7 +27,7 @@ export function ComposerAttachmentButton(props: {
     : Math.round((props.size === "large" ? 26 : 20) * scale);
   const button = (
     <Pressable
-      accessibilityLabel={gt("Add attachment")}
+      accessibilityLabel={gt`Add attachment`}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
       hitSlop={props.compact ? 6 : undefined}
@@ -56,7 +56,7 @@ export function ComposerAttachmentButton(props: {
   return (
     <Menu
       accessible
-      accessibilityLabel={gt("Add attachment")}
+      accessibilityLabel={gt`Add attachment`}
       accessibilityRole="button"
       actions={ATTACHMENT_MENU_ACTIONS.map((action) => ({ ...action, title: m(action.title) }))}
       onPressAction={({ nativeEvent }) => {

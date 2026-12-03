@@ -1,7 +1,7 @@
 import type { CanvasComponent } from "@t3tools/contracts";
 import { DESIGN_INSTANCE_OF_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -76,9 +76,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
   };
   const remove = async (component: CanvasComponent) => {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt("Delete the component “{name}”? Its instances stay as plain layers.", {
-        name: component.name,
-      }),
+      gt`Delete the component “${{ name: component.name }}”? Its instances stay as plain layers.`,
       { variant: "destructive" },
     );
     if (confirmed) await change({ type: "delete", id: component.id });
@@ -99,12 +97,12 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
     void ensureLocalApi()
       .contextMenu.show<RowMenuAction>(
         [
-          { id: "rename", label: gt("Rename") },
+          { id: "rename", label: gt`Rename` },
           ...(component
             ? [
                 {
                   id: "delete" as const,
-                  label: gt("Delete"),
+                  label: gt`Delete`,
                   destructive: true,
                   separatorBefore: true,
                 },
@@ -148,7 +146,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
             />
             <TreeRowRenameInput
               defaultValue={component.name}
-              label={gt("Rename")}
+              label={gt`Rename`}
               maxLength={80}
               onCancel={() => setRenaming(null)}
               onCommit={(value) => rename([component], value)}
@@ -171,16 +169,17 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate">{shown}</span>
               <span className="truncate text-2xs text-muted-foreground tabular-nums">
-                {gt("{count, plural, one {{count} instance} other {{count} instances}}", {
-                  count,
-                })}
+                {gt`${plural(
+                  { count },
+                  { one: part`${{ count }} instance`, other: part`${{ count }} instances` },
+                )}`}
               </span>
             </span>
           </button>
         )}
         {readOnly || renaming === key ? null : (
           <IconButton
-            label={gt("More actions for {name}", { name: label })}
+            label={gt`More actions for ${{ name: label }}`}
             className="opacity-0 group-hover/component-row:opacity-100 focus-visible:opacity-100"
             onClick={(event) => openMenu(event, key, component)}
           >
@@ -195,18 +194,16 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
   return (
     <div
       role="region"
-      aria-label={gt("Components")}
+      aria-label={gt`Components`}
       data-canvas-components-panel=""
       className={cn("flex min-h-0 flex-col", className)}
     >
-      <TreeSectionHeader title={gt("Components")} className="mt-1.5" />
+      <TreeSectionHeader title={gt`Components`} className="mt-1.5" />
       {components.length === 0 ? (
         <p className="px-4 py-6 text-center text-xs text-muted-foreground">
           {shortcut
-            ? gt("No components yet. Select a layer and press {shortcut} to make one.", {
-                shortcut,
-              })
-            : gt("No components yet. Select a layer and choose Create component.")}
+            ? gt`No components yet. Select a layer and press ${{ shortcut }} to make one.`
+            : gt`No components yet. Select a layer and choose Create component.`}
         </p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto pb-2">
@@ -228,7 +225,7 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                   {renaming === key ? (
                     <TreeRowRenameInput
                       defaultValue={name}
-                      label={gt("Rename")}
+                      label={gt`Rename`}
                       maxLength={80}
                       onCancel={() => setRenaming(null)}
                       onCommit={(value) => rename(members, value)}
@@ -239,9 +236,13 @@ export function CanvasComponentsPanel({ className }: { className?: string }) {
                     </span>
                   )}
                   <span className="shrink-0 pe-2 text-2xs tabular-nums">
-                    {gt("{count, plural, one {{count} variant} other {{count} variants}}", {
-                      count: members.length,
-                    })}
+                    {gt`${plural(
+                      { count: members.length },
+                      {
+                        one: part`${{ count: members.length }} variant`,
+                        other: part`${{ count: members.length }} variants`,
+                      },
+                    )}`}
                   </span>
                 </div>
                 {/* Variants hang off a guide one step in, so a standalone component below

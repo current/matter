@@ -33,7 +33,7 @@ export function SearchScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placeholder: gt("Chats, projects and branches"),
+        placeholder: gt`Chats, projects and branches`,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
       },
     });
@@ -75,7 +75,7 @@ export function SearchScreen() {
             accessibilityRole="header"
             style={{ paddingHorizontal: margin, paddingTop: 12, paddingBottom: 6 }}
           >
-            {trimmed ? gt("Chats") : gt("Recent")}
+            {trimmed ? gt`Chats` : gt`Recent`}
           </MText>
         ) : undefined
       }
@@ -84,14 +84,14 @@ export function SearchScreen() {
           {trimmed ? (
             <MEmptyState
               symbol="magnifyingglass"
-              title={gt("No Results for “{query}”", { query: trimmed })}
-              description={gt("Check the spelling or try a project or branch name.")}
+              title={gt`No Results for “${{ query: trimmed }}”`}
+              description={gt`Check the spelling or try a project or branch name.`}
             />
           ) : (
             <MEmptyState
               symbol="magnifyingglass"
-              title={gt("Search Chats")}
-              description={gt("Find a chat by its title, project or branch.")}
+              title={gt`Search Chats`}
+              description={gt`Find a chat by its title, project or branch.`}
             />
           )}
         </View>

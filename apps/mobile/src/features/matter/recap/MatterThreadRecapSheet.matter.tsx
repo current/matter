@@ -82,10 +82,10 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
   }, [prepared, threadId, attempt]);
 
   const labels = {
-    goal: gt("Goal"),
-    done: gt("Done so far"),
-    state: gt("Where it stands"),
-    next: gt("Next"),
+    goal: gt`Goal`,
+    done: gt`Done so far`,
+    state: gt`Where it stands`,
+    next: gt`Next`,
   };
   const close = () => navigation.goBack();
   const retry = () => {
@@ -95,7 +95,7 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
   const copy = async (recap: MatterThreadRecap) => {
     const markdown = matterRecapMarkdown(thread?.title ?? null, recap, labels);
     if (!(await tryCopyTextWithHaptic(markdown, { target: "thread recap" }))) {
-      Dialog.alert(gt("Could not copy"), gt("Try again."));
+      Dialog.alert(gt`Could not copy`, gt`Try again.`);
       return;
     }
     setCopiedAtMs(Date.now());
@@ -104,14 +104,14 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
     view.phase === "ready"
       ? [
           {
-            accessibilityLabel: copied ? gt("Copied") : gt("Copy as Markdown"),
+            accessibilityLabel: copied ? gt`Copied` : gt`Copy as Markdown`,
             icon: copied ? "checkmark" : "doc.on.doc",
             onPress: () => void copy(view.recap),
           },
         ]
       : [];
 
-  const title = gt("Recap");
+  const title = gt`Recap`;
   const content = (
     <ScrollView
       className="flex-1"
@@ -168,12 +168,12 @@ function RecapBody(props: {
       <View
         className="flex-1 items-center justify-center gap-3 px-8 py-10"
         accessible
-        accessibilityLabel={gt("Reading the thread…")}
+        accessibilityLabel={gt`Reading the thread…`}
         accessibilityState={{ busy: true }}
       >
         <AppActivityIndicator />
         <Text textRole="footnote" className="text-center text-foreground-muted">
-          {gt("Reading the thread…")}
+          {gt`Reading the thread…`}
         </Text>
       </View>
     );
@@ -235,11 +235,11 @@ function RecapStatus(props: { readonly view: MatterRecapView }) {
   const { view } = props;
   const status =
     view.phase === "loading"
-      ? gt("Updating with the newest messages…")
+      ? gt`Updating with the newest messages…`
       : view.phase === "ready"
         ? nowMs - Date.parse(view.recap.generatedAt) < 60_000
-          ? gt("Updated just now")
-          : gt("Updated {age} ago", { age: relativeTime(view.recap.generatedAt, nowMs) })
+          ? gt`Updated just now`
+          : gt`Updated ${{ age: relativeTime(view.recap.generatedAt, nowMs) }} ago`
         : null;
   if (status === null) return null;
   return (
@@ -259,16 +259,14 @@ function RecapProblem(props: {
 }) {
   const gt = useGT();
   const { fontScale } = useWindowDimensions();
-  const title = gt("Couldn't make a recap");
+  const title = gt`Couldn't make a recap`;
   const detail =
     props.problem === "no_account"
-      ? gt(
-          "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
-        )
+      ? gt`No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.`
       : props.problem === "offline"
-        ? gt("Couldn't reach the server this thread runs on.")
+        ? gt`Couldn't reach the server this thread runs on.`
         : null;
-  const retry = <Button tone="primary" label={gt("Try again")} onPress={props.onRetry} />;
+  const retry = <Button tone="primary" label={gt`Try again`} onPress={props.onRetry} />;
   if (!props.centred) {
     return (
       <View className="gap-3">
@@ -321,15 +319,15 @@ function finalProblemCopy(
   switch (problem) {
     case "nothing_to_recap":
       return {
-        title: gt("Nothing to recap yet"),
-        detail: gt("A recap needs at least one reply from the agent."),
+        title: gt`Nothing to recap yet`,
+        detail: gt`A recap needs at least one reply from the agent.`,
       };
     case "not_found":
-      return { title: gt("Thread not found"), detail: gt("This thread no longer exists.") };
+      return { title: gt`Thread not found`, detail: gt`This thread no longer exists.` };
     default:
       return {
-        title: gt("Recaps aren't available"),
-        detail: gt("The server this thread runs on can't make recaps."),
+        title: gt`Recaps aren't available`,
+        detail: gt`The server this thread runs on can't make recaps.`,
       };
   }
 }

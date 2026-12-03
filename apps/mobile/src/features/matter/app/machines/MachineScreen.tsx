@@ -47,7 +47,7 @@ export function MachineScreen() {
   const machine = connectedEnvironments.find((entry) => entry.environmentId === environmentId);
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
-  const title = machine?.environmentLabel ?? gt("Machine");
+  const title = machine?.environmentLabel ?? gt`Machine`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title follows a rename, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
@@ -57,31 +57,26 @@ export function MachineScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer.trianglebadge.exclamationmark"
-          title={gt("Machine Removed")}
-          description={gt("This machine is no longer saved on this device.")}
+          title={gt`Machine Removed`}
+          description={gt`This machine is no longer saved on this device.`}
         />
       </MGroupedScreen>
     );
   }
   const awaitingApproval = machine.isEnabled && presentation?.connection.awaitingApproval === true;
   const status = awaitingApproval
-    ? { label: gt("Waiting for Approval"), tone: "needs" as const }
+    ? { label: gt`Waiting for Approval`, tone: "needs" as const }
     : machineStatus(machine, m);
   const connected = machine.isEnabled && machine.connectionState === "connected";
   const outdated = presentation?.entry.serverUpdateRequired === true;
   const failing = machine.connectionState === "error" || machine.connectionState === "unsupported";
   const remove = () =>
     Dialog.confirm({
-      title: gt("Remove from this device?"),
+      title: gt`Remove from this device?`,
       message: machine.isRelayManaged
-        ? gt("Forget {name} and its cached threads on this device.", {
-            name: machine.environmentLabel,
-          })
-        : gt(
-            "Forget {name} and its cached threads on this device. Switch it off instead to keep it saved.",
-            { name: machine.environmentLabel },
-          ),
-      confirmText: gt("Remove"),
+        ? gt`Forget ${{ name: machine.environmentLabel }} and its cached threads on this device.`
+        : gt`Forget ${{ name: machine.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
         navigation.goBack();
@@ -90,9 +85,9 @@ export function MachineScreen() {
     });
   const rename = () =>
     Dialog.prompt({
-      title: gt("Rename Machine"),
+      title: gt`Rename Machine`,
       initialValue: machine.environmentLabel,
-      confirmText: gt("Save"),
+      confirmText: gt`Save`,
       onConfirm: (value) => {
         const label = value.trim();
         if (label.length === 0 || label === machine.environmentLabel) return;
@@ -107,18 +102,13 @@ export function MachineScreen() {
       <MSection
         footer={
           awaitingApproval
-            ? gt(
-                "Approve this device on {name}: Matter → Settings → Sharing & access. It connects as soon as you do.",
-                { name: machine.environmentLabel },
-              )
+            ? gt`Approve this device on ${{ name: machine.environmentLabel }}: Matter → Settings → Sharing & access. It connects as soon as you do.`
             : failing && machine.connectionError
               ? machine.connectionErrorTraceId
-                ? `${machine.connectionError}\n${gt("Trace {id}", { id: machine.connectionErrorTraceId })}`
+                ? `${machine.connectionError}\n${gt`Trace ${{ id: machine.connectionErrorTraceId }}`}`
                 : machine.connectionError
               : machine.isRelayManaged
-                ? gt("Managed by {product}. Its routes update automatically.", {
-                    product: "Matter Connect",
-                  })
+                ? gt`Managed by ${{ product: "Matter Connect" }}. Its routes update automatically.`
                 : undefined
         }
         iconInset
@@ -134,14 +124,14 @@ export function MachineScreen() {
       </MSection>
       <MSection>
         <MSwitchRow
-          title={gt("Use This Machine")}
+          title={gt`Use This Machine`}
           value={machine.isEnabled}
           onValueChange={(enabled) => void controller.setEnvironmentEnabled(environmentId, enabled)}
         />
         {machine.isEnabled && machine.connectionState !== "connected" ? (
           <MRow
             action
-            title={gt("Try Again")}
+            title={gt`Try Again`}
             accessory="none"
             onPress={() => {
               void retry(environmentId);
@@ -176,9 +166,9 @@ export function MachineScreen() {
       />
       <MSection>
         {machine.isRelayManaged ? null : (
-          <MRow action title={gt("Rename…")} accessory="none" onPress={rename} />
+          <MRow action title={gt`Rename…`} accessory="none" onPress={rename} />
         )}
-        <MRow destructive title={gt("Remove from This Device")} accessory="none" onPress={remove} />
+        <MRow destructive title={gt`Remove from This Device`} accessory="none" onPress={remove} />
       </MSection>
     </MGroupedScreen>
   );

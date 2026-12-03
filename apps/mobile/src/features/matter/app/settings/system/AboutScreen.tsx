@@ -31,18 +31,16 @@ export function AboutScreen() {
   return (
     <MGroupedScreen>
       <MSection>
-        <MRow title={gt("Version")} value={version} />
-        <MRow title={gt("Build")} value={build ?? gt("Development")} />
-        {variant === "production" ? null : (
-          <MRow title={gt("Channel")} value={capitalize(variant)} />
-        )}
+        <MRow title={gt`Version`} value={version} />
+        <MRow title={gt`Build`} value={build ?? gt`Development`} />
+        {variant === "production" ? null : <MRow title={gt`Channel`} value={capitalize(variant)} />}
       </MSection>
       {isAppUpdateCheckAvailable() ? <AppUpdateSection /> : null}
       <MSection>
-        <MRow title={gt("Storage")} onPress={() => navigation.navigate("Storage")} />
-        <MRow title={gt("Diagnostics")} onPress={() => navigation.navigate("Diagnostics")} />
-        <MRow title={gt("Licenses")} onPress={() => navigation.navigate("Licenses")} />
-        <MRow title={gt("Legal")} onPress={() => navigation.navigate("Legal")} />
+        <MRow title={gt`Storage`} onPress={() => navigation.navigate("Storage")} />
+        <MRow title={gt`Diagnostics`} onPress={() => navigation.navigate("Diagnostics")} />
+        <MRow title={gt`Licenses`} onPress={() => navigation.navigate("Licenses")} />
+        <MRow title={gt`Legal`} onPress={() => navigation.navigate("Legal")} />
       </MSection>
     </MGroupedScreen>
   );
@@ -74,7 +72,7 @@ function AppUpdateSection() {
         onFailure: (message) => {
           errorHaptic();
           setFailure(message);
-          Dialog.alert(gt("Update failed"), message);
+          Dialog.alert(gt`Update failed`, message);
         },
         onStateChange: (next) => {
           if (next === "current") successHaptic();
@@ -87,23 +85,23 @@ function AppUpdateSection() {
 
   const title =
     state === "checking"
-      ? gt("Checking for Update…")
+      ? gt`Checking for Update…`
       : state === "downloading"
-        ? gt("Downloading Update…")
+        ? gt`Downloading Update…`
         : state === "restarting"
-          ? gt("Restarting…")
+          ? gt`Restarting…`
           : state === "ready"
-            ? gt("Restart to Update")
+            ? gt`Restart to Update`
             : state === "current"
-              ? gt("Matter Is Up to Date")
-              : gt("Check for Update");
+              ? gt`Matter Is Up to Date`
+              : gt`Check for Update`;
   return (
     <MSection
       footer={
         failure ??
         (state === "ready"
-          ? gt("An update is downloaded. Restarting the app installs it; your chats are kept.")
-          : gt("Updates download in the background and install when you leave the app."))
+          ? gt`An update is downloaded. Restarting the app installs it; your chats are kept.`
+          : gt`Updates download in the background and install when you leave the app.`)
       }
     >
       <MRow

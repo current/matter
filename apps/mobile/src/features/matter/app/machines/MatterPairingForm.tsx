@@ -95,7 +95,7 @@ export function MatterPairingForm(props: {
       unstable_headerRightItems: () => [
         {
           type: "button",
-          label: connecting ? gt("Connecting…") : gt("Connect"),
+          label: connecting ? gt`Connecting…` : gt`Connect`,
           variant: "prominent",
           disabled: !canConnect,
           onPress: () => submitFromBar(),
@@ -112,11 +112,11 @@ export function MatterPairingForm(props: {
     }
     if (result.canAskAgain) return;
     Dialog.alert(
-      gt("Camera access needed"),
-      gt("Camera access was denied for this app. Open Settings to enable it."),
+      gt`Camera access needed`,
+      gt`Camera access was denied for this app. Open Settings to enable it.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
       ],
     );
   };
@@ -135,10 +135,10 @@ export function MatterPairingForm(props: {
     } catch (cause) {
       errorHaptic();
       Dialog.alert(
-        gt("Invalid QR code"),
+        gt`Invalid QR code`,
         cause instanceof Error
           ? (errorDisplayMessage(cause, m) ?? cause.message)
-          : gt("Scanned QR code was not recognized."),
+          : gt`Scanned QR code was not recognized.`,
       );
       setTimeout(() => setScanLocked(false), 600);
     }
@@ -158,9 +158,9 @@ export function MatterPairingForm(props: {
       <View style={{ marginHorizontal: margin, marginBottom: MatterSpace.sectionGap }}>
         <Pressable
           accessibilityRole={cameraActive ? undefined : "button"}
-          accessibilityLabel={cameraActive ? gt("QR code scanner") : gt("Scan QR code")}
+          accessibilityLabel={cameraActive ? gt`QR code scanner` : gt`Scan QR code`}
           accessibilityHint={
-            cameraActive ? undefined : gt("Uses the camera to read the code Matter shows")
+            cameraActive ? undefined : gt`Uses the camera to read the code Matter shows`
           }
           disabled={cameraActive}
           onPress={() => void scanPress()}
@@ -187,19 +187,19 @@ export function MatterPairingForm(props: {
             )}
             <MText variant="headline" align="center" style={styles.scanTitle}>
               {cameraActive
-                ? gt("Point at the QR code")
+                ? gt`Point at the QR code`
                 : scanned
-                  ? gt("Code scanned")
-                  : gt("Scan QR Code")}
+                  ? gt`Code scanned`
+                  : gt`Scan QR Code`}
             </MText>
             <MText variant="footnote" align="center" style={styles.scanCaption}>
-              {gt("On your Mac: Matter → Settings → Sharing & access")}
+              {gt`On your Mac: Matter → Settings → Sharing & access`}
             </MText>
           </View>
         </Pressable>
       </View>
       <MSection
-        header={gt("Or Enter It")}
+        header={gt`Or Enter It`}
         footer={
           <MText
             variant="footnote"
@@ -208,23 +208,21 @@ export function MatterPairingForm(props: {
             style={styles.footer}
           >
             {error ??
-              gt(
-                "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-              )}
+              gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
           </MText>
         }
       >
         <FieldRow
-          label={gt("Address")}
+          label={gt`Address`}
           value={host}
           placeholder="192.168.1.100:3773"
           keyboardType="url"
           onChangeText={changeHost}
         />
         <FieldRow
-          label={gt("Code", { $context: "pairing code field" })}
+          label={gt({ context: "pairing code field" })`Code`}
           value={code}
-          placeholder={gt("Pairing code")}
+          placeholder={gt`Pairing code`}
           returnKeyType="go"
           onChangeText={(value) => {
             setCode(value);

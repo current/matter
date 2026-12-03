@@ -42,7 +42,7 @@ export function useMatterThreadHeader(
       ? [
           {
             id: "matter-next-attention",
-            title: gt("Next that needs you ({count})", { count: waiting }),
+            title: gt`Next that needs you (${{ count: waiting }})`,
             icon: "bell.badge",
             onPress: () => {
               const { next } = readMatterNextAttention(target);
@@ -53,7 +53,7 @@ export function useMatterThreadHeader(
       : []),
     {
       id: "matter-recap",
-      title: gt("Recap thread…"),
+      title: gt`Recap thread…`,
       icon: "text.alignleft",
       onPress: () => navigation.navigate("MatterThreadRecap", target),
     },
@@ -62,8 +62,8 @@ export function useMatterThreadHeader(
     gitMenu,
     items,
     {
-      thread: gt("Thread", { $context: "thread header menu of thread and git actions" }),
-      more: gt("More", { $context: "thread header menu of more actions" }),
+      thread: gt({ context: "thread header menu of thread and git actions" })`Thread`,
+      more: gt({ context: "thread header menu of more actions" })`More`,
     },
     git.gitStatus?.isRepo === false && git.tracksRepositories !== true,
   );

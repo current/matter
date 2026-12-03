@@ -47,25 +47,25 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="Notifications"
       name="Notifications"
       component={NotificationsScreen}
-      options={pageOptions(gt("Notifications"))}
+      options={pageOptions(gt`Notifications`)}
     />,
     <Stack.Screen
       key="Voice"
       name="Voice"
       component={VoiceScreen}
-      options={pageOptions(gt("Voice"))}
+      options={pageOptions(gt`Voice`)}
     />,
     <Stack.Screen
       key="VoiceModels"
       name="VoiceModels"
       component={VoiceModelsScreen}
-      options={pageOptions(gt("Transcription Model"))}
+      options={pageOptions(gt`Transcription Model`)}
     />,
     <Stack.Screen
       key="VoiceCloud"
       name="VoiceCloud"
       component={VoiceCloudScreen}
-      options={pageOptions(gt("Cloud Providers"))}
+      options={pageOptions(gt`Cloud Providers`)}
     />,
     <Stack.Screen
       key="VoiceCloudProvider"
@@ -73,29 +73,24 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       component={VoiceCloudProviderScreen}
       options={({ route }) => pageOptions(CLOUD_SPEECH_LABELS[route.params.provider])}
     />,
-    <Stack.Screen
-      key="Labs"
-      name="Labs"
-      component={LabsScreen}
-      options={pageOptions(gt("Labs"))}
-    />,
+    <Stack.Screen key="Labs" name="Labs" component={LabsScreen} options={pageOptions(gt`Labs`)} />,
     <Stack.Screen
       key="Diagnostics"
       name="Diagnostics"
       component={DiagnosticsScreen}
-      options={pageOptions(gt("Diagnostics"))}
+      options={pageOptions(gt`Diagnostics`)}
     />,
     <Stack.Screen
       key="Storage"
       name="Storage"
       component={StorageScreen}
-      options={pageOptions(gt("Storage"))}
+      options={pageOptions(gt`Storage`)}
     />,
     <Stack.Screen
       key="Licenses"
       name="Licenses"
       component={LicensesScreen}
-      options={pageOptions(gt("Licenses"))}
+      options={pageOptions(gt`Licenses`)}
     />,
     <Stack.Screen
       key="License"
@@ -107,7 +102,7 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="Legal"
       name="Legal"
       component={LegalScreen}
-      options={pageOptions(gt("Legal"))}
+      options={pageOptions(gt`Legal`)}
     />,
     <Stack.Screen
       key="LegalDocument"
@@ -119,7 +114,7 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="About"
       name="About"
       component={AboutScreen}
-      options={pageOptions(gt("About"))}
+      options={pageOptions(gt`About`)}
     />,
   ];
 }

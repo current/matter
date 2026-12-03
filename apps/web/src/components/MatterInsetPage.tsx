@@ -146,9 +146,7 @@ function MatterInsetPageClose({ onClose }: { onClose: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={
-          <Button size="icon-sm" variant="ghost" aria-label={gt("Close")} onClick={onClose} />
-        }
+        render={<Button size="icon-sm" variant="ghost" aria-label={gt`Close`} onClick={onClose} />}
       >
         <XIcon />
       </TooltipTrigger>

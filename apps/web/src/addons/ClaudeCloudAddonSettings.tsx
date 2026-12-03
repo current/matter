@@ -141,7 +141,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="flex flex-col gap-4 text-sm" data-claude-cloud-settings="">
-      <section className="flex flex-col gap-2" aria-label={gt("Claude accounts")}>
+      <section className="flex flex-col gap-2" aria-label={gt`Claude accounts`}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             <T>Claude accounts</T>
@@ -188,7 +188,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
               }
             }}
           >
-            <SelectTrigger size="sm" className="sm:w-56" aria-label={gt("Offload heavy work")}>
+            <SelectTrigger size="sm" className="sm:w-56" aria-label={gt`Offload heavy work`}>
               <SelectValue>
                 {m(CLAUDE_CLOUD_OFFLOAD_POLICY_LABELS[settings.offloadPolicy])}
               </SelectValue>
@@ -231,15 +231,15 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
             });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt("Account for cloud sessions")}>
+          <SelectTrigger size="sm" aria-label={gt`Account for cloud sessions`}>
             <SelectValue>
               {selectedAccount === AUTOMATIC_ACCOUNT
-                ? gt("First ready account")
+                ? gt`First ready account`
                 : accountLabel(selectedAccount)}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup>
-            <SelectItem value={AUTOMATIC_ACCOUNT}>{gt("First ready account")}</SelectItem>
+            <SelectItem value={AUTOMATIC_ACCOUNT}>{gt`First ready account`}</SelectItem>
             {status.instances.map((instance) => (
               <SelectItem key={instance.instanceId} value={instance.instanceId}>
                 {instance.displayName}
@@ -259,7 +259,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
             value={rules}
             maxLength={CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH}
             disabled={disabled || settings.offloadPolicy === "off"}
-            placeholder={gt("Example: Only offload test suites that take over five minutes.")}
+            placeholder={gt`Example: Only offload test suites that take over five minutes.`}
             onChange={(event) => setRulesDraft(event.target.value)}
           />
         </label>
@@ -291,11 +291,11 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
           checked={settings.autoPushBeforeLaunch}
           disabled={disabled}
           onCheckedChange={(checked) => void save({ autoPushBeforeLaunch: Boolean(checked) })}
-          aria-label={gt("Push before launching")}
+          aria-label={gt`Push before launching`}
         />
       </label>
 
-      <section className="flex flex-col gap-2" aria-label={gt("Cloud sessions")}>
+      <section className="flex flex-col gap-2" aria-label={gt`Cloud sessions`}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             <T>Cloud sessions</T>

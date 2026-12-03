@@ -39,27 +39,27 @@ export function WelcomeScreen() {
             accessibilityElementsHidden
           />
           <MText variant="largeTitle" align="center" accessibilityRole="header">
-            {gt("Welcome to Matter")}
+            {gt`Welcome to Matter`}
           </MText>
           <MText color="secondaryLabel" align="center">
-            {gt("Run and steer your coding agents from your phone.")}
+            {gt`Run and steer your coding agents from your phone.`}
           </MText>
         </Animated.View>
         <Animated.View entering={ENTER.delay(120)} style={styles.features}>
           <Feature
             symbol="desktopcomputer"
-            title={gt("Your machines, anywhere")}
-            body={gt("Pair with Matter on your Mac over your network, tailnet or Matter Connect.")}
+            title={gt`Your machines, anywhere`}
+            body={gt`Pair with Matter on your Mac over your network, tailnet or Matter Connect.`}
           />
           <Feature
             symbol="bubble.left.and.text.bubble.right"
-            title={gt("Every chat in sync")}
-            body={gt("Pick up any thread, answer questions and approve work as it happens.")}
+            title={gt`Every chat in sync`}
+            body={gt`Pick up any thread, answer questions and approve work as it happens.`}
           />
           <Feature
             symbol="lock.shield"
-            title={gt("Your code stays home")}
-            body={gt("Agents run on your machines, with their own keys. This phone only steers.")}
+            title={gt`Your code stays home`}
+            body={gt`Agents run on your machines, with their own keys. This phone only steers.`}
           />
         </Animated.View>
       </ScrollView>
@@ -69,7 +69,7 @@ export function WelcomeScreen() {
           { paddingBottom: insets.bottom + 12, paddingHorizontal: margin + 8 },
         ]}
       >
-        <MButton title={gt("Connect a Machine")} onPress={() => navigation.navigate("Pair")} />
+        <MButton title={gt`Connect a Machine`} onPress={() => navigation.navigate("Pair")} />
         {hasCloudPublicConfig() ? <ConnectSignIn /> : null}
       </View>
     </View>
@@ -84,7 +84,7 @@ function ConnectSignIn() {
   return (
     <MButton
       variant="plain"
-      title={gt("Sign in to {product}", { product: "T3 Connect" })}
+      title={gt`Sign in to ${{ product: "T3 Connect" }}`}
       onPress={() => navigation.navigate("Account")}
     />
   );

@@ -1,5 +1,5 @@
 import type { DesignFrame } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { PaletteIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -130,9 +130,10 @@ function MoreFramesTile({
   onOpen?: () => void;
 }) {
   const gt = useGT();
-  const label = gt("{count, plural, one {{count} more frame} other {{count} more frames}}", {
-    count,
-  });
+  const label = gt`${plural(
+    { count },
+    { one: part`${{ count }} more frame`, other: part`${{ count }} more frames` },
+  )}`;
   const content = (
     <span
       className={cn(

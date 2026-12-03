@@ -100,17 +100,17 @@ export function CanvasHeaderStatus({
           data-canvas-header-status="disconnected"
           className={cn(status, "min-w-0 shrink truncate")}
         >
-          {gt("Matter Design updates unavailable. Reconnecting…")}
+          {gt`Matter Design updates unavailable. Reconnecting…`}
         </span>
       )}
       {saveState && (
         <span role="status" data-canvas-header-status={saveState} className={status}>
-          {saveState === "unsaved" ? gt("Unsaved changes") : gt("Saving…")}
+          {saveState === "unsaved" ? gt`Unsaved changes` : gt`Saving…`}
         </span>
       )}
       {readOnly && (
         <span data-canvas-header-status="archived" className={status}>
-          {gt("Archived", { $context: "state of a design canvas" })}
+          {gt({ context: "state of a design canvas" })`Archived`}
         </span>
       )}
       {readOnly && onRestore && (
@@ -124,7 +124,7 @@ export function CanvasHeaderStatus({
             void onRestore().finally(() => setRestoring(false));
           }}
         >
-          {gt("Restore", { $context: "unarchive a design canvas" })}
+          {gt({ context: "unarchive a design canvas" })`Restore`}
         </Button>
       )}
     </>
@@ -149,19 +149,19 @@ export function CanvasStatus({
         role="alert"
         data-canvas-load-error=""
       >
-        <p>{gt("Could not load this canvas.")}</p>
+        <p>{gt`Could not load this canvas.`}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          {gt("Retry")}
+          {gt`Retry`}
         </Button>
       </div>
     );
   return (
     <p className="m-auto p-6 text-center text-sm text-muted-foreground" role="status">
       {error
-        ? gt("Could not load this canvas.")
+        ? gt`Could not load this canvas.`
         : !connection.negotiating && !connection.supported
-          ? gt("Update this computer’s Matter server to use Matter Design.")
-          : gt("Loading canvas…")}
+          ? gt`Update this computer’s Matter server to use Matter Design.`
+          : gt`Loading canvas…`}
     </p>
   );
 }
@@ -177,13 +177,13 @@ export function useCanvasWorkArchiving(workId: string, reload: () => Promise<unk
       if (archiving)
         showCanvasArchiveUndo(cache, {
           id: workId,
-          message: gt("Canvas archived"),
-          failedTitle: gt("Could not save the change. Retry before leaving."),
+          message: gt`Canvas archived`,
+          failedTitle: gt`Could not save the change. Retry before leaving.`,
         });
     } catch (cause) {
       toastManager.add({
         type: "error",
-        title: gt("Could not save the change. Retry before leaving."),
+        title: gt`Could not save the change. Retry before leaving.`,
         description: cause instanceof Error ? cause.message : undefined,
       });
     }
@@ -241,7 +241,7 @@ function CanvasWorkTitle({
       </Tooltip>
       <RenameDialog
         open={renaming}
-        title={gt("Rename canvas")}
+        title={gt`Rename canvas`}
         initialValue={title}
         maxLength={120}
         onOpenChange={setRenaming}
@@ -253,7 +253,7 @@ function CanvasWorkTitle({
           } catch (cause) {
             toastManager.add({
               type: "error",
-              title: gt("Could not save the change. Retry before leaving."),
+              title: gt`Could not save the change. Retry before leaving.`,
               description: cause instanceof Error ? cause.message : undefined,
             });
             throw cause;

@@ -95,7 +95,7 @@ export function MatterTaskSheet(props: {
     return <NewTaskSheet environments={props.environments} onClose={props.onClose} />;
   }
   return (
-    <Sheet title={gt("Task")} onClose={props.onClose}>
+    <Sheet title={gt`Task`} onClose={props.onClose}>
       <EditTaskForm
         entry={entry}
         environments={props.environments}
@@ -158,16 +158,16 @@ function NewTaskSheet(props: {
       })
       .then(props.onClose, (error: unknown) => {
         setSaving(false);
-        saveFailed(gt("Could not add the task"))(error);
+        saveFailed(gt`Could not add the task`)(error);
       });
   };
   return (
     <Sheet
-      title={gt("New task")}
+      title={gt`New task`}
       onClose={props.onClose}
       dismissDisabled={saving}
       confirmAction={{
-        label: gt("Add", { $context: "header button, save a new task" }),
+        label: gt({ context: "header button, save a new task" })`Add`,
         disabled: !canAdd,
         onPress: add,
       }}
@@ -209,7 +209,7 @@ function EditTaskForm(props: {
   const save = (patch: MatterTaskUpdateRequest) =>
     matterTasksActions
       .update(environmentId, task.id, patch)
-      .catch(saveFailed(gt("Could not save the task")));
+      .catch(saveFailed(gt`Could not save the task`));
   const commitTitle = () => {
     const next = title.trim();
     if (next.length === 0) setTitle(task.title);
@@ -220,15 +220,15 @@ function EditTaskForm(props: {
   };
   const remove = () =>
     Dialog.confirm({
-      title: gt("Delete this task?"),
+      title: gt`Delete this task?`,
       message: task.title,
-      confirmText: gt("Delete", { $context: "verb, delete a task" }),
+      confirmText: gt({ context: "verb, delete a task" })`Delete`,
       destructive: true,
       onConfirm: () => {
         props.onClose();
         matterTasksActions
           .remove(environmentId, task.id)
-          .catch(saveFailed(gt("Could not delete the task")));
+          .catch(saveFailed(gt`Could not delete the task`));
       },
     });
   return (
@@ -256,7 +256,7 @@ function EditTaskForm(props: {
         }}
       />
       <ListSection>
-        <ListActionRow icon="trash" label={gt("Delete task")} tone="danger" onPress={remove} />
+        <ListActionRow icon="trash" label={gt`Delete task`} tone="danger" onPress={remove} />
       </ListSection>
     </FormScroll>
   );
@@ -276,13 +276,13 @@ function TitleNoteGroup(props: {
   return (
     <ListSection>
       <TextInput
-        accessibilityLabel={gt("Title")}
+        accessibilityLabel={gt`Title`}
         autoFocus={props.autoFocus}
         multiline
         submitBehavior="blurAndSubmit"
         returnKeyType="done"
         maxLength={MATTER_TASK_TITLE_MAX_LENGTH}
-        placeholder={gt("Title")}
+        placeholder={gt`Title`}
         placeholderTextColorClassName="accent-foreground-muted"
         value={props.title}
         onChangeText={props.onTitleChange}
@@ -292,9 +292,9 @@ function TitleNoteGroup(props: {
       />
       <View className="ml-4 bg-separator" style={{ height: StyleSheet.hairlineWidth }} />
       <TextInput
-        accessibilityLabel={gt("Notes")}
+        accessibilityLabel={gt`Notes`}
         multiline
-        placeholder={gt("Notes")}
+        placeholder={gt`Notes`}
         placeholderTextColorClassName="accent-foreground-muted"
         value={props.note}
         onChangeText={props.onNoteChange}
@@ -333,8 +333,8 @@ function PickerRow<Value extends string>(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("{label}, {value}", { label: props.label, value: current })}
-        accessibilityHint={gt("Shows the choices")}
+        accessibilityLabel={gt`${{ label: props.label }}, ${{ value: current }}`}
+        accessibilityHint={gt`Shows the choices`}
         className="bg-grouped-card active:opacity-70"
       >
         <FormRowLayout label={props.label} icon={props.icon} separator={props.separator}>
@@ -429,7 +429,7 @@ function DetailsGroup(props: {
   return (
     <ListSection>
       <PickerRow
-        label={gt("Status")}
+        label={gt`Status`}
         icon="checklist"
         value={props.value.status}
         options={MATTER_TASK_STATUS_OPTIONS.map((status) => ({
@@ -439,12 +439,12 @@ function DetailsGroup(props: {
         onChange={(status) => props.onChange({ status })}
       />
       <PickerRow
-        label={gt("Project")}
+        label={gt`Project`}
         icon="folder"
         separator
         value={selectedProject}
         options={[
-          { value: "none", label: gt("None", { $context: "no project for a task" }) },
+          { value: "none", label: gt({ context: "no project for a task" })`None` },
           ...candidates.map((project) => ({
             value: projectKey(project),
             label:
@@ -465,7 +465,7 @@ function DetailsGroup(props: {
       />
       {props.pickEnvironment && several && props.value.projectId === null ? (
         <PickerRow
-          label={gt("Saved on", { $context: "the computer a new task is saved on" })}
+          label={gt({ context: "the computer a new task is saved on" })`Saved on`}
           icon="desktopcomputer"
           separator
           value={String(props.value.environmentId ?? "")}
@@ -481,9 +481,9 @@ function DetailsGroup(props: {
           }}
         />
       ) : null}
-      <FormRowLayout label={gt("Due date")} icon="calendar.badge.clock" separator>
+      <FormRowLayout label={gt`Due date`} icon="calendar.badge.clock" separator>
         <ThemedSwitch
-          accessibilityLabel={gt("Due date")}
+          accessibilityLabel={gt`Due date`}
           value={props.value.dueDate !== null}
           onValueChange={(on) => props.onChange({ dueDate: on ? localIsoDate(new Date()) : null })}
           // The switch is taller than a line of text; it overlaps the row's padding instead of growing the row.
@@ -501,7 +501,7 @@ function DetailsGroup(props: {
         </View>
       )}
       <PickerRow
-        label={gt("Priority")}
+        label={gt`Priority`}
         icon="exclamationmark.circle"
         separator
         value={props.value.priority}
@@ -524,29 +524,27 @@ function AgentFieldsGroup(props: {
   const gt = useGT();
   return (
     <ListSection
-      title={gt("When an agent starts it")}
-      footer={gt("Start runs the task's title and notes as the prompt in its project.")}
+      title={gt`When an agent starts it`}
+      footer={gt`Start runs the task's title and notes as the prompt in its project.`}
     >
       <PickerRow
-        label={gt("Workspace", {
-          $context: "where an agent works: the project folder or a worktree",
-        })}
+        label={gt({ context: "where an agent works: the project folder or a worktree" })`Workspace`}
         icon="arrow.triangle.branch"
         value={props.value.workspaceMode}
         options={[
-          { value: "local", label: gt("Local", { $context: "work in the project's own folder" }) },
-          { value: "worktree", label: gt("New worktree") },
+          { value: "local", label: gt({ context: "work in the project's own folder" })`Local` },
+          { value: "worktree", label: gt`New worktree` },
         ]}
         onChange={(workspaceMode) => props.onChange({ workspaceMode })}
       />
       <PickerRow
-        label={gt("Mode", { $context: "an agent's interaction mode" })}
+        label={gt({ context: "an agent's interaction mode" })`Mode`}
         icon="list.number"
         separator
         value={props.value.interactionMode}
         options={[
-          { value: "default", label: gt("Default", { $context: "interaction mode" }) },
-          { value: "plan", label: gt("Plan", { $context: "interaction mode" }) },
+          { value: "default", label: gt({ context: "interaction mode" })`Default` },
+          { value: "plan", label: gt({ context: "interaction mode" })`Plan` },
         ]}
         onChange={(interactionMode) => props.onChange({ interactionMode })}
       />
@@ -573,7 +571,7 @@ function AgentGroup(props: {
   const [starting, setStarting] = useState(false);
   if (linked) {
     return (
-      <ListSection title={gt("Agent", { $context: "the agent thread working on a task" })}>
+      <ListSection title={gt({ context: "the agent thread working on a task" })`Agent`}>
         <ListRow
           icon="text.bubble"
           label={linked.thread.title}
@@ -587,9 +585,9 @@ function AgentGroup(props: {
   }
   const blocked =
     project === null
-      ? gt("Pick a project for the agent to work in.")
+      ? gt`Pick a project for the agent to work in.`
       : choice === null
-        ? gt("No agent is ready. Sign in to a provider on your computer first.")
+        ? gt`No agent is ready. Sign in to a provider on your computer first.`
         : null;
   const run = () => {
     setStarting(true);
@@ -598,8 +596,8 @@ function AgentGroup(props: {
         setStarting(false);
         if (!saved) {
           Dialog.alert(
-            gt("The agent started"),
-            gt("The task couldn't be linked to its thread, so it won't show the agent's progress."),
+            gt`The agent started`,
+            gt`The task couldn't be linked to its thread, so it won't show the agent's progress.`,
           );
         }
         props.onOpenThread(ref);
@@ -607,7 +605,7 @@ function AgentGroup(props: {
       (error: unknown) => {
         setStarting(false);
         Dialog.alert(
-          gt("Could not start the agent"),
+          gt`Could not start the agent`,
           error instanceof Error ? error.message : describeMatterTaskError(error, m),
         );
       },
@@ -615,12 +613,12 @@ function AgentGroup(props: {
   };
   return (
     <ListSection
-      title={gt("Agent", { $context: "the agent thread working on a task" })}
+      title={gt({ context: "the agent thread working on a task" })`Agent`}
       footer={blocked ?? undefined}
     >
       <ListActionRow
         icon="play"
-        label={gt("Start agent")}
+        label={gt`Start agent`}
         description={
           choice ? `${providerLabel(choice.provider)} · ${modelLabel(choice.model)}` : undefined
         }

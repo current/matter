@@ -57,7 +57,7 @@ export function SettingsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placeholder: gt("Search"),
+        placeholder: gt`Search`,
         hideWhenScrolling: true,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
@@ -70,20 +70,20 @@ export function SettingsScreen() {
       rows: [
         {
           id: "SettingsEnvironments",
-          label: gt("Machines"),
+          label: gt`Machines`,
           route: "Machines",
           icon: "desktopcomputer",
           tile: MatterColors.blue,
           value:
             connectedEnvironments.length === 0
               ? null
-              : gt("{connected} of {total}", { connected, total: connectedEnvironments.length }),
+              : gt`${{ connected }} of ${{ total: connectedEnvironments.length }}`,
         },
         ...(cloud
           ? [
               {
                 id: "SettingsNotifications",
-                label: gt("Notifications"),
+                label: gt`Notifications`,
                 route: "Notifications" as const,
                 icon: "bell.badge.fill" as const,
                 tile: MatterColors.red,
@@ -96,35 +96,35 @@ export function SettingsScreen() {
       rows: [
         {
           id: "SettingsOrganization",
-          label: gt("General"),
+          label: gt`General`,
           route: "General",
           icon: "gearshape.fill",
           tile: MatterColors.gray,
         },
         {
           id: "SettingsAppearance",
-          label: gt("Appearance"),
+          label: gt`Appearance`,
           route: "Appearance",
           icon: "paintbrush.fill",
           tile: MatterColors.blue,
         },
         {
           id: "SettingsFollowUp",
-          label: gt("Chat"),
+          label: gt`Chat`,
           route: "ChatBehavior",
           icon: "bubble.left.and.bubble.right.fill",
           tile: MatterColors.green,
         },
         {
           id: "SettingsVoice",
-          label: gt("Voice"),
+          label: gt`Voice`,
           route: "Voice",
           icon: "waveform",
           tile: MatterColors.red,
         },
         {
           id: "SettingsKeyboard",
-          label: gt("Keyboard"),
+          label: gt`Keyboard`,
           route: "Keyboard",
           icon: "keyboard.fill",
           tile: MatterColors.gray,
@@ -132,11 +132,11 @@ export function SettingsScreen() {
       ],
     },
     {
-      title: gt("Agents"),
+      title: gt`Agents`,
       rows: [
         {
           id: "SettingsProviderAccounts",
-          label: gt("Providers"),
+          label: gt`Providers`,
           route: "Providers",
           icon: "person.2.fill",
           tile: MatterColors.indigo,
@@ -144,7 +144,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsThreads",
-          label: gt("Threads"),
+          label: gt`Threads`,
           route: "Threads",
           icon: "text.bubble.fill",
           tile: MatterColors.orange,
@@ -152,7 +152,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsScheduledTasks",
-          label: gt("Scheduled Tasks"),
+          label: gt`Scheduled Tasks`,
           route: "ScheduledTasks",
           icon: "calendar.badge.clock",
           tile: MatterColors.red,
@@ -161,11 +161,11 @@ export function SettingsScreen() {
       ],
     },
     {
-      title: gt("Code"),
+      title: gt`Code`,
       rows: [
         {
           id: "SettingsProjectOverview",
-          label: gt("Projects"),
+          label: gt`Projects`,
           route: "Projects",
           icon: "folder.fill",
           tile: MatterColors.blue,
@@ -173,7 +173,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsEnvironmentSourceControl",
-          label: gt("Source Control"),
+          label: gt`Source Control`,
           route: "SourceControl",
           icon: "arrow.triangle.branch",
           tile: MatterColors.gray,
@@ -181,7 +181,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsWorktrees",
-          label: gt("Worktrees"),
+          label: gt`Worktrees`,
           route: "Worktrees",
           icon: "square.stack.3d.up.fill",
           tile: MatterColors.green,
@@ -189,14 +189,14 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsPullRequests",
-          label: gt("Pull Requests"),
+          label: gt`Pull Requests`,
           route: "PullRequests",
           icon: PullRequestGlyph.pullRequest,
           tile: MatterColors.indigo,
         },
         {
           id: "SettingsUsage",
-          label: gt("Usage"),
+          label: gt`Usage`,
           route: "Usage",
           icon: "gauge.with.dots.needle.33percent",
           tile: MatterColors.green,
@@ -207,7 +207,7 @@ export function SettingsScreen() {
       rows: [
         {
           id: "SettingsEnvironmentMaintenance",
-          label: gt("Maintenance"),
+          label: gt`Maintenance`,
           route: "Maintenance",
           icon: "wrench.and.screwdriver.fill",
           tile: MatterColors.gray,
@@ -215,7 +215,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsLabs",
-          label: gt("Labs"),
+          label: gt`Labs`,
           route: "Labs",
           icon: "flask.fill",
           tile: MatterColors.indigo,
@@ -223,14 +223,14 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsDeveloper",
-          label: gt("Developer"),
+          label: gt`Developer`,
           route: "Developer",
           icon: "hammer.fill",
           tile: MatterColors.gray,
         },
         {
           id: "SettingsAbout",
-          label: gt("About"),
+          label: gt`About`,
           route: "About",
           icon: "info.circle.fill",
           tile: MatterColors.gray,
@@ -261,8 +261,8 @@ export function SettingsScreen() {
         {shown.length === 0 ? (
           <MEmptyState
             symbol="magnifyingglass"
-            title={gt("No Results for “{query}”", { query: trimmed })}
-            description={gt("Check the spelling or try a new search.")}
+            title={gt`No Results for “${{ query: trimmed }}”`}
+            description={gt`Check the spelling or try a new search.`}
           />
         ) : (
           <MSection iconInset>{shown.flatMap((section) => section.rows.map(row))}</MSection>
@@ -285,7 +285,7 @@ export function SettingsScreen() {
           iconInset
           footer={
             index === 2 && noMachine
-              ? gt("Connect a machine to change its agent and code settings.")
+              ? gt`Connect a machine to change its agent and code settings.`
               : undefined
           }
         >
@@ -307,12 +307,12 @@ function AccountRow(props: { readonly onPress: () => void }) {
       title={
         isSignedIn
           ? (user?.fullName ?? email ?? MATTER_CONNECT)
-          : gt("Sign in to {product}", { product: MATTER_CONNECT })
+          : gt`Sign in to ${{ product: MATTER_CONNECT }}`
       }
       subtitle={
         isSignedIn
-          ? gt("{product}, registered servers", { product: MATTER_CONNECT })
-          : gt("Reach your machines from anywhere.")
+          ? gt`${{ product: MATTER_CONNECT }}, registered servers`
+          : gt`Reach your machines from anywhere.`
       }
       onPress={props.onPress}
     />

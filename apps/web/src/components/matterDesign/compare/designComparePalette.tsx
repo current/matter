@@ -13,7 +13,7 @@ export function designComparePaletteItem(
     kind: "action",
     value: "action:matter-design-compare",
     searchTerms: ["compare", "build", "design", "overlay", "live page", "preview", "matter design"],
-    title: gt("Compare {frame} with build", { frame: candidate.title }),
+    title: gt`Compare ${{ frame: candidate.title }} with build`,
     icon: <Columns2Icon className={ITEM_ICON_CLASS} />,
     run: async () => candidate.start(),
   };

@@ -27,8 +27,8 @@ export function MachinesScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("On This Device")}
-        footer={gt("Matter keeps each machine's chats in sync while it's on and reachable.")}
+        header={gt`On This Device`}
+        footer={gt`Matter keeps each machine's chats in sync while it's on and reachable.`}
         iconInset
       >
         {connectedEnvironments.map((machine) => {
@@ -59,7 +59,7 @@ export function MachinesScreen() {
               <MSymbol name="plus" size={20} color="secondaryLabel" />
             </MLeading>
           }
-          title={gt("Add Machine…")}
+          title={gt`Add Machine…`}
           accessory="none"
           onPress={() => root.navigate("PairMachine")}
         />

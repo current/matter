@@ -144,7 +144,7 @@ function ServerSections(props: {
         text:
           cause instanceof Error
             ? (errorDisplayMessage(cause, m) ?? cause.message)
-            : gt("The action could not be completed. Try again."),
+            : gt`The action could not be completed. Try again.`,
       });
     }
   }
@@ -154,20 +154,14 @@ function ServerSections(props: {
     if (disabled || !targetVersion || !capabilities || !supportsEnvironmentUpdate(capabilities))
       return;
     Dialog.alert(
-      gt("Update {environment}?", { environment: props.label }),
+      gt`Update ${{ environment: props.label }}?`,
       capabilities.serverSelfUpdate === "desktop-managed"
-        ? gt(
-            "Install {product} {version}. The desktop app will close and relaunch. Running threads may be interrupted.",
-            { product: "T3 Code", version: targetVersion },
-          )
-        : gt(
-            "Install {product} {version}. The server will restart and reconnect. Running threads may be interrupted.",
-            { product: "T3 Code", version: targetVersion },
-          ),
+        ? gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The desktop app will close and relaunch. Running threads may be interrupted.`
+        : gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The server will restart and reconnect. Running threads may be interrupted.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt("Update", { $context: "verb, install an update" }),
+          text: gt({ context: "verb, install an update" })`Update`,
           onPress: () =>
             void run("server", "server", async () => {
               if (
@@ -185,7 +179,7 @@ function ServerSections(props: {
               successHaptic();
               setNotice({
                 scope: "server",
-                text: gt("Updated to {version}.", { version: result.value.targetVersion }),
+                text: gt`Updated to ${{ version: result.value.targetVersion }}.`,
               });
             }),
         },
@@ -212,7 +206,7 @@ function ServerSections(props: {
   if (!config) return null;
 
   const permissionNote = !connected
-    ? gt("Connect this machine to manage it.")
+    ? gt`Connect this machine to manage it.`
     : !allowed
       ? AsyncResult.isFailure(sessionResult) || session === null || !session.authenticated
         ? sessionPermissionsUnavailableMessage(
@@ -223,12 +217,12 @@ function ServerSections(props: {
             },
             messages,
           )
-        : gt("This connection does not have permission to manage the machine.")
+        : gt`This connection does not have permission to manage the machine.`
       : null;
   const serverStatus = running
     ? updateState.stage === "resuming"
-      ? gt("Restarting and reconnecting…")
-      : gt("Downloading update…")
+      ? gt`Restarting and reconnecting…`
+      : gt`Downloading update…`
     : updateState.status === "failed"
       ? serverUpdateFailureText(updateState, messages)
       : null;
@@ -236,16 +230,11 @@ function ServerSections(props: {
     checkedRelease && !updatesDenial
       ? checkedRelease.targetVersion
         ? supportsEnvironmentUpdate(config.environment.capabilities)
-          ? gt("Version {version} is available.", { version: checkedRelease.targetVersion })
+          ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
           : capabilities?.serverSelfUpdate === "desktop-managed"
-            ? gt("Version {version} is available. Update the desktop app on this machine.", {
-                version: checkedRelease.targetVersion,
-              })
-            : gt("Version {version} is available. Update and restart {product} on that machine.", {
-                version: checkedRelease.targetVersion,
-                product: "T3 Code",
-              })
-        : gt("{product} is up to date.", { product: "T3 Code" })
+            ? gt`Version ${{ version: checkedRelease.targetVersion }} is available. Update the desktop app on this machine.`
+            : gt`Version ${{ version: checkedRelease.targetVersion }} is available. Update and restart ${{ product: "T3 Code" }} on that machine.`
+        : gt`${{ product: "T3 Code" }} is up to date.`
       : null;
   const serverFooter =
     (error?.scope === "server" ? error.text : null) ??
@@ -264,18 +253,16 @@ function ServerSections(props: {
   return (
     <>
       <MSection
-        header={gt("Software", { $context: "section about the version of the app on a machine" })}
+        header={gt({ context: "section about the version of the app on a machine" })`Software`}
         footer={<StatusFooter text={serverFooter} error={serverFooterIsError} />}
       >
         <MRow title="T3 Code" value={version ?? null} />
-        {managedPolicy ? (
-          <MRow title={gt("Managed By")} value={managedPolicy.organization} />
-        ) : null}
+        {managedPolicy ? <MRow title={gt`Managed By`} value={managedPolicy.organization} /> : null}
         {updatesDenial ? null : checkedRelease?.targetVersion &&
           supportsEnvironmentUpdate(config.environment.capabilities) ? (
           <MRow
             action
-            title={gt("Update to {version}…", { version: checkedRelease.targetVersion })}
+            title={gt`Update to ${{ version: checkedRelease.targetVersion }}…`}
             accessory={pending === "server" || running ? "spinner" : "none"}
             disabled={disabled}
             onPress={requestServerUpdate}
@@ -283,7 +270,7 @@ function ServerSections(props: {
         ) : (
           <MRow
             action
-            title={gt("Check for Updates")}
+            title={gt`Check for Updates`}
             accessory={pending === "check" ? "spinner" : "none"}
             disabled={disabled}
             onPress={() => {
@@ -299,16 +286,14 @@ function ServerSections(props: {
         {managedPolicy?.supportUrl ? (
           <MRow
             action
-            title={gt("Get Help from {organization}", {
-              organization: managedPolicy.organization,
-            })}
+            title={gt`Get Help from ${{ organization: managedPolicy.organization }}`}
             accessory="none"
             onPress={() => void tryOpenExternalUrl(managedPolicy.supportUrl!)}
           />
         ) : null}
       </MSection>
       <MSection
-        header={gt("Providers")}
+        header={gt`Providers`}
         footer={<StatusFooter text={providersFooter} error={error?.scope === "providers"} />}
         iconInset
       >
@@ -325,7 +310,7 @@ function ServerSections(props: {
       <MSection>
         <MRow
           action
-          title={gt("Refresh Providers")}
+          title={gt`Refresh Providers`}
           accessory={pending === "refresh" ? "spinner" : "none"}
           disabled={busy || !canRead}
           onPress={() => {
@@ -337,7 +322,7 @@ function ServerSections(props: {
                 input: { refreshModels: true, reloadSecrets: true },
               });
               if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
-              setNotice({ scope: "providers", text: gt("Provider status refreshed.") });
+              setNotice({ scope: "providers", text: gt`Provider status refreshed.` });
             });
           }}
         />
@@ -356,32 +341,29 @@ function ProviderVersionRow(props: {
   const { provider } = props;
   const installed = provider.installed
     ? provider.version
-      ? gt("Version {version}", { version: provider.version })
-      : gt("Version unknown")
-    : gt("Not installed");
+      ? gt`Version ${{ version: provider.version }}`
+      : gt`Version unknown`
+    : gt`Not installed`;
   const updateState =
     provider.updateState && provider.updateState.status !== "idle"
       ? (provider.updateState.message ??
         {
-          queued: gt("Update queued"),
-          running: gt("Updating…"),
-          succeeded: gt("Updated"),
-          failed: gt("Update failed"),
-          unchanged: gt("Already up to date"),
+          queued: gt`Update queued`,
+          running: gt`Updating…`,
+          succeeded: gt`Updated`,
+          failed: gt`Update failed`,
+          unchanged: gt`Already up to date`,
         }[provider.updateState.status])
       : null;
   const lines = [
     provider.versionAdvisory?.latestVersion
-      ? gt("{version} · Latest {latest}", {
-          version: installed,
-          latest: provider.versionAdvisory.latestVersion,
-        })
+      ? gt`${{ version: installed }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
       : installed,
     updateState,
     provider.compatibilityAdvisory?.message ?? null,
     provider.unavailableReason ?? provider.message ?? null,
     provider.versionAdvisory?.status === "behind_latest" && !provider.versionAdvisory.canUpdate
-      ? gt("Update it on that machine.")
+      ? gt`Update it on that machine.`
       : null,
   ].filter((line): line is string => line !== null && line.length > 0);
   const running =
@@ -398,7 +380,7 @@ function ProviderVersionRow(props: {
       accessory={
         canUpdateEnvironmentProvider(provider) ? (
           <MButton
-            title={gt("Update", { $context: "verb, install an update" })}
+            title={gt({ context: "verb, install an update" })`Update`}
             variant="tinted"
             size="small"
             loading={props.updating || running}
@@ -442,15 +424,12 @@ function OutdatedServerSection(props: {
     const targetVersion = release?.targetVersion;
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
-      gt("Update {environment}?", { environment: props.label }),
-      gt(
-        "Install {product} {version}. {product} restarts on that machine and reconnects. Running threads may be interrupted.",
-        { product: "T3 Code", version: targetVersion },
-      ),
+      gt`Update ${{ environment: props.label }}?`,
+      gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. ${{ product: "T3 Code" }} restarts on that machine and reconnects. Running threads may be interrupted.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt("Update", { $context: "verb, install an update" }),
+          text: gt({ context: "verb, install an update" })`Update`,
           onPress: () => {
             setCheckErrorDismissed(true);
             void update({
@@ -468,30 +447,28 @@ function OutdatedServerSection(props: {
   const status =
     state.status === "running"
       ? state.stage === "resuming"
-        ? gt("Restarting and reconnecting…")
+        ? gt`Restarting and reconnecting…`
         : state.stage === "installing"
-          ? gt("Installing update…")
-          : gt("Downloading update…")
+          ? gt`Installing update…`
+          : gt`Downloading update…`
       : release
         ? release.targetVersion
-          ? gt("Version {version} is available.", { version: release.targetVersion })
-          : gt("No newer version is available yet.")
-        : gt("This app needs a newer version of {product} on this machine.", {
-            product: "T3 Code",
-          });
+          ? gt`Version ${{ version: release.targetVersion }} is available.`
+          : gt`No newer version is available yet.`
+        : gt`This app needs a newer version of ${{ product: "T3 Code" }} on this machine.`;
   return (
     <MSection
-      header={gt("Software", { $context: "section about the version of the app on a machine" })}
+      header={gt({ context: "section about the version of the app on a machine" })`Software`}
       footer={<StatusFooter text={failed ?? status} error={failed !== null} />}
     >
-      <MRow title="T3 Code" value={release ? release.fromVersion : gt("Update Required")} />
+      <MRow title="T3 Code" value={release ? release.fromVersion : gt`Update Required`} />
       {release?.targetVersion ? (
         <MRow
           action
           title={
             state.status === "failed"
-              ? gt("Retry Update")
-              : gt("Update to {version}…", { version: release.targetVersion })
+              ? gt`Retry Update`
+              : gt`Update to ${{ version: release.targetVersion }}…`
           }
           accessory={state.status === "running" ? "spinner" : "none"}
           disabled={busy}
@@ -500,7 +477,7 @@ function OutdatedServerSection(props: {
       ) : (
         <MRow
           action
-          title={gt("Check for Updates")}
+          title={gt`Check for Updates`}
           accessory={checking ? "spinner" : "none"}
           disabled={busy}
           onPress={check}

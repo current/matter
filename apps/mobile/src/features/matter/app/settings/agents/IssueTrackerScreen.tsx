@@ -57,7 +57,7 @@ export function IssueTrackerScreen() {
   const tracker = [...(query.data?.trackers ?? []), ...(query.data?.accounts ?? [])].find(
     (entry) => entry.tracker === route.params.tracker && entry.accountId === route.params.accountId,
   );
-  const title = tracker?.displayName ?? gt("Issue Tracker");
+  const title = tracker?.displayName ?? gt`Issue Tracker`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title names the tracker, set through the navigator's options
   useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
   if (!environment || !tracker) {
@@ -65,8 +65,8 @@ export function IssueTrackerScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer.trianglebadge.exclamationmark"
-          title={gt("Machine Unavailable")}
-          description={gt("Connect this machine to change its settings.")}
+          title={gt`Machine Unavailable`}
+          description={gt`Connect this machine to change its settings.`}
         />
       </MGroupedScreen>
     );
@@ -81,7 +81,7 @@ export function IssueTrackerScreen() {
     environment.serverConfig.environment.capabilities.issueTrackerAccounts === true;
   return (
     <MGroupedScreen keyboard>
-      <MSection iconInset header={gt("On {machine}", { machine: environment.label })}>
+      <MSection iconInset header={gt`On ${{ machine: environment.label }}`}>
         <MRow
           title={tracker.workspace ? `${tracker.displayName} · ${tracker.workspace}` : title}
           subtitle={issueTrackerSummary(tracker, bindings, messages)}
@@ -96,7 +96,7 @@ export function IssueTrackerScreen() {
       <CredentialSection
         environmentId={environmentId}
         tracker={tracker}
-        header={gt("Connection")}
+        header={gt`Connection`}
         disabled={disabled}
       />
       {usable && hasIssueTrackerTeams(tracker, bindings) ? (
@@ -113,10 +113,8 @@ export function IssueTrackerScreen() {
         <CredentialSection
           environmentId={environmentId}
           tracker={tracker}
-          header={gt("Another Account")}
-          footer={gt("Connect a second {tracker} workspace or user.", {
-            tracker: tracker.displayName,
-          })}
+          header={gt`Another Account`}
+          footer={gt`Connect a second ${{ tracker: tracker.displayName }} workspace or user.`}
           disabled={disabled}
           addAccount
         />
@@ -175,13 +173,13 @@ function CredentialSection(props: {
       return;
     }
     const error = squashAtomCommandFailure(result);
-    setFailure(issueTrackerConnectFailure(error) ?? gt("The request failed."));
+    setFailure(issueTrackerConnectFailure(error) ?? gt`The request failed.`);
   };
   const disconnect = () =>
     Dialog.confirm({
-      title: gt("Disconnect {tracker}?", { tracker: tracker.displayName }),
-      message: gt("Projects stop listing its issues until you connect it again."),
-      confirmText: gt("Disconnect"),
+      title: gt`Disconnect ${{ tracker: tracker.displayName }}?`,
+      message: gt`Projects stop listing its issues until you connect it again.`,
+      confirmText: gt`Disconnect`,
       destructive: true,
       onConfirm: () => void submit(null),
     });
@@ -206,7 +204,7 @@ function CredentialSection(props: {
           title={tracker.credential.label}
           secure
           value={draft}
-          placeholder={replacing ? gt("Saved") : gt("Required")}
+          placeholder={replacing ? gt`Saved` : gt`Required`}
           accessibilityLabel={tracker.credential.label}
           disabled={locked}
           onChangeText={setDraft}
@@ -214,8 +212,8 @@ function CredentialSection(props: {
         <MRow
           title={
             replacing
-              ? gt("Replace", { $context: "verb, replaces a saved credential" })
-              : gt("Connect", { $context: "verb, connects an issue tracker" })
+              ? gt({ context: "verb, replaces a saved credential" })`Replace`
+              : gt({ context: "verb, connects an issue tracker" })`Connect`
           }
           action
           accessory={busy ? "spinner" : "none"}
@@ -224,7 +222,7 @@ function CredentialSection(props: {
         />
         {helpUrl ? (
           <MRow
-            title={gt("Create One")}
+            title={gt`Create One`}
             action
             accessory={
               <MSymbol name="arrow.up.forward" size={15} weight="medium" color="tertiaryLabel" />
@@ -243,7 +241,7 @@ function CredentialSection(props: {
       {replacing ? (
         <MSection>
           <MRow
-            title={gt("Disconnect")}
+            title={gt`Disconnect`}
             destructive
             accessory="none"
             disabled={locked}
@@ -307,14 +305,14 @@ function ProjectsSection(props: {
     const locked = props.disabled || busy;
     const label =
       value.length === 0
-        ? gt("Not Bound")
+        ? gt`Not Bound`
         : value
             .map((key) => tracker.scopes.find((scope) => scope.key === key)?.name ?? key)
             .join(", ");
     const actions: MenuAction[] = [
       {
         id: UNBOUND,
-        title: gt("Not Bound"),
+        title: gt`Not Bound`,
         state: value.length === 0 ? "on" : "off",
         attributes: locked ? { disabled: true } : undefined,
       },
@@ -349,11 +347,7 @@ function ProjectsSection(props: {
     return (
       <MenuView
         key={project.id}
-        title={gt("{tracker} {scope} for {project}", {
-          tracker: tracker.displayName,
-          scope: tracker.scopeNoun,
-          project: project.title,
-        })}
+        title={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
         actions={actions}
         themeVariant={scheme === "dark" ? "dark" : "light"}
         shouldOpenOnLongPress={false}
@@ -369,11 +363,8 @@ function ProjectsSection(props: {
   });
   return (
     <MSection
-      header={gt("Projects")}
-      footer={gt(
-        "Pick one or more {tracker} {scope}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.",
-        { tracker: tracker.displayName, scope: tracker.scopeNoun },
-      )}
+      header={gt`Projects`}
+      footer={gt`Pick one or more ${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`}
     >
       {rows}
     </MSection>

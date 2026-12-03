@@ -5,7 +5,7 @@ import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { AsyncResult } from "effect/reactivity";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import type { SFSymbol } from "expo-symbols";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { Linking, StyleSheet, useColorScheme, View } from "react-native";
 
 import * as Dialog from "../../../../../../components/ui/Dialog";
@@ -68,14 +68,14 @@ const microphonePermissionAtom = makePermissionStatusAtom<MicrophonePermission>(
 const KINDS: Record<
   MicrophoneKind,
   {
-    readonly label: string;
+    readonly label: string | Msg;
     readonly row: string;
     readonly rowDescription: string;
     readonly icon: SFSymbol;
   }
 > = {
   wired: {
-    label: msg("Wired", { $context: "microphone connection type" }),
+    label: msg({ context: "microphone connection type" })`Wired`,
     row: msg("Other Wired"),
     rowDescription: msg("Headsets and USB microphones not listed here"),
     icon: "cable.connector",
@@ -87,7 +87,7 @@ const KINDS: Record<
     icon: "headphones",
   },
   builtIn: {
-    label: msg("Built-in", { $context: "microphone connection type" }),
+    label: msg({ context: "microphone connection type" })`Built-in`,
     row: msg("Built-in Microphone"),
     rowDescription: msg("The microphone on this device"),
     icon: "iphone",
@@ -167,18 +167,16 @@ export function VoiceScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt("Transcribe On")}
+        header={gt`Transcribe On`}
         footer={
           !grant && transcriber === null
-            ? gt(
-                "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
-              )
+            ? gt`Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.`
             : undefined
         }
       >
         <MCheckRow
-          title={gt("This Device")}
-          subtitle={gt("Audio stays on this device and is transcribed here.")}
+          title={gt`This Device`}
+          subtitle={gt`Audio stays on this device and is transcribed here.`}
           checked={!grant}
           onPress={() => saveDestination(null)}
         />
@@ -196,8 +194,8 @@ export function VoiceScreen() {
           : null}
         {isReady && grant && !grantEnvironment ? (
           <MCheckRow
-            title={gt("Previously Selected Machine")}
-            subtitle={gt("No longer paired")}
+            title={gt`Previously Selected Machine`}
+            subtitle={gt`No longer paired`}
             checked
             disabled
             onPress={() => {}}
@@ -209,17 +207,15 @@ export function VoiceScreen() {
       ) : null}
       {permission === "ask" || permission === "denied" ? (
         <MSection
-          header={gt("Microphone Access")}
+          header={gt`Microphone Access`}
           footer={
             permission === "ask"
-              ? gt("Allow microphone access to record and to see your microphones.")
-              : gt("Turn on microphone access for {product} in Settings to use voice input.", {
-                  product: "T3 Code",
-                })
+              ? gt`Allow microphone access to record and to see your microphones.`
+              : gt`Turn on microphone access for ${{ product: "T3 Code" }} in Settings to use voice input.`
           }
         >
           <MRow
-            title={permission === "ask" ? gt("Allow Microphone Access") : gt("Open Settings")}
+            title={permission === "ask" ? gt`Allow Microphone Access` : gt`Open Settings`}
             action
             accessory="none"
             onPress={permission === "ask" ? requestPermission : () => void Linking.openSettings()}
@@ -227,24 +223,22 @@ export function VoiceScreen() {
         </MSection>
       ) : null}
       <MSection
-        header={gt("Sound Cues")}
+        header={gt`Sound Cues`}
         footer={
           soundCuesEnabled
-            ? gt(
-                "Sounds play when dictation starts or stops and when Voice Mode opens or closes. The thinking pulse plays once when your turn ends and Matter starts thinking.",
-              )
-            : gt("Sounds play when dictation starts or stops and when Voice Mode opens or closes.")
+            ? gt`Sounds play when dictation starts or stops and when Voice Mode opens or closes. The thinking pulse plays once when your turn ends and Matter starts thinking.`
+            : gt`Sounds play when dictation starts or stops and when Voice Mode opens or closes.`
         }
       >
         <MSwitchRow
-          title={gt("Voice & Dictation Sounds")}
+          title={gt`Voice & Dictation Sounds`}
           value={soundCuesEnabled}
           disabled={!ready}
           onValueChange={(value) => void savePreferences({ voiceSoundCuesEnabled: value })}
         />
         {soundCuesEnabled ? (
           <MSwitchRow
-            title={gt("Voice Mode Thinking Pulse")}
+            title={gt`Voice Mode Thinking Pulse`}
             value={thinkingCueEnabled}
             disabled={!ready}
             onValueChange={(value) => void savePreferences({ voiceThinkingCueEnabled: value })}
@@ -252,11 +246,9 @@ export function VoiceScreen() {
         ) : null}
       </MSection>
       <MSection
-        header={gt("Preferred Microphones")}
+        header={gt`Preferred Microphones`}
         iconInset
-        footer={gt(
-          "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Tap a microphone to move it or forget it.",
-        )}
+        footer={gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Tap a microphone to move it or forget it.`}
       >
         {entries.map((entry, index) => {
           const key = microphoneEntryKey(entry);
@@ -293,22 +285,19 @@ function MachineChoice(props: {
       title={environment.label}
       subtitle={
         environment.connection.phase !== "connected"
-          ? gt("Not connected")
+          ? gt`Not connected`
           : !usable
-            ? gt("Transcription unavailable")
-            : (environment.displayUrl ?? gt("Send finished recordings to this machine."))
+            ? gt`Transcription unavailable`
+            : (environment.displayUrl ?? gt`Send finished recordings to this machine.`)
       }
       checked={props.selected}
       disabled={!usable}
       onPress={() => {
         if (!local) return props.onCloudOnly();
         Dialog.confirm({
-          title: gt("Send microphone audio to {environment}?", { environment: environment.label }),
-          message: gt(
-            "Finished recordings will be sent to {destination} for transcription. You can switch back to This device at any time.",
-            { destination: environment.displayUrl ?? environment.label },
-          ),
-          confirmText: gt("Use Machine"),
+          title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
+          message: gt`Finished recordings will be sent to ${{ destination: environment.displayUrl ?? environment.label }} for transcription. You can switch back to This device at any time.`,
+          confirmText: gt`Use Machine`,
           onConfirm: () => saveDestination(environment.environmentId),
         });
       }}
@@ -332,7 +321,7 @@ function MethodSection(props: {
   const cloudUsable = useAtomValue(cloudVoiceConnectionAtom(id)) !== null;
   const cloud = destination?.kind === "cloud" ? destination : null;
   return (
-    <MSection header={gt("Method on {environment}", { environment: environment.label })}>
+    <MSection header={gt`Method on ${{ environment: environment.label }}`}>
       <LocalModelRow
         environmentId={id}
         label={environment.label}
@@ -341,13 +330,13 @@ function MethodSection(props: {
       {cloudCapable ? (
         <MRow
           leading={<CheckSlot checked={cloud !== null} />}
-          title={gt("Cloud Provider")}
+          title={gt`Cloud Provider`}
           subtitle={
             cloud
               ? `${CLOUD_SPEECH_LABELS[cloud.provider]}${cloud.provider === "openrouter" ? ` · ${cloud.model}` : ""}`
               : cloudUsable
-                ? gt("Use your own API key")
-                : gt("Not connected")
+                ? gt`Use your own API key`
+                : gt`Not connected`
           }
           disabled={!cloudUsable}
           onPress={() => navigation.navigate("VoiceCloud", { environmentId: id })}
@@ -370,13 +359,13 @@ function LocalModelRow(props: {
     return (
       <MRow
         leading={<CheckSlot checked={props.selected} />}
-        title={gt("Local Model")}
+        title={gt`Local Model`}
         subtitle={
           !voice.connection
-            ? gt("Not available on this machine")
+            ? gt`Not available on this machine`
             : status?.supported === false
               ? status.reason
-              : gt("Checking…")
+              : gt`Checking…`
         }
         disabled
       />
@@ -388,23 +377,17 @@ function LocalModelRow(props: {
   return (
     <MRow
       leading={<CheckSlot checked={props.selected} />}
-      title={active?.model ?? gt("Local Model")}
+      title={active?.model ?? gt`Local Model`}
       subtitle={
         pending
           ? pending.state === "verifying"
-            ? gt("Verifying {model}…", { model: pending.name })
-            : gt("Downloading {model} · {percent}%", {
-                model: pending.name,
-                percent: speechModelDownloadPercent(pending.downloaded ?? 0, pending.size),
-              })
+            ? gt`Verifying ${{ model: pending.name }}…`
+            : gt`Downloading ${{ model: pending.name }} · ${{ percent: speechModelDownloadPercent(pending.downloaded ?? 0, pending.size) }}%`
           : active
-            ? gt("Local model · {size}", { size: formatBytes(active.size) })
+            ? gt`Local model · ${{ size: formatBytes(active.size) }}`
             : voice.canManage
-              ? gt("No model installed · Choose one to download")
-              : gt("No model installed · Add one using {product} on {environment}", {
-                  product: "T3 Code",
-                  environment: props.label,
-                })
+              ? gt`No model installed · Choose one to download`
+              : gt`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`
       }
       onPress={() => {
         if (!props.selected) saveDestination(props.environmentId);
@@ -447,19 +430,19 @@ function MicrophoneRow(props: {
   const actions: MenuAction[] = [
     {
       id: "top",
-      title: gt("Move to Top"),
+      title: gt`Move to Top`,
       image: "arrow.up.to.line",
       attributes: canMoveUp ? undefined : { disabled: true },
     },
     {
       id: "up",
-      title: gt("Move Up"),
+      title: gt`Move Up`,
       image: "arrow.up",
       attributes: canMoveUp ? undefined : { disabled: true },
     },
     {
       id: "down",
-      title: gt("Move Down"),
+      title: gt`Move Down`,
       image: "arrow.down",
       attributes: canMoveDown ? undefined : { disabled: true },
     },
@@ -467,7 +450,7 @@ function MicrophoneRow(props: {
       ? [
           {
             id: "forget",
-            title: gt("Forget", { $context: "verb, forget a microphone" }),
+            title: gt({ context: "verb, forget a microphone" })`Forget`,
             image: "trash",
             attributes: { destructive: true },
           } satisfies MenuAction,
@@ -485,18 +468,13 @@ function MicrophoneRow(props: {
     <View
       accessible
       accessibilityRole="button"
-      accessibilityLabel={gt("{title}, {kind}, {position} of {count}", {
-        title,
-        kind: messages(kind.label),
-        position: props.position,
-        count: props.count,
-      })}
+      accessibilityLabel={gt`${{ title }}, ${{ kind: messages(kind.label) }}, ${{ position: props.position }} of ${{ count: props.count }}`}
       accessibilityState={{ disabled: props.disabled }}
       accessibilityActions={[
-        ...(canMoveUp ? [{ name: "up", label: gt("Move Up") }] : []),
-        ...(canMoveDown ? [{ name: "down", label: gt("Move Down") }] : []),
+        ...(canMoveUp ? [{ name: "up", label: gt`Move Up` }] : []),
+        ...(canMoveDown ? [{ name: "down", label: gt`Move Down` }] : []),
         ...(onForget
-          ? [{ name: "forget", label: gt("Forget", { $context: "verb, forget a microphone" }) }]
+          ? [{ name: "forget", label: gt({ context: "verb, forget a microphone" })`Forget` }]
           : []),
       ]}
       onAccessibilityAction={({ nativeEvent }) => run(nativeEvent.actionName)}

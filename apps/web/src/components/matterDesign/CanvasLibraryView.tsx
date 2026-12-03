@@ -8,7 +8,7 @@ import type {
   ProjectId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, plural, part } from "gt-react";
 import {
   FolderIcon,
   LayoutGridIcon,
@@ -211,7 +211,7 @@ function EnvironmentPicker({ environmentId }: { environmentId: EnvironmentId | n
         label: environment.label,
       }))}
     >
-      <SelectTrigger size="sm" variant="ghost" aria-label={gt("Environment")} className="w-auto">
+      <SelectTrigger size="sm" variant="ghost" aria-label={gt`Environment`} className="w-auto">
         <SelectValue />
       </SelectTrigger>
       <SelectPopup alignItemWithTrigger={false}>
@@ -293,8 +293,8 @@ export default function CanvasLibraryView() {
       ? []
       : folders.filter((folder) => folder.folderId === folderId || (archived && folderId === null));
   const writable = !archived && connection.supported && !connection.disconnected;
-  const filesLabel = gt("Folders", { $context: "root of the design canvas library, its folders" });
-  const archiveLabel = gt("Archive", { $context: "section of archived design canvases" });
+  const filesLabel = gt({ context: "root of the design canvas library, its folders" })`Folders`;
+  const archiveLabel = gt({ context: "section of archived design canvases" })`Archive`;
 
   const goTo = (next: Section | null, folder: string | null = null) => {
     if (next) setSection(next);
@@ -333,19 +333,19 @@ export default function CanvasLibraryView() {
     fields: Omit<CanvasResourceUpdateInput, "id">,
   ) => void action(failedTitle, () => cache.api.update({ ...fields, id: resource.id }));
   const archive = (resource: Resource) =>
-    void action(gt("Could not archive {title}", { title: resource.title }), async () => {
+    void action(gt`Could not archive ${{ title: resource.title }}`, async () => {
       await cache.api.update({ id: resource.id, archived: true });
       showCanvasArchiveUndo(cache, {
         id: resource.id,
-        message: resource.kind === "folder" ? gt("Folder archived") : gt("Canvas archived"),
-        failedTitle: gt("Could not save the change. Retry before leaving."),
+        message: resource.kind === "folder" ? gt`Folder archived` : gt`Canvas archived`,
+        failedTitle: gt`Could not save the change. Retry before leaving.`,
       });
     });
 
   /** A work's or folder's menu: behind its "…" button, or at the pointer after a right-click. */
   const resourceMenu = (resource: Resource, anchor?: MenuAnchor) => {
-    const label = gt("Actions for {title}", { title: resource.title });
-    const moveFailed = gt("Could not move {title}", { title: resource.title });
+    const label = gt`Actions for ${{ title: resource.title }}`;
+    const moveFailed = gt`Could not move ${{ title: resource.title }}`;
     const blockedByFolder = archived && !resource.archivedAt;
     const blocked = resource.kind === "folder" ? descendantsOf(resource.id, folders) : new Set();
     const destinations = canvasFolderTree(
@@ -368,7 +368,7 @@ export default function CanvasLibraryView() {
         )}
         <MenuPopup {...(anchor ? { anchor, align: "start", side: "bottom", sideOffset: 0 } : {})}>
           <MenuItem onClick={() => open(resource)}>
-            {gt("Open", { $context: "verb, opens a design canvas or folder" })}
+            {gt({ context: "verb, opens a design canvas or folder" })`Open`}
           </MenuItem>
           {!archived && (
             <MenuItem
@@ -378,35 +378,35 @@ export default function CanvasLibraryView() {
                 setRenameOpen(true);
               }}
             >
-              {gt("Rename")}
+              {gt`Rename`}
             </MenuItem>
           )}
           {resource.kind === "work" && (
             <MenuItem
               disabled={busy}
               onClick={() =>
-                void action(gt("Could not duplicate {title}", { title: resource.title }), () =>
+                void action(gt`Could not duplicate ${{ title: resource.title }}`, () =>
                   cache.api.duplicate({
                     workId: resource.id,
                     id: randomUUID(),
-                    title: gt("{title} (copy)", { title: resource.title.slice(0, 105) }),
+                    title: gt`${{ title: resource.title.slice(0, 105) }} (copy)`,
                   }),
                 )
               }
             >
-              {gt("Duplicate")}
+              {gt`Duplicate`}
             </MenuItem>
           )}
           {!archived && (
             <MenuSub>
-              <MenuSubTrigger disabled={busy}>{gt("Move to")}</MenuSubTrigger>
+              <MenuSubTrigger disabled={busy}>{gt`Move to`}</MenuSubTrigger>
               <MenuSubPopup>
                 <MenuItem
                   disabled={resource.folderId === null}
                   onClick={() => update(resource, moveFailed, { folderId: null })}
                 >
                   <PaletteIcon className="size-3.5 opacity-70" />
-                  {gt("No folder")}
+                  {gt`No folder`}
                 </MenuItem>
                 {destinations.length > 0 && <MenuSeparator />}
                 {destinations.map(({ folder, depth }) => (
@@ -426,21 +426,19 @@ export default function CanvasLibraryView() {
           )}
           {!archived && resource.kind === "work" && (
             <MenuSub>
-              <MenuSubTrigger disabled={busy}>{gt("Associated project")}</MenuSubTrigger>
+              <MenuSubTrigger disabled={busy}>{gt`Associated project`}</MenuSubTrigger>
               <MenuSubPopup>
                 <MenuRadioGroup
                   value={resource.projectId ?? ""}
                   onValueChange={(value: string) =>
                     update(
                       resource,
-                      gt("Could not change the associated project of {title}", {
-                        title: resource.title,
-                      }),
+                      gt`Could not change the associated project of ${{ title: resource.title }}`,
                       { projectId: (value || null) as ProjectId | null },
                     )
                   }
                 >
-                  <MenuRadioItem value="">{gt("No project")}</MenuRadioItem>
+                  <MenuRadioItem value="">{gt`No project`}</MenuRadioItem>
                   {projects.map((project) => (
                     <MenuRadioItem key={project.id} value={project.id}>
                       <span className="truncate">{project.title}</span>
@@ -455,17 +453,17 @@ export default function CanvasLibraryView() {
             disabled={busy || blockedByFolder}
             onClick={() =>
               resource.archivedAt
-                ? update(resource, gt("Could not restore {title}", { title: resource.title }), {
+                ? update(resource, gt`Could not restore ${{ title: resource.title }}`, {
                     archived: false,
                   })
                 : archive(resource)
             }
           >
             {blockedByFolder
-              ? gt("Restore the parent folder first")
+              ? gt`Restore the parent folder first`
               : resource.archivedAt
-                ? gt("Restore", { $context: "unarchive a design canvas" })
-                : gt("Archive", { $context: "verb, archive a design canvas" })}
+                ? gt({ context: "unarchive a design canvas" })`Restore`
+                : gt({ context: "verb, archive a design canvas" })`Archive`}
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -497,7 +495,13 @@ export default function CanvasLibraryView() {
   );
   const subtitle = (work: CanvasWorkSummary) => (
     <>
-      {gt("{count, plural, one {{count} page} other {{count} pages}}", { count: work.pageCount })}
+      {gt`${plural(
+        { count: work.pageCount },
+        {
+          one: part`${{ count: work.pageCount }} page`,
+          other: part`${{ count: work.pageCount }} pages`,
+        },
+      )}`}
       {" · "}
       {updatedAt(work)}
     </>
@@ -525,23 +529,21 @@ export default function CanvasLibraryView() {
   };
   const empty = data !== undefined && works.length === 0 && shownFolders.length === 0;
   const emptyTitle = searching
-    ? gt("Nothing matches “{query}”", { query: debouncedSearch })
+    ? gt`Nothing matches “${{ query: debouncedSearch }}”`
     : archived
-      ? gt("Your archive is empty")
+      ? gt`Your archive is empty`
       : section === "files" && folderId
-        ? gt("This folder is empty")
-        : gt("A place for your ideas");
+        ? gt`This folder is empty`
+        : gt`A place for your ideas`;
   const emptyHint = searching
     ? null
     : section === "files" && folderId
-      ? gt("Move a canvas here with Move to in its menu.")
+      ? gt`Move a canvas here with Move to in its menu.`
       : archived
         ? null
-        : gt(
-            "Create a canvas, or ask an agent to use Matter Design. Your designs stay here across chats.",
-          );
+        : gt`Create a canvas, or ask an agent to use Matter Design. Your designs stay here across chats.`;
   const rootLabel = archived ? archiveLabel : filesLabel;
-  const title = gt("Design", { $context: "sidebar link to Matter Design, the design canvas" });
+  const title = gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`;
 
   return (
     <MatterInsetPage
@@ -560,7 +562,7 @@ export default function CanvasLibraryView() {
           onClick={() => setDialog({ kind: "work", id: randomUUID() })}
         >
           <PlusIcon />
-          {gt("New canvas")}
+          {gt`New canvas`}
         </Button>
       }
     >
@@ -573,12 +575,12 @@ export default function CanvasLibraryView() {
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedPicker<Section>
               variant="tabs"
-              ariaLabel={gt("Library sections")}
+              ariaLabel={gt`Library sections`}
               value={section}
               disabled={!connection.supported}
               onValueChange={(next) => goTo(next)}
               options={[
-                { value: "recent", label: gt("Recent", { $context: "recently changed canvases" }) },
+                { value: "recent", label: gt({ context: "recently changed canvases" })`Recent` },
                 { value: "files", label: filesLabel },
                 { value: "archive", label: archiveLabel },
               ]}
@@ -588,14 +590,14 @@ export default function CanvasLibraryView() {
                 <SearchInput
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder={gt("Search", { $context: "search field for design canvases" })}
-                  aria-label={gt("Search canvases")}
+                  placeholder={gt({ context: "search field for design canvases" })`Search`}
+                  aria-label={gt`Search canvases`}
                 />
               </div>
               <SegmentedPicker<View>
                 iconOnly
                 className="w-fit [&>button]:px-2"
-                ariaLabel={gt("Library layout")}
+                ariaLabel={gt`Library layout`}
                 value={view}
                 onValueChange={(next) => {
                   setView(next);
@@ -604,12 +606,12 @@ export default function CanvasLibraryView() {
                 options={[
                   {
                     value: "grid",
-                    label: gt("Grid", { $context: "library layout" }),
+                    label: gt({ context: "library layout" })`Grid`,
                     icon: <LayoutGridIcon className="size-3.5" />,
                   },
                   {
                     value: "list",
-                    label: gt("List", { $context: "library layout" }),
+                    label: gt({ context: "library layout" })`List`,
                     icon: <Rows3Icon className="size-3.5" />,
                   },
                 ]}
@@ -618,7 +620,7 @@ export default function CanvasLibraryView() {
           </div>
           {section !== "recent" && !searching && (
             <div className="-mt-1 flex min-h-7 flex-wrap items-center gap-1">
-              <nav aria-label={gt("Folder")} className="flex min-w-0 items-center gap-0.5">
+              <nav aria-label={gt`Folder`} className="flex min-w-0 items-center gap-0.5">
                 {[null, ...trail].map((folder, index) => {
                   const current = index === trail.length;
                   return (
@@ -648,7 +650,7 @@ export default function CanvasLibraryView() {
                   onClick={() => setDialog({ kind: "folder", id: randomUUID() })}
                 >
                   <PlusIcon />
-                  {gt("New folder")}
+                  {gt`New folder`}
                 </Button>
               )}
             </div>
@@ -659,29 +661,27 @@ export default function CanvasLibraryView() {
               role="alert"
             >
               {connection.disconnected
-                ? gt("Matter Design updates unavailable. Reconnecting…")
-                : gt("Could not load this canvas.")}
+                ? gt`Matter Design updates unavailable. Reconnecting…`
+                : gt`Could not load this canvas.`}
               <Button variant="outline" size="compact" onClick={() => void query.refetch()}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             </div>
           )}
           {!connection.supported && (
             <p className="py-12 text-center text-sm text-muted-foreground" role="status">
               {connection.negotiating
-                ? gt("Loading canvas…")
-                : gt("Update this computer’s Matter server to use Matter Design.")}
+                ? gt`Loading canvas…`
+                : gt`Update this computer’s Matter server to use Matter Design.`}
             </p>
           )}
           {data?.unavailableIds.length ? (
             <p className="text-sm text-destructive-foreground" role="alert">
-              {gt("Could not read {count} saved resources. Their files have been preserved.", {
-                count: data.unavailableIds.length,
-              })}
+              {gt`Could not read ${{ count: data.unavailableIds.length }} saved resources. Their files have been preserved.`}
             </p>
           ) : null}
           {firstLoad ? (
-            <CanvasLibrarySkeleton view={view} label={gt("Loading canvas…")} />
+            <CanvasLibrarySkeleton view={view} label={gt`Loading canvas…`} />
           ) : empty ? (
             <div className="flex flex-col items-center gap-2 py-24 text-center" role="status">
               <PaletteIcon className="mb-1 size-8 text-muted-foreground/50" />
@@ -732,7 +732,7 @@ export default function CanvasLibraryView() {
                       type="button"
                       className="block aspect-[256/168] w-full overflow-hidden rounded-lg text-start outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       onClick={() => open(work)}
-                      aria-label={gt("Open {title}", { title: work.title })}
+                      aria-label={gt`Open ${{ title: work.title }}`}
                     >
                       <CanvasPreview work={work} height={168} />
                     </button>
@@ -768,9 +768,7 @@ export default function CanvasLibraryView() {
                     className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
                     onClick={() => open(resource)}
                     aria-label={
-                      resource.kind === "work"
-                        ? gt("Open {title}", { title: resource.title })
-                        : undefined
+                      resource.kind === "work" ? gt`Open ${{ title: resource.title }}` : undefined
                     }
                   >
                     <span
@@ -812,14 +810,10 @@ export default function CanvasLibraryView() {
                 disabled={offset === 0}
                 onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
               >
-                {gt("Previous")}
+                {gt`Previous`}
               </Button>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {gt("{start}–{end} of {total}", {
-                  start: offset + 1,
-                  end: Math.min(offset + PAGE_SIZE, data.total),
-                  total: data.total,
-                })}
+                {gt`${{ start: offset + 1 }}–${{ end: Math.min(offset + PAGE_SIZE, data.total) }} of ${{ total: data.total }}`}
               </span>
               <Button
                 variant="outline"
@@ -827,7 +821,7 @@ export default function CanvasLibraryView() {
                 disabled={offset + PAGE_SIZE >= data.total}
                 onClick={() => setOffset(offset + PAGE_SIZE)}
               >
-                {gt("Next")}
+                {gt`Next`}
               </Button>
             </div>
           )}
@@ -836,7 +830,7 @@ export default function CanvasLibraryView() {
       {dialog && (
         <CanvasResourceDialog
           key={dialog.id}
-          title={dialog.kind === "folder" ? gt("New folder") : gt("New canvas")}
+          title={dialog.kind === "folder" ? gt`New folder` : gt`New canvas`}
           initial={{
             title: "",
             folderId: section === "files" && !searching ? folderId : null,
@@ -851,7 +845,7 @@ export default function CanvasLibraryView() {
       {contextMenu ? resourceMenu(contextMenu.resource, contextMenu.anchor) : null}
       <RenameDialog
         open={renameOpen}
-        title={renaming?.kind === "folder" ? gt("Rename folder") : gt("Rename canvas")}
+        title={renaming?.kind === "folder" ? gt`Rename folder` : gt`Rename canvas`}
         initialValue={renaming?.title ?? ""}
         maxLength={120}
         onOpenChange={setRenameOpen}
@@ -861,7 +855,7 @@ export default function CanvasLibraryView() {
           try {
             await cache.api.update({ id: resource.id, title: next });
           } catch (cause) {
-            reportFailure(gt("Could not rename {title}", { title: resource.title }), cause);
+            reportFailure(gt`Could not rename ${{ title: resource.title }}`, cause);
             throw cause;
           }
           await refreshList();

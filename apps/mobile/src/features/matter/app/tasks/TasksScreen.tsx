@@ -32,10 +32,10 @@ export function TasksScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const { loading, machines, failed } = useMachineTasks(reloadKey);
   const statusLabel: Record<MatterTaskStatus, string> = {
-    todo: gt("To Do"),
-    in_progress: gt("In Progress"),
-    in_review: gt("In Review"),
-    done: gt("Done"),
+    todo: gt`To Do`,
+    in_progress: gt`In Progress`,
+    in_review: gt`In Review`,
+    done: gt`Done`,
   };
   const open = machines.flatMap((machine) =>
     machine.tasks.filter((task) => task.status !== "done").map((task) => ({ machine, task })),
@@ -58,8 +58,8 @@ export function TasksScreen() {
       ) : open.length === 0 ? (
         <MEmptyState
           symbol="checklist.checked"
-          title={gt("No Open Tasks")}
-          description={gt("Tasks you or your agents add on your Mac show up here.")}
+          title={gt`No Open Tasks`}
+          description={gt`Tasks you or your agents add on your Mac show up here.`}
         />
       ) : (
         MATTER_TASK_STATUSES.filter((status) => status !== "done").map((status) => {
@@ -96,11 +96,11 @@ export function TasksScreen() {
       )}
       {failed.length > 0 ? (
         <MText variant="footnote" color="secondaryLabel" style={{ paddingHorizontal: 36 }}>
-          {gt("Couldn't read tasks from {machines}.", { machines: failed.join(", ") })}
+          {gt`Couldn't read tasks from ${{ machines: failed.join(", ") }}.`}
         </MText>
       ) : null}
       <MPlaceholderNote
-        description={gt("Adding, editing and starting tasks are coming to this interface.")}
+        description={gt`Adding, editing and starting tasks are coming to this interface.`}
       />
     </MGroupedScreen>
   );

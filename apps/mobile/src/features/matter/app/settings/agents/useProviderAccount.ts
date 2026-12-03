@@ -113,18 +113,18 @@ export function useProviderAccount(environment: SettingsTarget, provider: Server
     active || state?.phase === "failed" || state?.phase === "cancelled"
       ? state.message
       : !provider.enabled
-        ? gt("Turned off")
+        ? gt`Turned off`
         : signedIn
-          ? gt("Signed in")
+          ? gt`Signed in`
           : isDiscovering
-            ? gt("Discovering sign-in methods…")
+            ? gt`Discovering sign-in methods…`
             : needsExternalSetup
-              ? gt("No in-app sign-in advertised. Follow the provider's docs to finish setup.")
+              ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
               : !provider.installed
-                ? gt("Not installed")
+                ? gt`Not installed`
                 : usesCredentials
-                  ? gt("Connect to load models")
-                  : gt("Not signed in");
+                  ? gt`Connect to load models`
+                  : gt`Not signed in`;
   const removableMethods = methods.filter((method) => method.canRemove);
 
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
@@ -141,7 +141,7 @@ export function useProviderAccount(environment: SettingsTarget, provider: Server
       setError(
         failure instanceof Error
           ? (errorDisplayMessage(failure, m) ?? failure.message)
-          : gt("Could not update provider sign-in."),
+          : gt`Could not update provider sign-in.`,
       );
     }
     return false;
@@ -207,13 +207,13 @@ export function useProviderAccount(environment: SettingsTarget, provider: Server
       const needsConsent = interaction?.type === "browser" && interaction.requiresConsent;
       if (needsConsent && !(await send({ type: "browser", action: "accept" }))) return;
       const opened = await tryOpenExternalUrl(url, "provider-auth").catch(() => false);
-      if (!opened) setError(gt("Could not open the sign-in page."));
+      if (!opened) setError(gt`Could not open the sign-in page.`);
     },
     openDocs: () => {
       const docs = provider.setup?.documentationUrl;
       if (!docs) return;
       void tryOpenExternalUrl(docs).then((opened) => {
-        if (!opened) setError(gt("Could not open the provider docs."));
+        if (!opened) setError(gt`Could not open the provider docs.`);
       });
     },
   };

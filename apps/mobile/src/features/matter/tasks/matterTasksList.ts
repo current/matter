@@ -15,7 +15,7 @@ import type {
   MatterTaskPriority,
   MatterTaskStatus,
 } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
 import { resolveThreadListV2RowStatus } from "../../threads/threadListV2";
@@ -113,13 +113,13 @@ function taskThreadStateLabel(
 ): string {
   switch (state) {
     case "running":
-      return resolve(msg("Running", { $context: "an agent thread is working on a task" }));
+      return resolve(msg({ context: "an agent thread is working on a task" })`Running`);
     case "needs":
       switch (resolveThreadListV2RowStatus(thread)) {
         case "approval":
-          return resolve(msg("Approval", { $context: "a task's thread waits for an approval" }));
+          return resolve(msg({ context: "a task's thread waits for an approval" })`Approval`);
         case "input":
-          return resolve(msg("Question", { $context: "a task's thread asks the user a question" }));
+          return resolve(msg({ context: "a task's thread asks the user a question" })`Question`);
         case "limited":
           return resolve(msg("Usage limit"));
         default:
@@ -128,22 +128,20 @@ function taskThreadStateLabel(
     case "plan":
       return resolve(msg("Plan ready"));
     case "done":
-      return resolve(msg("Done", { $context: "an agent thread finished its work" }));
+      return resolve(msg({ context: "an agent thread finished its work" })`Done`);
     case "failed":
-      return resolve(msg("Failed", { $context: "an agent thread stopped with an error" }));
+      return resolve(msg({ context: "an agent thread stopped with an error" })`Failed`);
     default:
-      return resolve(msg("Idle", { $context: "an agent thread is not working right now" }));
+      return resolve(msg({ context: "an agent thread is not working right now" })`Idle`);
   }
 }
 
-const SECTION_TITLE: Record<MatterTaskSectionId, string> = {
-  awaiting: msg("Awaiting you", {
-    $context: "task list section, tasks whose agent needs the user",
-  }),
-  todo: msg("To do", { $context: "task status and list section" }),
-  in_progress: msg("In progress", { $context: "task status and list section" }),
-  in_review: msg("In review", { $context: "task status and list section" }),
-  done: msg("Done", { $context: "task status and list section, finished tasks" }),
+const SECTION_TITLE: Record<MatterTaskSectionId, string | Msg> = {
+  awaiting: msg({ context: "task list section, tasks whose agent needs the user" })`Awaiting you`,
+  todo: msg({ context: "task status and list section" })`To do`,
+  in_progress: msg({ context: "task status and list section" })`In progress`,
+  in_review: msg({ context: "task status and list section" })`In review`,
+  done: msg({ context: "task status and list section, finished tasks" })`Done`,
 };
 
 export function matterTaskSectionTitle(id: MatterTaskSectionId, resolve: MessageResolver): string {
@@ -156,11 +154,11 @@ export function matterTaskStatusLabel(status: MatterTaskStatus, resolve: Message
   return resolve(SECTION_TITLE[status]);
 }
 
-const PRIORITY_LABEL: Record<MatterTaskPriority, string> = {
-  none: msg("None", { $context: "task priority" }),
-  low: msg("Low", { $context: "task priority" }),
-  medium: msg("Medium", { $context: "task priority" }),
-  high: msg("High", { $context: "task priority" }),
+const PRIORITY_LABEL: Record<MatterTaskPriority, string | Msg> = {
+  none: msg({ context: "task priority" })`None`,
+  low: msg({ context: "task priority" })`Low`,
+  medium: msg({ context: "task priority" })`Medium`,
+  high: msg({ context: "task priority" })`High`,
 };
 
 export function matterTaskPriorityLabel(
@@ -195,11 +193,11 @@ export function matterTaskDueLabel(
   const due = describeTaskDueDate(task.dueDate, today);
   const label =
     due.relativeDays === 0
-      ? resolve(msg("Today", { $context: "task due date" }))
+      ? resolve(msg({ context: "task due date" })`Today`)
       : due.relativeDays === 1
-        ? resolve(msg("Tomorrow", { $context: "task due date" }))
+        ? resolve(msg({ context: "task due date" })`Tomorrow`)
         : due.relativeDays === -1
-          ? resolve(msg("Yesterday", { $context: "task due date" }))
+          ? resolve(msg({ context: "task due date" })`Yesterday`)
           : due.label;
   return { label, overdue: isTaskOverdue(task, today) };
 }
@@ -239,9 +237,7 @@ export function describeMatterTaskError(error: unknown, resolve: MessageResolver
     if (error.status === 401 || error.status === 403) {
       return resolve(msg("This device isn't allowed to change tasks on this server."));
     }
-    return resolve(
-      msg("The server couldn't save the change ({status}).", { status: error.status }),
-    );
+    return resolve(msg`The server couldn't save the change (${{ status: error.status }}).`);
   }
   return resolve(msg("The server's reply didn't make sense. Update Matter on your computer."));
 }

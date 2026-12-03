@@ -228,7 +228,7 @@ export function CanvasFloatingToolbar({
       <div
         role="toolbar"
         aria-orientation="horizontal"
-        aria-label={gt("Canvas tools")}
+        aria-label={gt`Canvas tools`}
         data-canvas-ui=""
         data-canvas-toolbar=""
         className={FLOATING_TOOLBAR_CLASS_NAME}
@@ -237,14 +237,14 @@ export function CanvasFloatingToolbar({
         {TOOLBAR_SEPARATOR}
         {CREATE_TOOLS.map(renderTool)}
         <ActionButton
-          label={gt("Insert image")}
+          label={gt`Insert image`}
           disabled={editor.readOnly}
           onClick={() => file.current?.click()}
         >
           <ImageIcon />
         </ActionButton>
         <ActionButton
-          label={gt("Insert shader")}
+          label={gt`Insert shader`}
           disabled={editor.readOnly}
           onClick={() => {
             void editor.commands.insertShader(viewportCenter());
@@ -257,7 +257,7 @@ export function CanvasFloatingToolbar({
         {renderTool(COMMENT_TOOL)}
         {TOOLBAR_SEPARATOR}
         <ActionButton
-          label={gt("Undo")}
+          label={gt`Undo`}
           shortcut={canvasShortcutLabel("z", { modKey: true })}
           disabled={editor.readOnly || !canUndo}
           onClick={() => {
@@ -268,7 +268,7 @@ export function CanvasFloatingToolbar({
           <UndoIcon />
         </ActionButton>
         <ActionButton
-          label={gt("Redo")}
+          label={gt`Redo`}
           shortcut={canvasShortcutLabel("z", { modKey: true, shiftKey: true })}
           disabled={editor.readOnly || !canRedo}
           onClick={() => {
@@ -280,7 +280,7 @@ export function CanvasFloatingToolbar({
         </ActionButton>
         {TOOLBAR_SEPARATOR}
         <ActionButton
-          label={gt("Present")}
+          label={gt`Present`}
           {...(presentShortcut ? { shortcut: presentShortcut } : {})}
           disabled={presentStartFrameId(editor.page.frames, editor.selection) === null}
           onClick={() => openCanvasPresent(editor)}
@@ -410,7 +410,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
   };
   const play = () => {
     if (reduced) {
-      showCanvasToast(gt("Reduced motion is on, so the canvas stays still"), "info");
+      showCanvasToast(gt`Reduced motion is on, so the canvas stays still`, "info");
       return;
     }
     const resume =
@@ -447,15 +447,15 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
   const time = playback ? shownTime(playback, canvasMotionTime(playback)) : 0;
   const fraction = playback && playback.length > 0 ? time / playback.length : 0;
   const playLabel = reduced
-    ? gt("Reduced motion is on, so the canvas stays still")
+    ? gt`Reduced motion is on, so the canvas stays still`
     : playing
-      ? gt("Pause")
-      : gt("Play motion");
+      ? gt`Pause`
+      : gt`Play motion`;
   return (
     <div
       role="toolbar"
       aria-orientation="horizontal"
-      aria-label={gt("Motion")}
+      aria-label={gt`Motion`}
       data-canvas-ui=""
       data-canvas-toolbar=""
       className={FLOATING_TOOLBAR_CLASS_NAME}
@@ -481,7 +481,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
             step="any"
             value={fraction}
             disabled={reduced}
-            aria-label={gt("Motion timeline")}
+            aria-label={gt`Motion timeline`}
             aria-valuetext={playback ? timelineLabel(time, playback.length) : undefined}
             className={cn(
               COMPACT_SLIDER_CLASS_NAME,
@@ -499,7 +499,7 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
             {playback ? timelineLabel(time, playback.length) : secondsFormat.format(0)}
           </span>
           <ActionButton
-            label={gt("Stop motion")}
+            label={gt`Stop motion`}
             disabled={!playback}
             onClick={() => {
               setCanvasMotionPlayback(work.id, null);
@@ -513,12 +513,12 @@ function CanvasMotionControls({ refocus }: { refocus: () => void }) {
       {targets.length > 0 && hasHover ? TOOLBAR_SEPARATOR : null}
       {hasHover ? (
         <ToolTooltip
-          label={gt("Preview interactions")}
+          label={gt`Preview interactions`}
           trigger={
             <Toggle
               size="sm"
               pressed={preview}
-              aria-label={gt("Preview interactions")}
+              aria-label={gt`Preview interactions`}
               onPressedChange={(pressed) => {
                 setCanvasHoverPreview(work.id, pressed);
                 refocus();
@@ -588,34 +588,34 @@ export function CanvasZoomMenu({
   const reduceAgentMotion = useCanvasAgentMotionPreference();
   const zoomCommands: ZoomCommand[] = [
     {
-      label: gt("Zoom in"),
+      label: gt`Zoom in`,
       shortcut: canvasShortcutLabel("+", { modKey: true }),
       run: () => zoom.zoomBy(1.25),
     },
     {
-      label: gt("Zoom out"),
+      label: gt`Zoom out`,
       shortcut: canvasShortcutLabel("-", { modKey: true }),
       run: () => zoom.zoomBy(0.8),
     },
     {
-      label: gt("Zoom to 100%"),
+      label: gt`Zoom to 100%`,
       shortcut: canvasShortcutLabel("0", { shiftKey: true }),
       run: zoom.actualSize,
     },
   ];
   const fitCommands: ZoomCommand[] = [
     {
-      label: gt("Zoom to fit"),
+      label: gt`Zoom to fit`,
       shortcut: canvasShortcutLabel("1", { shiftKey: true }),
       run: zoom.fitAll,
     },
     {
-      label: gt("Zoom to selection"),
+      label: gt`Zoom to selection`,
       shortcut: canvasShortcutLabel("2", { shiftKey: true }),
       run: zoom.fitSelection,
     },
   ];
-  const zoomLabel = gt("Zoom level");
+  const zoomLabel = gt`Zoom level`;
   return (
     <Menu open={open} onOpenChange={setOpen}>
       {/* The app's tooltip names the percentage: beside a header's (below, it would cover the
@@ -667,19 +667,19 @@ export function CanvasZoomMenu({
         <MenuCheckboxItem checked={!commentsHidden} onCheckedChange={() => toggleComments()}>
           {/* Checkbox rows pad 8px more on the right; this lines the key up with the rows above. */}
           <span className="-me-2 flex items-center gap-2">
-            {gt("Show comments")}
+            {gt`Show comments`}
             <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
           </span>
         </MenuCheckboxItem>
         <MenuCheckboxItem checked={pixelGrid.shown} onCheckedChange={pixelGrid.toggle}>
-          {gt("Pixel grid")}
+          {gt`Pixel grid`}
         </MenuCheckboxItem>
         {/* Stills the agent rain and skips reveal flashes on this device. */}
         <MenuCheckboxItem
           checked={reduceAgentMotion}
           onCheckedChange={(checked) => setCanvasAgentMotionReduced(checked)}
         >
-          {gt("Reduce agent animations")}
+          {gt`Reduce agent animations`}
         </MenuCheckboxItem>
       </MenuPopup>
     </Menu>

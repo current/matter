@@ -345,7 +345,7 @@ html[data-matter-native] [data-terminal-group] svg {
 html[data-matter-native] [data-terminal-row] {
   height: 26px;
   gap: 6px;
-  padding-inline: 6px 8px;
+  padding-inline: 6px 0;
   border-radius: 7px;
   color: var(--mnp-ink-2);
   font-size: 13px;

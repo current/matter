@@ -278,14 +278,14 @@ function ThreadMenu({
   const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
   const items = withMatterMarkRead(upstream, item.unread, {
     id: MATTER_MARK_READ_MENU_ID,
-    label: gt("Mark as read"),
+    label: gt`Mark as read`,
     icon: "mail",
   });
   return (
     <MatterContextMenu
       open={open}
       anchor={anchor}
-      label={gt("Actions for {title}", { title: item.title })}
+      label={gt`Actions for ${{ title: item.title }}`}
       items={items}
       onClose={model.actions.closeMenu}
       onClosed={onClosed}
@@ -320,22 +320,22 @@ function ProjectMenu({
   const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
   const { copyToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: () =>
-      toastManager.add(stackedThreadToast({ type: "error", title: gt("Failed to copy path") })),
+      toastManager.add(stackedThreadToast({ type: "error", title: gt`Failed to copy path` })),
   });
   const { group } = project;
   const items: ReadonlyArray<ContextMenuItem<ProjectMenuId>> = [
-    { id: "new-thread", label: gt("New thread"), icon: "square-pen" },
-    { id: "copy-path", label: gt("Copy path"), icon: "copy" },
+    { id: "new-thread", label: gt`New thread`, icon: "square-pen" },
+    { id: "copy-path", label: gt`Copy path`, icon: "copy" },
     ...(canPinProjectGroup(group)
       ? [
           group.pinned
-            ? { id: "unpin" as const, label: gt("Unpin project"), icon: "pin-off" }
-            : { id: "pin" as const, label: gt("Pin project"), icon: "pin" },
+            ? { id: "unpin" as const, label: gt`Unpin project`, icon: "pin-off" }
+            : { id: "pin" as const, label: gt`Pin project`, icon: "pin" },
         ]
       : []),
     {
       id: "project-settings",
-      label: gt("Project settings"),
+      label: gt`Project settings`,
       icon: "settings",
       separatorBefore: true,
     },
@@ -344,7 +344,7 @@ function ProjectMenu({
     <MatterContextMenu
       open={open}
       anchor={anchor}
-      label={gt("Actions for {project}", { project: project.name })}
+      label={gt`Actions for ${{ project: project.name }}`}
       items={items}
       onClose={model.actions.closeMenu}
       onClosed={onClosed}
@@ -438,7 +438,7 @@ function RenameInput({ model, item }: { model: MatterSidebarModel; item: MatterT
       className="mfs-rename"
       value={title}
       dir="auto"
-      aria-label={gt("Thread title")}
+      aria-label={gt`Thread title`}
       onChange={(event) => setTitle(event.currentTarget.value)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={(event) => {

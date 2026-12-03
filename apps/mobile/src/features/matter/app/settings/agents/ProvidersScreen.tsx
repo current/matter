@@ -39,8 +39,8 @@ export function ProvidersScreen() {
       <MGroupedScreen>
         <MEmptyState
           symbol="desktopcomputer"
-          title={gt("No Connected Machine")}
-          description={gt("Connect a machine, or choose one in Applies To.")}
+          title={gt`No Connected Machine`}
+          description={gt`Connect a machine, or choose one in Applies To.`}
         />
       </MGroupedScreen>
     );
@@ -53,10 +53,7 @@ export function ProvidersScreen() {
         ) : (
           <MSection key={environment.environmentId} header={environment.label}>
             <MNoteRow symbol="lock.fill">
-              {gt(
-                "This session can view {environment}''s providers but can't change their settings.",
-                { environment: environment.label },
-              )}
+              {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
             </MNoteRow>
           </MSection>
         ),
@@ -82,7 +79,7 @@ function MachineProviders(props: { readonly environment: SettingsTarget }) {
       iconInset
       footer={
         accounts.length === 0
-          ? gt("Configure a provider with in-app sign-in in web or desktop Settings.")
+          ? gt`Configure a provider with in-app sign-in in web or desktop Settings.`
           : undefined
       }
     >
@@ -114,7 +111,7 @@ function MachineProviders(props: { readonly environment: SettingsTarget }) {
       ))}
       {canAddClaude ? (
         <MRow
-          title={gt("Add {provider} Account…", { provider: "Claude" })}
+          title={gt`Add ${{ provider: "Claude" }} Account…`}
           action
           accessory="none"
           leading={<ProviderLeading driver={null} />}
@@ -157,7 +154,7 @@ function ClaudeAccountRow(props: {
   return (
     <MRow
       title={provider.displayName ?? "Claude"}
-      subtitle={[claudeAccountStatus(gt, provider), configDir || gt("Default config folder")]
+      subtitle={[claudeAccountStatus(gt, provider), configDir || gt`Default config folder`]
         .filter(Boolean)
         .join(" · ")}
       leading={<ProviderLeading driver={provider.driver} iconUrl={provider.iconUrl} />}
@@ -168,13 +165,13 @@ function ClaudeAccountRow(props: {
 
 export function claudeAccountStatus(gt: ReturnType<typeof useGT>, provider: ServerProvider) {
   return !provider.enabled
-    ? gt("Turned off")
+    ? gt`Turned off`
     : provider.auth.status === "authenticated"
-      ? gt("Signed in")
+      ? gt`Signed in`
       : provider.auth.status === "unauthenticated"
-        ? gt("Not signed in")
+        ? gt`Not signed in`
         : !provider.installed
-          ? gt("Not installed")
+          ? gt`Not installed`
           : null;
 }
 

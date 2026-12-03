@@ -8,7 +8,7 @@ import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 /** /design while the add-on is off (or before an environment is known): no canvas is read. */
 export function MatterDesignLocked({ locked }: { locked: boolean }) {
   const gt = useGT();
-  const title = gt("Design", { $context: "sidebar link to Matter Design, the design canvas" });
+  const title = gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`;
   return (
     <MatterInsetPage
       label={title}
@@ -33,7 +33,7 @@ export function MatterDesignLocked({ locked }: { locked: boolean }) {
             </T>
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">{gt("Loading canvas…")}</p>
+          <p className="text-sm text-muted-foreground">{gt`Loading canvas…`}</p>
         )}
       </div>
     </MatterInsetPage>

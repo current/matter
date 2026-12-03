@@ -17,11 +17,11 @@ export function CanvasScreen() {
     <MGroupedScreen>
       <MPlaceholder
         symbol="square.on.square.dashed"
-        title={gt("Canvas Is Coming")}
-        description={gt("Browsing and commenting on your designs is coming to this interface.")}
+        title={gt`Canvas Is Coming`}
+        description={gt`Browsing and commenting on your designs is coming to this interface.`}
       />
       {machines.length > 0 ? (
-        <MSection header={gt("Matter Design is on")}>
+        <MSection header={gt`Matter Design is on`}>
           {machines.map((machine) => (
             <MRow
               key={machine.environmentId}

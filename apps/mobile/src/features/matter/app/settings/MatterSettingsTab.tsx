@@ -49,23 +49,23 @@ export function MatterSettingsTab() {
         <SettingsStack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={rootPageOptions(gt("Settings"))}
+          options={rootPageOptions(gt`Settings`)}
         />
         <SettingsStack.Screen
           name="Machines"
           component={MachinesScreen}
-          options={pageOptions(gt("Machines"))}
+          options={pageOptions(gt`Machines`)}
         />
         <SettingsStack.Screen name="Machine" component={MachineScreen} options={pageOptions("")} />
         <SettingsStack.Screen
           name="MachinePermissions"
           component={MachinePermissionsScreen}
-          options={pageOptions(gt("Permissions"))}
+          options={pageOptions(gt`Permissions`)}
         />
         <SettingsStack.Screen
           name="Maintenance"
           component={MaintenanceScreen}
-          options={pageOptions(gt("Maintenance"))}
+          options={pageOptions(gt`Maintenance`)}
         />
         <SettingsStack.Screen
           name="MatterConnect"
@@ -75,17 +75,17 @@ export function MatterSettingsTab() {
         <SettingsStack.Screen
           name="Developer"
           component={DeveloperScreen}
-          options={pageOptions(gt("Developer"))}
+          options={pageOptions(gt`Developer`)}
         />
         <SettingsStack.Screen
           name="PullRequests"
           component={PullRequestsScreen}
-          options={pageOptions(gt("Pull Requests"))}
+          options={pageOptions(gt`Pull Requests`)}
         />
         <SettingsStack.Screen
           name="Usage"
           component={UsageScreen}
-          options={pageOptions(gt("Usage"))}
+          options={pageOptions(gt`Usage`)}
         />
         {appearancePages(SettingsStack, gt)}
         {systemPages(SettingsStack, gt)}

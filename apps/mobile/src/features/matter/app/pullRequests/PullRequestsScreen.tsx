@@ -52,8 +52,8 @@ export function PullRequestsScreen() {
       ) : list.entries.length === 0 ? (
         <MEmptyState
           symbol={PullRequestGlyph.pullRequest}
-          title={gt("No Pull Requests")}
-          description={list.error ?? gt("Pull requests from your projects show up here.")}
+          title={gt`No Pull Requests`}
+          description={list.error ?? gt`Pull requests from your projects show up here.`}
         />
       ) : (
         <MSection>
@@ -84,7 +84,7 @@ export function PullRequestsScreen() {
         </MText>
       ) : null}
       <MPlaceholderNote
-        description={gt("Filters, reviews and merging are coming to this interface.")}
+        description={gt`Filters, reviews and merging are coming to this interface.`}
       />
     </MGroupedScreen>
   );
