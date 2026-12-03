@@ -54,6 +54,7 @@ import { ChatAttachments } from "./ChatAttachments";
 import {
   ChatMessageMenu,
   chatMessageAccessibility,
+  chatMessageActionsElement,
   type ChatMessageMenuItem,
 } from "./ChatMessageMenu";
 import { chatPreviewRuns, chatReplyExcerpt, closeReplyClauses } from "./chatReplyExcerpt";
@@ -281,7 +282,7 @@ function ChatUserRow(props: {
           width={Math.min(bubbleWidth, 300)}
           align="trailing"
           onPreview={transcript.onPreview}
-          reply={menu.find((item) => item.id === "reply") ?? null}
+          reply={bubbleText.length > 0 ? (menu.find((item) => item.id === "reply") ?? null) : null}
         />
       ) : null}
       {sender !== null ? (
@@ -300,7 +301,11 @@ function ChatUserRow(props: {
         >
           <View
             {...chatMessageAccessibility(
-              bubbleText,
+              gt("{sender}: {message}", {
+                sender:
+                  sender ?? gt("You", { $context: "who sent a chat message, read by VoiceOver" }),
+                message: bubbleText,
+              }),
               long
                 ? [
                     ...menu,
@@ -428,6 +433,7 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
 
 /** An assistant reply. While it streams, only this row reads the live text. */
 function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly final: boolean }) {
+  const gt = useGT();
   const transcript = useChatTranscript();
   const { reduced } = useMatterMotion();
   const { item } = props;
@@ -464,19 +470,14 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
     <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
       <MatterReplyHighlight messageId={item.messageId} />
       {hasText ? (
-        // A streaming reply has no menu yet; it keeps the host so its text never remounts. The
-        // reply has no bubble to lift, so its text lifts on the system's platter instead.
+        // A streaming reply has no menu or preview text yet; it keeps the host and an empty preview
+        // so its text never remounts. With no bubble to lift, its text lifts on the platter.
         <ChatMessageMenu
           items={item.streaming ? [] : menu}
           preview={{ runs, width: transcript.columnWidth }}
           style={{ width: transcript.columnWidth }}
         >
-          <View
-            {...(item.streaming
-              ? {}
-              : chatMessageAccessibility(runs.map((run) => run.text).join(""), menu))}
-            style={{ width: transcript.columnWidth }}
-          >
+          <View style={{ width: transcript.columnWidth }}>
             <MatterStreamingMessageScope
               streaming={item.streaming}
               imageWidth={transcript.columnWidth}
@@ -494,9 +495,15 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
             width={Math.min(transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}
-            reply={menu.find((entry) => entry.id === "reply") ?? null}
+            reply={hasText ? (menu.find((entry) => entry.id === "reply") ?? null) : null}
           />
         </View>
+      ) : null}
+      {hasText && !item.streaming ? (
+        <View
+          {...chatMessageActionsElement(gt("Message actions"), gt("Cancel"), menu)}
+          style={styles.voiceOverActions}
+        />
       ) : null}
     </Animated.View>
   );
@@ -834,6 +841,8 @@ const styles = StyleSheet.create({
   },
   captionFold: { overflow: "hidden", alignItems: "flex-end" },
   assistantAttachments: { paddingTop: 8 },
+  // Invisible: VoiceOver finds it after the reply's own text and links.
+  voiceOverActions: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1 },
   details: { paddingVertical: 4 },
   detailsSummary: {
     flexDirection: "row",

@@ -32,6 +32,7 @@ describe("chatPreviewRuns", () => {
       "",
       "- Reads the manifest first",
       "2. Asks before it writes",
+      "3) Leaves this marker as written",
       "",
       "```ts",
       "clamp(12, 0, 10); // 10",
@@ -45,9 +46,11 @@ describe("chatPreviewRuns", () => {
     ].join("\n");
     expect(chatPreviewRuns(text)).toEqual([
       { kind: "heading", text: "Done\n" },
+      { kind: "text", text: "I added " },
+      { kind: "inlineCode", text: "clamp" },
       {
         kind: "text",
-        text: "I added clamp next to sum.\n\n• Reads the manifest first\n2. Asks before it writes\n\n",
+        text: " next to sum.\n\n• Reads the manifest first\n2. Asks before it writes\n3) Leaves this marker as written\n\n",
       },
       { kind: "code", text: "clamp(12, 0, 10); // 10\n\n" },
       { kind: "quote", text: "Tests pass.\n\n" },
@@ -55,10 +58,25 @@ describe("chatPreviewRuns", () => {
     ]);
   });
 
+  it("keeps a list item's marker before its inline code", () => {
+    expect(chatPreviewRuns("- `parser.ts` - reads the file")).toEqual([
+      { kind: "text", text: "• " },
+      { kind: "inlineCode", text: "parser.ts" },
+      { kind: "text", text: " - reads the file" },
+    ]);
+  });
+
   it("drops details tags but keeps their summary, and collapses runs of blank lines", () => {
     expect(chatPreviewRuns("<details><summary>Log</summary>\n\n\n\nline\n</details>\n")).toEqual([
       { kind: "text", text: "Log\n\nline" },
     ]);
+  });
+
+  it("builds no more of a long reply than a preview can show", () => {
+    const runs = chatPreviewRuns(
+      Array.from({ length: 400 }, (_, index) => `Line ${index}`).join("\n"),
+    );
+    expect(runs.map((run) => run.text).join("").length).toBe(2000);
   });
 });
 

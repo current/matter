@@ -20,7 +20,11 @@ import {
 } from "../../../../lib/filePreviewGallery";
 import { useAssetUrl, useRefreshAssetUrl } from "../../../../state/assets";
 import { useMediaActions } from "../../../../state/mediaActions";
-import { ChatMessageMenu, type ChatMessageMenuItem } from "./ChatMessageMenu";
+import {
+  ChatMessageMenu,
+  chatMenuAccessibilityActions,
+  type ChatMessageMenuItem,
+} from "./ChatMessageMenu";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -120,10 +124,7 @@ function ChatAttachmentImage(props: {
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={gt("Open {name}", { name: props.name })}
-        accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
-        onAccessibilityAction={(event) =>
-          menu.find((item) => item.id === event.nativeEvent.actionName)?.onPress()
-        }
+        {...chatMenuAccessibilityActions(menu)}
         disabled={uri === null}
         onPress={() => {
           selectionHaptic();
@@ -194,10 +195,7 @@ function ChatAttachmentFile(props: {
         accessibilityRole="button"
         accessibilityLabel={gt("Open {name}", { name: attachment.name })}
         accessibilityHint={detail}
-        accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
-        onAccessibilityAction={(event) =>
-          menu.find((item) => item.id === event.nativeEvent.actionName)?.onPress()
-        }
+        {...chatMenuAccessibilityActions(menu)}
         onPress={() => {
           selectionHaptic();
           props.onPreview({
@@ -229,28 +227,26 @@ function ChatAttachmentFile(props: {
   );
 }
 
-const MEDIA_SYMBOLS = {
-  "save-image": "square.and.arrow.down",
-  save: "square.and.arrow.up",
-} as const;
-
-/** Reply, then the viewer's own Save Image and Share for one attachment. */
+/** Reply, then the viewer's own Save Image and Share for one attachment, in menu title case. */
 function useAttachmentMenu(
   source: MediaActionsSource | undefined,
   reply: ChatMessageMenuItem | null,
 ): ChatMessageMenuItem[] {
+  const gt = useGT();
   const media = useMediaActions(source);
-  const items: ChatMessageMenuItem[] = [];
+  const items: ChatMessageMenuItem[] = reply === null ? [] : [reply];
   for (const action of media.actions) {
-    if (action.disabled || !(action.id in MEDIA_SYMBOLS)) continue;
+    if (action.id !== "save-image" && action.id !== "save") continue;
+    const image = action.id === "save-image";
     items.push({
       id: action.id,
-      title: action.title,
-      symbol: MEDIA_SYMBOLS[action.id as keyof typeof MEDIA_SYMBOLS],
+      title: image ? gt("Save Image") : gt("Share"),
+      symbol: image ? "square.and.arrow.down" : "square.and.arrow.up",
       onPress: action.run,
+      ...(action.disabled ? { disabled: true } : {}),
     });
   }
-  return reply === null ? items : [reply, ...items];
+  return items;
 }
 
 const styles = StyleSheet.create({

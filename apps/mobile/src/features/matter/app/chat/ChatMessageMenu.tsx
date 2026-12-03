@@ -1,5 +1,6 @@
 import { Button, ContextMenu, Host, RNHostView, Text } from "@expo/ui/swift-ui";
 import {
+  disabled,
   font,
   foregroundStyle,
   frame,
@@ -10,6 +11,7 @@ import {
 import type { SFSymbol } from "expo-symbols";
 import type { ReactElement } from "react";
 import {
+  ActionSheetIOS,
   useWindowDimensions,
   type AccessibilityActionEvent,
   type StyleProp,
@@ -23,6 +25,7 @@ export interface ChatMessageMenuItem {
   readonly title: string;
   readonly symbol: SFSymbol;
   readonly onPress: () => void;
+  readonly disabled?: boolean;
 }
 
 const PREVIEW_INSET = 16;
@@ -37,13 +40,15 @@ const RUN_MODIFIERS: Record<ChatPreviewRun["kind"], ViewModifier[] | undefined> 
   text: undefined,
   heading: [font({ textStyle: "headline" })],
   code: [font({ textStyle: "callout", design: "monospaced" })],
+  inlineCode: [font({ textStyle: "callout", design: "monospaced" })],
   quote: [foregroundStyle({ type: "hierarchical", style: "secondary" })],
 };
 
 /**
  * Touch and hold lifts the message over the system's context menu, as Messages does. Yoga sizes
  * the host from the message, so the list measures the row without waiting on SwiftUI. A `preview`
- * lifts the text on the system's platter instead, cut so the whole menu stays on screen.
+ * lifts the text on the system's platter instead, cut so the whole menu stays on screen; keep it
+ * set, runs or none, for as long as the row lives, since adding one rebuilds the SwiftUI view.
  */
 export function ChatMessageMenu(props: {
   readonly items: ReadonlyArray<ChatMessageMenuItem>;
@@ -88,6 +93,7 @@ export function ChatMessageMenu(props: {
               label={item.title}
               systemImage={item.symbol}
               onPress={item.onPress}
+              {...(item.disabled ? { modifiers: [disabled(true)] } : {})}
             />
           ))}
         </ContextMenu.Items>
@@ -96,7 +102,7 @@ export function ChatMessageMenu(props: {
             {props.children}
           </RNHostView>
         </ContextMenu.Trigger>
-        {preview && runs.length > 0 ? (
+        {preview ? (
           <ContextMenu.Preview>
             <Text
               modifiers={[
@@ -115,19 +121,59 @@ export function ChatMessageMenu(props: {
   );
 }
 
+/** The menu's items as VoiceOver actions on the element that lifts. */
+export function chatMenuAccessibilityActions(
+  items: ReadonlyArray<Pick<ChatMessageMenuItem, "id" | "title" | "onPress" | "disabled">>,
+) {
+  const available = items.filter((item) => !item.disabled);
+  return {
+    accessibilityActions: available.map((item) => ({ name: item.id, label: item.title })),
+    onAccessibilityAction: (event: AccessibilityActionEvent) =>
+      available.find((item) => item.id === event.nativeEvent.actionName)?.onPress(),
+  };
+}
+
 /**
  * A message as one VoiceOver element whose actions rotor offers what touch and hold does, as
  * Messages exposes a bubble's menu.
  */
 export function chatMessageAccessibility(
   label: string,
-  actions: ReadonlyArray<Pick<ChatMessageMenuItem, "id" | "title" | "onPress">>,
+  actions: ReadonlyArray<Pick<ChatMessageMenuItem, "id" | "title" | "onPress" | "disabled">>,
 ) {
+  return { accessible: true, accessibilityLabel: label, ...chatMenuAccessibilityActions(actions) };
+}
+
+/**
+ * A VoiceOver-only button after a reply, which stays readable link by link: its actions rotor
+ * holds the menu, and double-tap lists it in an action sheet.
+ */
+export function chatMessageActionsElement(
+  label: string,
+  cancel: string,
+  items: ReadonlyArray<ChatMessageMenuItem>,
+) {
+  const available = items.filter((item) => !item.disabled);
   return {
     accessible: true,
+    accessibilityRole: "button" as const,
     accessibilityLabel: label,
-    accessibilityActions: actions.map((action) => ({ name: action.id, label: action.title })),
-    onAccessibilityAction: (event: AccessibilityActionEvent) =>
-      actions.find((action) => action.id === event.nativeEvent.actionName)?.onPress(),
+    accessibilityActions: [
+      { name: "activate" },
+      ...available.map((item) => ({ name: item.id, label: item.title })),
+    ],
+    onAccessibilityAction: (event: AccessibilityActionEvent) => {
+      if (event.nativeEvent.actionName !== "activate") {
+        available.find((item) => item.id === event.nativeEvent.actionName)?.onPress();
+        return;
+      }
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [...available.map((item) => item.title), cancel],
+          cancelButtonIndex: available.length,
+        },
+        (index) => available[index]?.onPress(),
+      );
+    },
   };
 }
