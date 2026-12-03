@@ -627,9 +627,9 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
 
   /* Right panels, the terminal drawer and the docked details card slide on the sidebar's curve.
      panelAnimations.ts turns upstream's panel animations on; data-panel-animations is off for
-     the first frames of a navigation, so switching threads doesn't replay these. */
-  [data-panel-animations="true"]
-    :is([data-preview-panel-mode], div:has(> div > [data-terminal-owner="drawer"])) {
+     the first frames of a navigation, so switching threads doesn't replay these. The drawer's
+     wrapper is marked (data-matter-terminal-drawer) rather than found with :has(). */
+  [data-panel-animations="true"] :is([data-preview-panel-mode], [data-matter-terminal-drawer]) {
     transition-timing-function: var(--matter-sidebar-ease);
   }
 
@@ -638,7 +638,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   /* The drawer rises from the bottom edge instead of unrolling from its header. */
-  [data-panel-animations="true"] div:has(> [data-terminal-owner="drawer"]) {
+  [data-panel-animations="true"] [data-matter-terminal-drawer] > div {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
