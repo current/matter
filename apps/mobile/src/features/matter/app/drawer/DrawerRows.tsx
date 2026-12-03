@@ -38,7 +38,8 @@ export const DRAWER_HEADER_INSET = (LANE - GLYPH) / 2;
 
 /**
  * One plain row: glyph lane, label, optional trailing mark. Pressing tints a rounded inset, as a
- * UIKit sidebar cell does; the row shown now reads semibold rather than filled.
+ * UIKit sidebar cell does. The row shown now keeps a quieter fill, as a selected sidebar cell does;
+ * bold would read as unread.
  */
 function DrawerRowFrame(props: {
   readonly glyph: ReactNode;
@@ -48,7 +49,7 @@ function DrawerRowFrame(props: {
   /** Line two's trailing mark (a chat's state or unread dot). */
   readonly detailTrailing?: ReactNode;
   readonly selected: boolean;
-  /** iPad's sidebar marks the chat open beside it with a quiet fill. */
+  /** A row whose menu is open keeps the fill while it shows. */
   readonly filled?: boolean;
   readonly trailing?: ReactNode;
   /** A chat's age; at accessibility sizes it takes its own last line so the title keeps the width. */
@@ -73,7 +74,7 @@ function DrawerRowFrame(props: {
     >
       {({ pressed }) => (
         <>
-          {pressed || props.filled ? (
+          {pressed || props.selected || props.filled ? (
             <View
               style={[
                 styles.highlight,
@@ -102,11 +103,7 @@ function DrawerRowFrame(props: {
           </View>
           <View style={styles.body}>
             <View style={styles.line}>
-              <MText
-                numberOfLines={stacked ? 2 : 1}
-                weight={props.selected ? "600" : undefined}
-                style={styles.label}
-              >
+              <MText numberOfLines={stacked ? 2 : 1} style={styles.label}>
                 {props.label}
               </MText>
               {props.trailing ? <View style={styles.trailing}>{props.trailing}</View> : null}
@@ -269,8 +266,6 @@ function ChatMark(props: { readonly entry: DrawerChat }) {
 function DrawerChatRowView(props: {
   readonly entry: DrawerChat;
   readonly selected: boolean;
-  /** At regular width the open chat keeps a quiet fill, as an iPad sidebar marks it. */
-  readonly sidebar: boolean;
   readonly margin: number;
   readonly project: EnvironmentProject | undefined;
   readonly shell: EnvironmentThreadShell | undefined;
@@ -329,7 +324,7 @@ function DrawerChatRowView(props: {
       detail={props.entry.detail}
       detailTrailing={<ChatMark entry={props.entry} />}
       selected={props.selected}
-      filled={(props.sidebar && props.selected) || menuOpen}
+      filled={menuOpen}
       meta={"elapsed" in state ? state.elapsed : state.age}
       margin={props.margin}
       accessibilityLabel={[

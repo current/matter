@@ -19,7 +19,9 @@ import { OfflineNotice } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
 import { HeaderDisc } from "../home/HeaderDisc";
+import { chatKey } from "../navigation/chatPlacement";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome, type MatterSection } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { selectionHaptic } from "../ui/haptics";
@@ -55,6 +57,7 @@ export function MatterDrawer() {
   const gt = useGT();
   const chrome = useShellChrome();
   const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const insets = useSafeAreaInsets();
   const palette = useShellPalette();
   const margin = useLayoutMargin();
@@ -87,8 +90,8 @@ export function MatterDrawer() {
   const rowActions = useChatRowActions();
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
-  const sidebar = chrome.openChat !== null;
-  const selectedKey = chrome.chat ? `${chrome.chat.environmentId}:${chrome.chat.threadId}` : null;
+  // The open chat is the selected row only while it is the page, not under another section.
+  const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
 
   // Measured, since the capsule grows with Dynamic Type.
   const [capsuleHeight, setCapsuleHeight] = useState(MatterSpace.hit + 6);
@@ -102,8 +105,7 @@ export function MatterDrawer() {
   const open = (entry: Extract<DrawerChatsEntry, { type: "chat" }>) => {
     const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
-    if (chrome.openChat) chrome.openChat(chat);
-    else root.navigate("Chat", chat);
+    openChat(chat);
   };
   const destination = (
     name: MatterSection,
@@ -166,13 +168,10 @@ export function MatterDrawer() {
         >
           {/* The menu's own button takes the tap; the disc only draws it. */}
           <HeaderDisc label={gt`Filter chats`} onPress={() => undefined}>
+            {/* Not decreasing lines: beside the menu disc's lines they read as a second menu. */}
             <MSymbol
-              name={
-                filter.active
-                  ? "line.3.horizontal.decrease.circle.fill"
-                  : "line.3.horizontal.decrease"
-              }
-              size={filter.active ? 22 : 19}
+              name="slider.horizontal.3"
+              size={18}
               tintColor={filter.active ? tint : palette.ink}
             />
           </HeaderDisc>
@@ -248,7 +247,6 @@ export function MatterDrawer() {
               <DrawerChatRow
                 entry={entry}
                 selected={entry.key === selectedKey}
-                sidebar={sidebar}
                 margin={margin}
                 project={
                   entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined

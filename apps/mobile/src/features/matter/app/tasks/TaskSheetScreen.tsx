@@ -36,11 +36,8 @@ import {
 } from "../../tasks/matterTasksList";
 import { useStartMatterTask } from "../../tasks/useStartMatterTask";
 import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
-import {
-  useMatterNavigation,
-  useMatterRootNavigation,
-  useMatterRoute,
-} from "../navigation/matterRoutes";
+import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -252,7 +249,7 @@ function EditTaskForm(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const { navigation, environmentId, task } = props;
   const readOnly = props.offlineMachine !== null;
   const [title, setTitle] = useState(task.title);
@@ -298,7 +295,7 @@ function EditTaskForm(props: {
 
   const openThread = (ref: MatterTaskThreadRef) => {
     navigation.goBack();
-    root.navigate("Chat", { environmentId: ref.environmentId, threadId: ref.threadId });
+    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
   };
   const remove = () =>
     Dialog.confirm({

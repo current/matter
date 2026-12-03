@@ -35,7 +35,8 @@ import {
   type SettingsTarget,
 } from "../../../../settings/settings-environment-filter";
 import { settingsTargetsForProject } from "../../../../settings/settings-environment-filter.logic";
-import { useMatterNavigation, useMatterRootNavigation } from "../../navigation/matterRoutes";
+import { useMatterNavigation } from "../../navigation/matterRoutes";
+import { useOpenChat } from "../../navigation/useOpenChat";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -291,7 +292,7 @@ function EnvironmentTasks(props: {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
   const environmentId = props.environment.environmentId;
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
@@ -338,8 +339,7 @@ function EnvironmentTasks(props: {
   const act = (task: ScheduledTask, action: TaskAction) => {
     if (action === "edit") return props.onEdit(task);
     if (action === "thread") {
-      if (task.threadId !== null)
-        root.navigate("Chat", { environmentId, threadId: String(task.threadId) });
+      if (task.threadId !== null) openChat({ environmentId, threadId: String(task.threadId) });
       return;
     }
     if (action === "copy") {

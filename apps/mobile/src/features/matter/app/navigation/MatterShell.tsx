@@ -15,7 +15,8 @@ import { MatterSettingsTab } from "../settings/MatterSettingsTab";
 import { MatterTasksTab } from "../tasks/routes";
 import { useLayoutMargin } from "../ui/tokens";
 import { UsageScreen } from "../usage/UsageScreen";
-import { createMatterShellNavigator, isRegularShell } from "./createMatterShellNavigator";
+import { createMatterShellNavigator } from "./createMatterShellNavigator";
+import { isRegularShell } from "./regularShell";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import type {
   ChatsStackParamList,

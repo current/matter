@@ -1,6 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import {
   KeyboardController,
@@ -11,10 +11,13 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { ChatView } from "../chat/ChatScreen";
-import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { PageChat } from "../chat/ChatScreen";
+import { MatterChatComposer } from "../composer/MatterChatComposer";
+import { chatKey } from "../navigation/chatPlacement";
+import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { MSymbol } from "../ui/MSymbol";
@@ -38,18 +41,39 @@ function useHomeEnvironmentId(): EnvironmentId | null {
   return id === undefined ? null : EnvironmentId.make(id);
 }
 
+const HomeStack = createV5StackNavigator<{ Home: undefined }>();
+
 /**
- * Sleeve's Home: the greeting and the composer that starts a new chat. Under the Sidebar
- * navigation the page slides aside to show the drawer beneath it; under the Tab Bar the composer
- * rests on the nav. At regular width the drawer is the sidebar, and a chat opens here.
+ * Home's place in the shell: one native screen, so a chat opened here keeps its native bar.
  */
 export function HomeScreen() {
   const chrome = useShellChrome();
-  if (chrome.sidebar && chrome.chat) {
-    return (
-      <ChatView key={`${chrome.chat.environmentId}/${chrome.chat.threadId}`} chat={chrome.chat} />
-    );
-  }
+  const insets = useSafeAreaInsets();
+  const margin = useLayoutMargin();
+  return (
+    <View style={styles.fill}>
+      <HomeStack.Navigator>
+        <HomeStack.Screen name="Home" component={HomeContent} options={{ headerShown: false }} />
+      </HomeStack.Navigator>
+      {chrome.chat && chrome.drawer ? (
+        // Over the room the chat's bar keeps for it (`useChatHeader`), as a section's disc is.
+        <View style={[styles.menu, { top: insets.top, left: insets.left + margin }]}>
+          <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Sleeve's Home: the greeting and the composer that starts a new chat, or the chat open in its
+ * place. Under the Sidebar navigation the page slides aside to show the drawer beneath it, chat
+ * and all; under the Tab Bar the composer rests on the nav and chats push over it. At regular
+ * width the drawer is the sidebar beside it.
+ */
+function HomeContent() {
+  const chrome = useShellChrome();
+  if (chrome.chat) return <PageChat key={chatKey(chrome.chat)} chat={chrome.chat} />;
   return <HomePage />;
 }
 
@@ -59,6 +83,13 @@ function HomePage() {
   const chrome = useShellChrome();
   const insets = useSafeAreaInsets();
   const root = useMatterRootNavigation();
+  const navigation = useMatterNavigation();
+  const openChat = useOpenChat();
+  // A chat open here shows the native bar; the greeting draws its own discs.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native, set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
   const margin = useLayoutMargin();
@@ -89,11 +120,6 @@ function HomePage() {
       transform: [{ translateY: -rise / 2 }],
     };
   });
-
-  const openChat = (chat: ComposerThreadRef) => {
-    if (chrome.openChat) chrome.openChat(chat);
-    else root.navigate("Chat", { environmentId: chat.environmentId, threadId: chat.threadId });
-  };
 
   return (
     <View style={[styles.fill, { backgroundColor: palette.ground }]}>
@@ -175,6 +201,7 @@ function HomePage() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  menu: { position: "absolute" },
   header: {
     position: "absolute",
     top: 0,

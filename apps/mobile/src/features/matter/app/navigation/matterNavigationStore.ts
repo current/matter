@@ -77,3 +77,8 @@ export function setMatterNavigationMode(value: MatterNavigationMode) {
 export function useMatterNavigationMode(): Snapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+/** The choice outside React; Sidebar until the stored one is read. */
+export function readMatterNavigationMode(): MatterNavigationMode {
+  return snapshot.value;
+}

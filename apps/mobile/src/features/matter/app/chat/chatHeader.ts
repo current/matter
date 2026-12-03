@@ -5,14 +5,17 @@ import type {
 } from "@react-navigation/native-stack";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { Option } from "effect";
 import { useGT, plural, part, n } from "gt-react-native";
-import { useLayoutEffect } from "react";
+import { createElement, use, useLayoutEffect } from "react";
+import { View } from "react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
 import { useOpenPullRequest } from "../../../../native/useOpenPullRequest";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
+import { useEnvironmentThread } from "../../../../state/threads";
 import { useSelectedThreadGitActions } from "../../../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
@@ -29,7 +32,15 @@ import {
   useMatterAttentionWaiting,
 } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
-import { useMatterNavigation, type ChatParams } from "../navigation/matterRoutes";
+import {
+  useMatterNavigation,
+  useMatterRootNavigation,
+  type ChatParams,
+} from "../navigation/matterRoutes";
+import { pageOptions } from "../navigation/matterScreenOptions";
+import { MatterSpace } from "../ui/tokens";
+import { ShellChromeContext } from "../navigation/shellChrome";
+import { useOpenChat } from "../navigation/useOpenChat";
 import { CHAT_GROUND } from "./chatColors";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
@@ -81,11 +92,16 @@ function withPullRequestOpener(
 /**
  * The chat's bar: the thread's title over "project · branch", and a glass toolbar with the git
  * menu (diff totals, agents and git actions, as on the phone's classic header), the branch's pull
- * request while it has one, and More. Sheets that aren't mounted in this stack are left out.
+ * request while it has one, and More. Sheets the root stack doesn't mount are left out. A pushed
+ * chat leads with Back; one in Home's place (`page`) with the drawer's menu button, if any.
  */
-export function useChatHeader(chat: ChatParams) {
+export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const gt = useGT();
   const navigation = useMatterNavigation();
+  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
+  const chrome = use(ShellChromeContext);
+  const hasDrawer = (chrome?.drawer ?? null) !== null;
   // The chat's sheets keep their classic route names and params.
   const classic = useNavigation();
   const target = {
@@ -122,11 +138,14 @@ export function useChatHeader(chat: ChatParams) {
   const waiting = useMatterAttentionWaiting(target);
   const queued = useThreadQueuedCount(target);
 
-  const title = shell?.title ?? "";
+  // Subagent and delegated threads have no shell; their loaded thread still carries the title.
+  const detail = useEnvironmentThread(target.environmentId, target.threadId).data;
+  const title = shell?.title ?? Option.getOrUndefined(detail)?.thread.title ?? "";
   const branch = gitStatus?.refName ?? shell?.branch ?? null;
   const subtitle = [project?.title, branch].filter(Boolean).join(" · ");
   const pr = gitStatus?.pr ?? null;
-  const mountedRoutes: ReadonlyArray<string> = navigation.getState()?.routeNames ?? [];
+  // The chat's sheets live on the root stack, whichever stack holds the chat.
+  const mountedRoutes: ReadonlyArray<string> = root.getState()?.routeNames ?? [];
   const has = (name: string) => mountedRoutes.includes(name);
   const openPullRequest = (url: string) => {
     if (has("PullRequest")) void openPullRequestRoute(url);
@@ -143,7 +162,9 @@ export function useChatHeader(chat: ChatParams) {
             icon: "bell.badge",
             onPress: () => {
               const { next } = readMatterNextAttention(target);
-              if (next !== null) navigation.dispatch(StackActions.replace("Chat", next));
+              if (next === null) return;
+              if (placement === "page") openChat(next);
+              else navigation.dispatch(StackActions.replace("Chat", next));
             },
           },
         ]
@@ -249,14 +270,39 @@ export function useChatHeader(chat: ChatParams) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options
   useLayoutEffect(() => {
+    const leading =
+      placement === "page"
+        ? {
+            ...pageOptions("", false),
+            headerBackVisible: false,
+            // Only room for the menu disc, which Home draws over the bar: an RN view inside the bar
+            // doesn't keep a tap from the bar, which scrolls the chat to the top.
+            unstable_headerLeftItems: () =>
+              hasDrawer
+                ? [
+                    {
+                      type: "custom" as const,
+                      hidesSharedBackground: true,
+                      element: createElement(View, {
+                        style: { width: MatterSpace.hit, height: MatterSpace.hit },
+                        pointerEvents: "none",
+                        accessibilityElementsHidden: true,
+                        importantForAccessibility: "no-hide-descendants",
+                      }),
+                    },
+                  ]
+                : [],
+          }
+        : {};
     navigation.setOptions({
+      ...leading,
       title,
       unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
       unstable_headerRightItems: () => items,
       // The grey ground under the bar's glass from the push on, not white until the view mounts.
       contentStyle: { backgroundColor: CHAT_GROUND },
     } as NativeStackNavigationOptions);
-  }, [navigation, title, subtitle, items]);
+  }, [navigation, title, subtitle, items, placement, hasDrawer]);
 }
 
 /** Share and hand-off sit in their own section, shown only when one of them is mounted. */

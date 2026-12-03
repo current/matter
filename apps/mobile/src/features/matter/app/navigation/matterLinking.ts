@@ -18,13 +18,16 @@ import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { pairingLinksAllowed } from "../../../connection/devAutoConnect";
 import { startMatterAutoPair } from "../machines/matterAutoPair";
 import { launchedMatterInterface } from "../matterInterfaceStore";
+import { withLinkedChatPlacement } from "./chatPlacement";
 import type { ChatParams, MatterRootParamList, PairMachineParams } from "./matterRoutes";
+import { chatOpensInPageNow } from "./regularShell";
 
 export const matterNavigationRef = createNavigationContainerRef<MatterRootParamList>();
 
 /** Same paths as the classic app, so notifications, widgets, shortcuts and old links still land. */
 const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
-  // A linked chat or page opens over the shell, with Home beneath it to go back to.
+  // A linked page opens over the shell, with Home beneath it to go back to. A linked chat does too
+  // under the Tab Bar; with a drawer it opens in Home's place (`withLinkedChatPlacement`).
   initialRouteName: "Main",
   screens: {
     Main: {
@@ -149,7 +152,7 @@ export function matterStateFromPath(path: string): LinkState | undefined {
     return pair ? { routes: [{ name: "Welcome" }, { name: "Pair", params }] } : undefined;
   }
   if (pair) return { routes: [{ name: "Main" }, { name: "PairMachine", params }] };
-  return state ? withStackRoots(state) : state;
+  return state ? withLinkedChatPlacement(withStackRoots(state), chatOpensInPageNow()) : state;
 }
 
 let launchLinkRead = false;
@@ -197,7 +200,7 @@ export function linkToMatterPath(href: string): void {
 
 /**
  * The pathname notifications compare against, to stay quiet for the chat on screen: a pushed chat,
- * or the one open beside the drawer's list at regular width.
+ * or the one open in Home's place (under the drawer, or beside the sidebar at regular width).
  */
 export function matterPathnameFromState(state: NavigationState | undefined): string {
   const chat = focusedChat(state);
