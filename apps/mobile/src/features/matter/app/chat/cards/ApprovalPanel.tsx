@@ -15,7 +15,13 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, useMatterTintFill, useMatterTintOnFill } from "../../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useMatterGlyphScale,
+  useMatterTintFill,
+  useMatterTintOnFill,
+} from "../../ui/tokens";
 import {
   APPROVAL_TITLES,
   approvalLayout,
@@ -205,6 +211,7 @@ function ApprovalButton(props: {
   readonly onPress: () => void;
 }) {
   const gt = useGT();
+  const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.role === "allow";
@@ -212,7 +219,14 @@ function ApprovalButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={props.option.label}
+      accessibilityLabel={
+        props.sent
+          ? gt("{answer}, sent", {
+              answer: props.option.label,
+              $context: "an approval answer that reached the agent",
+            })
+          : props.option.label
+      }
       accessibilityState={{ disabled: props.disabled, busy: props.responding }}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -231,8 +245,13 @@ function ApprovalButton(props: {
       {props.responding ? (
         <ActivityIndicator color={ink} />
       ) : props.sent ? (
-        <View style={styles.sent} accessible accessibilityLabel={gt("Sent")}>
-          <MSymbol name="checkmark" size={15} weight="semibold" tintColor={ink} />
+        <View style={styles.sent}>
+          <MSymbol
+            name="checkmark"
+            size={15 * Math.min(scale, 1.6)}
+            weight="semibold"
+            tintColor={ink}
+          />
           <MText variant="body" weight="600" style={{ color: ink }}>
             {gt("Sent", { $context: "an answer that reached the agent" })}
           </MText>
