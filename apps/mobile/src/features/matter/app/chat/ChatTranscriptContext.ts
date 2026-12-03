@@ -1,0 +1,42 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { createContext, use } from "react";
+
+import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
+import type {
+  NativeMarkdownTextStyle,
+  SelectableMarkdownTextProps,
+} from "../../../../native/SelectableMarkdownText.types";
+
+/** What every transcript row shares. Stable while text streams, so rows never re-render for it. */
+export interface ChatTranscriptValue {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly margin: number;
+  /** The readable column's width: the screen less its margins, capped on wide screens. */
+  readonly columnWidth: number;
+  readonly markdownStyle: NativeMarkdownTextStyle;
+  readonly links: Pick<
+    SelectableMarkdownTextProps,
+    "onLinkPress" | "onImagePress" | "linkCustomization" | "resolveImageSource" | "fileEmbedLabel"
+  >;
+  readonly canReply: boolean;
+  readonly onPreview: (source: FilePreviewSource) => void;
+  readonly onToggleGroup: (key: string, open: boolean) => void;
+  /** The thread is running a turn: a waiting message is queued rather than sending. */
+  readonly working: boolean;
+}
+
+export const ChatTranscriptContext = createContext<ChatTranscriptValue | null>(null);
+
+export function useChatTranscript(): ChatTranscriptValue {
+  const value = use(ChatTranscriptContext);
+  if (value === null) throw new Error("A chat row rendered outside its transcript");
+  return value;
+}
+
+/** Rows newer than this when they mount animate in; older ones (scrolled back to) do not. */
+export const CHAT_ENTER_WINDOW_MS = 1500;
+
+export function isFreshMs(ms: number): boolean {
+  return Date.now() - ms < CHAT_ENTER_WINDOW_MS;
+}

@@ -1,0 +1,328 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { LegendListRef } from "@legendapp/list/react-native";
+import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react-native";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+  type ComponentPropsWithRef,
+  type RefObject,
+} from "react";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
+import Animated, { type SharedValue } from "react-native-reanimated";
+
+import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
+import { useBarInset } from "../../../../components/ui/useBarInset";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
+import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
+import { useQuietThreadShell } from "../../../../state/entities";
+import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
+import { useAtomCommand } from "../../../../state/use-atom-command";
+import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
+import {
+  finishThreadMessageJump,
+  pendingThreadMessageJump,
+  subscribeThreadMessageJump,
+} from "../../../threads/threadMessageJump";
+import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
+import { ChatRowView } from "./ChatMessageRows";
+import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
+import { ChatThreadContext } from "./ChatThreadContext";
+import { ChatTranscriptContext, type ChatTranscriptValue } from "./ChatTranscriptContext";
+import { buildChatRows, type ChatPendingMessage, type ChatRow } from "./chatTranscriptRows";
+import { MButton } from "../ui/MButton";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MText } from "../ui/MText";
+import { useLayoutMargin } from "../ui/tokens";
+
+/** The widest a message column reads well; iPad centres it. */
+const READABLE_WIDTH = 680;
+/** Following the newest text holds while the reader is within this of the end (spec §3). */
+const FOLLOW_END_PT = 24;
+const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, layout: true } };
+const NO_OUTBOX: ReadonlyArray<never> = [];
+const hasCard = (type: string) => MATTER_CHAT_CARDS[type] !== undefined;
+
+// The composer floats over the list, which keeps UIKit from finding it for the bar's scroll edge.
+function ChatScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
+  return (
+    <NativeScrollViewMarker style={styles.flex}>
+      <Animated.ScrollView {...props} />
+    </NativeScrollViewMarker>
+  );
+}
+
+// The list's keyboard types leave ScrollViewComponent out, though it passes it through.
+const CHAT_SCROLL_VIEW = { ScrollViewComponent: ChatScrollView };
+
+/**
+ * The chat's messages. Rows rebuild only when the thread's structure changes: streamed text
+ * reaches just the streaming reply, so a token never re-renders the list.
+ */
+export function ChatTranscript({
+  listRef,
+  contentInsetEndAdjustment,
+  freeze,
+  ...props
+}: {
+  readonly thread: ScopedThreadRef;
+  readonly workspaceRoot: string | null;
+  readonly canReply: boolean;
+  readonly listRef: RefObject<LegendListRef | null>;
+  /** The composer's height over the list's end, kept by the composer on the UI thread. */
+  readonly contentInsetEndAdjustment: SharedValue<number>;
+  readonly keyboardOffset: number;
+  readonly freeze: SharedValue<boolean>;
+  /** A send is landing: the keyboard lift stays with the list while it does. */
+  readonly sending: boolean;
+  readonly onPreview: (source: FilePreviewSource) => void;
+  /** Whether the reader is more than a screen from the newest message. */
+  readonly onFarFromEndChange: (far: boolean) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { thread } = props;
+  const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
+  const margin = useLayoutMargin();
+  const barInset = useBarInset();
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [far, setFar] = useState(false);
+
+  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
+  const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
+  const history = useAtomValue(environmentThreadDetails.historyAtom(thread));
+  const shell = useQuietThreadShell(thread);
+  const working = threadRuntimeIsActive(shell?.runtime ?? null);
+  const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
+  const pending: ReadonlyArray<ChatPendingMessage> = outbox.map((message) => ({
+    messageId: message.messageId,
+    text: message.text,
+    attachmentCount: message.attachments.length,
+    createdAtMs: Date.parse(message.createdAt),
+  }));
+  const rows = buildChatRows(entries, pending, { hasCard, folds, working });
+
+  const markdownStyle = useChatMarkdownStyle();
+  const links = useChatLinkHandlers({
+    thread,
+    workspaceRoot: props.workspaceRoot,
+    onPreview: props.onPreview,
+  });
+  const width = viewport.width;
+  const columnWidth = Math.max(0, Math.min(width - margin * 2, READABLE_WIDTH));
+  const value: ChatTranscriptValue = {
+    environmentId: thread.environmentId,
+    threadId: thread.threadId,
+    margin,
+    columnWidth,
+    markdownStyle,
+    links,
+    canReply: props.canReply,
+    onPreview: props.onPreview,
+    onToggleGroup: (key, open) =>
+      setFolds((current) => {
+        const next = new Map(current);
+        next.set(key, open);
+        return next;
+      }),
+    working,
+  };
+
+  const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
+    label: "load earlier thread history",
+    reportFailure: false,
+  });
+  const jumpTo = useSyncExternalStore(subscribeThreadMessageJump, () =>
+    pendingThreadMessageJump(threadKey),
+  );
+  const jumpIndex =
+    jumpTo === null
+      ? -1
+      : rows.findIndex(
+          (row) =>
+            (row.kind === "user" || row.kind === "assistant") && row.item.messageId === jumpTo,
+        );
+  const landJump = useEffectEvent((index: number, loading: boolean, hasMore: boolean) => {
+    if (jumpTo === null) return;
+    if (index >= 0) {
+      void listRef.current?.scrollToIndex({
+        index,
+        viewPosition: 0.25,
+        animated: true,
+      });
+      finishThreadMessageJump(threadKey);
+      return;
+    }
+    if (loading) return;
+    if (!hasMore || history.error !== null) {
+      finishThreadMessageJump(threadKey);
+      return;
+    }
+    void loadEarlier({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.threadId, throughEntryId: jumpTo },
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to a reply's target once its row renders, or pages history in until it does
+  useEffect(() => {
+    if (jumpTo !== null && width > 0) landJump(jumpIndex, history.loading, history.hasMoreHistory);
+  }, [jumpTo, jumpIndex, history.loading, history.hasMoreHistory, width]);
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
+    const fromEnd =
+      contentSize.height + contentInset.bottom - (contentOffset.y + layoutMeasurement.height);
+    const nextFar = fromEnd > layoutMeasurement.height;
+    if (nextFar !== far) {
+      setFar(nextFar);
+      props.onFarFromEndChange(nextFar);
+    }
+  };
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const next = {
+      width: Math.round(event.nativeEvent.layout.width),
+      height: Math.round(event.nativeEvent.layout.height),
+    };
+    setViewport((current) =>
+      Math.abs(current.width - next.width) > 1 || Math.abs(current.height - next.height) > 1
+        ? next
+        : current,
+    );
+  };
+
+  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
+  const historyHeader =
+    history.hasMoreHistory || history.error !== null ? (
+      <View style={styles.history}>
+        {history.hasMoreHistory ? (
+          <MButton
+            title={history.loading ? gt("Loading Earlier Messages…") : gt("Load Earlier Messages")}
+            variant="tinted"
+            size="small"
+            disabled={history.loading}
+            onPress={() =>
+              void loadEarlier({
+                environmentId: thread.environmentId,
+                input: { threadId: thread.threadId },
+              })
+            }
+          />
+        ) : null}
+        {history.error !== null ? (
+          <MText variant="footnote" color="secondaryLabel" align="center">
+            {threadErrorText(history.error, m)}
+          </MText>
+        ) : null}
+      </View>
+    ) : null;
+
+  return (
+    <ChatThreadContext value={thread}>
+      <ChatTranscriptContext value={value}>
+        <View style={styles.flex} onLayout={handleLayout}>
+          {width > 0 ? (
+            // oxlint-disable-next-line t3code/require-registered-list-scroll -- ChatScrollView registers the native scroll view
+            <KeyboardAwareLegendList
+              ref={listRef}
+              dataKey={threadKey}
+              style={styles.flex}
+              data={rows}
+              keyExtractor={keyOf}
+              getItemType={typeOf}
+              renderItem={renderRow}
+              // RN 0.81+ drops inset-area touches (facebook/react-native#54123).
+              applyWorkaroundForContentInsetHitTestBug
+              {...CHAT_SCROLL_VIEW}
+              contentInsetAdjustmentBehavior="never"
+              contentInset={{ top: barInset }}
+              scrollIndicatorInsets={{ top: barInset, bottom: 0 }}
+              automaticallyAdjustsScrollIndicatorInsets
+              contentInsetEndAdjustment={contentInsetEndAdjustment}
+              keyboardOffset={props.keyboardOffset}
+              freeze={freeze}
+              keyboardLiftBehavior={props.sending ? "persistent" : "whenAtEnd"}
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="always"
+              maintainScrollAtEnd={jumpTo !== null ? false : FOLLOW_END}
+              maintainScrollAtEndThreshold={
+                viewport.height > 0 ? FOLLOW_END_PT / viewport.height : 0
+              }
+              maintainVisibleContentPosition
+              alignItemsAtEnd
+              initialScrollAtEnd
+              estimatedListSize={viewport}
+              estimatedItemSize={120}
+              drawDistance={600}
+              onScroll={handleScroll}
+              scrollEventThrottle={32}
+              ListHeaderComponent={historyHeader}
+              ListFooterComponent={
+                <View style={styles.footer}>
+                  <MatterChatFooterCards
+                    environmentId={thread.environmentId}
+                    threadId={thread.threadId}
+                  />
+                </View>
+              }
+              ListEmptyComponent={
+                loading ? (
+                  <View style={styles.empty}>
+                    <ActivityIndicator />
+                  </View>
+                ) : (
+                  <View style={styles.empty}>
+                    <MEmptyState
+                      symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
+                      title={status === "deleted" ? gt("Chat Deleted") : gt("No Messages Yet")}
+                      description={
+                        status === "deleted"
+                          ? gt("This chat was deleted on its machine.")
+                          : gt("Send a message to start.")
+                      }
+                    />
+                  </View>
+                )
+              }
+            />
+          ) : null}
+        </View>
+      </ChatTranscriptContext>
+    </ChatThreadContext>
+  );
+}
+
+function keyOf(row: ChatRow): string {
+  return row.key;
+}
+
+/** A waiting message and the sent one it becomes share a container, so it never remounts. */
+function typeOf(row: ChatRow): string {
+  if (row.kind === "pending") return "user";
+  if (row.kind === "card" || row.kind === "work") return `${row.kind}:${row.entry.item.type}`;
+  return row.kind;
+}
+
+function renderRow({ item }: { readonly item: ChatRow }) {
+  return <ChatRowView row={item} />;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  history: { alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 4 },
+  footer: { paddingBottom: 12 },
+  empty: { flex: 1, minHeight: 320, alignItems: "center", justifyContent: "center" },
+});

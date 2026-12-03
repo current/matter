@@ -1,0 +1,180 @@
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+
+export type ChatTurnEntry = OrchestrationV2ProjectedTurnItem;
+type TurnItem = ChatTurnEntry["item"];
+export type ChatUserItem = Extract<TurnItem, { type: "user_message" }>;
+export type ChatAssistantItem = Extract<TurnItem, { type: "assistant_message" }>;
+
+/** Thinking and tool calls: the work a turn does between messages, folded into one group. */
+const WORK_LOG_TYPES: ReadonlySet<string> = new Set([
+  "reasoning",
+  "command_execution",
+  "file_change",
+  "file_search",
+  "web_search",
+  "dynamic_tool",
+]);
+
+export function isWorkLogItem(item: TurnItem): boolean {
+  return WORK_LOG_TYPES.has(item.type);
+}
+
+/** A message the outbox holds until the server takes it. */
+export interface ChatPendingMessage {
+  readonly messageId: string;
+  readonly text: string;
+  readonly attachmentCount: number;
+  readonly createdAtMs: number;
+}
+
+export interface ChatWorkGroup {
+  readonly key: string;
+  readonly count: number;
+  readonly startedAtMs: number;
+  readonly endedAtMs: number;
+  /** A step is still running. */
+  readonly live: boolean;
+  readonly open: boolean;
+}
+
+export type ChatRow =
+  | {
+      readonly kind: "user";
+      readonly key: string;
+      readonly entry: ChatTurnEntry;
+      readonly item: ChatUserItem;
+    }
+  | { readonly kind: "pending"; readonly key: string; readonly message: ChatPendingMessage }
+  | {
+      readonly kind: "assistant";
+      readonly key: string;
+      readonly entry: ChatTurnEntry;
+      readonly item: ChatAssistantItem;
+      /** The turn's last reply, done streaming: it carries the turn's actions. */
+      readonly final: boolean;
+    }
+  | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
+  | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
+  | {
+      readonly kind: "work";
+      readonly key: string;
+      readonly entry: ChatTurnEntry;
+      readonly groupKey: string;
+      readonly last: boolean;
+    };
+
+export interface ChatRowOptions {
+  readonly hasCard: (type: string) => boolean;
+  /** The reader's own fold choices by group key; a group without one uses its default. */
+  readonly folds: ReadonlyMap<string, boolean>;
+  /** The thread is working, so its trailing work group starts open. */
+  readonly working: boolean;
+}
+
+const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
+
+function itemStartMs(item: TurnItem): number {
+  return DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
+}
+
+function itemEndMs(item: TurnItem): number {
+  return DateTime.toEpochMillis(item.completedAt ?? item.updatedAt);
+}
+
+/**
+ * The transcript's rows. User rows are keyed by message id, so a sent message keeps its row when
+ * the outbox hands it to the server. Runs of work-log items become one "Worked for" group whose
+ * steps are rows of their own only while it is open, so a folded group costs one row.
+ */
+export function buildChatRows(
+  entries: ReadonlyArray<ChatTurnEntry>,
+  pending: ReadonlyArray<ChatPendingMessage>,
+  options: ChatRowOptions,
+): ReadonlyArray<ChatRow> {
+  const rows: ChatRow[] = [];
+  const delivered = new Set<string>();
+  let run: ChatTurnEntry[] = [];
+
+  const flushRun = (trailing: boolean) => {
+    if (run.length === 0) return;
+    const first = run[0]!.item;
+    const key = `work:${first.id}`;
+    const live = run.some((entry) => RUNNING_STATUSES.has(entry.item.status));
+    const open = options.folds.get(key) ?? (trailing && options.working);
+    rows.push({
+      kind: "work-group",
+      key,
+      group: {
+        key,
+        count: run.length,
+        startedAtMs: itemStartMs(first),
+        endedAtMs: Math.max(...run.map((entry) => itemEndMs(entry.item))),
+        live,
+        open,
+      },
+    });
+    if (open) {
+      run.forEach((entry, index) =>
+        rows.push({
+          kind: "work",
+          key: `item:${entry.item.id}`,
+          entry,
+          groupKey: key,
+          last: index === run.length - 1,
+        }),
+      );
+    }
+    run = [];
+  };
+
+  for (const entry of entries) {
+    const item = entry.item;
+    if (isWorkLogItem(item)) {
+      run.push(entry);
+      continue;
+    }
+    if (item.type === "user_message") delivered.add(item.messageId);
+    const row = messageRow(entry, options);
+    if (row === null) continue;
+    flushRun(false);
+    rows.push(row);
+  }
+  const undelivered = pending.filter((message) => !delivered.has(message.messageId));
+  flushRun(undelivered.length === 0);
+  for (const message of undelivered) {
+    rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
+  }
+  return markFinalReplies(rows, options.working);
+}
+
+/** Each turn's last reply ends it; while the thread works, its newest turn has not ended. */
+function markFinalReplies(rows: ChatRow[], working: boolean): ReadonlyArray<ChatRow> {
+  let turnEnded = !working;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if (row.kind === "user" || row.kind === "pending") {
+      turnEnded = true;
+    } else if (row.kind === "assistant") {
+      if (turnEnded && !row.item.streaming) rows[index] = { ...row, final: true };
+      turnEnded = false;
+    }
+  }
+  return rows;
+}
+
+function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | null {
+  const item = entry.item;
+  if (options.hasCard(item.type)) return { kind: "card", key: `item:${item.id}`, entry };
+  if (item.type === "user_message") {
+    return item.text.trim().length > 0 || item.attachments.length > 0
+      ? { kind: "user", key: `msg:${item.messageId}`, entry, item }
+      : null;
+  }
+  if (item.type === "assistant_message") {
+    return item.text.trim().length > 0 || (item.attachments?.length ?? 0) > 0
+      ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false }
+      : null;
+  }
+  return null;
+}
