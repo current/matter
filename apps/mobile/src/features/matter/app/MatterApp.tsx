@@ -25,9 +25,12 @@ import {
   matterPathnameFromState,
 } from "./navigation/matterLinking";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
-import { MatterTabs } from "./navigation/MatterTabs";
+import { MatterShell } from "./navigation/MatterShell";
 import { pageOptions, sheetOptions } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
+import { pullRequestPages } from "./pullRequests/routes";
+import { SearchScreen } from "./search/SearchScreen";
+import { UsageScreen } from "./usage/UsageScreen";
 
 const Root = createV5StackNavigator<MatterRootParamList>();
 
@@ -39,7 +42,7 @@ function handleReady() {
 
 /**
  * The rebuilt iOS app. Until a machine is saved it is onboarding (Welcome, then pairing); after,
- * the tabs, with chats and pairing presented over them. Shares the classic app's connection and
+ * the shell (Home with its drawer, and the nav), with chats and pages pushed over it. Shares the classic app's connection and
  * data layer; only the UI is new.
  */
 export function MatterApp() {
@@ -60,7 +63,7 @@ export function MatterApp() {
       <Root.Navigator>
         {hasMachines ? (
           <>
-            <Root.Screen name="Main" component={MatterTabs} options={{ headerShown: false }} />
+            <Root.Screen name="Main" component={MatterShell} options={{ headerShown: false }} />
             <Root.Screen
               name="Chat"
               component={ChatScreen}
@@ -77,6 +80,17 @@ export function MatterApp() {
                 options={route.options}
               />
             ))}
+            <Root.Screen
+              name="Search"
+              component={SearchScreen}
+              options={pageOptions(gt`Search`, false)}
+            />
+            {pullRequestPages(Root, gt)}
+            <Root.Screen
+              name="Usage"
+              component={UsageScreen}
+              options={{ ...pageOptions(gt`Usage`), headerLargeTitle: true }}
+            />
             <Root.Screen
               name="PairMachine"
               component={PairMachineScreen}

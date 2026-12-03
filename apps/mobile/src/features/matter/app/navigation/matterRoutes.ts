@@ -7,6 +7,9 @@ import type {
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
+import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
+import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
+import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
 
 export type ChatParams = { readonly environmentId: string; readonly threadId: string };
@@ -17,34 +20,53 @@ export type PairMachineParams = {
   readonly routeFor?: string;
 };
 
+/** The tab bar's Chats list. `selected` is the chat beside it at regular width. */
 export type ChatsStackParamList = {
-  /** `selected` is the chat beside the list at regular width. */
   Chats: { readonly selected?: ChatParams } | undefined;
   PullRequests: undefined;
+  PullRequest: PullRequestParams;
   Usage: undefined;
 };
-export type TasksStackParamList = { Tasks: undefined };
+export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = { Canvas: undefined };
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
-export type MatterTabParamList = {
-  // No `| undefined` on stacks a link enters below their root: the linking config's nested
-  // `initialRouteName` is only typed for a plain NavigatorScreenParams.
-  ChatsTab: NavigatorScreenParams<ChatsStackParamList>;
+export type PullRequestsStackParamList = {
+  PullRequests: undefined;
+  PullRequest: PullRequestParams;
+};
+export type UsageStackParamList = { Usage: undefined };
+
+/**
+ * The shell's sections. With the sidebar: Home, Tasks, Canvas, Pull Requests, Usage and Settings,
+ * all in the drawer. With the tab bar: Home, Chats, Tasks, Canvas and Settings, the nav's items.
+ */
+export type MatterShellParamList = {
+  HomeTab: { readonly selected?: ChatParams } | undefined;
+  ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   TasksTab: NavigatorScreenParams<TasksStackParamList> | undefined;
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
+  PullRequestsTab: NavigatorScreenParams<PullRequestsStackParamList> | undefined;
+  UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
+  // No `| undefined` on a stack a link enters below its root: the linking config's nested
+  // `initialRouteName` is only typed for a plain NavigatorScreenParams.
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;
-  SearchTab: NavigatorScreenParams<SearchStackParamList> | undefined;
 };
 
 export type MatterRootParamList = {
   /** Only while no machine is saved. */
   Welcome: undefined;
   Pair: PairMachineParams | undefined;
-  Main: NavigatorScreenParams<MatterTabParamList> | undefined;
-  /** Pushed over the tabs, so the composer owns the bottom edge as the tab bar slides away. */
+  Main: NavigatorScreenParams<MatterShellParamList> | undefined;
+  /** Pushed over the shell, so the composer owns the bottom edge. */
   Chat: ChatParams;
+  /** The chats' search capsule opens it. */
+  Search: undefined;
+  PullRequests: undefined;
+  PullRequest: PullRequestParams;
+  Usage: undefined;
+  MatterVoiceMode: MatterVoiceModeRouteParams | undefined;
   PairMachine: PairMachineParams | undefined;
   Account: undefined;
 };

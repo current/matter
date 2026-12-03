@@ -58,6 +58,8 @@ export function SettingsScreen() {
     navigation.setOptions({
       headerSearchBarOptions: {
         placeholder: gt`Search`,
+        // Under the title, not iOS 26's bottom placement, which would float over the nav.
+        placement: "stacked",
         hideWhenScrolling: true,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
