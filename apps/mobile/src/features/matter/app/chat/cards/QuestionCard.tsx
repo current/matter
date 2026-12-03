@@ -22,6 +22,7 @@ import {
   matterOptionKeyLabel,
   shouldShowQuestionTopicPill,
 } from "../../../cards/matterQuestions";
+import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
@@ -61,6 +62,7 @@ export function PendingQuestions() {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const tint = useMatterTint();
+  const thread = useChatThread();
   const transcript = useChatTranscript();
   const requests = useSelectedThreadRequests();
   const canOperate = useEnvironmentScope(transcript.environmentId, AuthOrchestrationOperateScope);
@@ -69,7 +71,7 @@ export function PendingQuestions() {
   const [step, setStep] = useState({ requestId, index: 0 });
   // Answered or skipped stays locked until the request leaves the pending list: the hook clears
   // the drafts on success, which would otherwise bring Submit back for a second send.
-  const sent = useRequestAnswer(requestId) !== null;
+  const sent = useRequestAnswer(thread, requestId) !== null;
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
@@ -114,7 +116,7 @@ export function PendingQuestions() {
     const result = await requests.onSubmitUserInput();
     if (result?._tag === "Failure") errorHaptic();
     else if (result) {
-      markRequestAnswered(requestId, "answered");
+      markRequestAnswered(thread, requestId, "answered");
       successHaptic();
     }
   };
@@ -258,7 +260,7 @@ export function PendingQuestions() {
               clearAdvance();
               selectionHaptic();
               void requests.onDismissUserInput().then((result) => {
-                if (result?._tag === "Success") markRequestAnswered(requestId, "answered");
+                if (result?._tag === "Success") markRequestAnswered(thread, requestId, "answered");
               });
             }}
             style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
@@ -428,6 +430,7 @@ function SubmitButton(props: {
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
+  const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
   return (
     <Pressable
@@ -446,7 +449,12 @@ function SubmitButton(props: {
     >
       {props.loading ? <ActivityIndicator color={MatterColors.white} /> : null}
       {props.sent ? (
-        <MSymbol name="checkmark" size={15} weight="semibold" tintColor={MatterColors.white} />
+        <MSymbol
+          name="checkmark"
+          size={15 * Math.min(scale, 1.6)}
+          weight="semibold"
+          tintColor={MatterColors.white}
+        />
       ) : null}
       <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
         {props.title}

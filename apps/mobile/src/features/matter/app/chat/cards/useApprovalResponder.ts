@@ -16,7 +16,7 @@ import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
 export function useApprovalResponder(thread: ScopedThreadRef, requestId: RuntimeRequestId) {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
-  const answer = useRequestAnswer(requestId);
+  const answer = useRequestAnswer(thread, requestId);
   const [responding, setResponding] = useState<ProviderApprovalDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sent = answer === null || answer === "answered" ? null : answer;
@@ -30,7 +30,7 @@ export function useApprovalResponder(thread: ScopedThreadRef, requestId: Runtime
     });
     setResponding(null);
     if (result._tag === "Success") {
-      markRequestAnswered(requestId, decision);
+      markRequestAnswered(thread, requestId, decision);
       successHaptic();
       return;
     }
