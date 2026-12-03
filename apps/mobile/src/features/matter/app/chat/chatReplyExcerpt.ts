@@ -40,22 +40,45 @@ export function chatReplyExcerpt(text: string): string {
 }
 
 export interface ChatPreviewRun {
-  readonly kind: "text" | "heading" | "code" | "quote";
-  /** The run's lines, ending in the break before the next run. */
+  readonly kind: "text" | "heading" | "code" | "inlineCode" | "quote";
+  /** The run's text, ending in the break before the next line when the next line is another run. */
   readonly text: string;
 }
 
 const HEADING = /^\s{0,3}#{1,6}\s+/;
 const QUOTE = /^\s*>/;
-const ORDERED = /^\s*(\d+)[.)]\s+/;
+const ORDERED = /^\s*(\d+)\.\s+/;
+const INLINE_CODE = /`([^`\n]+)`/g;
+/** Private-use marks that hold an inline code span's place while the line's markup is stripped. */
+const CODE_MARK = /\uE000(\d+)\uE001/;
+/** More than a preview can show at any width, so a long reply builds only what lifts. */
+const PREVIEW_SOURCE_CHARS = 2000;
+
+type PreviewSpan = { readonly kind: ChatPreviewRun["kind"]; readonly text: string };
+
+/** A line's text without markup, its inline code kept as spans of its own. */
+function lineSpans(line: string, kind: ChatPreviewRun["kind"]): PreviewSpan[] {
+  const codes: string[] = [];
+  const marked = line.replace(
+    INLINE_CODE,
+    (_, code: string) => `\uE000${codes.push(code) - 1}\uE001`,
+  );
+  const parts = stripReplyMarkdownToPlainText(marked).split(CODE_MARK);
+  const spans: PreviewSpan[] = [];
+  parts.forEach((part, index) => {
+    const text = index % 2 === 1 ? (codes[Number(part)] ?? "") : part;
+    if (text.length > 0) spans.push({ kind: index % 2 === 1 ? "inlineCode" : kind, text });
+  });
+  return spans;
+}
 
 /**
- * A reply as styled runs for the clipped preview its menu lifts: markup drops, headings, code and
- * quotes keep their look, lines keep their breaks, list items keep their marker and table rows
- * read across. Runs of one kind merge, so the preview stays one short `Text`.
+ * A reply as styled runs for the clipped preview its menu lifts: markup drops, headings, code
+ * blocks, inline code and quotes keep their look, lines keep their breaks, list items keep their
+ * marker and table rows read across. Runs of one kind merge, so the preview stays one short `Text`.
  */
 export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
-  const lines: Array<{ readonly kind: ChatPreviewRun["kind"]; readonly text: string } | null> = [];
+  const lines: Array<PreviewSpan[] | null> = [];
   let fenced = false;
   for (const line of markdown.split(/\r?\n/)) {
     if (FENCE.test(line)) {
@@ -63,7 +86,7 @@ export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
       continue;
     }
     if (fenced) {
-      lines.push({ kind: "code", text: line.trimEnd() });
+      lines.push([{ kind: "code", text: line.trimEnd() }]);
       continue;
     }
     if (line.includes("|") && TABLE_DIVIDER.test(line)) continue;
@@ -73,37 +96,39 @@ export function chatPreviewRuns(markdown: string): ChatPreviewRun[] {
         .split("|")
         .map((cell) => stripReplyMarkdownToPlainText(cell))
         .filter((cell) => cell.length > 0);
-      lines.push(cells.length > 0 ? { kind: "text", text: cells.join(" · ") } : null);
+      lines.push(cells.length > 0 ? [{ kind: "text", text: cells.join(" · ") }] : null);
       continue;
     }
-    const text = stripReplyMarkdownToPlainText(line.replace(DETAILS_TAG, ""));
-    if (text.length === 0) {
+    const kind = HEADING.test(line) ? "heading" : QUOTE.test(line) ? "quote" : "text";
+    const spans = lineSpans(line.replace(DETAILS_TAG, ""), kind);
+    if (spans.length === 0) {
       lines.push(null);
       continue;
     }
-    const ordered = ORDERED.exec(line);
-    lines.push(
-      HEADING.test(line)
-        ? { kind: "heading", text }
-        : QUOTE.test(line)
-          ? { kind: "quote", text }
-          : {
-              kind: "text",
-              text: BULLET.test(line) ? `• ${text}` : ordered ? `${ordered[1]}. ${text}` : text,
-            },
-    );
+    const ordered = kind === "text" ? ORDERED.exec(line) : null;
+    const marker =
+      kind !== "text" ? "" : BULLET.test(line) ? "• " : ordered ? `${ordered[1]}. ` : "";
+    lines.push(marker ? [{ kind: "text", text: marker }, ...spans] : spans);
   }
   const runs: Array<{ kind: ChatPreviewRun["kind"]; text: string }> = [];
+  let length = 0;
   let gap = false;
   for (const line of lines) {
+    if (length >= PREVIEW_SOURCE_CHARS) break;
     if (line === null) {
       gap = runs.length > 0;
       continue;
     }
-    const last = runs.at(-1);
-    if (last) last.text += gap ? "\n\n" : "\n";
-    if (last && last.kind === line.kind) last.text += line.text;
-    else runs.push({ kind: line.kind, text: line.text });
+    line.forEach((span, index) => {
+      const last = runs.at(-1);
+      const lead = index === 0 && last ? (gap ? "\n\n" : "\n") : "";
+      if (last) last.text += lead;
+      length += lead.length;
+      const text = span.text.slice(0, Math.max(0, PREVIEW_SOURCE_CHARS - length));
+      length += text.length;
+      if (last && last.kind === span.kind) last.text += text;
+      else if (text.length > 0) runs.push({ kind: span.kind, text });
+    });
     gap = false;
   }
   return runs;
