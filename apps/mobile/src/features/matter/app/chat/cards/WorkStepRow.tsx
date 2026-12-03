@@ -105,7 +105,8 @@ export function WorkStepRow(props: MatterChatCardProps) {
         <MText
           variant="footnote"
           color={live ? "label" : "secondaryLabel"}
-          numberOfLines={open ? undefined : large ? 3 : 1}
+          // An open command shows itself in full in the well below, so its label stays short.
+          numberOfLines={open && item.type !== "command_execution" ? undefined : large ? 3 : 1}
           style={styles.label}
         >
           {label}

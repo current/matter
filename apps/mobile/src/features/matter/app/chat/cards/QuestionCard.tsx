@@ -1,6 +1,5 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
 import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -13,7 +12,6 @@ import {
 } from "react-native";
 
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
-import { useEnvironmentScope } from "../../../../../state/session";
 import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
 import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
@@ -30,6 +28,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  useAccessibilityTextSize,
   useMatterGlyphScale,
   useMatterTint,
   useMatterTintFill,
@@ -37,6 +36,7 @@ import {
 } from "../../ui/tokens";
 import { CardHeader, CardRow, CardSeparator, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
+import { useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 
 type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
@@ -61,11 +61,13 @@ function QuestionTurnItem(props: { readonly item: QuestionItem }) {
 export function PendingQuestions() {
   const gt = useGT();
   const scale = useMatterGlyphScale();
+  // At accessibility sizes the letter sits above its answer, so long words keep the full width.
+  const stacked = useAccessibilityTextSize();
   const tint = useMatterTint();
   const thread = useChatThread();
   const transcript = useChatTranscript();
   const requests = useSelectedThreadRequests();
-  const canOperate = useEnvironmentScope(transcript.environmentId, AuthOrchestrationOperateScope);
+  const access = useOperateAccess(transcript.environmentId);
   const input = requests.activePendingUserInput;
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
@@ -94,7 +96,7 @@ export function PendingQuestions() {
   const question = progress.activeQuestion;
   const responding = requests.respondingUserInputId === requestId;
   const live = input.responseCapability !== "not_resumable";
-  const disabled = !live || !canOperate || responding || sent;
+  const disabled = !live || access !== "granted" || responding || sent;
   const goTo = (index: number) => {
     clearAdvance();
     selectionHaptic();
@@ -141,7 +143,7 @@ export function PendingQuestions() {
       ? gt("{count} Questions", { count: progress.total })
       : gt("Question", { $context: "card title, the agent asks the user" });
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
-  const letterInset = 26 * Math.min(scale, 1.6) + 12;
+  const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
   return (
     <CardSurface>
@@ -200,9 +202,10 @@ export function PendingQuestions() {
                     selected={selected}
                     disabled={disabled}
                     onPress={() => select(value)}
+                    style={stacked ? styles.stackedRow : undefined}
                   >
                     <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
-                    <View style={styles.optionText}>
+                    <View style={stacked ? styles.stackedText : styles.optionText}>
                       <MText variant="body">{option.label}</MText>
                       {description ? (
                         <MText variant="footnote" color="secondaryLabel">
@@ -210,7 +213,7 @@ export function PendingQuestions() {
                         </MText>
                       ) : null}
                     </View>
-                    {selected ? (
+                    {selected && !stacked ? (
                       <MSymbol
                         name="checkmark"
                         size={15 * scale}
@@ -230,6 +233,7 @@ export function PendingQuestions() {
                   letter={matterOptionKeyLabel(question.options.length)}
                   value={progress.customAnswer}
                   active={progress.usingCustomAnswer}
+                  stacked={stacked}
                   disabled={disabled}
                   onChange={(text) =>
                     requests.onChangeUserInputCustomAnswer(requestId, question.id, text)
@@ -244,9 +248,13 @@ export function PendingQuestions() {
         <MText variant="footnote" color="secondaryLabel">
           {gt("The agent that asked has stopped. Stop or restart the chat to continue.")}
         </MText>
-      ) : !canOperate ? (
+      ) : access === "denied" ? (
         <MText variant="footnote" color="secondaryLabel">
           {gt("This connection can't answer questions.")}
+        </MText>
+      ) : access === "connecting" ? (
+        <MText variant="footnote" color="secondaryLabel">
+          {gt("Waiting for this chat's machine to connect.")}
         </MText>
       ) : null}
       <View style={styles.actions}>
@@ -383,6 +391,7 @@ function CustomAnswerRow(props: {
   readonly letter: string;
   readonly value: string;
   readonly active: boolean;
+  readonly stacked: boolean;
   readonly disabled: boolean;
   readonly onChange: (text: string) => void;
 }) {
@@ -402,6 +411,7 @@ function CustomAnswerRow(props: {
       selected={props.active}
       disabled={props.disabled}
       onPress={() => ref.current?.focus()}
+      style={props.stacked ? styles.stackedRow : undefined}
     >
       <OptionKey label={props.letter} selected={props.active} hidden />
       <TextInput
@@ -417,7 +427,7 @@ function CustomAnswerRow(props: {
           native.current = text;
           props.onChange(text);
         }}
-        style={[styles.input, { color: MatterColors.label }]}
+        style={[styles.input, props.stacked && styles.stackedText, { color: MatterColors.label }]}
       />
     </CardRow>
   );
@@ -514,6 +524,8 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   optionText: { flex: 1, minWidth: 0, gap: 2 },
+  stackedRow: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
+  stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
   key: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
   input: { flex: 1, fontSize: 17, lineHeight: 22, paddingTop: 0, paddingBottom: 0, minHeight: 24 },
   actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },

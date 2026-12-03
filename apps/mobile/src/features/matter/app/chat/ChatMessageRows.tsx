@@ -12,7 +12,6 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -45,6 +44,7 @@ import {
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
+import { WORK_STEP_GLYPHS } from "./cards/WorkStepRow";
 import { ChatAttachments } from "./ChatAttachments";
 import { BUBBLE_COLOR, BUBBLE_HEX } from "./chatColors";
 import {
@@ -823,15 +823,6 @@ function useAccessibilityLines(): number {
   return useWindowDimensions().fontScale >= 1.6 ? 3 : 1;
 }
 
-const WORK_GLYPHS: Readonly<Record<string, SFSymbol>> = {
-  reasoning: "lightbulb",
-  command_execution: "terminal",
-  file_change: "pencil",
-  file_search: "doc.text.magnifyingglass",
-  web_search: "globe",
-  dynamic_tool: "wrench.and.screwdriver",
-};
-
 /** One step inside an open group: package C's card for it, or its title on one line. */
 function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
@@ -855,7 +846,7 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   return (
     <View style={styles.workRow} accessible accessibilityLabel={label}>
       <MSymbol
-        name={WORK_GLYPHS[item.type] ?? "circle.dotted"}
+        name={WORK_STEP_GLYPHS[item.type] ?? "circle.dotted"}
         size={glyph}
         color={running ? "label" : "secondaryLabel"}
       />
