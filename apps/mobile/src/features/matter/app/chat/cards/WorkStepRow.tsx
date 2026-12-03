@@ -1,0 +1,406 @@
+import {
+  toolCallLines,
+  turnItemHasDetail,
+  turnItemNeedsDetailFetch,
+  turnItemOutputText,
+} from "@t3tools/client-runtime/work-log/item-detail";
+import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
+import type { SFSymbol } from "expo-symbols";
+import { useGT, useMessages } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
+import { useServerConfigs } from "../../../../../state/entities";
+import { orchestrationEnvironment } from "../../../../../state/orchestration";
+import { useTurnItemDetail } from "../../../../../state/queries";
+import { useEnvironmentQuery } from "../../../../../state/query";
+import { chatWorkLabel } from "../chatWorkLabel";
+import { useChatTranscript } from "../ChatTranscriptContext";
+import { selectionHaptic } from "../../ui/haptics";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../../ui/tokens";
+import type { MatterChatCardProps } from "./index";
+
+const MONO = MOBILE_MONO_FONT_FAMILIES.system;
+/** Long output scrolls inside its well instead of pushing the chat down a screen. */
+const WELL_MAX_HEIGHT = 260;
+const DIFF_MAX_CHARS = 6_000;
+
+const GLYPHS: Readonly<Record<string, SFSymbol>> = {
+  reasoning: "lightbulb",
+  command_execution: "terminal",
+  file_change: "pencil",
+  file_search: "doc.text.magnifyingglass",
+  web_search: "globe",
+  dynamic_tool: "wrench.and.screwdriver",
+};
+
+type Item = MatterChatCardProps["entry"]["item"];
+
+function isLive(item: Item): boolean {
+  return item.status === "pending" || item.status === "running" || item.status === "waiting";
+}
+
+/**
+ * One step inside an open "Worked for" group: its glyph and one-line label, and a tap opens what
+ * it did under it (the thinking, the command and its output, the files, the results).
+ */
+export function WorkStepRow(props: MatterChatCardProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const transcript = useChatTranscript();
+  const scale = useMatterGlyphScale();
+  const large = useAccessibilityTextSize();
+  const [open, setOpen] = useState(false);
+  const { item } = props.entry;
+  const live = isLive(item);
+  const failed = item.status === "failed";
+  const label = chatWorkLabel(item, transcript.workspaceRoot, m);
+  const opens = turnItemHasDetail(item);
+  const glyph = 13 * Math.min(scale, 1.8);
+  const counts = item.type === "file_change" ? changeCounts(item) : null;
+  const exit =
+    item.type === "command_execution" && item.exitCode !== undefined && item.exitCode !== 0
+      ? item.exitCode
+      : null;
+
+  return (
+    <View>
+      <Pressable
+        accessibilityRole={opens ? "button" : undefined}
+        accessibilityState={opens ? { expanded: open } : undefined}
+        accessibilityLabel={[
+          label,
+          failed ? gt("Failed", { $context: "a work step that failed" }) : null,
+          counts
+            ? gt("{added} lines added, {removed} removed", {
+                added: counts.additions,
+                removed: counts.deletions,
+              })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        disabled={!opens}
+        hitSlop={{ top: 7, bottom: 7 }}
+        onPress={() => {
+          selectionHaptic();
+          setOpen((value) => !value);
+        }}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
+      >
+        <View style={[styles.glyph, { width: glyph + 2 }]}>
+          <MSymbol
+            name={failed ? "exclamationmark.triangle" : (GLYPHS[item.type] ?? "circle.dotted")}
+            size={glyph}
+            color={failed ? "red" : live ? "label" : "secondaryLabel"}
+          />
+        </View>
+        <MText
+          variant="footnote"
+          color={live ? "label" : "secondaryLabel"}
+          numberOfLines={open ? undefined : large ? 3 : 1}
+          style={styles.label}
+        >
+          {label}
+        </MText>
+        {counts && (counts.additions > 0 || counts.deletions > 0) ? (
+          <MText variant="footnote" tabular style={styles.trailing}>
+            <MText variant="footnote" tabular color="green">{`+${counts.additions}`}</MText>{" "}
+            <MText variant="footnote" tabular color="red">{`−${counts.deletions}`}</MText>
+          </MText>
+        ) : null}
+        {exit !== null && !open ? (
+          <MText variant="footnote" tabular color="red" style={styles.trailing}>
+            {gt("exit {code}", { code: exit, $context: "a command's nonzero exit code" })}
+          </MText>
+        ) : null}
+      </Pressable>
+      {open ? (
+        <View style={[styles.body, { paddingLeft: glyph + 2 + 8 }]}>
+          <StepDetail entry={props.entry} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function changeCounts(item: Extract<Item, { type: "file_change" }>) {
+  if (item.additions === undefined && item.deletions === undefined) return null;
+  return { additions: item.additions ?? 0, deletions: item.deletions ?? 0 };
+}
+
+function StepDetail(props: { readonly entry: MatterChatCardProps["entry"] }) {
+  const { item } = props.entry;
+  switch (item.type) {
+    case "reasoning":
+      return (
+        <MText variant="footnote" color="secondaryLabel" selectable>
+          {item.text.trim()}
+        </MText>
+      );
+    case "command_execution":
+      return <CommandDetail entry={props.entry} item={item} />;
+    case "file_change":
+      return <FileChangeDetail item={item} />;
+    case "file_search":
+      return (
+        <QueryDetail
+          query={item.pattern?.trim() || null}
+          output={turnItemOutputText(item)}
+          failed={item.status === "failed"}
+        />
+      );
+    case "web_search":
+      return (
+        <QueryDetail
+          query={item.patterns?.join(", ") || null}
+          output={turnItemOutputText(item)}
+          failed={item.status === "failed"}
+        />
+      );
+    case "dynamic_tool":
+      return <ToolDetail entry={props.entry} item={item} />;
+    default:
+      return null;
+  }
+}
+
+/** A command over its output, in one well, the way a terminal prints them. */
+function CommandDetail(props: {
+  readonly entry: MatterChatCardProps["entry"];
+  readonly item: Extract<Item, { type: "command_execution" }>;
+}) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const streams =
+    useServerConfigs().get(transcript.environmentId)?.environment.capabilities
+      .commandOutputStreaming === true;
+  const command = toolCallLines({ command: props.item.input }).command;
+  const exit = props.item.exitCode;
+  return (
+    <View style={styles.detail}>
+      <Well>
+        {command ? (
+          <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+            <Text style={{ color: MatterColors.tertiaryLabel }}>$ </Text>
+            {command}
+          </Text>
+        ) : null}
+        {command ? <View style={styles.wellRule} /> : null}
+        {streams ? <StreamedOutput entry={props.entry} /> : <FetchedOutput entry={props.entry} />}
+      </Well>
+      {exit !== undefined && exit !== 0 ? (
+        <MText variant="footnote" tabular color="red">
+          {gt("Exited with code {code}", { code: exit })}
+        </MText>
+      ) : null}
+    </View>
+  );
+}
+
+/** Output the server keeps streaming as the command runs; mounted only while the step is open. */
+function StreamedOutput(props: { readonly entry: MatterChatCardProps["entry"] }) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const { data, error } = useEnvironmentQuery(
+    orchestrationEnvironment.v2.commandOutput({
+      environmentId: transcript.environmentId,
+      input: { threadId: props.entry.sourceThreadId, itemId: props.entry.sourceItemId },
+    }),
+  );
+  const text = data?.output.text ?? "";
+  if (text.length > 0) return <OutputText text={terminalOutputPlainText(text)} />;
+  return (
+    <OutputNote
+      text={
+        error
+          ? gt("Couldn't load output: {error}", { error })
+          : data === null || data === undefined
+            ? gt("Loading output…")
+            : data.running
+              ? gt("No output yet.")
+              : gt("No output.")
+      }
+    />
+  );
+}
+
+/** Output stored on the item, or fetched once when the transcript left it out. */
+function FetchedOutput(props: { readonly entry: MatterChatCardProps["entry"] }) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const fetches = turnItemNeedsDetailFetch(props.entry.item);
+  const detail = useTurnItemDetail(
+    fetches ? { environmentId: transcript.environmentId, row: props.entry } : null,
+  );
+  const shown = detail.data?.item ?? (fetches ? null : props.entry.item);
+  const text = shown ? turnItemOutputText(shown) : null;
+  if (text) return <OutputText text={terminalOutputPlainText(text)} />;
+  return (
+    <OutputNote
+      text={
+        detail.error
+          ? gt("Couldn't load output: {error}", { error: detail.error })
+          : fetches && !detail.data
+            ? gt("Loading output…")
+            : isLive(props.entry.item)
+              ? gt("No output yet.")
+              : gt("No output.")
+      }
+    />
+  );
+}
+
+function FileChangeDetail(props: { readonly item: Extract<Item, { type: "file_change" }> }) {
+  const transcript = useChatTranscript();
+  const files = props.item.changes?.length
+    ? props.item.changes.map((change) => change.path)
+    : [props.item.fileName];
+  const diff = props.item.diffStr?.trim() ?? "";
+  return (
+    <View style={styles.detail}>
+      <View style={styles.files}>
+        {files.map((path) => (
+          <MText key={path} variant="footnote" color="secondaryLabel" selectable>
+            {relativePath(path, transcript.workspaceRoot)}
+          </MText>
+        ))}
+      </View>
+      {diff ? (
+        <Well>
+          <DiffText
+            diff={diff.length > DIFF_MAX_CHARS ? `${diff.slice(0, DIFF_MAX_CHARS)}\n…` : diff}
+          />
+        </Well>
+      ) : null}
+    </View>
+  );
+}
+
+function relativePath(path: string, root: string | null): string {
+  if (root && path.startsWith(`${root}/`)) return path.slice(root.length + 1);
+  return path;
+}
+
+function DiffText(props: { readonly diff: string }) {
+  return (
+    <ScrollView style={styles.scroll} nestedScrollEnabled>
+      <Text selectable style={styles.code}>
+        {props.diff.split("\n").map((line, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- a diff's lines never reorder
+          <Text key={index} style={{ color: diffLineColor(line) }}>
+            {index > 0 ? "\n" : ""}
+            {line}
+          </Text>
+        ))}
+      </Text>
+    </ScrollView>
+  );
+}
+
+function diffLineColor(line: string) {
+  if (line.startsWith("+") && !line.startsWith("+++")) return MatterColors.green;
+  if (line.startsWith("-") && !line.startsWith("---")) return MatterColors.red;
+  if (line.startsWith("@@")) return MatterColors.tertiaryLabel;
+  return MatterColors.label;
+}
+
+function QueryDetail(props: {
+  readonly query: string | null;
+  readonly output: string | null;
+  readonly failed: boolean;
+}) {
+  const gt = useGT();
+  return (
+    <Well>
+      {props.query ? (
+        <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+          {props.query}
+        </Text>
+      ) : null}
+      {props.query ? <View style={styles.wellRule} /> : null}
+      {props.output ? (
+        <OutputText text={props.output} tone={props.failed ? "red" : undefined} />
+      ) : (
+        <OutputNote text={gt("No results.")} />
+      )}
+    </Well>
+  );
+}
+
+/** A tool call's arguments, one per line, over what it returned. */
+function ToolDetail(props: {
+  readonly entry: MatterChatCardProps["entry"];
+  readonly item: Extract<Item, { type: "dynamic_tool" }>;
+}) {
+  const call = toolCallLines({ args: props.item.input });
+  return (
+    <Well>
+      {call.args?.map((argument) => (
+        <Text key={argument.key} selectable style={[styles.code, { color: MatterColors.label }]}>
+          <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
+          {argument.text}
+        </Text>
+      ))}
+      {call.argsText ? (
+        <Text selectable style={[styles.code, { color: MatterColors.label }]}>
+          {call.argsText}
+        </Text>
+      ) : null}
+      {call.args || call.argsText ? <View style={styles.wellRule} /> : null}
+      <FetchedOutput entry={props.entry} />
+    </Well>
+  );
+}
+
+function Well(props: { readonly children: ReactNode }) {
+  return <View style={styles.well}>{props.children}</View>;
+}
+
+function OutputText(props: { readonly text: string; readonly tone?: "red" }) {
+  return (
+    <ScrollView style={styles.scroll} nestedScrollEnabled>
+      <Text
+        selectable
+        style={[
+          styles.code,
+          { color: props.tone ? MatterColors.red : MatterColors.secondaryLabel },
+        ]}
+      >
+        {props.text.trimEnd()}
+      </Text>
+    </ScrollView>
+  );
+}
+
+function OutputNote(props: { readonly text: string }) {
+  return (
+    <MText variant="footnote" color="tertiaryLabel">
+      {props.text}
+    </MText>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
+  glyph: { alignItems: "center" },
+  label: { flexShrink: 1, flexGrow: 1 },
+  trailing: { flexShrink: 0 },
+  body: { paddingTop: 2, paddingBottom: 8 },
+  detail: { gap: 6 },
+  files: { gap: 2 },
+  well: {
+    backgroundColor: MatterColors.groupedCell,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  wellRule: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
+  scroll: { maxHeight: WELL_MAX_HEIGHT },
+  code: { fontFamily: MONO, fontSize: 13, lineHeight: 18 },
+});

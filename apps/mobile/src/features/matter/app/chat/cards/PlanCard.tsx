@@ -1,0 +1,298 @@
+import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-parser";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts";
+import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
+import { useGT } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
+import { useQuietThreadShell } from "../../../../../state/entities";
+import { useQuietThreadStructure } from "../../../../../state/use-thread-detail";
+import { keyedMatterPlanSteps } from "../../../cards/matterPlanApproval";
+import { useMatterProposedPlanApprove } from "../../../cards/useMatterPlanApproval.matter";
+import { useChatThread } from "../ChatThreadContext";
+import { useChatTranscript } from "../ChatTranscriptContext";
+import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import {
+  MatterColors,
+  MatterSpace,
+  useMatterGlyphScale,
+  useMatterTint,
+  useMatterTintFill,
+  useMatterTintOnFill,
+} from "../../ui/tokens";
+import { CardHeader, CardSurface } from "./cardSurface";
+import type { MatterChatCardProps } from "./index";
+
+const SHOWN_STEPS = 5;
+
+type PlanItem = Extract<MatterChatCardProps["entry"]["item"], { type: "proposed_plan" }>;
+
+/** A proposed plan: its title, gist and to-dos, the whole plan on a sheet, and Approve. */
+export function PlanCard(props: MatterChatCardProps) {
+  const item = props.entry.item;
+  if (item.type !== "proposed_plan") return null;
+  return <PlanOverview item={item} />;
+}
+
+function PlanOverview(props: { readonly item: PlanItem }) {
+  const gt = useGT();
+  const scale = useMatterGlyphScale();
+  const thread = useChatThread();
+  const shell = useQuietThreadShell(thread);
+  const structure = useQuietThreadStructure(thread);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const { item } = props;
+  const artifact = structure?.projection.plans.find(
+    (plan) => plan.kind === "proposed_plan" && plan.id === item.planId,
+  );
+  const status = item.streaming ? "writing" : (artifact?.status ?? "active");
+  const overview = parseMatterPlanOverview(item.markdown);
+  const steps = keyedMatterPlanSteps(overview.steps);
+  const working = threadRuntimeIsActive(shell?.runtime ?? null);
+  const awaitingUser = shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true;
+  const approvable = status === "active" && !working && !awaitingUser;
+  const caption =
+    status === "writing"
+      ? gt("Writing plan…")
+      : status === "completed"
+        ? gt("Approved", { $context: "a proposed plan the user approved" })
+        : status === "superseded"
+          ? gt("Replaced by a newer plan")
+          : gt("Proposed plan");
+  const tint = status === "completed" ? MatterColors.green : MatterColors.indigo;
+  const title = overview.title ?? gt("Plan", { $context: "noun, an agent's proposed plan" });
+
+  return (
+    <CardSurface>
+      <CardHeader
+        symbol={status === "completed" ? "checkmark" : "list.bullet.clipboard"}
+        tint={tint}
+        title={title}
+        caption={caption}
+      />
+      {overview.summary ? (
+        <MText variant="subheadline" color="secondaryLabel" numberOfLines={3}>
+          {overview.summary}
+        </MText>
+      ) : null}
+      {steps.length > 0 ? (
+        <View style={styles.steps} accessibilityRole="list">
+          {steps.slice(0, SHOWN_STEPS).map(({ key, step }) => (
+            <View key={key} style={styles.step}>
+              <MSymbol
+                name={step.done ? "checkmark.circle.fill" : "circle"}
+                size={16 * Math.min(scale, 1.6)}
+                color={step.done ? "green" : "tertiaryLabel"}
+              />
+              <MText variant="subheadline" style={styles.stepText}>
+                {step.text}
+              </MText>
+            </View>
+          ))}
+          {steps.length > SHOWN_STEPS ? (
+            <MText
+              variant="footnote"
+              color="secondaryLabel"
+              style={{ paddingLeft: 16 * Math.min(scale, 1.6) + 10 }}
+            >
+              {gt("{count, plural, one {# more step} other {# more steps}}", {
+                count: steps.length - SHOWN_STEPS,
+              })}
+            </MText>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.actions}>
+        <CapsuleButton
+          title={gt("View Plan")}
+          variant="tinted"
+          disabled={status === "writing"}
+          onPress={() => {
+            selectionHaptic();
+            setSheetOpen(true);
+          }}
+        />
+        {approvable ? (
+          <PlanApproveButton
+            environmentId={thread.environmentId}
+            planId={item.planId}
+            markdown={item.markdown}
+          />
+        ) : null}
+      </View>
+      <PlanSheet
+        open={sheetOpen}
+        title={title}
+        markdown={item.markdown}
+        onClose={() => setSheetOpen(false)}
+        approve={
+          approvable ? (
+            <PlanApproveButton
+              environmentId={thread.environmentId}
+              planId={item.planId}
+              markdown={item.markdown}
+              onApproved={() => setSheetOpen(false)}
+            />
+          ) : null
+        }
+      />
+    </CardSurface>
+  );
+}
+
+/**
+ * Leaves plan mode and starts building it. Mounted only while the plan can be approved, since
+ * the approval hook reads the whole thread, which changes with every streamed word.
+ */
+function PlanApproveButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly planId: PlanId;
+  readonly markdown: string;
+  readonly onApproved?: () => void;
+}) {
+  const gt = useGT();
+  const [approving, setApproving] = useState(false);
+  const approve = useMatterProposedPlanApprove(props);
+  return (
+    <CapsuleButton
+      title={gt("Approve", { $context: "verb, approves the agent's plan and starts it" })}
+      variant="filled"
+      loading={approving}
+      disabled={approve === null}
+      onPress={() => {
+        if (approve === null || approving) return;
+        setApproving(true);
+        void approve(props.markdown)
+          .then((result) => {
+            if (result._tag === "Success") {
+              successHaptic();
+              props.onApproved?.();
+            } else errorHaptic();
+          })
+          .finally(() => setApproving(false));
+      }}
+    />
+  );
+}
+
+function CapsuleButton(props: {
+  readonly title: string;
+  readonly variant: "filled" | "tinted";
+  readonly loading?: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  const fill = useMatterTintFill();
+  const tintOnFill = useMatterTintOnFill();
+  const filled = props.variant === "filled";
+  const inactive = props.disabled === true || props.loading === true;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.title}
+      accessibilityState={{ disabled: inactive, busy: props.loading === true }}
+      disabled={inactive}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.capsule,
+        { backgroundColor: filled ? fill : MatterColors.fill },
+        { opacity: props.disabled ? 0.4 : pressed ? 0.7 : 1 },
+      ]}
+    >
+      {props.loading ? (
+        <ActivityIndicator color={filled ? MatterColors.white : tintOnFill} />
+      ) : (
+        <MText
+          variant="body"
+          weight="600"
+          align="center"
+          style={{ color: filled ? MatterColors.white : tintOnFill }}
+        >
+          {props.title}
+        </MText>
+      )}
+    </Pressable>
+  );
+}
+
+/** The whole plan on a page sheet, as Mail opens a message: Done to close, Approve beside it. */
+function PlanSheet(props: {
+  readonly open: boolean;
+  readonly title: string;
+  readonly markdown: string;
+  readonly onClose: () => void;
+  readonly approve: ReactNode;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const insets = useSafeAreaInsets();
+  const transcript = useChatTranscript();
+  return (
+    <Modal
+      visible={props.open}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={props.onClose}
+    >
+      <View style={[styles.sheet, { backgroundColor: MatterColors.groupedCell }]}>
+        <View style={styles.sheetBar}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={props.onClose}
+            hitSlop={8}
+            style={({ pressed }) => [styles.sheetDone, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <MText variant="body" weight="600" style={{ color: tint }}>
+              {gt("Done", { $context: "closes a sheet" })}
+            </MText>
+          </Pressable>
+        </View>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={[styles.sheetBody, { paddingBottom: insets.bottom + 24 }]}
+        >
+          <MText variant="title2" accessibilityRole="header">
+            {props.title}
+          </MText>
+          <SelectableMarkdownText
+            markdown={stripDisplayedPlanMarkdown(props.markdown)}
+            textStyle={transcript.markdownStyle}
+            {...transcript.links}
+          />
+          {props.approve ? <View style={styles.sheetApprove}>{props.approve}</View> : null}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  steps: { gap: 8 },
+  step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  stepText: { flex: 1 },
+  actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  capsule: {
+    minHeight: MatterSpace.hit,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    flexGrow: 1,
+    flexBasis: 120,
+  },
+  sheet: { flex: 1 },
+  sheetBar: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  sheetDone: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
+  sheetBody: { paddingHorizontal: 20, gap: 16 },
+  sheetApprove: { flexDirection: "row", paddingTop: 8 },
+});
