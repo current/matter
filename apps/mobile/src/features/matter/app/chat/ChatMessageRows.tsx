@@ -1,0 +1,662 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
+import type { MessageId, TurnItemId } from "@t3tools/contracts";
+import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
+import * as DateTime from "effect/DateTime";
+import { Atom } from "effect/reactivity";
+import type { SFSymbol } from "expo-symbols";
+import { useGT, useMessages } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { DynamicColorIOS, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  FadeIn,
+  ReduceMotion,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  type EntryExitAnimationFunction,
+} from "react-native-reanimated";
+
+import { Menu } from "../../../../components/ui/Menu";
+import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
+import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
+import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
+import { withChipIcon } from "../../../../native/useEnrichedLinkVariants";
+import { useLiveThreadLinkLabels, useThreadChipIcons } from "../../../../state/entities";
+import { useModelMentions } from "../../../../state/model-mentions";
+import { useLinkedEnvironments } from "../../../../state/peerLinks";
+import { environmentThreadDetails } from "../../../../state/threads";
+import { MatterReplyHighlight } from "../../replies/MatterReplyHighlight.matter";
+import { MatterSentReplyHeader } from "../../replies/MatterSentReplyHeader.matter";
+import { matterReplyBubbleText, replyToMatterMessage } from "../../replies/matterReplies";
+import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
+import { MATTER_CHAT_CARDS } from "./cards";
+import { ChatAttachments } from "./ChatAttachments";
+import { isFreshMs, useChatTranscript } from "./ChatTranscriptContext";
+import {
+  MATTER_ASSISTANT_FADE,
+  MATTER_REDUCED_FADE_MS,
+  MATTER_SPRING,
+  useMatterMotion,
+} from "./chatMotion";
+import type {
+  ChatAssistantItem,
+  ChatPendingMessage,
+  ChatRow,
+  ChatTurnEntry,
+  ChatUserItem,
+  ChatWorkGroup,
+} from "./chatTranscriptRows";
+import { selectionHaptic } from "../ui/haptics";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, MatterSpace } from "../ui/tokens";
+
+/** Messages' incoming grey: a step off the page in light mode, a lifted grey in dark. */
+const BUBBLE_COLOR = DynamicColorIOS({ light: "#E9E9EB", dark: "#262628" });
+const BUBBLE_MAX_FRACTION = 0.8;
+const BUBBLE_FOLD_LINES = 14;
+const BUBBLE_FOLD_CHARS = 900;
+/** Glyphs in the action row sit on the text edge; their 44pt targets reach past it. */
+const ACTION_GLYPH = 17;
+const ACTION_INSET = (MatterSpace.hit - ACTION_GLYPH) / 2;
+
+const NO_TEXT_ATOM = Atom.make<string | null>(null);
+
+/** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
+export function ChatRowView(props: { readonly row: ChatRow }) {
+  const { row } = props;
+  const { margin, columnWidth } = useChatTranscript();
+  const frame = { paddingHorizontal: margin };
+  const column = { width: columnWidth, alignSelf: "center" as const };
+  switch (row.kind) {
+    case "user":
+      return (
+        <View style={[frame, styles.userFrame]}>
+          <View style={column}>
+            <ChatUserRow
+              messageId={row.item.messageId}
+              itemId={row.item.id}
+              text={row.item.text}
+              context={row.item.context}
+              attachments={row.item.attachments}
+              scheduledTaskId={row.item.scheduledTaskId}
+              startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
+              pending={null}
+            />
+          </View>
+        </View>
+      );
+    case "pending":
+      return (
+        <View style={[frame, styles.userFrame]}>
+          <View style={column}>
+            <ChatUserRow
+              messageId={row.message.messageId as MessageId}
+              itemId={null}
+              text={row.message.text}
+              context={undefined}
+              attachments={[]}
+              scheduledTaskId={undefined}
+              startedAtMs={row.message.createdAtMs}
+              pending={row.message}
+            />
+          </View>
+        </View>
+      );
+    case "assistant":
+      return (
+        <View style={[frame, styles.assistantFrame]}>
+          <View style={column}>
+            <ChatAssistantRow item={row.item} final={row.final} />
+          </View>
+        </View>
+      );
+    case "card":
+      return (
+        <View style={[frame, styles.cardFrame]}>
+          <View style={column}>
+            <ChatCard entry={row.entry} />
+          </View>
+        </View>
+      );
+    case "work-group":
+      return (
+        <View style={frame}>
+          <View style={column}>
+            <ChatWorkGroupHeader group={row.group} />
+          </View>
+        </View>
+      );
+    case "work":
+      return (
+        <View style={[frame, row.last ? styles.workLast : null]}>
+          <View style={column}>
+            <ChatWorkRow entry={row.entry} />
+          </View>
+        </View>
+      );
+  }
+}
+
+/**
+ * A sent message rises into place from where the composer was and settles; under Reduce Motion
+ * it fades. It animates only when it is new, never when scrolled back into view.
+ */
+function userEntering(reduced: boolean) {
+  if (reduced) return FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+  const rise: EntryExitAnimationFunction = () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: 18 }, { scale: 0.98 }] },
+      animations: {
+        opacity: withTiming(1, { duration: 160, reduceMotion: ReduceMotion.Never }),
+        transform: [
+          { translateY: withSpring(0, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }) },
+          { scale: withSpring(1, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }) },
+        ],
+      },
+    };
+  };
+  return rise;
+}
+
+function assistantEntering(reduced: boolean) {
+  return reduced
+    ? FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never)
+    : FadeIn.duration(MATTER_ASSISTANT_FADE.duration)
+        .easing(MATTER_ASSISTANT_FADE.easing)
+        .reduceMotion(ReduceMotion.Never);
+}
+
+function plainMessageText(text: string): string {
+  return composerFileLinksToPlainText(
+    replaceComposerContextReferences(text, (reference) => reference.label),
+  );
+}
+
+/**
+ * The reader's own message, or one the outbox still holds. Both draw here so the row stays
+ * mounted when the server takes the message, and its entrance never replays.
+ */
+function ChatUserRow(props: {
+  readonly messageId: MessageId;
+  readonly itemId: TurnItemId | null;
+  readonly text: string;
+  readonly context: ChatUserItem["context"];
+  readonly attachments: ChatUserItem["attachments"];
+  readonly scheduledTaskId: ChatUserItem["scheduledTaskId"];
+  readonly startedAtMs: number;
+  readonly pending: ChatPendingMessage | null;
+}) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const { reduced } = useMatterMotion();
+  const [enters] = useState(() => props.pending !== null || isFreshMs(props.startedAtMs));
+  const [expanded, setExpanded] = useState(false);
+  const presentation = resolveUserMessagePresentation({
+    role: "user",
+    text: props.text,
+    context: props.context,
+    scheduledTaskId: props.scheduledTaskId,
+  });
+  const sender =
+    presentation.attribution === "guest"
+      ? (presentation.guestName ?? gt("Guest"))
+      : presentation.attribution === "automation"
+        ? gt("Automation", { $context: "label above a chat message a scheduled task sent" })
+        : presentation.attribution === "agent"
+          ? gt("Agent", { $context: "label above a chat message another agent sent" })
+          : presentation.attribution === "t3code"
+            ? gt("Sent by T3 Code")
+            : null;
+  const bubbleText = plainMessageText(
+    matterReplyBubbleText(presentation.text, props.context),
+  ).trim();
+  const bubbleWidth = Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION);
+  const long =
+    bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
+  const folded = long && !expanded;
+  const canReply = transcript.canReply && props.pending === null;
+  const actions = [
+    { id: "copy", title: gt("Copy"), image: "doc.on.doc" },
+    ...(canReply ? [{ id: "reply", title: gt("Reply"), image: "arrowshape.turn.up.left" }] : []),
+  ];
+  const caption =
+    props.pending === null
+      ? null
+      : transcript.working
+        ? gt("Queued", { $context: "a sent chat message waiting for the running turn to end" })
+        : gt("Sending…");
+  const pendingAttachments = props.pending?.attachmentCount ?? 0;
+
+  return (
+    <Animated.View style={styles.userRow} {...(enters ? { entering: userEntering(reduced) } : {})}>
+      <MatterReplyHighlight messageId={props.messageId} />
+      {props.attachments.length > 0 ? (
+        <ChatAttachments
+          environmentId={transcript.environmentId}
+          attachments={props.attachments}
+          width={Math.min(bubbleWidth, 300)}
+          align="trailing"
+          onPreview={transcript.onPreview}
+        />
+      ) : null}
+      {sender !== null ? (
+        <MText variant="footnote" color="secondaryLabel" numberOfLines={1} style={styles.caption}>
+          {sender}
+        </MText>
+      ) : null}
+      <MatterSentReplyHeader text={props.text} context={props.context} />
+      {bubbleText.length > 0 ? (
+        <Menu
+          shouldOpenOnLongPress
+          actions={actions}
+          onPressAction={({ nativeEvent }) => {
+            if (nativeEvent.event === "copy") copyTextWithHaptic(bubbleText);
+            if (nativeEvent.event === "reply" && props.itemId !== null) {
+              selectionHaptic();
+              replyToMatterMessage({
+                role: "user",
+                environmentId: transcript.environmentId,
+                threadId: transcript.threadId,
+                messageId: props.messageId,
+                itemId: props.itemId,
+                text: bubbleText,
+              });
+            }
+          }}
+        >
+          <Pressable
+            accessibilityRole="text"
+            accessibilityHint={gt("Touch and hold for Copy and Reply")}
+            style={[styles.bubble, { maxWidth: bubbleWidth }]}
+          >
+            <Text
+              style={[
+                styles.bubbleText,
+                {
+                  fontSize: transcript.markdownStyle.fontSize,
+                  lineHeight: transcript.markdownStyle.lineHeight,
+                  fontFamily: transcript.markdownStyle.fontFamily,
+                },
+              ]}
+              {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
+            >
+              {bubbleText}
+            </Text>
+            {long ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+                onPress={() => {
+                  selectionHaptic();
+                  setExpanded((open) => !open);
+                }}
+                style={styles.foldButton}
+              >
+                <MText variant="subheadline" weight="600" color="blue">
+                  {folded ? gt("Show more") : gt("Show less")}
+                </MText>
+              </Pressable>
+            ) : null}
+          </Pressable>
+        </Menu>
+      ) : null}
+      {caption !== null ? (
+        <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
+          {pendingAttachments > 0
+            ? gt("{status} · {count, plural, one {# attachment} other {# attachments}}", {
+                status: caption,
+                count: pendingAttachments,
+              })
+            : caption}
+        </MText>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/** An assistant reply. While it streams, only this row reads the live text. */
+function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly final: boolean }) {
+  const transcript = useChatTranscript();
+  const { reduced } = useMatterMotion();
+  const { item } = props;
+  const [enters] = useState(
+    () => item.streaming || isFreshMs(DateTime.toEpochMillis(item.startedAt ?? item.updatedAt)),
+  );
+  const liveText = useAtomValue(
+    item.streaming
+      ? environmentThreadDetails.assistantMessageTextAtom(
+          { environmentId: transcript.environmentId, threadId: transcript.threadId },
+          item.id,
+        )
+      : NO_TEXT_ATOM,
+  );
+  const text = liveText ?? item.text;
+  return (
+    <Animated.View {...(enters ? { entering: assistantEntering(reduced) } : {})}>
+      <MatterReplyHighlight messageId={item.messageId} />
+      {text.trim().length > 0 ? (
+        <MatterStreamingMessageScope streaming={item.streaming} imageWidth={transcript.columnWidth}>
+          <ChatAssistantMarkdown markdown={text} />
+        </MatterStreamingMessageScope>
+      ) : null}
+      {(item.attachments?.length ?? 0) > 0 ? (
+        <View style={styles.assistantAttachments}>
+          <ChatAttachments
+            environmentId={transcript.environmentId}
+            attachments={item.attachments ?? []}
+            width={Math.min(transcript.columnWidth, 360)}
+            align="leading"
+            onPreview={transcript.onPreview}
+          />
+        </View>
+      ) : null}
+      {props.final ? <ChatReplyActions item={item} text={text} /> : null}
+    </Animated.View>
+  );
+}
+
+function ChatAssistantMarkdown(props: { readonly markdown: string }) {
+  const transcript = useChatTranscript();
+  const m = useMessages();
+  const { environmentId } = transcript;
+  const markdown = useLiveThreadLinkLabels(
+    props.markdown,
+    environmentId,
+    useLinkedEnvironments(
+      hasThreadLinks(props.markdown) ? environmentId : null,
+      hasThreadLinks(props.markdown)
+        ? threadLinkRefs(props.markdown, environmentId).map((ref) => ref.environmentId)
+        : [],
+    ),
+  );
+  const models = useModelMentions(environmentId, markdown);
+  const chipIcons = useThreadChipIcons(environmentId, markdown);
+  const links = {
+    ...transcript.links,
+    linkCustomization: (href: string) =>
+      withChipIcon(transcript.links.linkCustomization?.(href), chipIcons.get(href)),
+  };
+  return splitMarkdownDetails(markdown, m).map((block) =>
+    block.kind === "details" ? (
+      <ChatDetailsFold
+        key={`details:${block.sourceOffset}`}
+        summary={block.summary}
+        initiallyOpen={block.open}
+      >
+        <SelectableMarkdownText
+          markdown={renderCodexInlineDirectivesAsMarkdown(block.body)}
+          textStyle={transcript.markdownStyle}
+          models={models}
+          {...links}
+        />
+      </ChatDetailsFold>
+    ) : block.markdown.trim().length > 0 ? (
+      <SelectableMarkdownText
+        key={`markdown:${block.sourceOffset}`}
+        markdown={renderCodexInlineDirectivesAsMarkdown(block.markdown)}
+        textStyle={transcript.markdownStyle}
+        models={models}
+        {...links}
+      />
+    ) : null,
+  );
+}
+
+/** A `<details>` block in a reply, folded the way the reply asked. */
+function ChatDetailsFold(props: {
+  readonly summary: string;
+  readonly initiallyOpen: boolean;
+  readonly children: ReactNode;
+}) {
+  const [open, setOpen] = useState(props.initiallyOpen);
+  return (
+    <View style={styles.details}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.summary}
+        accessibilityState={{ expanded: open }}
+        onPress={() => {
+          selectionHaptic();
+          setOpen((value) => !value);
+        }}
+        style={({ pressed }) => [styles.detailsSummary, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <DisclosureChevron open={open} />
+        <MText variant="subheadline" weight="500" style={styles.flexText}>
+          {props.summary}
+        </MText>
+      </Pressable>
+      {open ? props.children : null}
+    </View>
+  );
+}
+
+/** Copy, Reply and Share under the reply that ends a turn. */
+function ChatReplyActions(props: { readonly item: ChatAssistantItem; readonly text: string }) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const { item, text } = props;
+  if (text.trim().length === 0) return null;
+  return (
+    <View style={styles.actions}>
+      <ActionButton
+        symbol="doc.on.doc"
+        label={gt("Copy message")}
+        onPress={() => copyTextWithHaptic(text)}
+      />
+      {transcript.canReply ? (
+        <ActionButton
+          symbol="arrowshape.turn.up.left"
+          label={gt("Reply")}
+          onPress={() => {
+            selectionHaptic();
+            replyToMatterMessage({
+              role: "assistant",
+              environmentId: transcript.environmentId,
+              threadId: transcript.threadId,
+              messageId: item.messageId,
+              itemId: item.id,
+              text,
+            });
+          }}
+        />
+      ) : null}
+      <ActionButton
+        symbol="square.and.arrow.up"
+        label={gt("Share response")}
+        onPress={() => {
+          selectionHaptic();
+          Share.share({ message: text }).catch((cause: unknown) =>
+            console.error("Failed to share response.", cause),
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+function ActionButton(props: {
+  readonly symbol: SFSymbol;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.actionButton, { opacity: pressed ? 0.4 : 1 }]}
+    >
+      <MSymbol name={props.symbol} size={ACTION_GLYPH} color="secondaryLabel" />
+    </Pressable>
+  );
+}
+
+function ChatCard(props: { readonly entry: ChatTurnEntry }) {
+  const transcript = useChatTranscript();
+  const Card = MATTER_CHAT_CARDS[props.entry.item.type];
+  if (!Card) return null;
+  return (
+    <Card
+      itemId={props.entry.item.id}
+      environmentId={transcript.environmentId}
+      threadId={transcript.threadId}
+      entry={props.entry}
+    />
+  );
+}
+
+/** "Worked for 2m 14s": a turn's thinking and tool calls, folded into one line. */
+function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
+  const gt = useGT();
+  const m = useMessages();
+  const transcript = useChatTranscript();
+  const { group } = props;
+  const label = group.live
+    ? gt("Working")
+    : gt("Worked for {duration}", {
+        duration: formatDuration(Math.max(0, group.endedAtMs - group.startedAtMs), m),
+      });
+  const steps = gt("{count, plural, one {# step} other {# steps}}", { count: group.count });
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${steps}`}
+      accessibilityState={{ expanded: group.open }}
+      onPress={() => {
+        selectionHaptic();
+        transcript.onToggleGroup(group.key, !group.open);
+      }}
+      style={({ pressed }) => [styles.groupHeader, { opacity: pressed ? 0.55 : 1 }]}
+    >
+      <MText variant="subheadline" color="secondaryLabel" numberOfLines={1} style={styles.flexText}>
+        {label}
+        <MText variant="subheadline" color="tertiaryLabel">
+          {"  "}
+          {steps}
+        </MText>
+      </MText>
+      <DisclosureChevron open={group.open} />
+    </Pressable>
+  );
+}
+
+/** A disclosure chevron that turns when its fold opens; it rests the rest of the time. */
+function DisclosureChevron(props: { readonly open: boolean }) {
+  const { reduced } = useMatterMotion();
+  const { open } = props;
+  const turn = useAnimatedStyle(() => ({
+    transform: [
+      {
+        rotate: reduced
+          ? open
+            ? "90deg"
+            : "0deg"
+          : withSpring(open ? "90deg" : "0deg", {
+              ...MATTER_SPRING,
+              reduceMotion: ReduceMotion.Never,
+            }),
+      },
+    ],
+  }));
+  return (
+    <Animated.View style={[styles.chevron, turn]}>
+      <MSymbol name="chevron.right" size={12} weight="semibold" color="tertiaryLabel" />
+    </Animated.View>
+  );
+}
+
+const WORK_GLYPHS: Readonly<Record<string, SFSymbol>> = {
+  reasoning: "lightbulb",
+  command_execution: "terminal",
+  file_change: "pencil",
+  file_search: "doc.text.magnifyingglass",
+  web_search: "globe",
+  dynamic_tool: "wrench.and.screwdriver",
+};
+
+/** One step inside an open group: package C's card for it, or its title on one line. */
+function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
+  const transcript = useChatTranscript();
+  const { item } = props.entry;
+  const Card = MATTER_CHAT_CARDS[item.type];
+  if (Card) {
+    return (
+      <Card
+        itemId={item.id}
+        environmentId={transcript.environmentId}
+        threadId={transcript.threadId}
+        entry={props.entry}
+      />
+    );
+  }
+  const running = item.status === "pending" || item.status === "running";
+  return (
+    <View style={styles.workRow} accessible accessibilityLabel={item.title ?? undefined}>
+      <MSymbol
+        name={WORK_GLYPHS[item.type] ?? "circle.dotted"}
+        size={13}
+        color={running ? "label" : "tertiaryLabel"}
+      />
+      <MText
+        variant="footnote"
+        color={running ? "label" : "secondaryLabel"}
+        numberOfLines={1}
+        style={styles.flexText}
+      >
+        {item.title}
+      </MText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  userFrame: { paddingTop: 14, paddingBottom: 6 },
+  assistantFrame: { paddingTop: 6, paddingBottom: 10 },
+  cardFrame: { paddingVertical: 6 },
+  workLast: { paddingBottom: 6 },
+  userRow: { alignItems: "flex-end", gap: 6, transformOrigin: "right bottom" },
+  bubble: {
+    backgroundColor: BUBBLE_COLOR,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  bubbleText: { color: MatterColors.label },
+  foldButton: { alignSelf: "flex-start", paddingTop: 6 },
+  caption: { paddingRight: 4 },
+  assistantAttachments: { paddingTop: 8 },
+  details: { paddingVertical: 4 },
+  detailsSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: MatterSpace.hit,
+  },
+  flexText: { flexShrink: 1 },
+  actions: { flexDirection: "row", marginLeft: -ACTION_INSET, marginTop: 2, marginBottom: -8 },
+  actionButton: {
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  groupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: MatterSpace.hit,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  chevron: { width: 12, height: 12, alignItems: "center", justifyContent: "center" },
+  workRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
+});
