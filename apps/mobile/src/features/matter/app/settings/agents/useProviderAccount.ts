@@ -204,18 +204,10 @@ export function useProviderAccount(environment: SettingsTarget, provider: Server
     },
     openSignInPage: async () => {
       if (url === null) return;
-      try {
-        if (
-          interaction?.type === "browser" &&
-          interaction.requiresConsent &&
-          !(await send({ type: "browser", action: "accept" }))
-        )
-          return;
-        if (!(await tryOpenExternalUrl(url, "provider-auth")))
-          setError(gt("Could not open the sign-in page."));
-      } catch {
-        setError(gt("Could not open the sign-in page."));
-      }
+      const needsConsent = interaction?.type === "browser" && interaction.requiresConsent;
+      if (needsConsent && !(await send({ type: "browser", action: "accept" }))) return;
+      const opened = await tryOpenExternalUrl(url, "provider-auth").catch(() => false);
+      if (!opened) setError(gt("Could not open the sign-in page."));
     },
     openDocs: () => {
       const docs = provider.setup?.documentationUrl;
