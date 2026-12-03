@@ -1,0 +1,206 @@
+import type { MenuAction } from "@react-native-menu/menu";
+import {
+  isPickableProjectMember,
+  isRepositoryRootProject,
+} from "@t3tools/client-runtime/state/project-grouping";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react-native";
+
+import { m, type MessageResolver } from "../../../../i18n/messages";
+import { scopedProjectKey } from "../../../../lib/scopedEntities";
+import type { HomeProjectScope } from "../../../home/homeThreadList";
+
+type WorkspaceMode = "local" | "worktree";
+
+const PROJECT_ACTION_PREFIX = "project:";
+export const DRAFT_WORKSPACE_ACTION = {
+  local: "workspace:local",
+  worktree: "workspace:worktree",
+} as const;
+
+const DRAFT_MENU_COPY = {
+  project: msg("Project", { $context: "composer menu row choosing a new thread's project" }),
+  workspace: msg("Workspace", {
+    $context: "composer menu row choosing where a new thread runs: local checkout or worktree",
+  }),
+  local: msg("Local"),
+  worktree: msg("Worktree"),
+} as const;
+
+/** A + menu action from the draft's project rows, parsed; null for any other action. */
+export type DraftProjectAction =
+  | { readonly kind: "project"; readonly projectKey: string }
+  | { readonly kind: "workspace"; readonly mode: WorkspaceMode };
+
+export function parseDraftProjectAction(actionId: string): DraftProjectAction | null {
+  if (actionId === DRAFT_WORKSPACE_ACTION.local) return { kind: "workspace", mode: "local" };
+  if (actionId === DRAFT_WORKSPACE_ACTION.worktree) return { kind: "workspace", mode: "worktree" };
+  if (!actionId.startsWith(PROJECT_ACTION_PREFIX)) return null;
+  const projectKey = actionId.slice(PROJECT_ACTION_PREFIX.length);
+  return projectKey.length > 0 ? { kind: "project", projectKey } : null;
+}
+
+/** The project's name as the project list shows it: its group's title, else its own. */
+export function draftProjectLabel(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  project: Pick<EnvironmentProject, "environmentId" | "id" | "title">,
+): string {
+  const scope = scopes.find((candidate) =>
+    candidate.projectRefs.some(
+      (ref) => ref.environmentId === project.environmentId && ref.projectId === project.id,
+    ),
+  );
+  return scope?.title ?? project.title;
+}
+
+/**
+ * The project a Home draft starts in: the one last used for a new thread, else the most recently
+ * active group's open copy (on a connected machine, a repository root first). Only projects on
+ * `environmentId` count when it is set; scratch projects only when nothing else is open.
+ */
+export function chooseHomeDraftProject(input: {
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  /** Most recently active first. */
+  readonly scopes: ReadonlyArray<HomeProjectScope>;
+  readonly environmentId: EnvironmentId | null;
+  readonly connectedEnvironmentIds: ReadonlySet<EnvironmentId>;
+  /** The saved mobile preferences, when loaded. */
+  readonly preferences:
+    | {
+        readonly useLastProjectForNewThreads?: boolean | undefined;
+        readonly lastThreadProject?:
+          | { readonly environmentId: string; readonly projectId: string }
+          | undefined;
+      }
+    | undefined;
+  readonly isScratch: (project: EnvironmentProject) => boolean;
+}): EnvironmentProject | null {
+  const eligible = (project: EnvironmentProject) =>
+    isPickableProjectMember(project) &&
+    (input.environmentId === null || project.environmentId === input.environmentId);
+  const remembered = input.preferences?.lastThreadProject;
+  const last =
+    input.preferences?.useLastProjectForNewThreads === false || remembered === undefined
+      ? undefined
+      : input.projects.find(
+          (project) =>
+            project.environmentId === remembered.environmentId &&
+            project.id === remembered.projectId,
+        );
+  if (last && eligible(last)) return last;
+
+  const rank = (project: EnvironmentProject) =>
+    (input.connectedEnvironmentIds.has(project.environmentId) ? 0 : 2) +
+    (isRepositoryRootProject(project) ? 0 : 1);
+  const pick = (scope: HomeProjectScope) =>
+    scope.projects.filter(eligible).sort((left, right) => rank(left) - rank(right))[0];
+  const open = input.scopes.filter((scope) => !scope.archived);
+  for (const scratch of [false, true]) {
+    for (const scope of open) {
+      const project = pick(scope);
+      if (project && input.isScratch(project) === scratch) return project;
+    }
+  }
+  return null;
+}
+
+function projectChoice(
+  project: EnvironmentProject,
+  title: string,
+  selected: { readonly environmentId: EnvironmentId; readonly id: string } | null,
+  disabled: boolean,
+): MenuAction {
+  const isCurrent =
+    selected !== null &&
+    selected.environmentId === project.environmentId &&
+    selected.id === project.id;
+  return {
+    id: `${PROJECT_ACTION_PREFIX}${scopedProjectKey(project.environmentId, project.id)}`,
+    title,
+    state: isCurrent ? "on" : "off",
+    attributes: disabled && !isCurrent ? { disabled: true } : undefined,
+  };
+}
+
+/**
+ * The draft's project and workspace as one inline + menu section. Projects list in the order of
+ * their groups (most recently active first); with several machines each machine is a submenu,
+ * as Mail groups mailboxes by account.
+ */
+export function buildDraftProjectMenuActions(
+  input: {
+    readonly scopes: ReadonlyArray<HomeProjectScope>;
+    readonly selectedProject: EnvironmentProject | null;
+    readonly projectLabel: string;
+    /** Machine names by environment, for the per-machine submenus. */
+    readonly machineLabels: ReadonlyMap<EnvironmentId, string>;
+    readonly workspaceMode: WorkspaceMode;
+    readonly canChooseWorkspace: boolean;
+    readonly disabled: boolean;
+  },
+  resolve: MessageResolver = m,
+): MenuAction[] {
+  const selected = input.selectedProject;
+  const byMachine = new Map<EnvironmentId, MenuAction[]>();
+  for (const scope of input.scopes) {
+    if (scope.archived) continue;
+    const open = scope.projects.filter(isPickableProjectMember);
+    for (const project of open) {
+      const sameMachine = open.filter(
+        (candidate) => candidate.environmentId === project.environmentId,
+      );
+      const title = sameMachine.length > 1 ? project.title : scope.title;
+      const choices = byMachine.get(project.environmentId) ?? [];
+      choices.push(projectChoice(project, title, selected, input.disabled));
+      byMachine.set(project.environmentId, choices);
+    }
+  }
+  const projects: MenuAction[] =
+    byMachine.size <= 1
+      ? [...byMachine.values()].flat()
+      : [...byMachine.entries()].map(([environmentId, choices]) => {
+          const isCurrent = selected?.environmentId === environmentId;
+          return {
+            id: `machine:${environmentId}`,
+            title: input.machineLabels.get(environmentId) ?? String(environmentId),
+            ...(isCurrent ? { subtitle: input.projectLabel } : {}),
+            state: isCurrent ? ("on" as const) : ("off" as const),
+            subactions: choices,
+          };
+        });
+
+  const workspaceDisabled = input.disabled || !input.canChooseWorkspace || selected === null;
+  const workspaceChoice = (mode: WorkspaceMode): MenuAction => ({
+    id: DRAFT_WORKSPACE_ACTION[mode],
+    title: resolve(DRAFT_MENU_COPY[mode]),
+    image: mode === "local" ? "folder" : "arrow.triangle.branch",
+    state: mode === input.workspaceMode ? "on" : "off",
+  });
+
+  return [
+    {
+      id: "section:project",
+      title: "",
+      displayInline: true,
+      subactions: [
+        {
+          id: "project",
+          title: resolve(DRAFT_MENU_COPY.project),
+          subtitle: input.projectLabel,
+          image: "folder",
+          attributes: input.disabled || projects.length === 0 ? { disabled: true } : undefined,
+          subactions: projects,
+        },
+        {
+          id: "workspace",
+          title: resolve(DRAFT_MENU_COPY.workspace),
+          subtitle: resolve(DRAFT_MENU_COPY[input.workspaceMode]),
+          image: "arrow.triangle.branch",
+          attributes: workspaceDisabled ? { disabled: true } : undefined,
+          subactions: [workspaceChoice("local"), workspaceChoice("worktree")],
+        },
+      ],
+    },
+  ];
+}

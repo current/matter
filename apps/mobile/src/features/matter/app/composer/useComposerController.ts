@@ -1,0 +1,806 @@
+import { useAtomValue } from "@effect/atom-react";
+import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
+import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
+import { composerRunsDraftLocally } from "@t3tools/client-runtime/state/composer-dispatch";
+import { resolveInteractionModeSend } from "@t3tools/client-runtime/matter/interaction-mode";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@t3tools/contracts";
+import {
+  collectProviderUsageLimits,
+  hasProviderUsageLimits,
+  isUsageLimitsCommand,
+} from "@t3tools/shared/usageLimits";
+import { formatTokens } from "@t3tools/shared/usageFormat";
+import { useNavigation } from "@react-navigation/native";
+import { AsyncResult } from "effect/reactivity";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { useRef, useState, type RefObject } from "react";
+import { Keyboard } from "react-native";
+import { KeyboardController } from "react-native-keyboard-controller";
+
+import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
+import * as Dialog from "../../../../components/ui/Dialog";
+import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal";
+import type { VideoPreviewSource } from "../../../../components/ui/VideoPreviewModal";
+import { composerAttachmentUploadKey } from "../../../../lib/composerAttachmentUploadQueue";
+import type { ComposerDocumentAttachment } from "../../../../lib/composerContext";
+import { composerImageGallery } from "../../../../lib/composerImageGallery";
+import {
+  composerStripAttachments,
+  type DraftComposerFileAttachment,
+} from "../../../../lib/composerImages";
+import { filePreviewGallery } from "../../../../lib/filePreviewGallery";
+import { buildModelOptions } from "../../../../lib/modelOptions";
+import { keptQueuedEditAttachments } from "../../../../state/queued-run-edit";
+import {
+  composerAttachmentUploadBlockReason,
+  composerAttachmentsStillUploading,
+  composerAttachmentUploadsAtom,
+} from "../../../../state/composer-attachment-uploads";
+import { useProject, useVisibleThreadShells } from "../../../../state/entities";
+import { useMentionableEnvironments } from "../../../../state/environments";
+import { useLinkedEnvironments } from "../../../../state/peerLinks";
+import { serverEnvironment } from "../../../../state/server";
+import { useAtomCommand } from "../../../../state/use-atom-command";
+import {
+  composerContextImportsAtom,
+  countComposerDraftAttachmentsAfterSelection,
+  getComposerDraftSnapshot,
+  setComposerDraftText,
+  useComposerDraft,
+  useComposerDraftResetGeneration,
+} from "../../../../state/use-composer-drafts";
+import { armAgentAwarenessLiveActivityForLocalWork } from "../../../agent-awareness/remoteRegistration";
+import { fileRoutePathSegments } from "../../../files/filePath";
+import { resolveComposerSendPresentation } from "../../../threads/composerSendPresentation";
+import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
+import { useComposerCommandMenu } from "../../../threads/use-composer-command-menu";
+import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
+import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
+import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
+import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
+import { tapHaptic } from "../ui/haptics";
+import { COMPOSER_SUPPORTS_CAMERA, takeComposerPhoto } from "./composerCamera";
+import {
+  PLUS_ACTION,
+  buildModeMenuActions,
+  buildModelMenuActions,
+  buildPlusMenuActions,
+  composerModelLabel,
+  modeForAction,
+  modelForAction,
+  permissionsForAction,
+  resolveCircleKind,
+  withoutContextTokens,
+  type PlusMenuModel,
+  type PlusMenuPermissions,
+} from "./composerLogic";
+import type { ComposerSource, ComposerThreadRef } from "./composerSource";
+import type { ComposerThreadState } from "./useThreadComposerSource";
+
+const NO_MACHINES: never[] = [];
+// How long the circle keeps the arrow after a send when no run is reported.
+const RUN_REPORT_WAIT_MS = 4000;
+
+const FOLLOW_UP_ACTION_LABEL = {
+  queue: msg("Queue", { $context: "verb, send after the current turn" }),
+  steer: msg("Steer now"),
+  restart: msg("Restart turn"),
+} as const;
+
+const FOLLOW_UP_ACTION_SUBTITLE = {
+  queue: msg("Run after the current turn"),
+  steer: msg("Interrupt what the agent is doing"),
+  restart: msg("Start the turn over with this message"),
+} as const;
+
+/**
+ * Everything the composer card does, for an existing thread or a new-thread draft: the draft,
+ * the editor's paste and send, dictation, `/` `@` `$` suggestions, the + menu and row 2's chips
+ * and circle. The source decides where state lives and where a send goes.
+ */
+export function useComposerController(input: {
+  readonly source: ComposerSource;
+  readonly thread: ComposerThreadState | null;
+  readonly hidden: boolean;
+  readonly editorRef: RefObject<ComposerEditorHandle | null>;
+  readonly onSendStart: () => void;
+  readonly onSent: (closingKeyboard: boolean, thread: ComposerThreadRef) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const navigation = useNavigation();
+  const { source, thread } = input;
+  const draftKey = source.draftKey;
+  const environmentId = source.environmentId;
+  const readResetGeneration = useComposerDraftResetGeneration(draftKey);
+  const draft = useComposerDraft(draftKey);
+  const queuedEdit = thread?.queuedEdit ?? null;
+  const queuedEditAttachments =
+    queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit.edit, draft.context);
+  const hasContent =
+    draft.text.trim().length > 0 ||
+    draft.attachments.length > 0 ||
+    queuedEditAttachments.length > 0;
+  const connected = source.connectionState === "connected";
+
+  const pendingPastedTextRef = useRef(0);
+  const pendingNativeImagePasteRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const runWaitRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [pendingImageCount, setPendingImageCount] = useState(0);
+  const [pendingPastedTextCount, setPendingPastedTextCount] = useState(0);
+  const [resumingQueue, setResumingQueue] = useState(false);
+  // From a send until the thread reports its run, the circle keeps the arrow: the draft has
+  // cleared before stop is offered, and Voice Mode would flash between the two.
+  const [awaitingRun, setAwaitingRun] = useState(false);
+  if (awaitingRun && (thread?.canStop ?? false)) setAwaitingRun(false);
+  const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
+  const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
+
+  const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
+  const contextImports = useAtomValue(composerContextImportsAtom);
+  const stripAttachments =
+    environmentId === null
+      ? []
+      : composerStripAttachments(
+          draft.attachments,
+          (attachment) => uploadStates[composerAttachmentUploadKey(environmentId, attachment.id)],
+        );
+  const attachmentsUploading =
+    connected &&
+    environmentId !== null &&
+    composerAttachmentsStillUploading({
+      environmentId,
+      attachments: draft.attachments,
+      serverConfig: source.serverConfig,
+      states: uploadStates,
+    });
+  const attachmentBlockReason =
+    environmentId === null
+      ? null
+      : composerAttachmentUploadBlockReason(
+          {
+            environmentId,
+            attachments: draft.attachments,
+            connected,
+            serverConfig: source.serverConfig,
+            states: uploadStates,
+          },
+          messages,
+        );
+
+  const provider = source.provider;
+  const modelSelection = source.model.selection;
+  const usageLimitsOffered =
+    thread !== null &&
+    queuedEdit === null &&
+    provider !== null &&
+    hasProviderUsageLimits(
+      provider.driver,
+      source.serverConfig?.providers ?? [],
+      source.serverConfig?.usageLimitSources ?? [],
+    );
+  const openUsageLimits = () => {
+    if (thread === null || modelSelection === null) return false;
+    const report = collectProviderUsageLimits(
+      modelSelection.instanceId,
+      source.serverConfig?.providers ?? [],
+      source.serverConfig?.usageLimitSources ?? [],
+      Date.now(),
+      modelSelection.model,
+    );
+    thread.usageLimits.show(report);
+    if (!report) {
+      Dialog.alert(
+        gt("Usage limits unavailable"),
+        gt("This provider does not currently report limits."),
+      );
+    }
+    return report !== null;
+  };
+
+  const modeState = source.mode.state;
+  const modeSwitchCommand =
+    queuedEdit === null &&
+    thread?.redirectsApproval !== true &&
+    resolveInteractionModeSend({
+      prompt: draft.text,
+      nativeGoals: modeState.nativeGoals,
+      attachmentCount: draft.attachments.length,
+    })?.kind === "switch";
+  const draftRunsLocally =
+    modeSwitchCommand ||
+    (thread !== null &&
+      composerRunsDraftLocally({
+        text: draft.text,
+        holdsOnlyText: draft.attachments.length === 0,
+        sideChat: !thread.redirectsApproval,
+        usageLimits: usageLimitsOffered,
+        codexFeedback: provider?.driver === "codex",
+        freshSession: thread.freshSession !== null && draft.context === undefined,
+      }));
+  const sendPresentation = resolveComposerSendPresentation(
+    {
+      editingQueuedMessage: queuedEdit !== null,
+      running: (thread?.busy ?? false) && !draftRunsLocally,
+      canSteer: thread?.canSteer ?? false,
+      followUpBehavior: thread?.followUpBehavior ?? "queue",
+      deliveryDeferred:
+        !draftRunsLocally && (!connected || (thread?.queueCount ?? 0) > 0 || attachmentsUploading),
+    },
+    messages,
+  );
+
+  const project = useProject(
+    environmentId !== null && source.projectId !== null
+      ? scopeProjectRef(environmentId, source.projectId)
+      : null,
+  );
+  const mentionableEnvironments = useMentionableEnvironments();
+  const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const threadShells = useVisibleThreadShells();
+  const onChangeDraftMessage = (text: string) => {
+    if (draftKey !== null) setComposerDraftText(draftKey, text);
+  };
+  const composerMenu = useComposerCommandMenu({
+    draftMessage: draft.text,
+    ownerKey: draftKey,
+    environmentId,
+    threadShells,
+    environments: offersLinkedEnvironments(source.serverConfig)
+      ? mentionableEnvironments
+      : NO_MACHINES,
+    linkedEnvironments,
+    currentThreadId: source.threadId,
+    projectCwd: source.projectCwd,
+    pullRequestProjectId: source.serverConfig ? (project?.id ?? null) : null,
+    pullRequestRepository: project?.repositoryIdentity?.displayName ?? null,
+    ...(thread ? { threadPullRequests: thread.shell.pullRequests } : {}),
+    selectedProviderStatus: provider,
+    hasThread: thread !== null,
+    hasCompactableConversation: thread?.hasCompactableConversation ?? false,
+    onChangeDraftMessage,
+    offersUsageLimits: usageLimitsOffered,
+    ...(usageLimitsOffered && draft.attachments.length === 0
+      ? { onUsageLimits: openUsageLimits }
+      : {}),
+    onOpenModelPicker: () => source.model.openOptions?.(),
+    // Mentions name any model for the agent, not only the ones this thread can switch to.
+    modelOptions: buildModelOptions(
+      source.serverConfig,
+      modelSelection,
+      undefined,
+      source.projectId,
+    ),
+    modelProviders: source.serverConfig?.providers,
+    ...(thread?.freshSession ? { onFreshSession: thread.freshSession } : {}),
+    offersSideChat: thread?.offersSideChat === true,
+    offersInteractionModes: queuedEdit === null,
+    nativeGoalProvider: modeState.nativeGoals,
+    onSelectInteractionMode: source.mode.set,
+  });
+
+  const voiceGlobal = useGlobalVoiceInput();
+  const voiceInput = useVoiceInputController({
+    ownerKey: draftKey,
+    label: source.title,
+    readDraftMessage: () => (draftKey === null ? null : getComposerDraftSnapshot(draftKey).text),
+    selection: composerMenu.selection,
+    hidden: input.hidden,
+    onChangeDraftMessage,
+    onChangeSelection: composerMenu.onSelectionChange,
+  });
+  const voicePresentation = resolveVoiceComposerPresentation(
+    voiceInput.state,
+    voiceInput.elapsedSeconds,
+    messages,
+  );
+  const dictating = voicePresentation.statusKind === "active";
+
+  const locked =
+    draftKey === null ||
+    queuedEdit?.saving === true ||
+    voiceInput.blocksSubmission ||
+    (draftKey !== null && contextImports[draftKey] === true);
+  const sendBlockedReason =
+    (queuedEdit?.saving === true ? gt("Saving…") : null) ??
+    source.sendBlockedReason ??
+    (pendingPastedTextCount > 0 ? gt("Attaching pasted text") : null) ??
+    attachmentBlockReason;
+  const canSend =
+    source.canOperate &&
+    hasContent &&
+    !locked &&
+    sendBlockedReason === null &&
+    !source.model.unavailable;
+
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+
+  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+    if (locked || sendBlockedReason !== null || draftKey === null) return;
+    // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
+    if (nativeImageSubmit.deferSend(followUp)) return;
+    if (pendingPastedTextRef.current > 0) return;
+    if (usageLimitsOffered && isUsageLimitsCommand(draft.text) && draft.attachments.length === 0) {
+      if (openUsageLimits()) onChangeDraftMessage("");
+      return;
+    }
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    // An earlier send's release would drop this send's arrow before its run is reported.
+    clearTimeout(runWaitRef.current);
+    if (thread !== null) setAwaitingRun(true);
+    await input.editorRef.current?.flushPendingInput();
+    const atSend = getComposerDraftSnapshot(draftKey);
+    const stillSendable = () => {
+      const current = getComposerDraftSnapshot(draftKey);
+      return (
+        pendingPastedTextRef.current === 0 &&
+        pendingNativeImagePasteRef.current === 0 &&
+        current.text === atSend.text &&
+        current.attachments.length === atSend.attachments.length &&
+        current.attachments.every(
+          (attachment, index) => attachment.id === atSend.attachments[index]?.id,
+        )
+      );
+    };
+    let closingKeyboard = false;
+    const sent = await settlePromise(() =>
+      source.send({
+        ...(followUp ? { followUp } : {}),
+        stillSendable,
+        onDispatchStart: () => {
+          if (!KeyboardController.isVisible()) return;
+          closingKeyboard = true;
+          input.onSendStart();
+        },
+      }),
+    );
+    inFlightRef.current = false;
+    if (AsyncResult.isFailure(sent) || !sent.value.sent) {
+      setAwaitingRun(false);
+      if (AsyncResult.isFailure(sent)) {
+        console.error("[composer] send failed", squashAtomCommandFailure(sent));
+      }
+      return;
+    }
+    // A message that starts no run (a command, a queued follow-up) releases the arrow.
+    runWaitRef.current = setTimeout(() => setAwaitingRun(false), RUN_REPORT_WAIT_MS);
+    tapHaptic();
+    const target = sent.value.thread;
+    if (isSkillReloadCommand(atSend.text) && source.projectCwd && modelSelection !== null) {
+      void refreshProviders({
+        environmentId: target.environmentId,
+        input: { instanceId: modelSelection.instanceId, cwd: source.projectCwd, fresh: true },
+      });
+    }
+    input.onSent(closingKeyboard, target);
+    // Armed after the send so preference reads and Activity startup don't delay the tap's feedback.
+    armAgentAwarenessLiveActivityForLocalWork({
+      environmentId: target.environmentId,
+      threadTitle: source.title,
+      projectTitle: thread?.environmentLabel ?? "T3 Code",
+    });
+  };
+
+  // Images show once, as tiles in the card's strip, so their inline tokens leave the text. The
+  // draft keeps an image without its token; documents keep theirs.
+  const addingImages = <T>(work: Promise<T>) => {
+    const key = draftKey;
+    return work.finally(() => {
+      if (key === null) return;
+      const current = getComposerDraftSnapshot(key);
+      const imageIds = new Set(
+        current.attachments.flatMap((attachment) =>
+          attachment.type === "image" ? [attachment.id] : [],
+        ),
+      );
+      const contextIds = new Set(
+        (current.context?.records ?? []).flatMap((record) =>
+          "attachmentId" in record && imageIds.has(record.attachmentId) ? [record.contextId] : [],
+        ),
+      );
+      const text = withoutContextTokens(current.text, contextIds);
+      if (text !== current.text) setComposerDraftText(key, text);
+    });
+  };
+  const addImages = (uris: ReadonlyArray<string>) =>
+    addingImages(source.attachments.addImages(uris));
+
+  const nativeImageSubmit = useSubmitAfterNativeImages({
+    draftKey: draftKey ?? "",
+    readResetGeneration,
+    blocked: locked || sendBlockedReason !== null,
+    onPasteImages: addImages,
+    onSubmit: (followUp) => void handleSend(followUp),
+  });
+
+  const pasteImages = (uris: ReadonlyArray<string>) => {
+    if (locked) return;
+    pendingNativeImagePasteRef.current += 1;
+    setPendingImageCount((count) => count + uris.length);
+    void nativeImageSubmit.pasteImages(uris).finally(() => {
+      pendingNativeImagePasteRef.current -= 1;
+      setPendingImageCount((count) => count - uris.length);
+    });
+  };
+
+  const pasteText = (paste: Parameters<typeof source.attachments.pasteText>[0]) => {
+    if (locked || draftKey === null) return;
+    const insertPaste = () => {
+      const insertion = replaceTextSelection({
+        value: paste.value,
+        selection: paste.selection,
+        text: paste.text,
+      });
+      onChangeDraftMessage(insertion.value);
+      composerMenu.onSelectionChange({ start: insertion.cursor, end: insertion.cursor });
+    };
+    const advertisedMax =
+      source.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
+    const maxBytes =
+      advertisedMax === undefined ? null : clampFileAttachmentUploadBytes(advertisedMax);
+    const wouldExceedInputLimit =
+      paste.value.length -
+        Math.max(0, paste.selection.end - paste.selection.start) +
+        paste.text.length >
+      PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
+    const canAttach =
+      maxBytes !== null &&
+      countComposerDraftAttachmentsAfterSelection(draftKey, {
+        text: paste.value,
+        ...paste.selection,
+      }) < PROVIDER_SEND_TURN_MAX_ATTACHMENTS &&
+      new TextEncoder().encode(paste.text).byteLength <= maxBytes;
+    if (
+      pastedTextDisposition({ text: paste.text, wouldExceedInputLimit, canAttach: true }) !==
+      "attachment"
+    ) {
+      insertPaste();
+      return;
+    }
+    if (canAttach) {
+      pendingPastedTextRef.current += 1;
+      setPendingPastedTextCount(pendingPastedTextRef.current);
+      const finish = () => {
+        pendingPastedTextRef.current = Math.max(0, pendingPastedTextRef.current - 1);
+        setPendingPastedTextCount(pendingPastedTextRef.current);
+      };
+      void source.attachments.pasteText(paste).then(finish, finish);
+    } else if (!wouldExceedInputLimit) {
+      insertPaste();
+    } else {
+      Dialog.alert(
+        gt("Pasted text is too large for this message"),
+        gt("Remove some text or an attachment, then paste again."),
+      );
+    }
+  };
+
+  const resume = thread?.resume ?? null;
+  const showStop = !hasContent && (thread?.canStop ?? false) && queuedEdit === null;
+  const showResume = !hasContent && !showStop && queuedEdit === null && resume !== null;
+  const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false);
+  const holdingSend = awaitingRun && !showStop;
+  const circleKind = holdingSend
+    ? "send"
+    : resolveCircleKind({ showStop, showResume, hasContent, voiceModeAvailable });
+  const editable = source.canOperate && !locked;
+
+  const openVoiceMode = () => {
+    Keyboard.dismiss();
+    navigation.navigate(
+      ...((thread === null || source.threadId === null || environmentId === null
+        ? ["MatterVoiceMode"]
+        : [
+            "MatterVoiceMode",
+            {
+              environmentId: String(environmentId),
+              threadId: String(source.threadId),
+              threadTitle: source.title,
+            },
+          ]) as never),
+    );
+  };
+  const resumeQueue = async () => {
+    if (resumingQueue || resume === null) return;
+    setResumingQueue(true);
+    await resume();
+    setResumingQueue(false);
+  };
+
+  const circle = (() => {
+    switch (circleKind) {
+      case "stop":
+        return {
+          label: gt("Stop agent"),
+          hint: undefined,
+          disabled: !(thread?.canOperate ?? false),
+          busy: false,
+          onPress: () => thread?.stop(),
+        };
+      case "resume":
+        return {
+          label: gt("Resume thread"),
+          hint: undefined,
+          disabled: !(thread?.canOperate ?? false) || resumingQueue,
+          busy: resumingQueue,
+          onPress: () => void resumeQueue(),
+        };
+      case "voice":
+        return {
+          label: gt("Voice Mode"),
+          hint: gt("Talk with the agent hands-free"),
+          disabled: !source.canOperate,
+          busy: false,
+          onPress: openVoiceMode,
+        };
+      case "send":
+        return {
+          label: sendBlockedReason ?? sendPresentation.label,
+          hint: undefined,
+          disabled: !canSend && !holdingSend,
+          busy: false,
+          onPress: () => void handleSend(),
+        };
+    }
+  })();
+  const followUpActions =
+    circleKind === "send" && sendPresentation.offersFollowUpChoice && sendPresentation.action
+      ? [sendPresentation.action, sendPresentation.alternate]
+          .filter((action): action is ActiveTurnComposerAction => action !== null)
+          .map((action) => ({
+            id: action,
+            title: messages(FOLLOW_UP_ACTION_LABEL[action]),
+            subtitle: messages(FOLLOW_UP_ACTION_SUBTITLE[action]),
+            state: action === sendPresentation.action ? ("on" as const) : ("off" as const),
+          }))
+      : null;
+
+  // The + menu, and the chips that show in row 2 when there is room.
+  const currentModel =
+    modelSelection === null
+      ? null
+      : (source.model.options.find(
+          (option) =>
+            option.selection.instanceId === modelSelection.instanceId &&
+            option.selection.model === modelSelection.model,
+        ) ?? null);
+  const modelLabel = currentModel
+    ? composerModelLabel(currentModel)
+    : (modelSelection?.model ?? null);
+  const plusModel: PlusMenuModel | null =
+    modelLabel === null
+      ? null
+      : {
+          options: source.model.options,
+          currentKey: currentModel?.key ?? null,
+          currentLabel: modelLabel,
+          canChange: source.model.canChange && !locked,
+          hasMoreOptions: source.model.openOptions !== null,
+        };
+  const permissions: PlusMenuPermissions | null =
+    queuedEdit === null
+      ? {
+          choices: runtimeModeChoicesForSupportedModes(provider?.supportedRuntimeModes),
+          current: source.permissions.current,
+          canChange: source.permissions.canChange && !locked,
+        }
+      : null;
+  const modeMenu =
+    queuedEdit === null
+      ? { current: modeState.mode, canChange: source.mode.canChange && !locked }
+      : null;
+  const pickModel = (actionId: string) => {
+    if (plusModel === null) return;
+    if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
+    const option = modelForAction(actionId, plusModel);
+    if (option !== null) source.model.select(option);
+  };
+  const pickPlus = (actionId: string) => {
+    if (source.project?.pick(actionId)) return;
+    if (actionId === PLUS_ACTION.photos) return void addingImages(source.attachments.pickMedia());
+    if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
+    if (actionId === PLUS_ACTION.camera) {
+      void takeComposerPhoto().then((uri) => {
+        if (uri !== null) void addImages([uri]);
+      });
+      return;
+    }
+    if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
+    pickModel(actionId);
+    const mode = modeForAction(actionId, modeState.mode);
+    if (mode !== null) source.mode.set(mode);
+    const runtimeMode = permissionsForAction(actionId, permissions);
+    if (runtimeMode !== null) source.permissions.set(runtimeMode);
+  };
+  const plusActions = buildPlusMenuActions(
+    {
+      model: plusModel,
+      attachmentsDisabled: locked || !source.canOperate,
+      supportsFiles: source.serverConfig !== null,
+      supportsCamera: COMPOSER_SUPPORTS_CAMERA,
+      mode: modeMenu,
+      permissions,
+      ...(source.project ? { project: source.project.actions } : {}),
+    },
+    messages,
+  );
+
+  const compact = thread?.compactBeforeSend ?? null;
+  const showsCompact = compact !== null && !showResume && queuedEdit === null;
+
+  const onPressPreview = (preview: FilePreviewSource) => {
+    setPreviewVideo(null);
+    setPreviewFile(
+      (current) =>
+        current ?? {
+          ...preview,
+          gallery: filePreviewGallery(preview, composerImageGallery(draft.attachments)),
+        },
+    );
+  };
+  const onPressVideo = (attachment: DraftComposerFileAttachment, sourceIdentifier: string) => {
+    setPreviewFile(null);
+    setPreviewVideo((current) => current ?? { type: "local", attachment, sourceIdentifier });
+  };
+  const openDocument =
+    thread === null || environmentId === null || source.threadId === null || draftKey === null
+      ? undefined
+      : (attachment: ComposerDocumentAttachment) => {
+          Keyboard.dismiss();
+          navigation.navigate(
+            ...([
+              "ThreadAttachment",
+              {
+                environmentId: String(environmentId),
+                threadId: String(source.threadId),
+                attachmentId: attachment.attachmentId,
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                sizeBytes: String(attachment.sizeBytes),
+                draftKey,
+              },
+            ] as never),
+          );
+        };
+  const openMention =
+    thread === null || environmentId === null || source.threadId === null
+      ? undefined
+      : (path: string) => {
+          Keyboard.dismiss();
+          navigation.navigate(
+            ...([
+              "ThreadFile",
+              {
+                environmentId: String(environmentId),
+                threadId: String(source.threadId),
+                path: fileRoutePathSegments(path),
+              },
+            ] as never),
+          );
+        };
+
+  return {
+    source,
+    thread,
+    draftKey,
+    environmentId,
+    draft,
+    hasContent,
+    locked,
+    editable,
+    readResetGeneration,
+    composerMenu,
+    sendPresentation,
+    followUpLabels: {
+      submit: sendPresentation.label,
+      alternate:
+        sendPresentation.alternate === null
+          ? sendPresentation.label
+          : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate]),
+    },
+    handleSend,
+    submitFromKeyboard: (alternate: boolean) =>
+      void handleSend(
+        alternate && sendPresentation.alternate !== null ? sendPresentation.alternate : undefined,
+      ),
+    onChangeDraftMessage,
+    pasteImages,
+    pasteText,
+    addPendingImages: (delta: number) => setPendingImageCount((count) => count + delta),
+    attachments: {
+      strip: stripAttachments,
+      queued: queuedEditAttachments,
+      pendingImageCount,
+      blockReason: attachmentBlockReason,
+      remove: (attachmentId: string) => {
+        source.attachments.remove(attachmentId);
+        // The attachment's inline reference leaves its separator behind; an otherwise empty draft
+        // would hide the placeholder behind a lone space.
+        if (draftKey === null) return;
+        const text = getComposerDraftSnapshot(draftKey).text;
+        if (text.length > 0 && text.trim().length === 0) onChangeDraftMessage("");
+      },
+      removeQueued: queuedEdit?.removeAttachment ?? (() => undefined),
+      onPressPreview,
+      onPressVideo,
+      openDocument,
+    },
+    openMention,
+    previews: {
+      file: previewFile,
+      video: previewVideo,
+      close: () => {
+        setPreviewFile(null);
+        setPreviewVideo(null);
+      },
+    },
+    voice: {
+      controller: voiceInput,
+      presentation: voicePresentation,
+      dictating,
+      // Shown on every empty draft, as in Sleeve: where there is no speech model, a tap says so.
+      showsMic: !hasContent,
+      // Another composer is dictating.
+      micBusy: voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey,
+      error: voiceInput.state.phase === "error" ? voiceInput.state.error : null,
+    },
+    circle: {
+      kind: circleKind,
+      ...circle,
+      menu:
+        followUpActions === null
+          ? undefined
+          : {
+              actions: followUpActions,
+              onPick: (id: string) => void handleSend(id as ActiveTurnComposerAction),
+            },
+    },
+    plus: { actions: plusActions, onPick: pickPlus, disabled: !source.canOperate },
+    chips: {
+      mode:
+        modeState.mode === "default" || modeMenu === null
+          ? null
+          : {
+              mode: modeState.mode,
+              actions: buildModeMenuActions(modeState.mode, messages),
+              canChange: modeMenu.canChange,
+              onPick: (id: string) => {
+                const mode = modeForAction(id, modeState.mode);
+                if (mode !== null) source.mode.set(mode);
+              },
+            },
+      model:
+        plusModel === null
+          ? null
+          : {
+              label: plusModel.currentLabel,
+              actions: buildModelMenuActions(plusModel, messages),
+              canChange: plusModel.canChange,
+              onPick: pickModel,
+            },
+      compact:
+        showsCompact && compact !== null
+          ? {
+              tokens: formatTokens(compact.tokens),
+              compacts: !compact.keepFullHistory,
+              toggle: compact.toggleKeepFullHistory,
+            }
+          : null,
+    },
+    usageLimitsOffered,
+  };
+}
+
+export type ComposerController = ReturnType<typeof useComposerController>;
