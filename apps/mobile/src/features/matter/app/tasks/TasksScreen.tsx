@@ -1,112 +1,435 @@
-import { MATTER_TASK_STATUSES, type MatterTask, type MatterTaskStatus } from "@t3tools/contracts";
-import type { SFSymbol } from "expo-symbols";
-import { useGT } from "gt-react-native";
-import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react-native";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  LayoutAnimation,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
-import { useMachineTasks } from "../api/matterTasks";
+import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
-import { MSection, MRow } from "../ui/MList";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { useProjects, useThreadShells } from "../../../../state/entities";
+import {
+  awaitingTaskKeys,
+  buildMatterTaskSections,
+  describeMatterTaskError,
+  indexThreadsForTasks,
+  linkedTaskThread,
+  type MatterTaskEntry,
+  type MatterTaskSectionId,
+} from "../../tasks/matterTasksList";
+import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
+import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { errorHaptic, tapHaptic } from "../ui/haptics";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MPlaceholderNote } from "../ui/MPlaceholder";
-import { MGroupedScreen } from "../ui/MScreen";
+import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useLayoutMargin,
+  useMatterGlyphScale,
+  useMatterTint,
+} from "../ui/tokens";
+import type { MatterTasksStackParamList } from "./routes";
+import { MachineNotes } from "./MachineNotes";
+import { closeOpenTaskRow, TaskRow, type TaskRowAction } from "./TaskRow";
+import { useTasksToday } from "./useTasksToday";
+import { taskSectionTitle } from "./taskTitles";
 
-const STATUS_SYMBOL: Record<MatterTaskStatus, SFSymbol> = {
-  todo: "circle",
-  in_progress: "circle.lefthalf.filled",
-  in_review: "eye.circle",
-  done: "checkmark.circle.fill",
-};
+/** How long a just-finished task stays checked in its place before it moves to Done. */
+const LINGER_MS = 900;
+/** Room under the last row for the floating section nav. */
+const FLOATING_NAV_CLEARANCE = 72;
 
 /**
- * Each machine's task board, read only (phase 2, package E, adds editing, Start and the board).
- * Done tasks are left out; the classic interface and the Mac show them.
+ * Matter's to-do list from every connected machine, merged: Awaiting you first (tasks whose
+ * agent waits on you), then To do, In progress and In review, with Done folded at the end.
  */
 export function TasksScreen() {
   const gt = useGT();
+  const m = useMessages();
+  const navigation = useMatterNavigation<MatterTasksStackParamList>();
   const root = useMatterRootNavigation();
-  const [reloadKey, setReloadKey] = useState(0);
-  const { loading, machines, failed } = useMachineTasks(reloadKey);
-  const statusLabel: Record<MatterTaskStatus, string> = {
-    todo: gt("To Do"),
-    in_progress: gt("In Progress"),
-    in_review: gt("In Review"),
-    done: gt("Done"),
-  };
-  const open = machines.flatMap((machine) =>
-    machine.tasks.filter((task) => task.status !== "done").map((task) => ({ machine, task })),
-  );
-  const showMachine = machines.length > 1;
+  const reduceMotion = useReducedMotion();
+  const tasks = useMachineTasks();
+  const threads = useThreadShells();
+  const projects = useProjects();
+  const today = useTasksToday();
+  const [showDone, setShowDone] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Finished tasks keep their old place for a moment, checked, as Reminders does.
+  // The whole task is kept, since finishing one also changes its order.
+  const [lingering, setLingering] = useState<ReadonlyMap<string, MatterTask>>(new Map());
+  const lingerTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pending linger must not set state after the screen unmounts
+  useEffect(() => {
+    const timers = lingerTimers.current;
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, []);
 
-  return (
-    <MGroupedScreen
-      refreshControl={
-        <RefreshControl
-          refreshing={loading && reloadKey > 0}
-          onRefresh={() => setReloadKey((key) => key + 1)}
-        />
+  const entries = tasks.entries.map((entry) => {
+    const previous = lingering.get(entry.key);
+    return previous !== undefined && entry.task.status === "done"
+      ? { ...entry, task: { ...entry.task, status: previous.status, order: previous.order } }
+      : entry;
+  });
+  const threadsByKey = useMemo(() => indexThreadsForTasks(threads), [threads]);
+  // A machine that drops keeps its last list on screen, so say whose list may be out of date.
+  const offline = tasks.sources.filter((source) => source.connection.phase !== "connected");
+  const offlineIds = new Set(offline.map((source) => source.environmentId));
+  // An offline machine's chats can't be answered from here, so none of its tasks await you.
+  const sections = buildMatterTaskSections(
+    entries,
+    awaitingTaskKeys(
+      entries.filter((entry) => !offlineIds.has(entry.environmentId)),
+      threads,
+    ),
+  );
+  const several = tasks.sources.length > 1;
+  const environmentLabel = (entry: MatterTaskEntry) =>
+    several
+      ? (tasks.sources.find((environment) => environment.environmentId === entry.environmentId)
+          ?.label ?? null)
+      : null;
+  const projectsByKey = new Map<string, EnvironmentProject>(
+    projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
+  );
+  const projectOf = (entry: MatterTaskEntry): EnvironmentProject | null =>
+    entry.task.projectId === null
+      ? null
+      : (projectsByKey.get(`${entry.environmentId}:${entry.task.projectId}`) ?? null);
+
+  const canAdd = tasks.environments.length > 0;
+  const newTask = useStableCallback(() => navigation.navigate("TaskSheet", { kind: "new" }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Task is a native bar item, set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      unstable_headerRightItems: (): NativeStackHeaderItem[] =>
+        canAdd
+          ? [
+              {
+                type: "button",
+                label: gt("New Task"),
+                icon: { type: "sfSymbol", name: "plus" },
+                onPress: () => newTask(),
+              },
+            ]
+          : [],
+    });
+  }, [navigation, gt, canAdd, newTask]);
+
+  const animateNext = () => {
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+  };
+  const saveFailed = (error: unknown) => {
+    errorHaptic();
+    Dialog.alert(gt("Couldn’t Save the Task"), describeMatterTaskError(error, m));
+  };
+  const setStatus = (entry: MatterTaskEntry, status: MatterTaskStatus) => {
+    const current = tasks.entries.find((candidate) => candidate.key === entry.key)?.task;
+    if (!current || status === current.status) return;
+    if (status === "done") {
+      AccessibilityInfo.announceForAccessibility(gt("Completed. Moved to Done."));
+      setLingering((map) => new Map(map).set(entry.key, current));
+      clearTimeout(lingerTimers.current.get(entry.key));
+      lingerTimers.current.set(
+        entry.key,
+        setTimeout(() => {
+          lingerTimers.current.delete(entry.key);
+          animateNext();
+          setLingering((map) => {
+            const next = new Map(map);
+            next.delete(entry.key);
+            return next;
+          });
+        }, LINGER_MS),
+      );
+    } else {
+      animateNext();
+    }
+    matterTasksActions.update(entry.environmentId, entry.task.id, { status }).catch((error) => {
+      // A check-off that didn't save stops reading as done straight away.
+      clearTimeout(lingerTimers.current.get(entry.key));
+      lingerTimers.current.delete(entry.key);
+      setLingering((map) => {
+        if (!map.has(entry.key)) return map;
+        const next = new Map(map);
+        next.delete(entry.key);
+        return next;
+      });
+      saveFailed(error);
+    });
+  };
+  const openThread = (ref: MatterTaskThreadRef) =>
+    root.navigate("Chat", { environmentId: ref.environmentId, threadId: ref.threadId });
+  const onAction = useStableCallback(
+    (entry: MatterTaskEntry, checked: boolean, action: TaskRowAction) => {
+      if (typeof action === "object") return setStatus(entry, action.status);
+      switch (action) {
+        case "toggle":
+          if (checked) {
+            const previous = lingering.get(entry.key);
+            if (previous !== undefined) {
+              clearTimeout(lingerTimers.current.get(entry.key));
+              lingerTimers.current.delete(entry.key);
+              setLingering((map) => {
+                const next = new Map(map);
+                next.delete(entry.key);
+                return next;
+              });
+              return setStatus(entry, previous.status);
+            }
+            return setStatus(entry, "todo");
+          }
+          return setStatus(entry, "done");
+        case "edit":
+          return navigation.navigate("TaskSheet", {
+            kind: "edit",
+            environmentId: entry.environmentId,
+            taskId: entry.task.id,
+          });
+        case "thread":
+          if (entry.task.linkedThreadRef) openThread(entry.task.linkedThreadRef);
+          return;
+        case "offline": {
+          errorHaptic();
+          const machine = tasks.sources.find(
+            (source) => source.environmentId === entry.environmentId,
+          )?.label;
+          // The note above the list already says why; a refusal needs no alert to dismiss.
+          AccessibilityInfo.announceForAccessibility(
+            machine
+              ? gt("{machine} isn’t connected. Connect to it again to change this task.", {
+                  machine,
+                })
+              : gt("This machine isn’t connected. Connect to it again to change this task."),
+          );
+          return;
+        }
+        case "delete":
+          tapHaptic();
+          animateNext();
+          matterTasksActions.remove(entry.environmentId, entry.task.id).catch(saveFailed);
       }
-    >
-      {loading && reloadKey === 0 ? (
-        <View style={{ paddingVertical: 24 }}>
+    },
+  );
+  const refresh = () => {
+    setRefreshing(true);
+    void tasks.refresh().finally(() => setRefreshing(false));
+  };
+
+  const notes = [
+    ...offline.map((source) => ({
+      key: `offline:${source.environmentId}`,
+      text: gt(
+        "{machine} isn’t connected. Its tasks show as it last reported them and can’t be changed until it reconnects.",
+        {
+          machine: source.label,
+        },
+      ),
+    })),
+    ...tasks.errors
+      .filter(({ environment }) => !offlineIds.has(environment.environmentId))
+      .map(({ environment, message }) => ({
+        key: environment.environmentId,
+        text: several
+          ? gt("{machine}: {message}", { machine: environment.label, message })
+          : message,
+      })),
+  ];
+
+  const empty = (() => {
+    if (tasks.connectedCount === 0 && tasks.entries.length === 0 && !tasks.settling) {
+      return (
+        <MEmptyState
+          symbol="desktopcomputer"
+          title={gt("No Machines Connected")}
+          description={gt("Tasks live on your Mac. Connect to one to see them.")}
+        >
+          <MButton
+            title={gt("Connect a Machine")}
+            size="small"
+            variant="tinted"
+            onPress={() =>
+              root.navigate("Main", {
+                screen: "SettingsTab",
+                params: { screen: "Machines", initial: false },
+              })
+            }
+          />
+        </MEmptyState>
+      );
+    }
+    if (tasks.unsupported) {
+      return (
+        <MEmptyState
+          symbol="checklist"
+          title={gt("Tasks Aren’t Available")}
+          description={gt(
+            "Your connected machines don’t keep tasks yet. Update Matter on your computer.",
+          )}
+        />
+      );
+    }
+    if ((!tasks.loaded || tasks.settling) && tasks.entries.length === 0) {
+      return (
+        <View accessible accessibilityLabel={gt("Loading Tasks…")} style={styles.loading}>
           <ActivityIndicator color={MatterColors.secondaryLabel} />
         </View>
-      ) : open.length === 0 ? (
+      );
+    }
+    if (tasks.entries.length === 0 && tasks.errors.length > 0) {
+      return (
         <MEmptyState
-          symbol="checklist.checked"
-          title={gt("No Open Tasks")}
-          description={gt("Tasks you or your agents add on your Mac show up here.")}
+          symbol="exclamationmark.triangle"
+          title={gt("Couldn’t Load Tasks")}
+          description={tasks.errors[0]!.message}
+        >
+          <MButton variant="tinted" size="small" title={gt("Try Again")} onPress={refresh} />
+        </MEmptyState>
+      );
+    }
+    if (tasks.entries.length === 0) {
+      return (
+        <MEmptyState
+          symbol="checklist"
+          title={gt("No Tasks")}
+          // The bar's + adds one, as in Reminders; a button here would sit under the tab bar.
+          description={gt("Capture something to do, then hand it to an agent when you’re ready.")}
         />
-      ) : (
-        MATTER_TASK_STATUSES.filter((status) => status !== "done").map((status) => {
-          const rows = open
-            .filter(({ task }) => task.status === status)
-            .sort((left, right) => left.task.order - right.task.order);
-          if (rows.length === 0) return null;
-          return (
-            <MSection key={status} header={statusLabel[status]}>
-              {rows.map(({ machine, task }) => (
-                <MRow
-                  key={`${machine.environmentId}:${task.id}`}
-                  leading={
-                    <MSymbol
-                      name={STATUS_SYMBOL[task.status]}
-                      size={20}
-                      color={task.status === "todo" ? "tertiaryLabel" : "blue"}
-                    />
-                  }
-                  title={task.title}
-                  subtitle={taskSubtitle(task, showMachine ? machine.label : null)}
-                  subtitleLines={1}
-                  accessory={task.linkedThreadRef ? "chevron" : "none"}
-                  onPress={
-                    task.linkedThreadRef
-                      ? () => root.navigate("Chat", { ...task.linkedThreadRef! })
-                      : undefined
-                  }
+      );
+    }
+    return null;
+  })();
+
+  return (
+    <NativeScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      onScrollBeginDrag={closeOpenTaskRow}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+    >
+      {empty ?? (
+        <>
+          <MachineNotes notes={notes} />
+          {sections.map((section) => {
+            const folded = section.id === "done" && !showDone;
+            return (
+              <View key={section.id}>
+                <SectionHeader
+                  id={section.id}
+                  title={taskSectionTitle(section.id, m)}
+                  count={section.entries.length}
+                  folded={section.id === "done" ? folded : null}
+                  onToggleFold={() => {
+                    animateNext();
+                    setShowDone((current) => !current);
+                  }}
                 />
-              ))}
-            </MSection>
-          );
-        })
+                {folded ? (
+                  <View style={{ height: MatterSpace.sectionGap }} />
+                ) : (
+                  <MSection>
+                    {section.entries.map((entry) => {
+                      const checked = entry.task.status === "done" || lingering.has(entry.key);
+                      return (
+                        <TaskRow
+                          key={entry.key}
+                          entry={entry}
+                          checked={checked}
+                          awaiting={section.id === "awaiting"}
+                          linked={linkedTaskThread(entry.task, threadsByKey, m)}
+                          projectTitle={projectOf(entry)?.title ?? null}
+                          environmentLabel={environmentLabel(entry)}
+                          readOnly={offlineIds.has(entry.environmentId)}
+                          today={today}
+                          onAction={onAction}
+                        />
+                      );
+                    })}
+                  </MSection>
+                )}
+              </View>
+            );
+          })}
+        </>
       )}
-      {failed.length > 0 ? (
-        <MText variant="footnote" color="secondaryLabel" style={{ paddingHorizontal: 36 }}>
-          {gt("Couldn't read tasks from {machines}.", { machines: failed.join(", ") })}
-        </MText>
-      ) : null}
-      <MPlaceholderNote
-        description={gt("Adding, editing and starting tasks are coming to this interface.")}
-      />
-    </MGroupedScreen>
+      <View style={{ height: FLOATING_NAV_CLEARANCE }} />
+    </NativeScrollView>
   );
 }
 
-function taskSubtitle(task: MatterTask, machine: string | null): string | undefined {
-  const parts = [machine, task.dueDate, task.note.split("\n")[0]?.trim() || null].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+/** A section's name and count; Done's also folds it, as Reminders' Show Completed does. */
+function SectionHeader(props: {
+  readonly id: MatterTaskSectionId;
+  readonly title: string;
+  readonly count: number;
+  readonly folded: boolean | null;
+  readonly onToggleFold: () => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const margin = useLayoutMargin();
+  const scale = useMatterGlyphScale();
+  return (
+    <View style={[styles.header, { marginHorizontal: margin }]}>
+      {props.id === "awaiting" ? (
+        <MSymbol name="exclamationmark.circle.fill" size={15 * scale} color="orange" />
+      ) : null}
+      <MText
+        variant="subheadline"
+        weight="600"
+        color="secondaryLabel"
+        accessibilityRole="header"
+        style={styles.headerTitle}
+      >
+        {props.title}
+        <MText variant="subheadline" color="secondaryLabel" tabular>
+          {`  ${props.count}`}
+        </MText>
+      </MText>
+      {props.folded === null ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={props.folded ? gt("Show Finished Tasks") : gt("Hide Finished Tasks")}
+          hitSlop={12}
+          onPress={props.onToggleFold}
+          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+        >
+          <MText variant="subheadline" weight="500" style={{ color: tint }}>
+            {props.folded
+              ? gt("Show", { $context: "unfold a list section" })
+              : gt("Hide", { $context: "fold a list section" })}
+          </MText>
+        </Pressable>
+      )}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: MatterColors.groupedBackground },
+  content: { paddingTop: 8, paddingBottom: 24 },
+  loading: { paddingVertical: 96, alignItems: "center" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingBottom: 7,
+  },
+  headerTitle: { flex: 1, minWidth: 0 },
+});
