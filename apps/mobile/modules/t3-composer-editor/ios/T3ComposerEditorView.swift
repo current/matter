@@ -694,14 +694,18 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       textView.layoutIfNeeded()
       if let offset = pendingContentOffset {
         let minY = -textView.adjustedContentInset.top
-        let maxY = max(minY, textView.contentSize.height - bounds.height + textView.adjustedContentInset.bottom)
+        let maxY = max(minY, textView.contentSize.height - textView.bounds.height + textView.adjustedContentInset.bottom)
         textView.setContentOffset(CGPoint(x: offset.x, y: min(maxY, max(minY, offset.y))), animated: false)
         pendingContentOffset = nil
       }
-      if needsSelectionReveal || (previousSize != bounds.size && textView.isFirstResponder) {
+      if needsSelectionReveal || (previousSize != textView.bounds.size && textView.isFirstResponder) {
         needsSelectionReveal = false
         if let selection = textView.selectedTextRange {
-          textView.scrollRectToVisible(textView.caretRect(for: selection.end), animated: false)
+          // Keep the caret's line inside the vertical inset, where a line rests when not scrolled.
+          let inset = textView.textContainerInset
+          let caret = textView.caretRect(for: selection.end)
+            .inset(by: UIEdgeInsets(top: -inset.top, left: 0, bottom: -inset.bottom, right: 0))
+          textView.scrollRectToVisible(caret, animated: false)
         }
       }
     }
@@ -814,7 +818,14 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
 
   func setContentInsetVertical(_ contentInsetVertical: CGFloat) {
     self.contentInsetVertical = contentInsetVertical
+    // Inside the text view, so scrolled text runs out to the field's edge.
     textView.textContainerInset = UIEdgeInsets(
+      top: contentInsetVertical,
+      left: 0,
+      bottom: contentInsetVertical,
+      right: 0
+    )
+    textView.verticalScrollIndicatorInsets = UIEdgeInsets(
       top: contentInsetVertical,
       left: 0,
       bottom: contentInsetVertical,
@@ -1201,6 +1212,9 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       .font: font,
       .foregroundColor: UIColor(composerHex: theme.text) ?? .label,
       .paragraphStyle: paragraph,
+      // A fixed line height puts its extra leading above the glyphs; centre them in the line as
+      // the placeholder label does, so typing doesn't drop the text.
+      .baselineOffset: max(0, (lineHeight - font.lineHeight) / 2),
     ]
   }
 
