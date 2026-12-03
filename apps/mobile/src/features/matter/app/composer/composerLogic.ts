@@ -403,7 +403,7 @@ export function composerEditorInset(controlHeight: number, lineHeight: number): 
 /**
  * The editor's height for its measured text: one line centred in the field, growing a line at a
  * time to `maxLines` (fewer when the window is short), where it scrolls inside its own insets. The
- * native editor never reports more than four lines, so reaching the cap turns scrolling on.
+ * native editor reports at most `maxLines` lines, so reaching the cap turns scrolling on.
  */
 export function composerEditorMetrics(input: {
   readonly lineHeight: number;

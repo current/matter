@@ -41,7 +41,7 @@ describe("extractReplyExcerpt", () => {
 
     const excerpt = extractReplyExcerpt(markdown);
     expect(excerpt).toBe(
-      "Summary of changes Important: see router.ts and handleReply() for details. Added bold, italic, and old items Second item with diagram const value = compute(42);",
+      "Summary of changes. Important: see router.ts and handleReply() for details. Added bold, italic, and old items. Second item with diagram. const value = compute(42);",
     );
   });
 

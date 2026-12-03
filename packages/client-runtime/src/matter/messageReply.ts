@@ -59,12 +59,39 @@ export function stripReplyMarkdownToPlainText(input: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** A single-line excerpt, capped without splitting a surrogate pair. */
+const FENCE = /^\s*(?:```|~~~)/;
+const TABLE_OR_RULE = /^\s*(?:\||[-*_]{3,}\s*$)/;
+const ENDS_CLAUSE = /[.!?…:;,]["'”’)\]]*$/u;
+
+/**
+ * Ends each line that has text after it as a clause. Flattening a message joins its lines with a
+ * space, which runs a heading or list item into the next line ("Done I added…"); closed lines
+ * read as sentences instead ("Done. I added…").
+ */
+function closeReplyClauses(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const lastText = lines.findLastIndex((line) => line.trim().length > 0 && !FENCE.test(line));
+  let fenced = false;
+  return lines
+    .map((line, index) => {
+      if (FENCE.test(line)) {
+        fenced = !fenced;
+        return line;
+      }
+      const trimmed = line.trimEnd();
+      if (fenced || index >= lastText || trimmed.trim().length === 0) return line;
+      if (TABLE_OR_RULE.test(trimmed)) return line;
+      return ENDS_CLAUSE.test(trimmed.replace(/[*_`~]+$/, "")) ? trimmed : `${trimmed}.`;
+    })
+    .join("\n");
+}
+
+/** A single-line excerpt read as sentences, capped without splitting a surrogate pair. */
 export function extractReplyExcerpt(
   rawText: string,
   maxChars: number = MATTER_REPLY_EXCERPT_MAX_CHARS,
 ): string {
-  const plain = stripReplyMarkdownToPlainText(rawText);
+  const plain = stripReplyMarkdownToPlainText(closeReplyClauses(rawText));
   if (plain.length === 0 || maxChars <= 0) return "";
   if (plain.length <= maxChars) return plain;
   let end = Math.max(1, maxChars - 1);
@@ -135,7 +162,7 @@ export function buildMatterReplyRecord(input: {
     readonly environmentId?: EnvironmentId;
   }>;
 }): ResponseContextRecord | null {
-  const plain = stripReplyMarkdownToPlainText(input.text);
+  const plain = stripReplyMarkdownToPlainText(closeReplyClauses(input.text));
   const source = plain || input.text;
   const rawStart = source.length - source.trimStart().length;
   let rawEnd = Math.min(source.trimEnd().length, rawStart + REPLY_OPENING_LENGTH);

@@ -84,6 +84,23 @@ function MicGlyph(props: { readonly size: number }) {
   );
 }
 
+// Sleeve's Voice Mode glyph is Hugeicons' audio-wave-01 (MIT): seven bars, the third tallest.
+const WAVE_PATH = "M9 3v18M6 7v10m6-11v12m3-9v6m3-8v10m3-6v2M3 11v2";
+
+function WaveGlyph(props: { readonly size: number }) {
+  return (
+    <Svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d={WAVE_PATH}
+        stroke={MatterColors.white}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** Row 2's leading +. Tapping opens the native menu: attachments, then model, mode and access. */
 export function ComposerPlus(props: {
   readonly metrics: ComposerMetrics;
@@ -254,8 +271,7 @@ export function ComposerMic(props: {
   );
 }
 
-const CIRCLE_GLYPH: Record<ComposerCircleKind, SFSymbol> = {
-  voice: "waveform",
+const CIRCLE_GLYPH: Record<Exclude<ComposerCircleKind, "voice">, SFSymbol> = {
   send: "arrow.up",
   stop: "stop.fill",
   resume: "play.fill",
@@ -317,16 +333,12 @@ export function ComposerCircle(props: {
         >
           {props.busy ? (
             <ActivityIndicator size="small" color={MatterColors.white} />
+          ) : kind === "voice" ? (
+            <WaveGlyph size={Math.round(circle * 0.58)} />
           ) : (
             <MSymbol
               name={CIRCLE_GLYPH[kind]}
-              size={
-                kind === "voice"
-                  ? Math.round(circle * 0.58)
-                  : kind === "stop"
-                    ? Math.round(metrics.circleGlyph * 0.72)
-                    : metrics.circleGlyph
-              }
+              size={kind === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph}
               weight={kind === "send" ? "bold" : "semibold"}
               tintColor={MatterColors.white}
             />

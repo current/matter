@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
+import {
+  extractReplyExcerpt,
+  resolveReplyRole,
+} from "@t3tools/client-runtime/matter/message-reply";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -54,8 +57,6 @@ import {
   PREVIEW_SOURCE_CHARS,
   chatPreviewRuns,
   chatPreviewSource,
-  chatReplyExcerpt,
-  closeReplyClauses,
   type ChatPreviewRun,
 } from "./chatReplyExcerpt";
 import { textExceedsHeight } from "./chatTextMetrics";
@@ -260,7 +261,7 @@ function ChatUserRow(props: {
               threadId: transcript.threadId,
               messageId: props.messageId,
               itemId,
-              text: closeReplyClauses(bubbleText),
+              text: bubbleText,
             }),
         }
       : null,
@@ -497,7 +498,7 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
               threadId,
               messageId: item.messageId,
               itemId: item.id,
-              text: closeReplyClauses(read()),
+              text: read(),
             }),
         }
       : null,
@@ -721,7 +722,7 @@ function ChatReplyHeader(props: {
     : resolveReplyRole(record) === "user"
       ? gt("You", { $context: "author of the message a sent reply quotes" })
       : gt("Assistant", { $context: "author of the message a sent reply quotes" });
-  const excerpt = chatReplyExcerpt(record.citation.text) || record.label;
+  const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
   return (
     <Pressable
       accessibilityRole="button"

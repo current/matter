@@ -395,7 +395,7 @@
     },
     {
       "name": "Hugeicons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
+      "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
       "sourceUrl": "https://github.com/hugeicons/hugeicons-react",
       "generatedNotices": [

@@ -9,7 +9,8 @@ import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
 import { SettingsAuthRouteScreen } from "../../settings/SettingsAuthRouteScreen";
-import { ChatScreen } from "./chat/ChatScreen";
+import { CHAT_GROUND } from "./chat/chatColors";
+import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
   MATTER_INTERFACE_AVAILABLE,
@@ -60,7 +61,22 @@ export function MatterApp() {
         {hasMachines ? (
           <>
             <Root.Screen name="Main" component={MatterTabs} options={{ headerShown: false }} />
-            <Root.Screen name="Chat" component={ChatScreen} options={pageOptions("", false)} />
+            <Root.Screen
+              name="Chat"
+              component={ChatScreen}
+              options={{
+                ...pageOptions("", false),
+                contentStyle: { backgroundColor: CHAT_GROUND },
+              }}
+            />
+            {CHAT_ROUTES.map((route) => (
+              <Root.Screen
+                key={route.name}
+                name={route.name as never}
+                component={route.component as never}
+                options={route.options}
+              />
+            ))}
             <Root.Screen
               name="PairMachine"
               component={PairMachineScreen}

@@ -263,6 +263,8 @@ function EditorRow(props: {
           alternateSubmitTitle={controller.followUpLabels.alternate}
           scrollEnabled={editor.scrollEnabled}
           contentInsetVertical={metrics.editorInset}
+          maxLines={metrics.maxLines}
+          caretColor={dark ? "#FFFFFF" : "#000000"}
           onContentSizeChange={({ height }) => setContentHeight(height)}
           style={{ height: editor.height, marginVertical: -editorClip }}
           textStyle={{
