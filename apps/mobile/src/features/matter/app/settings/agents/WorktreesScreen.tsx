@@ -35,7 +35,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: msg("Inherit", { $context: "use the inherited value" }),
-    description: msg("Use the repository's t3.json, or initialize recursively."),
+    description: msg("Use the repository's matter.json, or initialize recursively."),
   },
   {
     mode: "recursive",

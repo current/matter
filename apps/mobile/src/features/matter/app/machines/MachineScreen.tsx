@@ -122,6 +122,8 @@ export function MachineScreen() {
         }
       >
         <MRow leading={<MStatusDot tone={status.tone} />} title={status.label} />
+      </MSection>
+      <MSection>
         <MSwitchRow
           title={gt("Use This Machine")}
           value={machine.isEnabled}

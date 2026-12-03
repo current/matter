@@ -122,6 +122,8 @@ export function ProjectRepositoriesSection(props: {
     void save({ track: folder });
   };
 
+  // A checkout with no repositories inside it has nothing to list or offer.
+  if (folders.length === 0 && suggested.length === 0) return null;
   return (
     <MSection
       header={props.header}

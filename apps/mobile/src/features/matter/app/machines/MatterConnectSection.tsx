@@ -6,6 +6,7 @@ import { useConnectionController } from "../../../connection/useConnectionContro
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { successHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
+import { MLeading } from "../settings/kit/MSettingsRows";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MatterColors } from "../ui/tokens";
 
@@ -41,11 +42,16 @@ function ConfiguredMatterConnectSection() {
       footer={
         available.length === 0 ? gt("Machines signed in to your account show up here.") : undefined
       }
+      iconInset
     >
       {available.map((entry) => (
         <MRow
           key={entry.environment.environmentId}
-          leading={<MStatusDot tone={entry.availability === "online" ? "running" : "offline"} />}
+          leading={
+            <MLeading>
+              <MStatusDot tone={entry.availability === "online" ? "running" : "offline"} />
+            </MLeading>
+          }
           title={entry.environment.label}
           subtitle={
             entry.availability === "online"

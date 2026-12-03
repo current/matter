@@ -32,6 +32,7 @@ import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useConnectionDiagnosis } from "../../../connection/ConnectionDiagnosisDetails";
 import { selectionHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
+import { MLeading } from "../settings/kit/MSettingsRows";
 import { MSymbol } from "../ui/MSymbol";
 
 const ROUTE_SYMBOLS: Record<ConnectionRouteKind, SFSymbol> = {
@@ -120,18 +121,20 @@ export function MachineRoutesSection(props: {
         const address = connectionRouteAddress(route);
         const refused = refusedRouteIds.includes(id);
         const inUse = id === activeRouteId;
-        // Problems ride the subtitle, so a long address keeps the row's width at large text sizes.
+        // The route's state rides the subtitle, so a long address keeps the row's width at large sizes.
         const subtitle = [
           address === null
             ? null
             : isLearned(route)
               ? gt("{address} · found automatically", { address })
               : address,
-          refused
-            ? gt("Sign-in refused. Pair this address again with Add Route.")
-            : !inUse && id === unreachableRouteId
-              ? gt("Unreachable")
-              : null,
+          inUse
+            ? gt("In Use")
+            : refused
+              ? gt("Sign-in refused. Pair this address again with Add Route.")
+              : id === unreachableRouteId
+                ? gt("Unreachable")
+                : null,
         ]
           .filter((part) => part !== null)
           .join("\n");
@@ -156,27 +159,17 @@ export function MachineRoutesSection(props: {
           <MRow
             key={id}
             leading={
-              <MSymbol
-                name={ROUTE_SYMBOLS[connectionRouteKind(route)]}
-                size={20}
-                color="secondaryLabel"
-              />
+              <MLeading>
+                <MSymbol
+                  name={ROUTE_SYMBOLS[connectionRouteKind(route)]}
+                  size={20}
+                  color="secondaryLabel"
+                />
+              </MLeading>
             }
             title={label}
             subtitle={subtitle.length > 0 ? subtitle : null}
-            accessory={
-              inUse ? (
-                <MSymbol
-                  name="checkmark"
-                  size={17}
-                  weight="semibold"
-                  color="blue"
-                  accessibilityLabel={gt("In Use")}
-                />
-              ) : (
-                "none"
-              )
-            }
+            accessory="none"
           />
         );
         return actions.length === 0 ? (
@@ -199,7 +192,11 @@ export function MachineRoutesSection(props: {
       })}
       <MRow
         action
-        leading={<MSymbol name="plus" size={20} color="secondaryLabel" />}
+        leading={
+          <MLeading>
+            <MSymbol name="plus" size={20} color="secondaryLabel" />
+          </MLeading>
+        }
         title={gt("Add Route…")}
         accessory="none"
         onPress={props.onAddRoute}

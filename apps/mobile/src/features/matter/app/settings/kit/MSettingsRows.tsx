@@ -403,3 +403,13 @@ const styles = StyleSheet.create({
   singleInput: { textAlign: "right", minHeight: 22 },
   multilineInput: { minHeight: 88, textAlignVertical: "top", lineHeight: 22 },
 });
+
+/**
+ * Leading content (a status light, a route glyph) in the icon tile's column, so a section that
+ * sets `iconInset` starts its separators at the rows' text.
+ */
+export function MLeading(props: { readonly children: ReactNode }) {
+  return <View style={leadingStyle}>{props.children}</View>;
+}
+
+const leadingStyle = { width: MatterSpace.iconTile, alignItems: "center" } as const;

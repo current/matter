@@ -47,7 +47,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: msg("Inherit", { $context: "use the inherited value" }),
-    description: msg("Use the repository's t3.json, or the current checkout."),
+    description: msg("Use the repository's matter.json, or the current checkout."),
   },
   {
     mode: "local",
@@ -260,19 +260,19 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         </>
       ) : null}
       <MSection
-        header={gt("Auto-Archive")}
+        header={gt("Auto-Settle")}
         footer={gt(
-          "Archive a thread when its pull request merges, or after it has been inactive for a while. Archived threads stay in Archive.",
+          "Settle a thread when its pull request merges, or after it has been inactive for a while. Settled threads move to Settled.",
         )}
       >
         <MSwitchRow
-          title={gt("Archive Merged Threads")}
+          title={gt("Settle Merged Threads")}
           value={reference.settings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => settings.write({ sidebarAutoSettleOnMerge: value })}
         />
         <MSwitchRow
-          title={gt("Archive Inactive Threads")}
+          title={gt("Settle Inactive Threads")}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -300,7 +300,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
             })}
           </MNoteRow>
           <MRow
-            title={gt("Apply Auto-Archive Settings")}
+            title={gt("Apply Auto-Settle Settings")}
             action
             accessory="none"
             disabled={disabledFor("sidebarAutoSettleOnMerge", "sidebarAutoSettleAfterDays")}
