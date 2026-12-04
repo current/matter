@@ -13611,6 +13611,16 @@
     ]
   ],
   "5f155af7f164baae": "Matter Design was turned off on this machine. Turn it back on in Settings → Add-ons there.",
+  "341590ad3ad976a7": "Archived Chats",
+  "f6eb68707c65ff9d": "No Settled Chats",
+  "5dd9da04786d7cd0": "Chats you settle wait here until you unsettle them.",
+  "cfc72a4b3b3c8eb5": "Couldn’t Load Archived Chats",
+  "89091065e4b8124a": "Check that your machines are online, then try again.",
+  "24ae7e98ef7d1eed": "No Archived Chats",
+  "d2a5130ce5943a5e": "Chats you archive leave every list and wait here until you unarchive them.",
+  "04a144295345d7fd": "Settled",
+  "0fa9b7a9f14a4a9d": "Archived",
+  "ead4fc673fe42312": "Unarchive",
   "6953fbaf3f38d6f8": ["Couldn’t read this machine’s designs: ", ["error"]],
   "688b18b22b909ec2": [
     "No designs on ",
@@ -13801,7 +13811,7 @@
   "93c8f5cd4513c7a4": "Mark as Unread",
   "c995238487fcef9b": "Copy Thread ID",
   "a25f9e41938c3183": "Archive this chat?",
-  "f2c19775421533d6": "It leaves every list. This can't be undone here.",
+  "11f290aeaac87fbe": "It won’t appear in any list. Find it in Settled, under Archived Chats.",
   "98db485115db4be7": "Ask Matter anything",
   "e3d835dbb39faea7": "Ask Matter",
   "aabc395fbeadbb82": ["Mode: ", ["mode"]],
@@ -13840,6 +13850,7 @@
   "8a630a7b74af33d2": "Voice Mode",
   "0f1909a227fab25a": "Talk with the agent hands-free",
   "5d951bbad16901a1": "Pinned",
+  "385273b4f0f6e0ff": "Needs You",
   "923f23c203c37117": "Tasks",
   "eff12b7f4321bfb6": ["No chats in ", ["name"]],
   "b55d5143b6bcb77c": "Chats you start show up here.",
@@ -14179,6 +14190,17 @@
   "20236f33bc2e30b7": "In Progress",
   "53f76f21e5424c9e": "In Review",
   "977ebd795e9e8290": "Done",
+  "d35f9286c551d466": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat needs you"],
+        "other": [["count"], " chats need you"]
+      }
+    ]
+  ],
+  "26ea1bc60a71e117": "Waiting on you",
   "45b9b0961aee2e5a": "No Machines",
   "a2d820feb500b360": "Add or turn on a machine to see its providers’ usage limits.",
   "ceca1d9150a8f926": "Usage limits show once one of your machines is reachable.",

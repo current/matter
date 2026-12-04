@@ -18,7 +18,9 @@ import {
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../../../threads/useThreadListSearchMatches";
-import { ChatRow, type ChatEntry } from "../chats/ChatRow";
+import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { useChatRowActions } from "../chats/chatRowActions";
 import { chatEntryFor, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useOpenChat } from "../navigation/useOpenChat";
@@ -71,7 +73,11 @@ export function SearchScreen() {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const recentSearches = useRecentSearches();
-  const { items, nowMs, projectByKey } = useChatsTimeline(undefined, { pageArchived: false });
+  const { items, nowMs, projectByKey, shellByKey } = useChatsTimeline(undefined, {
+    pageArchived: false,
+  });
+  // A found chat offers what it does in the list, so an archived one can be unarchived here.
+  const rowActions = useChatRowActions();
   const shells = useAtomValue(steadyNavigationThreadShellsAtom);
   const environments = useWorkspaceEnvironments();
   const environmentIds = useMemo(
@@ -155,79 +161,98 @@ export function SearchScreen() {
   };
 
   return (
-    <LegendList
-      renderScrollComponent={NativeScrollView}
-      data={entries}
-      estimatedItemSize={66}
-      extraData={`${trimmed}:${scope}`}
-      recycleItems={false}
-      keyExtractor={(entry) => entry.key}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      style={styles.fill}
-      ListHeaderComponent={
-        trimmed ? <ScopePicker scope={scope} onChange={setScope} margin={margin} /> : undefined
-      }
-      ListEmptyComponent={
-        <View style={styles.empty}>
-          {trimmed ? (
-            <MEmptyState
-              symbol="magnifyingglass"
-              title={gt`No Results for “${{ query: trimmed }}”`}
-              description={gt`Check the spelling or try a project or branch name.`}
-            />
-          ) : (
-            <MEmptyState
-              symbol="magnifyingglass"
-              title={gt`Search Chats`}
-              description={gt`Find a chat by its title, project, branch or messages.`}
-            />
-          )}
-        </View>
-      }
-      renderItem={({ item: entry }: { readonly item: SearchEntry }) => {
-        switch (entry.type) {
-          case "header":
-            return <SearchHeader kind={entry.kind} margin={margin} />;
-          case "recent":
-            return (
-              <RecentSearchRow
-                query={entry.query}
-                margin={margin}
-                onPress={() => searchAgain(entry.query)}
-                onRemove={() => removeRecentSearch(entry.query)}
-              />
-            );
-          case "status":
-            return <SearchStatusRow kind={entry.kind} margin={margin} />;
-          case "chat":
-            return (
-              <ChatRow
-                entry={entryFor(entry.item, entry.last)}
-                margin={margin}
-                ground={MatterColors.background}
-                project={projectFor(entry.item)}
-                selected={false}
-                onOpen={(chat) => open(chat.item.ref, null)}
-              />
-            );
-          case "message":
-            return (
-              <ChatRow
-                entry={entryFor(entry.hit.item, entry.last)}
-                margin={margin}
-                ground={MatterColors.background}
-                project={projectFor(entry.hit.item)}
-                selected={false}
-                detail={<Snippet text={entry.hit.snippet} query={search.query} />}
-                detailLabel={entry.hit.snippet}
-                onOpen={(chat) => open(chat.item.ref, entry.hit.messageId)}
-              />
-            );
+    <>
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={entries}
+        estimatedItemSize={66}
+        extraData={`${trimmed}:${scope}`}
+        recycleItems={false}
+        keyExtractor={(entry) => entry.key}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={closeOpenChatRow}
+        style={styles.fill}
+        ListHeaderComponent={
+          trimmed ? <ScopePicker scope={scope} onChange={setScope} margin={margin} /> : undefined
         }
-      }}
-    />
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            {trimmed ? (
+              <MEmptyState
+                symbol="magnifyingglass"
+                title={gt`No Results for “${{ query: trimmed }}”`}
+                description={gt`Check the spelling or try a project or branch name.`}
+              />
+            ) : (
+              <MEmptyState
+                symbol="magnifyingglass"
+                title={gt`Search Chats`}
+                description={gt`Find a chat by its title, project, branch or messages.`}
+              />
+            )}
+          </View>
+        }
+        renderItem={({ item: entry }: { readonly item: SearchEntry }) => {
+          switch (entry.type) {
+            case "header":
+              return <SearchHeader kind={entry.kind} margin={margin} />;
+            case "recent":
+              return (
+                <RecentSearchRow
+                  query={entry.query}
+                  margin={margin}
+                  onPress={() => searchAgain(entry.query)}
+                  onRemove={() => removeRecentSearch(entry.query)}
+                />
+              );
+            case "status":
+              return <SearchStatusRow kind={entry.kind} margin={margin} />;
+            case "chat":
+              return (
+                <ChatRow
+                  entry={entryFor(entry.item, entry.last)}
+                  margin={margin}
+                  ground={MatterColors.background}
+                  project={projectFor(entry.item)}
+                  selected={false}
+                  onOpen={(chat) => open(chat.item.ref, null)}
+                  shell={shellByKey.get(entry.item.key)}
+                  actionsFor={rowActions.actionsFor}
+                  onAction={rowActions.run}
+                />
+              );
+            case "message":
+              return (
+                <ChatRow
+                  entry={entryFor(entry.hit.item, entry.last)}
+                  margin={margin}
+                  ground={MatterColors.background}
+                  project={projectFor(entry.hit.item)}
+                  selected={false}
+                  shell={shellByKey.get(entry.hit.item.key)}
+                  actionsFor={rowActions.actionsFor}
+                  onAction={rowActions.run}
+                  detail={<Snippet text={entry.hit.snippet} query={search.query} />}
+                  detailLabel={entry.hit.snippet}
+                  onOpen={(chat) => open(chat.item.ref, entry.hit.messageId)}
+                />
+              );
+          }
+        }}
+      />
+      {rowActions.customSnooze ? (
+        <CustomSnoozeSheet
+          onClose={rowActions.closeCustomSnooze}
+          onSnooze={(until) => {
+            const thread = rowActions.customSnooze;
+            rowActions.closeCustomSnooze();
+            if (thread) rowActions.snooze(thread, until);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

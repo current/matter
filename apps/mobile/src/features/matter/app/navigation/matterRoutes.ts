@@ -9,6 +9,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
 import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
+import type { ArchivePagesParamList } from "../archive/routes";
 import type { MatterCanvasStackParamList } from "../canvas/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
@@ -27,7 +28,7 @@ export type ChatsStackParamList = {
   PullRequests: undefined;
   PullRequest: PullRequestParams;
   Usage: undefined;
-};
+} & ArchivePagesParamList;
 export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = MatterCanvasStackParamList;
 export type SettingsStackParamList = MatterSettingsStackParamList;
@@ -40,8 +41,8 @@ export type PullRequestsStackParamList = {
 export type UsageStackParamList = { Usage: undefined };
 
 /**
- * The shell's sections. With the sidebar: Home, Tasks, Canvas, Pull Requests, Usage and Settings,
- * all in the drawer. With the tab bar: Home, Chats, Tasks, Canvas and Settings, the nav's items.
+ * The shell's sections. With the sidebar: Home, Tasks, Canvas, Pull Requests, Usage, Archived and
+ * Settings, all in the drawer. With the tab bar: Home, Chats, Tasks, Canvas and Settings, the nav's items.
  */
 export type MatterShellParamList = {
   HomeTab: { readonly selected?: ChatParams } | undefined;
@@ -50,6 +51,8 @@ export type MatterShellParamList = {
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
   PullRequestsTab: NavigatorScreenParams<PullRequestsStackParamList> | undefined;
   UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
+  /** Archived chats, with Hidden below; the drawer's row (under the Tab Bar, Chats' More menu). */
+  ArchivedTab: NavigatorScreenParams<ArchivePagesParamList> | undefined;
   // No `| undefined` on a stack a link enters below its root: the linking config's nested
   // `initialRouteName` is only typed for a plain NavigatorScreenParams.
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;

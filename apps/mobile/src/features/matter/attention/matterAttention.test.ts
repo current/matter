@@ -4,7 +4,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../../test-fixtures";
 import { filterCommandPaletteItems } from "../../keyboard/commandPaletteItems";
-import { matterNextAttention, matterNextAttentionPaletteItem } from "./matterAttention";
+import {
+  matterNeedsYouCount,
+  matterNextAttention,
+  matterNextAttentionPaletteItem,
+} from "./matterAttention";
 
 const environmentId = EnvironmentId.make("environment-1");
 const NOW = "2026-06-10T12:00:00.000Z";
@@ -75,6 +79,25 @@ describe("matterNextAttention", () => {
       waiting: 0,
       empty: true,
     });
+  });
+});
+
+describe("matterNeedsYouCount", () => {
+  it("counts the chats waiting on the user, not finished ones nobody has opened", () => {
+    expect(matterNeedsYouCount(threads, NOW)).toBe(2);
+  });
+
+  it("counts a subagent's request once, as its chat", () => {
+    const parent = thread("parent");
+    const child = thread("child", {
+      hasPendingApprovals: true,
+      lineage: {
+        rootThreadId: ThreadId.make("parent"),
+        parentThreadId: ThreadId.make("parent"),
+        relationshipToParent: "subagent",
+      },
+    });
+    expect(matterNeedsYouCount([parent, child], NOW)).toBe(1);
   });
 });
 
