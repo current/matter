@@ -329,6 +329,7 @@ export function MSwitchRow(props: {
         disabled={props.disabled}
         onValueChange={props.onValueChange}
         trackColor={{ true: tint, false: undefined }}
+        style={styles.switch}
       />
     </View>
   );
@@ -356,5 +357,7 @@ const styles = StyleSheet.create({
   group: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: ICON_GAP },
   text: { flex: 1, minWidth: 0, gap: 1 },
   dimmed: { opacity: 0.45 },
+  // UISwitch draws at the top of its frame, so a frame stretched to a two-line row rides high.
+  switch: { alignSelf: "center" },
   value: { flexShrink: 1, maxWidth: "55%", textAlign: "right" },
 });

@@ -53,15 +53,11 @@ export function useMachineTasks() {
     if (preparedKey !== "") refresh();
   }, [preparedKey]);
   // A machine still on its way in may yet bring tasks, so the list isn't empty until it settles.
+  // One retrying after a lost connection may never come back, so it doesn't hold the list.
   const settling = environments.some((environment) =>
     SETTLING_PHASES.has(environment.connection.phase),
   );
   return { ...tasks, settling };
 }
 
-const SETTLING_PHASES: ReadonlySet<string> = new Set([
-  "connecting",
-  "preparing",
-  "reconnecting",
-  "synchronizing",
-]);
+const SETTLING_PHASES: ReadonlySet<string> = new Set(["connecting", "preparing", "synchronizing"]);

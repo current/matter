@@ -1,9 +1,11 @@
 import type { ProjectGroup } from "@t3tools/client-runtime/state/project-grouping";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
 import { ProjectFavicon } from "../../../../../components/ProjectFavicon";
 import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
+import { useServerConfigs } from "../../../../../state/entities";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -16,6 +18,7 @@ export function ProjectsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { projectGroups, availableTargets } = useSettingsEnvironmentFilter();
+  const serverConfigs = useServerConfigs();
   const machineLabels = new Map(
     availableTargets.map((target) => [target.environmentId, target.label]),
   );
@@ -26,6 +29,7 @@ export function ProjectsScreen() {
     return (
       <MGroupedScreen>
         <MEmptyState
+          page
           symbol="folder"
           title={gt`No Projects`}
           description={
@@ -51,7 +55,8 @@ export function ProjectsScreen() {
       <MRow
         key={group.key}
         title={group.label}
-        subtitle={machines.join(", ")}
+        // With one machine connected every row would name the same one.
+        subtitle={availableTargets.length > 1 ? machines.join(", ") : undefined}
         leading={
           // The row already says the project's name; the icon's own label would repeat it.
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -69,8 +74,17 @@ export function ProjectsScreen() {
       />
     );
   };
-  const pinned = groups.filter((group) => group.pinned && !group.archived);
-  const open = groups.filter((group) => !group.pinned && !group.archived);
+  // The built-in folder for chats without a project is listed apart, after the real projects.
+  const isScratch = (group: ProjectGroup) =>
+    group.members.every((member) =>
+      isScratchProject(
+        member.project,
+        serverConfigs.get(member.project.environmentId)?.scratchWorkspaceRoot,
+      ),
+    );
+  const scratch = groups.filter((group) => !group.archived && isScratch(group));
+  const pinned = groups.filter((group) => group.pinned && !group.archived && !isScratch(group));
+  const open = groups.filter((group) => !group.pinned && !group.archived && !isScratch(group));
   const archived = groups.filter((group) => group.archived);
   return (
     <MGroupedScreen>
@@ -80,8 +94,13 @@ export function ProjectsScreen() {
         </MSection>
       ) : null}
       {open.length > 0 ? (
-        <MSection header={pinned.length > 0 ? gt`Projects` : undefined} iconInset>
+        <MSection header={gt`Projects`} iconInset>
           {open.map(row)}
+        </MSection>
+      ) : null}
+      {scratch.length > 0 ? (
+        <MSection footer={gt`Chats started without a project keep their files here.`} iconInset>
+          {scratch.map(row)}
         </MSection>
       ) : null}
       {archived.length > 0 ? (

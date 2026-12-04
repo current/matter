@@ -94,6 +94,8 @@ export function SearchScreen() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native UISearchController, configured through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
+      // On the Chats page's grey, so the same rows sit on the same ground in both places.
+      contentStyle: { backgroundColor: MatterColors.groupedBackground },
       headerSearchBarOptions: {
         ref: searchBar,
         placeholder: gt`Chats and Messages`,
@@ -214,7 +216,7 @@ export function SearchScreen() {
                 <ChatRow
                   entry={entryFor(entry.item, entry.last)}
                   margin={margin}
-                  ground={MatterColors.background}
+                  ground={MatterColors.groupedBackground}
                   project={projectFor(entry.item)}
                   selected={false}
                   onOpen={(chat) => open(chat.item.ref, null)}
@@ -228,7 +230,7 @@ export function SearchScreen() {
                 <ChatRow
                   entry={entryFor(entry.hit.item, entry.last)}
                   margin={margin}
-                  ground={MatterColors.background}
+                  ground={MatterColors.groupedBackground}
                   project={projectFor(entry.hit.item)}
                   selected={false}
                   shell={shellByKey.get(entry.hit.item.key)}
@@ -401,7 +403,8 @@ function Snippet(props: { readonly text: string; readonly query: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   stretch: { flex: 1, alignSelf: "stretch" },
-  empty: { paddingTop: MatterSpace.emptyPageTop },
+  // Above the keyboard search keeps up, not the middle of the page.
+  empty: { paddingTop: 120 },
   scope: { flexDirection: "row", paddingTop: 4, paddingBottom: 8 },
   header: {
     flexDirection: "row",

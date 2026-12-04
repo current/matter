@@ -137,7 +137,7 @@ export function ScheduledTasksScreen() {
                   type: "sfSymbol" as const,
                   name: filtered
                     ? ("line.3.horizontal.decrease.circle.fill" as const)
-                    : ("line.3.horizontal.decrease.circle" as const),
+                    : ("line.3.horizontal.decrease" as const),
                 },
                 menu: {
                   title: gt`Show Tasks From`,

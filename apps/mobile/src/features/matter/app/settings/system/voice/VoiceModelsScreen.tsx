@@ -42,6 +42,8 @@ export function VoiceModelsScreen() {
     navigation.setOptions({
       headerSearchBarOptions: {
         placeholder: gt`Models or Languages`,
+        // Under the title as in Settings: iOS 26's bottom field floats over the rows, off their edges.
+        placement: "stacked",
         hideWhenScrolling: false,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
       },

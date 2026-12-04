@@ -1,4 +1,5 @@
 import type { SFSymbol } from "expo-symbols";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
@@ -41,6 +42,7 @@ export function MatterBottomNav(props: {
   readonly onSelect: (index: number) => void;
   readonly metrics: BottomNavMetrics;
 }) {
+  const gt = useGT();
   const palette = useShellPalette();
   const { metrics } = props;
   const reducedMotion = useReducedMotion();
@@ -83,6 +85,7 @@ export function MatterBottomNav(props: {
     >
       <Animated.View
         accessibilityRole="tabbar"
+        accessibilityLabel={gt`Tab Bar`}
         style={[
           styles.capsule,
           {

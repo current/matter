@@ -51,6 +51,8 @@ export function LicensesScreen() {
     navigation.setOptions({
       headerSearchBarOptions: {
         placeholder: gt`Search Packages`,
+        // Under the title as in Settings: iOS 26's bottom field floats over the rows, off their edges.
+        placement: "stacked",
         hideWhenScrolling: false,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
       },

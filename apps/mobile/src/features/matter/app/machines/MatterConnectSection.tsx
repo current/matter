@@ -6,9 +6,8 @@ import { useConnectionController } from "../../../connection/useConnectionContro
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { successHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
-import { MLeading } from "../settings/kit/MSettingsRows";
-import { MStatusDot } from "../ui/MStatusDot";
 import { MatterColors } from "../ui/tokens";
+import { MachineTile } from "./MachineTile";
 
 /** Matter Connect: machines reachable through the managed relay, with no network setup. */
 export function MatterConnectSection() {
@@ -21,7 +20,8 @@ function ConfiguredMatterConnectSection() {
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const navigation = useMatterRootNavigation();
   const controller = useConnectionController();
-  const header = gt`Or Use the Managed Relay`;
+  // A product name, so it isn't translated.
+  const header = "Matter Connect";
   if (!isSignedIn) {
     return (
       <MSection header={header}>
@@ -47,11 +47,7 @@ function ConfiguredMatterConnectSection() {
       {available.map((entry) => (
         <MRow
           key={entry.environment.environmentId}
-          leading={
-            <MLeading>
-              <MStatusDot tone={entry.availability === "online" ? "running" : "offline"} />
-            </MLeading>
-          }
+          leading={<MachineTile tone={entry.availability === "online" ? "running" : "offline"} />}
           title={entry.environment.label}
           subtitle={
             entry.availability === "online"

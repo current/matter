@@ -67,9 +67,13 @@ export interface PlusMenuPermissions {
   readonly canChange: boolean;
 }
 
-/** A model's name in menus and the chip: its short name when the provider gives one. */
+/**
+ * A model's name in menus and the chip: its short name when the provider gives one, unless that
+ * leaves a bare version ("6 Astra" from "GPT-6-Astra"), which reads as a count.
+ */
 export function composerModelLabel(option: Pick<ModelOption, "label" | "shortName">): string {
-  return option.shortName?.trim() || option.label;
+  const short = option.shortName?.trim();
+  return short && !/^\d/.test(short) ? short : option.label;
 }
 
 /**

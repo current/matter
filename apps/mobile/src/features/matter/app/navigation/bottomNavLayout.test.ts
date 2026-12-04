@@ -33,6 +33,16 @@ describe("bottomNavMetrics", () => {
     expect(metrics.pillWidth).toBeGreaterThanOrEqual(44);
   });
 
+  it("at its widest, shares the composer's layout margins", () => {
+    const metrics = bottomNavMetrics({
+      availableWidth: 440,
+      bottomInset: 34,
+      count: 5,
+      fontScale: 1,
+    });
+    expect(metrics.width).toBeCloseTo(440 - 40, 5);
+  });
+
   it("sits above the screen edge on devices without a home indicator", () => {
     expect(
       bottomNavMetrics({ availableWidth: 375, bottomInset: 0, count: 3, fontScale: 1 }).bottom,

@@ -1,6 +1,9 @@
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { useWindowDimensions } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../components/EnvironmentMachineSymbol";
+import { useServerConfigs } from "../../../../state/entities";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import {
   useMatterNavigation,
@@ -10,8 +13,9 @@ import {
 import { MRow, MSection } from "../ui/MList";
 import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
+import { useMatterTint } from "../ui/tokens";
+import { MachineTile } from "./MachineTile";
 import { machineStatus } from "./machineStatus";
 import { MatterConnectSection } from "./MatterConnectSection";
 
@@ -24,10 +28,12 @@ export function MachinesScreen() {
   const navigation = useMatterNavigation<SettingsStackParamList>();
   const root = useMatterRootNavigation();
   const { connectedEnvironments } = useRemoteConnectionStatus();
+  const tint = useMatterTint();
+  const serverConfigs = useServerConfigs();
   return (
     <MGroupedScreen>
       <MSection
-        header={gt`On This Device`}
+        header={gt`My Machines`}
         footer={gt`Matter keeps each machine's chats in sync while it's on and reachable.`}
         iconInset
       >
@@ -37,9 +43,16 @@ export function MachinesScreen() {
             <MRow
               key={machine.environmentId}
               leading={
-                <MLeading>
-                  <MStatusDot tone={status.tone} />
-                </MLeading>
+                <MachineTile
+                  tone={status.tone}
+                  symbol={
+                    ENVIRONMENT_MACHINE_SYMBOLS[
+                      resolveEnvironmentMachineKind(
+                        serverConfigs.get(machine.environmentId) ?? null,
+                      )
+                    ]
+                  }
+                />
               }
               title={machine.environmentLabel}
               subtitle={`${status.label} · ${
@@ -56,7 +69,7 @@ export function MachinesScreen() {
           action
           leading={
             <MLeading>
-              <MSymbol name="plus" size={20} color="secondaryLabel" />
+              <MSymbol name="plus" size={20} tintColor={tint} />
             </MLeading>
           }
           title={gt`Add Machine…`}

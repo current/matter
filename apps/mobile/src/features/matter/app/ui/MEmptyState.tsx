@@ -2,9 +2,9 @@ import { ContentUnavailableView, Host } from "@expo/ui/swift-ui";
 import { fixedSize, lineLimit } from "@expo/ui/swift-ui/modifiers";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
-import { MatterSpace, useLayoutMargin } from "./tokens";
+import { emptyPageTop, useLayoutMargin } from "./tokens";
 
 // The title otherwise stays on one line and truncates at accessibility text sizes.
 const UNLIMITED_LINES = [lineLimit(), fixedSize({ horizontal: false, vertical: true })];
@@ -20,12 +20,13 @@ export function MEmptyState(props: {
   readonly page?: boolean;
 }) {
   const margin = useLayoutMargin();
+  const height = useWindowDimensions().height;
   return (
     <View
       style={{
         alignItems: "center",
         gap: 4,
-        paddingTop: props.page ? MatterSpace.emptyPageTop : 0,
+        paddingTop: props.page ? emptyPageTop(height) : 0,
       }}
     >
       <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>

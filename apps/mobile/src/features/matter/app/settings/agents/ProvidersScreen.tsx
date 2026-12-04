@@ -14,13 +14,14 @@ import {
   type SettingsTarget,
 } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
-import { MNoteRow } from "../kit/MSettingsRows";
+import { MLeading, MNoteRow } from "../kit/MSettingsRows";
+import { MSymbol } from "../../ui/MSymbol";
 import { useSettingsScopeMenu } from "../kit/useSettingsScopeMenu";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterSpace } from "../../ui/tokens";
+import { MatterSpace, useMatterTint } from "../../ui/tokens";
 import {
   canManageProvider,
   isClaudeConfigAccount,
@@ -68,59 +69,87 @@ function MachineProviders(props: { readonly environment: SettingsTarget }) {
   const { environment } = props;
   const providers = useMachineProviders(environment);
   const accounts = providers.filter(canManageProvider);
-  const claudeAccounts = providers.filter(isClaudeConfigAccount);
+  // Providers set up on the machine itself (a CLI's own login) still belong in the list, as Usage
+  // and the model picker show them.
+  const machineOnly = providers.filter(
+    (provider) => !canManageProvider(provider) && !isClaudeConfigAccount(provider),
+  );
+  // Turned-off providers follow the ones in use.
+  const ordered = [
+    ...providers.filter((provider) => provider.enabled),
+    ...providers.filter((provider) => !provider.enabled),
+  ];
   const canAddClaude = isManagedDriverAllowed(
     environment.serverConfig.managedPolicy,
     CLAUDE_DRIVER,
   );
+  const tint = useMatterTint();
   return (
-    <MSection
-      header={environment.label}
-      iconInset
-      footer={
-        accounts.length === 0
-          ? gt`Configure a provider with in-app sign-in in web or desktop Settings.`
-          : undefined
-      }
-    >
-      {accounts.map((provider) => (
-        <ProviderRow
-          key={provider.instanceId}
-          environment={environment}
-          provider={provider}
-          onPress={() =>
-            navigation.navigate("ProviderAccount", {
-              environmentId: environment.environmentId,
-              instanceId: provider.instanceId,
-            })
-          }
-        />
-      ))}
-      {claudeAccounts.map((provider) => (
-        <ClaudeAccountRow
-          key={provider.instanceId}
-          environment={environment}
-          provider={provider}
-          onPress={() =>
-            navigation.navigate("ClaudeAccount", {
-              environmentId: environment.environmentId,
-              instanceId: provider.instanceId,
-            })
-          }
-        />
-      ))}
+    <>
+      <MSection
+        header={environment.label}
+        iconInset
+        footer={
+          machineOnly.length > 0
+            ? gt`Providers without in-app sign-in are set up on the machine, in its terminal or Matter's desktop Settings.`
+            : accounts.length === 0
+              ? gt`Configure a provider with in-app sign-in in web or desktop Settings.`
+              : undefined
+        }
+      >
+        {ordered.map((provider) =>
+          canManageProvider(provider) ? (
+            <ProviderRow
+              key={provider.instanceId}
+              environment={environment}
+              provider={provider}
+              onPress={() =>
+                navigation.navigate("ProviderAccount", {
+                  environmentId: environment.environmentId,
+                  instanceId: provider.instanceId,
+                })
+              }
+            />
+          ) : isClaudeConfigAccount(provider) ? (
+            <ClaudeAccountRow
+              key={provider.instanceId}
+              environment={environment}
+              provider={provider}
+              onPress={() =>
+                navigation.navigate("ClaudeAccount", {
+                  environmentId: environment.environmentId,
+                  instanceId: provider.instanceId,
+                })
+              }
+            />
+          ) : (
+            <MRow
+              key={provider.instanceId}
+              title={provider.displayName ?? provider.driver}
+              subtitle={machineProviderStatus(gt, provider)}
+              leading={<ProviderLeading driver={provider.driver} iconUrl={provider.iconUrl} />}
+            />
+          ),
+        )}
+      </MSection>
       {canAddClaude ? (
-        <MRow
-          title={gt`Add ${{ provider: "Claude" }} Account…`}
-          action
-          accessory="none"
-          leading={<ProviderLeading driver={null} />}
-          onPress={() =>
-            navigation.navigate("ClaudeAccount", { environmentId: environment.environmentId })
-          }
-        />
+        <MSection>
+          <MRow
+            title={gt`Add ${{ provider: "Claude" }} Account…`}
+            action
+            accessory="none"
+            leading={
+              <MLeading>
+                <MSymbol name="plus" size={20} tintColor={tint} />
+              </MLeading>
+            }
+            onPress={() =>
+              navigation.navigate("ClaudeAccount", { environmentId: environment.environmentId })
+            }
+          />
+        </MSection>
       ) : null}
-    </MSection>
+    </>
   );
 }
 
@@ -154,7 +183,8 @@ function ClaudeAccountRow(props: {
   return (
     <MRow
       title={provider.displayName ?? "Claude"}
-      subtitle={[claudeAccountStatus(gt, provider), configDir || gt`Default config folder`]
+      // Accounts in their own folders are told apart by it; the default one by who is signed in.
+      subtitle={[claudeAccountStatus(gt, provider), configDir || provider.auth.email || null]
         .filter(Boolean)
         .join(" · ")}
       leading={<ProviderLeading driver={provider.driver} iconUrl={provider.iconUrl} />}
@@ -173,6 +203,14 @@ export function claudeAccountStatus(gt: ReturnType<typeof useGT>, provider: Serv
         : !provider.installed
           ? gt`Not installed`
           : null;
+}
+
+function machineProviderStatus(gt: ReturnType<typeof useGT>, provider: ServerProvider) {
+  const status = claudeAccountStatus(gt, provider);
+  const account = provider.auth.email ?? provider.auth.label;
+  return provider.enabled && provider.auth.status === "authenticated" && account
+    ? `${status} · ${account}`
+    : (status ?? undefined);
 }
 
 /** A provider's own mark in the icon tile's place, so rows line up with Settings' tiles. */

@@ -288,7 +288,7 @@ function MachineChoice(props: {
           ? gt`Not connected`
           : !usable
             ? gt`Transcription unavailable`
-            : (environment.displayUrl ?? gt`Send finished recordings to this machine.`)
+            : gt`Transcribes finished recordings`
       }
       checked={props.selected}
       disabled={!usable}

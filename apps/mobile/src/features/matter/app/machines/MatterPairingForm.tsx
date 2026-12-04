@@ -5,7 +5,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
-import { DynamicColorIOS, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { m } from "../../../../i18n/messages";
@@ -21,7 +21,13 @@ import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useLayoutMargin,
+  useMatterTint,
+  useMatterTintFill,
+} from "../ui/tokens";
 import { MatterConnectSection } from "./MatterConnectSection";
 
 const SCAN_HEIGHT = 236;
@@ -88,6 +94,8 @@ export function MatterPairingForm(props: {
   }, [autoPaired, onPaired]);
 
   const submitFromBar = useEffectEvent(() => void submit());
+  const tintFill = useMatterTintFill();
+  const tint = useMatterTint();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Connect is a native bar button, which only takes its state through the navigator's options
   useLayoutEffect(() => {
@@ -96,13 +104,15 @@ export function MatterPairingForm(props: {
         {
           type: "button",
           label: connecting ? gt`Connecting…` : gt`Connect`,
-          variant: "prominent",
+          // A disabled filled item still reads as enabled in dark, so it stays plain until valid.
+          variant: canConnect ? "done" : "plain",
+          tintColor: canConnect ? tintFill : undefined,
           disabled: !canConnect,
           onPress: () => submitFromBar(),
         },
       ],
     });
-  }, [navigation, gt, connecting, canConnect]);
+  }, [navigation, gt, connecting, canConnect, tintFill]);
 
   const scanPress = async () => {
     const result = await requestPermission();
@@ -164,7 +174,7 @@ export function MatterPairingForm(props: {
           }
           disabled={cameraActive}
           onPress={() => void scanPress()}
-          style={styles.scan}
+          style={[styles.scan, cameraActive ? styles.scanLive : null]}
         >
           {cameraActive ? (
             <CameraView
@@ -182,24 +192,34 @@ export function MatterPairingForm(props: {
                 name={scanned ? "checkmark.circle.fill" : "qrcode.viewfinder"}
                 size={44}
                 weight="light"
-                tintColor={MatterColors.white}
+                tintColor={scanned ? MatterColors.green : tint}
               />
             )}
-            <MText variant="headline" align="center" style={styles.scanTitle}>
+            <MText
+              variant="headline"
+              align="center"
+              color={cameraActive ? undefined : "label"}
+              style={[styles.scanTitle, cameraActive ? styles.liveTitle : null]}
+            >
               {cameraActive
                 ? gt`Point at the QR code`
                 : scanned
                   ? gt`Code scanned`
                   : gt`Scan QR Code`}
             </MText>
-            <MText variant="footnote" align="center" style={styles.scanCaption}>
+            <MText
+              variant="footnote"
+              align="center"
+              color={cameraActive ? undefined : "secondaryLabel"}
+              style={cameraActive ? styles.liveCaption : null}
+            >
               {gt`On your Mac: Matter → Settings → Sharing & access`}
             </MText>
           </View>
         </Pressable>
       </View>
       <MSection
-        header={gt`Or Enter It`}
+        header={gt`Enter Manually`}
         footer={
           <MText
             variant="footnote"
@@ -274,9 +294,10 @@ const styles = StyleSheet.create({
     borderRadius: MatterSpace.groupRadius,
     borderCurve: "continuous",
     overflow: "hidden",
-    // A viewfinder's black, lifted to the grouped card's in dark mode so it doesn't vanish into the page.
-    backgroundColor: DynamicColorIOS({ light: "#000", dark: "#1C1C1E" }),
+    // A grouped card like the fields under it until the camera runs, then the viewfinder's black.
+    backgroundColor: MatterColors.groupedCell,
   },
+  scanLive: { backgroundColor: "#000" },
   scanContent: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -293,8 +314,9 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.85)",
     marginBottom: 8,
   },
-  scanTitle: { color: "#fff", marginTop: 6 },
-  scanCaption: { color: "rgba(255,255,255,0.7)" },
+  scanTitle: { marginTop: 6 },
+  liveTitle: { color: "#fff" },
+  liveCaption: { color: "rgba(255,255,255,0.7)" },
   footer: { paddingHorizontal: 16, paddingTop: 7 },
   field: {
     minHeight: MatterSpace.rowMinHeight + 8,

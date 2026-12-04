@@ -29,7 +29,6 @@ import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";
 import { sourceControlEnvironment } from "../../../../../state/sourceControl";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { SourceControlIcon } from "../../../../projects/SourceControlIcon";
 import { sourceControlProviderSummary } from "../../../../settings/components/SourceControlProvidersSection";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
@@ -41,6 +40,7 @@ import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MSymbol } from "../../ui/MSymbol";
 import { useDetailEnvironment } from "./ServerSettingsChrome";
+import { HostMark } from "./HostMark";
 import { MarkTile } from "./SourceControlScreen";
 
 const openUrl = (url: string) => void tryOpenExternalUrl(url, "provider-auth");
@@ -118,7 +118,7 @@ export function SourceControlProviderScreen() {
           }
           leading={
             <MarkTile>
-              <SourceControlIcon icon={definition.icon} size={24} colorClassName="accent-icon" />
+              <HostMark icon={definition.icon} size={24} />
             </MarkTile>
           }
           accessory={discovery.isPending ? "spinner" : "none"}

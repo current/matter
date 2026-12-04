@@ -252,13 +252,19 @@ export function PullRequestsScreen() {
       text: gt`${{ machine: environment.environmentLabel }} isn’t connected. These are the last pull requests it reported.`,
     })),
     ...(unsupported.length > 0 ? [{ key: "unsupported", text: unsupportedNote }] : []),
-    ...list.data.errors.map((error) => {
-      const source = error.projectTitle || machineLabels.get(error.environmentId) || "";
-      return {
-        key: `error:${error.environmentId}:${error.message}`,
-        text: source ? `${source}: ${error.message}` : error.message,
-      };
-    }),
+    // An offline machine's failed read is the offline note already, not a transport error dump.
+    ...list.data.errors
+      .filter(
+        (error) =>
+          !offline.some((environment) => environment.environmentId === error.environmentId),
+      )
+      .map((error) => {
+        const source = error.projectTitle || machineLabels.get(error.environmentId) || "";
+        return {
+          key: `error:${error.environmentId}:${error.message}`,
+          text: source ? `${source}: ${error.message}` : error.message,
+        };
+      }),
     ...(list.loadMoreError ? [{ key: "load-more", text: list.loadMoreError }] : []),
   ].filter((note, index, all) => all.findIndex((other) => other.key === note.key) === index);
   const refreshControl = (
