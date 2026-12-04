@@ -75,6 +75,8 @@ export function ComposerCard(props: {
   readonly prediction: ComposerPrediction | null;
   /** Where the reply bar's reply is kept: the thread's key, or null for a new chat. */
   readonly replyKey: string | null;
+  /** The field takes the keyboard as it joins the window. */
+  readonly autoFocus: boolean;
 }) {
   const metrics = useComposerMetrics();
   const bottom = useCardBottomPadding();
@@ -129,6 +131,7 @@ export function ComposerCard(props: {
             editorRef={props.editorRef}
             hidden={props.hidden}
             prediction={props.prediction}
+            autoFocus={props.autoFocus}
           />
           <ControlRow controller={controller} metrics={metrics} />
         </ComposerSurface>
@@ -214,6 +217,7 @@ function EditorRow(props: {
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
   readonly hidden: boolean;
   readonly prediction: ComposerPrediction | null;
+  readonly autoFocus: boolean;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
@@ -260,6 +264,7 @@ function EditorRow(props: {
         <ComposerEditor
           ref={editorRef}
           hidden={hidden}
+          autoFocus={props.autoFocus}
           draftKey={controller.draftKey}
           {...(controller.environmentId === null
             ? {}

@@ -23,7 +23,6 @@ import { AsyncResult } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState, type RefObject } from "react";
 import { Keyboard } from "react-native";
-import { KeyboardController } from "react-native-keyboard-controller";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -111,8 +110,7 @@ export function useComposerController(input: {
   readonly thread: ComposerThreadState | null;
   readonly hidden: boolean;
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
-  readonly onSendStart: () => void;
-  readonly onSent: (closingKeyboard: boolean, thread: ComposerThreadRef) => void;
+  readonly onSent: (thread: ComposerThreadRef) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -138,8 +136,9 @@ export function useComposerController(input: {
   const [pendingImageCount, setPendingImageCount] = useState(0);
   const [pendingPastedTextCount, setPendingPastedTextCount] = useState(0);
   const [resumingQueue, setResumingQueue] = useState(false);
-  // From a send until the thread reports its run, the circle keeps the arrow: the draft has
-  // cleared before stop is offered, and Voice Mode would flash between the two.
+  // From a send until the thread reports its run (or, on Home, until the new chat takes its place),
+  // the circle keeps the send's spinner: the draft has cleared before stop is offered, and Voice
+  // Mode would flash between the two.
   const [awaitingRun, setAwaitingRun] = useState(false);
   // From the tap until the send settles, whatever the field shows meanwhile.
   const [dispatching, setDispatching] = useState(false);
@@ -343,7 +342,7 @@ export function useComposerController(input: {
     tapHaptic();
     // An earlier send's release would drop this send's arrow before its run is reported.
     clearTimeout(runWaitRef.current);
-    if (thread !== null) setAwaitingRun(true);
+    setAwaitingRun(true);
     setDispatching(true);
     await input.editorRef.current?.flushPendingInput();
     const atSend = getComposerDraftSnapshot(draftKey);
@@ -359,17 +358,8 @@ export function useComposerController(input: {
         )
       );
     };
-    let closingKeyboard = false;
     const sent = await settlePromise(() =>
-      source.send({
-        ...(followUp ? { followUp } : {}),
-        stillSendable,
-        onDispatchStart: () => {
-          if (!KeyboardController.isVisible()) return;
-          closingKeyboard = true;
-          input.onSendStart();
-        },
-      }),
+      source.send({ ...(followUp ? { followUp } : {}), stillSendable }),
     );
     inFlightRef.current = false;
     setDispatching(false);
@@ -389,7 +379,7 @@ export function useComposerController(input: {
         input: { instanceId: modelSelection.instanceId, cwd: source.projectCwd, fresh: true },
       });
     }
-    input.onSent(closingKeyboard, target);
+    input.onSent(target);
     // Armed after the send so preference reads and Activity startup don't delay the tap's feedback.
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: target.environmentId,
@@ -497,8 +487,8 @@ export function useComposerController(input: {
   const showResume = !hasContent && !showStop && queuedEdit === null && resume !== null;
   const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false);
   const holdingSend = awaitingRun && !showStop;
-  // The draft is leaving, or has left and the run isn't reported yet: the send is in flight.
-  const sending = holdingSend && (dispatching || !hasContent);
+  // From the tap, and once the draft has left until the run is reported: the send is in flight.
+  const sending = dispatching || (holdingSend && !hasContent);
   const circleKind = holdingSend
     ? "send"
     : resolveCircleKind({ showStop, showResume, hasContent, voiceModeAvailable });

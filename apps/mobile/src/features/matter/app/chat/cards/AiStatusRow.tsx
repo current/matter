@@ -15,6 +15,7 @@ import Animated, {
   Easing,
   FadeIn,
   FadeOut,
+  LayoutAnimationConfig,
   ReduceMotion,
   withDelay,
   withTiming,
@@ -32,10 +33,11 @@ import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
 import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
 import { useWorkLane } from "./workLane";
 
-// A short push: the old phase lifts away as the new one rises in under it, crossing faintly.
+// A short push: the old phase lifts away, then the new one rises in under it, so the two words
+// never draw over each other.
 const PUSH = 5;
 const SWAP_OUT_MS = 130;
-const SWAP_IN_DELAY_MS = 70;
+const SWAP_IN_DELAY_MS = SWAP_OUT_MS;
 const SWAP_IN: EntryExitAnimationFunction = () => {
   "worklet";
   const timing = {
@@ -139,9 +141,11 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
   const [atRest, setAtRest] = useState(live);
   if (shown === null) return null;
   return (
+    // Folding away, it leaves its room to the rows above, so they don't settle as the turn ends.
     <ChatShell
       appear={!atRest}
       open={live}
+      leavesRoom
       onClosed={() => {
         setShown(null);
         setAtRest(false);
@@ -190,56 +194,59 @@ function LiveStatus(props: {
   const swapIn = reduced ? REDUCED_IN : SWAP_IN;
   const swapOut = reduced ? REDUCED_OUT : SWAP_OUT;
   return (
-    <View
-      accessible
-      accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
-      style={[styles.row, { gap }]}
-    >
-      <View style={[styles.glyphLane, { width: lane, height: lane }]}>
-        <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
-          {phase === "input" ? (
-            <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
-          ) : (
-            <SymbolView
-              name={PHASE_SYMBOLS[phase]}
-              size={glyph}
-              tintColor={GLYPH_TINT as string}
-              // A native symbol effect, run once in Core Animation.
-              {...(reduced || props.settling ? {} : { animationSpec: PULSE })}
-              style={{ width: glyph, height: glyph }}
-            />
-          )}
-        </Animated.View>
-      </View>
-      <View style={styles.labelLane}>
-        {/* Sizes the lane at every text size; the visible labels cross-fade over it. */}
-        <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.sizer}>
-          {label}
-        </MText>
-        <Animated.View
-          key={`label:${phase}`}
-          entering={swapIn}
-          exiting={swapOut}
-          style={styles.layer}
-        >
-          <MText
-            variant="subheadline"
-            weight="500"
-            numberOfLines={1}
-            color={phase === "input" ? "label" : "secondaryLabel"}
-          >
+    // The row's own shell fades the first phase in; only later phases swap.
+    <LayoutAnimationConfig skipEntering>
+      <View
+        accessible
+        accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
+        style={[styles.row, { gap }]}
+      >
+        <View style={[styles.glyphLane, { width: lane, height: lane }]}>
+          <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
+            {phase === "input" ? (
+              <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
+            ) : (
+              <SymbolView
+                name={PHASE_SYMBOLS[phase]}
+                size={glyph}
+                tintColor={GLYPH_TINT as string}
+                // A native symbol effect, run once in Core Animation.
+                {...(reduced || props.settling ? {} : { animationSpec: PULSE })}
+                style={{ width: glyph, height: glyph }}
+              />
+            )}
+          </Animated.View>
+        </View>
+        <View style={styles.labelLane}>
+          {/* Sizes the lane at every text size; the visible labels swap over it. */}
+          <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.sizer}>
             {label}
           </MText>
-        </Animated.View>
+          <Animated.View
+            key={`label:${phase}`}
+            entering={swapIn}
+            exiting={swapOut}
+            style={styles.layer}
+          >
+            <MText
+              variant="subheadline"
+              weight="500"
+              numberOfLines={1}
+              color={phase === "input" ? "label" : "secondaryLabel"}
+            >
+              {label}
+            </MText>
+          </Animated.View>
+        </View>
+        {elapsed ? (
+          <Animated.View entering={swapIn} exiting={swapOut}>
+            <MText variant="footnote" color="secondaryLabel" tabular>
+              {elapsed}
+            </MText>
+          </Animated.View>
+        ) : null}
       </View>
-      {elapsed ? (
-        <Animated.View entering={swapIn} exiting={swapOut}>
-          <MText variant="footnote" color="secondaryLabel" tabular>
-            {elapsed}
-          </MText>
-        </Animated.View>
-      ) : null}
-    </View>
+    </LayoutAnimationConfig>
   );
 }
 

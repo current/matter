@@ -1,10 +1,11 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import { NewTaskFlowProvider } from "../../../threads/new-task-flow-provider";
 import { useMatterComposerPrediction } from "../../predictions/useMatterComposerPrediction";
 import { ComposerCard } from "./ComposerCard";
+import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
 import { MATTER_HOME_DRAFT_FLOW_KEY, useDraftComposerSource } from "./useDraftComposerSource";
@@ -21,10 +22,8 @@ export interface MatterChatComposerProps {
   readonly readOnly: boolean;
   /** A question or a handoff takes the composer's place; it stays mounted, keeping its draft. */
   readonly hidden: boolean;
-  /** A send is about to close the keyboard; `onSent` follows once the server takes it. */
-  readonly onSendStart: () => void;
-  /** The server took a message: the thread it went to, which on Home is the new one. */
-  readonly onSent: (closingKeyboard: boolean, thread: ComposerThreadRef) => void;
+  /** The message is on its way: the thread it went to, which on Home is the new one. */
+  readonly onSent: (thread: ComposerThreadRef) => void;
 }
 
 /** The new interface's composer, for a thread's chat or, without a thread, Home's new chat. */
@@ -68,12 +67,19 @@ function ThreadComposerBody(
 ) {
   const editorRef = useRef<ComposerEditorHandle | null>(null);
   const { source, thread } = props.loaded;
+  const { threadKey } = thread;
+  // The field takes the keyboard Home's send left up as it joins the window. A focus command
+  // can land before that, and UIKit then resigns Home's field with nothing to take over.
+  const [autoFocus, setAutoFocus] = useState(() => isComposerFocusHandedOff(threadKey));
+  // The field shown again after a question is a new one, and must not take the keyboard.
+  if (autoFocus && props.hidden) setAutoFocus(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one handoff per send, read as the field mounts
+  useEffect(() => clearComposerFocusHandoff(threadKey), [threadKey]);
   const controller = useComposerController({
     source,
     thread,
     hidden: props.hidden,
     editorRef,
-    onSendStart: props.onSendStart,
     onSent: props.onSent,
   });
   const prediction = useMatterComposerPrediction({
@@ -111,6 +117,7 @@ function ThreadComposerBody(
       hidden={props.hidden}
       prediction={prediction}
       replyKey={thread.threadKey}
+      autoFocus={autoFocus}
     />
   );
 }
@@ -123,7 +130,6 @@ function DraftComposerHost(props: MatterChatComposerProps) {
     thread: null,
     hidden: props.hidden,
     editorRef,
-    onSendStart: props.onSendStart,
     onSent: props.onSent,
   });
   return (
@@ -134,6 +140,7 @@ function DraftComposerHost(props: MatterChatComposerProps) {
       hidden={props.hidden}
       prediction={null}
       replyKey={null}
+      autoFocus={false}
     />
   );
 }

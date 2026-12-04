@@ -246,7 +246,7 @@ export function useThreadComposerSource(input: {
 
   // Sending to a thread with an approval open declines it and redirects the agent, as the classic
   // screen does; approval feedback goes back as the answer instead.
-  const send: ComposerSource["send"] = async ({ followUp, stillSendable, onDispatchStart }) => {
+  const send: ComposerSource["send"] = async ({ followUp, stillSendable }) => {
     const approvals = requests.activePendingApprovals;
     const beforeDispatch = approvalsRedirect
       ? async (text: string, hasAttachmentsOrContext: boolean) => {
@@ -270,7 +270,7 @@ export function useThreadComposerSource(input: {
           );
         }
       : undefined;
-    const messageId = await composer.onSendMessage(followUp, beforeDispatch, onDispatchStart);
+    const messageId = await composer.onSendMessage(followUp, beforeDispatch);
     if (messageId === null) return { sent: false };
     setUsageLimits(null);
     return { sent: true, thread: ref };

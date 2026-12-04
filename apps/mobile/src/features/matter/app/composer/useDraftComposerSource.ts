@@ -196,7 +196,7 @@ export function useDraftComposerSource(input: {
           ? m(msg("Choose a base branch before creating a worktree."))
           : null;
 
-  const send: ComposerSource["send"] = async ({ stillSendable, onDispatchStart }) => {
+  const send: ComposerSource["send"] = async ({ stillSendable }) => {
     const project = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (!project || !draftKey || cloneBlocksStart || locked) return NOT_SENT;
@@ -326,7 +326,6 @@ export function useDraftComposerSource(input: {
     if (!message) return NOT_SENT;
     // Persist locally before clearing the draft; server setup runs on the thread.
     flow.setSubmitting(true);
-    onDispatchStart();
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
     flow.setSubmitting(false);
     if (AsyncResult.isFailure(queued)) {

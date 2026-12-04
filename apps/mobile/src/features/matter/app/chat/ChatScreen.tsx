@@ -89,7 +89,6 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   );
   const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
   const listRef = useRef<KeyboardChatScrollViewRef | null>(null);
-  const freeze = useSharedValue(false);
   const [end] = useState(makeChatEndState);
   // A reader already at the end stays there as a sent message grows in; one scrolled away is
   // brought back, and holds below the end go first so the scroll ends on the content's end.
@@ -105,7 +104,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
       runOnJS(scroll)();
     })();
   };
-  const scrollMessageToEnd = async (options: { readonly animated: boolean }) =>
+  const scrollMessageToEnd = (options: { readonly animated: boolean }) =>
     scrollToEnd(options.animated, false);
   const composerBottomInset = useComposerBottomInset();
   // The dock measures itself on its first layout; until then the height it had before.
@@ -116,7 +115,6 @@ function ChatBody(props: { readonly chat: ChatParams }) {
     ),
   );
   const contentInsetEndAdjustment = useSharedValue(openingComposerHeight);
-  const [sending, setSending] = useState(false);
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const root = useMatterRootNavigation();
@@ -140,9 +138,7 @@ function ChatBody(props: { readonly chat: ChatParams }) {
           contentInsetEndAdjustment={contentInsetEndAdjustment}
           openingComposerHeight={openingComposerHeight}
           keyboardOffset={composerBottomInset}
-          freeze={freeze}
           end={end}
-          sending={sending}
           onPreview={setPreview}
           onFarFromEndChange={setFarFromEnd}
         />
@@ -151,8 +147,6 @@ function ChatBody(props: { readonly chat: ChatParams }) {
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
           scrollMessageToEnd={scrollMessageToEnd}
-          freeze={freeze}
-          onSendingChange={setSending}
           jumpVisible={farFromEnd}
           onJumpToLatest={() => scrollToEnd(true, true)}
         />

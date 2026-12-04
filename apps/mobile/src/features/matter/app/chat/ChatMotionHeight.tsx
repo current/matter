@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, View, useColorScheme, type LayoutChangeEvent } from "react-native";
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
   makeMutable,
@@ -26,16 +27,22 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { withGlide } from "../ui/glide";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
+import { CHAT_GROUND_RGB } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
 
 const NOT_MEASURED = -1;
 /** How long a leaving shell's content takes to fade while its height springs shut. */
 const FADE_OUT_MS = 160;
+/** How far a moving shell's edge fades its content into the page, so no line is cut sharp. */
+const SOFT_EDGE = 24;
 const FADE_IN_MS = 240;
 /** The fastest the transcript moves, in points per second: a long height change glides at it. */
 const SHELL_MAX_SPEED = 1100;
 const SPRING_MAX_MS = 1200;
+/** An open row growing (a streamed reply) eases its speed up and down over many frames. */
+const SHELL_GLIDE = { maxSpeed: SHELL_MAX_SPEED, acceleration: 2400, deceleration: 1200 };
 
 /**
  * The spring for height changes of `distance` in all. A critically damped spring peaks near
@@ -109,7 +116,8 @@ export interface ChatEndState {
   /** The room's release, springing from the room it shuts to nothing; its hold keeps the end still. */
   readonly release: ChatShellMotion;
   /** Height changes made this frame, which start together next frame (`inFrame`). */
-  readonly frameDistance: SharedValue<number>;
+  readonly frameGrow: SharedValue<number>;
+  readonly frameShrink: SharedValue<number>;
   readonly framePending: SharedValue<number>;
 }
 
@@ -125,7 +133,8 @@ export function makeChatEndState(): ChatEndState {
     room: makeMutable(0),
     roomGoal: makeMutable(0),
     release: makeShellMotion(0),
-    frameDistance: makeMutable(0),
+    frameGrow: makeMutable(0),
+    frameShrink: makeMutable(0),
     framePending: makeMutable(0),
   };
 }
@@ -200,17 +209,31 @@ function releaseHold(motion: ChatShellMotion, end: ChatEndState) {
 }
 
 /**
- * Starts a height change next frame, on one spring sized by every change made this frame: a turn's
- * folds, its status row and the room shutting together move as one, no faster than one alone.
+ * Adds a height change to the springs starting next frame, or with `sign` -1 takes it back.
+ * It stays above its callers: a worklet captures the functions it calls where it is defined.
+ */
+function frameChange(end: ChatEndState, distance: number, sign: number) {
+  "worklet";
+  if (distance > 0) end.frameGrow.value += sign * distance;
+  else end.frameShrink.value -= sign * distance;
+}
+
+/**
+ * Starts a height change next frame, on one spring for every change made this frame: a turn's
+ * folds, its status row and its reply move as one. It is sized by the larger of what grows and
+ * what shrinks, so a fold its reply fills is no slower than either alone, and none moves faster.
  */
 function inFrame(end: ChatEndState, distance: number, start: (spring: ShellSpring) => void) {
   "worklet";
-  end.frameDistance.value += Math.abs(distance);
+  frameChange(end, distance, 1);
   end.framePending.value += 1;
   requestAnimationFrame(() => {
-    const spring = shellSpring(end.frameDistance.value);
+    const spring = shellSpring(Math.max(end.frameGrow.value, end.frameShrink.value));
     end.framePending.value -= 1;
-    if (end.framePending.value === 0) end.frameDistance.value = 0;
+    if (end.framePending.value === 0) {
+      end.frameGrow.value = 0;
+      end.frameShrink.value = 0;
+    }
     start(spring);
   });
 }
@@ -244,13 +267,13 @@ function roomShare(
   return room > 0 ? Math.min(1, room / (to - from)) : 0;
 }
 
-/** Shuts the room below the rows: the rows above move down into it as one. */
-export function releaseRoom(end: ChatEndState) {
+/** Shuts the room below the rows down to `keep`: the rows above move down into it as one. */
+export function releaseRoom(end: ChatEndState, keep: number) {
   "worklet";
-  const room = end.roomGoal.value;
+  const room = end.roomGoal.value - keep;
   const motion = end.release;
   if (room <= 0 || motion.height.value > 0) return;
-  end.roomGoal.value = 0;
+  end.roomGoal.value = keep;
   motion.height.value = room;
   holdForShrink(motion, end, room, 0);
   inFrame(end, room, (spring) => {
@@ -264,10 +287,9 @@ export function releaseRoom(end: ChatEndState) {
 }
 
 /**
- * Below the rows, the room rows left as they shut or shrank while the turn ran: the turn's next
- * rows grow into it and the rows above stay put, instead of dropping as a card shuts and climbing
- * back as the reply arrives. It sits above the status line, which stays on the composer, and what
- * nothing grows into shuts as the turn ends: shut sooner, the rows would drop only to climb again.
+ * Below the rows and the status line, the room rows left as they shut or shrank while the turn
+ * ran: the next rows grow into it and the rows above stay put. The status line rides on the rows.
+ * What the reply leaves stays as the turn ends, so nothing settles after the reply lands.
  */
 export function ChatRoom(props: { readonly end: ChatEndState }) {
   const { end } = props;
@@ -301,7 +323,8 @@ export function ChatShellTail(props: { readonly motion: ChatShellMotion }) {
 /**
  * A transcript row's height, sprung on the UI thread to its content's. Its content lays out free
  * of it, top-aligned, so a growing reply is revealed downward and a leaving row is clipped as it
- * shuts. Closed, it springs to nothing while its content fades; Reduce Motion fades and snaps.
+ * shuts, through a soft edge while content hides past it. Closed, it springs to nothing while its
+ * content fades; Reduce Motion fades and snaps.
  */
 export function ChatShell(props: {
   readonly open?: boolean;
@@ -326,6 +349,10 @@ export function ChatShell(props: {
   const goal = useSharedValue(NOT_MEASURED);
   const shown = useSharedValue(startsHidden ? 0 : 1);
   const target = useSharedValue(open ? 1 : 0);
+  // The spring waiting for next frame: which settle queued it, its change and the room it claimed.
+  const generation = useSharedValue(0);
+  const queued = useSharedValue(0);
+  const queuedClaim = useSharedValue(0);
   const firstLayout = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
   useEffect(() => register?.(motion), [register, motion]);
@@ -351,12 +378,22 @@ export function ChatShell(props: {
       shown.set(
         withTiming(fade, {
           duration: reduced ? MATTER_REDUCED_FADE_MS : isOpen ? FADE_IN_MS : FADE_OUT_MS,
+          easing: Easing.out(Easing.quad),
           reduceMotion: ReduceMotion.Never,
         }),
       );
     }
     if (goal.get() === to) return;
     goal.set(to);
+    // Settling again before the last spring started replaces it (a reply that measures again as
+    // it lays out): what that one added to the frame's springs and the room it claimed go back.
+    generation.set(generation.get() + 1);
+    if (end !== null) {
+      frameChange(end, queued.get(), -1);
+      end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
+    }
+    queued.set(0);
+    queuedClaim.set(0);
     const from = motion.height.get();
     // While a chat opens, its rows lay out free and follow their content as it settles.
     if (from === NOT_MEASURED && isOpen && end !== null && !end.settled.get()) return;
@@ -382,19 +419,32 @@ export function ChatShell(props: {
       );
       return;
     }
+    // A shrink claims its room now, so a growth starting beside it next frame (the reply its fold
+    // makes way for) finds the room before either moves.
+    const claimed = to < from ? roomShare(end, motion, from, to, leavesRoom) : 0;
+    const turn = generation.get();
+    queued.set(to - from);
+    queuedClaim.set(claimed * (from - to));
+    end.roomGoal.set(end.roomGoal.get() + queuedClaim.get());
     inFrame(end, to - from, (spring) => {
+      if (generation.get() !== turn) return;
+      queued.set(0);
+      queuedClaim.set(0);
       // Read as the spring starts: a spring it takes over from has moved on a frame since.
       const start = motion.height.get();
-      const share = roomShare(end, motion, start, to, leavesRoom);
-      if (share > 0) end.roomGoal.set(end.roomGoal.get() + share * (start - to));
-      else holdForShrink(motion, end, start, to);
+      const share = to < from ? claimed : roomShare(end, motion, start, to, leavesRoom);
+      if (share === 0) holdForShrink(motion, end, start, to);
+      else if (to > start) end.roomGoal.set(end.roomGoal.get() + share * (start - to));
+      const done = (finished?: boolean) => {
+        if (!finished) return;
+        releaseHold(motion, end);
+        if (!isOpen && onClosed) runOnJS(onClosed)();
+      };
+      // A row already showing that grows glides; one appearing, folding or shutting springs.
+      const glides = isOpen && start > 0 && to > start;
       motion.height.set(
         withSteadyClock(
-          withSpring(to, spring, (finished) => {
-            if (!finished) return;
-            releaseHold(motion, end);
-            if (!isOpen && onClosed) runOnJS(onClosed)();
-          }),
+          glides ? withGlide(to, SHELL_GLIDE, done) : withSpring(to, spring, done),
           share > 0 ? roomFollower(end, share, to) : undefined,
         ),
       );
@@ -450,6 +500,12 @@ export function ChatShell(props: {
       ? { opacity: shown.get() }
       : { height: Math.max(0, height), opacity: shown.get() };
   });
+  const edge = useAnimatedStyle(() => {
+    const height = motion.height.get();
+    const hidden = height === NOT_MEASURED ? 0 : content.get() - height;
+    return { opacity: Math.min(1, Math.max(0, hidden / SOFT_EDGE)) };
+  });
+  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
   // Inside a clip shorter than itself the content would be laid out squashed, so once the clip
   // has a height of its own the content lays out free of it, in the same frame.
   const free = useAnimatedStyle(() =>
@@ -462,6 +518,16 @@ export function ChatShell(props: {
       <Animated.View ref={contentRef} style={free} onLayout={handleLayout}>
         {props.children}
       </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.edge,
+          {
+            experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0), rgb(${page}))`,
+          },
+          edge,
+        ]}
+      />
     </Animated.View>
   );
 }
@@ -532,5 +598,6 @@ export function ChatSwap(props: { readonly swapKey: string; readonly children: R
 
 const styles = StyleSheet.create({
   clip: { overflow: "hidden" },
+  edge: { position: "absolute", left: 0, right: 0, bottom: 0, height: SOFT_EDGE },
   leaving: { position: "absolute", left: 0, right: 0 },
 });
