@@ -12,6 +12,7 @@ import { useSettingsEnvironmentFilter } from "../../../settings/settings-environ
 import { filterSettingsSections } from "../../../settings/settings-search";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
+import { useShellChrome } from "../navigation/shellChrome";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -46,6 +47,11 @@ export function SettingsScreen() {
   const { availableTargets } = useSettingsEnvironmentFilter();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const { setSearching: setShellSearching } = useShellChrome();
+  const search = (next: boolean) => {
+    setSearching(next);
+    setShellSearching(next);
+  };
   const connected = connectedEnvironments.filter(
     (machine) => machine.connectionState === "connected",
   ).length;
@@ -65,16 +71,16 @@ export function SettingsScreen() {
         // Under the title, not iOS 26's bottom placement, which would float over the nav.
         placement: "stacked",
         hideWhenScrolling: true,
-        onFocus: () => setSearching(true),
-        onBlur: () => setSearching(false),
+        onFocus: () => search(true),
+        onBlur: () => search(false),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => {
           setQuery("");
-          setSearching(false);
+          search(false);
         },
       },
     });
-  }, [navigation, gt, searching]);
+  }, [navigation, gt, searching, search]);
 
   const sections: { readonly title?: string; readonly rows: readonly SettingsEntry[] }[] = [
     {

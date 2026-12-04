@@ -22,6 +22,11 @@ export interface ShellChrome {
   readonly openChat: ((chat: ChatParams) => void) | null;
   /** The chat open beside the sidebar, if any. */
   readonly chat: ChatParams | null;
+  /**
+   * A section's first page reports while its search field holds the bar: the menu disc over the
+   * bar steps aside, as the bar's own items do.
+   */
+  readonly setSearching: (searching: boolean) => void;
 }
 
 export const ShellChromeContext = createContext<ShellChrome | null>(null);

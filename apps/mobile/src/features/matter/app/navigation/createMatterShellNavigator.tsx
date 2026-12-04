@@ -127,6 +127,7 @@ function MatterShellNavigator({
   );
   const [unsettled, setUnsettled] = useState<ReadonlySet<string>>(() => new Set());
   const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const [searchingIn, setSearchingIn] = useState<string | null>(null);
   const [shown, setShown] = useState(focused.key);
   if (shown !== focused.key) {
     setShown(focused.key);
@@ -192,6 +193,11 @@ function MatterShellNavigator({
   useEffect(() => {
     if (!inPage && selected) movePageChat(selected);
   }, [inPage, selected]);
+  // The section shown when it's called, not at this render: a page's search handlers outlive renders.
+  const setSearching = (searching: boolean) => {
+    const now = navigation.getState();
+    setSearchingIn(searching ? now.routes[now.index]!.key : null);
+  };
   const chrome = {
     nav,
     drawer: pageDrawer ? drawer : null,
@@ -216,6 +222,7 @@ function MatterShellNavigator({
         }
       : null,
     chat,
+    setSearching,
   };
 
   const scenes = (
@@ -226,7 +233,12 @@ function MatterShellNavigator({
         const active = index === state.index;
         const reserved = options.home || !navShows ? 0 : nav.reserved;
         // A section's own first page has the menu button; a page pushed on it has Back there.
-        const menu = pageDrawer && !options.home && active && (route.state?.index ?? 0) === 0;
+        const menu =
+          pageDrawer &&
+          !options.home &&
+          active &&
+          (route.state?.index ?? 0) === 0 &&
+          searchingIn !== route.key;
         return (
           <Screen
             key={`${route.key}:${mounts.get(route.key) ?? 0}`}
