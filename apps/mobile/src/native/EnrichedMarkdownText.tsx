@@ -21,6 +21,7 @@ import {
   type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
 import { codeFenceRenderer } from "./codeBlockMarkdown";
+import { enrichedTaskListStyle } from "./enrichedMarkdownStyle";
 import { HighlightedCodeBlock } from "./HighlightedCodeBlock";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
 import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types";
@@ -170,12 +171,7 @@ function enrichedStyle(
       cellPaddingHorizontal: 10,
       cellPaddingVertical: 7,
     },
-    taskList: {
-      checkedColor: style.linkColor,
-      checkedTextColor: style.color,
-      borderColor: style.mutedColor,
-      checkedStrikethrough: false,
-    },
+    taskList: enrichedTaskListStyle(style),
   };
 }
 
