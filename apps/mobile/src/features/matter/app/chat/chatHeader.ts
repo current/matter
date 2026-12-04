@@ -7,7 +7,7 @@ import { StackActions, useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { Option } from "effect";
 import { useGT, plural, part, n } from "gt-react-native";
-import { createElement, use, useLayoutEffect } from "react";
+import { createContext, createElement, use, useLayoutEffect } from "react";
 import { View } from "react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
@@ -37,10 +37,10 @@ import {
   useMatterRootNavigation,
   type ChatParams,
 } from "../navigation/matterRoutes";
+import { openChatAction } from "../navigation/chatPlacement";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
-import { useOpenChat } from "../navigation/useOpenChat";
 import { CHAT_GROUND } from "./chatColors";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
@@ -99,7 +99,6 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
-  const openChat = useOpenChat();
   const chrome = use(ShellChromeContext);
   const hasDrawer = (chrome?.drawer ?? null) !== null;
   // The chat's sheets keep their classic route names and params.
@@ -163,7 +162,9 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             onPress: () => {
               const { next } = readMatterNextAttention(target);
               if (next === null) return;
-              if (placement === "page") openChat(next);
+              // Not the shell's opener: it changes with the drawer's every move, and with it the
+              // bar's items, which UIKit would rebuild each time.
+              if (placement === "page") root.dispatch(openChatAction(next, true));
               else navigation.dispatch(StackActions.replace("Chat", next));
             },
           },
@@ -268,41 +269,105 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
       : []),
   ];
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options
+  const setPageBar = use(PageChatBarContext);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options, or by Home for a chat in its place
   useLayoutEffect(() => {
-    const leading =
-      placement === "page"
-        ? {
-            ...pageOptions("", false),
-            headerBackVisible: false,
-            // Only room for the menu disc, which Home draws over the bar: an RN view inside the bar
-            // doesn't keep a tap from the bar, which scrolls the chat to the top.
-            unstable_headerLeftItems: () =>
-              hasDrawer
-                ? [
-                    {
-                      type: "custom" as const,
-                      hidesSharedBackground: true,
-                      element: createElement(View, {
-                        style: { width: MatterSpace.hit, height: MatterSpace.hit },
-                        pointerEvents: "none",
-                        accessibilityElementsHidden: true,
-                        importantForAccessibility: "no-hide-descendants",
-                      }),
-                    },
-                  ]
-                : [],
-          }
-        : {};
-    navigation.setOptions({
-      ...leading,
-      title,
-      unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
+    const options = {
+      ...(placement === "page"
+        ? pageChatBar(title, subtitle, hasDrawer)
+        : {
+            title,
+            unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
+            // The grey ground under the bar's glass from the push on, not white until the view mounts.
+            contentStyle: { backgroundColor: CHAT_GROUND },
+          }),
       unstable_headerRightItems: () => items,
-      // The grey ground under the bar's glass from the push on, not white until the view mounts.
-      contentStyle: { backgroundColor: CHAT_GROUND },
-    } as NativeStackNavigationOptions);
-  }, [navigation, title, subtitle, items, placement, hasDrawer]);
+    } as NativeStackNavigationOptions;
+    if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
+    else navigation.setOptions(options);
+  }, [navigation, setPageBar, chat, title, subtitle, items, placement, hasDrawer]);
+}
+
+/**
+ * Home's setter for the bar of the chat in its place. Home passes the bar with the page it shows:
+ * options a chat set after it mounted reached UIKit a commit later, so New chat slid Home in
+ * under the old chat's title.
+ */
+export const PageChatBarContext = createContext<
+  ((chat: ChatParams, options: NativeStackNavigationOptions) => void) | null
+>(null);
+
+/** A chat's bar in Home's place, but for its right items. */
+function pageChatBar(title: string, subtitle: string, hasDrawer: boolean) {
+  return {
+    ...pageOptions("", false),
+    headerBackVisible: false,
+    // Only room for the menu disc, which Home draws over the bar: an RN view inside the bar
+    // doesn't keep a tap from the bar, which scrolls the chat to the top.
+    unstable_headerLeftItems: () =>
+      hasDrawer
+        ? [
+            {
+              type: "custom" as const,
+              hidesSharedBackground: true,
+              element: createElement(View, {
+                style: { width: MatterSpace.hit, height: MatterSpace.hit },
+                pointerEvents: "none",
+                accessibilityElementsHidden: true,
+                importantForAccessibility: "no-hide-descendants",
+              }),
+            },
+          ]
+        : [],
+    title,
+    unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
+    contentStyle: { backgroundColor: CHAT_GROUND },
+  };
+}
+
+/**
+ * The bar of a chat about to show in Home's place, from its thread's shell: its title, and More and
+ * the git menu holding their places, inert, until the chat draws its own a commit later, so the
+ * title doesn't shorten as they come.
+ */
+export function useOpeningChatBar(
+  chat: ChatParams | null,
+  hasDrawer: boolean,
+): NativeStackNavigationOptions | null {
+  const gt = useGT();
+  const ref =
+    chat === null
+      ? null
+      : {
+          environmentId: EnvironmentId.make(chat.environmentId),
+          threadId: ThreadId.make(chat.threadId),
+        };
+  const shell = useQuietThreadShell(ref);
+  const project = useProject(
+    ref === null || shell === null
+      ? null
+      : { environmentId: ref.environmentId, projectId: shell.projectId },
+  );
+  if (chat === null) return null;
+  const placeholder = (label: string, symbol: string) =>
+    withNativeGlassHeaderItem({
+      type: "menu" as const,
+      label: "",
+      accessibilityLabel: label,
+      icon: sf(symbol),
+      menu: { items: [] },
+    });
+  return {
+    ...pageChatBar(
+      shell?.title ?? "",
+      [project?.title, shell?.branch].filter(Boolean).join(" · "),
+      hasDrawer,
+    ),
+    unstable_headerRightItems: () => [
+      placeholder(gt`More`, "ellipsis"),
+      placeholder(gt`Git controls`, GIT_SYMBOL),
+    ],
+  } as NativeStackNavigationOptions;
 }
 
 /** Share and hand-off sit in their own section, shown only when one of them is mounted. */

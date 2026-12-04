@@ -68,18 +68,14 @@ export type ChatRow =
       readonly entry: ChatTurnEntry;
       readonly groupKey: string;
       readonly last: boolean;
-      /** Its group just folded: the step stays while it springs shut. */
-      readonly closing: boolean;
     };
 
 export interface ChatRowOptions {
   readonly hasCard: (type: string) => boolean;
   /** The reader's own fold choices by group key; a group without one uses its default. */
   readonly folds: ReadonlyMap<string, boolean>;
-  /** The thread is working, so its trailing work group starts open. */
+  /** The thread is working, so its trailing work group is live and open. */
   readonly working: boolean;
-  /** Groups that just folded, whose steps stay as rows until they have sprung shut. */
-  readonly closing?: ReadonlySet<string>;
 }
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
@@ -126,7 +122,7 @@ export function buildChatRows(
         open,
       },
     });
-    if (open || options.closing?.has(key)) {
+    if (open) {
       run.forEach((entry, index) =>
         rows.push({
           kind: "work",
@@ -134,7 +130,6 @@ export function buildChatRows(
           entry,
           groupKey: key,
           last: index === run.length - 1,
-          closing: !open,
         }),
       );
     }
@@ -161,17 +156,9 @@ export function buildChatRows(
   return markFinalReplies(rows, options.working);
 }
 
-/** The work groups `rows` draws open. */
-export function openWorkGroupKeys(rows: ReadonlyArray<ChatRow>): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const row of rows) if (row.kind === "work-group" && row.group.open) keys.add(row.key);
-  return keys;
-}
-
 /**
  * `next`, keeping each row of `previous` that holds the same values, and `previous` itself when no
- * row changed. The list treats every new data array as a change and follows its end again, and a
- * follow asked for while another glides waits for that one to settle, which stalls a reply's end.
+ * row changed, so a streamed token re-renders only the row it reaches.
  */
 export function reuseChatRows(
   previous: ReadonlyArray<ChatRow>,
@@ -240,22 +227,22 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
 /**
  * The rows that have arrived at the end of the chat while it showed, newest included: rows the
  * reader watched come in grow in even when their own timestamps are old (a replay, a resumed
- * stream). Rows of the first load and earlier history paged in above draw at rest.
+ * stream), and so does a message the reader sends, even into an empty chat. Rows the chat opened
+ * with, and earlier history paged in above, draw at rest.
  */
-const NONE_ARRIVED: ReadonlySet<string> = new Set();
-
 export function arrivedRowKeys(
   previous: ReadonlyArray<ChatRow>,
   next: ReadonlyArray<ChatRow>,
   arrived: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const seen = new Set(previous.map((row) => row.key));
+  // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
-  // Nothing in common: a first load or another chat, which draws at rest.
-  if (firstSeen === -1) return arrived.size === 0 ? arrived : NONE_ARRIVED;
   const result = new Set<string>();
   next.forEach((row, index) => {
-    if (arrived.has(row.key) || (index > firstSeen && !seen.has(row.key))) result.add(row.key);
+    const isNew =
+      !seen.has(row.key) && (row.kind === "pending" || (firstSeen !== -1 && index > firstSeen));
+    if (arrived.has(row.key) || isNew) result.add(row.key);
   });
   return result.size === arrived.size && [...result].every((key) => arrived.has(key))
     ? arrived

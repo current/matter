@@ -16,7 +16,7 @@ import {
 } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -177,10 +177,10 @@ function MatterShellNavigator({
         source: homeRoute.key,
       });
   };
-  const closeDrawer = useEffectEvent(() => drawer.close());
+  const closeDrawer = useEffectEvent(() => drawer.closeAfterMount());
   const homeParams = homeRoute?.params;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat opened from outside the shell (Search, a sheet, a link) closes the drawer, whose offset lives on the UI thread
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- whatever takes Home's place (a chat from the drawer, Search, a sheet or a link) closes the drawer once it has drawn, so the page that slides back is that one; the offset lives on the UI thread
+  useLayoutEffect(() => {
     // Every open, even of the chat already showing, is a new params object.
     if (homeParams) closeDrawer();
   }, [homeParams]);
@@ -202,8 +202,9 @@ function MatterShellNavigator({
     openSection: (section: MatterSection) => {
       const index = state.routeNames.indexOf(section);
       if (index >= 0) select(index);
+      // A new Home closes the drawer once it has drawn (above).
       if (inPage && section === "HomeTab") setHomeChat(undefined);
-      drawer.close();
+      else drawer.close();
     },
     openChat: inPage
       ? (next: ChatParams) => {
@@ -212,7 +213,6 @@ function MatterShellNavigator({
             ...TabActions.jumpTo("HomeTab", { selected: next }),
             target: state.key,
           });
-          drawer.close();
         }
       : null,
     chat,

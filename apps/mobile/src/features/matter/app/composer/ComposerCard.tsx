@@ -55,6 +55,8 @@ const KEYBOARD_GAP = 8;
 const HOME_INDICATOR_TUCK = 9;
 // The mode and model chips fit between + and the mic by their own measured width, roughly.
 const COMPACT_CHIP_WIDTH = 72;
+/** Row 2's width when it last laid out, so a new composer's chips show on its first frame. */
+let lastRowWidth = 0;
 // Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
 const MODE_INK = { light: "#3F6496", dark: "#8EAEDB" } as const;
 
@@ -373,7 +375,7 @@ function ControlRow(props: {
   const messages = useMessages();
   const dark = useColorScheme() === "dark";
   const { controller, metrics } = props;
-  const [rowWidth, setRowWidth] = useState(0);
+  const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
   const { voice, circle, chips } = controller;
   const dictationShown =
     voice.dictating ||
@@ -394,7 +396,10 @@ function ControlRow(props: {
   });
   return (
     <View
-      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+      onLayout={(event) => {
+        lastRowWidth = event.nativeEvent.layout.width;
+        setRowWidth(lastRowWidth);
+      }}
       style={[
         styles.controlRow,
         {

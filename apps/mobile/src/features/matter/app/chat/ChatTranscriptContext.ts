@@ -24,10 +24,6 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
-  /** When each work group last opened in view, so its steps grow in then and only then. */
-  readonly workOpenedAtMs: ReadonlyMap<string, number>;
-  /** Rows that came in at the end while the chat showed; they grow in however old they are. */
-  readonly arrived: ReadonlySet<string>;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
 }
