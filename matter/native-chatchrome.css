@@ -400,10 +400,47 @@ html[data-matter-native]
   [data-slot="composer-banner-count"] {
   justify-content: flex-end;
 }
+/* The row's hover fill and focus ring reach as far past the count as they do before the glyph
+   (8px), instead of ending on the count and cutting through it. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-dock]:has([data-composer-banner-stack])
+  > [data-composer-shoulder-tab]
+  > [data-prompt-stash-badge] {
+  width: calc(100% + 8px);
+  margin-inline-end: -8px;
+  padding-inline-end: 8px;
+}
 html[data-matter-native]
   [data-matter-composer]
   [data-composer-banner-stack][data-slot="composer-banner-attachment"] {
   margin-bottom: 0;
+}
+/* One line per row, as in the draft hero's notice list: the copy truncates (its details glyph
+   keeps the rest) before an action wraps under it. Upstream's 56px actions reserve would
+   otherwise push a lone × onto a line of its own in a 400px window. */
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  [data-composer-banner-layout="wrap-actions"] {
+  flex-wrap: nowrap;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  [data-composer-banner-layout="wrap-actions"]
+  > [data-slot="composer-banner-content"] {
+  flex: 1 1 0;
+  max-width: none;
+}
+html[data-matter-native]
+  [data-matter-composer]
+  [data-composer-banner-stack]
+  [data-composer-banner-layout="wrap-actions"]
+  > [data-slot="composer-banner-actions"] {
+  flex: none;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 html[data-matter-native]
   [data-matter-composer]

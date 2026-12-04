@@ -414,6 +414,44 @@ html[data-theme-id] [data-matter-composer] {
   box-shadow: none;
 }
 
+/* The collapsed composer (narrow windows, unfocused) has its own Send and Stop outside the
+   footer; they keep the same circle, so blurring the prompt doesn't swap its colour and size. */
+[data-matter-composer] button[data-chat-composer-transition-actions],
+[data-matter-composer]
+  [data-chat-composer-transition-actions]
+  > button:is([aria-label="Stop generation"], [aria-label="Stopping"]) {
+  width: 28px;
+  height: 28px;
+  background-color: var(--mc-send);
+  color: #ffffff;
+  box-shadow: none;
+}
+[data-matter-composer] button[data-chat-composer-transition-actions]:enabled:hover {
+  background-color: var(--mc-send-hover);
+}
+[data-matter-composer] button[data-chat-composer-transition-actions]:enabled:active {
+  transform: scale(0.92);
+}
+[data-matter-composer] button[data-chat-composer-transition-actions]:disabled {
+  background-color: var(--mc-send-idle);
+  color: var(--mc-send-idle-ink);
+  opacity: 1;
+}
+[data-matter-composer] button[data-chat-composer-transition-actions] svg {
+  width: 14px;
+  height: 14px;
+}
+/* Its row pads 12px a side; the prompt and Send keep the expanded card's 16px text inset and 8px
+   send inset instead. */
+[data-matter-composer] [data-chat-composer-transition-prompt] {
+  margin-inline-start: 4px;
+}
+[data-matter-composer]
+  [data-chat-composer-transition-prompt]
+  ~ [data-chat-composer-transition-actions] {
+  margin-inline-end: -4px;
+}
+
 /* Under-tray: 38px, project name first, Local/Worktree beside it, branch on the right. */
 [data-matter-composer] [data-slot="composer-context-strip"] {
   min-height: 38px;
