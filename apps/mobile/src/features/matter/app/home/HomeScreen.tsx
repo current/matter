@@ -1,6 +1,5 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
 import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import {
@@ -20,14 +19,12 @@ import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { chatKey } from "../navigation/chatPlacement";
-import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
+import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
-import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace, useLayoutMargin } from "../ui/tokens";
-import { HeaderDisc } from "./HeaderDisc";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { MenuDisc } from "./MenuDisc";
@@ -115,46 +112,13 @@ export function HomeScreen() {
           </HomeStack.Navigator>
         </PageChatBarContext>
       </WindowTopInset>
-      {chrome.chat === null ? (
-        <GreetingDiscs />
-      ) : chrome.drawer ? (
-        // Over the room the chat's bar keeps for it (`useChatHeader`), as a section's disc is.
+      {chrome.drawer ? (
+        // Over the bar, as a section's disc is: an RN view inside the bar doesn't keep a tap from
+        // it. A chat's bar keeps room for it (`useChatHeader`).
         <View style={[styles.menu, { top: insets.top, left: insets.left + margin }]}>
           <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
         </View>
       ) : null}
-    </View>
-  );
-}
-
-/** The greeting's discs, over the bar: an RN view inside the bar doesn't keep a tap from it. */
-function GreetingDiscs() {
-  const gt = useGT();
-  const palette = useShellPalette();
-  const chrome = useShellChrome();
-  const insets = useSafeAreaInsets();
-  const root = useMatterRootNavigation();
-  const margin = useLayoutMargin();
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.header,
-        {
-          paddingTop: insets.top,
-          paddingLeft: insets.left + margin,
-          paddingRight: insets.right + margin,
-        },
-      ]}
-    >
-      {chrome.drawer ? (
-        <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
-      ) : (
-        <View />
-      )}
-      <HeaderDisc label={gt`Voice Mode`} onPress={() => root.navigate("MatterVoiceMode")}>
-        <MSymbol name="waveform" size={18} weight="medium" tintColor={palette.ink} />
-      </HeaderDisc>
     </View>
   );
 }
@@ -313,14 +277,6 @@ function OpenWhenCreated(props: {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   menu: { position: "absolute" },
-  header: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
   greeting: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   composerDock: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
   composer: { width: "100%", maxWidth: COMPOSER_MAX_WIDTH },
