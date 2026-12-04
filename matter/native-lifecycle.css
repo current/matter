@@ -234,10 +234,15 @@ html[data-matter-native] [data-matter-media-caption]:not(:has(> :nth-child(2))) 
 html[data-matter-native] [data-matter-media-caption]:not(:has(> :nth-child(2))) > :first-child {
   padding-inline-end: 0;
 }
+/* A control wrapped in a tooltip trigger (Copy snapshot, accessibility details) carries the
+   trigger's slot instead of the button's. */
 html[data-matter-native]
   [data-matter-media-caption]
   :is(
-    [data-slot="button"]:is([data-variant="overlay"], [data-variant="ghost-muted"]),
+    :is([data-slot="button"], [data-slot="tooltip-trigger"]):is(
+      [data-variant="overlay"],
+      [data-variant="ghost-muted"]
+    ),
     [data-matter-media-zoom] [data-slot="button"]
   ) {
   min-width: 24px;
@@ -251,7 +256,10 @@ html[data-matter-native]
 html[data-matter-native]
   [data-matter-media-caption]
   :is(
-    [data-slot="button"]:is([data-variant="overlay"], [data-variant="ghost-muted"]),
+    :is([data-slot="button"], [data-slot="tooltip-trigger"]):is(
+      [data-variant="overlay"],
+      [data-variant="ghost-muted"]
+    ),
     [data-matter-media-zoom] [data-slot="button"]
   ):is(:hover, [data-pressed], [aria-pressed="true"]) {
   background: var(--mk-hud-hover);
@@ -271,9 +279,12 @@ html[data-matter-native] [data-matter-media-zoom] [data-slot="button"]:not([data
   font-variant-numeric: tabular-nums;
 }
 
-/* Close and previous/next: round HUD buttons of the same material. */
+/* Close and previous/next: round HUD buttons of the same material. Previous/next only inside a
+   dialog: the titlebar's history buttons share the variant on nightly and dev builds. */
+html[data-matter-native] [data-slot="button"][data-variant="media-close"],
 html[data-matter-native]
-  [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]) {
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-navigation"] {
   border: 0;
   border-radius: 999px;
   background: var(--mk-hud);
@@ -283,26 +294,24 @@ html[data-matter-native]
   color: var(--mk-hud-ink);
 }
 html[data-matter-native]
-  [data-slot="button"]:is([data-variant="media-close"], [data-variant="media-navigation"]):is(
-    :hover,
-    [data-pressed]
-  ) {
+  [data-slot="button"][data-variant="media-close"]:is(:hover, [data-pressed]),
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-navigation"]:is(:hover, [data-pressed]) {
   background: color-mix(in srgb, var(--mk-hud), #fff 12%);
   color: var(--mk-hud-ink-strong);
 }
+html[data-matter-native] [data-slot="button"][data-variant="media-close"]:focus-visible,
 html[data-matter-native]
-  [data-slot="button"]:is(
-    [data-variant="media-close"],
-    [data-variant="media-navigation"]
-  ):focus-visible {
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-navigation"]:focus-visible {
   outline: 2px solid var(--mk-accent);
   outline-offset: 2px;
 }
+html[data-matter-native] [data-slot="button"][data-variant="media-close"]:disabled,
 html[data-matter-native]
-  [data-slot="button"]:is(
-    [data-variant="media-close"],
-    [data-variant="media-navigation"]
-  ):disabled {
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-navigation"]:disabled {
   opacity: 0.4;
 }
 

@@ -113,6 +113,12 @@ html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
   margin-block-end: -2px;
 }
 
+/* The header starts on the row's clipped top edge and ends 2px over the bubble, so its focus
+   ring draws inside the pill: outside, its top was cut off and its bottom touched the bubble. */
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
 /* A status pill belongs to the bubble above it: 4px under it and 4px more before the next row, so
    it doesn't read as the label of a grouped next bubble. */
 html[data-matter-native] [data-matter-user-row] > :has(> [data-matter-status]) {
@@ -207,6 +213,13 @@ html[data-matter-native]
   [data-matter-code-well]
   .file-preview-virtualizer {
   padding-block-end: 8px;
+}
+
+/* A review comment's diff ends on its last line: Pierre's 8px code tail drew as a bare band of
+   its page colour (white in light, black in dark) under the line's tint. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-card] diffs-container {
+  margin-block-end: -8px;
+  clip-path: inset(0 0 8px);
 }
 
 /* A skill's details sit on the popup's own 12px × 8px padding like the context cards above, not
