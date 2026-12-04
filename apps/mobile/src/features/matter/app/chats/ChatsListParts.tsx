@@ -23,7 +23,9 @@ import { GlassSurface } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { NeedsYouBadge } from "../ui/NeedsYouBadge";
 import { MatterColors, MatterSpace, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { chatRowTextInset } from "./ChatRow";
 import type { ChatsListEntry } from "./chatsTimeline";
 import type { useChatsFilter } from "./useChatsTimeline";
 
@@ -59,13 +61,10 @@ export function ChatsSectionHeader(props: {
           style={[styles.sectionUnread, { width: 8 * glyph, height: 8 * glyph }]}
         />
       ) : null}
-      {showCount ? (
-        <MText
-          variant="subheadline"
-          color={needs ? "orange" : "secondaryLabel"}
-          weight={needs ? "600" : undefined}
-          tabular
-        >
+      {needs ? (
+        <NeedsYouBadge count={count} />
+      ) : showCount ? (
+        <MText variant="subheadline" color="secondaryLabel" tabular>
           {String(count)}
         </MText>
       ) : null}
@@ -116,7 +115,11 @@ export function ShowMoreRow(props: {
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.more,
-        { paddingHorizontal: props.margin, opacity: pressed ? 0.6 : 1 },
+        {
+          paddingLeft: chatRowTextInset(props.margin),
+          paddingRight: props.margin,
+          opacity: pressed ? 0.6 : 1,
+        },
       ]}
     >
       {props.loading ? (

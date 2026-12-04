@@ -5,7 +5,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { DynamicColorIOS, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { m } from "../../../../i18n/messages";
@@ -274,7 +274,8 @@ const styles = StyleSheet.create({
     borderRadius: MatterSpace.groupRadius,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#000",
+    // A viewfinder's black, lifted to the grouped card's in dark mode so it doesn't vanish into the page.
+    backgroundColor: DynamicColorIOS({ light: "#000", dark: "#1C1C1E" }),
   },
   scanContent: {
     ...StyleSheet.absoluteFill,

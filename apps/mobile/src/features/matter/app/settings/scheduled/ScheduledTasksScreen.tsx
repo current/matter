@@ -238,6 +238,7 @@ export function ScheduledTasksScreen() {
     return (
       <MGroupedScreen>
         <MEmptyState
+          page
           symbol="clock.badge.questionmark"
           title={gt`No Machines Connected`}
           description={gt`Connect a machine to view and create scheduled tasks.`}
@@ -249,6 +250,7 @@ export function ScheduledTasksScreen() {
     return (
       <MGroupedScreen>
         <MEmptyState
+          page
           symbol="line.3.horizontal.decrease.circle"
           title={gt`No Matching Machines`}
           description={gt`No machines match this filter. Change it in the filter menu.`}
@@ -406,6 +408,7 @@ function EnvironmentTasks(props: {
   if (props.alone && visibleTasks?.length === 0) {
     return (
       <MEmptyState
+        page
         symbol="clock.badge"
         title={props.projectIds === null ? gt`No Scheduled Tasks` : gt`No Tasks in This Project`}
         description={gt`Scheduled tasks run a prompt on a timer or when a webhook arrives.`}
