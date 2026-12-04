@@ -5,7 +5,6 @@ import { StyleSheet, View } from "react-native";
 
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
 import { environmentThreadDetails } from "../../../../../state/threads";
-import { ChatEnterRow } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { PendingApproval } from "./ApprovalCard";
@@ -44,15 +43,9 @@ export function MatterChatFooterCards(_props: {
     <View style={{ paddingHorizontal: margin }}>
       <View style={[styles.column, { width: columnWidth }]}>
         {orphanApprovals.map((approval) => (
-          <ChatEnterRow key={approval.requestId} enter>
-            <PendingApproval requestId={approval.requestId} />
-          </ChatEnterRow>
+          <PendingApproval key={approval.requestId} requestId={approval.requestId} />
         ))}
-        {orphanInput ? (
-          <ChatEnterRow enter>
-            <PendingQuestions />
-          </ChatEnterRow>
-        ) : null}
+        {orphanInput ? <PendingQuestions /> : null}
         <ChildApprovals thread={thread} />
       </View>
     </View>

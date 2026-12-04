@@ -20,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { useEnvironmentScope } from "../../../../state/session";
@@ -42,6 +43,23 @@ import { useMatterMotion } from "./chatMotion";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
+/** Each chat's dock height when it last laid out, and the bare composer's, kept for its next open. */
+const dockHeights = new Map<string, number>();
+let composerHeight: number | null = null;
+
+/**
+ * The dock height a chat opens with, before the dock measures itself: the chat's own last one,
+ * else the composer's alone, else `estimate`. The transcript leaves this much room at its end.
+ */
+export function openingDockHeight(threadKey: string, estimate: number): number {
+  return dockHeights.get(threadKey) ?? composerHeight ?? estimate;
+}
+
+/** Home's composer is the dock's, empty: its first height stands in until a chat's dock lays out. */
+export function primeComposerHeight(height: number) {
+  composerHeight ??= height;
+}
+
 const PANEL_ENTERING = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
 const PANEL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
@@ -54,8 +72,6 @@ export function ChatComposerDock(props: {
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
-  /** The dock's height changed. */
-  readonly onResize: () => void;
   readonly scrollMessageToEnd: (options: {
     readonly animated: boolean;
     readonly closeKeyboard: boolean;
@@ -131,9 +147,9 @@ export function ChatComposerDock(props: {
 
   const measureOverlay = (event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
+    dockHeights.set(scopedThreadKey(thread.environmentId, thread.threadId), height);
     if (height === props.contentInsetEndAdjustment.get()) return;
     props.contentInsetEndAdjustment.set(height);
-    props.onResize();
   };
 
   return (
@@ -216,7 +232,11 @@ export function ChatComposerDock(props: {
               run: () => void stopBackgroundWork(),
             }}
           />
-          <View>
+          <View
+            onLayout={(event) => {
+              composerHeight = event.nativeEvent.layout.height;
+            }}
+          >
             {composerHidden ? null : <ComposerBackdrop />}
             <MatterChatComposer
               environmentId={thread.environmentId}

@@ -1,5 +1,4 @@
-import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
-import type { LegendListRef } from "@legendapp/list/react-native";
+import { useAtomMount } from "@effect/atom-react";
 import { NavigationRouteContext, StackActions } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
@@ -9,10 +8,11 @@ import {
 } from "@t3tools/contracts";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import { runOnJS, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
+import { runOnJS, runOnUI, useSharedValue } from "react-native-reanimated";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import {
   FilePreviewModal,
   type FilePreviewSource,
@@ -33,11 +33,12 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { CHAT_GROUND } from "./chatColors";
-import { ChatComposerDock } from "./ChatComposerDock";
+import { ChatComposerDock, openingDockHeight } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
-import { useMatterMotion } from "./chatMotion";
+import { makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
+import { chatVisitTracker } from "./chatVisit";
 
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
 export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
@@ -87,46 +88,37 @@ function ChatBody(props: { readonly chat: ChatParams }) {
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
   const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
-  const listRef = useRef<LegendListRef | null>(null);
-  const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
+  const listRef = useRef<KeyboardChatScrollViewRef | null>(null);
+  const freeze = useSharedValue(false);
+  const [end] = useState(makeChatEndState);
+  // A reader already at the end stays there as a sent message grows in; one scrolled away is
+  // brought back, and holds below the end go first so the scroll ends on the content's end.
+  const scrollToEnd = (animated: boolean, always: boolean) => {
+    const scroll = () => listRef.current?.scrollToEnd({ animated });
+    runOnUI(() => {
+      "worklet";
+      const following = end.pinned.get();
+      end.pinned.set(true);
+      if (following && !always) return;
+      end.epoch.set(end.epoch.get() + 1);
+      end.holding.set(0);
+      runOnJS(scroll)();
+    })();
+  };
+  const scrollMessageToEnd = async (options: { readonly animated: boolean }) =>
+    scrollToEnd(options.animated, false);
   const composerBottomInset = useComposerBottomInset();
-  // The composer measures itself on its first layout; until then the collapsed estimate.
-  const contentInsetEndAdjustment = useSharedValue(COMPOSER_COLLAPSED_CHROME + composerBottomInset);
+  // The dock measures itself on its first layout; until then the height it had before.
+  const [openingComposerHeight] = useState(() =>
+    openingDockHeight(
+      scopedThreadKey(thread.environmentId, thread.threadId),
+      COMPOSER_COLLAPSED_CHROME + composerBottomInset,
+    ),
+  );
+  const contentInsetEndAdjustment = useSharedValue(openingComposerHeight);
   const [sending, setSending] = useState(false);
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  const { reduced } = useMatterMotion();
-  const keyboard = useReanimatedKeyboardAnimation();
-  const sendingNow = useRef(false);
-  const followDeferred = useRef(false);
-  // The composer growing (more lines, a reply, a notice) keeps the newest message above it
-  // while the reader follows the end. A moving keyboard lifts the list itself, so a resize
-  // during its move is followed once it lands, gliding; a send scrolls on its own.
-  const followEnd = (afterKeyboard: boolean) => {
-    requestAnimationFrame(() => {
-      const progress = keyboard.progress.get();
-      if (progress > 0 && progress < 1) {
-        followDeferred.current = true;
-        return;
-      }
-      if (afterKeyboard && !followDeferred.current) return;
-      followDeferred.current = false;
-      const list = listRef.current;
-      if (list === null || sendingNow.current || freeze.get()) return;
-      if (!list.getState().isFollowingEnd) return;
-      void list.scrollToEnd({ animated: afterKeyboard && !reduced });
-    });
-  };
-  useAnimatedReaction(
-    () => keyboard.progress.value === 0 || keyboard.progress.value === 1,
-    (settled, wasSettled) => {
-      if (settled && wasSettled === false) runOnJS(followEnd)(true);
-    },
-  );
-  const setSendingNow = (value: boolean) => {
-    sendingNow.current = value;
-    setSending(value);
-  };
   const root = useMatterRootNavigation();
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
@@ -146,8 +138,10 @@ function ChatBody(props: { readonly chat: ChatParams }) {
           canReply={canReply}
           listRef={listRef}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
+          openingComposerHeight={openingComposerHeight}
           keyboardOffset={composerBottomInset}
           freeze={freeze}
+          end={end}
           sending={sending}
           onPreview={setPreview}
           onFarFromEndChange={setFarFromEnd}
@@ -156,12 +150,11 @@ function ChatBody(props: { readonly chat: ChatParams }) {
         <ChatComposerDock
           thread={thread}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
-          onResize={() => followEnd(false)}
           scrollMessageToEnd={scrollMessageToEnd}
           freeze={freeze}
-          onSendingChange={setSendingNow}
+          onSendingChange={setSending}
           jumpVisible={farFromEnd}
-          onJumpToLatest={() => void listRef.current?.scrollToEnd({ animated: true })}
+          onJumpToLatest={() => scrollToEnd(true, true)}
         />
         <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
       </View>
@@ -170,11 +163,12 @@ function ChatBody(props: { readonly chat: ChatParams }) {
 }
 
 /**
- * Subscribing keeps the thread loaded and streaming while it is open. The whole thread changes
- * with every event of a running turn, so the subscription renders nothing of its own.
+ * Subscribing keeps the thread loaded and streaming while it is open, and counts as visiting it.
+ * The whole thread changes with every event of a running turn, so this renders nothing of its own.
  */
 function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
   useEnvironmentThread(props.thread.environmentId, props.thread.threadId);
+  useAtomMount(chatVisitTracker(props.thread));
   return null;
 }
 

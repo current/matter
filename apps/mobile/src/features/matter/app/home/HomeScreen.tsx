@@ -1,6 +1,7 @@
+import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, useState } from "react";
+import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import {
   KeyboardController,
@@ -12,11 +13,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
+import { useQuietThreadShell } from "../../../../state/entities";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { PageChat } from "../chat/ChatScreen";
-import { MatterChatComposer } from "../composer/MatterChatComposer";
+import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
+import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { chatKey } from "../navigation/chatPlacement";
-import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
+import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
@@ -32,6 +37,10 @@ const COMPOSER_MAX_WIDTH = 640;
 const GREETING_CLEARANCE = 16;
 // ComposerCard's gap under the card without the keyboard: its HOME_INDICATOR_TUCK on an iPhone.
 const CARD_TUCK = Platform.OS === "ios" && !Platform.isPad ? 9 : 0;
+/** How long Home waits for a connected machine to create a chat it started before opening it. */
+const CREATE_WAIT_MS = 1000;
+/** The composer's height when Home last laid out, so Home coming back centres its greeting at once. */
+let lastComposerHeight = 0;
 
 /** A connected machine to start chats on, else any saved one. */
 function useHomeEnvironmentId(): EnvironmentId | null {
@@ -42,6 +51,32 @@ function useHomeEnvironmentId(): EnvironmentId | null {
 }
 
 const HomeStack = createV5StackNavigator<{ Home: undefined }>();
+/** The window's top inset. Inside Home's screen the inset also counts the bar the greeting sits under. */
+const WindowTopInset = createContext(0);
+
+/**
+ * Home's bar stays shown, empty and clear under the greeting: UIKit always animates a hidden bar
+ * back in, so a chat opening here would draw its bar sliding down from above the screen.
+ */
+const HOME_BAR = {
+  ...pageOptions("", false),
+  headerBackVisible: false,
+  headerTransparent: true,
+  unstable_headerSubtitle: undefined,
+  unstable_headerLeftItems: () => [],
+  unstable_headerRightItems: () => [],
+};
+
+/** Each chat's bar as it last drew it, newest last: a chat opened again shows its menus at once. */
+const chatBars = new Map<string, NativeStackNavigationOptions>();
+const CHAT_BARS_KEPT = 24;
+
+function rememberChatBar(key: string, options: NativeStackNavigationOptions) {
+  chatBars.delete(key);
+  chatBars.set(key, options);
+  const oldest = chatBars.keys().next().value;
+  if (chatBars.size > CHAT_BARS_KEPT && oldest !== undefined) chatBars.delete(oldest);
+}
 
 /**
  * Home's place in the shell: one native screen, so a chat opened here keeps its native bar.
@@ -50,17 +85,76 @@ export function HomeScreen() {
   const chrome = useShellChrome();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
+  const shown = chatKey(chrome.chat);
+  // The bar changes in the commit that changes the page. A chat's own bar comes a commit after
+  // it mounts; until then, the one it last drew, or one from the thread's shell.
+  const [chatBar, setChatBar] = useState<{
+    readonly key: string;
+    readonly options: NativeStackNavigationOptions;
+  } | null>(null);
+  if (chatBar !== null && chatBar.key !== shown) setChatBar(null);
+  const opening = useOpeningChatBar(chrome.chat, chrome.drawer !== null);
+  const bar =
+    shown === null || opening === null
+      ? HOME_BAR
+      : chatBar?.key === shown
+        ? chatBar.options
+        : (chatBars.get(shown) ?? opening);
+  const setPageBar = (chat: ChatParams, options: NativeStackNavigationOptions) => {
+    const key = chatKey(chat);
+    if (key === null) return;
+    rememberChatBar(key, options);
+    setChatBar({ key, options });
+  };
   return (
     <View style={styles.fill}>
-      <HomeStack.Navigator>
-        <HomeStack.Screen name="Home" component={HomeContent} options={{ headerShown: false }} />
-      </HomeStack.Navigator>
-      {chrome.chat && chrome.drawer ? (
+      <WindowTopInset value={insets.top}>
+        <PageChatBarContext value={setPageBar}>
+          <HomeStack.Navigator>
+            <HomeStack.Screen name="Home" component={HomeContent} options={bar} />
+          </HomeStack.Navigator>
+        </PageChatBarContext>
+      </WindowTopInset>
+      {chrome.chat === null ? (
+        <GreetingDiscs />
+      ) : chrome.drawer ? (
         // Over the room the chat's bar keeps for it (`useChatHeader`), as a section's disc is.
         <View style={[styles.menu, { top: insets.top, left: insets.left + margin }]}>
           <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** The greeting's discs, over the bar: an RN view inside the bar doesn't keep a tap from it. */
+function GreetingDiscs() {
+  const gt = useGT();
+  const palette = useShellPalette();
+  const chrome = useShellChrome();
+  const insets = useSafeAreaInsets();
+  const root = useMatterRootNavigation();
+  const margin = useLayoutMargin();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.header,
+        {
+          paddingTop: insets.top,
+          paddingLeft: insets.left + margin,
+          paddingRight: insets.right + margin,
+        },
+      ]}
+    >
+      {chrome.drawer ? (
+        <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
+      ) : (
+        <View />
+      )}
+      <HeaderDisc label={gt`Voice Mode`} onPress={() => root.navigate("MatterVoiceMode")}>
+        <MSymbol name="waveform" size={18} weight="medium" tintColor={palette.ink} />
+      </HeaderDisc>
     </View>
   );
 }
@@ -78,27 +172,19 @@ function HomeContent() {
 }
 
 function HomePage() {
-  const gt = useGT();
   const palette = useShellPalette();
   const chrome = useShellChrome();
   const insets = useSafeAreaInsets();
-  const root = useMatterRootNavigation();
-  const navigation = useMatterNavigation();
   const openChat = useOpenChat();
-  // A chat open here shows the native bar; the greeting draws its own discs.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native, set through the navigator's options
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
+  const [starting, setStarting] = useState<ComposerThreadRef | null>(null);
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
-  const margin = useLayoutMargin();
   const composerInset = useComposerBottomInset();
   const restPadding = Math.max(12, composerInset - CARD_TUCK);
   const tabsLift = chrome.tabs ? homeComposerTabsLift(chrome.nav.reserved, restPadding) : 0;
-  const headerBottom = insets.top + MatterSpace.hit;
+  const headerBottom = use(WindowTopInset) + MatterSpace.hit;
   // The composer grows with text size and with what's typed; the greeting keeps above it.
-  const [composerHeight, setComposerHeight] = useState(0);
+  const [composerHeight, setComposerHeight] = useState(() => lastComposerHeight);
   const region = useSharedValue(0);
   const block = useSharedValue(0);
 
@@ -129,25 +215,6 @@ function HomePage() {
         style={StyleSheet.absoluteFill}
         onPress={() => void KeyboardController.dismiss()}
       />
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: insets.top,
-            paddingLeft: insets.left + margin,
-            paddingRight: insets.right + margin,
-          },
-        ]}
-      >
-        {chrome.drawer ? (
-          <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
-        ) : (
-          <View />
-        )}
-        <HeaderDisc label={gt`Voice Mode`} onPress={() => root.navigate("MatterVoiceMode")}>
-          <MSymbol name="waveform" size={18} weight="medium" tintColor={palette.ink} />
-        </HeaderDisc>
-      </View>
       <Animated.View
         pointerEvents="none"
         style={[
@@ -180,7 +247,11 @@ function HomePage() {
         >
           <View
             style={styles.composer}
-            onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
+            onLayout={(event) => {
+              primeComposerHeight(event.nativeEvent.layout.height);
+              lastComposerHeight = Math.round(event.nativeEvent.layout.height);
+              setComposerHeight(lastComposerHeight);
+            }}
           >
             <MatterChatComposer
               environmentId={environmentId}
@@ -188,15 +259,55 @@ function HomePage() {
               hidden={false}
               onSendStart={() => {}}
               onSent={(closingKeyboard, thread) => {
-                if (closingKeyboard) void KeyboardController.dismiss();
-                openChat(thread);
+                // The emptied composer mounts first: UIKit animates frames set during the
+                // keyboard's hide, which slid the mic across the row.
+                if (closingKeyboard) requestAnimationFrame(() => void KeyboardController.dismiss());
+                setStarting(thread);
               }}
             />
           </View>
         </Animated.View>
       </KeyboardStickyView>
+      {starting === null ? null : (
+        <OpenWhenCreated
+          key={chatKey(starting)}
+          thread={starting}
+          onOpen={(thread) => {
+            setStarting(null);
+            openChat(thread);
+          }}
+        />
+      )}
     </View>
   );
+}
+
+/**
+ * Opens a chat Home just started once its machine has created it, so the chat draws whole (its
+ * bar, composer and message) instead of filling in piece by piece after Home is gone. An offline
+ * machine creates it later: that chat opens at once, its message waiting in it.
+ */
+function OpenWhenCreated(props: {
+  readonly thread: ComposerThreadRef;
+  readonly onOpen: (thread: ComposerThreadRef) => void;
+}) {
+  const created = useQuietThreadShell(props.thread) !== null;
+  const connected = useWorkspaceEnvironments().some(
+    (environment) =>
+      environment.environmentId === props.thread.environmentId &&
+      environment.connectionState === "connected",
+  );
+  const open = useEffectEvent(() => props.onOpen(props.thread));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the machine's copy of the new thread, with a timer in case it never comes
+  useEffect(() => {
+    if (created || !connected) {
+      open();
+      return;
+    }
+    const timer = setTimeout(open, CREATE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [created, connected]);
+  return null;
 }
 
 const styles = StyleSheet.create({

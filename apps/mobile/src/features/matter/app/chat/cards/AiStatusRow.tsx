@@ -27,7 +27,7 @@ import { useVisibleSecondClock } from "../../../../threads/use-visible-second-cl
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
-import { ChatMotionHeight } from "../ChatMotionHeight";
+import { ChatShell } from "../ChatMotionHeight";
 import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
 import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
 import { useWorkLane } from "./workLane";
@@ -135,16 +135,25 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
   ) {
     setShown({ awaitingUser, startedAt });
   }
+  // The line a chat opens with is part of its first paint; one a later turn starts unfolds.
+  const [atRest, setAtRest] = useState(live);
   if (shown === null) return null;
   return (
-    <ChatMotionHeight appear open={live} onClosed={() => setShown(null)}>
+    <ChatShell
+      appear={!atRest}
+      open={live}
+      onClosed={() => {
+        setShown(null);
+        setAtRest(false);
+      }}
+    >
       <LiveStatus
         thread={props.thread}
         awaitingUser={shown.awaitingUser}
         startedAt={shown.startedAt}
         settling={!live}
       />
-    </ChatMotionHeight>
+    </ChatShell>
   );
 }
 
