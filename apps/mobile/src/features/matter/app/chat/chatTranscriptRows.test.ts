@@ -12,6 +12,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   arrivedRowKeys,
   buildChatRows,
+  lowRowHeight,
+  openingFirstIndex,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRowOptions,
@@ -51,11 +53,16 @@ const user = (id: string, second: number): OrchestrationV2TurnItem => ({
   attachments: [],
 });
 
-const assistant = (id: string, second: number, streaming = false): OrchestrationV2TurnItem => ({
+const assistant = (
+  id: string,
+  second: number,
+  streaming = false,
+  text = `Answer ${id}`,
+): OrchestrationV2TurnItem => ({
   ...base(id, second),
   type: "assistant_message",
   messageId: MessageId.make(`m-${id}`),
-  text: `Answer ${id}`,
+  text,
   streaming,
 });
 
@@ -296,5 +303,48 @@ describe("arrivedRowKeys", () => {
       idle,
     );
     expect(arrivedRowKeys(first, paged, new Set()).size).toBe(0);
+  });
+});
+
+describe("openingFirstIndex", () => {
+  const talk = (turns: number) =>
+    buildChatRows(
+      entries(
+        Array.from({ length: turns }, (_, turn) => [
+          user(`u${turn}`, turn * 2),
+          assistant(`a${turn}`, turn * 2 + 1),
+        ]).flat(),
+      ),
+      [],
+      idle,
+    );
+
+  it("opens on the newest rows that fill the page", () => {
+    const rows = talk(25);
+    const first = openingFirstIndex(rows, 300, 370, 40);
+    expect(first).toBeGreaterThan(0);
+    const guessed = (from: number) =>
+      rows.slice(from).reduce((sum, row) => sum + lowRowHeight(row, 370), 0);
+    expect(guessed(first)).toBeGreaterThanOrEqual(300);
+    expect(guessed(first + 1)).toBeLessThan(300);
+  });
+
+  it("takes every row of a chat shorter than the page", () => {
+    expect(openingFirstIndex(talk(2), 874, 370, 40)).toBe(0);
+  });
+
+  it("stops at the limit however short the rows are", () => {
+    const rows = talk(25);
+    expect(openingFirstIndex(rows, 100_000, 370, 40)).toBe(rows.length - 40);
+  });
+
+  it("guesses a long message taller in a narrow column", () => {
+    const long = buildChatRows(
+      entries([user("u", 0), assistant("a", 1, false, "word ".repeat(400))]),
+      [],
+      idle,
+    );
+    expect(openingFirstIndex(long, 874, 160, 40)).toBe(1);
+    expect(openingFirstIndex(long, 874, 2000, 40)).toBe(0);
   });
 });

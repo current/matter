@@ -74,6 +74,7 @@ import {
 } from "./ChatMotionHeight";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS } from "./chatMotion";
+import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
 import {
@@ -84,6 +85,7 @@ import {
 import {
   arrivedRowKeys,
   buildChatRows,
+  openingFirstIndex,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRow,
@@ -101,6 +103,11 @@ const FOLLOW_END_PT = 24;
 const WINDOW_ROWS = 40;
 /** Long enough for an opening chat's rows to measure, so none of them springs into place. */
 const OPENING_MS = 600;
+/** How long after its first page draws a chat's window starts to grow: past the drawer's slide. */
+const GROW_AFTER_MS = 550;
+/** Rows that join the window per step: few, so no step holds UIKit for long. */
+const GROW_ROWS = 4;
+const GROW_RETRY_MS = 150;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 /** How far below the header a jump lands a reply's target. */
@@ -282,11 +289,19 @@ export function ChatTranscript({
     setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived) });
   }
 
-  // The chat opens on its newest rows; earlier ones join as the reader asks for them.
-  const [firstKey, setFirstKey] = useState<string | null | undefined>(undefined);
-  if (firstKey === undefined && rows.length > 0) {
-    setFirstKey(rows.length > WINDOW_ROWS ? rows[rows.length - WINDOW_ROWS]!.key : null);
-  }
+  const columnWidth = Math.max(0, Math.min(viewport.width - margin * 2, READABLE_WIDTH));
+  // The chat opens on the newest rows that fill its first page, set in the render that first has
+  // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
+  // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
+  const [chosenFirstKey, setFirstKey] = useState<string | null | undefined>(undefined);
+  const openingIndex =
+    chosenFirstKey === undefined && rows.length > 0
+      ? openingFirstIndex(rows, viewport.height, columnWidth, WINDOW_ROWS)
+      : -1;
+  const openingFirstKey =
+    openingIndex < 0 ? undefined : openingIndex > 0 ? rows[openingIndex]!.key : null;
+  if (chosenFirstKey === undefined && openingFirstKey !== undefined) setFirstKey(openingFirstKey);
+  const firstKey = chosenFirstKey === undefined ? openingFirstKey : chosenFirstKey;
   const firstIndex =
     firstKey === null || firstKey === undefined
       ? 0
@@ -319,8 +334,6 @@ export function ChatTranscript({
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
   });
-  const width = viewport.width;
-  const columnWidth = Math.max(0, Math.min(width - margin * 2, READABLE_WIDTH));
   const value: ChatTranscriptValue = {
     environmentId: thread.environmentId,
     threadId: thread.threadId,
@@ -394,14 +407,46 @@ export function ChatTranscript({
       requestAnimationFrame(() => requestAnimationFrame(() => runOnJS(setOnScreen)(true)));
     })();
   }, []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: once an opened chat has measured, its heights spring instead of snapping
+  // The first page draws once the cached thread has loaded: its rows, or the spinner or empty
+  // state standing in for them.
+  const drawable = rows.length > 0 || status !== "empty";
+  const [drawn, setDrawn] = useState(false);
+  const [growing, setGrowing] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits for UIKit to have mounted and drawn the first page
+  useLayoutEffect(() => {
+    if (!drawable || drawn) return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(setDrawn)(true));
+      })(),
+    );
+  }, [drawable, drawn]);
+  const drawnKey = chatOpeningKey(thread.environmentId, thread.threadId);
+  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
+  // Rows that load after the page has shown its spinner fade in, rather than cut in where it was.
+  const rowsOpacity = useSharedValue(1);
+  const drewLoading = drawn && loading;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer the first page has drawn; timers: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
-    const timer = setTimeout(() => {
+    if (!drawn) return;
+    chatPageDrawn(drawnKey);
+    const settle = setTimeout(() => {
       end.settled.set(true);
       setOpened(true);
     }, OPENING_MS);
-    return () => clearTimeout(timer);
-  }, [end]);
+    const grow = setTimeout(() => setGrowing(true), GROW_AFTER_MS);
+    return () => {
+      clearTimeout(settle);
+      clearTimeout(grow);
+    };
+  }, [drawn, drawnKey, end]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a page that showed its spinner hides its rows until they fade in
+  useLayoutEffect(() => {
+    if (drewLoading) rowsOpacity.set(0);
+  }, [drewLoading, rowsOpacity]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
+  useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the turn's end shuts the room its cards left, in the frame its status row shuts
   useLayoutEffect(() => {
     if (!working) afterCommitMount(() => runOnUI(releaseRoom)(end));
@@ -448,6 +493,37 @@ export function ChatTranscript({
     },
   });
 
+  // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
+  // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go.
+  const floorIndex = Math.max(0, rows.length - WINDOW_ROWS);
+  const grows = growing && firstIndex > floorIndex;
+  const [growStep, setGrowStep] = useState(0);
+  const [grownStep, setGrownStep] = useState(0);
+  if (growStep !== grownStep) {
+    setGrownStep(growStep);
+    if (grows) setFirstKey(rows[Math.max(floorIndex, firstIndex - GROW_ROWS)]!.key);
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces the window's growth by UIKit's mounts and the reader's scrolling, both on the UI thread
+  useLayoutEffect(() => {
+    if (!grows) return;
+    let live = true;
+    const next = grownStep + 1;
+    const step = () => {
+      if (!live) return;
+      if (end.dragging.get() || momentum.get()) setTimeout(step, GROW_RETRY_MS);
+      else setGrowStep(next);
+    };
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(step)());
+      })(),
+    );
+    return () => {
+      live = false;
+    };
+  }, [grows, grownStep, end, momentum]);
+
   const handleLayout = (event: LayoutChangeEvent) => {
     const next = {
       width: Math.round(event.nativeEvent.layout.width),
@@ -460,9 +536,6 @@ export function ChatTranscript({
     );
   };
 
-  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
-  // Rows that load after the chat opens fade in, rather than cut in where the spinner was.
-  const rowsOpacity = useSharedValue(loading ? 0 : 1);
   const hasRows = rows.length > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the loaded rows in once their views have mounted, on the UI thread
   useLayoutEffect(() => {
@@ -531,7 +604,12 @@ export function ChatTranscript({
                     <ChatShell
                       key={row.key}
                       appear={arrival.arrived.has(row.key)}
-                      leavesRoom={working && row.kind === "card"}
+                      // Cards, and steps of a group the reader hasn't folded, leave their room
+                      // for the turn's next rows as they shut or shrink.
+                      leavesRoom={
+                        working &&
+                        (row.kind === "card" || (row.kind === "work" && !folds.has(row.groupKey)))
+                      }
                       open={!leaving}
                       onClosed={
                         leaving
@@ -558,12 +636,12 @@ export function ChatTranscript({
                       threadId={thread.threadId}
                     />
                   </ChatShell>
+                  <ChatRoom end={end} />
                   <View collapsable={false} style={{ paddingHorizontal: margin }}>
                     <View style={column}>
                       <AiStatusRow thread={thread} />
                     </View>
                   </View>
-                  <ChatRoom end={end} />
                   <ComposerRoom
                     height={contentInsetEndAdjustment}
                     initialHeight={props.openingComposerHeight}
