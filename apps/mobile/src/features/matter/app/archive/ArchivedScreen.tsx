@@ -142,6 +142,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   // The chat rows' icon column, so the title starts on their text edge.
-  hiddenGlyph: { width: 22, alignItems: "center" },
+  hiddenGlyph: { width: 30, alignItems: "center" },
   empty: { paddingTop: 80 },
 });

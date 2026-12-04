@@ -61,6 +61,8 @@ export function CanvasScreen() {
     const header: Item[] = several
       ? [{ type: "header", key: `h:${machine.environmentId}`, title: machine.label, note: null }]
       : [];
+    // A lone machine with nothing to show leaves the list empty, for its ContentUnavailableView.
+    if (machine.works.length === 0 && !several && !machine.error) return [];
     if (machine.works.length === 0)
       return [
         ...header,
@@ -129,12 +131,14 @@ export function CanvasScreen() {
     </View>
   ) : !library.hasDesignMachine ? (
     <MEmptyState
+      page
       symbol="square.on.square.dashed"
       title={gt`Matter Design Is Off`}
       description={gt`Turn on Matter Design in Settings → Add-ons on your machine, then come back to browse and comment on its designs here.`}
     />
   ) : (
     <MEmptyState
+      page
       symbol="square.on.square.dashed"
       title={gt`No Designs Yet`}
       description={gt`Designs your agents make in Matter Design show up here.`}

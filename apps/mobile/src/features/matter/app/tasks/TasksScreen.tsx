@@ -247,6 +247,7 @@ export function TasksScreen() {
     if (tasks.connectedCount === 0 && tasks.entries.length === 0 && !tasks.settling) {
       return (
         <MEmptyState
+          page
           symbol="desktopcomputer"
           title={gt`No Machines Connected`}
           description={gt`Tasks live on your Mac. Connect to one to see them.`}
@@ -268,6 +269,7 @@ export function TasksScreen() {
     if (tasks.unsupported) {
       return (
         <MEmptyState
+          page
           symbol="checklist"
           title={gt`Tasks Aren’t Available`}
           description={gt`Your connected machines don’t keep tasks yet. Update Matter on your computer.`}
@@ -284,6 +286,7 @@ export function TasksScreen() {
     if (tasks.entries.length === 0 && tasks.errors.length > 0) {
       return (
         <MEmptyState
+          page
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Tasks`}
           description={tasks.errors[0]!.message}
@@ -295,6 +298,7 @@ export function TasksScreen() {
     if (tasks.entries.length === 0) {
       return (
         <MEmptyState
+          page
           symbol="checklist"
           title={gt`No Tasks`}
           // The bar's + adds one, as in Reminders; a button here would sit under the tab bar.

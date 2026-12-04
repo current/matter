@@ -401,7 +401,7 @@ function Snippet(props: { readonly text: string; readonly query: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   stretch: { flex: 1, alignSelf: "stretch" },
-  empty: { paddingTop: 120 },
+  empty: { paddingTop: MatterSpace.emptyPageTop },
   scope: { flexDirection: "row", paddingTop: 4, paddingBottom: 8 },
   header: {
     flexDirection: "row",

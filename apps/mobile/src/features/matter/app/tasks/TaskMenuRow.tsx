@@ -32,6 +32,7 @@ export function TaskMenuRow<Value extends string>(props: {
   const actions: MenuAction[] = props.choices.map((choice, index) => ({
     id: String(index),
     title: choice.label,
+    subtitle: choice.description,
     state: choice === current ? "on" : "off",
   }));
   const value = (

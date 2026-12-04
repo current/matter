@@ -115,10 +115,9 @@ function MatterShellNavigator({
   const drawer = useDrawerMotion(pageOffset, drawerWidthFor(window.width, window.fontScale));
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
-  // UIKit infers a page's system margins when it joins the window, and only at edges that touch
-  // it; moving the page later changes nothing. A section first shown under the open drawer sits
-  // off the leading edge and would keep its large title there, so it mounts again once the page is
-  // home. It has only just appeared, so it has nothing to lose.
+  // UIKit infers a page's margins when it joins the window, at edges that touch it. A section shown
+  // under the open drawer (a hidden one leaves the window, so revisits too) would keep its large
+  // title off the leading edge, so it mounts again once the page is home. Home keeps its chat.
   const [pageHome, setPageHome] = useState(true);
   useAnimatedReaction(
     () => pageOffset.get() === 0,
@@ -128,9 +127,12 @@ function MatterShellNavigator({
   );
   const [unsettled, setUnsettled] = useState<ReadonlySet<string>>(() => new Set());
   const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(() => new Map());
-  if (!visited.has(focused.key)) {
-    setVisited(new Set(visited).add(focused.key));
-    if (!pageHome) setUnsettled(new Set(unsettled).add(focused.key));
+  const [shown, setShown] = useState(focused.key);
+  if (shown !== focused.key) {
+    setShown(focused.key);
+    if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
+    if (!pageHome && descriptors[focused.key]!.options.home !== true)
+      setUnsettled(new Set(unsettled).add(focused.key));
   }
   if (pageHome && unsettled.size > 0) {
     const next = new Map(mounts);

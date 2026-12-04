@@ -7,6 +7,7 @@ import {
   parseLocalIsoDate,
   providerLabel,
 } from "@t3tools/client-runtime/matter/tasks";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   MATTER_TASK_TITLE_MAX_LENGTH,
@@ -24,7 +25,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import * as Dialog from "../../../../components/ui/Dialog";
 import type { EnvironmentPresentation } from "../../../../state/environments";
-import { useProjects, useThreadShells } from "../../../../state/entities";
+import { useProjects, useServerConfigs, useThreadShells } from "../../../../state/entities";
 import {
   describeMatterTaskError,
   indexThreadsForTasks,
@@ -475,16 +476,25 @@ function DetailsSection(props: {
   const gt = useGT();
   const m = useMessages();
   const projects = useProjects();
+  const serverConfigs = useServerConfigs();
   const several = props.environments.length > 1;
   const environmentLabel = (environmentId: EnvironmentId) =>
     props.environments.find((environment) => environment.environmentId === environmentId)?.label ??
     "";
-  const candidates = projects.filter((project) =>
-    props.pickEnvironment
-      ? props.environments.some(
-          (environment) => environment.environmentId === project.environmentId,
-        )
-      : project.environmentId === props.value.environmentId,
+  const candidates = projects.filter(
+    (project) =>
+      (props.pickEnvironment
+        ? props.environments.some(
+            (environment) => environment.environmentId === project.environmentId,
+          )
+        : project.environmentId === props.value.environmentId) &&
+      // As on the web: the scratch folder and archived projects stay out, unless the task has one.
+      (project.id === props.value.projectId ||
+        (!project.archivedAt &&
+          !isScratchProject(
+            project,
+            serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot,
+          ))),
   );
   const projectKey = (project: Pick<EnvironmentProject, "environmentId" | "id">) =>
     `${project.environmentId}\u0000${project.id}`;
@@ -501,7 +511,14 @@ function DetailsSection(props: {
       value: projectKey(project),
       label: project.title,
       description:
-        several && props.pickEnvironment ? environmentLabel(project.environmentId) : undefined,
+        several && props.pickEnvironment
+          ? environmentLabel(project.environmentId)
+          : distinguishingFolder(
+              project.workspaceRoot,
+              candidates
+                .filter((other) => other !== project && other.title === project.title)
+                .map((other) => other.workspaceRoot),
+            ),
     })),
   ];
   const due = props.value.dueDate === null ? null : parseLocalIsoDate(props.value.dueDate);
@@ -826,3 +843,16 @@ const styles = StyleSheet.create({
   // A disabled row's tile fades as MRow's does.
   dimmed: { opacity: 0.45 },
 });
+
+/** The nearest folder of a project's path that sets it apart from same-titled projects. */
+function distinguishingFolder(path: string, others: readonly string[]): string | undefined {
+  if (others.length === 0) return undefined;
+  const parts = path.split("/").filter(Boolean);
+  const otherParts = others.map((other) => other.split("/").filter(Boolean));
+  for (let count = 1; count <= parts.length; count += 1) {
+    const suffix = parts.slice(-count).join("/");
+    if (otherParts.every((other) => other.slice(-count).join("/") !== suffix))
+      return parts[parts.length - count];
+  }
+  return path;
+}

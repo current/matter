@@ -4,7 +4,7 @@ import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { useLayoutMargin } from "./tokens";
+import { MatterSpace, useLayoutMargin } from "./tokens";
 
 // The title otherwise stays on one line and truncates at accessibility text sizes.
 const UNLIMITED_LINES = [lineLimit(), fixedSize({ horizontal: false, vertical: true })];
@@ -16,10 +16,18 @@ export function MEmptyState(props: {
   readonly description?: string;
   /** Buttons under the text, drawn in React Native below the native view. */
   readonly children?: ReactNode;
+  /** The page holds nothing else, so the state sits lower, as the system's does. */
+  readonly page?: boolean;
 }) {
   const margin = useLayoutMargin();
   return (
-    <View style={{ alignItems: "center", gap: 4 }}>
+    <View
+      style={{
+        alignItems: "center",
+        gap: 4,
+        paddingTop: props.page ? MatterSpace.emptyPageTop : 0,
+      }}
+    >
       <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>
         <ContentUnavailableView
           title={props.title}

@@ -107,7 +107,7 @@ function ChatRowView(props: ChatRowProps) {
   );
   const time = stateTime(state);
   const trailing = label ? `${label} ${time}`.trim() : time;
-  const iconSize = compact ? 22 : 30;
+  const iconSize = compact ? 22 : ICON_SLOT;
   const leading = props.project ? (
     <ProjectFavicon
       environmentId={props.project.environmentId}
@@ -214,7 +214,7 @@ function ChatRowView(props: ChatRowProps) {
             style={[
               styles.leading,
               stacked ? styles.leadingTop : null,
-              { width: iconSize, opacity: quiet ? 0.5 : 1 },
+              { width: ICON_SLOT, opacity: quiet ? 0.5 : 1 },
             ]}
           >
             {leading}
@@ -406,8 +406,17 @@ function SwipeTiles(props: {
   );
 }
 
+const ROW_GAP = 12;
+// One-line rows draw a smaller icon in the same slot, so every row's text starts on one edge.
+const ICON_SLOT = 30;
+
+/** Where a row's title starts, for rows in the same list that line up with it. */
+export function chatRowTextInset(margin: number): number {
+  return margin + ICON_SLOT + ROW_GAP;
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "stretch", gap: 12 },
+  row: { flexDirection: "row", alignItems: "stretch", gap: ROW_GAP },
   insetHighlight: { left: 8, right: 8, borderRadius: 12, borderCurve: "continuous" },
   badge: { position: "absolute" },
   leading: { alignItems: "center", justifyContent: "center" },
