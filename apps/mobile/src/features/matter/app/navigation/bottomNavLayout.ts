@@ -1,3 +1,5 @@
+import { layoutMarginForWidth } from "../ui/metrics";
+
 /**
  * The floating nav's geometry, measured from the Dockside reference: a 269 × 63pt capsule whose
  * selection pill (95.7 × 53) sits 5pt inside it, icons 82.7pt apart, the capsule 19pt above the
@@ -23,7 +25,6 @@ const ICON = 27;
 const INSET = 5;
 const PILL_HEIGHT = 53;
 const PILL_OVER_SPACING = 13;
-const SIDE_MARGIN = 16;
 const CONTENT_GAP = 8;
 
 export function bottomNavMetrics(input: {
@@ -41,7 +42,8 @@ export function bottomNavMetrics(input: {
   const baseSpacing = (count > 3 ? 80 : 82.7) * (1 + (scale - 1) * 0.5);
   const widthFor = (spacing: number) =>
     INSET * 2 + spacing + PILL_OVER_SPACING + (count - 1) * spacing;
-  const maxWidth = input.availableWidth - SIDE_MARGIN * 2;
+  // At its widest the capsule shares the composer's edges: the screen's layout margins.
+  const maxWidth = input.availableWidth - layoutMarginForWidth(input.availableWidth) * 2;
   const spacing =
     widthFor(baseSpacing) <= maxWidth
       ? baseSpacing

@@ -16,6 +16,9 @@ export function PairMachineScreen() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel is a native bar button, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
+      // Large only: the medium detent rests the sheet off the pixel grid, where the fields' hairline
+      // vanishes, and it hid the Matter Connect section under the fold anyway.
+      sheetAllowedDetents: [1],
       unstable_headerLeftItems: () => [
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],

@@ -73,7 +73,7 @@ import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors } from "../../ui/tokens";
+import { MatterColors, useMatterTintFill } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow, MSegmentedRow } from "../kit/MSettingsRows";
 import type { ScheduledTaskSheetParamList } from "./routes";
 import { DateRow, FieldRow, Footer, PromptRow, RepeatRow } from "./ScheduledTaskFields";
@@ -537,6 +537,7 @@ function TaskForm(props: {
   const onSave = useEffectEvent(() => void save());
 
   const title = draft.task ? gt`Edit Scheduled Task` : gt`New Scheduled Task`;
+  const tintFill = useMatterTintFill();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -549,13 +550,15 @@ function TaskForm(props: {
         {
           type: "button",
           label: draft.task ? gt`Save` : gt`Add`,
-          variant: "done",
+          // A disabled done-style item still reads as enabled in dark, so it stays plain until valid.
+          variant: saveDisabled ? "plain" : "done",
+          tintColor: saveDisabled ? undefined : tintFill,
           disabled: saveDisabled,
           onPress: () => onSave(),
         },
       ],
     });
-  }, [navigation, gt, title, draft.task, saveDisabled]);
+  }, [navigation, gt, title, draft.task, saveDisabled, tintFill]);
 
   const setSchedule = (update: (schedule: ScheduleDraft) => ScheduleDraft) =>
     setDraft((current) => ({ ...current, schedule: update(current.schedule) }));

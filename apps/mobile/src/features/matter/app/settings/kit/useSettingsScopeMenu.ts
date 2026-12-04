@@ -43,7 +43,7 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
             type: "sfSymbol",
             name: filtered
               ? "line.3.horizontal.decrease.circle.fill"
-              : "line.3.horizontal.decrease.circle",
+              : "line.3.horizontal.decrease",
           },
           menu: {
             title: gt`Changes here apply to`,

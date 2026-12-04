@@ -15,7 +15,7 @@ import {
   parseStartupCrashRecords,
   type StartupCrashRecord,
 } from "../../../../diagnostics/crash-log-model";
-import { MRow, MSection, MSwitchRow } from "../../ui/MList";
+import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
 
@@ -88,18 +88,8 @@ export function DiagnosticsScreen() {
         header={gt`Sharing`}
         footer={gt`Matter sends no crash reports and no connection traces. To share a startup crash, copy its report below.`}
       >
-        <MSwitchRow
-          title={gt`Send Crash Reports`}
-          value={false}
-          disabled
-          onValueChange={() => {}}
-        />
-        <MSwitchRow
-          title={gt`Send Connection Traces`}
-          value={false}
-          disabled
-          onValueChange={() => {}}
-        />
+        <MRow title={gt`Crash Reports`} value={gt`Never Sent`} accessory="none" />
+        <MRow title={gt`Connection Traces`} value={gt`Never Sent`} accessory="none" />
       </MSection>
       {state.status === "loading" ? (
         <MSection header={gt`Startup Crashes`}>
@@ -114,7 +104,7 @@ export function DiagnosticsScreen() {
         </MSection>
       ) : records.length === 0 ? (
         <MSection header={gt`Startup Crashes`}>
-          <MRow title={gt`No Crashes in the Last 7 Days`} />
+          <MRow title={gt`None in the last 7 days`} accessory="none" />
         </MSection>
       ) : (
         <>

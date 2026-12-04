@@ -42,8 +42,8 @@ type RowAction = "open" | "browser" | "copy" | "share";
 /**
  * A pull request in the list: its state glyph, the title, and `repo #n · author · age` under it
  * (the author left out when it is the repository's owner).
- * Checks and review sit on the trailing edge as glyphs, and move under the text with their words
- * at accessibility sizes. A touch and hold opens the row's menu.
+ * Checks and review follow under it as a glyph and its words, so each state reads on its own.
+ * A touch and hold opens the row's menu.
  */
 export const PullRequestRow = memo(function PullRequestRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
@@ -185,28 +185,14 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           <MText variant="subheadline" color="secondaryLabel">
             {detail}
           </MText>
-          {stacked && status.length > 0 ? (
-            <View style={styles.stackedStatus}>
+          {status.length > 0 ? (
+            <View style={styles.status}>
               {status.map((item) => (
                 <StatusWord key={item.key} item={item} size={item.size * scale} />
               ))}
             </View>
           ) : null}
         </View>
-        {!stacked && status.length > 0 ? (
-          <View style={styles.trailing}>
-            {status.map((item) => (
-              <View key={item.key} style={[styles.trailingGlyph, { height: 22 * scale }]}>
-                <MSymbol
-                  name={item.symbol}
-                  size={item.size * scale}
-                  weight="semibold"
-                  color={item.color}
-                />
-              </View>
-            ))}
-          </View>
-        ) : null}
       </Pressable>
     </MenuView>
   );
@@ -223,11 +209,9 @@ const styles = StyleSheet.create({
   },
   glyph: { alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  stackedStatus: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 },
+  status: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, paddingTop: 2 },
   statusWord: { flexDirection: "row", alignItems: "flex-start", gap: 6, flexShrink: 1 },
   statusText: { flexShrink: 1 },
-  trailing: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  trailingGlyph: { minWidth: 15, alignItems: "center", justifyContent: "center" },
 });
 
 /** A status glyph and its words; the glyph centres on the first line when the words wrap. */

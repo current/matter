@@ -45,6 +45,7 @@ export function SettingsScreen() {
   const { connectedEnvironments } = useRemoteConnectionStatus();
   const { availableTargets } = useSettingsEnvironmentFilter();
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
   const connected = connectedEnvironments.filter(
     (machine) => machine.connectionState === "connected",
   ).length;
@@ -56,16 +57,24 @@ export function SettingsScreen() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native bar's, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
+      // iOS 26 keeps a stacked field's large title on screen while it searches, blurred under the
+      // raised field, whatever `hideNavigationBar` says; the title steps aside instead.
+      title: searching ? "" : gt`Settings`,
       headerSearchBarOptions: {
         placeholder: gt`Search`,
         // Under the title, not iOS 26's bottom placement, which would float over the nav.
         placement: "stacked",
         hideWhenScrolling: true,
+        onFocus: () => setSearching(true),
+        onBlur: () => setSearching(false),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
-        onCancelButtonPress: () => setQuery(""),
+        onCancelButtonPress: () => {
+          setQuery("");
+          setSearching(false);
+        },
       },
     });
-  }, [navigation, gt]);
+  }, [navigation, gt, searching]);
 
   const sections: { readonly title?: string; readonly rows: readonly SettingsEntry[] }[] = [
     {
@@ -257,9 +266,18 @@ export function SettingsScreen() {
     />
   );
 
+  // As System Settings: the field rises over the page, so until a query names something the page
+  // stays empty rather than leaving rows readable behind the raised field.
+  if (searching && !trimmed)
+    return (
+      <MGroupedScreen key="search" keyboard>
+        {null}
+      </MGroupedScreen>
+    );
+
   if (trimmed) {
     return (
-      <MGroupedScreen keyboard>
+      <MGroupedScreen key="search" keyboard>
         {shown.length === 0 ? (
           <MEmptyState
             symbol="magnifyingglass"
@@ -273,8 +291,9 @@ export function SettingsScreen() {
     );
   }
 
+  // Its own scroll view, so leaving a search returns to the top with the large title.
   return (
-    <MGroupedScreen keyboard>
+    <MGroupedScreen key="list" keyboard>
       {cloud ? (
         <MSection>
           <AccountRow onPress={() => navigation.navigate("MatterConnect")} />

@@ -66,9 +66,15 @@ export const MatterSpace = {
   groupRadius: 26,
   iconTile: 29,
   iconTileRadius: 7,
-  /** How far a page's empty state sits below its title, near the middle of a phone's page. */
-  emptyPageTop: 120,
 } as const;
+
+/**
+ * How far a page's empty state sits below its title: about the middle of what the bar leaves,
+ * as the system's ContentUnavailableView sits, on any screen height.
+ */
+export function emptyPageTop(windowHeight: number): number {
+  return Math.max(24, Math.round(windowHeight / 2 - 160));
+}
 
 /** Readable regular-width layouts start where iPad's layout margins widen. */
 export const MATTER_REGULAR_WIDTH = 700;

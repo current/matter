@@ -413,7 +413,8 @@ export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<ty
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 6 },
+  // Above the list's top fade, which would otherwise cut the discs' glass shadows off flat.
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 6, zIndex: 1 },
   wordmark: {
     flex: 1,
     fontSize: 30,

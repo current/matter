@@ -55,6 +55,7 @@ function NotConfigured() {
   return (
     <MGroupedScreen>
       <MEmptyState
+        page
         symbol="globe"
         title={gt`Not Available in This Build`}
         description={gt`This build of Matter has no Matter Connect configuration. Pair machines on your network or tailnet instead.`}
@@ -81,6 +82,7 @@ function ConfiguredMatterConnectScreen() {
     return (
       <MGroupedScreen>
         <MEmptyState
+          page
           symbol="globe"
           title={PRODUCT}
           description={gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`}

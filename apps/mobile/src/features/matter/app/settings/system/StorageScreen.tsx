@@ -2,7 +2,6 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { StyleSheet, View } from "react-native";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
@@ -17,8 +16,7 @@ import { useSavedRemoteConnections } from "../../../../../state/use-remote-envir
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MSymbol } from "../../ui/MSymbol";
-import { MatterSpace } from "../../ui/tokens";
+import { MatterColors } from "../../ui/tokens";
 
 /** What this iPhone keeps offline for each machine, and clearing it. */
 export function StorageScreen() {
@@ -94,21 +92,12 @@ export function StorageScreen() {
         {machines.map((environment) => (
           <MRow
             key={environment.environmentId}
-            leading={
-              <View style={styles.machineIcon}>
-                <MSymbol
-                  name={
-                    ENVIRONMENT_MACHINE_SYMBOLS[
-                      resolveEnvironmentMachineKind(
-                        serverConfigs.get(environment.environmentId) ?? null,
-                      )
-                    ]
-                  }
-                  size={20}
-                  color="secondaryLabel"
-                />
-              </View>
-            }
+            icon={{
+              name: ENVIRONMENT_MACHINE_SYMBOLS[
+                resolveEnvironmentMachineKind(serverConfigs.get(environment.environmentId) ?? null)
+              ],
+              tile: MatterColors.gray,
+            }}
             title={labelFor(environment)}
             value={formatBytes(environment.payloadBytes)}
             accessory="none"
@@ -137,7 +126,3 @@ export function StorageScreen() {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  machineIcon: { width: MatterSpace.iconTile, alignItems: "center" },
-});

@@ -63,7 +63,7 @@ export function closeOpenChatRow() {
 
 /**
  * A chat in the list. At accessibility sizes the state and time lead line two, so the time
- * never takes a line of its own. The leading dot marks unread (blue) or waiting on you (orange).
+ * never takes a line of its own. A dot ends line two: unread (blue) or waiting on you (orange).
  */
 interface ChatRowProps {
   readonly entry: ChatEntry;
@@ -142,6 +142,19 @@ function ChatRowView(props: ChatRowProps) {
     : (props.detail ??
       // At accessibility sizes a wrapped line never starts with a separator.
       ((stacked ? props.entry.detail.replaceAll(" · ", "\u00A0· ") : props.entry.detail) || null));
+  // The unread (blue) or waiting-on-you (orange) dot ends line two, as in the drawer.
+  const dotView = badge ? (
+    <View
+      accessibilityElementsHidden
+      style={{
+        width: dot,
+        height: dot,
+        borderRadius: dot / 2,
+        alignSelf: "center",
+        backgroundColor: MatterColors[badge],
+      }}
+    />
+  ) : null;
   const stateText = (
     <MText variant="subheadline" color={STATE_COLOR[state.tone]} tabular>
       {trailing}
@@ -191,25 +204,6 @@ function ChatRowView(props: ChatRowProps) {
               ]}
             />
           ) : null}
-          {badge ? (
-            <View
-              accessibilityElementsHidden
-              style={[
-                styles.badge,
-                {
-                  width: dot,
-                  height: dot,
-                  borderRadius: dot / 2,
-                  // At accessibility sizes the icon sits at the top, and the dot stays beside it.
-                  ...(stacked
-                    ? { top: ICON_TOP + iconSize / 2 - dot / 2 }
-                    : { top: "50%", marginTop: -dot / 2 }),
-                  left: Math.max(2, (props.margin - dot) / 2),
-                  backgroundColor: MatterColors[badge],
-                },
-              ]}
-            />
-          ) : null}
           <View
             style={[
               styles.leading,
@@ -226,7 +220,7 @@ function ChatRowView(props: ChatRowProps) {
               props.entry.last || props.inset ? null : styles.separator,
             ]}
           >
-            <View style={stacked ? null : styles.line}>
+            <View style={styles.line}>
               <MText
                 numberOfLines={stacked ? 3 : 1}
                 weight={item.unread || needs ? "600" : undefined}
@@ -236,6 +230,7 @@ function ChatRowView(props: ChatRowProps) {
                 {item.title}
               </MText>
               {stacked ? null : stateText}
+              {stacked || !detailText ? dotView : null}
             </View>
             {stacked ? (
               // The state leads line two, so it reads first and never sits alone on a line.
@@ -245,9 +240,17 @@ function ChatRowView(props: ChatRowProps) {
                 {detailText}
               </MText>
             ) : detailText ? (
-              <MText variant="subheadline" color="secondaryLabel" numberOfLines={2}>
-                {detailText}
-              </MText>
+              <View style={styles.line}>
+                <MText
+                  variant="subheadline"
+                  color="secondaryLabel"
+                  numberOfLines={2}
+                  style={styles.title}
+                >
+                  {detailText}
+                </MText>
+                {dotView}
+              </View>
             ) : null}
           </View>
         </>
@@ -418,7 +421,6 @@ export function chatRowTextInset(margin: number): number {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "stretch", gap: ROW_GAP },
   insetHighlight: { left: 8, right: 8, borderRadius: 12, borderCurve: "continuous" },
-  badge: { position: "absolute" },
   leading: { alignItems: "center", justifyContent: "center" },
   leadingTop: { justifyContent: "flex-start", paddingTop: ICON_TOP },
   body: { flex: 1, minWidth: 0, justifyContent: "center", paddingVertical: 10, gap: 2 },

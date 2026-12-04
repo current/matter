@@ -175,7 +175,7 @@ export function MatterShell() {
       <Shell.Screen
         name="SettingsTab"
         component={MatterSettingsTab}
-        options={{ title: gt`Settings`, icon: "person.fill" }}
+        options={{ title: gt`Settings`, icon: "gearshape", selectedIcon: "gearshape.fill" }}
       />
     </Shell.Navigator>
   );

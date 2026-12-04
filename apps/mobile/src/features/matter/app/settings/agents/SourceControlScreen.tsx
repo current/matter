@@ -8,19 +8,20 @@ import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { SourceControlIcon } from "../../../../projects/SourceControlIcon";
 import { IssueTrackerMark } from "../../../../settings/components/IssueTrackerSection";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 import { issueTrackerEnvironment } from "../../../../../state/issueTrackers";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { sourceControlEnvironment } from "../../../../../state/sourceControl";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { HostMark } from "./HostMark";
 import { useMatterServerSettings } from "../kit/useMatterServerSettings";
 import { useSettingsScopeMenu } from "../kit/useSettingsScopeMenu";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterSpace } from "../../ui/tokens";
+import { MSymbol } from "../../ui/MSymbol";
+import { MatterSpace, useMatterTint } from "../../ui/tokens";
 import { MServerSwitchRow, NoSettingsTargets, ServerSettingsHeader } from "./ServerSettingsChrome";
 
 const PROJECT_KEYS: readonly ProjectScopedServerSettingKey[] = [
@@ -133,6 +134,7 @@ export function MarkTile(props: { readonly children: ReactNode }) {
 
 function MachineHosts(props: { readonly environment: SettingsTarget; readonly header: string }) {
   const gt = useGT();
+  const tint = useMatterTint();
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { environmentId } = props.environment;
   const discovery = useEnvironmentQuery(
@@ -157,11 +159,7 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
             subtitle={hostStatus(item, gt)}
             leading={
               <MarkTile>
-                <SourceControlIcon
-                  icon={definition?.icon ?? null}
-                  size={22}
-                  colorClassName="accent-icon"
-                />
+                <HostMark icon={definition?.icon ?? null} size={22} />
               </MarkTile>
             }
             onPress={() =>
@@ -174,7 +172,11 @@ function MachineHosts(props: { readonly environment: SettingsTarget; readonly he
         title={gt`Scan Again`}
         action
         accessory={discovery.isPending ? "spinner" : "none"}
-        leading={<MarkTile>{null}</MarkTile>}
+        leading={
+          <MarkTile>
+            <MSymbol name="arrow.clockwise" size={18} tintColor={tint} />
+          </MarkTile>
+        }
         disabled={discovery.isPending}
         onPress={discovery.refresh}
       />

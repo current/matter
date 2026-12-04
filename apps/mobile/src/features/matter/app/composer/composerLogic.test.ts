@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { m as english } from "../../../../i18n/messages";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import {
+  composerModelLabel,
   ACCESSIBILITY_STEP,
   SUBHEADLINE_RAMP,
   buildModelMenuActions,
@@ -411,5 +412,15 @@ describe("composerCircleLook", () => {
       ink: "#636366",
       glyph: "wave",
     });
+  });
+});
+
+describe("composerModelLabel", () => {
+  it("uses a short name unless it leaves a bare version", () => {
+    expect(composerModelLabel({ label: "Claude Opus 5.5", shortName: "Opus 5.5" })).toBe(
+      "Opus 5.5",
+    );
+    expect(composerModelLabel({ label: "GPT-6-Astra", shortName: "6 Astra" })).toBe("GPT-6-Astra");
+    expect(composerModelLabel({ label: "GPT-6" })).toBe("GPT-6");
   });
 });
