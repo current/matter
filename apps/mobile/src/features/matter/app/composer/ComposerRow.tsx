@@ -1,7 +1,7 @@
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,10 +10,17 @@ import {
   View,
   type ColorValue,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, {
+  runOnJS,
+  runOnUI,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
+import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
@@ -301,7 +308,29 @@ export function ComposerCircle(props: {
 }) {
   const motion = useComposerMotion();
   const dark = useColorScheme() === "dark";
-  const { metrics, kind } = props;
+  const { metrics } = props;
+  // Stop gives way in the frame the transcript starts the turn's end (its reply, its status row
+  // folding), which waits for the commit's views; on its own it would change a few frames early.
+  const [kind, setKind] = useState(props.kind);
+  const leavingStop = kind === "stop" && props.kind !== "stop";
+  if (kind !== props.kind && !leavingStop) setKind(props.kind);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lands Stop's change on the UI frame the transcript's turn-end springs start
+  useLayoutEffect(() => {
+    if (!leavingStop) return;
+    let live = true;
+    const land = (next: ComposerCircleKind) => {
+      if (live) setKind(next);
+    };
+    afterCommitMount(() =>
+      runOnUI((next: ComposerCircleKind) => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(land)(next));
+      })(props.kind),
+    );
+    return () => {
+      live = false;
+    };
+  }, [leavingStop, props.kind]);
   const circle = metrics.circle;
   const busy = props.busy === true;
   const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark });

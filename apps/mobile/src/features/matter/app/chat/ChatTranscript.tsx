@@ -112,6 +112,8 @@ const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 /** How far below the header a jump lands a reply's target. */
 const JUMP_CLEARANCE = 12;
+/** The most of the transcript's height a turn's leftover room may keep once it ends. */
+const KEPT_ROOM_SHARE = 0.3;
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
 
@@ -139,14 +141,16 @@ interface ShownRow {
 }
 
 /**
- * `next` as rows to draw, keeping each row that left since `previous` where it stood, marked
- * leaving, until its shell has shut. A row that comes back while leaving opens again.
+ * `next` as rows to draw, keeping each row that left since `previous` after the row it followed,
+ * marked leaving, until its shell has shut. Rows arriving there go before it, so a reply its fold
+ * makes way for lands where it will rest. A row that comes back while leaving opens again.
  */
 function withLeavingRows(
   previous: ReadonlyArray<ShownRow>,
   next: ReadonlyArray<ChatRow>,
 ): ReadonlyArray<ShownRow> {
   const keys = new Set(next.map((row) => row.key));
+  const before = new Set(previous.map((shown) => shown.row.key));
   const after = new Map<string | null, ShownRow[]>();
   let anchor: string | null = null;
   for (const shown of previous) {
@@ -158,11 +162,15 @@ function withLeavingRows(
     list.push(shown.leaving ? shown : { row: shown.row, leaving: true });
     after.set(anchor, list);
   }
-  const result: ShownRow[] = [...(after.get(null) ?? [])];
+  const result: ShownRow[] = [];
+  let leaving = after.get(null) ?? [];
   for (const row of next) {
+    const stayed = before.has(row.key);
+    if (stayed) result.push(...leaving);
     result.push({ row, leaving: false });
-    result.push(...(after.get(row.key) ?? []));
+    if (stayed) leaving = after.get(row.key) ?? [];
   }
+  result.push(...leaving);
   return result;
 }
 
@@ -210,7 +218,6 @@ function nextTailId(): number {
 export function ChatTranscript({
   listRef,
   contentInsetEndAdjustment,
-  freeze,
   end,
   ...props
 }: {
@@ -223,10 +230,7 @@ export function ChatTranscript({
   /** The composer's height as the chat opens, before it has measured itself. */
   readonly openingComposerHeight: number;
   readonly keyboardOffset: number;
-  readonly freeze: SharedValue<boolean>;
   readonly end: ChatEndState;
-  /** A send is landing: the keyboard lift stays with the list while it does. */
-  readonly sending: boolean;
   readonly onPreview: (source: FilePreviewSource) => void;
   /** Whether the reader is more than a screen from the newest message. */
   readonly onFarFromEndChange: (far: boolean) => void;
@@ -447,10 +451,12 @@ export function ChatTranscript({
   }, [drewLoading, rowsOpacity]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
   useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the turn's end shuts the room its cards left, in the frame its status row shuts
+  // Room past this much shuts as the turn ends; a short reply keeps the rest under it.
+  const keptRoom = Math.round(viewport.height * KEPT_ROOM_SHARE);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the turn's end shuts what room its rows left past the kept share, in the frame its status row shuts
   useLayoutEffect(() => {
-    if (!working) afterCommitMount(() => runOnUI(releaseRoom)(end));
-  }, [working, end]);
+    if (!working) afterCommitMount(() => runOnUI(releaseRoom)(end, keptRoom));
+  }, [working, end, keptRoom]);
 
   useAnimatedReaction(
     () => end.pinned.get(),
@@ -584,8 +590,7 @@ export function ChatTranscript({
                   contentInsetAdjustmentBehavior="never"
                   scrollIndicatorInsets={{ top: barInset, bottom: 0 }}
                   offset={props.keyboardOffset}
-                  freeze={freeze}
-                  keyboardLiftBehavior={props.sending ? "persistent" : "whenAtEnd"}
+                  keyboardLiftBehavior="whenAtEnd"
                   keyboardDismissMode="interactive"
                   keyboardShouldPersistTaps="always"
                   // Pinned, the end marker holds still; scrolled up, the first row in view does
@@ -605,9 +610,10 @@ export function ChatTranscript({
                       key={row.key}
                       appear={arrival.arrived.has(row.key)}
                       // Cards, and steps of a group the reader hasn't folded, leave their room
-                      // for the turn's next rows as they shut or shrink.
+                      // for the turn's next rows as they shut or shrink; steps folding for a
+                      // reply leave it even when the reply ends the turn.
                       leavesRoom={
-                        working &&
+                        (working || leaving) &&
                         (row.kind === "card" || (row.kind === "work" && !folds.has(row.groupKey)))
                       }
                       open={!leaving}
@@ -636,12 +642,12 @@ export function ChatTranscript({
                       threadId={thread.threadId}
                     />
                   </ChatShell>
-                  <ChatRoom end={end} />
                   <View collapsable={false} style={{ paddingHorizontal: margin }}>
                     <View style={column}>
                       <AiStatusRow thread={thread} />
                     </View>
                   </View>
+                  <ChatRoom end={end} />
                   <ComposerRoom
                     height={contentInsetEndAdjustment}
                     initialHeight={props.openingComposerHeight}

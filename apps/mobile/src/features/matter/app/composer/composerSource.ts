@@ -92,12 +92,10 @@ export interface ComposerSource {
   readonly sendBlockedReason: string | null;
   /**
    * Sends the draft. `stillSendable` reports whether the draft is unchanged after any wait before
-   * dispatch; `onDispatchStart` runs right before the message leaves, so the screen can start
-   * closing the keyboard in step with it.
+   * dispatch.
    */
   readonly send: (input: {
     readonly followUp?: ActiveTurnComposerAction;
     readonly stillSendable: () => boolean;
-    readonly onDispatchStart: () => void;
   }) => Promise<ComposerSendResult>;
 }

@@ -77,6 +77,12 @@ export function PendingQuestions() {
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
   const [failedRequestId, setFailedRequestId] = useState<string | null>(null);
+  // The hook clears the drafts once an answer goes out; the card keeps showing what was picked
+  // until it folds into its settled line.
+  const [submitted, setSubmitted] = useState<{
+    readonly requestId: string;
+    readonly drafts: typeof requests.activePendingUserInputDrafts;
+  } | null>(null);
   // Answered or skipped stays locked until the request leaves the pending list: the hook clears
   // the drafts on success, which would otherwise bring Submit back for a second send.
   const sent = useRequestAnswer(thread, requestId) !== null;
@@ -96,7 +102,7 @@ export function PendingQuestions() {
 
   const progress = deriveMatterQuestionProgress(
     input.questions,
-    requests.activePendingUserInputDrafts,
+    submitted?.requestId === requestId ? submitted.drafts : requests.activePendingUserInputDrafts,
     step.requestId === requestId ? step.index : 0,
   );
   const question = progress.activeQuestion;
@@ -122,14 +128,16 @@ export function PendingQuestions() {
       return;
     }
     setFailedRequestId(null);
+    setSubmitted({ requestId, drafts: requests.activePendingUserInputDrafts });
     const result = await requests.onSubmitUserInput();
     if (result?._tag === "Failure") {
       errorHaptic();
+      setSubmitted(null);
       setFailedRequestId(requestId);
     } else if (result) {
       markRequestAnswered(thread, requestId, "answered");
       successHaptic();
-    }
+    } else setSubmitted(null);
   };
 
   const select = (value: string) => {

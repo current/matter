@@ -13,13 +13,15 @@ import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
   ReduceMotion,
+  runOnUI,
   useAnimatedStyle,
+  useSharedValue,
   withSpring,
 } from "react-native-reanimated";
 
@@ -44,7 +46,7 @@ import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMess
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_STEP_GLYPHS } from "./cards/WorkStepRow";
 import { ChatAttachments } from "./ChatAttachments";
-import { ChatFoldBody } from "./ChatMotionHeight";
+import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
 import { BUBBLE_COLOR, BUBBLE_HEX } from "./chatColors";
 import {
   ChatMessageMenu,
@@ -710,25 +712,28 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   );
 }
 
-/** A disclosure chevron that turns when its fold opens; it rests the rest of the time. */
+/**
+ * A disclosure chevron that turns when its fold opens; it rests the rest of the time. It turns
+ * once the commit has mounted, with the fold's rows, not as the header renders.
+ */
 function DisclosureChevron(props: { readonly open: boolean }) {
   const { reduced } = useMatterMotion();
   const size = 12 * useMatterTextScale();
   const { open } = props;
-  const turn = useAnimatedStyle(() => ({
-    transform: [
-      {
-        rotate: reduced
-          ? open
-            ? "90deg"
-            : "0deg"
-          : withSpring(open ? "90deg" : "0deg", {
-              ...MATTER_SPRING,
-              reduceMotion: ReduceMotion.Never,
-            }),
-      },
-    ],
-  }));
+  const angle = useSharedValue(open ? 90 : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the native turn on the UI frame the fold's rows start
+  useLayoutEffect(() => {
+    afterCommitMount(() =>
+      runOnUI((to: number) => {
+        "worklet";
+        if (angle.get() === to) return;
+        angle.set(
+          reduced ? to : withSpring(to, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
+        );
+      })(open ? 90 : 0),
+    );
+  }, [open, reduced, angle]);
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.get()}deg` }] }));
   return (
     <Animated.View style={[styles.chevron, { width: size, height: size }, turn]}>
       <MSymbol name="chevron.right" size={size} weight="semibold" color="tertiaryLabel" />

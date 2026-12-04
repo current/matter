@@ -113,7 +113,8 @@ export function CardRow(props: {
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.row,
-        { opacity: props.disabled ? 0.45 : pressed ? 0.6 : 1 },
+        // A locked card dims the rows around its answer, not the answer.
+        { opacity: props.disabled && !props.selected ? 0.45 : pressed ? 0.6 : 1 },
         props.style,
       ]}
     >

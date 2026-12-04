@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from "react-native";
-import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
   FadeInDown,
   FadeOut,
@@ -65,19 +65,14 @@ const PANEL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
 /**
  * Everything pinned over the transcript's end: the jump button, the thread's notices and cards,
- * the whisper pill and the composer. Its height is the transcript's bottom inset, and it runs the
- * send choreography (close the keyboard, then follow the new message in).
+ * the whisper pill and the composer. Its height is the transcript's bottom inset. A send leaves the
+ * keyboard up, as Messages does, and brings a reader scrolled away back to the new message.
  */
 export function ChatComposerDock(props: {
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
-  readonly scrollMessageToEnd: (options: {
-    readonly animated: boolean;
-    readonly closeKeyboard: boolean;
-  }) => Promise<void>;
-  readonly freeze: SharedValue<boolean>;
-  readonly onSendingChange: (sending: boolean) => void;
+  readonly scrollMessageToEnd: (options: { readonly animated: boolean }) => void;
   readonly jumpVisible: boolean;
   readonly onJumpToLatest: () => void;
 }) {
@@ -133,16 +128,6 @@ export function ChatComposerDock(props: {
       input: { threadId: thread.threadId },
     });
     setStopPending(false);
-  };
-
-  const onSent = (closingKeyboard: boolean) => {
-    // Commit the new row before UIKit picks the closing scroll offset, then follow it down.
-    requestAnimationFrame(() => {
-      void (closingKeyboard ? KeyboardController.dismiss() : Promise.resolve())
-        .then(() => props.scrollMessageToEnd({ animated: !reduced, closeKeyboard: false }))
-        .catch(() => props.freeze.set(false))
-        .finally(() => props.onSendingChange(false));
-    });
   };
 
   const measureOverlay = (event: LayoutChangeEvent) => {
@@ -243,8 +228,7 @@ export function ChatComposerDock(props: {
               threadId={thread.threadId}
               readOnly={!canOperateThread}
               hidden={composerHidden}
-              onSendStart={() => props.onSendingChange(true)}
-              onSent={onSent}
+              onSent={() => props.scrollMessageToEnd({ animated: !reduced })}
             />
           </View>
         </View>

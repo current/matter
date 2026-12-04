@@ -1,22 +1,41 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { EnvironmentId } from "@t3tools/contracts";
-import { createContext, use, useEffect, useEffectEvent, useState } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import {
   KeyboardController,
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
 } from "react-native-keyboard-controller";
-import Animated, { interpolate, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
+import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
+import { handOffComposerFocus } from "../composer/composerFocusHandoff";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { chatKey } from "../navigation/chatPlacement";
 import type { ChatParams } from "../navigation/matterRoutes";
@@ -38,6 +57,11 @@ const CARD_TUCK = Platform.OS === "ios" && !Platform.isPad ? 9 : 0;
 const CREATE_WAIT_MS = 1000;
 /** The composer's height when Home last laid out, so Home coming back centres its greeting at once. */
 let lastComposerHeight = 0;
+/** Home fades out over a chat opening in its place once the chat has drawn, or after this long. */
+const HOME_LEAVE_LIMIT_MS = 700;
+const HOME_FADE_MS = 220;
+/** The chat's bar changes as the fade starts, so the page starts changing at once too. */
+const HOME_FADE_EASING = Easing.out(Easing.quad);
 
 /** A connected machine to start chats on, else any saved one. */
 function useHomeEnvironmentId(): EnvironmentId | null {
@@ -50,6 +74,21 @@ function useHomeEnvironmentId(): EnvironmentId | null {
 const HomeStack = createV5StackNavigator<{ Home: undefined }>();
 /** The window's top inset. Inside Home's screen the inset also counts the bar the greeting sits under. */
 const WindowTopInset = createContext(0);
+
+/**
+ * Home leaving for a chat opening in its place: over the chat until the chat's first page has
+ * drawn, then fading out, so the page never cuts from one to the other. The bar stays Home's
+ * until the fade starts, so the chat's title comes with its page.
+ */
+interface HomeLeave {
+  readonly key: string;
+  readonly fading: boolean;
+}
+const HomeLeaveContext = createContext<{
+  readonly leave: HomeLeave | null;
+  readonly fade: () => void;
+  readonly left: () => void;
+}>({ leave: null, fade: () => {}, left: () => {} });
 
 /**
  * Home's bar stays shown, empty and clear under the greeting: UIKit always animates a hidden bar
@@ -90,9 +129,15 @@ export function HomeScreen() {
     readonly options: NativeStackNavigationOptions;
   } | null>(null);
   if (chatBar !== null && chatBar.key !== shown) setChatBar(null);
+  const [leave, setLeave] = useState<HomeLeave | null>(null);
+  const [lastShown, setLastShown] = useState(shown);
+  if (lastShown !== shown) {
+    setLastShown(shown);
+    setLeave(lastShown === null && shown !== null ? { key: shown, fading: false } : null);
+  }
   const opening = useOpeningChatBar(chrome.chat, chrome.drawer !== null);
   const bar =
-    shown === null || opening === null
+    shown === null || opening === null || (leave !== null && !leave.fading)
       ? HOME_BAR
       : chatBar?.key === shown
         ? chatBar.options
@@ -107,9 +152,17 @@ export function HomeScreen() {
     <View style={styles.fill}>
       <WindowTopInset value={insets.top}>
         <PageChatBarContext value={setPageBar}>
-          <HomeStack.Navigator>
-            <HomeStack.Screen name="Home" component={HomeContent} options={bar} />
-          </HomeStack.Navigator>
+          <HomeLeaveContext
+            value={{
+              leave,
+              fade: () => setLeave((current) => current && { ...current, fading: true }),
+              left: () => setLeave(null),
+            }}
+          >
+            <HomeStack.Navigator>
+              <HomeStack.Screen name="Home" component={HomeContent} options={bar} />
+            </HomeStack.Navigator>
+          </HomeLeaveContext>
         </PageChatBarContext>
       </WindowTopInset>
       {chrome.drawer ? (
@@ -131,8 +184,72 @@ export function HomeScreen() {
  */
 function HomeContent() {
   const chrome = useShellChrome();
-  if (chrome.chat) return <PageChat key={chatKey(chrome.chat)} chat={chrome.chat} />;
-  return <HomePage />;
+  const key = chatKey(chrome.chat);
+  const home = use(HomeLeaveContext);
+  const leaving = home.leave !== null && home.leave.key === key ? home.leave : null;
+  return (
+    <>
+      {chrome.chat ? <PageChat key={key} chat={chrome.chat} /> : null}
+      {chrome.chat === null || leaving !== null ? (
+        <HomeLayer
+          leaving={leaving === null ? null : chrome.chat}
+          fading={leaving?.fading ?? false}
+          onFade={home.fade}
+          onLeft={home.left}
+        >
+          <HomePage />
+        </HomeLayer>
+      ) : null}
+    </>
+  );
+}
+
+/** Home over the chat taking its place, fading out once the chat's first page has drawn. */
+function HomeLayer(props: {
+  readonly leaving: ChatParams | null;
+  readonly fading: boolean;
+  readonly onFade: () => void;
+  readonly onLeft: () => void;
+  readonly children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const opacity = useSharedValue(1);
+  const { leaving } = props;
+  const environmentId = leaving?.environmentId ?? null;
+  const threadId = leaving?.threadId ?? null;
+  const fade = useEffectEvent(() => props.onFade());
+  const left = useEffectEvent(() => props.onLeft());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the chat's first native draw, then fades on the UI thread
+  useLayoutEffect(() => {
+    if (environmentId === null || threadId === null) {
+      opacity.set(1);
+      return;
+    }
+    return afterChatPageDrawn(
+      chatOpeningKey(environmentId, threadId),
+      () => {
+        if (reduced) return left();
+        fade();
+        opacity.set(
+          withTiming(0, { duration: HOME_FADE_MS, easing: HOME_FADE_EASING }, (finished) => {
+            if (finished) runOnJS(left)();
+          }),
+        );
+      },
+      HOME_LEAVE_LIMIT_MS,
+    );
+  }, [environmentId, threadId, reduced, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    <Animated.View
+      // Home keeps its touches until it fades: "none" turns off interaction under it, which
+      // resigns its field before the chat's can take the keyboard.
+      pointerEvents={props.fading ? "none" : "auto"}
+      style={[StyleSheet.absoluteFill, style]}
+    >
+      {props.children}
+    </Animated.View>
+  );
 }
 
 function HomePage() {
@@ -221,13 +338,7 @@ function HomePage() {
               environmentId={environmentId}
               readOnly={false}
               hidden={false}
-              onSendStart={() => {}}
-              onSent={(closingKeyboard, thread) => {
-                // The emptied composer mounts first: UIKit animates frames set during the
-                // keyboard's hide, which slid the mic across the row.
-                if (closingKeyboard) requestAnimationFrame(() => void KeyboardController.dismiss());
-                setStarting(thread);
-              }}
+              onSent={setStarting}
             />
           </View>
         </Animated.View>
@@ -238,6 +349,9 @@ function HomePage() {
           thread={starting}
           onOpen={(thread) => {
             setStarting(null);
+            if (KeyboardController.isVisible()) {
+              handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
+            }
             openChat(thread);
           }}
         />

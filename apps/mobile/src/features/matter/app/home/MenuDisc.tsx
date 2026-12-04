@@ -1,6 +1,12 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, type ComponentRef } from "react";
 import { AccessibilityInfo, findNodeHandle, StyleSheet, View } from "react-native";
+import Animated, {
+  LayoutAnimationConfig,
+  useAnimatedStyle,
+  ZoomIn,
+  ZoomOut,
+} from "react-native-reanimated";
 
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 
@@ -11,10 +17,10 @@ import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
 /**
- * The page's menu button: opens and closes the drawer, its glyph bending as the page moves. When
- * the drawer closes, VoiceOver returns to it, as it does to the button that opened a UIKit menu.
- * While chats wait on the user it carries their count, as a tab bar item would; the drawer's
- * Needs You row takes it over while the drawer is open.
+ * The page's menu button: opens and closes the drawer, its glyph bending as the page moves, and
+ * VoiceOver returns to it when the drawer closes. While chats wait on the user it carries their
+ * count, which shrinks away as the page leaves for the drawer (whose Needs You row shows it) and
+ * grows back as the page lands.
  */
 export function MenuDisc(props: { readonly drawer: DrawerMotion; readonly shown: boolean }) {
   const gt = useGT();
@@ -33,6 +39,13 @@ export function MenuDisc(props: { readonly drawer: DrawerMotion; readonly shown:
   const needsYou = useMatterNeedsYouCount();
   const needsYouText = useNeedsYouText(needsYou);
   const badged = needsYou > 0 && !drawer.revealed;
+  const { offset, width } = drawer;
+  const badgeStyle = useAnimatedStyle(() => {
+    const open = Math.min(1, Math.max(0, offset.get() / width));
+    // Gone in the slide's first third, before the drawer's row shows the count.
+    const shown = 1 - Math.min(1, open * 3);
+    return { opacity: shown, transform: [{ scale: 0.5 + 0.5 * shown }] };
+  });
   return (
     <View>
       <HeaderDisc
@@ -52,7 +65,21 @@ export function MenuDisc(props: { readonly drawer: DrawerMotion; readonly shown:
           color={palette.ink}
         />
       </HeaderDisc>
-      {badged ? <NeedsYouBadge count={needsYou} style={styles.badge} /> : null}
+      {/* A count that comes or goes later grows in or shrinks away, as a tab bar item's does. */}
+      <LayoutAnimationConfig skipEntering>
+        {needsYou > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            entering={ZoomIn.springify().damping(16).stiffness(320)}
+            exiting={ZoomOut.duration(160)}
+            style={styles.badge}
+          >
+            <Animated.View style={badgeStyle}>
+              <NeedsYouBadge count={needsYou} />
+            </Animated.View>
+          </Animated.View>
+        ) : null}
+      </LayoutAnimationConfig>
     </View>
   );
 }

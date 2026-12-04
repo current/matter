@@ -50,7 +50,7 @@ const LIGHT = {
 } as const;
 
 const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
-  ground: "#0B0B0C",
+  ground: "#000000",
   drawer: "#141416",
   drawerTopFade:
     "linear-gradient(180deg, rgba(20,20,22,1) 0%, rgba(20,20,22,1) 45%, rgba(20,20,22,0.7) 70%, rgba(20,20,22,0) 100%)",
