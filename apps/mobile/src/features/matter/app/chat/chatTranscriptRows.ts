@@ -248,3 +248,53 @@ export function arrivedRowKeys(
     ? arrived
     : result;
 }
+
+/** A body character's width in ems, set narrow so a guessed line count comes out short. */
+const LOW_CHAR_EM = 0.45;
+const BODY_SIZE = 17;
+const BODY_LINE = 22;
+
+function lowLineCount(text: string, width: number): number {
+  const perLine = Math.max(1, Math.floor(width / (BODY_SIZE * LOW_CHAR_EM)));
+  let lines = 0;
+  for (const paragraph of text.split("\n")) {
+    lines += Math.max(1, Math.ceil(paragraph.length / perLine));
+  }
+  return lines;
+}
+
+/**
+ * A low guess at a row's height before it lays out. A chat's first page mounts the rows these
+ * guesses need to fill it, so a short guess costs a row too many, never a gap.
+ */
+export function lowRowHeight(row: ChatRow, columnWidth: number): number {
+  switch (row.kind) {
+    case "user":
+      return 20 + BODY_LINE * lowLineCount(row.item.text, columnWidth);
+    case "pending":
+      return 20 + BODY_LINE * lowLineCount(row.message.text, columnWidth);
+    case "assistant":
+      return BODY_LINE * lowLineCount(row.item.text, columnWidth);
+    case "card":
+      return 60;
+    case "work-group":
+    case "work":
+      return 24;
+  }
+}
+
+/** Where a chat's first page starts: the newest rows that fill `height`, at most `limit` of them. */
+export function openingFirstIndex(
+  rows: ReadonlyArray<ChatRow>,
+  height: number,
+  columnWidth: number,
+  limit: number,
+): number {
+  let filled = 0;
+  let index = rows.length;
+  while (index > 0 && rows.length - index < limit && filled < height) {
+    index -= 1;
+    filled += lowRowHeight(rows[index]!, columnWidth);
+  }
+  return index;
+}

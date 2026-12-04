@@ -28,6 +28,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer } from "react-native-screens";
 
+import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { drawerWidthFor } from "../drawer/drawerMotion";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion } from "../drawer/useDrawerMotion";
@@ -68,6 +69,8 @@ type MatterShellEvents = {
 /** The drawer's width when it stays open as a sidebar at regular width. */
 const SIDEBAR_WIDTH = 320;
 const SCENE_FADE = 24;
+/** The longest the drawer waits on a chat's first page before it slides back regardless. */
+const CHAT_DRAW_LIMIT_MS = 700;
 
 type MatterShellNavigatorProps = DefaultNavigatorOptions<
   ParamListBase,
@@ -178,12 +181,25 @@ function MatterShellNavigator({
         source: homeRoute.key,
       });
   };
-  const closeDrawer = useEffectEvent(() => drawer.closeAfterMount());
+  const closeDrawer = () => drawer.closeAfterMount();
+  // A chat's rows mount after its page does; a slide under way then would stall halfway.
+  const closeWhenDrawn = useEffectEvent((params: object) => {
+    const chat = (params as { readonly selected?: ChatParams }).selected;
+    if (chat === undefined || !inPage) {
+      closeDrawer();
+      return undefined;
+    }
+    return afterChatPageDrawn(
+      chatOpeningKey(chat.environmentId, chat.threadId),
+      closeDrawer,
+      CHAT_DRAW_LIMIT_MS,
+    );
+  });
   const homeParams = homeRoute?.params;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- whatever takes Home's place (a chat from the drawer, Search, a sheet or a link) closes the drawer once it has drawn, so the page that slides back is that one; the offset lives on the UI thread
   useLayoutEffect(() => {
     // Every open, even of the chat already showing, is a new params object.
-    if (homeParams) closeDrawer();
+    if (homeParams) return closeWhenDrawn(homeParams);
   }, [homeParams]);
   const movePageChat = useEffectEvent((chat: ChatParams) => {
     setHomeChat(undefined);

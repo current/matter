@@ -1,4 +1,12 @@
-import { createContext, use, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeIn,
@@ -28,8 +36,6 @@ const FADE_IN_MS = 240;
 /** The fastest the transcript moves, in points per second: a long height change glides at it. */
 const SHELL_MAX_SPEED = 1100;
 const SPRING_MAX_MS = 1200;
-/** How long the room below the rows waits for the turn's next row to grow into it. */
-const ROOM_PAUSE_MS = 1200;
 
 /**
  * The spring for height changes of `distance` in all. A critically damped spring peaks near
@@ -96,7 +102,7 @@ export interface ChatEndState {
   readonly holding: SharedValue<number>;
   /** False while a chat opens: its rows lay out free, following their content as it settles. */
   readonly settled: SharedValue<boolean>;
-  /** Room below the rows that cards shut while the turn ran (`ChatRoom`); moved by linked springs. */
+  /** Room below the rows that rows shut while the turn ran (`ChatRoom`); moved by linked springs. */
   readonly room: SharedValue<number>;
   /** What `room` comes to once the springs moving it land. */
   readonly roomGoal: SharedValue<number>;
@@ -258,29 +264,16 @@ export function releaseRoom(end: ChatEndState) {
 }
 
 /**
- * Below the rows, the room a card left as it shut while the turn ran: the turn's next rows grow
- * into it and the rows above stay put, instead of dropping as the card shuts and climbing back as
- * the reply arrives. Room nothing grows into shuts after a pause, or as the turn ends.
+ * Below the rows, the room rows left as they shut or shrank while the turn ran: the turn's next
+ * rows grow into it and the rows above stay put, instead of dropping as a card shuts and climbing
+ * back as the reply arrives. It sits above the status line, which stays on the composer, and what
+ * nothing grows into shuts as the turn ends: shut sooner, the rows would drop only to climb again.
  */
 export function ChatRoom(props: { readonly end: ChatEndState }) {
   const { end } = props;
   const register = use(ChatTailsContext);
-  const [changes, setChanges] = useState(0);
-  const changed = () => setChanges((count) => count + 1);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the release's hold with the transcript, which draws it after the end marker
   useEffect(() => register?.(end.release), [register, end]);
-  useAnimatedReaction(
-    () => (end.release.height.value > 0 ? 0 : end.roomGoal.value),
-    (room, previous) => {
-      if (room > 0 && room !== previous) runOnJS(changed)();
-    },
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: room nothing grew into shuts once the turn has paused
-  useEffect(() => {
-    if (changes === 0) return;
-    const timer = setTimeout(() => runOnUI(releaseRoom)(end), ROOM_PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [changes, end]);
   const style = useAnimatedStyle(() => ({ height: Math.max(0, end.room.value) }));
   return <Animated.View collapsable={false} style={style} />;
 }
@@ -314,7 +307,7 @@ export function ChatShell(props: {
   readonly open?: boolean;
   /** Grows open and fades in: a row that arrived while the chat showed. */
   readonly appear?: boolean;
-  /** A card while the turn runs: shutting at the end, it leaves its room for the turn's next rows. */
+  /** While the turn runs, shutting or shrinking at the end leaves its room for the next rows. */
   readonly leavesRoom?: boolean;
   /** Runs once a closed shell has shut, so the caller can unmount it. */
   readonly onClosed?: () => void;
@@ -333,6 +326,7 @@ export function ChatShell(props: {
   const goal = useSharedValue(NOT_MEASURED);
   const shown = useSharedValue(startsHidden ? 0 : 1);
   const target = useSharedValue(open ? 1 : 0);
+  const firstLayout = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
   useEffect(() => register?.(motion), [register, motion]);
   // Once the chat has settled, a row that laid out free holds its height, so its changes spring.
@@ -431,12 +425,23 @@ export function ChatShell(props: {
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const natural = Math.ceil(event.nativeEvent.layout.height);
-    runOnUI((measured: number) => {
-      "worklet";
-      if (measured === content.get()) return;
-      content.set(measured);
-      settle(measured, target.get() === 1);
-    })(natural);
+    const start = () =>
+      runOnUI((measured: number) => {
+        "worklet";
+        if (measured === content.get()) return;
+        content.set(measured);
+        settle(measured, target.get() === 1);
+      })(natural);
+    if (!firstLayout.current) {
+      start();
+      return;
+    }
+    // A layout event can beat the commit's starts; the first one waits for them, so a reply
+    // arriving as its group folds grows in the frame the fold shuts.
+    afterCommitMount(() => {
+      firstLayout.current = false;
+      start();
+    });
   };
 
   const clip = useAnimatedStyle(() => {
