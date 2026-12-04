@@ -163,6 +163,23 @@ html[data-matter-composer-shape="floating"]
   cursor: pointer;
 }
 
+/* Keyboard focus keeps a ring: inset, because a split chip clips its parts to its rounded frame. */
+[data-matter-ribbon-slot]
+  > [role="group"]
+  > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible,
+[data-matter-ribbon-slot] > button:focus-visible,
+[data-matter-ribbon-chip]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* Concentric with the chip's 7px frame inside its 1px border. */
+[data-matter-ribbon-slot]
+  > [role="group"]
+  > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible {
+  border-radius: 6px;
+}
+
 [data-matter-ribbon-slot] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]) {
   border: 0;
   background-color: transparent;
