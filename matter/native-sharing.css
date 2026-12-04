@@ -191,6 +191,9 @@ html[data-matter-native] [data-matter-guest-error] {
 html[data-matter-native] [data-matter-guest-share] {
   --mla-chip-h: 26px;
   gap: 6px;
+  /* Upstream's shrink-0 let the indicator spill past the title row onto the ribbon's chips. */
+  flex-shrink: 1;
+  min-width: 0;
 }
 html[data-matter-native] [data-matter-guest-glyph] {
   display: none;
@@ -214,6 +217,41 @@ html[data-matter-native] [data-matter-guest-share] [data-matter-status]::before 
   display: inline-block;
   margin-inline-end: 5px;
   vertical-align: 1px;
+}
+/* As the row narrows, the project crumb steps aside first (with the title's hover-only chevron),
+   then the pill folds into Stop sharing as a leading status dot (its words stay for screen readers),
+   so the title keeps its room and the chip never runs into the ribbon, as the ribbon folds its own. */
+@container matter-chat-title (max-width: 640px) {
+  html[data-matter-native]
+    [data-matter-chat-title]:has(> [data-matter-guest-share])
+    :is(li:has(> [data-matter-project-crumb]), li:has(> [data-matter-project-crumb]) + li),
+  html[data-matter-native]
+    [data-matter-chat-title]:has(> [data-matter-guest-share])
+    [data-thread-title-chevron] {
+    display: none;
+  }
+}
+@container matter-chat-title (max-width: 500px) {
+  html[data-matter-native] [data-matter-guest-share] [data-matter-status] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The dot is a background layer (the chip's ::before and ::after are its own); the doubled
+     [data-slot] outranks the chip's padding rule below. */
+  html[data-matter-native] [data-matter-guest-share] [data-slot="button"][data-slot] {
+    --mnsh-dot: var(--mk-success);
+    padding-inline-start: 22px;
+    background-image: radial-gradient(circle at 13px 50%, var(--mnsh-dot) 2.6px, transparent 3.2px);
+    background-repeat: no-repeat;
+  }
+  html[data-matter-native]
+    [data-matter-guest-share]:has([data-matter-status="expired"])
+    [data-slot="button"][data-slot] {
+    --mnsh-dot: var(--muted-foreground);
+  }
 }
 html[data-matter-native] [data-matter-guest-share] [data-matter-status="active"] {
   --mk-pill: var(--mk-success);

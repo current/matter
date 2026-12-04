@@ -260,6 +260,15 @@ html[data-matter-composer-shape="floating"]
   > span {
   display: none;
 }
+/* Initialize Git (a lone button, not the group) folds the same way; its name stays for screen readers. */
+[data-matter-ribbon][data-density="minimal"] [data-matter-ribbon-slot="git"] > button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* Base UI sizes the git menu to its anchor; the Ribbon's chip is narrower than the card's row.
    MatterThreadRibbon flags the open menu on <html>, since a document-wide :has() restyles the page. */
