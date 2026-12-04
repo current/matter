@@ -2,6 +2,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   matterAttentionQueue,
   nextAttentionKey,
+  timelineRaisesHand,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -59,6 +60,39 @@ export function matterAttentionKeys(
   return matterAttentionQueueOf(
     buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso }),
   );
+}
+
+export interface MatterNeedsYouChat {
+  readonly key: string;
+  readonly ref: ScopedThreadRef;
+  readonly title: string;
+  readonly failed: boolean;
+}
+
+/**
+ * The chats that wait on the user (a question, an approval, a ready plan, a failed run nobody has
+ * opened), in the queue's order, as the Timeline's Needs you section lists them: top-level chats
+ * only, so a subagent's request counts once, as its chat. Finished chats nobody has opened yet are
+ * left out; they don't wait on anyone.
+ */
+export function matterNeedsYouChats(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  nowIso: string,
+): ReadonlyArray<MatterNeedsYouChat> {
+  const items = buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso });
+  const needsChildParents = parentsWithNeedsDescendant(items);
+  return matterAttentionQueueOf(items).flatMap((key) => {
+    const item = items.get(key);
+    if (!item || item.parentKey !== null || !timelineRaisesHand(item, needsChildParents)) return [];
+    return [{ key, ref: item.ref, title: item.title, failed: item.failed }];
+  });
+}
+
+export function matterNeedsYouCount(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  nowIso: string,
+): number {
+  return matterNeedsYouChats(threads, nowIso).length;
 }
 
 export function matterActiveThreadKey(ref: ScopedThreadRef | null): string | null {

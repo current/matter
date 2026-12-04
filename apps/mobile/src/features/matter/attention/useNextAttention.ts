@@ -11,7 +11,13 @@ import type { GitActionProgress } from "../../../state/use-vcs-action-state";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
 import type { WorkspaceDetail } from "../../layout/workspace/workspace-detail-selection";
-import { matterActiveThreadKey, matterAttentionKeys, matterNextAttention } from "./matterAttention";
+import {
+  matterActiveThreadKey,
+  matterAttentionKeys,
+  matterNeedsYouChats,
+  matterNextAttention,
+  type MatterNeedsYouChat,
+} from "./matterAttention";
 
 const NOTHING_NEEDS_YOU = msg("Nothing needs you");
 const NOTHING_ELSE_NEEDS_YOU = msg("Nothing else needs you");
@@ -31,6 +37,35 @@ const matterAttentionKeysAtom = Atom.make((get) => {
   return lastKeys;
 });
 const noAttentionKeysAtom = Atom.make(NO_KEYS);
+const sameChats = (a: ReadonlyArray<MatterNeedsYouChat>, b: ReadonlyArray<MatterNeedsYouChat>) =>
+  a.length === b.length &&
+  a.every((chat, index) => {
+    const other = b[index];
+    return other?.key === chat.key && other.title === chat.title && other.failed === chat.failed;
+  });
+
+let lastChats: ReadonlyArray<MatterNeedsYouChat> = [];
+/** Keeps its identity while the waiting chats are unchanged, like the queue's keys. */
+const matterNeedsYouChatsAtom = Atom.make((get) => {
+  const chats = matterNeedsYouChats(
+    get(steadyNavigationThreadShellsAtom),
+    new Date().toISOString(),
+  );
+  if (!sameChats(chats, lastChats)) lastChats = chats;
+  return lastChats;
+});
+/** A number, so the badges re-render only when the count changes, not on every streamed token. */
+const matterNeedsYouCountAtom = Atom.make((get) => get(matterNeedsYouChatsAtom).length);
+
+/** How many chats wait on the user, for the menu button's, the Chats item's and the sidebar's badge. */
+export function useMatterNeedsYouCount(): number {
+  return useAtomValue(matterNeedsYouCountAtom);
+}
+
+/** The chats that wait on the user, in the order Needs You opens them. */
+export function useMatterNeedsYouChats(): ReadonlyArray<MatterNeedsYouChat> {
+  return useAtomValue(matterNeedsYouChatsAtom);
+}
 
 export function matterThreadDetail(ref: ScopedThreadRef): WorkspaceDetail {
   return {

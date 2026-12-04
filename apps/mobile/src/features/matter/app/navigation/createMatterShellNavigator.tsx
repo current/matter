@@ -45,6 +45,8 @@ export interface MatterShellOptions {
   readonly title: string;
   readonly icon: SFSymbol;
   readonly selectedIcon?: SFSymbol;
+  /** A red count on the nav item (Chats: the chats waiting on the user). */
+  readonly badge?: number;
   /**
    * The chat home: the only scene a drag opens the drawer from, and with the tab bar the one
    * whose composer rests above the nav. Every other scene ends above the nav, its content fading
@@ -306,6 +308,7 @@ function MatterShellNavigator({
                     title: options.title,
                     icon: options.icon,
                     selectedIcon: options.selectedIcon,
+                    badge: options.badge,
                   };
                 })}
                 selectedIndex={state.index}

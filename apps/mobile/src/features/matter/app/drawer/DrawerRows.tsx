@@ -21,6 +21,7 @@ import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
 import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import type { DrawerChatsEntry } from "./drawerChats";
 
@@ -158,9 +159,12 @@ export function DrawerDestinationRow(props: {
   /** A glyph drawn in thinner strokes than the rest (the pull request's) steps up a weight. */
   readonly weight?: SymbolWeight;
   readonly margin: number;
+  /** A red count at the row's end (Needs You's waiting chats). */
+  readonly badge?: number;
   readonly onPress: () => void;
 }) {
   const scale = useMatterGlyphScale();
+  const badgeText = useNeedsYouText(props.badge ?? 0);
   return (
     <DrawerRowFrame
       glyph={
@@ -174,7 +178,8 @@ export function DrawerDestinationRow(props: {
       label={props.title}
       selected={props.selected}
       margin={props.margin}
-      accessibilityLabel={props.title}
+      trailing={props.badge ? <NeedsYouBadge count={props.badge} /> : undefined}
+      accessibilityLabel={[props.title, badgeText].filter(Boolean).join(", ")}
       onPress={props.onPress}
     />
   );

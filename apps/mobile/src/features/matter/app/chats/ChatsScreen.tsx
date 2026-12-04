@@ -79,6 +79,13 @@ export function ChatsScreen(props: {
               },
               {
                 type: "action",
+                // Upstream's word: the rebrand reads "Settled" as Archived.
+                label: gt({ context: "page title, settled chats" })`Settled`,
+                icon: { type: "sfSymbol", name: "archivebox" },
+                onPress: () => navigation.navigate("Archived"),
+              },
+              {
+                type: "action",
                 label: gt`Machines`,
                 icon: { type: "sfSymbol", name: "desktopcomputer" },
                 onPress: () =>

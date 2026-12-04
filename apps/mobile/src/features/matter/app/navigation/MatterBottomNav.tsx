@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { MSymbol } from "../ui/MSymbol";
+import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { tapHaptic } from "../ui/haptics";
 import { bottomNavPillOffset, bottomNavSlotStart, type BottomNavMetrics } from "./bottomNavLayout";
 import { useShellPalette } from "./shellPalette";
@@ -21,6 +22,8 @@ export interface BottomNavItem {
   readonly title: string;
   readonly icon: SFSymbol;
   readonly selectedIcon?: SFSymbol;
+  /** Chats waiting on the user, drawn as UIKit's red badge on the icon. */
+  readonly badge?: number;
 }
 
 /** Slides between slots with a touch of overshoot, as Dockside's pill does. */
@@ -110,40 +113,66 @@ export function MatterBottomNav(props: {
           ]}
         />
         <View style={[styles.row, { paddingHorizontal: bottomNavSlotStart(metrics) }]}>
-          {props.items.map((item, index) => {
-            const selected = index === props.selectedIndex;
-            return (
-              <Pressable
-                key={item.key}
-                // Buttons inside the tab bar container, as UIKit's tab bar items are: VoiceOver
-                // reads them "Tab, 1 of 3" from the container's trait.
-                accessibilityRole="button"
-                accessibilityLabel={item.title}
-                accessibilityState={{ selected }}
-                accessibilityShowsLargeContentViewer
-                accessibilityLargeContentTitle={item.title}
-                onPress={() => {
-                  if (!selected) tapHaptic();
-                  props.onSelect(index);
-                }}
-                style={[styles.slot, { width: metrics.spacing }]}
-              >
-                <MSymbol
-                  name={selected ? (item.selectedIcon ?? item.icon) : item.icon}
-                  size={metrics.iconSize}
-                  weight="medium"
-                  tintColor={selected ? palette.iconSelected : palette.iconIdle}
-                />
-              </Pressable>
-            );
-          })}
+          {props.items.map((item, index) => (
+            <NavItem
+              key={item.key}
+              item={item}
+              selected={index === props.selectedIndex}
+              width={metrics.spacing}
+              iconSize={metrics.iconSize}
+              onPress={() => {
+                if (index !== props.selectedIndex) tapHaptic();
+                props.onSelect(index);
+              }}
+            />
+          ))}
         </View>
       </Animated.View>
     </View>
   );
 }
 
+function NavItem(props: {
+  readonly item: BottomNavItem;
+  readonly selected: boolean;
+  readonly width: number;
+  readonly iconSize: number;
+  readonly onPress: () => void;
+}) {
+  const palette = useShellPalette();
+  const { item, selected } = props;
+  const badgeText = useNeedsYouText(item.badge ?? 0);
+  return (
+    <Pressable
+      // Buttons inside the tab bar container, as UIKit's tab bar items are: VoiceOver reads them
+      // "Tab, 1 of 3" from the container's trait, and a badge as the item's value.
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      accessibilityValue={badgeText ? { text: badgeText } : undefined}
+      accessibilityState={{ selected }}
+      accessibilityShowsLargeContentViewer
+      accessibilityLargeContentTitle={item.title}
+      onPress={props.onPress}
+      style={[styles.slot, { width: props.width }]}
+    >
+      <View>
+        <MSymbol
+          name={selected ? (item.selectedIcon ?? item.icon) : item.icon}
+          size={props.iconSize}
+          weight="medium"
+          tintColor={selected ? palette.iconSelected : palette.iconIdle}
+        />
+        <NeedsYouBadge
+          count={item.badge ?? 0}
+          style={[styles.badge, { left: Math.round(props.iconSize * 0.62) + 3 }]}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  badge: { position: "absolute", top: -8 },
   dock: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   capsule: { borderCurve: "continuous" },
   pill: { position: "absolute", left: 0, borderCurve: "continuous" },

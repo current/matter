@@ -2,7 +2,9 @@ import { useGT } from "gt-react-native";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
+import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useMatterDesignMachines } from "../api/matterDesign";
+import { archivePages, MatterArchivedTab } from "../archive/routes";
 import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
@@ -51,6 +53,7 @@ function ChatsTab() {
     <ChatsStack.Navigator>
       <ChatsStack.Screen name="Chats" component={ChatsList} options={rootPageOptions(gt`Chats`)} />
       {pullRequestPages(ChatsStack, gt)}
+      {archivePages(ChatsStack, gt)}
       <ChatsStack.Screen
         name="Usage"
         component={UsageScreen}
@@ -93,14 +96,15 @@ function UsageTab() {
 
 /**
  * The shell, in the navigation this device chose (Settings → Appearance). Sidebar: Home over the
- * drawer, which shows Tasks, Canvas (while Matter Design is on somewhere), Pull Requests, Usage
- * and Settings as the page beneath it. Tab bar: Dockside's nav over Home · Chats · Tasks · Canvas ·
- * Settings, with Pull Requests and Usage in Chats and Settings. The iPad always has the sidebar.
+ * drawer, which shows Tasks, Canvas (while Matter Design is on somewhere), Pull Requests, Usage,
+ * Archived and Settings as the page beneath it. Tab bar: Dockside's nav over Home · Chats · Tasks ·
+ * Canvas · Settings, with Pull Requests, Usage and Archived in Chats and Settings. The iPad always has the sidebar.
  */
 export function MatterShell() {
   const gt = useGT();
   const design = useMatterDesignMachines();
   const mode = useMatterNavigationMode();
+  const needsYou = useMatterNeedsYouCount();
   const wide = isRegularShell(useWindowDimensions().width);
   // The stored choice is read in a moment; until then the shell waits rather than flip.
   if (!mode.loaded) return null;
@@ -120,6 +124,7 @@ export function MatterShell() {
             title: gt`Chats`,
             icon: "bubble.left.and.bubble.right",
             selectedIcon: "bubble.left.and.bubble.right.fill",
+            badge: needsYou,
           }}
         />
       ) : null}
@@ -155,6 +160,16 @@ export function MatterShell() {
           name="UsageTab"
           component={UsageTab}
           options={{ title: gt`Usage`, icon: "gauge.with.dots.needle.33percent" }}
+        />
+      )}
+      {tabs ? null : (
+        <Shell.Screen
+          name="ArchivedTab"
+          component={MatterArchivedTab}
+          options={{
+            title: gt({ context: "page title, settled chats" })`Settled`,
+            icon: "archivebox",
+          }}
         />
       )}
       <Shell.Screen

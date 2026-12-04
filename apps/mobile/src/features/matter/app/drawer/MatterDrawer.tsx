@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { MenuView } from "@react-native-menu/menu";
 import type { SFSymbol, SymbolWeight } from "expo-symbols";
@@ -12,6 +12,7 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
+import { readMatterNextAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
@@ -27,6 +28,7 @@ import { useShellPalette } from "../navigation/shellPalette";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { NeedsYouMenu } from "../ui/NeedsYouMenu";
 import {
   MatterColors,
   MatterSpace,
@@ -101,6 +103,26 @@ export function MatterDrawer() {
   const fadeHeight = capsuleTop + FADE_START;
   const percent = (fromTop: number) => `${Math.round((fromTop / fadeHeight) * 100)}%`;
   const bottomFade = `linear-gradient(180deg, rgba(${palette.drawerRgb},0) 0%, rgba(${palette.drawerRgb},0.85) ${percent(FADE_START)}, rgba(${palette.drawerRgb},1) ${percent(FADE_START + capsuleHeight / 2)}, rgba(${palette.drawerRgb},1) 100%)`;
+
+  // The chats waiting on the user, in the attention queue's order: each tap opens the next.
+  const needsYou = useMatterNeedsYouCount();
+  const openNextNeedsYou = () => {
+    const open = chrome.chat;
+    const { next } = readMatterNextAttention(
+      open === null
+        ? null
+        : {
+            environmentId: EnvironmentId.make(open.environmentId),
+            threadId: ThreadId.make(open.threadId),
+          },
+    );
+    if (next === null) return chrome.drawer?.close();
+    openWaiting(next);
+  };
+  const openWaiting = (ref: ScopedThreadRef) => {
+    startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
+    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
+  };
 
   const open = (entry: Extract<DrawerChatsEntry, { type: "chat" }>) => {
     const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
@@ -192,6 +214,18 @@ export function MatterDrawer() {
           style={styles.fill}
           ListHeaderComponent={
             <View style={styles.destinations}>
+              {needsYou > 0 ? (
+                <NeedsYouMenu onOpen={openWaiting}>
+                  <DrawerDestinationRow
+                    icon="exclamationmark.bubble"
+                    title={gt`Needs You`}
+                    selected={false}
+                    margin={margin}
+                    badge={needsYou}
+                    onPress={openNextNeedsYou}
+                  />
+                </NeedsYouMenu>
+              ) : null}
               {destination("TasksTab", gt`Tasks`, "list.bullet.clipboard")}
               {chrome.sections.includes("CanvasTab")
                 ? destination("CanvasTab", gt`Canvas`, "square.on.square.dashed")
@@ -203,6 +237,13 @@ export function MatterDrawer() {
                 "regular",
               )}
               {destination("UsageTab", gt`Usage`, "gauge.with.dots.needle.33percent")}
+              {chrome.sections.includes("ArchivedTab")
+                ? destination(
+                    "ArchivedTab",
+                    gt({ context: "page title, settled chats" })`Settled`,
+                    "archivebox",
+                  )
+                : null}
               {destination("SettingsTab", gt`Settings`, "gearshape")}
               {offline ? <OfflineNotice /> : null}
             </View>

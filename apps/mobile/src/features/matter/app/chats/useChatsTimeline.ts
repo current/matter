@@ -128,8 +128,15 @@ export function useChatsFilter() {
  */
 export function useChatsTimeline(
   scope: ChatsScope = ALL,
-  /** Search reads only the chats already here, never older archived pages. */
-  { pageArchived = true }: { readonly pageArchived?: boolean } = {},
+  {
+    pageArchived = true,
+    archivedOpen: openArchived = false,
+  }: {
+    /** Search reads only the chats already here, never older archived pages. */
+    readonly pageArchived?: boolean;
+    /** The Archived page lists Archived open, whatever the list's own fold says. */
+    readonly archivedOpen?: boolean;
+  } = {},
 ) {
   const threads = useLaunchingThreads(useAtomValue(steadyNavigationThreadShellsAtom));
   const projects = useProjects();
@@ -162,7 +169,12 @@ export function useChatsTimeline(
   );
 
   // Older archived chats come from the server in pages, only while Archived is open.
-  const archivedOpen = isTimelineSectionOpen(emptyTimelineSettledSection(), folds);
+  const settledSection = emptyTimelineSettledSection();
+  const archivedOpen = openArchived || isTimelineSectionOpen(settledSection, folds);
+  const listFolds = useMemo(
+    () => (openArchived ? { ...folds, [settledSection.id]: true } : folds),
+    [openArchived, folds, settledSection.id],
+  );
   const [archivedLimit, setArchivedLimit] = useState(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
   // A new filter starts Archived over at its first page.
   const [limitScope, setLimitScope] = useState(scope);
@@ -215,10 +227,10 @@ export function useChatsTimeline(
       buildChatsList({
         items,
         nowMs: Date.parse(now),
-        folds,
+        folds: listFolds,
         archived: { limit: archivedLimit, total: archivedTotal },
       }),
-    [items, now, folds, archivedLimit, archivedTotal],
+    [items, now, listFolds, archivedLimit, archivedTotal],
   );
   const needsYouCount = entries.reduce(
     (count, entry) =>

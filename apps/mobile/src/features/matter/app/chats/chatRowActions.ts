@@ -53,7 +53,7 @@ export interface ChatRowState {
 const TRIAGE_IDS = new Set(["settle", "unsettle", "snooze", "unsnooze", "pin", "unpin"]);
 
 // UIKit draws a menu's symbols only when tinted, and the tint must be a plain colour.
-function menuTint(dark: boolean, destructive = false) {
+export function menuTint(dark: boolean, destructive = false) {
   if (destructive) return dark ? "#FF453A" : "#FF3B30";
   return dark ? "#FFFFFF" : "#000000";
 }
@@ -243,7 +243,7 @@ export function useChatRowActions() {
         // Hide has no undo notice, so one stray tap mustn't take a chat away.
         return Dialog.confirm({
           title: gt`Archive this chat?`,
-          message: gt`It leaves every list. This can't be undone here.`,
+          message: gt`It won’t appear in any list. Find it in Settled, under Archived Chats.`,
           confirmText: gt({ context: "verb, thread action" })`Archive`,
           destructive: true,
           onConfirm: () => void actions.archiveThread(thread),
