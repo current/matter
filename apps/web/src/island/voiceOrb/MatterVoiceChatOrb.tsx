@@ -102,15 +102,20 @@ export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThrea
 /** Mute and End in the composer's send slot while Voice Mode runs in this chat. */
 export function MatterVoiceComposerControls() {
   const state = useVoiceAssistantState();
+  // Mute stands where the mic was and End where the send circle was, at the send circle's size.
   return (
     <div data-voice-composer-controls className="flex items-center gap-1.5">
       <VoiceMuteButton
         muted={state.muted}
         disabled={!state.handsFreeActive && !state.muted}
         onToggle={toggleVoiceAssistantMute}
+        variant="bar"
         className="size-7"
       />
-      <VoiceEndButton onEnd={() => setVoiceModeOpen(false)} className="size-7" />
+      <VoiceEndButton
+        onEnd={() => setVoiceModeOpen(false)}
+        className="size-7 [&_svg]:size-3.5 active:scale-[0.92]"
+      />
     </div>
   );
 }

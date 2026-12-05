@@ -8,11 +8,15 @@ import type { VoiceException } from "../../../../../matter/voice-assistant/voice
 const circle =
   "flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50";
 
-/** Mute as ChatGPT draws it: a quiet circle, filled red while the mic is off. */
+/**
+ * Mute as ChatGPT draws it: filled red while the mic is off. On a card it is a quiet circle; in the
+ * composer bar (`bar`) it is a plain icon button like the mic it stands in for.
+ */
 export function VoiceMuteButton(props: {
   readonly muted: boolean;
   readonly disabled?: boolean;
   readonly onToggle: () => void;
+  readonly variant?: "card" | "bar";
   readonly className?: string;
 }) {
   const gt = useGT();
@@ -36,7 +40,9 @@ export function VoiceMuteButton(props: {
               props.muted
                 ? // Beats the composer's pressed-toggle fill, which would grey the muted state out.
                   "bg-destructive! text-white! hover:bg-destructive/90!"
-                : "bg-foreground/8 text-foreground hover:bg-foreground/14",
+                : props.variant === "bar"
+                  ? "text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
+                  : "bg-foreground/8 text-foreground hover:bg-foreground/14",
               props.className,
             )}
           />

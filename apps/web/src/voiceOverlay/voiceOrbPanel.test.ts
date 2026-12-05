@@ -14,12 +14,28 @@ describe("shouldShowVoiceOrbPanel", () => {
     for (const sessionOpen of [true, false]) {
       for (const mainWindowFocused of [true, false]) {
         for (const voiceOverlay of ["orb", "island"] as const) {
-          expect(shouldShowVoiceOrbPanel({ sessionOpen, mainWindowFocused, voiceOverlay })).toBe(
-            sessionOpen && !mainWindowFocused && voiceOverlay === "orb",
-          );
+          expect(
+            shouldShowVoiceOrbPanel({
+              sessionOpen,
+              mainWindowFocused,
+              voiceOverlay,
+              islandEnabled: true,
+            }),
+          ).toBe(sessionOpen && !mainWindowFocused && voiceOverlay === "orb");
         }
       }
     }
+  });
+
+  it("shows for Island only when the Island is off, so something stays over other apps", () => {
+    expect(
+      shouldShowVoiceOrbPanel({
+        sessionOpen: true,
+        mainWindowFocused: false,
+        voiceOverlay: "island",
+        islandEnabled: false,
+      }),
+    ).toBe(true);
   });
 });
 

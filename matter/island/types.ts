@@ -4,6 +4,7 @@ import {
   type VoiceAssistantToolResult,
 } from "../voice-assistant/types.ts";
 import type { VoiceOverlayMode } from "../voice-assistant/voiceOrbPanel.ts";
+import type { VoiceOrbStyle } from "../voice-assistant/voiceOrbState.ts";
 import type { VoiceSessionView } from "../voice-assistant/voiceSessionView.ts";
 
 export const ISLAND_SNAPSHOT_CHANNEL = "desktop:island-snapshot";
@@ -42,6 +43,8 @@ export interface IslandSettings {
   readonly showNotifications: boolean;
   /** Voice Mode over other apps: the floating orb panel, or the Island's own voice panel. */
   readonly voiceOverlay: VoiceOverlayMode;
+  /** The visual Voice Mode draws in the chat, on the floating card and on the desktop panel. */
+  readonly voiceOrbStyle: VoiceOrbStyle;
   readonly voiceAssistant: VoiceAssistantSettings;
 }
 
@@ -50,6 +53,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
   shortcut: "control",
   showNotifications: true,
   voiceOverlay: "orb",
+  voiceOrbStyle: "cloud",
   voiceAssistant: DEFAULT_VOICE_ASSISTANT_SETTINGS,
 };
 

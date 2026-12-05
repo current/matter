@@ -1,4 +1,4 @@
-import type { VoiceOrbState } from "./voiceOrbState";
+import type { VoiceOrbState, VoiceOrbStyle } from "./voiceOrbState";
 
 /** A button a Voice Mode exception offers; the host that owns the session runs it by id. */
 export type VoiceExceptionActionId =
@@ -18,6 +18,7 @@ export interface VoiceException {
  * desktop panel receives it over IPC, so both draw the same overlay.
  */
 export interface VoiceOverlaySnapshot {
+  readonly orbStyle: VoiceOrbStyle;
   readonly orbState: VoiceOrbState;
   readonly level: number;
   /** The state in words ("Listening"), always shown so colour and motion are never the only signal. */

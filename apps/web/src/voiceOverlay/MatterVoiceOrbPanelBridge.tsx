@@ -78,6 +78,7 @@ export function MatterVoiceOrbPanelBridge(props: { readonly mainWindowFocused: b
       sessionOpen: state.sessionOpen,
       mainWindowFocused: props.mainWindowFocused,
       voiceOverlay: settings.voiceOverlay,
+      islandEnabled: settings.enabled,
     });
   return show ? <VoiceOrbPanelSync bridge={bridge} /> : null;
 }
