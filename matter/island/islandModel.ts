@@ -84,8 +84,8 @@ export interface IslandRow {
 export function islandModelRuntime() {
   const JUST_FINISHED_MS = 4000;
   const HUD_MS = 3000;
-  const HOVER_DWELL_MS = 150;
-  const HOVER_LEAVE_MS = 260;
+  const HOVER_DWELL_MS = 90;
+  const HOVER_LEAVE_MS = 200;
   const DOUBLE_TAP_MS = 400;
   const WING = 40;
   const WING_ALERT = 46;

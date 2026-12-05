@@ -1,6 +1,6 @@
 /**
- * Island motion: the springs measured from a reference notch app (duration/bounce as in
- * SwiftUI's `Spring(duration:bounce:)`, response/damping as in `.spring(response:dampingFraction:)`),
+ * Island motion: the springs of a reference notch app, about a quarter quicker (duration/bounce as
+ * in SwiftUI's `Spring(duration:bounce:)`, response/damping as in `.spring(response:dampingFraction:)`),
  * baked into CSS `linear()` easings at build time so a settled island runs no JavaScript.
  */
 
@@ -24,23 +24,23 @@ export function springFromResponseDamping(response: number, dampingFraction: num
 }
 
 export const ISLAND_SPRINGS = {
-  expand: springFromDurationBounce(0.6, 0.35),
-  collapse: springFromDurationBounce(0.35, -0.2),
-  hover: springFromDurationBounce(0.3, 0.325),
-  pop: springFromDurationBounce(0.35, 0.45),
-  morph: springFromDurationBounce(0.5, 0.375),
-  notification: springFromDurationBounce(0.35, 0.3),
-  settle: springFromResponseDamping(0.4875, 1),
-  peek: springFromResponseDamping(0.3, 1),
-  press: springFromResponseDamping(0.2, 1),
+  expand: springFromDurationBounce(0.45, 0.35),
+  collapse: springFromDurationBounce(0.28, -0.2),
+  hover: springFromDurationBounce(0.24, 0.325),
+  pop: springFromDurationBounce(0.27, 0.45),
+  morph: springFromDurationBounce(0.38, 0.375),
+  notification: springFromDurationBounce(0.27, 0.3),
+  settle: springFromResponseDamping(0.37, 1),
+  peek: springFromResponseDamping(0.24, 1),
+  press: springFromResponseDamping(0.16, 1),
 } as const satisfies Record<string, IslandSpring>;
 
 export type IslandSpringName = keyof typeof ISLAND_SPRINGS;
 
 /** Content transitions, in ms / px. */
 export const ISLAND_CONTENT_TRANSITIONS = {
-  insert: { blur: 8, y: 12, delayMs: 60, durationMs: 300 },
-  remove: { blur: 5.6, y: -12, durationMs: 225 },
+  insert: { blur: 8, y: 12, delayMs: 40, durationMs: 220 },
+  remove: { blur: 5.6, y: -12, durationMs: 170 },
   swap: { scale: 0.6, blur: 4 },
   hoverBloom: { x: 1.06, y: 1.075 },
   press: 0.96,
@@ -56,7 +56,9 @@ const SETTLE_DISTANCE = 0.001;
 const SETTLE_VELOCITY = 0.01;
 const STEP_SECONDS = 0.001;
 const MAX_SECONDS = 3;
-const MAX_POINTS = 48;
+// One point per 120 Hz frame: `linear()` is straight between points, so sparser points turn the
+// spring's curve into visible velocity steps on a ProMotion display.
+const POINTS_PER_SECOND = 120;
 
 /** Unit step response of the spring, sampled to a `linear()` easing that ends exactly at 1. */
 export function sampleSpringEasing(spring: IslandSpring): SampledSpringEasing {
@@ -72,7 +74,7 @@ export function sampleSpringEasing(spring: IslandSpring): SampledSpringEasing {
     if (Math.abs(1 - x) < SETTLE_DISTANCE && Math.abs(v) < SETTLE_VELOCITY) break;
   }
   const last = positions.length - 1;
-  const points = Math.min(MAX_POINTS, last);
+  const points = Math.min(last, Math.max(2, Math.ceil(t * POINTS_PER_SECOND)));
   const values: string[] = [];
   for (let i = 0; i <= points; i += 1) {
     const value = i === points ? 1 : (positions[Math.round((i / points) * last)] ?? 1);
