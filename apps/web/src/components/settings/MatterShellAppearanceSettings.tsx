@@ -26,6 +26,7 @@ import {
   useMatterStatusBarSetting,
 } from "../matter/statusbar/matterStatusBarStore";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
+import { MatterChatMinimapSetting } from "./MatterChatMinimapSetting";
 import {
   AppearanceSlider,
   ColorSwatch,
@@ -289,6 +290,7 @@ export function MatterShellAppearanceSettings() {
       <MatterIconPackSetting />
       <MatterAiStatusSetting />
       <MatterStreamAnimationSetting />
+      <MatterChatMinimapSetting />
       <MatterComposerAppearanceSettings />
       <SettingsRow
         id="matter-gooey-voice"

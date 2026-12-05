@@ -26413,5 +26413,15 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
+  "785126c56d91c037": "Minimapa czatu",
+  "de6ec54cc23b1488": "Przywróć domyślną minimapę czatu",
+  "16a8854a1503659a": "Automatycznie",
+  "8109c455b8f73c7c": "Pojawia się podczas przewijania lub po wskazaniu lewej krawędzi, potem znika.",
+  "0370a845c6aeafbb": "Zawsze",
+  "1e8ce67e9560fa58": "Zawsze widoczna obok czatu, gdy jest na nią miejsce.",
+  "120cb0cffe034fdc": "Po najechaniu",
+  "3c3eb8f8f04a403b": "Widoczna tylko, gdy wskaźnik jest nad nią.",
+  "ee55aaef8ecd62fd": "Ukryta",
+  "a3d6c555af0027d5": "Nigdy niewidoczna. Skróty tur i przewijanie nadal działają."
 }

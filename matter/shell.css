@@ -17,6 +17,7 @@
 @import "./chat-messages.css";
 @import "./chat-worklog.css";
 @import "./chat-cards.css";
+@import "./chat-minimap.css";
 @import "./design.css";
 @import "./design-editor.css";
 @import "./design-inspector.css";
