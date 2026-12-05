@@ -111,12 +111,7 @@ function VoiceChatOrb(props: {
         onClick={() => (speaking ? bargeInVoiceAssistant() : toggleVoiceAssistantHandsFree())}
         className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <VoiceOrb
-          style={orbStyle}
-          state={voiceOrbState(view)}
-          level={view.level}
-          size={84}
-        />
+        <VoiceOrb style={orbStyle} state={voiceOrbState(view)} level={view.level} size={84} />
       </button>
       <p
         data-voice-label
