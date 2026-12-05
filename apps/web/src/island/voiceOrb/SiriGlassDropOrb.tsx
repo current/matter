@@ -11,11 +11,9 @@ import {
   voiceOrbToneFilter,
 } from "./voiceShaderLoop";
 
-// Siri Glass drop (Haplo's SiriGlass, MIT, by way of Lilt): a bead of dark glass that blooms
-// from a point, the voice riding its waterline as three prism-split strands. On a light page it
-// is clear glass holding a pale liquid, since dark ink would be a black blob there; muted takes
-// that pale glass on a dark page too, as dark glass greyed out vanished into it. An error turns
-// the ink red (dark: in the shader; light: by filter). No shadow, so it weighs the same in both.
+// Siri Glass drop (Haplo's SiriGlass, MIT, by way of Lilt). A light page gets clear glass with a
+// pale liquid, since dark ink would read as a black blob; muted uses that pale glass on dark pages
+// too, as greyed dark glass vanished into them. No shadow, so it weighs the same in both schemes.
 
 /** Room around the drop for its swell. */
 const CANVAS_SHARE = 1.3;
