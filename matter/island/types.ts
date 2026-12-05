@@ -234,6 +234,8 @@ export interface IslandVoiceSessionLabels {
   readonly deny: string;
   readonly cancel: string;
   readonly retry: string;
+  /** Leads a reply the user cut off, as the chat marks it. */
+  readonly interrupted: string;
   readonly openSettings: string;
   /** What to do about a blocked microphone. */
   readonly micBlockedHelp: string;

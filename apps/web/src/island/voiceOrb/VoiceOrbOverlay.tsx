@@ -9,7 +9,7 @@ import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceCont
 import { VoiceOrb } from "./VoiceOrb";
 
 /** Paused keeps the orb's own colours, faded and still, so it never reads as Muted's grey. */
-export const PAUSED_ORB = "opacity-60 saturate-50";
+export const PAUSED_ORB = "opacity-60";
 
 /**
  * Voice Mode away from its chat: the orb with the state, the newest words, Mute and End.

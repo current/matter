@@ -33,6 +33,8 @@ export interface VoiceSessionView {
   readonly pendingLaunch: boolean;
   /** The provider a pending launch starts on ("Claude"), when the launch line names it. */
   readonly launchTarget: string | null;
+  /** A reply is playing, including a launch line that shows as Tool so its Cancel stays up. */
+  readonly speaking: boolean;
   readonly muted: boolean;
   readonly mode: "handsfree" | "ptt";
   /** 0–1 mic level while you speak, TTS level while it speaks, 0 otherwise. */
@@ -130,6 +132,7 @@ export function deriveVoiceSessionView(input: VoiceSessionInput): VoiceSessionVi
     approval: state === "approval" ? input.approval : null,
     pendingLaunch: input.pendingLaunch,
     launchTarget: launch?.target ?? null,
+    speaking: state === "speaking" || (state === "tool" && input.speaking),
     muted: input.muted,
     mode: input.mode,
     level:

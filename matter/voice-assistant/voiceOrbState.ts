@@ -27,8 +27,9 @@ export function voiceOrbState(view: VoiceSessionView): VoiceOrbState {
     case "speaking":
       return "speaking";
     case "thinking":
-    case "tool":
       return "thinking";
+    case "tool":
+      return view.speaking ? "speaking" : "thinking";
     case "user-speaking":
       return view.muted ? "muted" : "hearing";
     default:

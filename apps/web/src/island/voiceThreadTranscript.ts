@@ -20,6 +20,8 @@ interface TranscriptMessage {
   readonly text: string;
   readonly at: string;
   readonly cut?: true;
+  /** Words still being heard when Voice stopped; kept on this device only, marked unsent. */
+  readonly lost?: true;
 }
 
 const EMPTY: ReadonlyArray<ChatMessage> = [];
@@ -95,7 +97,8 @@ function put(threadId: string, message: TranscriptMessage) {
   if (
     index !== -1 &&
     previous[index]!.text === message.text &&
-    previous[index]!.cut === message.cut
+    previous[index]!.cut === message.cut &&
+    previous[index]!.lost === message.lost
   )
     return false;
   const next =
@@ -170,6 +173,15 @@ function mirrorLiveTurns() {
         }
       : null;
   if (nextLive?.text !== live?.text || nextLive?.threadId !== live?.threadId) {
+    // Voice failing mid-sentence keeps what was heard, so the words don't vanish unexplained.
+    if (live && !nextLive && state.phase === "error")
+      put(live.threadId, {
+        id: `voice:lost:${live.at}`,
+        role: "user",
+        text: live.text,
+        at: live.at,
+        lost: true,
+      });
     if (live) viewByThread.delete(live.threadId);
     live = nextLive;
     changed = true;
@@ -240,16 +252,21 @@ async function load(threadId: string) {
   }
 }
 
-/** A cut reply ends where it stopped, with a note saying so. */
+/** A cut reply or lost words end where they stopped, with a note saying so. */
 function cutText(text: string, note: string): string {
   return `${text.trim().replace(/[\s.,;:!?…]+$/u, "")}…\n\n*${note}*`;
 }
 
-let cutNote = "";
+interface Notes {
+  readonly cut: string;
+  readonly lost: string;
+}
 
-function toChatMessages(threadId: string, note: string): ReadonlyArray<ChatMessage> {
-  if (note !== cutNote) {
-    cutNote = note;
+let shownNotes: Notes | null = null;
+
+function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessage> {
+  if (notes.cut !== shownNotes?.cut || notes.lost !== shownNotes.lost) {
+    shownNotes = notes;
     viewByThread.clear();
   }
   const cached = viewByThread.get(threadId);
@@ -265,7 +282,11 @@ function toChatMessages(threadId: string, note: string): ReadonlyArray<ChatMessa
       : messages.map((message): ChatMessage => ({
           id: MessageId.make(message.id),
           role: message.role,
-          text: message.cut ? cutText(message.text, note) : message.text,
+          text: message.cut
+            ? cutText(message.text, notes.cut)
+            : message.lost
+              ? cutText(message.text, notes.lost)
+              : message.text,
           runId: null,
           streaming: message.id === `voice:${streamingId}`,
           createdAt: message.at,
@@ -278,14 +299,15 @@ function toChatMessages(threadId: string, note: string): ReadonlyArray<ChatMessa
 /** The chat's voice turns as timeline messages, loading the saved ones on first use. */
 export function useVoiceThreadMessages(threadId: string | null): ReadonlyArray<ChatMessage> {
   const gt = useGT();
-  const note = gt({ context: "marks a spoken reply the user cut off" })`Interrupted`;
+  const cut = gt({ context: "marks a spoken reply the user cut off" })`Interrupted`;
+  const lost = gt({ context: "marks spoken words Voice Mode stopped before sending" })`Not sent`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the chat's saved voice turns from the voice server once
   useEffect(() => {
     if (threadId !== null) void load(threadId);
   }, [threadId]);
   return useSyncExternalStore(
     subscribe,
-    () => (threadId === null ? EMPTY : toChatMessages(threadId, note)),
+    () => (threadId === null ? EMPTY : toChatMessages(threadId, { cut, lost })),
     () => EMPTY,
   );
 }

@@ -511,6 +511,7 @@ function voiceSession(state: VoiceSessionState): IslandVoiceSession {
       deny: "Deny",
       cancel: "Cancel",
       retry: "Retry",
+      interrupted: "Interrupted",
       openSettings: "Open Settings",
       micBlockedHelp: "Allow the microphone in System Settings.",
       launchHint: "Say stop, or Cancel",

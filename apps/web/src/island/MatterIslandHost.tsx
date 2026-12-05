@@ -1635,6 +1635,7 @@ export function MatterIslandHost() {
                 deny: gt({ context: "verb, response to an approval request" })`Decline`,
                 cancel: gt({ context: "Voice Mode button, stops a thread from starting" })`Cancel`,
                 retry: gt({ context: "Voice Mode button" })`Retry`,
+                interrupted: gt({ context: "marks a spoken reply the user cut off" })`Interrupted`,
                 micBlockedHelp: gt`Matter can't use the microphone. Allow it in System Settings.`,
                 launchHint: gt({
                   context: "beside a Cancel button; stops a thread from starting",

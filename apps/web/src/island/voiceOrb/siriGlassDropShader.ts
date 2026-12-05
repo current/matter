@@ -60,8 +60,6 @@ uniform vec2 uRes;        // drawing buffer, device px
 uniform vec2 uOrigin;     // layer point at the canvas's top-left corner
 uniform float uPointPx;   // device px per layer point
 // Lilt: the OrbShadow drawn with the drop (see the end of the file).
-uniform vec4 uShadow;     // OrbShadow: centre x, centre y, half width, half height (pt)
-uniform float uShadowOpacity;
 
 const float M_PI_F = 3.14159265358979;
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -406,28 +404,11 @@ vec4 siriGlassDrop(vec2 position,
     return vec4(l.rgb * cover, saturate(l.a) * cover);
 }
 
-// -- Not in SiriGlass.metal: the views drawn with the drop ----
-
-// OrbShadow (DropView.swift): an Ellipse w * 1.72 by h * 0.24, filled with a
-// circular RadialGradient, black at opacity o, 0.4 o, 0 out to w * 0.86.
-float orbShadow(vec2 p, float pxPt) {
-    if (uShadowOpacity <= 0.0) return 0.0;
-    vec2 d = p - uShadow.xy;
-    vec2 r = vec2(uShadow.z * 0.86, uShadow.w * 0.12);   // the ellipse's half axes
-    float e = length(d / r);
-    float edge = 1.0 - smoothstep(1.0 - 0.7 / (pxPt * r.y), 1.0 + 0.7 / (pxPt * r.y), e);
-    float g = clamp(length(d) / (uShadow.z * 0.86), 0.0, 1.0);
-    float o = g < 0.5 ? mix(1.0, 0.4, g / 0.5) : mix(0.4, 0.0, (g - 0.5) / 0.5);
-    return uShadowOpacity * o * edge;
-}
-
 void main() {
     // Device px, y up -> layer points, y down.
     vec2 frag = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
     vec2 position = uOrigin + frag / uPointPx;
 
-    vec4 drop = siriGlassDrop(position, uIsland, uDrop, uForm, uAmps, uPhases, uLight, uExtra);
-    // Premultiplied source-over: the drop over its shadow.
-    gl_FragColor = drop + (1.0 - drop.a) * vec4(0.0, 0.0, 0.0, orbShadow(position, uPointPx));
+    gl_FragColor = siriGlassDrop(position, uIsland, uDrop, uForm, uAmps, uPhases, uLight, uExtra);
 }
 `;
