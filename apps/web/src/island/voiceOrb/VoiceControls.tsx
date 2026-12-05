@@ -83,7 +83,7 @@ export function VoiceEndButton(props: { readonly onEnd: () => void; readonly cla
 export function VoiceExceptionLine(props: {
   readonly exception: VoiceException;
   readonly onAction: () => void;
-  /** One line, the whole text in its tooltip: where the line's room is fixed. */
+  /** One line, where the line's room is fixed. */
   readonly singleLine?: boolean;
   readonly className?: string;
 }) {
@@ -104,7 +104,6 @@ export function VoiceExceptionLine(props: {
         )}
       />
       <p
-        title={props.singleLine ? exception.text : undefined}
         className={cn(
           "min-w-0 flex-1 text-foreground",
           props.singleLine ? "truncate" : "line-clamp-2",
