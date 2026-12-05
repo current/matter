@@ -18,6 +18,8 @@ export interface SiriWaveCanvasProps {
   readonly height?: number;
   readonly renderScale?: number;
   readonly paused?: boolean;
+  /** Draws one frame and stops, as under Reduce Motion. */
+  readonly still?: boolean;
   readonly className?: string;
   readonly style?: CSSProperties;
 }
@@ -29,6 +31,7 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
   height = width,
   renderScale = 1,
   paused = false,
+  still = false,
   className,
   style,
 }: SiriWaveCanvasProps) {
@@ -98,8 +101,9 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
     gl.viewport(0, 0, pxW, pxH);
 
     const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+      still ||
+      (typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
     const start = typeof performance !== "undefined" ? performance.now() : Date.now();
     let raf = 0;
     let lastDrawn = -Infinity;
@@ -109,7 +113,8 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
       if (!reducedMotion) raf = requestAnimationFrame(draw);
       if (now - lastDrawn < 32) return;
       lastDrawn = now;
-      const t = reducedMotion ? 1.2 : (now - start) / 1000;
+      // A still frame shows the wave mid-swing and the dots resting evenly on their ring.
+      const t = reducedMotion ? (variant === "fluid-dots" ? 0 : 1.2) : (now - start) / 1000;
       gl.uniform2f(uRes, pxW, pxH);
       gl.uniform1f(uTime, t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -123,7 +128,7 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
       if (fs) gl.deleteShader(fs);
       if (buf) gl.deleteBuffer(buf);
     };
-  }, [variant, fragment, width, height, renderScale, paused]);
+  }, [variant, fragment, width, height, renderScale, paused, still]);
 
   return (
     <canvas
@@ -147,8 +152,11 @@ export interface SiriWaveVisualProps {
   readonly width?: number;
   readonly height?: number;
   readonly paused?: boolean;
-  /** The wave's shader in place of Lilt's (the thinking dots keep theirs). */
+  /** Draws one frame and stops, as under Reduce Motion. */
+  readonly still?: boolean;
+  /** The wave's and the thinking dots' shaders in place of Lilt's. */
   readonly waveFragment?: string;
+  readonly dotsFragment?: string;
   /** The vertical stretch in place of `siriWaveStretch`'s. */
   readonly stretch?: number;
   readonly className?: string;
@@ -161,7 +169,9 @@ export const SiriWaveVisual = memo(function SiriWaveVisual({
   width = 80,
   height = 36,
   paused = false,
+  still = false,
   waveFragment,
+  dotsFragment,
   stretch,
   className,
   style,
@@ -185,7 +195,8 @@ export const SiriWaveVisual = memo(function SiriWaveVisual({
       {paused ? null : (
         <SiriWaveCanvas
           variant={variant}
-          fragment={variant === "wave" ? waveFragment : undefined}
+          fragment={variant === "wave" ? waveFragment : dotsFragment}
+          still={still}
           width={canvasSize}
           height={canvasSize}
           renderScale={0.75}

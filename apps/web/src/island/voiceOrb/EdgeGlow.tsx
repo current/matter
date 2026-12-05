@@ -7,7 +7,7 @@ import {
   clamp01,
   useDarkScheme,
   useVoiceShaderLoop,
-  voiceOrbToneFilter,
+  voiceOrbHoldsStill,
 } from "./voiceShaderLoop";
 
 // Edge glow, ported from Chris's Lilt (@lilt/visuals edge-glow): a multicolour glow round the
@@ -23,6 +23,7 @@ uniform float uBand;
 uniform vec2 uBlur;
 uniform vec2 uTurn;
 uniform float uRim;
+uniform float uWide;
 uniform float uErr;
 uniform float uOpacity;
 uniform float uLight;
@@ -99,6 +100,7 @@ void main() {
   float wideCover = blurredBand(pos, halfSize, radius, uBand * 1.3, uBlur.x);
   float tightCover = blurredBand(pos, halfSize, radius, uBand * 0.6, uBlur.y);
   float rimCover = blurredBand(pos, halfSize, radius, 1.5, 0.4) * uRim;
+  wideCover *= uWide;
   vec4 col = vec4(wide * wideCover, wideCover);
   col = over(vec4(tight * tightCover, tightCover), col);
   col = over(vec4(rim * rimCover, rimCover), col);
@@ -144,6 +146,7 @@ export function EdgeGlow(props: {
   readonly state: VoiceOrbState;
   readonly level: number;
   readonly radius: number;
+  readonly still?: boolean | undefined;
   readonly className?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -171,7 +174,8 @@ export function EdgeGlow(props: {
 
   const state = glowState(props.state);
   const { level, radius } = props;
-  const voiceLevel = props.state === "muted" ? 0 : level;
+  const muted = props.state === "muted";
+  const voiceLevel = muted ? 0 : level;
   const light = !useDarkScheme();
 
   useVoiceShaderLoop({
@@ -180,11 +184,12 @@ export function EdgeGlow(props: {
     width: size.width,
     height: size.height,
     stillKey: `${props.state}:${light}`,
+    still: voiceOrbHoldsStill(props.state, props.still),
     onFrame: ({ quad, dt, still }) => {
       const s = sim.current;
       const motion = still ? 0.2 : 1;
       s.age += dt;
-      s.level = approach(s.level, clamp01(voiceLevel), 12, dt);
+      s.level = still ? clamp01(voiceLevel) : approach(s.level, clamp01(voiceLevel), 12, dt);
       for (const key of GLOW_STATES) {
         s.weights[key] = still
           ? key === state
@@ -205,20 +210,26 @@ export function EdgeGlow(props: {
       s.b = (s.b - turn * 0.7 + Math.PI * 2) % (Math.PI * 2);
       const speakPulse = still ? 0 : 0.5 + 0.5 * Math.sin(s.age * 9);
       const unit = Math.max(6, Math.min(30, Math.min(size.width, size.height) * 0.055));
+      // Speaking keeps a wide band between words, so a quiet reply still reads apart from
+      // listening; thinking draws in to a narrow band under a bright rim, its soft glow dimmed.
       const bandFactor =
         w.listening * (0.45 + lv * 1.1) +
-        w.thinking * 0.75 +
-        w.speaking * (0.7 + lv * (0.9 + 0.5 * speakPulse)) +
+        w.thinking * 0.55 +
+        w.speaking * (1.25 + lv * (0.6 + 0.5 * speakPulse)) +
         w.error * 0.9;
-      // A light page takes a stronger glow, or the quiet states fade into it.
-      const opacity = Math.min(
-        1,
-        (light ? 1.4 : 1) *
-          (w.listening * (0.6 + lv * 0.4) +
-            w.thinking * 0.85 +
-            w.speaking * (0.8 + lv * 0.2) +
-            w.error * 0.9),
-      );
+      // A light page takes a stronger glow, or the quiet states fade into it; a dark one needs
+      // a floor, or the quiet states sink into it.
+      const opacity = light
+        ? Math.min(
+            1,
+            1.4 *
+              (w.listening * (0.6 + lv * 0.4) +
+                w.thinking * 0.85 +
+                w.speaking * (0.8 + lv * 0.2) +
+                w.error * 0.9),
+          )
+        : w.listening * (0.85 + lv * 0.15) + w.thinking + w.speaking + w.error;
+      const rim = muted && !light ? 1 : 0.6 + 0.4 * Math.min(1, lv + w.thinking + w.speaking * 0.5);
       s.band = still ? bandFactor * unit : approach(s.band, bandFactor * unit, 10, dt);
       s.opacity = still ? opacity : approach(s.opacity, opacity, 8, dt);
 
@@ -228,7 +239,8 @@ export function EdgeGlow(props: {
       quad.set1f("uBand", s.band);
       quad.set2f("uBlur", unit * 1.6, unit * 0.7);
       quad.set2f("uTurn", s.a, s.b);
-      quad.set1f("uRim", 0.6 + 0.4 * Math.min(1, lv + w.thinking * 0.5));
+      quad.set1f("uRim", rim);
+      quad.set1f("uWide", 1 - 0.6 * w.thinking);
       quad.set1f("uErr", w.error);
       quad.set1f("uOpacity", s.opacity);
       quad.set1f("uLight", light ? 1 : 0);
@@ -247,13 +259,8 @@ export function EdgeGlow(props: {
         overflow: "hidden",
         borderRadius: radius,
         pointerEvents: "none",
-        // Muted on a light page keeps its gray ring at full strength, or it fades into the page.
-        filter:
-          props.state !== "muted"
-            ? undefined
-            : light
-              ? "grayscale(0.85)"
-              : voiceOrbToneFilter("muted"),
+        // Muted is a plain gray ring at full strength, or it fades into the page.
+        filter: !muted ? undefined : light ? "grayscale(0.85)" : "grayscale(1)",
         transition: "filter 250ms ease",
       }}
     />

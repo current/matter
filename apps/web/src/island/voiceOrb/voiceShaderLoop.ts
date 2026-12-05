@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 
-// The loop every Voice Mode visual shares: one WebGL context per mount, drawn only while on screen in a visible window, one still frame under Reduce Motion.
+// The loop every Voice Mode visual shares: one WebGL context per mount, drawn only while on screen
+// in a visible window, one still frame under Reduce Motion or while the orb is told to hold still.
 
 const VERTEX_SHADER = `
 attribute vec2 aPos;
@@ -36,7 +37,7 @@ export interface ShaderFrame {
   readonly dt: number;
   /** Seconds the loop has run; it stops while the loop is stopped. */
   readonly time: number;
-  /** Reduce Motion: this is the one frame drawn. */
+  /** Reduce Motion, or the orb holds still: this is the one frame drawn. */
   readonly still: boolean;
 }
 
@@ -143,11 +144,15 @@ export function useVoiceShaderLoop(options: {
   readonly fragment: string;
   readonly width: number;
   readonly height: number;
-  /** A change redraws the one still frame under Reduce Motion. */
+  /** A change redraws the one still frame (state, theme). */
   readonly stillKey: string;
+  /** Draws one still frame and stops, as under Reduce Motion. */
+  readonly still?: boolean;
   readonly onFrame: (frame: ShaderFrame) => void;
 }) {
   const onFrameRef = useRef(options.onFrame);
+  const holdStill = options.still === true;
+  const stillRef = useRef(holdStill);
   const stillKeyRef = useRef(options.stillKey);
   const sizeRef = useRef({ width: options.width, height: options.height });
   const wakeRef = useRef<() => void>(() => {});
@@ -157,10 +162,15 @@ export function useVoiceShaderLoop(options: {
     onFrameRef.current = options.onFrame;
     const size = sizeRef.current;
     const resized = size.width !== options.width || size.height !== options.height;
-    const changed = resized || stillKeyRef.current !== options.stillKey;
+    const holdChanged = stillRef.current !== holdStill;
+    const changed = resized || holdChanged || stillKeyRef.current !== options.stillKey;
     stillKeyRef.current = options.stillKey;
+    stillRef.current = holdStill;
     sizeRef.current = { width: options.width, height: options.height };
-    if (changed && matchMedia("(prefers-reduced-motion: reduce)").matches) wakeRef.current();
+    // A running loop picks changes up on its next frame; a stopped one draws once more, or
+    // starts again when it no longer holds still.
+    const stopped = holdStill || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (changed && (stopped || holdChanged)) wakeRef.current();
   });
 
   const { hostRef, fragment } = options;
@@ -185,7 +195,7 @@ export function useVoiceShaderLoop(options: {
     const draw = (now: number) => {
       const dt = previous ? Math.min((now - previous) / 1000, 0.05) : 1 / 60;
       previous = now;
-      const still = reduced.matches;
+      const still = reduced.matches || stillRef.current;
       time += dt;
       renderer.resize(sizeRef.current.width, sizeRef.current.height);
       onFrameRef.current({ quad: renderer.quad, dt, time, still });
@@ -227,6 +237,11 @@ export function approach(current: number, target: number, rate: number, dt: numb
 
 export const clamp01 = (value: number) =>
   Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+
+/** Whether an orb draws one still frame: told to hold still (paused), or muted. */
+export function voiceOrbHoldsStill(state: string, still: boolean | undefined) {
+  return still === true || state === "muted";
+}
 
 /** CSS filters for the two tones every orb shares; `toRed` turns the orb's own hue to red. */
 export function voiceOrbToneFilter(state: string, toRed = 128): string | undefined {

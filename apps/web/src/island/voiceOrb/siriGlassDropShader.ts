@@ -1,7 +1,8 @@
 /*
  * SiriGlass.metal (https://github.com/haplollc/SiriGlass), Copyright (c) 2026 Haplo LLC, MIT
  * licence, as Chris's Lilt translated it to GLSL ES 1.00. Unchanged on a dark page but for the
- * island capsule, which Matter never draws; a light page gets its own glass (sgLightDrop).
+ * island capsule, which Matter never draws, and an error's red ink (light.w); a light page gets its
+ * own glass (sgLightDrop).
  */
 export const SIRI_GLASS_DROP_FRAGMENT = `
 //
@@ -38,7 +39,8 @@ export const SIRI_GLASS_DROP_FRAGMENT = `
 //    amps    - x, y, z: strand amplitudes (pt), w: voice level 0...1
 //    phases  - x, y, z: strand phases (rad), w: dispersion phase (rad)
 //    light   - x: ignition 0...1, y: thinking 0...1,
-//              z: waterline below the bead's centre (pt), w: unused
+//              z: waterline below the bead's centre (pt),
+//              w: (Matter) error 0...1, which tints the dark drop red
 //    extra   - x: how grown the bead is (0 a seed in the island, 1 out),
 //              y: debug (1 paints nothing, leaving only the glass),
 //              z: scale the drop is shown at (1 under the island, ~2 as an orb),
@@ -360,7 +362,9 @@ vec4 siriGlassDrop(vec2 position,
     // A bead still coming out of the island is all ink; the glass clears
     // as it reaches full size.
     ink = mix(1.0, ink, smoothstep(0.7, 1.0, extra.x));
-    sgPaint(l, kInkColour, ink * presence);
+    // Matter: an error turns the ink red, as a light page's liquid turns.
+    float err = light.w;
+    sgPaint(l, mix(kInkColour, vec3(0.50, 0.05, 0.07), err), ink * presence);
 
     // Under the line: the ink's surface, faintly lit down to an arc that
     // dips mid-drop, with a soft shadow along the arc.
@@ -373,6 +377,7 @@ vec4 siriGlassDrop(vec2 position,
     float footT = saturate((y - 4.0) / max(drop.w * 0.92 - 4.0, 1.0));
     float footGlow = smoothstep(0.0, 1.0, footT) * exp(-sgSq(x / 0.62));
     sgGlow(l, vec3(footGlow * (0.20 + 0.06 * level) * ignite * presence));
+    sgGlow(l, vec3(0.95, 0.25, 0.25) * footGlow * 0.45 * err * presence);
 
     // -- The voice ------------------------------------------
     float halo;
@@ -383,7 +388,7 @@ vec4 siriGlassDrop(vec2 position,
 
     // -- Rim: a band of light inside the foot, and a hairline -
     float band = exp(-depth / 3.4) * 0.75 * under;
-    sgPaint(l, vec3(1.0), band * presence);
+    sgPaint(l, mix(vec3(1.0), vec3(1.0, 0.62, 0.6), err), band * presence);
     float hair = exp(-sgSq(depth / 0.55)) * (0.22 + 0.5 * under);
     sgGlow(l, vec3(hair * presence));
 

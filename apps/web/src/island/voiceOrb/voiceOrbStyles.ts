@@ -16,6 +16,8 @@ export interface VoiceOrbVisualProps {
   readonly state: VoiceOrbState;
   readonly level: number;
   readonly size: number;
+  /** Draws one settled frame and stops, as under Reduce Motion (the chat's Paused). */
+  readonly still?: boolean;
   readonly className?: string;
 }
 

@@ -3,11 +3,18 @@ import { useRef } from "react";
 import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import { GLASS_MARBLE_FRAGMENT } from "./glassMarbleShader";
 import { useVoiceOrbEntrance } from "./useVoiceOrbEntrance";
-import { approach, clamp01, useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
+import { VoiceSpeakingHalo } from "./VoiceSpeakingHalo";
+import {
+  approach,
+  clamp01,
+  useVoiceShaderLoop,
+  voiceOrbHoldsStill,
+  voiceOrbToneFilter,
+} from "./voiceShaderLoop";
 
 // Glass marble, ported from Chris's Lilt (@lilt/visuals glass-marble) with its accent fixed at
 // the reference violet. Still when quiet; it swirls and swells a little with the voice and
-// shrinks while thinking.
+// shrinks while thinking; speaking wears a violet halo.
 
 /** The share of the canvas the glass spans at rest (shader: R = 0.5173). */
 const GLASS_SHARE = 0.5173;
@@ -94,6 +101,7 @@ export function GlassMarbleOrb(props: {
   readonly state: VoiceOrbState;
   readonly level: number;
   readonly size: number;
+  readonly still?: boolean;
   readonly className?: string;
 }) {
   const hostRef = useRef<HTMLSpanElement>(null);
@@ -118,6 +126,7 @@ export function GlassMarbleOrb(props: {
     width: canvasSize,
     height: canvasSize,
     stillKey: state,
+    still: voiceOrbHoldsStill(props.state, props.still),
     onFrame: ({ quad, dt, still }) => {
       const s = sim.current;
       const motion = still ? 0.3 : 1;
@@ -184,6 +193,7 @@ export function GlassMarbleOrb(props: {
         transition: "filter 250ms ease",
       }}
     >
+      <VoiceSpeakingHalo speaking={props.state === "speaking"} level={level} rgb="150, 92, 240" />
       <span
         ref={hostRef}
         style={{ position: "absolute", inset: -overflow, pointerEvents: "none" }}

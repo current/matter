@@ -4,7 +4,8 @@
  * by way of Chris's Lilt (@lilt/visuals siri-glass), keeping only what a drop centred on its own
  * needs: the drop blooms from a point, breathes and swells with the voice, and gathers its light
  * into one swirling lens while thinking. Lilt's additions: `dark` puts the light out (error) and
- * `motion` slows the strands under Reduce Motion.
+ * `motion` slows the strands under Reduce Motion. Matter's: `settle` draws the drop already out
+ * and every ramp finished (a still frame), and `light.w` carries `dark` for the shader's tint.
  */
 
 export type Vec4 = [number, number, number, number];
@@ -59,6 +60,10 @@ class Ramp {
 
   value(t: number) {
     return mix(this.from, this.to, easeInOut(clamp01((t - this.at) / THINK_TIME)));
+  }
+
+  finish() {
+    this.from = this.to;
   }
 
   set(target: number, t: number) {
@@ -131,7 +136,7 @@ export class DropEngine {
     centre: { x: number; y: number },
     scale: number,
     backdrop: number,
-    options: { dark: boolean; motion: number },
+    options: { dark: boolean; motion: number; settle?: boolean },
   ): DropFrame {
     const { motion } = options;
     const dt = this.lastClock === null ? 0 : Math.min(Math.max(clock - this.lastClock, 0), 0.1);
@@ -142,6 +147,12 @@ export class DropEngine {
       this.think.set(requested === "thinking" ? 1 : 0, clock);
     }
     this.dark.set(options.dark ? 1 : 0, clock);
+    if (options.settle) {
+      // Out long enough for every spring to rest.
+      this.summonedAt = Math.min(this.summonedAt ?? clock, clock - 3);
+      this.think.finish();
+      this.dark.finish();
+    }
     const raw = this.mode === "listening" ? this.synth.next(level, dt) : silence();
     this.drive.advance(raw, dt, motion);
     this.swirl += this.think.value(clock) * dt * motion;
@@ -199,7 +210,7 @@ export class DropEngine {
     f.phases = [0, 1, 2, 3].map((i) =>
       wrap(p[i]! + VoiceDrive.restSpeed[i]! * 1.6 * this.swirl),
     ) as Vec4;
-    f.light = [ignite, thinking, 0.07 * halfH, 0];
+    f.light = [ignite, thinking, 0.07 * halfH, this.dark.value(clock)];
     return f;
   }
 }
