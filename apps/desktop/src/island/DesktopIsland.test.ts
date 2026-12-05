@@ -91,7 +91,9 @@ describe("Matter Island document", () => {
     expect(html).toContain("#fill { fill: var(--shell-fill); }");
     expect(html).toMatch(/#rim \{[^}]*opacity: 0;/);
     expect(html).toContain(".mode-open #rim");
-    expect(html).toContain(".mode-open #body, .mode-hud #body, .mode-voice-open #body { box-shadow:");
+    expect(html).toContain(
+      ".mode-open #body, .mode-hud #body, .mode-voice-open #body { box-shadow:",
+    );
     expect(html.match(/box-shadow:(?![^;]*#000)/g)).toHaveLength(1);
   });
 });
