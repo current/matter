@@ -35,6 +35,11 @@ import {
   syncVoiceTtsPreferencesToServer,
 } from "./voiceAssistantStore";
 import type { IslandShortcutMode } from "../../../../matter/island/types";
+import type { VoiceOverlayMode } from "../../../../matter/voice-assistant/voiceOrbPanel";
+import {
+  isVoiceOrbStyle,
+  type VoiceOrbStyle,
+} from "../../../../matter/voice-assistant/voiceOrbState";
 import {
   DEFAULT_ELEVENLABS_VOICE_SETTINGS,
   type ElevenLabsTtsModel,
@@ -69,6 +74,34 @@ const SHORTCUT_OPTIONS: ReadonlyArray<{
     value: "off",
     label: msg("Off"),
     hint: msg("Open by clicking the notch"),
+  },
+];
+
+/** Lilt's names for its visuals, which Chris picks them by. */
+const ORB_STYLE_OPTIONS: ReadonlyArray<{ readonly value: VoiceOrbStyle; readonly label: string }> =
+  [
+    { value: "cloud", label: msg("Cloud") },
+    { value: "glass-marble", label: msg("Glass marble") },
+    { value: "siri-glass-drop", label: msg("Siri Glass drop") },
+    { value: "live-orb", label: msg("Live Orb") },
+    { value: "edge-glow", label: msg("Edge glow") },
+    { value: "siri-wave", label: msg("Siri wave") },
+  ];
+
+const VOICE_OVERLAY_OPTIONS: ReadonlyArray<{
+  readonly value: VoiceOverlayMode;
+  readonly label: string;
+  readonly hint: string;
+}> = [
+  {
+    value: "orb",
+    label: msg("Floating orb"),
+    hint: msg("A card with captions, Mute and End above the Dock"),
+  },
+  {
+    value: "island",
+    label: msg("Island only"),
+    hint: msg("The Siri wave in the notch, as before"),
   },
 ];
 
@@ -601,6 +634,84 @@ export function VoiceAssistantSettingsSections() {
             </Button>
           }
         />
+
+        <SettingsRow
+          title={gt`Voice Mode visual`}
+          description={gt`What Voice Mode draws above the composer and on its floating card.`}
+          control={
+            <Select
+              value={settings.voiceOrbStyle}
+              onValueChange={(value) => {
+                if (isVoiceOrbStyle(value)) updateIslandSettings({ voiceOrbStyle: value });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Voice Mode visual`}>
+                <SelectValue>
+                  {messages(
+                    (
+                      ORB_STYLE_OPTIONS.find((option) => option.value === settings.voiceOrbStyle) ??
+                      ORB_STYLE_OPTIONS[0]!
+                    ).label,
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {ORB_STYLE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {messages(option.label)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+
+        {window.desktopBridge?.island ? (
+          <SettingsRow
+            title={gt`Voice Mode over other apps`}
+            description={
+              settings.enabled
+                ? gt`While you work in another app, Voice Mode floats as a card, or stays in the notch.`
+                : gt`Matter Island is off, so Voice Mode floats as a card over other apps.`
+            }
+            control={
+              <Select
+                value={settings.enabled ? settings.voiceOverlay : "orb"}
+                disabled={!settings.enabled}
+                onValueChange={(value) => {
+                  if (value === "orb" || value === "island") {
+                    updateIslandSettings({ voiceOverlay: value });
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Voice Mode over other apps`}>
+                  <SelectValue>
+                    {messages(
+                      (
+                        VOICE_OVERLAY_OPTIONS.find(
+                          (option) =>
+                            option.value === (settings.enabled ? settings.voiceOverlay : "orb"),
+                        ) ?? VOICE_OVERLAY_OPTIONS[0]!
+                      ).label,
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {VOICE_OVERLAY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <span className="flex flex-col">
+                        <span>{messages(option.label)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {messages(option.hint)}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : null}
 
         <SettingsRow
           title={gt`Default voice routing`}

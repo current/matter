@@ -44,12 +44,18 @@ export function voiceOrbPanelActionRevealsMain(action: VoiceOrbPanelAction): boo
  * The panel shows while a Voice Mode session is open and Matter's window is not the one in
  * front; there the in-page overlay or the chat's own Voice Mode bar draws the session.
  */
+/** "Island only" needs the Island; with it off, the orb panel is all there is over other apps. */
 export function shouldShowVoiceOrbPanel(input: {
   readonly sessionOpen: boolean;
   readonly mainWindowFocused: boolean;
   readonly voiceOverlay: VoiceOverlayMode;
+  readonly islandEnabled: boolean;
 }): boolean {
-  return input.sessionOpen && !input.mainWindowFocused && input.voiceOverlay === "orb";
+  return (
+    input.sessionOpen &&
+    !input.mainWindowFocused &&
+    (input.voiceOverlay === "orb" || !input.islandEnabled)
+  );
 }
 
 export const VOICE_ORB_PANEL_WIDTH = 448;

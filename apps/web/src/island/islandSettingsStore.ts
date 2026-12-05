@@ -10,6 +10,7 @@ import {
   type VoiceAssistantSettings,
   type VoiceTtsProvider,
 } from "../../../../matter/voice-assistant/types";
+import { isVoiceOrbStyle } from "../../../../matter/voice-assistant/voiceOrbState";
 
 const STORAGE_KEY = "mattr:island:settings:v1";
 
@@ -162,6 +163,9 @@ export function normalizeIslandSettings(
       parsed.voiceOverlay === "orb" || parsed.voiceOverlay === "island"
         ? parsed.voiceOverlay
         : base.voiceOverlay,
+    voiceOrbStyle: isVoiceOrbStyle(parsed.voiceOrbStyle)
+      ? parsed.voiceOrbStyle
+      : base.voiceOrbStyle,
     voiceAssistant: normalizeVoiceAssistantSettings(parsed.voiceAssistant, base.voiceAssistant),
   };
 }

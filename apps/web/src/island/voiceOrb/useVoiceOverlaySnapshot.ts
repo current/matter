@@ -17,6 +17,7 @@ import {
   retryVoiceSession,
   useVoiceAssistantState,
 } from "../voiceAssistantStore";
+import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 
@@ -124,6 +125,7 @@ export function useVoiceOverlaySnapshot(): {
 } {
   const gt = useGT();
   const state = useVoiceAssistantState();
+  const orbStyle = useIslandSettings().voiceOrbStyle;
   const view = useVoiceSessionView();
   const stateLabel = useVoiceSessionLabel(view);
   const exception = useVoiceException(view, null);
@@ -138,6 +140,7 @@ export function useVoiceOverlaySnapshot(): {
   return {
     view,
     snapshot: {
+      orbStyle,
       orbState: voiceOrbState(view),
       level: view.level,
       label: paused ? gt({ context: "Voice Mode status" })`Paused` : stateLabel,
