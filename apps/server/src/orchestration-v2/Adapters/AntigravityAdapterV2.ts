@@ -7,6 +7,8 @@ import {
 } from "@t3tools/contracts";
 import type { SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -30,6 +32,7 @@ import {
   applyAntigravityAcpModelSelection,
   buildAntigravityPrompt,
   type AntigravityAcpRuntimeInput,
+  waitForAntigravityProfileMcpServers,
 } from "../../provider/acp/AntigravityAcpSupport.ts";
 import {
   ANTIGRAVITY_SUBAGENT_BATCH_TITLE,
@@ -47,6 +50,7 @@ import {
   antigravityApprovalOptions,
   antigravitySwarmAddChildSessionId,
   antigravitySwarmAddModel,
+  antigravityToolMayChangeOutlivingSubagents,
   antigravityToolOutlivesPrompt,
   antigravityCommandOutlivesPrompt,
   antigravitySubagentOutput,
@@ -171,6 +175,9 @@ export function makeAntigravityAcpAdapterFlavor(
         input.mcpServers.length > 0 ||
         (input.httpMcpServers?.length ?? 0) > 0 ||
         (input.acpMcpServers?.length ?? 0) > 0;
+      const spawnedAt = yield* Clock.currentTimeMillis;
+      let profileMcpChecked = profileDirectory === undefined;
+      let stopProfileMcpWait: Deferred.Deferred<void> | undefined;
       const runtime = yield* options
         .withProcess(
           Scope.close(scope, Exit.void),
@@ -231,8 +238,40 @@ export function makeAntigravityAcpAdapterFlavor(
               }),
             ),
           ),
-        prompt: (payload, promptOptions) =>
-          Effect.sync(reads.reset).pipe(Effect.andThen(runtime.prompt(payload, promptOptions))),
+        prompt: Effect.fn("AntigravityAdapterV2.prompt")(function* (
+          payload: Parameters<typeof runtime.prompt>[0],
+          promptOptions?: Parameters<typeof runtime.prompt>[1],
+        ) {
+          if (!profileMcpChecked && profileDirectory !== undefined) {
+            const stopped = yield* Deferred.make<void>();
+            stopProfileMcpWait = stopped;
+            const ready = yield* waitForAntigravityProfileMcpServers(
+              profileDirectory,
+              spawnedAt,
+            ).pipe(
+              Effect.provideService(FileSystem.FileSystem, options.fileSystem),
+              Effect.provideService(Path.Path, options.path),
+              Effect.as(true),
+              Effect.raceFirst(Deferred.await(stopped).pipe(Effect.as(false))),
+              Effect.ensuring(Effect.sync(() => (stopProfileMcpWait = undefined))),
+            );
+            if (!ready) {
+              // Stop came before the prompt reached agy, so its cancel had nothing to target.
+              if (promptOptions?.dispatched) {
+                yield* Deferred.succeed(promptOptions.dispatched, undefined);
+              }
+              return { stopReason: "cancelled" as const };
+            }
+            profileMcpChecked = true;
+          }
+          reads.reset();
+          return yield* runtime.prompt(payload, promptOptions);
+        }),
+        cancel: Effect.suspend(() =>
+          stopProfileMcpWait === undefined
+            ? Effect.void
+            : Deferred.succeed(stopProfileMcpWait, undefined),
+        ).pipe(Effect.andThen(runtime.cancel)),
         handleSessionUpdate: (handler) => {
           projectUpdate = handler;
           return runtime.handleSessionUpdate((notification) => {
@@ -362,11 +401,12 @@ export function makeAntigravityAcpAdapterFlavor(
       : {
           watchPromptOutcome: (sessionId, turnStart) =>
             watchAntigravityPromptOutcome(profileDirectory, sessionId, turnStart),
-          subagentsOutlivingPrompt: ({ sessionId, nativeTaskIds }) =>
+          subagentsOutlivingPrompt: ({ sessionId, nativeTaskIds, childSessionIds }) =>
             readAntigravityChildrenAtWork({
               profileDirectory,
               rootSessionId: sessionId,
               toolCallIds: nativeTaskIds,
+              ...(childSessionIds === undefined ? {} : { childSessionIds }),
             }),
           // Upstream's transcript reader projects child work; Matter's watcher only adds its idle proof.
           watchNativeSubagent: (input) => {
@@ -383,6 +423,7 @@ export function makeAntigravityAcpAdapterFlavor(
               ...(watcher.isIdle === undefined ? {} : { isIdle: watcher.isIdle }),
             };
           },
+          toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
           readSubagentTranscript: ({
             sessionId,
             nativeTaskId,

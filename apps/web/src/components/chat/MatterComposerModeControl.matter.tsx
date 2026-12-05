@@ -24,17 +24,17 @@ import { useComposerMenuState } from "./useComposerMenuState";
 const MODE_COPY = {
   default: {
     icon: HammerIcon,
-    label: msg("Default", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Default`,
     description: msg("Normal interactive coding"),
   },
   plan: {
     icon: ListChecksIcon,
-    label: msg("Plan", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Plan`,
     description: msg("Research, ask questions, and propose a step-by-step plan before editing"),
   },
   goal: {
     icon: TargetIcon,
-    label: msg("Goal", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Goal`,
     description: msg("Autonomous end-to-end execution until verified complete"),
   },
 } as const;
@@ -116,10 +116,10 @@ export function MatterComposerModeControl(props: {
   if (!active) return null;
   const tooltip =
     mode === "plan"
-      ? gt("Plan mode: edits wait until you approve the plan")
+      ? gt`Plan mode: edits wait until you approve the plan`
       : mode === "goal"
-        ? gt("Goal mode: works on its own until the task is verified complete")
-        : gt("Interaction mode");
+        ? gt`Goal mode: works on its own until the task is verified complete`
+        : gt`Interaction mode`;
   return (
     <span
       data-matter-mode-control=""
@@ -138,7 +138,7 @@ export function MatterComposerModeControl(props: {
                 render={
                   <ComposerControl
                     className={cn("shrink-0", active && "text-inherit hover:text-inherit")}
-                    aria-label={gt("Interaction mode: {label}", { label })}
+                    aria-label={gt`Interaction mode: ${{ label }}`}
                     data-matter-mode-trigger=""
                     disabled={disabled}
                   />
@@ -179,7 +179,7 @@ export function MatterComposerModeControl(props: {
       {active ? (
         <ComposerControl
           className="shrink-0 px-1 text-inherit hover:text-inherit"
-          aria-label={gt("Leave {label} mode", { label })}
+          aria-label={gt`Leave ${{ label }} mode`}
           data-matter-mode-clear=""
           disabled={disabled}
           onClick={onClear}
@@ -198,7 +198,7 @@ export function MatterGoalModeGlyph(props: { readonly mode: ProviderInteractionM
   return (
     <TargetIcon
       role="img"
-      aria-label={gt("Goal mode")}
+      aria-label={gt`Goal mode`}
       data-matter-goal-glyph=""
       className="size-3 shrink-0 text-warning-foreground"
     />
@@ -228,7 +228,7 @@ export function MatterComposerModePickerMenu(props: {
                   data-matter-mode-picker-trigger=""
                   data-mode={props.mode}
                   disabled={props.disabled}
-                  aria-label={gt("Interaction mode: {label}", { label })}
+                  aria-label={gt`Interaction mode: ${{ label }}`}
                   className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-64 data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
                 />
               }
@@ -247,7 +247,7 @@ export function MatterComposerModePickerMenu(props: {
           <ChevronUpIcon aria-hidden="true" className="size-3" />
         </TooltipTrigger>
         <TooltipPopup side="top">
-          {gt("Interaction mode")} · {MATTER_MODE_SHORTCUT_LABEL}
+          {gt`Interaction mode`} · {MATTER_MODE_SHORTCUT_LABEL}
         </TooltipPopup>
       </Tooltip>
       <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>

@@ -5,24 +5,24 @@ import {
   type MatterAiStatusPhase,
   type MatterAiStatusRow,
 } from "@t3tools/client-runtime/matter/ai-status";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import type { ThreadFeedRow } from "../../threads/pending-thread-feed";
 
-export const MATTER_AI_STATUS_LABELS: Record<MatterAiStatusPhase, string> = {
-  thinking: msg("Thinking", { $context: "AI status" }),
-  searching: msg("Searching", { $context: "AI status" }),
-  reading: msg("Reading", { $context: "AI status" }),
-  browsing: msg("Browsing", { $context: "AI status" }),
-  editing: msg("Editing", { $context: "AI status" }),
-  running: msg("Running command", { $context: "AI status" }),
-  delegating: msg("Delegating", { $context: "AI status" }),
-  working: msg("Working", { $context: "AI status" }),
-  writing: msg("Writing", { $context: "AI status" }),
-  input: msg("Needs your input", { $context: "AI status" }),
-  compacting: msg("Compacting", { $context: "AI status" }),
-  setup: msg("Setting up worktree", { $context: "AI status" }),
+export const MATTER_AI_STATUS_LABELS: Record<MatterAiStatusPhase, string | Msg> = {
+  thinking: msg({ context: "AI status" })`Thinking`,
+  searching: msg({ context: "AI status" })`Searching`,
+  reading: msg({ context: "AI status" })`Reading`,
+  browsing: msg({ context: "AI status" })`Browsing`,
+  editing: msg({ context: "AI status" })`Editing`,
+  running: msg({ context: "AI status" })`Running command`,
+  delegating: msg({ context: "AI status" })`Delegating`,
+  working: msg({ context: "AI status" })`Working`,
+  writing: msg({ context: "AI status" })`Writing`,
+  input: msg({ context: "AI status" })`Needs your input`,
+  compacting: msg({ context: "AI status" })`Compacting`,
+  setup: msg({ context: "AI status" })`Setting up worktree`,
 };
 
 /** Native stand-ins for RareUI's drawn icons; `input` is an amber dot, not a symbol. */

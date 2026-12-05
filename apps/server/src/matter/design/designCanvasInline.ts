@@ -15,12 +15,16 @@ import {
   isDesignKeyframesName,
   mergeDesignKeyframes,
 } from "@t3tools/shared/matterDesign/designCanvasMotion";
+import {
+  designBreakpointStyleAttribute,
+  designBreakpointWidthOfAttribute,
+} from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { drawFormControls } from "./designCanvasFormControls.ts";
 
 /**
- * Stylesheets resolve once, on import, into one inline style per element. `@keyframes` become
- * the frame's keyframes and `:hover` rules hover styles on the layers they reach; other live
- * rules (focus, pseudo-elements, unknown media) are dropped and reported back.
+ * Stylesheets resolve once, on import, into inline styles: `@keyframes` become the frame's, `:hover`
+ * rules hover styles, max-width queries narrower than the frame `data-bp-style-N` overrides; other
+ * live rules (focus, pseudo-elements, unknown media) are dropped and reported back.
  */
 
 type ElementNode = {
@@ -42,6 +46,8 @@ type CascadedDeclaration = {
   important: boolean;
   specificity: number;
   order: number;
+  /** The rule applies where the frame renders at this width or narrower (Infinity: always). */
+  below: number;
 };
 
 const MAX_REPORTED = 30;
@@ -215,6 +221,31 @@ function evaluateMedia(params: string, width: number, height: number): boolean |
   return any;
 }
 
+const lengthInPixels = (value: string) => {
+  const match = /^(\d*\.?\d+)(px|em|rem)$/.exec(value.trim());
+  return match ? Number(match[1]) * (match[2] === "px" ? 1 : 16) : null;
+};
+
+/**
+ * The width a query applies at and below when it is exactly one max-width (`(max-width: 768px)`,
+ * `screen and (max-width: 48em)`, `(width <= 768px)`; for `@container` an optional name first),
+ * else null.
+ */
+function maxWidthQuery(params: string, container: boolean): number | null {
+  let text = params.trim().toLowerCase();
+  if (container) text = text.replace(/^[a-z_][a-z0-9_-]*\s+(?=\()/, "");
+  else text = text.replace(/^(?:only\s+)?(?:screen|all)\s+and\s+/, "");
+  const match =
+    /^\(\s*max-width\s*:\s*([^)]+?)\s*\)$/.exec(text) ??
+    /^\(\s*(?:inline-size|width)\s*<=\s*([^)]+?)\s*\)$/.exec(text) ??
+    (container ? /^\(\s*max-inline-size\s*:\s*([^)]+?)\s*\)$/.exec(text) : null);
+  const width = match ? lengthInPixels(match[1]!) : null;
+  return width === null || width < 1 ? null : Math.floor(width);
+}
+
+/** Whether a media query reads the viewport's width. */
+const readsWidth = (params: string) => /(?:^|[\s(])(?:min-|max-)?width\b/i.test(params);
+
 export function parseDeclarations(source: string): Declaration[] {
   if (!source.trim()) return [];
   const root = postcss.parse(`a{${source}}`);
@@ -287,6 +318,8 @@ export type InlinedDesign = {
   layers: DesignLayerTree;
   /** Declarations matched by html, body and :root, applied to the frame itself. */
   frameDeclarations: string;
+  /** What those rules change at each narrower width, from max-width queries, widest first. */
+  frameBreakpointDeclarations: { width: number; style: string }[];
   /** The stylesheet's `@keyframes` rules, sanitized; a later rule of the same name wins. */
   keyframes: DesignKeyframes[];
   dropped: string[];
@@ -474,6 +507,8 @@ export function inlineDesignStyles(input: {
    * selectors match that tag, as they would in the HTML the design was written in.
    */
   sourceTags?: ReadonlyMap<string, string>;
+  /** The frame's breakpoint widths: media queries that would differ there are reported. */
+  breakpoints?: readonly number[];
 }): InlinedDesign {
   const dropped: string[] = [];
   const report = (message: string) => {
@@ -525,6 +560,8 @@ export function inlineDesignStyles(input: {
     { self: CascadedDeclaration[]; group: CascadedDeclaration[] }
   >();
   const anchors = new Set<ElementNode>();
+  /** Widths narrower than the frame that max-width rules apply at, widest first once sorted. */
+  const tiers = new Set<number>();
   let keyframes: DesignKeyframes[] = [];
   let order = 0;
   let remBase = 16;
@@ -571,12 +608,13 @@ export function inlineDesignStyles(input: {
           important: declaration.important === true,
           specificity,
           order: order++,
+          below: Infinity,
         });
       }
     }
   };
 
-  const applyRule = (rule: Rule) => {
+  const applyRule = (rule: Rule, below: number) => {
     const declarations = rule.nodes.filter((node): node is Declaration => node.type === "decl");
     for (const selectorText of rule.selectors) {
       let parsed: Selector[][];
@@ -598,6 +636,12 @@ export function inlineDesignStyles(input: {
         }
         const specificity = specificityOf(selector);
         if (hover && "target" in hover) {
+          if (below !== Infinity) {
+            report(
+              `Dropped "${selectorText}" under a ${below}px max-width query: a hover state is the same at every width`,
+            );
+            continue;
+          }
           applyHoverRule(selectorText, hover, specificity, declarations);
           continue;
         }
@@ -624,24 +668,52 @@ export function inlineDesignStyles(input: {
               important: declaration.important === true,
               specificity,
               order: order++,
+              below,
             });
           }
         }
       }
     }
   };
-  const visit = (children: readonly ChildNode[]) => {
+  const visit = (children: readonly ChildNode[], below: number) => {
     for (const node of children) {
-      if (node.type === "rule") applyRule(node);
+      if (node.type === "rule") applyRule(node, below);
       else if (node.type === "atrule") {
         const at = node as AtRule;
         const name = at.name.toLowerCase();
-        if (name === "media") {
+        const maxWidth =
+          name === "media" || name === "container"
+            ? maxWidthQuery(at.params, name === "container")
+            : null;
+        if (maxWidth !== null) {
+          // Desktop-first: the frame's width is the base, narrower widths are overrides.
+          if (maxWidth >= input.width) visit(at.nodes ?? [], below);
+          else {
+            const narrowest = Math.min(below, maxWidth);
+            tiers.add(narrowest);
+            visit(at.nodes ?? [], narrowest);
+          }
+        } else if (name === "container")
+          report(
+            `Dropped @container ${at.params}: only a single (max-width: Npx) query becomes a breakpoint override`,
+          );
+        else if (name === "media") {
           const result = evaluateMedia(at.params, input.width, input.height);
           if (result === null)
             report(`Dropped @media ${at.params}: cannot be evaluated for a fixed frame`);
-          else if (result) visit(at.nodes ?? []);
-        } else if (name === "supports" || name === "layer") visit(at.nodes ?? []);
+          else {
+            if (
+              readsWidth(at.params) &&
+              (input.breakpoints ?? []).some(
+                (width) => evaluateMedia(at.params, width, input.height) !== result,
+              )
+            )
+              report(
+                `@media ${at.params} was ${result ? "applied" : "left out"} as at the frame's ${input.width}px width at every breakpoint; write desktop-first @media (max-width: Npx) rules for narrower widths`,
+              );
+            if (result) visit(at.nodes ?? [], below);
+          }
+        } else if (name === "supports" || name === "layer") visit(at.nodes ?? [], below);
         else if (name === "font-face")
           report("Dropped @font-face: use design_add_font or design_import_asset");
         else if (name === "import")
@@ -664,28 +736,19 @@ export function inlineDesignStyles(input: {
       });
     }
     remBase = rootFontSize(sheet.nodes, input.width, input.height) ?? 16;
-    visit(sheet.nodes);
+    visit(sheet.nodes, Infinity);
   }
+  const widths = [...tiers].toSorted((a, b) => b - a);
 
-  const cascade = (element: ElementNode, inline: string) => {
-    const fromRules = (matched.get(element) ?? []).toSorted(
-      (a, b) => a.specificity - b.specificity || a.order - b.order,
-    );
-    const own: CascadedDeclaration[] = [];
-    for (const declaration of parseDeclarations(inline)) {
-      const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
-      if ("reason" in safe) {
-        report(`Dropped inline ${declaration.prop}: ${safe.reason}`);
-        continue;
-      }
-      own.push({
-        property: declaration.prop,
-        value: safe.value,
-        important: declaration.important === true,
-        specificity: Number.MAX_SAFE_INTEGER,
-        order: order++,
-      });
-    }
+  /** The element's effective declarations where the frame renders at `width`. */
+  const resolve = (
+    element: ElementNode,
+    own: readonly CascadedDeclaration[],
+    width: number,
+  ): Map<string, CascadedDeclaration> => {
+    const fromRules = (matched.get(element) ?? [])
+      .filter((item) => width <= item.below)
+      .toSorted((a, b) => a.specificity - b.specificity || a.order - b.order);
     const ordered = [
       ...fromRules.filter((item) => !item.important),
       ...own.filter((item) => !item.important),
@@ -699,7 +762,43 @@ export function inlineDesignStyles(input: {
       last.delete(key);
       last.set(key, item);
     }
-    return serialize([...last.values()]);
+    return last;
+  };
+  /**
+   * The element's style at the frame's width, and what changes at each narrower max-width
+   * (only declarations that differ from the next wider width, so overrides stay small).
+   */
+  const cascade = (element: ElementNode, inline: string) => {
+    const own: CascadedDeclaration[] = [];
+    for (const declaration of parseDeclarations(inline)) {
+      const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
+      if ("reason" in safe) {
+        report(`Dropped inline ${declaration.prop}: ${safe.reason}`);
+        continue;
+      }
+      own.push({
+        property: declaration.prop,
+        value: safe.value,
+        important: declaration.important === true,
+        specificity: Number.MAX_SAFE_INTEGER,
+        order: order++,
+        below: Infinity,
+      });
+    }
+    let previous = resolve(element, own, input.width);
+    const style = serialize([...previous.values()]);
+    const overrides = new Map<number, string>();
+    if (matched.get(element)?.some((item) => item.below !== Infinity))
+      for (const width of widths) {
+        const current = resolve(element, own, width);
+        const changed = [...current].filter(([key, item]) => {
+          const wider = previous.get(key);
+          return wider === undefined || serialize([wider]) !== serialize([item]);
+        });
+        if (changed.length > 0) overrides.set(width, serialize(changed.map(([, item]) => item)));
+        previous = current;
+      }
+    return { style, overrides };
   };
 
   const layers: DesignLayerTree = {
@@ -707,7 +806,7 @@ export function inlineDesignStyles(input: {
     nodes: input.layers.nodes.map((layer) => {
       if (layer.type === "text") return layer;
       const element = byId.get(layer.id)!;
-      const style = cascade(element, layer.attributes.style ?? "");
+      const { style, overrides } = cascade(element, layer.attributes.style ?? "");
       const { style: _previous, ...attributes } = layer.attributes;
       const motion = hoverAttributes(
         attributes,
@@ -715,13 +814,27 @@ export function inlineDesignStyles(input: {
         anchors.has(element),
         (from, written) => cascadeHover(from, written, remBase, report),
       );
-      return { ...layer, attributes: style ? { ...motion, style } : motion };
+      const sized = breakpointAttributes(motion, overrides, (written, width) =>
+        cascadeHover([], written, remBase, report, `${width}px breakpoint`),
+      );
+      return { ...layer, attributes: style ? { ...sized, style } : sized };
     }),
   };
-  const frameDeclarations = [cascade(html, ""), cascade(body, "")].filter(Boolean).join(";");
+  const root = [cascade(html, ""), cascade(body, "")];
+  const frameDeclarations = root
+    .map((item) => item.style)
+    .filter(Boolean)
+    .join(";");
   return {
     layers: drawFormControls(layers, frameDeclarations),
     frameDeclarations,
+    frameBreakpointDeclarations: widths.flatMap((width) => {
+      const style = root
+        .flatMap((item) => item.overrides.get(width) ?? [])
+        .filter(Boolean)
+        .join(";");
+      return style ? [{ width, style }] : [];
+    }),
     keyframes: limitKeyframes(keyframes, report),
     dropped,
   };
@@ -754,23 +867,52 @@ function hoverAttributes(
   return result;
 }
 
+/**
+ * A layer's breakpoint overrides: what max-width rules change at each width, under the
+ * overrides written on the layer itself (as inline styles beat rules), each value sanitized.
+ */
+function breakpointAttributes(
+  attributes: Readonly<Record<string, string>>,
+  fromRules: ReadonlyMap<number, string>,
+  sanitize: (written: string, width: number) => string,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, value] of Object.entries(attributes))
+    if (designBreakpointWidthOfAttribute(name) === null) result[name] = value;
+  const names = new Set([
+    ...[...fromRules.keys()].map(designBreakpointStyleAttribute),
+    ...Object.keys(attributes).filter((name) => designBreakpointWidthOfAttribute(name) !== null),
+  ]);
+  for (const name of names) {
+    const width = designBreakpointWidthOfAttribute(name)!;
+    const style = sanitize(
+      [fromRules.get(width), attributes[name]].filter((part) => part?.trim()).join(";"),
+      width,
+    );
+    if (style) result[name] = style;
+  }
+  return result;
+}
+
 function cascadeHover(
   fromRules: readonly CascadedDeclaration[],
   written: string,
   remBase: number,
   report: (message: string) => void,
+  /** What the attribute is, as reports name it. */
+  what = "hover",
 ): string {
   const own: CascadedDeclaration[] = [];
   let declarations: Declaration[] = [];
   try {
     declarations = parseDeclarations(written);
   } catch {
-    report("Dropped a hover style that is not valid inline CSS");
+    report(`Dropped a ${what} style that is not valid inline CSS`);
   }
   for (const declaration of declarations) {
     const safe = sanitizeDeclarationValue(declaration.prop, declaration.value, remBase);
     if ("reason" in safe) {
-      report(`Dropped hover ${declaration.prop}: ${safe.reason}`);
+      report(`Dropped ${what} ${declaration.prop}: ${safe.reason}`);
       continue;
     }
     own.push({
@@ -779,6 +921,7 @@ function cascadeHover(
       important: false,
       specificity: 0,
       order: 0,
+      below: Infinity,
     });
   }
   const last = new Map<string, CascadedDeclaration>();

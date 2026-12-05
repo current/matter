@@ -23,15 +23,26 @@ html[data-matter-native] {
   /* The composer shelf, used as the recessed well. */
   --mla-well: #f3f3f5;
   --mla-well-line: rgb(0 0 0 / 6%);
+  /* A well's hairline and its top inner shade; split wells take the shade alone. */
+  --mla-well-depth: inset 0 1px 2px rgb(0 0 0 / 5%);
+  --mla-well-shadow: inset 0 0 0 1px var(--mla-well-line), var(--mla-well-depth);
   --mla-hover: rgb(0 0 0 / 5%);
+  /* A status glyph's round well: its tone's share (toasts, banners, notices, error rows). */
+  --mla-tone-tint: 15%;
+  /* A selected list row: the Timeline sidebar's tint. */
+  --mla-selected: color-mix(in srgb, var(--foreground) 9%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
   /* A push button on the card, like the composer's controls. */
   --mla-button: #ffffff;
   --mla-button-ring: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(20 22 30 / 9%);
+  /* What the shared push button fills with (Push buttons, below). */
+  --mla-push: var(--mla-button);
   --mla-col: 700px;
+  /* Where a work row's text starts, past its glyph lane: expanded detail hangs here. */
+  --mla-rail: 26px;
 }
 
-html.dark[data-matter-look="a"] {
+html.dark[data-matter-native] {
   --mla-ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
   --mla-ink-3: color-mix(in srgb, var(--foreground) 52%, transparent);
   --mla-card: #1c1c1c;
@@ -40,10 +51,27 @@ html.dark[data-matter-look="a"] {
   --mla-line: rgb(255 255 255 / 7%);
   --mla-well: #101010;
   --mla-well-line: rgb(255 255 255 / 6%);
+  /* Dark grounds need a stronger tint for the well to register. */
+  --mla-tone-tint: 24%;
   --mla-hover: rgb(255 255 255 / 6%);
+  --mla-selected: color-mix(in srgb, var(--foreground) 11%, transparent);
   --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
   --mla-button: #2a2a2a;
   --mla-button-ring: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 0 0 0.5px rgb(0 0 0 / 50%);
+}
+
+/* In a dark dialog, alert or sheet a grouped list is a light tint of its surface (--mnpa-group,
+   native-pages-account.css, over the same popups), so the push buttons on its rows take a lighter
+   fill to rise above it. */
+html.dark[data-matter-native]
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"])
+  :is(
+    [data-matter-device-list],
+    [data-matter-permission-checklist],
+    [data-matter-bg-task],
+    [data-mns-host-check]
+  ) {
+  --mla-push: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 /* Custom themes keep their own surfaces. */
@@ -58,7 +86,7 @@ html[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
 
 @media (min-width: 768px) {
   html[data-matter-native]
-    [data-slot="sidebar-wrapper"]:has(> [data-mla-settings])
+    [data-slot="sidebar-wrapper"][data-matter-settings-host]
     > :is(
       [data-slot="sidebar"],
       [data-sidebar-control],
@@ -213,7 +241,7 @@ html[data-matter-native] .mla-pane {
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
   outline: none;
 }
-html.dark[data-matter-look="a"] .mla-pane {
+html.dark[data-matter-native] .mla-pane {
   border-color: rgb(255 255 255 / 6%);
 }
 
@@ -316,6 +344,17 @@ html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] {
 html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].py-3 {
   padding-block: 10px;
 }
+/* A row carrying a block under it (a preview, an inline field) closes on the block with the
+   row's side inset. */
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 {
+  padding-block: 10px 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 > .pb-2:last-child {
+  padding-bottom: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-row"].pb-1 > .mb-2:last-child {
+  margin-bottom: 0;
+}
 html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] h3 {
   font-size: 13px;
   font-weight: 400;
@@ -332,8 +371,8 @@ html[data-matter-native] [data-mla-settings] [data-slot="settings-row"] p.text-x
 
 /* Value controls on the right: popup buttons and push buttons. */
 html[data-matter-native] [data-mla-settings] [data-slot="select-trigger"]:not(.border-transparent) {
-  min-height: 24px;
-  height: 24px;
+  min-height: 28px;
+  height: 28px;
   padding-inline: 9px 6px;
   border-color: transparent;
   border-radius: 6px;
@@ -349,11 +388,30 @@ html[data-matter-native]
 
 html[data-matter-native]
   [data-mla-settings]
-  [data-slot="button"]:is(.border-input, .bg-background) {
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive-outline"]),
+html[data-matter-native] [data-mla-settings] [data-mns-push] {
   border-color: transparent;
   border-radius: 6px;
-  background: var(--mla-button);
+  background: var(--mla-push);
   box-shadow: var(--mla-button-ring);
+}
+
+/* One push button size across settings rows and section headers, whatever size upstream picked:
+   the pop-ups' and fields' 28px. */
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-slot="settings-row"], [data-settings-scroll-target])
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="default"],
+    [data-variant="secondary"]
+  ):not([data-size]),
+html[data-matter-native] [data-mla-settings] [data-mns-push] {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
 }
 
 /* Folded sections: a disclosure row. */
@@ -489,21 +547,9 @@ html[data-matter-native] [data-timeline-row-kind="work"] [data-tool-group-scroll
   border-radius: 0;
 }
 
-/* Expanded detail hangs on the row's text rail; command output sits in a recessed well. */
+/* Expanded detail hangs on the row's text rail; native-worklog.css wells tool bodies. */
 html[data-matter-native] [data-work-entry-id] [data-v2-item-inspector] {
-  margin-inline-start: 26px;
-}
-html[data-matter-native] [data-v2-item-inspector] > .font-mono:has(> pre) {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
-}
-html[data-matter-native] [data-v2-item-inspector] > .font-mono > pre {
-  font-size: 11.5px;
-  line-height: 17px;
+  margin-inline-start: var(--mla-rail);
 }
 
 /* ---------- Request and approval cards: grouped panels ---------- */
@@ -518,6 +564,14 @@ html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] {
   background: var(--mla-card);
   box-shadow: var(--mla-card-shadow);
 }
+/* The glyph's ink keeps the trailing 14px inset: the 14px glyph is centred in a size-6 slot
+   and lucide leaves 3 of its 24 units (stroke included) blank at the edge. */
+html[data-matter-native]
+  [data-v2-item-type="approval_request"][role="group"]:has(
+    > div:first-child > div:first-child > span:first-child
+  ) {
+  padding-inline-start: calc(14px - (var(--spacing) * 6 - 14px) / 2 - 14px * 3 / 24);
+}
 html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:first-child {
   align-items: center;
 }
@@ -525,14 +579,14 @@ html[data-matter-native] [data-v2-item-type="approval_request"] [data-approval-d
   padding: 8px 10px;
   border-radius: 7px;
   background: var(--mla-well);
-  box-shadow:
-    inset 0 0 0 1px var(--mla-well-line),
-    inset 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: var(--mla-well-shadow);
   font-size: 12px;
   line-height: 18px;
 }
 html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] > div:last-child {
+  container: mla-approval / inline-size;
   gap: 10px;
+  margin-block-start: 0;
   margin-inline-start: 30px;
   padding-bottom: 0;
   font-size: 13px;
@@ -565,35 +619,311 @@ html[data-matter-native]
   display: none;
 }
 
-/* Push buttons, primary rightmost. */
-html[data-matter-native] [data-v2-item-type="approval_request"] [data-matter-approval-action] {
+/* Too narrow for the status and every choice: the status takes its own line and the choices
+   stay together on the trailing edge. */
+@container mla-approval (max-width: 380px) {
+  html[data-matter-native]
+    [data-v2-item-type="approval_request"][role="group"]
+    > div:last-child
+    > div {
+    justify-content: flex-end;
+  }
+  html[data-matter-native]
+    [data-v2-item-type="approval_request"][role="group"]
+    > div:last-child
+    > div
+    > span:first-child {
+    flex-basis: 100%;
+  }
+}
+
+/* An icon-only choice (the composer's More) is a square push button. */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action][data-size="icon-xs"] {
+  inline-size: 24px;
+  padding-inline: 0;
+}
+
+/* Approvals: primary rightmost, in timeline and child-thread approvals alike. */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action=""] {
+  order: 1;
+  margin-inline-start: auto;
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="decline"] {
+  order: 2;
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"] {
+  order: 3;
+}
+
+/* ======================================================================================
+   Push buttons: one Mac push button for every surface
+   ====================================================================================== */
+
+/* Every surface is listed by its own hook rather than a new one in upstream files; add new ones to
+   every list below (rest, ::before, hover hold, pressed, focus). Each comma-separated selector keeps the specificity its area file's overrides were
+   written against, so members of one :is() must share one (all (0,2,0) in the first); a member
+   with another gets its own selector. Settings' row buttons (above) stay apart: they take
+   the settings fields' 28px. */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ),
+html[data-matter-native] [data-matter-pr-push],
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]),
+html[data-matter-native] [data-matter-file-unavailable] > button {
   height: 24px;
-  padding: 0 12px;
+  padding-inline: 12px;
   border-radius: 6px;
-  background: var(--mla-button);
+  background: var(--mla-push);
   box-shadow: var(--mla-button-ring);
   color: var(--mla-ink);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none !important;
 }
+/* Upstream Buttons: no border, no inner highlight, never shorter than the push button. */
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
-  [data-matter-approval-action]:not([data-slot="button"]):is(:hover, :focus-visible) {
-  background-color: color-mix(in srgb, var(--mla-button) 92%, var(--foreground));
-}
-html[data-matter-native] [data-matter-approval-action=""] {
-  order: 1;
-  margin-inline-start: auto;
-}
-html[data-matter-native] [data-matter-approval-action="decline"] {
-  order: 2;
+  :is(
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ),
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel] ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"],
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]) {
+  min-height: 24px;
+  border-color: transparent;
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
-  [data-matter-approval-action="accept"]:not([data-slot="button"]) {
-  order: 3;
-  background: var(--mk-accent);
+  :is(
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  )::before,
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]::before,
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]::before,
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"])::before,
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size])::before {
+  display: none;
+}
+html[data-matter-native] [data-matter-file-unavailable] > button {
+  border-color: transparent;
+}
+/* Like macOS, hover and keyboard focus leave the fill as it is (focus shows only its ring, below);
+   these hold it over the area files' own hover tints (chat-cards.css). */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ):is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native] [data-matter-pr-push]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-file-unavailable]
+  > button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--mla-push);
+}
+
+/* Pressed: the fill steps toward the ink while the button is held (darker in light, lighter in
+   dark), as an NSButton's bezel does, and a pull-down stays pressed while its menu is open. Settings'
+   row buttons (above) join here. */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native] [data-matter-pr-push]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-file-unavailable]
+  > button:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-mla-settings]
+  :is(
+    [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive-outline"]),
+    [data-mns-push],
+    [data-slot="settings-row"]
+      :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"],
+    [data-slot="select-trigger"][data-variant="default"]
+  ):active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action][data-popup-open]:not(:disabled),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"][data-popup-open],
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="select-trigger"][data-variant="default"][data-popup-open] {
+  background: color-mix(in srgb, var(--mla-push) 88%, var(--foreground));
+  /* The bezel changes, the button doesn't move: no press shrink (button.tsx). */
+  scale: none;
+}
+/* Approvals too: the fill switches rather than fades, and the press doesn't shrink (chat-cards.css). */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action] {
+  transition-property: border-color, color, opacity;
+}
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action]:active:not(:disabled, [aria-disabled="true"]) {
+  transform: none;
+}
+
+/* The default choice is the accent's, in the fill white words read on (--mla-accent-fill,
+   native-contrast.css). */
+html[data-matter-native]
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"],
+html[data-matter-native] [data-matter-feed-card="ask"] [data-slot="button"][data-variant="default"],
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"] {
+  background: var(--mla-accent-fill);
   box-shadow:
     inset 0 0.5px 0 rgb(255 255 255 / 18%),
     0 0 0 0.5px rgb(0 0 0 / 12%),
@@ -601,15 +931,199 @@ html[data-matter-native]
   color: #fff;
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
-  [data-matter-approval-action="accept"]:not([data-slot="button"]):is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--mk-accent) 88%, black);
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--mla-accent-fill);
 }
 html[data-matter-native]
-  [data-v2-item-type="approval_request"]
-  [data-matter-approval-action]:focus-visible {
+  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  [data-matter-approval-action="accept"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]) {
+  /* Darker only, so white words gain contrast while held. */
+  background: color-mix(in srgb, var(--mla-accent-fill) 84%, black);
+  scale: none;
+}
+/* A dialog footer's or Settings' primary (default or destructive) keeps upstream's fill and follows
+   the same rule beside its push buttons: hover and focus hold it, pressed darkens it. */
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="default"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="default"] {
+  --mla-primary-fill: var(--primary);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="destructive"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="destructive"] {
+  --mla-primary-fill: var(--destructive);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ :is([data-variant="default"], [data-variant="destructive"]):is(:hover, :focus-visible):not(
+    :disabled
+  ),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled) {
+  background-color: var(--mla-primary-fill);
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ :is([data-variant="default"], [data-variant="destructive"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"]):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  border-color: color-mix(in srgb, var(--mla-primary-fill) 84%, black);
+  background-color: color-mix(in srgb, var(--mla-primary-fill) 84%, black);
+  scale: none;
+}
+
+/* Focus: the field ring outside the push button, 1px clear of it, so an accent button's fill keeps
+   its edge and no button looks wider or narrower than its neighbour. */
+html[data-matter-native]
+  :is(
+    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+      [data-matter-approval-action],
+    [data-v2-item-type="thread_created"] [data-slot="button"],
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-update-run] [data-variant="outline"],
+    [data-mns-host-check] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"],
+    [data-matter-bg-task] [data-slot="button"],
+    [data-matter-guest-link] [data-slot="button"],
+    [data-slot="dialog-footer"] [data-mns-cancel],
+    [data-slot="alert-dialog-footer"] [data-mns-cancel]
+  ):focus-visible,
+html[data-matter-native] [data-matter-pr-push]:focus-visible,
+html[data-matter-native]
+  [data-slot="dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:focus-visible,
+html[data-matter-native]
+  [data-slot="alert-dialog-footer"]
+  [data-mns-cancel]
+  ~ [data-variant="outline"]:focus-visible,
+html[data-matter-native]
+  [data-matter-feed-card="ask"]
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
+html[data-matter-native]
+  :is(
+    [data-v2-item-type="handoff_request"],
+    [data-v2-item-type="link_request"],
+    [data-v2-item-type="secret_request"],
+    [data-v2-item-type="feedback_request"]
+  )
+  [data-slot="button"]:not([data-size]):focus-visible,
+html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
+  outline: 3px solid var(--mla-focus);
+  outline-offset: 1px;
+}
+/* A Mac alert's buttons (native-overlays.css) take the same ring in place of upstream's, which
+   drew inside, so the focused button's fill looked narrower than its neighbour's. */
+@media (min-width: 640px) {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"])
+    :is(
+      [data-slot="button"],
+      [data-slot="dialog-close"],
+      [data-slot="alert-dialog-close"]
+    ):focus-visible {
+    outline: 3px solid var(--mla-focus);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+}
+
+/* ======================================================================================
+   Toolbar chips: one Mac toolbar button for page headers, list toolbars and Settings' back
+   ====================================================================================== */
+
+/* The kit's fill and hairline at the toolbar's height (--mla-chip-h, set per toolbar). Surfaces
+   join these lists by their own hooks; their area files keep only size and type: page headers and
+   list toolbars in native-pages.css, the drill-in pages' back chip in native-settings-4.css. */
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ),
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"],
+html[data-matter-native] .mla-pane-back {
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ):is(:hover, [data-pressed], [data-popup-open]),
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:hover:not(:disabled),
+html[data-matter-native] .mla-pane-back:hover {
+  background: var(--mk-fill-hover);
+  color: var(--foreground);
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ):focus-visible,
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:focus-visible,
+html[data-matter-native] .mla-pane-back:focus-visible {
+  border-color: var(--mk-field-focus);
   outline: none;
-  box-shadow: 0 0 0 3px var(--mla-focus);
+  box-shadow: 0 0 0 3px var(--mk-field-ring);
 }
 
 /* ======================================================================================
@@ -628,8 +1142,10 @@ html[data-matter-native]
   font-size: 13px;
 }
 
-html[data-matter-native] :is([data-slot="menu-popup"], .mk-menu) > *,
-html[data-matter-native] [data-slot="select-list"] {
+/* A kit menu holds its rows directly, so it takes the inset itself. */
+html[data-matter-native] [data-slot="menu-popup"] > *,
+html[data-matter-native] [data-slot="select-list"],
+html[data-matter-native] .mk-menu {
   padding: 5px;
 }
 
@@ -661,6 +1177,31 @@ html[data-matter-native]
   width: 15px;
   height: 15px;
   color: var(--mla-ink-2);
+}
+
+/* A menu that mixes glyph rows with text-only rows keeps one label column, as macOS menus do:
+   a text-only row (label, detail and shortcut only) gets an empty slot the glyph's width. A
+   submenu row's trailing chevron is its only element when it has no glyph. Inset rows already
+   pad for the column. */
+html[data-matter-native]
+  :is([data-slot="menu-popup"], [data-slot="menu-sub-content"]):has(
+    [data-slot="menu-item"] > :is(svg, img):first-child,
+    [data-slot="menu-sub-trigger"] > :is(svg, img):first-child:not(:last-child)
+  )
+  :is(
+    [data-slot="menu-item"]:not(
+      [data-inset],
+      :has(> :not([data-slot="menu-item-label"], [data-slot="menu-item-detail"], kbd))
+    ),
+    [data-slot="menu-sub-trigger"]:not(
+      [data-inset],
+      :has(> :not([data-slot="menu-item-label"], [data-slot="menu-item-detail"], kbd, :last-child))
+    )
+  )::before {
+  content: "";
+  width: 15px;
+  flex: none;
+  margin-inline: -2px;
 }
 
 html[data-matter-native] :is([data-slot="menu-shortcut"], .mk-menu-hint) {
@@ -711,12 +1252,16 @@ html[data-matter-native]
   width: 20px;
   height: 20px;
 }
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
 html[data-matter-native]
   [data-slot="command-dialog-popup"]
   > div:first-child:has([data-slot="autocomplete-input"]),
 html[data-matter-native]
   [data-slot="command-dialog-popup"]
-  div:has(> [data-slot="autocomplete-input"], > div > [data-slot="autocomplete-input"]) {
+  div:where([data-slot="command-dialog-popup"] *):has(
+    > [data-slot="autocomplete-input"],
+    > div > [data-slot="autocomplete-input"]
+  ) {
   border-bottom-color: var(--mla-line);
 }
 

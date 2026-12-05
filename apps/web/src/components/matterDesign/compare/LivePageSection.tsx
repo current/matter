@@ -32,7 +32,7 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
   const invalid = draft !== null && draft.trim() !== "" && liveUrlFromInput(draft) === null;
   // A draft (a mistyped one too) clears with the same ×, so an error never hides the way out.
   const clearable = !readOnly && (draft !== null ? draft !== "" : saved !== null);
-  const clearLabel = saved ? gt("Remove live page") : gt("Clear");
+  const clearLabel = saved ? gt`Remove live page` : gt`Clear`;
   const save = (liveUrl: string | null) =>
     void editor.run({ kind: "layout", frames: [{ id: frameId, liveUrl }] });
   const commit = (text: string) => {
@@ -43,7 +43,7 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
     save(next === "" ? null : next);
   };
   return (
-    <InspectorSection title={gt("Live page")}>
+    <InspectorSection title={gt`Live page`}>
       <span
         className={cn(
           INSPECTOR_FIELD_CLASS_NAME,
@@ -52,12 +52,12 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
         data-invalid={invalid ? "" : undefined}
       >
         <input
-          aria-label={gt("Live page URL or route")}
+          aria-label={gt`Live page URL or route`}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
           className={INSPECTOR_INPUT_CLASS_NAME}
           disabled={readOnly}
-          placeholder={gt("/route or http://…")}
+          placeholder={gt`/route or http://…`}
           spellCheck={false}
           value={value}
           onChange={(event) => setDraft(event.target.value)}
@@ -99,17 +99,17 @@ export function LivePageSection({ model }: { model: InspectorModel }) {
       </span>
       {invalid ? (
         <p id={errorId} className="-mt-1 text-2xs text-destructive-foreground/90">
-          {gt("Use http://, https:// or a /route.")}
+          {gt`Use http://, https:// or a /route.`}
         </p>
       ) : null}
       <InspectorActionRow
-        label={gt("Compare with build")}
+        label={gt`Compare with build`}
         disabled={!saved || !compare}
         onClick={() => compare?.(frameId)}
       />
       {saved && !compare ? (
         <p className="text-xs text-muted-foreground">
-          {gt("Open this canvas beside a chat to compare it with the chat's preview.")}
+          {gt`Open this canvas beside a chat to compare it with the chat's preview.`}
         </p>
       ) : null}
     </InspectorSection>

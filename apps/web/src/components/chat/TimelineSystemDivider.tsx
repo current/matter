@@ -18,6 +18,7 @@ export function TimelineSystemDivider(props: {
   const content = (
     <>
       <span
+        data-matter-system-divider-label=""
         className={cn(
           "inline-flex items-baseline gap-1.5 align-baseline font-medium",
           props.wrapDetail && "shrink-0 whitespace-nowrap",
@@ -28,6 +29,7 @@ export function TimelineSystemDivider(props: {
       </span>
       {props.detail ? (
         <span
+          data-matter-system-divider-detail={props.wrapDetail ? "wrap" : ""}
           className={cn(
             "min-w-0 opacity-70",
             props.wrapDetail ? "ml-1.5 wrap-anywhere" : "inline-flex items-center",
@@ -50,7 +52,11 @@ export function TimelineSystemDivider(props: {
         props.tone === "danger" && "text-destructive",
       )}
     >
-      <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
+      <span
+        aria-hidden="true"
+        data-matter-system-divider-rule=""
+        className="h-px flex-1 bg-border/70"
+      />
       {props.onAction ? (
         <SharedTooltipTrigger
           render={
@@ -79,7 +85,11 @@ export function TimelineSystemDivider(props: {
           {content}
         </span>
       )}
-      <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
+      <span
+        aria-hidden="true"
+        data-matter-system-divider-rule=""
+        className="h-px flex-1 bg-border/70"
+      />
     </div>
   );
 }

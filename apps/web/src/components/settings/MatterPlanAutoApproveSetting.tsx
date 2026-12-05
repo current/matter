@@ -15,16 +15,13 @@ export function MatterPlanAutoApproveSetting() {
   return (
     <SettingsRow
       id="matter-plan-auto-approve"
-      title={gt("Auto-approve plans")}
-      description={gt(
-        "Start implementing a proposed plan after a {seconds}-second countdown. Click the countdown to cancel it.",
-        { seconds: MATTER_PLAN_AUTO_APPROVE_SECONDS },
-      )}
+      title={gt`Auto-approve plans`}
+      description={gt`Start implementing a proposed plan after a ${{ seconds: MATTER_PLAN_AUTO_APPROVE_SECONDS }}-second countdown. Click the countdown to cancel it.`}
       devicePreference
       resetAction={
         enabled !== DEFAULT_MATTER_PLAN_AUTO_APPROVE ? (
           <SettingResetButton
-            ariaLabel={gt("Reset auto-approve plans to default")}
+            ariaLabel={gt`Reset auto-approve plans to default`}
             onClick={() => setEnabled(DEFAULT_MATTER_PLAN_AUTO_APPROVE)}
           />
         ) : null
@@ -33,7 +30,7 @@ export function MatterPlanAutoApproveSetting() {
         <Switch
           checked={enabled}
           onCheckedChange={(checked) => setEnabled(Boolean(checked))}
-          aria-label={gt("Auto-approve plans")}
+          aria-label={gt`Auto-approve plans`}
         />
       }
     />

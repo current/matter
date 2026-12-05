@@ -1,0 +1,70 @@
+import { useNavigation } from "@react-navigation/native";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+
+import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";
+import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
+import type { ThreadGitMenuProps } from "../../threads/ThreadGitControls";
+import {
+  matterThreadDetail,
+  readMatterNextAttention,
+  useMatterAttentionWaiting,
+} from "../attention/useNextAttention";
+import { withMatterThreadMenuItems } from "./matterThreadHeaderMenu";
+
+/**
+ * Matter's additions to the thread header's menu: Next that needs you while another chat waits
+ * (never for the open one) and Recap thread…, in their own section ahead of the git rows. They
+ * live in the menu so the header never grows a button that squeezes the title.
+ */
+export function useMatterThreadHeader(
+  gitMenu: AppBarMenu | null,
+  git: Pick<
+    ThreadGitMenuProps,
+    "environmentId" | "threadId" | "hasThread" | "gitStatus" | "tracksRepositories"
+  >,
+  draft: boolean,
+): { readonly gitMenu: AppBarMenu | null; readonly moreMenu: AppBarMenu | null } {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const selectDetail = useSelectWorkspaceDetail();
+  const target =
+    !draft && git.hasThread !== false && git.threadId !== "" && git.environmentId !== ""
+      ? {
+          environmentId: EnvironmentId.make(String(git.environmentId)),
+          threadId: ThreadId.make(String(git.threadId)),
+        }
+      : null;
+  const waiting = useMatterAttentionWaiting(target);
+  if (target === null) return { gitMenu, moreMenu: null };
+  const items: AppBarMenuItem[] = [
+    ...(waiting > 0
+      ? [
+          {
+            id: "matter-next-attention",
+            title: gt`Next that needs you (${{ count: waiting }})`,
+            icon: "bell.badge",
+            onPress: () => {
+              const { next } = readMatterNextAttention(target);
+              if (next !== null) selectDetail(matterThreadDetail(next));
+            },
+          },
+        ]
+      : []),
+    {
+      id: "matter-recap",
+      title: gt`Recap thread…`,
+      icon: "text.alignleft",
+      onPress: () => navigation.navigate("MatterThreadRecap", target),
+    },
+  ];
+  return withMatterThreadMenuItems(
+    gitMenu,
+    items,
+    {
+      thread: gt({ context: "thread header menu of thread and git actions" })`Thread`,
+      more: gt({ context: "thread header menu of more actions" })`More`,
+    },
+    git.gitStatus?.isRepo === false && git.tracksRepositories !== true,
+  );
+}

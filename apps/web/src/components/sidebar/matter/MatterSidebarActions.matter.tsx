@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import {
+  MATTER_MARK_READ_MENU_ID,
+  withMatterMarkRead,
+} from "@t3tools/client-runtime/matter/thread-menu";
 import { AuthOrchestrationOperateScope, type ContextMenuItem } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -238,7 +242,7 @@ function MatterContextMenu<Id extends string>({
   );
 }
 
-type MatterThreadMenuId = ThreadActionMenuId | "matter:mark-read";
+type MatterThreadMenuId = ThreadActionMenuId | typeof MATTER_MARK_READ_MENU_ID;
 
 function ThreadMenu({
   model,
@@ -271,28 +275,22 @@ function ThreadMenu({
   });
   const menu = readMenu();
   if (menu === null) return null;
-  // Upstream offers Mark unread only; an unread row gets its reverse in the same place.
-  const markRead: ContextMenuItem<MatterThreadMenuId> = {
-    id: "matter:mark-read",
-    label: gt("Mark as read"),
-    icon: "mail",
-  };
   const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
-  const items = !item.unread
-    ? upstream
-    : upstream.some((entry) => entry.id === "mark-unread")
-      ? upstream.map((entry) => (entry.id === "mark-unread" ? markRead : entry))
-      : upstream.flatMap((entry) => (entry.id === "rename" ? [entry, markRead] : [entry]));
+  const items = withMatterMarkRead(upstream, item.unread, {
+    id: MATTER_MARK_READ_MENU_ID,
+    label: gt`Mark as read`,
+    icon: "mail",
+  });
   return (
     <MatterContextMenu
       open={open}
       anchor={anchor}
-      label={gt("Actions for {title}", { title: item.title })}
+      label={gt`Actions for ${{ title: item.title }}`}
       items={items}
       onClose={model.actions.closeMenu}
       onClosed={onClosed}
       onSelect={(id) => {
-        if (id === "matter:mark-read") {
+        if (id === MATTER_MARK_READ_MENU_ID) {
           markThreadRead(item.ref, new Date().toISOString());
           return;
         }
@@ -322,22 +320,22 @@ function ProjectMenu({
   const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
   const { copyToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: () =>
-      toastManager.add(stackedThreadToast({ type: "error", title: gt("Failed to copy path") })),
+      toastManager.add(stackedThreadToast({ type: "error", title: gt`Failed to copy path` })),
   });
   const { group } = project;
   const items: ReadonlyArray<ContextMenuItem<ProjectMenuId>> = [
-    { id: "new-thread", label: gt("New thread"), icon: "square-pen" },
-    { id: "copy-path", label: gt("Copy path"), icon: "copy" },
+    { id: "new-thread", label: gt`New thread`, icon: "square-pen" },
+    { id: "copy-path", label: gt`Copy path`, icon: "copy" },
     ...(canPinProjectGroup(group)
       ? [
           group.pinned
-            ? { id: "unpin" as const, label: gt("Unpin project"), icon: "pin-off" }
-            : { id: "pin" as const, label: gt("Pin project"), icon: "pin" },
+            ? { id: "unpin" as const, label: gt`Unpin project`, icon: "pin-off" }
+            : { id: "pin" as const, label: gt`Pin project`, icon: "pin" },
         ]
       : []),
     {
       id: "project-settings",
-      label: gt("Project settings"),
+      label: gt`Project settings`,
       icon: "settings",
       separatorBefore: true,
     },
@@ -346,7 +344,7 @@ function ProjectMenu({
     <MatterContextMenu
       open={open}
       anchor={anchor}
-      label={gt("Actions for {project}", { project: project.name })}
+      label={gt`Actions for ${{ project: project.name }}`}
       items={items}
       onClose={model.actions.closeMenu}
       onClosed={onClosed}
@@ -406,7 +404,7 @@ function canOperate(item: MatterThreadItem) {
   return readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope);
 }
 
-/** F2 or a double-click on a row starts renaming it in place, as in the classic sidebar. */
+/** F2 or a double-click on a row starts renaming it in place, as in upstream's sidebar. */
 export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem) {
   return {
     onKeyDown: (event: KeyboardEvent) => {
@@ -440,7 +438,7 @@ function RenameInput({ model, item }: { model: MatterSidebarModel; item: MatterT
       className="mfs-rename"
       value={title}
       dir="auto"
-      aria-label={gt("Thread title")}
+      aria-label={gt`Thread title`}
       onChange={(event) => setTitle(event.currentTarget.value)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={(event) => {

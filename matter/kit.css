@@ -19,6 +19,12 @@
   --mk-item-h: 28px;
   --mk-accent: #3478f6;
   --mk-danger: #e5484d;
+  /* Status tones; the same in both schemes. */
+  --mk-success: #2f9e5a;
+  --mk-warning: #c7782a;
+  /* Warning text in light mode: amber glyphs read on white, amber words don't (2.2:1), so words
+     take a darker ink (5.2:1 even on a warning tint). Dark keeps the theme's ambers. */
+  --mk-warning-ink: #9a5200;
 
   --mk-surface: var(--popover);
   --mk-ink: var(--popover-foreground);
@@ -38,6 +44,21 @@
      behind them an even tint instead of readable shapes: 80% → 94%, 100% → opaque. */
   --mk-glass: calc(70% + var(--glass-opacity, 80%) * 0.3);
   --mk-glass-blur: 28px;
+  /* A HUD: the dark capsule Quick Look and Preview float over media, the same in both schemes. */
+  --mk-hud: rgb(30 30 32 / 72%);
+  --mk-hud-line: rgb(255 255 255 / 14%);
+  --mk-hud-ring: 0 0 0 0.5px var(--mk-hud-line), 0 8px 24px -8px rgb(0 0 0 / 50%);
+  --mk-hud-backdrop: blur(24px) saturate(1.4);
+  --mk-hud-hover: rgb(255 255 255 / 12%);
+  --mk-hud-ink: rgb(255 255 255 / 88%);
+  --mk-hud-ink-strong: #fff;
+  --mk-hud-muted: rgb(255 255 255 / 62%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --mk-hud: rgb(36 36 38);
+  }
 }
 
 /* Popups render in a portal outside the inset card, so they read the root theme. Dark gives them
@@ -111,10 +132,24 @@ html[data-theme-id]:not([data-theme-id=""]) {
 html[data-matter-shell-material="solid"] {
   --mk-glass: 100%;
   --mk-dialog-surface: var(--mk-surface);
+  /* A HUD keeps its tint without the blur. */
+  --mk-hud-backdrop: none;
 }
 
 html[data-matter-shell-material="solid"]
-  :is(.mk-pop, .mk-menu, .dropdown-glass:not([data-slot="input-group"])) {
+  :is(
+    .mk-pop,
+    .mk-menu,
+    .dropdown-glass:not([data-slot="input-group"]),
+    .mk-dialog,
+    :is(
+      [data-slot="dialog-popup"],
+      [data-slot="alert-dialog-popup"],
+      [data-slot="command-dialog-popup"]
+    ).dialog-glass
+  ),
+html[data-matter-native][data-matter-shell-material="solid"]
+  [data-theme-editor-panel]:not([data-slot]) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -419,21 +454,47 @@ label > .border-b.focus-within\:border-ring:focus-within {
   color: var(--muted-foreground);
 }
 
-/* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). */
-.mk-pill {
+/* A pill is a status label: fully round, tinted by --mk-pill (default: the page's ink). Upstream
+   status words opt in with data-matter-status (its value names the state, which area files tone);
+   they always take the dot form, a leading dot in the pill's ink, as .mk-pill[data-dot] does.
+   An upstream Badge that is a plain label opts in with data-matter-pill, whose extra [data-slot]
+   keeps it above kit-controls.css's badge variants. */
+.mk-pill,
+html[data-matter-native] [data-slot][data-matter-pill],
+html[data-matter-native] [data-matter-status] {
   --mk-pill: var(--foreground);
   display: inline-flex;
   height: 20px;
   align-items: center;
   gap: 4px;
   padding: 0 8px;
+  border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--mk-pill) 10%, transparent);
   color: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+  font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+  /* Upstream sets some status words lowercase; a pill shows the word as written. */
+  text-transform: none;
+}
+
+.mk-pill[data-dot],
+html[data-matter-native] [data-matter-status] {
+  gap: 5px;
+  padding-inline-start: 7px;
+}
+
+.mk-pill[data-dot]::before,
+html[data-matter-native] [data-matter-status]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .mk-pill[data-tone="accent"] {
@@ -441,7 +502,7 @@ label > .border-b.focus-within\:border-ring:focus-within {
 }
 
 .mk-pill[data-tone="warning"] {
-  --mk-pill: #c7782a;
+  --mk-pill: var(--mk-warning);
 }
 
 .mk-pill[data-tone="danger"] {
@@ -449,7 +510,7 @@ label > .border-b.focus-within\:border-ring:focus-within {
 }
 
 .mk-pill[data-tone="success"] {
-  --mk-pill: #2f9e5a;
+  --mk-pill: var(--mk-success);
 }
 
 /* ---------- Segmented control ---------- */
@@ -636,4 +697,33 @@ label > .border-b.focus-within\:border-ring:focus-within {
   :is(.mk-slider, .settings-slider)::-webkit-slider-thumb {
     transition: none;
   }
+}
+
+/* Light mode: warning words take the warning ink, their glyphs keep the tint. Settings, dialogs,
+   sheets and approval rows; the composer and its banners are left alone. */
+html[data-matter-native]:not(.dark)
+  :is(
+    [data-mla-settings],
+    [data-slot="dialog-popup"],
+    [data-slot="sheet-popup"],
+    [data-v2-item-type="approval_request"]
+  )
+  .text-warning:not(svg),
+html[data-matter-native]:not(.dark) [data-mns-form-note="warning"][data-mns-form-note],
+html[data-matter-native]:not(.dark)
+  :is([data-mla-settings], [data-slot="dialog-popup"], [data-slot="sheet-popup"])
+  [data-slot="alert"][data-variant="warning"]
+  :is([data-slot="alert-title"], [data-slot="alert-description"]) {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark)
+  :is(
+    [data-mla-settings],
+    [data-slot="dialog-popup"],
+    [data-slot="sheet-popup"],
+    [data-v2-item-type="approval_request"]
+  )
+  .text-warning
+  > svg:not([class*="text-"]) {
+  color: var(--warning);
 }

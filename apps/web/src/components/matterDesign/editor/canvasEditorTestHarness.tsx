@@ -7,6 +7,7 @@ import {
   type CanvasCommentThread,
   type CanvasEditLayersInput,
   type CanvasExportEntry,
+  type CanvasFrameLayoutPatch,
   type CanvasPage,
   type CanvasPageChangeInput,
   type CanvasPageLayoutInput,
@@ -22,6 +23,11 @@ import {
   type DesignLayerTree,
 } from "@t3tools/contracts";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import {
+  designBreakpointStyleAttribute,
+  designBreakpointWidthOfAttribute,
+  sortDesignBreakpoints,
+} from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { designTokenModes } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { Profiler, useImperativeHandle, useState, type ReactNode } from "react";
 import { afterEach, vi } from "vite-plus/test";
@@ -121,6 +127,42 @@ const layoutGridPatched = (
   if (grid === undefined) return frame;
   const { layoutGrid: _previous, ...rest } = frame;
   return grid ? { ...rest, layoutGrid: grid } : rest;
+};
+
+/**
+ * A layout patch's breakpoints on `frame`, as the store applies them: a moved breakpoint
+ * (`previousWidth`) takes its overrides along, a dropped one loses them.
+ */
+const breakpointsPatched = (
+  frame: DesignFrame,
+  patch: CanvasFrameLayoutPatch["breakpoints"],
+): DesignFrame => {
+  if (patch === undefined) return frame;
+  const { breakpoints: previous = [], ...rest } = frame;
+  const next = (patch ?? []).map((entry) => {
+    const from = previous.find((item) => item.width === (entry.previousWidth ?? entry.width));
+    return { ...from, name: entry.name, width: entry.width };
+  });
+  const moves = new Map(
+    (patch ?? []).map((entry) => [entry.previousWidth ?? entry.width, entry.width]),
+  );
+  const nodes = frame.layers.nodes.map((node) => {
+    if (node.type !== "element") return node;
+    const attributes: Record<string, string> = {};
+    for (const [name, value] of Object.entries(node.attributes)) {
+      const width = designBreakpointWidthOfAttribute(name);
+      if (width === null) attributes[name] = value;
+      else if (moves.has(width))
+        attributes[designBreakpointStyleAttribute(moves.get(width)!)] = value;
+    }
+    return { ...node, attributes };
+  });
+  return {
+    ...rest,
+    ...(next.length ? { breakpoints: sortDesignBreakpoints(next) } : {}),
+    layers: { ...frame.layers, nodes },
+    revision: frame.revision + 1,
+  };
 };
 
 export const workOf = (frames: DesignFrame[], page: Partial<CanvasPage> = {}): CanvasWork => ({
@@ -267,19 +309,40 @@ export function serveCanvas(
     const frame = page.frames.find((item) => item.id === input.edit.frameId)!;
     let tree = frame.layers;
     let style = frame.style ?? "";
+    let breakpoints = frame.breakpoints;
     const createdNodeIds: string[] = [];
     for (const operation of input.edit.operations) {
       let applied: DesignLayerAppliedEdit;
+      const at =
+        operation.type === "set_styles" || operation.type === "set_frame_styles"
+          ? operation.breakpoint
+          : undefined;
+      if (at !== undefined && !breakpoints?.some((item) => item.width === at))
+        throw new Error("No such breakpoint.");
       if (operation.type === "set_styles") {
         const node = tree.nodes.find((item) => item.id === operation.nodeId);
         if (node?.type !== "element") throw new Error("Layer not found.");
+        // Like the store: an override merges into its width's attribute, gone once empty.
+        const name =
+          operation.breakpoint === undefined
+            ? "style"
+            : designBreakpointStyleAttribute(operation.breakpoint);
+        const merged = mergeStyle(node.attributes[name] ?? "", operation.styles);
         applied = {
           type: "set_attributes",
           nodeId: node.id,
-          attributes: { style: mergeStyle(node.attributes.style ?? "", operation.styles) },
+          attributes: { [name]: merged || name === "style" ? merged : null },
         };
       } else if (operation.type === "set_frame_styles") {
-        style = mergeStyle(style, operation.styles);
+        const at = operation.breakpoint;
+        if (at === undefined) style = mergeStyle(style, operation.styles);
+        else
+          breakpoints = breakpoints?.map((item) => {
+            if (item.width !== at) return item;
+            const { style: previous, ...rest } = item;
+            const merged = mergeStyle(previous ?? "", operation.styles);
+            return merged ? { ...rest, style: merged } : rest;
+          });
         continue;
       } else if (operation.type === "insert_html") {
         const layers = importHtml(operation.html, nextId);
@@ -307,7 +370,15 @@ export function serveCanvas(
     const next = commit(input.pageId, (current) => ({
       ...current,
       frames: current.frames.map((item) =>
-        item.id === frame.id ? { ...item, layers: tree, style, revision: item.revision + 1 } : item,
+        item.id === frame.id
+          ? {
+              ...item,
+              layers: tree,
+              style,
+              ...(breakpoints ? { breakpoints } : {}),
+              revision: item.revision + 1,
+            }
+          : item,
       ),
     }));
     return { work: next, createdNodeIds, dropped: [] };
@@ -333,7 +404,10 @@ export function serveCanvas(
           patch
             ? Object.assign(
                 {},
-                layoutGridPatched(patch.tokenMode === null ? unmoded : frame, patch.layoutGrid),
+                breakpointsPatched(
+                  layoutGridPatched(patch.tokenMode === null ? unmoded : frame, patch.layoutGrid),
+                  patch.breakpoints,
+                ),
                 {
                   x: patch.x ?? frame.x,
                   y: patch.y ?? frame.y,
@@ -805,6 +879,7 @@ export function resetCanvasStores() {
     commentsHidden: false,
     panelRequest: null,
     revealRequest: null,
+    breakpoints: {},
   });
   useCanvasPathEditStore.setState({ target: null });
   select([]);

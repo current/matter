@@ -155,7 +155,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
     const key = WEIGHT_KEYS[Number(weight)];
     const name = key ? m(key) : weight;
     if (!italic) return name;
-    return weight === "400" ? gt("Italic") : gt("{weight} italic", { weight: name });
+    return weight === "400" ? gt`Italic` : gt`${{ weight: name }} italic`;
   };
 
   const size = mixedNumber(merge((target) => parsePx(target.computed["font-size"]) ?? 16));
@@ -198,7 +198,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
         label={<InspectorIcon icon={options.icon} />}
         ariaLabel={options.ariaLabel}
         value={resolved?.value ?? null}
-        text={resolved?.normal ? gt("Normal") : undefined}
+        text={resolved?.normal ? gt`Normal` : undefined}
         mixed={isMixed(value)}
         unit={unit}
         step={options.step(unit)}
@@ -217,7 +217,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
 
   return (
     <InspectorSection
-      title={gt("Text")}
+      title={gt`Text`}
       headerAction={disabled ? null : <FormattingPopover model={model} targets={targets} />}
     >
       <FontPicker
@@ -228,7 +228,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
       />
       <InspectorRow>
         <InspectorSelect
-          ariaLabel={gt("Style")}
+          ariaLabel={gt`Style`}
           value={currentStyle}
           mixed={isMixed(style)}
           disabled={disabled}
@@ -243,7 +243,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
         />
         <InspectorNumberField
           label={<InspectorIcon icon={ALargeSmallIcon} />}
-          ariaLabel={gt("Font size")}
+          ariaLabel={gt`Font size`}
           {...size}
           min={1}
           max={2000}
@@ -259,7 +259,7 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
         {unitField(lineHeight, {
           property: "line-height",
           icon: UnfoldVerticalIcon,
-          ariaLabel: gt("Line height"),
+          ariaLabel: gt`Line height`,
           keywords: { normal: "normal", auto: "normal", none: null },
           step: (unit) => (unit === "" ? 0.05 : 1),
           min: 0,
@@ -267,14 +267,14 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
         {unitField(letterSpacing, {
           property: "letter-spacing",
           icon: UnfoldHorizontalIcon,
-          ariaLabel: gt("Letter spacing"),
+          ariaLabel: gt`Letter spacing`,
           keywords: { normal: null, none: null, auto: null },
           step: (unit) => (unit === "em" ? 0.01 : 0.1),
         })}
       </InspectorRow>
       <InspectorRow>
         <InspectorToggleGroup<Exclude<TextAlign, "justify">>
-          ariaLabel={gt("Align")}
+          ariaLabel={gt`Align`}
           value={
             single(align) === "justify"
               ? null
@@ -284,40 +284,40 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
           options={[
             {
               value: "left",
-              label: gt("Align left"),
+              label: gt`Align left`,
               icon: <InspectorIcon icon={TextAlignStartIcon} />,
             },
             {
               value: "center",
-              label: gt("Align center"),
+              label: gt`Align center`,
               icon: <InspectorIcon icon={TextAlignCenterIcon} />,
             },
             {
               value: "right",
-              label: gt("Align right"),
+              label: gt`Align right`,
               icon: <InspectorIcon icon={TextAlignEndIcon} />,
             },
           ]}
           onChange={(next) => commit({ "text-align": next })}
         />
         <InspectorToggleGroup<VerticalAlign>
-          ariaLabel={gt("Vertical align")}
+          ariaLabel={gt`Vertical align`}
           value={single(vertical)}
           disabled={disabled}
           options={[
             {
               value: "top",
-              label: gt("Align top"),
+              label: gt`Align top`,
               icon: <InspectorIcon icon={AlignVerticalJustifyStartIcon} />,
             },
             {
               value: "center",
-              label: gt("Align middle"),
+              label: gt`Align middle`,
               icon: <InspectorIcon icon={AlignVerticalJustifyCenterIcon} />,
             },
             {
               value: "bottom",
-              label: gt("Align bottom"),
+              label: gt`Align bottom`,
               icon: <InspectorIcon icon={AlignVerticalJustifyEndIcon} />,
             },
           ]}
@@ -333,14 +333,12 @@ export function TextSection({ model: selected }: { model: InspectorModel }) {
       </InspectorRow>
       <ColorField
         value={color ?? null}
-        ariaLabel={gt("Text color")}
+        ariaLabel={gt`Text color`}
         disabled={disabled}
         frameRoot={() => model.editor.elementFor({ kind: "frame", frameId: targets[0]!.frame.id })}
         onPreview={(next) => preview({ color: next })}
         onCommit={(next) => commit({ color: next })}
-        removeLabel={gt("Remove {name}", {
-          name: gt("Text color"),
-        })}
+        removeLabel={gt`Remove ${{ name: gt`Text color` }}`}
         onRemove={declaresColor ? () => commit({ color: null }) : undefined}
       />
       <FontDetails
@@ -401,7 +399,7 @@ function FormattingPopover({
       <PopoverTrigger
         ref={popoverAnchorRef}
         render={
-          <IconButton label={gt("Formatting")} tooltip={gt("Formatting")} size="icon-xs">
+          <IconButton label={gt`Formatting`} tooltip={gt`Formatting`} size="icon-xs">
             <InspectorIcon icon={PilcrowIcon} />
           </IconButton>
         }
@@ -414,52 +412,52 @@ function FormattingPopover({
         variant="solid"
       >
         <div className="flex w-60 flex-col gap-1.5">
-          <PopoverTitle className="mb-1">{gt("Formatting")}</PopoverTitle>
-          <InspectorRow label={gt("Align")} columns={1}>
+          <PopoverTitle className="mb-1">{gt`Formatting`}</PopoverTitle>
+          <InspectorRow label={gt`Align`} columns={1}>
             <InspectorToggleGroup<TextAlign>
-              ariaLabel={gt("Align")}
+              ariaLabel={gt`Align`}
               value={single(align)}
               options={[
                 {
                   value: "left",
-                  label: gt("Align left"),
+                  label: gt`Align left`,
                   icon: <InspectorIcon icon={TextAlignStartIcon} />,
                   tooltip: (
                     <ShortcutTooltip
-                      label={gt("Align left")}
+                      label={gt`Align left`}
                       shortcut={canvasShortcutLabelFor({ id: "text-align", align: "left" })}
                     />
                   ),
                 },
                 {
                   value: "center",
-                  label: gt("Align center"),
+                  label: gt`Align center`,
                   icon: <InspectorIcon icon={TextAlignCenterIcon} />,
                   tooltip: (
                     <ShortcutTooltip
-                      label={gt("Align center")}
+                      label={gt`Align center`}
                       shortcut={canvasShortcutLabelFor({ id: "text-align", align: "center" })}
                     />
                   ),
                 },
                 {
                   value: "right",
-                  label: gt("Align right"),
+                  label: gt`Align right`,
                   icon: <InspectorIcon icon={TextAlignEndIcon} />,
                   tooltip: (
                     <ShortcutTooltip
-                      label={gt("Align right")}
+                      label={gt`Align right`}
                       shortcut={canvasShortcutLabelFor({ id: "text-align", align: "right" })}
                     />
                   ),
                 },
                 {
                   value: "justify",
-                  label: gt("Justify"),
+                  label: gt`Justify`,
                   icon: <InspectorIcon icon={TextAlignJustifyIcon} />,
                   tooltip: (
                     <ShortcutTooltip
-                      label={gt("Justify")}
+                      label={gt`Justify`}
                       shortcut={canvasShortcutLabelFor({ id: "text-align", align: "justify" })}
                     />
                   ),
@@ -468,9 +466,9 @@ function FormattingPopover({
               onChange={(next) => commit({ "text-align": next })}
             />
           </InspectorRow>
-          <InspectorRow label={gt("Letter case")} columns={1}>
+          <InspectorRow label={gt`Letter case`} columns={1}>
             <InspectorToggleGroup<(typeof CASES)[number]["value"]>
-              ariaLabel={gt("Letter case")}
+              ariaLabel={gt`Letter case`}
               value={single(transform) as (typeof CASES)[number]["value"] | null}
               options={CASES.map((item) => ({
                 value: item.value,
@@ -480,16 +478,16 @@ function FormattingPopover({
               onChange={(next) => commit({ "text-transform": next === "none" ? null : next })}
             />
           </InspectorRow>
-          <InspectorRow label={gt("Wrap")} columns={1}>
+          <InspectorRow label={gt`Wrap`} columns={1}>
             <InspectorSelect<TextWrap>
-              ariaLabel={gt("Wrap")}
+              ariaLabel={gt`Wrap`}
               value={single(wrap)}
               mixed={isMixed(wrap)}
               options={[
-                { value: "none", label: gt("No wrapping") },
-                { value: "normal", label: gt("Normal") },
-                { value: "pretty", label: gt("Pretty") },
-                { value: "balance", label: gt("Balanced") },
+                { value: "none", label: gt`No wrapping` },
+                { value: "normal", label: gt`Normal` },
+                { value: "pretty", label: gt`Pretty` },
+                { value: "balance", label: gt`Balanced` },
               ]}
               onChange={(next) =>
                 commit((target) => textWrapPatch(next, target.declared.get("white-space")))
@@ -498,21 +496,21 @@ function FormattingPopover({
           </InspectorRow>
           <div className="flex flex-col gap-2 pt-1">
             <InspectorCheckbox
-              label={gt("Keep words whole")}
+              label={gt`Keep words whole`}
               checked={keepWords === true}
               indeterminate={isMixed(keepWords)}
               onChange={(checked) => commit({ "word-break": checked ? "keep-all" : null })}
             />
             <InspectorCheckbox
-              label={gt("Truncate with an ellipsis")}
+              label={gt`Truncate with an ellipsis`}
               checked={lines !== null && !isMixed(truncation)}
               indeterminate={isMixed(truncation)}
               onChange={(checked) => commit(truncationPatch(checked ? 1 : null))}
             />
           </div>
-          <InspectorRow label={gt("Max lines")}>
+          <InspectorRow label={gt`Max lines`}>
             <InspectorNumberField
-              ariaLabel={gt("Max lines")}
+              ariaLabel={gt`Max lines`}
               value={lines}
               mixed={isMixed(truncation)}
               unit=""
@@ -599,7 +597,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
         label={<InspectorIcon icon={icon} />}
         ariaLabel={ariaLabel}
         value={resolved?.value ?? null}
-        text={resolved?.normal ? gt("Auto") : undefined}
+        text={resolved?.normal ? gt`Auto` : undefined}
         mixed={isMixed(value)}
         unit={unit}
         min={property === "text-decoration-thickness" ? 0 : -1000}
@@ -614,7 +612,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
   };
   return (
     <InspectorSection
-      title={gt("Underline")}
+      title={gt`Underline`}
       empty={empty}
       disabled={disabled}
       onAdd={() => commit({ ...UNDERLINE_RESET, "text-decoration-line": "underline" })}
@@ -624,8 +622,8 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
             <MenuTrigger
               render={
                 <IconButton
-                  label={gt("Underline options")}
-                  tooltip={gt("Underline options")}
+                  label={gt`Underline options`}
+                  tooltip={gt`Underline options`}
                   size="icon-xs"
                 >
                   <EllipsisIcon className="size-3.5" />
@@ -634,7 +632,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
             />
             <MenuPopup align="end">
               <RadioSubmenu
-                label={gt("Shape")}
+                label={gt`Shape`}
                 value={single(shape) as keyof typeof SHAPE_KEYS | null}
                 options={(Object.keys(SHAPE_KEYS) as Array<keyof typeof SHAPE_KEYS>).map(
                   (value) => ({ value, label: m(SHAPE_KEYS[value]) }),
@@ -644,7 +642,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
                 }
               />
               <RadioSubmenu
-                label={gt("Line")}
+                label={gt`Line`}
                 value={single(line)}
                 options={DECORATION_LINES.map((value) => ({
                   value,
@@ -655,11 +653,11 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
                 }
               />
               <RadioSubmenu
-                label={gt("Crossing letters")}
+                label={gt`Crossing letters`}
                 value={single(skip)}
                 options={[
-                  { value: "auto" as const, label: gt("Skip descenders") },
-                  { value: "none" as const, label: gt("Draw over letters") },
+                  { value: "auto" as const, label: gt`Skip descenders` },
+                  { value: "none" as const, label: gt`Draw over letters` },
                 ]}
                 onChange={(value) =>
                   commit({ "text-decoration-skip-ink": value === "auto" ? null : "none" })
@@ -670,7 +668,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
                 disabled={!declaresColor}
                 onClick={() => commit({ "text-decoration-color": null })}
               >
-                {gt("Use text color")}
+                {gt`Use text color`}
               </MenuItem>
             </MenuPopup>
           </Menu>
@@ -679,7 +677,7 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
     >
       {mixedList ? (
         <InspectorMixedRow
-          label={gt("Mixed underlines · click to unify")}
+          label={gt`Mixed underlines · click to unify`}
           disabled={disabled}
           onReplace={() => {
             const first = targets[0];
@@ -690,19 +688,17 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
         <>
           <ColorField
             value={color ?? null}
-            ariaLabel={gt("Underline color")}
+            ariaLabel={gt`Underline color`}
             disabled={disabled}
             frameRoot={frameRootOf(model)}
             onPreview={(next) => preview({ "text-decoration-color": next })}
             onCommit={(next) => commit({ "text-decoration-color": next })}
-            removeLabel={gt("Remove {name}", {
-              name: gt("Underline"),
-            })}
+            removeLabel={gt`Remove ${{ name: gt`Underline` }}`}
             onRemove={() => commit(UNDERLINE_RESET)}
           />
           <InspectorRow>
-            {lengthField("text-decoration-thickness", SquareIcon, gt("Underline thickness"))}
-            {lengthField("text-underline-offset", ArrowDownIcon, gt("Underline offset"))}
+            {lengthField("text-decoration-thickness", SquareIcon, gt`Underline thickness`)}
+            {lengthField("text-underline-offset", ArrowDownIcon, gt`Underline offset`)}
           </InspectorRow>
         </>
       )}
@@ -776,7 +772,7 @@ export function TextStrokeSection({ model: selected }: { model: InspectorModel }
   const placement = merge(placementOf);
   return (
     <InspectorSection
-      title={gt("Text stroke")}
+      title={gt`Text stroke`}
       empty={empty}
       disabled={disabled}
       onAdd={() =>
@@ -789,20 +785,18 @@ export function TextStrokeSection({ model: selected }: { model: InspectorModel }
     >
       <ColorField
         value={color ?? null}
-        ariaLabel={gt("Text stroke color")}
+        ariaLabel={gt`Text stroke color`}
         disabled={disabled}
         frameRoot={frameRootOf(model)}
         onPreview={(next) => preview({ "-webkit-text-stroke-color": next })}
         onCommit={(next) => commit({ "-webkit-text-stroke-color": next })}
-        removeLabel={gt("Remove {name}", {
-          name: gt("Text stroke"),
-        })}
+        removeLabel={gt`Remove ${{ name: gt`Text stroke` }}`}
         onRemove={() => commit(TEXT_STROKE_RESET)}
       />
       <InspectorRow>
         <InspectorNumberField
           label={<InspectorIcon icon={SquareIcon} />}
-          ariaLabel={gt("Stroke width")}
+          ariaLabel={gt`Stroke width`}
           {...mixedNumber(merge(strokeWidthOf))}
           min={0}
           disabled={disabled}
@@ -818,13 +812,13 @@ export function TextStrokeSection({ model: selected }: { model: InspectorModel }
           }}
         />
         <InspectorSelect<StrokePlacement>
-          ariaLabel={gt("Stroke placement")}
+          ariaLabel={gt`Stroke placement`}
           value={single(placement)}
           mixed={isMixed(placement)}
           disabled={disabled}
           options={[
-            { value: "above", label: gt("Over fill") },
-            { value: "below", label: gt("Under fill") },
+            { value: "above", label: gt`Over fill` },
+            { value: "below", label: gt`Under fill` },
           ]}
           onChange={(next) => commit({ "paint-order": next === "below" ? "stroke fill" : null })}
         />

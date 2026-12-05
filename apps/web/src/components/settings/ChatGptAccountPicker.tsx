@@ -59,7 +59,8 @@ export function ChatGptAccountPicker({
         </DialogHeader>
         <div className="px-6 pb-6">
           <RadioGroup
-            aria-label={gt("ChatGPT account to connect")}
+            data-mns-list=""
+            aria-label={gt`ChatGPT account to connect`}
             disabled={disabled}
             value={selectedMethodId}
             onValueChange={(value) => setSelection(value)}
@@ -67,13 +68,17 @@ export function ChatGptAccountPicker({
             {profiles.map((profile) => (
               <label
                 key={profile.id}
+                data-mns-list-row=""
                 className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm"
               >
                 <Radio value={profile.id} />
                 <span className="min-w-0 break-all font-medium">{profile.name}</span>
               </label>
             ))}
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm">
+            <label
+              data-mns-list-row=""
+              className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm"
+            >
               <Radio value="chatgpt-change-account" />
               <span className="font-medium">
                 <T>Use a different account</T>
@@ -89,6 +94,7 @@ export function ChatGptAccountPicker({
         <DialogFooter>
           {profiles.find((profile) => profile.id === selectedMethodId)?.canRemove ? (
             <Button
+              data-mns-cancel="destructive"
               variant="ghost"
               disabled={disabled || !canRemove}
               onClick={() => onRemove(selectedMethodId)}

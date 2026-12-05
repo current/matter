@@ -72,22 +72,22 @@ export function MatterMergeSettlePrompt(props: {
         </View>
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="font-t3-medium text-sm text-foreground">
-            {gt("Pull request #{number} merged", { number: prNumber })}
+            {gt`Pull request #${{ number: prNumber }} merged`}
           </Text>
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
-            {gt("Settle this thread? It moves to Settled.")}
+            {gt`Settle this thread? It moves to Settled.`}
           </Text>
         </View>
       </View>
       <View className="flex-row items-center justify-end gap-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Keep this thread")}
+          accessibilityLabel={gt`Keep this thread`}
           hitSlop={6}
           onPress={() => dismissMatterMergeSettlePrompt(threadKey, prNumber)}
           className="h-8 items-center justify-center rounded-full bg-grouped-card px-3.5 active:opacity-75"
         >
-          <Text className="font-t3-medium text-sm text-foreground">{gt("Keep")}</Text>
+          <Text className="font-t3-medium text-sm text-foreground">{gt`Keep`}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -106,7 +106,7 @@ export function MatterMergeSettlePrompt(props: {
               settling ? "text-foreground-muted" : "text-prominent-action-foreground",
             )}
           >
-            {gt("Settle")}
+            {gt`Settle`}
           </Text>
         </Pressable>
       </View>

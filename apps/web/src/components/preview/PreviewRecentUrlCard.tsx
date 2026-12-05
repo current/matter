@@ -23,10 +23,11 @@ export function PreviewRecentUrlCard({ threadRef, entry, onOpen, onRemove }: Pro
     <RelativeTime timestamp={new Date(entry.lastVisitedAt).toISOString()} />
   ) : null;
   return (
-    <div className="group relative flex w-full items-center">
+    <div data-matter-recent-url="" className="group relative flex w-full items-center">
       <button
         type="button"
         onClick={onOpen}
+        data-slot="discovery-list-row"
         className="flex w-full items-center gap-3 px-3 py-3 pr-10 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <PreviewFaviconIcon threadRef={threadRef} url={entry.url} />
@@ -42,7 +43,7 @@ export function PreviewRecentUrlCard({ threadRef, entry, onOpen, onRemove }: Pro
       </button>
       <button
         type="button"
-        aria-label={gt("Remove {url} from history", { url: label })}
+        aria-label={gt`Remove ${{ url: label }} from history`}
         onClick={onRemove}
         className="absolute right-3 rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:opacity-100"
       >

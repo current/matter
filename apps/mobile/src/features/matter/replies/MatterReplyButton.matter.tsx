@@ -28,7 +28,7 @@ export function MatterReplyButton(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        props.role === "user" ? gt("Reply to this message") : gt("Reply to this response")
+        props.role === "user" ? gt`Reply to this message` : gt`Reply to this response`
       }
       hitSlop={8}
       onPress={() => {

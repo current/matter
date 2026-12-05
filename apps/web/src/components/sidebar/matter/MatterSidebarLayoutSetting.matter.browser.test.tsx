@@ -46,7 +46,7 @@ function HiddenMeters() {
   return <output data-testid="hidden">{hidden.join(",")}</output>;
 }
 
-describe("Usage meters setting", () => {
+describe("Sidebar layout setting", () => {
   it("hides and shows a provider's meter on this device, keeping at least one", async () => {
     window.localStorage.clear();
     window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("timeline"));
@@ -72,12 +72,18 @@ describe("Usage meters setting", () => {
     window.localStorage.clear();
   });
 
-  it("is offered only for layouts with usage meters", async () => {
+  it("loads Default for a device that saved a removed layout", async () => {
     window.localStorage.clear();
-    window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("classic"));
+    window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("spaces"));
+    using consoleError = vi.spyOn(console, "error");
     await using _screen = await render(<MatterSidebarLayoutSetting />);
-    await expect.element(page.getByText("Sidebar layout")).toBeVisible();
-    await expect.element(page.getByText("Usage meters")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Default" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(page.getByText("Usage meters")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Spaces" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Classic" })).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
     window.localStorage.clear();
   });
 });

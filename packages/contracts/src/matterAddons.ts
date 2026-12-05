@@ -225,7 +225,7 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
       enableLabel: "Enable Voice Assistant",
       skipLabel: "Skip",
     },
-    settingsRoute: "/settings/general#matter-voice-assistant",
+    settingsRoute: "/settings/voice#matter-voice-assistant",
     contributions: ["settings", "commands", "overlay", "microphone", "network"],
     experimental: false,
   },

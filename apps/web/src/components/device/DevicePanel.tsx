@@ -293,7 +293,7 @@ export function DevicePanel(props: {
               key={`${environmentId}\u0000${deviceKey(activeDevice)}`}
               environmentId={environmentId}
               device={activeDevice}
-              hostLabel={activeHost?.label ?? gt("Device host")}
+              hostLabel={activeHost?.label ?? gt`Device host`}
               hostKind={activeHost?.kind}
               hostDiagnostics={
                 diagnostics.find(({ hostId }) => hostId === activeDevice.hostId)?.detail
@@ -305,10 +305,10 @@ export function DevicePanel(props: {
             />
           ) : loading ? (
             <DeviceLoadingView
-              name={pendingDevice?.name ?? gt("Devices")}
+              name={pendingDevice?.name ?? gt`Devices`}
               description={
                 pendingDevice
-                  ? `${state.hosts.find((host) => host.id === pendingDevice.hostId)?.label ?? gt("Device host")} · ${pendingDevice.version}`
+                  ? `${state.hosts.find((host) => host.id === pendingDevice.hostId)?.label ?? gt`Device host`} · ${pendingDevice.version}`
                   : ""
               }
               stage="opening"
@@ -316,11 +316,11 @@ export function DevicePanel(props: {
                 loadError ??
                 (pendingDevice
                   ? pendingDevice.booted
-                    ? gt("Opening device…")
-                    : gt("Starting device…")
+                    ? gt`Opening device…`
+                    : gt`Starting device…`
                   : state.hostStatus === "installing"
-                    ? (state.hostStatusDetail ?? gt("Installing device support…"))
-                    : gt("Finding devices…"))
+                    ? (state.hostStatusDetail ?? gt`Installing device support…`)
+                    : gt`Finding devices…`)
               }
               error={loadError !== null}
             >
@@ -331,7 +331,10 @@ export function DevicePanel(props: {
               ) : null}
             </DeviceLoadingView>
           ) : (
-            <div className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground">
+            <div
+              className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground"
+              data-matter-device-list=""
+            >
               <div
                 className={cn(
                   "mx-auto flex w-full max-w-xl flex-col gap-6",
@@ -346,8 +349,8 @@ export function DevicePanel(props: {
                       tabIndex={state.hostStatus === "failed" ? 0 : undefined}
                     >
                       {state.hostStatus === "failed"
-                        ? (state.hostStatusDetail ?? gt("The device hub failed to start."))
-                        : gt("No simulators or emulators were found on this environment.")}
+                        ? (state.hostStatusDetail ?? gt`The device hub failed to start.`)
+                        : gt`No simulators or emulators were found on this environment.`}
                     </p>
                   </>
                 ) : null}
@@ -355,16 +358,19 @@ export function DevicePanel(props: {
                   <div className="w-full space-y-6 text-left">
                     {grouped.map((group) => (
                       <section key={group.platform} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div
+                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                          data-matter-device-group-label=""
+                        >
                           <Smartphone className="size-4 shrink-0" />
                           <h3 className="font-medium">
                             {group.devices.some((device) => device.physical)
                               ? group.platform === "ios"
-                                ? gt("iOS Devices")
-                                : gt("Android Devices")
+                                ? gt`iOS Devices`
+                                : gt`Android Devices`
                               : group.platform === "ios"
-                                ? gt("iOS Simulators")
-                                : gt("Android Emulators")}
+                                ? gt`iOS Simulators`
+                                : gt`Android Emulators`}
                           </h3>
                         </div>
                         <DiscoveryList>
@@ -372,8 +378,12 @@ export function DevicePanel(props: {
                             <div
                               key={deviceKey(device)}
                               className="flex items-center gap-3 px-3 py-3"
+                              data-matter-device-row={device.booted ? "running" : ""}
                             >
-                              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60">
+                              <span
+                                className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60"
+                                data-matter-device-glyph=""
+                              >
                                 <Smartphone className="size-4" />
                               </span>
                               <div className="flex min-w-0 flex-1 flex-col">
@@ -381,11 +391,11 @@ export function DevicePanel(props: {
                                   {device.name}
                                 </span>
                                 <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-                                  <span className="truncate">
+                                  <span className="truncate" data-matter-device-host="">
                                     {state.hosts.find((host) => host.id === device.hostId)?.label}
                                   </span>
-                                  <span className="shrink-0">
-                                    {`· ${device.version} ${device.physical ? `· ${gt("Physical", { $context: "physical device, not a simulator" })} ` : ""}· ${device.booted ? gt("Running", { $context: "device state" }) : gt("Stopped", { $context: "device state" })}`}
+                                  <span className="shrink-0" data-matter-device-state="">
+                                    {`· ${device.version} ${device.physical ? `· ${gt({ context: "physical device, not a simulator" })`Physical`} ` : ""}· ${device.booted ? gt({ context: "device state" })`Running` : gt({ context: "device state" })`Stopped`}`}
                                   </span>
                                 </span>
                               </div>
@@ -400,7 +410,7 @@ export function DevicePanel(props: {
                                           isStopping(device) ||
                                           pendingDeviceKey === deviceKey(device)
                                         }
-                                        aria-label={gt("Stop {name}", { name: device.name })}
+                                        aria-label={gt`Stop ${{ name: device.name }}`}
                                         onClick={() => void stopDevices([device])}
                                       />
                                     }
@@ -408,7 +418,7 @@ export function DevicePanel(props: {
                                     {isStopping(device) ? <Spinner size="xs" /> : <Square />}
                                   </TooltipTrigger>
                                   <TooltipPopup>
-                                    {gt("Stop", { $context: "verb, powers off a running device" })}
+                                    {gt({ context: "verb, powers off a running device" })`Stop`}
                                   </TooltipPopup>
                                 </Tooltip>
                               ) : null}
@@ -418,8 +428,8 @@ export function DevicePanel(props: {
                                 disabled={pendingDeviceKey !== null || isStopping(device)}
                                 aria-label={
                                   device.booted
-                                    ? gt("Open {name}", { name: device.name })
-                                    : gt("Start {name}", { name: device.name })
+                                    ? gt`Open ${{ name: device.name }}`
+                                    : gt`Start ${{ name: device.name }}`
                                 }
                                 onClick={() => void selectDevice(deviceKey(device))}
                               >
@@ -431,8 +441,8 @@ export function DevicePanel(props: {
                                   <Play />
                                 )}
                                 {device.booted
-                                  ? gt("Open", { $context: "verb, opens a running device" })
-                                  : gt("Start", { $context: "verb, boots a device" })}
+                                  ? gt({ context: "verb, opens a running device" })`Open`
+                                  : gt({ context: "verb, boots a device" })`Start`}
                               </Button>
                             </div>
                           ))}
@@ -506,7 +516,7 @@ function DeviceNotice(props: { readonly onDismiss: () => void; readonly children
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt("Dismiss device error")}
+        aria-label={gt`Dismiss device error`}
         onClick={props.onDismiss}
       >
         <X />
@@ -541,17 +551,10 @@ function DeviceDiscoveryWarning(props: {
         <CircleAlert className="mt-px size-3.5 shrink-0 text-warning-foreground" />
         <span className="min-w-0">
           {platforms.length > 1
-            ? gt("{first} and {second} lists on {host} may be incomplete.", {
-                first: platforms[0],
-                second: platforms[1],
-                host: props.label,
-              })
+            ? gt`${{ first: platforms[0] }} and ${{ second: platforms[1] }} lists on ${{ host: props.label }} may be incomplete.`
             : platforms.length === 1
-              ? gt("{platform} list on {host} may be incomplete.", {
-                  platform: platforms[0],
-                  host: props.label,
-                })
-              : gt("Device discovery on {host} reported a warning.", { host: props.label })}
+              ? gt`${{ platform: platforms[0] }} list on ${{ host: props.label }} may be incomplete.`
+              : gt`Device discovery on ${{ host: props.label }} reported a warning.`}
         </span>
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -560,18 +563,18 @@ function DeviceDiscoveryWarning(props: {
             size="micro"
             variant="ghost"
             disabled={retrying}
-            aria-label={gt("Retry device discovery on {host}", { host: props.label })}
+            aria-label={gt`Retry device discovery on ${{ host: props.label }}`}
             onClick={() => {
               setRetrying(true);
               void props.onRetry().finally(() => setRetrying(false));
             }}
           >
-            {retrying ? gt("Retrying…") : gt("Retry")}
+            {retrying ? gt`Retrying…` : gt`Retry`}
           </Button>
         ) : null}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
-            aria-label={gt("Details for {host}", { host: props.label })}
+            aria-label={gt`Details for ${{ host: props.label }}`}
             render={<Button size="micro" variant="ghost" />}
           >
             <T>Details</T>
@@ -585,7 +588,7 @@ function DeviceDiscoveryWarning(props: {
         <Button
           size="icon-micro"
           variant="ghost"
-          aria-label={gt("Dismiss device warning for {host}", { host: props.label })}
+          aria-label={gt`Dismiss device warning for ${{ host: props.label }}`}
           onClick={() => {
             setOpen(false);
             setDismissedCause(cause);

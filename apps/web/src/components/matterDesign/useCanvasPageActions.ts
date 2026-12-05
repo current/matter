@@ -37,7 +37,7 @@ export function useCanvasPageActions(
   const report = (cause: unknown) =>
     toastManager.add({
       type: "error",
-      title: gt("Could not save the change. Retry before leaving."),
+      title: gt`Could not save the change. Retry before leaving.`,
       description: cause instanceof Error ? cause.message : undefined,
     });
   const attempt = async (operation: CanvasPageChangeInput["operation"]) => {
@@ -63,7 +63,7 @@ export function useCanvasPageActions(
         await change({
           type: "create",
           id,
-          title: gt("Page {count}", { count: work.pages.length + 1 }),
+          title: gt`Page ${{ count: work.pages.length + 1 }}`,
         });
       } catch (cause) {
         report(cause);
@@ -95,9 +95,7 @@ export function useCanvasPageActions(
       if (
         !page ||
         !(await ensureLocalApi().dialogs.confirm(
-          gt("Delete “{title}” and all its views and notes? This cannot be undone.", {
-            title: page.title,
-          }),
+          gt`Delete “${{ title: page.title }}” and all its views and notes? This cannot be undone.`,
           { variant: "destructive" },
         ))
       )

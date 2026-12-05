@@ -840,9 +840,9 @@ interface FleetMetrics {
 const REGULAR: FleetMetrics = {
   app: 136,
   wire: 72,
-  pill: 82,
+  pill: 96,
   pillGap: 20,
-  card: 164,
+  card: 184,
   target: 188,
   linkRun: 92,
   laneFirst: 24,
@@ -866,9 +866,9 @@ const COMPACT: FleetMetrics = {
 const ROOMY: FleetMetrics = {
   app: 148,
   wire: 112,
-  pill: 88,
+  pill: 108,
   pillGap: 26,
-  card: 180,
+  card: 220,
   target: 220,
   linkRun: 132,
   laneFirst: 24,

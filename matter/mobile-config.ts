@@ -115,14 +115,25 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
   };
   const branded = { ...rebrandDeep(rest), extra: mergedExtra };
 
-  // Voice Mode keeps listening and speaking with the screen locked.
+  // Voice Mode keeps listening and speaking with the screen locked; the composer takes photos.
   const audioPlugins = branded.plugins?.map((plugin) =>
-    Array.isArray(plugin) && plugin[0] === "expo-audio"
-      ? [
-          plugin[0],
-          { ...plugin[1], enableBackgroundPlayback: true, enableBackgroundRecording: true },
-        ]
-      : plugin,
+    !Array.isArray(plugin)
+      ? plugin
+      : plugin[0] === "expo-audio"
+        ? [
+            plugin[0],
+            { ...plugin[1], enableBackgroundPlayback: true, enableBackgroundRecording: true },
+          ]
+        : plugin[0] === "expo-camera"
+          ? [
+              plugin[0],
+              {
+                ...plugin[1],
+                cameraPermission:
+                  "Allow Matter to use your camera to scan pairing QR codes and take photos for your messages.",
+              },
+            ]
+          : plugin,
   );
   // Mods run in reverse plugin order. Upstream lists the capability stripper last, so it runs
   // before expo-notifications adds `aps-environment` and Personal Team signing fails; first in

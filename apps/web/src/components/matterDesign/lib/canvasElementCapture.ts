@@ -68,7 +68,7 @@ const hasShaders = (frame: Pick<DesignFrame, "layers">) =>
  * at its size in the frame. With `time`, each shows that moment of the frame's motion.
  */
 export async function renderFrameShaderStills(
-  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   time?: number,
 ): Promise<Map<string, string> | undefined> {
@@ -131,7 +131,7 @@ async function settleBackgrounds(urls: Iterable<string>) {
  * size (a video's even dimensions). Throws when the API is missing.
  */
 export function createCanvasFrameElementCapture(
-  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   rect: { x: number; y: number; width: number; height: number },
   factor: number,
@@ -222,7 +222,7 @@ export function createCanvasFrameElementCapture(
  * missing, nothing painted, or it takes over 3 s.
  */
 export async function drawCanvasFrameElement(
-  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   rect: { x: number; y: number; width: number; height: number },
   factor: number,

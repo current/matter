@@ -1,5 +1,5 @@
 import type { EnvironmentId, SecretProviderConfig, SecretProviderId } from "@t3tools/contracts";
-import { PlusIcon } from "lucide-react";
+import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
@@ -124,10 +124,8 @@ function EnvironmentSecretProviders({
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
-            title={gt("No secret providers configured.")}
-            description={gt(
-              "Add a 1Password account, then pick it as the source of a provider variable.",
-            )}
+            title={gt`No secret providers configured.`}
+            description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -136,14 +134,19 @@ function EnvironmentSecretProviders({
               classified.kind === "unsupported"
                 ? undefined
                 : SECRET_PROVIDER_KINDS[classified.kind];
+            // An unsupported provider has no mark of its own.
+            const KindIcon = kind?.icon ?? KeyRoundIcon;
             return (
               <SettingsRow
                 key={id}
+                data-mns-secret-row=""
                 title={
                   <span className="flex min-w-0 items-center gap-2">
-                    {kind ? (
-                      <kind.icon className="size-4.5 shrink-0 text-foreground/80" aria-hidden />
-                    ) : null}
+                    <KindIcon
+                      data-mns-secret-icon=""
+                      className="size-4.5 shrink-0 text-foreground/80"
+                      aria-hidden
+                    />
                     <span className="min-w-0 wrap-anywhere">{config.label}</span>
                   </span>
                 }
@@ -153,14 +156,14 @@ function EnvironmentSecretProviders({
                       <span className="shrink-0">{kind.name} ·</span>
                       <RedactedSensitiveText
                         value={classified.account}
-                        ariaLabel={gt("Toggle account visibility")}
-                        revealTooltip={gt("Click to reveal account")}
-                        hideTooltip={gt("Click to hide account")}
+                        ariaLabel={gt`Toggle account visibility`}
+                        revealTooltip={gt`Click to reveal account`}
+                        hideTooltip={gt`Click to hide account`}
                         className="max-w-full truncate"
                       />
                     </span>
                   ) : (
-                    gt("Unsupported provider ({kind})", { kind: config.kind })
+                    gt`Unsupported provider (${{ kind: config.kind }})`
                   )
                 }
                 control={
@@ -230,7 +233,7 @@ function RemoveSecretProviderButton({
             <SecretProviderUses environmentId={environmentId} id={id} label={label} />
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

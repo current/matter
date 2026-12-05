@@ -131,6 +131,23 @@
   cursor: pointer;
 }
 
+/* Keyboard focus keeps a ring: inset, because a split chip clips its parts to its rounded frame. */
+[data-matter-ribbon-slot]
+  > [role="group"]
+  > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible,
+[data-matter-ribbon-slot] > button:focus-visible,
+[data-matter-ribbon-chip]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* Concentric with the chip's 7px frame inside its 1px border. */
+[data-matter-ribbon-slot]
+  > [role="group"]
+  > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible {
+  border-radius: 6px;
+}
+
 [data-matter-ribbon-slot] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]) {
   border: 0;
   background-color: transparent;
@@ -210,6 +227,15 @@
   > button:first-child:not([aria-labelledby])
   > span {
   display: none;
+}
+/* Initialize Git (a lone button, not the group) folds the same way; its name stays for screen readers. */
+[data-matter-ribbon][data-density="minimal"] [data-matter-ribbon-slot="git"] > button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Base UI sizes the git menu to its anchor; the Ribbon's chip is narrower than the card's row.

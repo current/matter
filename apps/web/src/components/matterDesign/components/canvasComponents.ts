@@ -20,7 +20,7 @@ import {
   materializeDesignInstance,
   type DesignInstanceOverride,
 } from "@t3tools/shared/matterDesign/designCanvasComponents";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 import { toastManager } from "../../ui/toast";
@@ -225,7 +225,7 @@ export function useComponentChange(workId: string) {
     } catch (cause) {
       toastManager.add({
         type: "error",
-        title: gt("Could not save the component"),
+        title: gt`Could not save the component`,
         description: cause instanceof Error ? cause.message : undefined,
       });
       return false;
@@ -285,10 +285,13 @@ export async function createCanvasComponents(
   else if (made.length > 1)
     showCanvasToast(
       m(
-        msg("{count, plural, one {{count} component created} other {{count} components created}}"),
-        {
-          count: made.length,
-        },
+        msg`${plural(
+          { count: made.length },
+          {
+            one: part`${{ count: made.length }} component created`,
+            other: part`${{ count: made.length }} components created`,
+          },
+        )}`,
       ),
     );
   return made;

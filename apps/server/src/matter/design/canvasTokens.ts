@@ -21,6 +21,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 
 import { DESIGN_HOVER_STYLE_ATTRIBUTES } from "@t3tools/shared/matterDesign/designCanvasMotion";
+import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { parseDeclarations, sanitizeDeclarationValue } from "./designCanvasInline.ts";
 
 const shortHash = (value: unknown) =>
@@ -70,6 +71,11 @@ export function sanitizeCanvasTokenValue(name: string, value: string): string {
 
 /** Layer attributes that hold declarations a token rename reaches. */
 const STYLE_ATTRIBUTES = ["style", ...DESIGN_HOVER_STYLE_ATTRIBUTES];
+const isStyleAttribute = (name: string) =>
+  STYLE_ATTRIBUTES.includes(name) || designBreakpointWidthOfAttribute(name) !== null;
+/** `style` and breakpoint overrides: the declarations the agent `var()` rule checks. */
+const isCheckedStyleAttribute = (name: string) =>
+  name === "style" || designBreakpointWidthOfAttribute(name) !== null;
 
 const escapeName = (name: string) => name.replace(/[-]/g, "\\-");
 
@@ -89,10 +95,15 @@ function renameInFrame(frame: DesignFrame, from: string, to: string): DesignFram
   const nodes = frame.layers.nodes.map((node) => {
     if (node.type !== "element") return node;
     const attributes = { ...node.attributes };
-    for (const name of STYLE_ATTRIBUTES)
-      if (attributes[name] !== undefined) attributes[name] = rename(attributes[name]);
+    for (const name of Object.keys(attributes))
+      if (isStyleAttribute(name)) attributes[name] = rename(attributes[name]!);
     return { ...node, attributes };
   });
+  const breakpoints = frame.breakpoints?.map((breakpoint) =>
+    breakpoint.style === undefined
+      ? breakpoint
+      : { ...breakpoint, style: rename(breakpoint.style) },
+  );
   const keyframes = frame.keyframes?.map((rule) => ({
     ...rule,
     steps: rule.steps.map((step) => ({ ...step, style: rename(step.style) })),
@@ -102,6 +113,7 @@ function renameInFrame(frame: DesignFrame, from: string, to: string): DesignFram
     ...frame,
     ...(style === undefined ? {} : { style }),
     ...(keyframes === undefined ? {} : { keyframes }),
+    ...(breakpoints === undefined ? {} : { breakpoints }),
     layers: { ...frame.layers, nodes },
     revision: frame.revision + 1,
   };
@@ -385,7 +397,11 @@ function declaredVariables(frame: DesignFrame, tokens: readonly CanvasToken[] | 
     for (const match of (source ?? "").matchAll(DECLARED)) names.add(match[1]!);
   };
   scan(frame.style);
-  for (const node of frame.layers.nodes) if (node.type === "element") scan(node.attributes.style);
+  for (const breakpoint of frame.breakpoints ?? []) scan(breakpoint.style);
+  for (const node of frame.layers.nodes)
+    if (node.type === "element")
+      for (const [name, value] of Object.entries(node.attributes))
+        if (isCheckedStyleAttribute(name)) scan(value);
   return names;
 }
 
@@ -402,7 +418,7 @@ export function dropUndeclaredVariables(
   const known = declaredVariables(frame, tokens);
   const before = new Map(
     (previous?.layers.nodes ?? []).flatMap((node) =>
-      node.type === "element" ? [[node.id, node.attributes.style ?? ""] as const] : [],
+      node.type === "element" ? [[node.id, node.attributes] as const] : [],
     ),
   );
   const dropped: string[] = [];
@@ -427,20 +443,35 @@ export function dropUndeclaredVariables(
     frame.style !== undefined && frame.style !== previous?.style
       ? check(frame.style, "on the frame style")
       : frame.style;
+  const breakpoints = frame.breakpoints?.map((breakpoint) => {
+    const was = previous?.breakpoints?.find((item) => item.width === breakpoint.width)?.style;
+    if (breakpoint.style === undefined || breakpoint.style === was) return breakpoint;
+    const next = check(breakpoint.style, `on the frame style at ${breakpoint.width}px`);
+    if (next === breakpoint.style) return breakpoint;
+    const { style: _style, ...rest } = breakpoint;
+    return next ? { ...rest, style: next } : rest;
+  });
   const nodes = frame.layers.nodes.map((node) => {
-    if (node.type !== "element" || node.attributes.style === undefined) return node;
-    if (before.get(node.id) === node.attributes.style) return node;
-    const next = check(node.attributes.style, `on layer ${node.id}`);
-    if (next === node.attributes.style) return node;
-    const { style: _style, ...attributes } = node.attributes;
-    return { ...node, attributes: next ? { ...attributes, style: next } : attributes };
+    if (node.type !== "element") return node;
+    let attributes: Record<string, string> | null = null;
+    for (const [name, value] of Object.entries(node.attributes)) {
+      if (!isCheckedStyleAttribute(name) || before.get(node.id)?.[name] === value) continue;
+      const at = designBreakpointWidthOfAttribute(name);
+      const next = check(value, `on layer ${node.id}${at === null ? "" : ` at ${at}px`}`);
+      if (next === value) continue;
+      attributes ??= { ...node.attributes };
+      if (next) attributes[name] = next;
+      else delete attributes[name];
+    }
+    return attributes ? { ...node, attributes } : node;
   });
   if (dropped.length === 0) return { frame, dropped };
-  const { style: _style, ...rest } = frame;
+  const { style: _style, breakpoints: _breakpoints, ...rest } = frame;
   return {
     frame: {
       ...rest,
       ...(style ? { style } : {}),
+      ...(breakpoints ? { breakpoints } : {}),
       layers: { ...frame.layers, nodes },
       ...(frame.lastLayerEdit
         ? {

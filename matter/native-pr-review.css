@@ -1,0 +1,344 @@
+/* Native Mac: a pull request's review surfaces (Timeline, Summary comments and checks, Code),
+   scoped under html[data-matter-native].
+
+   Conversation reads like Mail: each comment group, review thread and review with words is one
+   raised card beside its author's avatar on the rail, its messages split by hairlines, while
+   commits and lifecycle events stay quiet rows on the rail between them. A verdict is a status
+   pill. Checks are one grouped inset list. */
+
+html[data-matter-native] {
+  /* The rail lane rows hang their content past (the rows' pl-12). */
+  --mprr-lane: 48px;
+  --mprr-pad: 6px;
+  /* The comment button floats 12px above the panel's bottom (bottom-3) and is 32px tall
+     (Button size="icon"): a band the tabs end above, keeping their own end padding over it. */
+  --mprr-fab-clear: calc(32px + 12px);
+}
+
+/* ---------- The comment button never covers the last row ---------- */
+
+/* The timeline and summary keep their own end padding above the button's band; the diff has none,
+   so it also takes the 12px gap the button keeps below it. */
+html[data-matter-native] [data-matter-pr-body] [data-workspace-focus-default] {
+  padding-bottom: var(--mprr-fab-clear);
+}
+html[data-matter-native] [data-matter-pr-body] .diff-render-surface {
+  padding-bottom: calc(var(--mprr-fab-clear) + 12px);
+}
+
+/* ---------- Timeline: message cards ---------- */
+
+html[data-matter-native] [data-matter-pr-card] {
+  isolation: isolate;
+  padding: 4px var(--mprr-pad) 4px calc(var(--mprr-lane) + var(--mprr-pad));
+}
+html[data-matter-native] [data-matter-pr-card]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 var(--mprr-lane);
+  border: 1px solid var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-pr-card] > [data-matter-pr-marker] {
+  top: 22px;
+}
+
+/* A thread's file and a group's count head the card; messages below split on hairlines. */
+/* Hairlines run under the text column (the rows' 8px inset), as the grouped lists' do. */
+html[data-matter-native] [data-matter-pr-card] [data-matter-pr-message] + [data-matter-pr-message],
+html[data-matter-native] [data-matter-pr-card] [data-matter-pr-message] + [data-matter-pr-replies],
+html[data-matter-native] [data-matter-pr-replies] > * + *,
+html[data-matter-native] [data-matter-pr-card] > button[aria-expanded="true"] + *,
+html[data-matter-native]
+  [data-matter-pr-card]
+  [data-slot="collapsible-trigger"][data-panel-open]
+  + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 8px 0;
+  background-size: calc(100% - 16px) 1px;
+  background-repeat: no-repeat;
+}
+html[data-matter-native] [data-matter-pr-replies] {
+  margin: 0;
+  padding: 0;
+  border-left: 0;
+}
+html[data-matter-native] [data-matter-pr-replies] > * + * {
+  margin-top: 0;
+}
+html[data-matter-native] [data-matter-pr-message] {
+  padding-block: 10px;
+}
+
+/* A verdict is a status pill, in the kit pill's tones. */
+html[data-matter-native] [data-matter-status="approved"] {
+  --mk-pill: var(--mk-success);
+}
+html[data-matter-native] [data-matter-status="changes-requested"] {
+  --mk-pill: var(--mk-warning);
+}
+/* A resolved thread's state is the same pill, so a run of cards reads one status style. */
+html[data-matter-native] [data-matter-status="resolved"] {
+  --mk-pill: var(--mk-success);
+}
+html[data-matter-native] [data-matter-status="resolved"] svg {
+  display: none;
+}
+/* A verdict given before the newest commit no longer counts, nor does a comment on code that has
+   since changed: a neutral pill in muted ink. A dismissed review keeps the plain neutral pill. */
+html[data-matter-native] [data-matter-status][data-matter-pr-stale],
+html[data-matter-native] [data-matter-status="outdated"] {
+  --mk-pill: var(--foreground);
+  color: var(--mla-ink-3);
+  opacity: 1;
+}
+/* Summary's verdict badge is the same dot pill, without the badge's glyph. */
+html[data-matter-native] [data-slot="badge"][data-matter-status] svg {
+  display: none;
+}
+/* It follows the author and time, as the timeline's does, instead of trailing at the far edge. */
+html[data-matter-native] [data-matter-pr-comment-head] [data-matter-pr-identity] {
+  flex: 0 1 auto;
+}
+
+/* Every card's text starts on one line: a group's count and a review's verdict take the 8px
+   inset the thread's file and its messages already have. A collapsed group keeps full ink: on a
+   card, a dimmed row reads as disabled. */
+html[data-matter-native] [data-matter-pr-card="group"] [data-slot="collapsible-trigger"] {
+  padding-inline: 8px;
+  opacity: 1;
+}
+html[data-matter-native] [data-matter-pr-card="verdict"] {
+  padding: 6px calc(var(--mprr-pad) + 8px) 12px calc(var(--mprr-lane) + var(--mprr-pad) + 8px);
+}
+
+/* ---------- Message actions: on hover, as in the chat ---------- */
+
+/* Adding a reaction, Add to chat and Open on host show on the hovered or focused message;
+   reactions already given, Resolve and touch screens keep theirs. A line's conversation in the
+   Code tab and issues share the reaction bar and keep upstream's always-shown button. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-matter-native]
+    :is(
+      [data-matter-pr-message],
+      [data-matter-pr-card],
+      [data-matter-pr-event],
+      [data-matter-pr-comment]
+    )
+    [data-matter-pr-hover-action]:not([data-popup-open], :focus-visible) {
+    opacity: 0;
+    transition: opacity 120ms var(--mk-ease);
+  }
+  html[data-matter-native]
+    :is(
+      [data-matter-pr-message],
+      [data-matter-pr-card="verdict"],
+      [data-matter-pr-event="verdict"],
+      [data-matter-pr-comment]
+    ):is(:hover, :focus-within)
+    [data-matter-pr-hover-action] {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-matter-pr-hover-action] {
+    transition: none;
+  }
+}
+
+/* ---------- Summary: comment cards ---------- */
+
+/* The same raised card as the timeline's, with its header on the card instead of a grey band.
+   A finished conversation (resolved or dismissed) sits recessed, without the card's lift. */
+html[data-matter-native] [data-matter-pr-comment] {
+  border-color: var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-pr-comment="reply"] {
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-pr-comment="finished"] {
+  background: transparent;
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-pr-comment-head] {
+  background: transparent;
+}
+/* The body follows its header as a message follows Mail's, not a band apart. */
+html[data-matter-native] [data-matter-pr-comment-head] + [data-matter-pr-comment-body],
+html[data-matter-native] [data-matter-pr-comment-head] + :empty + [data-matter-pr-comment-body] {
+  padding-top: 0;
+}
+
+/* ---------- Summary: checks as one grouped inset list ---------- */
+
+html[data-matter-native] [data-matter-pr-check] {
+  --mprr-check-top: 0px;
+  --mprr-check-bottom: 0px;
+  position: relative;
+  isolation: isolate;
+  padding-inline: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-block: 0;
+  border-radius: 0;
+  background: var(--mla-card);
+  anchor-scope: --mprr-check-text;
+}
+html[data-matter-native] [data-matter-pr-check]:nth-child(1 of [data-matter-pr-check]) {
+  --mprr-check-top: 4px;
+  padding-top: 4px;
+  border-top-width: 1px;
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+html[data-matter-native] [data-matter-pr-check]:nth-last-child(1 of [data-matter-pr-check]) {
+  --mprr-check-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom-width: 1px;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-pr-check]:hover {
+  background: var(--mla-card);
+}
+html[data-matter-native] [data-matter-pr-check]::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--mprr-check-top) 4px var(--mprr-check-bottom);
+  border-radius: 8px;
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-pr-check]:has(> button:not(:disabled)):hover::before {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-pr-check] [data-matter-pr-check-name] {
+  anchor-name: --mprr-check-text;
+}
+html[data-matter-native] [data-matter-pr-check] + [data-matter-pr-check]::after {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: anchor(--mprr-check-text left, 34px);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-pr-check]:has(> button:not(:disabled)):hover::after,
+html[data-matter-native]
+  [data-matter-pr-check]:has(> button:not(:disabled)):hover
+  + [data-matter-pr-check]::after {
+  opacity: 0;
+}
+html[data-matter-native] [data-matter-pr-check] [data-matter-pr-check-name] {
+  color: var(--mla-ink);
+  font-size: 13px;
+}
+/* A failing check keeps its alarm in the status word too, not only the glyph. */
+html[data-matter-native]
+  [data-matter-pr-check]:is([data-matter-pr-check="failure"], [data-matter-pr-check="cancelled"])
+  [data-matter-pr-check-name]
+  + * {
+  color: var(--mk-danger);
+}
+/* Fix sits on the status words' 12px inset, not the card's 4px. */
+html[data-matter-native] [data-matter-pr-check] > [data-matter-pr-push] {
+  margin-inline-end: 8px;
+}
+
+/* A linked review is marked on its card, not on a ring around the rail lane too. */
+html[data-matter-native] [data-matter-pr-card="verdict"][data-pr-link-target] {
+  margin-inline-start: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-matter-pr-card="verdict"][data-pr-link-target]
+  > [data-matter-pr-marker] {
+  left: 0;
+}
+/* A linked verdict without words is drawn as the card it is linked to: the same frame and ring as a
+   linked verdict card, its text on the cards' text edge instead of upstream's inset ring. */
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target] {
+  isolation: isolate;
+  margin-inline-start: 0;
+  padding: 0 calc(var(--mprr-pad) + 8px) 4px calc(var(--mprr-lane) + var(--mprr-pad) + 8px);
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-matter-pr-event="verdict"][data-pr-link-target]
+  > [data-matter-pr-marker] {
+  left: 0;
+}
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 var(--mprr-lane);
+  border: 1px solid var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mla-card);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-pr-card="verdict"][data-pr-link-target]::before,
+html[data-matter-native] [data-matter-pr-event="verdict"][data-pr-link-target]::before {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  /* Inside the frame: an outer ring is cut off where the frame meets the list's edges. */
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent),
+    var(--mla-card-shadow);
+}
+
+/* ---------- Code: a line's conversation ---------- */
+
+/* The conversation under a diff line is a recessed well in the file card, as the work log's
+   command bodies are, so it reads apart from the card in both themes. */
+html[data-matter-native] [data-matter-pr-annotation] {
+  border-color: var(--mla-well-line);
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: none;
+}
+
+/* A file header sits on the right panel's insets: the fold toggle hangs 2px into the header's
+   padding as DiffPanel's does, and the Viewed word ends on the end padding, as the panel's counts
+   do, with its checkbox beside it (the counts keep the fixed column's start). */
+html[data-matter-native] [data-matter-diff-fold] {
+  margin-inline-start: -2px;
+}
+html[data-matter-native] [data-viewed-toggle] {
+  justify-content: flex-end;
+}
+
+/* Reply starts on the messages' text edge: the ghost button's 8px padding hangs outside it. */
+html[data-matter-native] [data-matter-pr-reply] {
+  margin-inline-start: -8px;
+}
+
+/* ---------- Popovers: checks, stack and the review composer ---------- */
+
+/* Show all is a text button on the check names' edge, its padding hanging outside it; below, the
+   4px its 24px box adds under the word too, so the popover's bottom inset matches its top. */
+html[data-matter-native] [data-matter-pr-checks-more] {
+  margin-inline-start: -8px;
+  margin-block-end: -4px;
+}
+/* A stack's layers are listed, not offered, where they can't be opened from here: full-strength
+   rows rather than the disabled item's 64% fade, which took their subtitles to 2.5:1. */
+html[data-matter-native] [data-matter-pr-stack-layer][data-disabled] {
+  opacity: 1;
+}
+/* The composer's close button puts its glyph on the popover's content edge, as the buttons below
+   end on it: the icon button's 5px inset hangs outside. */
+html[data-matter-native] [data-matter-pr-composer-close] {
+  margin-inline-end: -5px;
+}

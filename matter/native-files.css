@@ -1,0 +1,434 @@
+/* Native Mac: the Workflows page and the file browser and preview, scoped under
+   html[data-matter-native].
+
+   Workflows reads like the work pages: its runs are the Pull requests list's raised card
+   (native-pages-work.css, on the same data-matter-work-* hooks), a question waiting on you keeps
+   its warning fill and takes the approval panel's push buttons, what a run touched are kit chips,
+   the pane beside a run has the right panel's segmented tab track, and the definition files are
+   one inset group.
+   In the file browser, the tree beside an open file is a source list on the panel's well, and a
+   preview that can't show (a missing file, a failed read, a locked document) is a
+   ContentUnavailableView at the panel's scale. Viewer toolbars and search rows are
+   native-panel.css's. */
+
+html[data-matter-native] {
+  /* SF Symbols' exclamationmark.triangle and lock, drawn as masks in the content's ink. */
+  --mnf-glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M10.27 3.5a2 2 0 0 1 3.46 0l8.06 13.96A2 2 0 0 1 20.06 20.5H3.94a2 2 0 0 1-1.73-3.04ZM12 4.9 4.09 18.6h15.82Zm0 3.85a1 1 0 0 1 1 1v4a1 1 0 1 1-2 0v-4a1 1 0 0 1 1-1Zm0 6.5a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3Z'/%3E%3C/svg%3E");
+  --mnf-glyph-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 2a5 5 0 0 1 5 5v3h.5A2.5 2.5 0 0 1 20 12.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 19.5v-7A2.5 2.5 0 0 1 6.5 10H7V7a5 5 0 0 1 5-5Zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3Zm0 9.5a1.75 1.75 0 0 0-1 3.19V18a1 1 0 1 0 2 0v-1.31a1.75 1.75 0 0 0-1-3.19Z'/%3E%3C/svg%3E");
+}
+
+/* ======================================================================================
+   Workflows: the runs list
+   ====================================================================================== */
+
+/* The rows are the Pull requests list's (data-matter-work-*); the row's tint inside the card
+   replaces upstream's own hover fill on its button. */
+html[data-matter-native] [data-matter-workflow-runs] [data-matter-work-row] > button {
+  background: none;
+}
+
+/* What a run touched (and a run's subject) are kit chips: filled, no outline; the one open
+   beside the run takes the accent's tint, as a shift-selected panel tab does (native-panel.css). */
+html[data-matter-native] [data-matter-ref-chip] {
+  border-color: transparent;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-ref-chip]:hover {
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-matter-ref-chip][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mk-accent) 16%, transparent);
+}
+html[data-matter-native] [data-matter-ref-chip]:focus-visible {
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+
+/* ======================================================================================
+   Workflows: the run's header and step rows
+   ====================================================================================== */
+
+/* The title keeps a readable line: in a feed too narrow to leave it about 15em beside the state and
+   Stop, the title takes the whole line and they move under it together. */
+html[data-matter-native] [data-matter-run-head] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+@container feed (width < 26rem) {
+  html[data-matter-native] [data-matter-run-title] {
+    flex-basis: 100%;
+  }
+}
+
+/* A step's name keeps its room: the verb gives way first, then the name, and the note beside the
+   name only fills what is left. The name and note start from the name's own width (at most 60% of
+   the row), and the note counts for nothing in it, so a long note never pushes the verb out.
+   Upstream's 60% cap on the name only stops a long name from hiding its note. */
+html[data-matter-native] [data-matter-step-text] {
+  flex-basis: calc-size(max-content, min(size, 60%));
+}
+html[data-matter-native] [data-matter-step-name] {
+  flex-shrink: 1;
+  max-width: max(60%, 12em);
+}
+html[data-matter-native] [data-matter-step-note] {
+  flex: 1 1 0;
+  contain: inline-size;
+}
+/* So large that the name gives up no fraction of a pixel (an ellipsis) while the verb has any. */
+html[data-matter-native] [data-matter-step-verb] {
+  flex-shrink: 100000;
+  min-width: 0;
+}
+
+/* ======================================================================================
+   Workflows: a question that waits on you is the timeline's approval panel
+   ====================================================================================== */
+
+/* It is what the run waits on, so it keeps upstream's warning fill and edge, and takes the
+   approval panel's corner, lift and push buttons. */
+html[data-matter-native] [data-matter-feed-card="ask"] {
+  border-radius: 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Under the steps (below @2xl/feed), What happened's hairline ends where the step rows' durations
+   do, inside the rows' `pe-2`, not at the column's outer edge. */
+@container feed (width < 42rem) {
+  html[data-matter-native] [data-matter-run-detail] {
+    border-top-color: transparent;
+    background: linear-gradient(var(--border), var(--border)) 0 0 / calc(100% - 8px) 1px no-repeat
+      border-box;
+  }
+}
+
+/* A choice's description sits beside its own button, in its own column, so it never reads as
+   another choice's. A choice that doesn't fit beside the one before wraps whole to the card's
+   edge; only a line too short for 12em of description puts it under its button. */
+html[data-matter-native] [data-matter-choice] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-matter-native] [data-matter-choice-note] {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-width: none;
+}
+
+/* A definitions problem leads with the timeline banners' round glyph well (native-chatheader.css),
+   on the toasts' inset and text rail (--mno-*, native-overlays.css); the strip keeps its tint and
+   its red title. The block padding is upstream's, restated so the well's offset can use it. */
+html[data-matter-native] [data-matter-workflow-problem] {
+  --mnf-problem-pad: 8px;
+  position: relative;
+  padding-block: var(--mnf-problem-pad);
+  padding-inline-start: var(--mno-rail);
+}
+html[data-matter-native] [data-matter-workflow-problem]::before,
+html[data-matter-native] [data-matter-workflow-problem]::after {
+  position: absolute;
+  top: calc(50% - var(--mno-well) / 2);
+  left: var(--mno-inset);
+  width: var(--mno-well);
+  height: var(--mno-well);
+  content: "";
+  pointer-events: none;
+}
+/* A list's well sits on its title's line. */
+html[data-matter-native] [data-matter-workflow-problem="list"]::before,
+html[data-matter-native] [data-matter-workflow-problem="list"]::after {
+  top: calc(var(--mnf-problem-pad) + (1lh - var(--mno-well)) / 2);
+}
+html[data-matter-native] [data-matter-workflow-problem]::before {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native] [data-matter-workflow-problem]::after {
+  background: var(--destructive);
+  -webkit-mask: var(--mnf-glyph-alert) center / 16px no-repeat;
+  mask: var(--mnf-glyph-alert) center / 16px no-repeat;
+}
+
+/* ======================================================================================
+   Workflows: the pane beside a run has the right panel's segmented tab track
+   ====================================================================================== */
+
+/* Its 2px rim is a transparent border on the track's fill rather than padding, so a tab cut by
+   scrolling is clipped inside the rim, on the tabs' own 7px corner. */
+html[data-matter-native] [data-matter-pane-tabs] {
+  gap: 2px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: var(--mnp-track);
+}
+/* Tabs past the track's ends fade as the right panel's do (native-panel.css): over up to 4rem, as
+   far as the strip scrolls that way, the outer third clear. The tab list is its own scroller, so a
+   scroll timeline drives the fade, and the fill moves to a box anchored behind it (the bar's
+   ::before) so the mask leaves the rounded ends whole. The open tab scrolls in clear of a fade. */
+@property --mnf-tab-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --mnf-tab-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes mnf-tab-fade-start {
+  from {
+    --mnf-tab-fade-start: 0px;
+  }
+  to {
+    --mnf-tab-fade-start: 4rem;
+  }
+}
+@keyframes mnf-tab-fade-end {
+  from {
+    --mnf-tab-fade-end: 4rem;
+  }
+  to {
+    --mnf-tab-fade-end: 0px;
+  }
+}
+@supports (anchor-name: --a) and (animation-timeline: scroll()) {
+  html[data-matter-native] [data-matter-pane-bar] {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --mnf-pane-tabs;
+  }
+  html[data-matter-native] [data-matter-pane-bar]::before {
+    position: absolute;
+    position-anchor: --mnf-pane-tabs;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    z-index: -1;
+    border-radius: 9px;
+    background: var(--mnp-track);
+    content: "";
+    pointer-events: none;
+  }
+  html[data-matter-native] [data-matter-pane-tabs] {
+    anchor-name: --mnf-pane-tabs;
+    scroll-padding-inline: 4rem;
+    background: none;
+    animation:
+      mnf-tab-fade-start linear both,
+      mnf-tab-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 4rem,
+      calc(100% - 4rem) 100%;
+    mask-image: linear-gradient(
+      to right,
+      transparent calc(var(--mnf-tab-fade-start) / 3),
+      black var(--mnf-tab-fade-start),
+      black calc(100% - var(--mnf-tab-fade-end)),
+      transparent calc(100% - var(--mnf-tab-fade-end) / 3)
+    );
+  }
+  html[data-matter-native] [data-matter-pane-tabs]:focus-visible {
+    mask-image: none;
+  }
+}
+/* The track is the tab list, which is also its scroller. Its tabs shrink like Safari's, the label
+   giving way first but never below a few letters (a shorter tab keeps its own width); past that
+   the track scrolls. */
+html[data-matter-native] [data-matter-pane-tab] {
+  flex-shrink: 1;
+  min-width: calc-size(max-content, min(size, 7.5em));
+  height: 24px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+}
+html[data-matter-native] [data-matter-pane-tab] > [role="tab"] {
+  flex: 1;
+  overflow: hidden;
+}
+html[data-matter-native] [data-matter-pane-tab=""]:hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-pane-tab="active"] {
+  background: var(--mnp-raised);
+  box-shadow: var(--mnp-raised-edge);
+  color: var(--mnp-ink);
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-pane-tab] [data-slot="button"] {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  margin-inline-end: 3px;
+  border-radius: 5px;
+  color: var(--mnp-ink-3);
+}
+html[data-matter-native] [data-matter-pane-tab] [data-slot="button"]:hover {
+  background: var(--mnp-press);
+  color: var(--mnp-ink);
+}
+
+/* ======================================================================================
+   Workflows: definition files are one inset group
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-workflow-files] {
+  padding: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+/* Rows split on hairlines that start under the name, past the file glyph, and give way beside a
+   hovered or focused row, whose tint is rounded inside the card. */
+html[data-matter-native] [data-matter-workflow-files=""] > li {
+  position: relative;
+  border: 0;
+  anchor-scope: --mnf-file-text;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button > span:first-of-type {
+  anchor-name: --mnf-file-text;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: anchor(--mnf-file-text left, 40px);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li:is(:hover, :focus-within)::before,
+html[data-matter-native]
+  [data-matter-workflow-files=""]
+  > li:is(:hover, :focus-within)
+  + li::before {
+  opacity: 0;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button {
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-workflow-files=""] > li > button:hover {
+  background: var(--mla-hover);
+}
+/* ======================================================================================
+   Files: the tree beside an open file is a source list
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-file-explorer="beside"] {
+  border-inline-start-color: var(--mnp-line);
+  background: var(--mnp-well);
+}
+html[data-matter-native]
+  [data-matter-file-explorer="beside"]
+  :is([data-file-browser-panel], [data-surface-subheader]) {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+/* On the well, the search field is the kit's fill so it still reads as a field. */
+html[data-matter-native]
+  [data-matter-file-explorer="beside"]
+  [data-surface-subheader]
+  [data-slot="input-group"] {
+  background: var(--mk-fill);
+}
+
+/* No matching files: project search's quiet glyph over one line (native-panel.css). */
+html[data-matter-native] [data-file-browser-panel] [data-matter-search-empty] {
+  display: flex;
+  align-items: center;
+  padding-block: 28px;
+  font-size: 12px;
+}
+html[data-matter-native] [data-file-browser-panel] [data-matter-search-empty]::before {
+  width: 22px;
+  height: 22px;
+}
+
+/* ======================================================================================
+   Files: a preview that can't show is a ContentUnavailableView at the panel's scale
+   ====================================================================================== */
+
+/* A glyph, the reason as the title, the details in tertiary ink. Errors keep their tint on the
+   glyph; the reason is read in ink. */
+html[data-matter-native] [data-matter-file-unavailable] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+}
+html[data-matter-native] [data-matter-file-unavailable]::before {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 4px;
+  flex: none;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-alert) center / contain no-repeat;
+  mask: var(--mnf-glyph-alert) center / contain no-repeat;
+}
+/* A message alone in the panel (no file access) takes the panel's height to centre in it. */
+html[data-matter-native] [data-matter-file-unavailable=""] {
+  flex: 1;
+  min-height: 0;
+}
+html[data-matter-native] [data-matter-file-unavailable="error"]::before {
+  background: var(--destructive);
+}
+/* The reason: direct text of a one-line state, or its first paragraph. */
+html[data-matter-native] [data-matter-file-unavailable="error"]:not(:has(> p)),
+html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type,
+html[data-matter-native] [data-matter-file-unavailable=""] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type ~ p {
+  max-width: 420px;
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-file-unavailable] code {
+  color: var(--mla-ink-2);
+}
+/* Try again is native-mac.css's push button. */
+html[data-matter-native] [data-matter-file-unavailable] > button {
+  margin-top: 4px;
+}
+
+/* A locked document asks like an unlock sheet: a lock over the request, then the field. */
+html[data-matter-native] [data-matter-file-password] {
+  gap: 10px;
+}
+html[data-matter-native] [data-matter-file-password]::before {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 2px;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-lock) center / contain no-repeat;
+  mask: var(--mnf-glyph-lock) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-file-password] > p {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-file-password="incorrect"] > p {
+  color: var(--destructive);
+}

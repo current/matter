@@ -67,7 +67,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     );
     // A save rewrites the instance from its saved settings, so it waits until they have loaded.
     if (configs.some((config) => config === null)) {
-      toastManager.add({ type: "error", title: gt("Could not save usage access") });
+      toastManager.add({ type: "error", title: gt`Could not save usage access` });
       return;
     }
     setSaving(true);
@@ -101,7 +101,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
       const cause = squashAtomCommandFailure(failure);
       toastManager.add({
         type: "error",
-        title: gt("Could not save usage access"),
+        title: gt`Could not save usage access`,
         ...(cause instanceof Error ? { description: cause.message } : {}),
       });
       return;
@@ -164,7 +164,11 @@ function UsageAccessRows({
             ) : null}
             <SettingsGroup>
               {group.map(({ prompt, key, label, accentColor }) => (
-                <div key={key} className="flex items-center gap-3 px-3.5 py-3">
+                <div
+                  key={key}
+                  className="flex items-center gap-3 px-3.5 py-3"
+                  data-matter-permission-row
+                >
                   <ProviderInstanceIcon
                     driverKind={prompt.driver}
                     displayName={label}
@@ -204,6 +208,7 @@ function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices 
   return (
     <>
       <Button
+        data-mns-cancel=""
         variant="outline"
         disabled={choices.saving}
         onClick={() => void choices.answer(false)}
@@ -264,7 +269,7 @@ export function UsageAccessDialog({
   const choices = useUsageAccessChoices(prompts, () => onOpenChange(false));
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-md">
+      <DialogPopup className="max-w-md" data-matter-permission="">
         <DialogHeader>
           <DialogTitle>
             <UsageAccessTitle />

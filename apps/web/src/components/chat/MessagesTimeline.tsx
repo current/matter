@@ -1,7 +1,11 @@
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import {
+  historyGapSeamsByRow,
+  threadErrorText,
+  type ThreadHistoryGapSeam,
+} from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
@@ -62,6 +66,7 @@ import {
   ArrowRightIcon,
   BotIcon,
   CircleAlertIcon,
+  HistoryIcon,
   MessagesSquareIcon,
   Minimize2Icon,
   ChevronDownIcon,
@@ -90,6 +95,7 @@ import {
   resolveTimelineMinimapHitStrip,
   TIMELINE_MINIMAP_TARGET_OFFSET,
   timelineTurnFoldRunIdsByEntryId,
+  timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
   type MessagesTimelineRow,
   type TimelineLatestRun,
@@ -183,10 +189,12 @@ function resolveTimelineEndInset(composerInset: number, canvas: ReturnType<typeo
 function TimelineListFooter({
   composerInset,
   onGrow,
+  status,
   children,
 }: {
   readonly composerInset: number;
   readonly onGrow: (() => void) | undefined;
+  readonly status: ReactNode;
   readonly children?: ReactNode;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -204,6 +212,7 @@ function TimelineListFooter({
   return (
     <div>
       <div ref={contentRef}>{children}</div>
+      {status}
       <div aria-hidden style={{ height: composerInset }} />
       <div aria-hidden className="h-3 sm:h-4" />
     </div>
@@ -234,6 +243,8 @@ export interface MessagesTimelineHistoryControls {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onLoadEarlier: (throughEntryId?: string) => void;
+  readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
+  readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
 }
 
 interface MessagesTimelineProps {
@@ -269,6 +280,8 @@ interface MessagesTimelineProps {
   /** Which request is waiting, so a second one of the same kind is announced too. */
   awaitingRequestId?: string | null;
   footer?: ReactNode;
+  /** A transient line drawn in the gap after everything else, taking no height. */
+  footerStatus?: ReactNode;
 
   listRef: React.RefObject<LegendListRef | null>;
   timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -383,6 +396,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   providerStarting = null,
   worktreeSetup = null,
   footer = null,
+  footerStatus = null,
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
@@ -640,7 +654,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
             (entry.kind === "message" &&
               entry.message.role === "assistant" &&
               entry.message.id === citationRequest.citation.messageId) ||
-            (entry.kind === "sent-message" && entry.id === citationRequest.citation.messageId),
+            ((entry.kind === "sent-message" || entry.kind === "proposed-plan") &&
+              entry.id === citationRequest.citation.messageId),
         )
       : undefined;
   if (citationRequest && citedEntry) {
@@ -711,6 +726,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     turnDiffSummaries,
     supportsConversationRollback,
     threadStartCheckpointAvailable,
+    historyGaps: historyControls?.gaps?.length ? historyControls.gaps : undefined,
     availableRevertTurnCounts,
     worktreeSetup,
     toolCallVisibility,
@@ -746,7 +762,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     !isWorking &&
     parentThreadLink === null &&
     historyControls === undefined &&
-    footer === null;
+    footer === null &&
+    footerStatus === null;
   const [listOpening, setListOpening] = useState<TimelineListOpening>(() =>
     nextListOpening({ mounted: false }, !showsEmptyState, listIdentityKey),
   );
@@ -1179,26 +1196,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
             label={
               parentThreadLink.relation?.label ??
               (parentThreadLink.sideChat
-                ? gt("Context from", {
-                    $context: "divider label; the parent thread title follows as a link",
-                  })
-                : gt("Subagent of", {
-                    $context: "divider label; the parent thread title follows as a link",
-                  }))
+                ? gt({
+                    context: "divider label; the parent thread title follows as a link",
+                  })`Context from`
+                : gt({
+                    context: "divider label; the parent thread title follows as a link",
+                  })`Subagent of`)
             }
             detail={
               parentThreadLink.environmentLabel === undefined
                 ? parentThreadLink.title
-                : gt("{title} on {environment}", {
-                    title: parentThreadLink.title,
-                    environment: parentThreadLink.environmentLabel,
-                  })
+                : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.environmentLabel }}`
             }
             icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
             {...(parentThreadLink.open === undefined
               ? {}
               : {
-                  actionLabel: parentThreadLink.relation?.actionLabel ?? gt("Open parent thread"),
+                  actionLabel: parentThreadLink.relation?.actionLabel ?? gt`Open parent thread`,
                   onAction: parentThreadLink.open,
                 })}
           />
@@ -1330,8 +1344,22 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return next;
     });
   });
+  const gapSeamsByRow = historyGapSeamsByRow(
+    historyControls?.gaps,
+    rows,
+    timelineRowHistoryEndOrdinal,
+  );
+  const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
+  const onLoadGap = historyControls?.onLoadGap;
+  const gapControls = (rowId: string | null) =>
+    onLoadGap
+      ? gapSeamsByRow
+          .get(rowId)
+          ?.map((seam) => <TimelineHistoryGap key={seam} onLoad={() => onLoadGap(seam)} />)
+      : null;
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
+      {gapControls(item.id)}
       <div
         className="messages-timeline-row-frame"
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
@@ -1351,12 +1379,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
       </div>
     </TimelineRowCtx>
   );
-  const listExtraData = { identity: listIdentityKey, rowCount: rows.length, sharedState };
+  const listExtraData = {
+    identity: listIdentityKey,
+    rowCount: rows.length,
+    sharedState,
+    gapRowsKey,
+  };
   const timelineListFooter = (
     <TimelineListFooter
       composerInset={anchoredEndSpace ? 0 : contentInsetEndAdjustment}
       onGrow={onFooterGrow}
+      status={footerStatus}
     >
+      {gapControls(null)}
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>
@@ -1462,6 +1497,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
               // Keyboard scrolling only moves the focused element; F6 and clicks land here.
               tabIndex={-1}
               data-workspace-focus-default
+              // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
+              showsHorizontalScrollIndicator={false}
               className={cn(
                 "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
                 topFadeEnabled && "topbar-scroll-fade",
@@ -1504,27 +1541,85 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
     <div className="messages-timeline-row-frame">
       <div className="chat-content-lane flex flex-col gap-1.5 pb-2">
         {props.hasMoreHistory ? (
-          <button
-            type="button"
+          <TimelineHistoryDivider
             disabled={props.loading}
-            aria-label={gt("Load earlier turns")}
+            aria-label={gt`Load earlier turns`}
+            data-matter-history-load=""
+            glyph={
+              <HistoryIcon aria-hidden="true" className="hidden" data-matter-history-glyph="" />
+            }
             onClick={() => props.onLoadEarlier()}
-            className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
           >
-            <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
-            <span className="shrink-0">
-              {props.loading ? gt("Loading earlier turns…") : gt("Load earlier turns")}
-            </span>
-            <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
-          </button>
+            {props.loading ? gt`Loading earlier turns…` : gt`Load earlier turns`}
+          </TimelineHistoryDivider>
         ) : null}
         {props.error !== null ? (
-          <p role="status" className="text-center text-muted-foreground text-xs">
+          <p
+            role="status"
+            className="wrap-anywhere text-center text-muted-foreground text-xs"
+            data-matter-history-error=""
+          >
+            <CircleAlertIcon aria-hidden="true" className="hidden" data-matter-history-glyph="" />
             {threadErrorText(props.error, messages)}
           </p>
         ) : null}
       </div>
     </div>
+  );
+}
+
+function TimelineHistoryGap({ onLoad }: { onLoad: () => Promise<unknown> }) {
+  const gt = useGT();
+  const [loading, setLoading] = useState(false);
+  return (
+    <div className="messages-timeline-row-frame">
+      <div className="chat-content-lane pb-4">
+        <TimelineHistoryDivider
+          dashed
+          disabled={loading}
+          onClick={() => {
+            setLoading(true);
+            void onLoad().finally(() => setLoading(false));
+          }}
+        >
+          {loading ? gt`Loading skipped turns…` : gt`Load skipped turns`}
+        </TimelineHistoryDivider>
+      </div>
+    </div>
+  );
+}
+
+function TimelineHistoryDivider({
+  dashed = false,
+  glyph,
+  children,
+  ...props
+}: {
+  readonly dashed?: boolean;
+  /** Matter: Native Mac draws the row with this glyph instead of the rules. */
+  readonly glyph?: ReactNode;
+  readonly children: ReactNode;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+  readonly "aria-label"?: string;
+  readonly "data-matter-history-load"?: string;
+}) {
+  const rule = cn(
+    "h-px flex-1",
+    dashed ? "border-border/70 border-t border-dashed" : "bg-border/70",
+  );
+  const matterRule = glyph ? "" : undefined;
+  return (
+    <button
+      type="button"
+      {...props}
+      className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+    >
+      <span aria-hidden="true" className={rule} data-matter-history-rule={matterRule} />
+      {glyph}
+      <span className="shrink-0">{children}</span>
+      <span aria-hidden="true" className={rule} data-matter-history-rule={matterRule} />
+    </button>
   );
 }
 
@@ -1719,15 +1814,19 @@ function ContextCompactionTimelineRow({
   const label =
     row.title && row.compacted
       ? row.tokenCounts
-        ? gt("{title} {before} → {after} tokens", { title: row.title, ...row.tokenCounts })
+        ? gt`${{ title: row.title }} ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
         : row.title
       : row.label;
   const content = (
     <span className="flex min-w-0 items-center gap-1.5">
       {row.failed ? (
-        <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
+        <CircleAlertIcon
+          aria-hidden="true"
+          data-matter-compaction-glyph=""
+          className="size-3 shrink-0"
+        />
       ) : (
-        <Minimize2Icon aria-hidden="true" className="size-3" />
+        <Minimize2Icon aria-hidden="true" data-matter-compaction-glyph="" className="size-3" />
       )}
       {row.tokenCounts ? (
         <>
@@ -1764,7 +1863,10 @@ function ContextCompactionTimelineRow({
         row.failed ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      <span
+        data-matter-system-divider-rule=""
+        className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")}
+      />
       <span
         key={stateTrack.state}
         data-matter-compaction-text=""
@@ -1775,7 +1877,10 @@ function ContextCompactionTimelineRow({
         {content}
         {row.active ? <ActivityShimmerOverlay>{content}</ActivityShimmerOverlay> : null}
       </span>
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      <span
+        data-matter-system-divider-rule=""
+        className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")}
+      />
     </div>
   );
 }
@@ -1809,7 +1914,7 @@ function useDeferredWorkLoading(
   useEffect(() => {
     if (row.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
   }, [row.expanded, anchorsKey, environmentId, threadId]);
-  const error = anchorsKey && failed ? gt("Couldn't load work. Click to retry.") : null;
+  const error = anchorsKey && failed ? gt`Couldn't load work. Click to retry.` : null;
   const loading = ref !== null && row.expanded && anchorsKey !== "" && !failed;
   const toggle = () => {
     setFailed(false);
@@ -1823,10 +1928,20 @@ function useDeferredWorkLoading(
 function WorkHistorySkeleton() {
   const gt = useGT();
   return (
-    <div role="status" aria-label={gt("Loading work history")} className="space-y-2 px-1 pb-1 pt-3">
+    <div
+      role="status"
+      aria-label={gt`Loading work history`}
+      className="space-y-2 px-1 pb-1 pt-3"
+      data-matter-work-skeleton=""
+    >
       {[0, 1, 2].map((index) => (
-        <div key={index} className="flex items-center gap-2" aria-hidden="true">
-          <Skeleton className="size-3 shrink-0" />
+        <div
+          key={index}
+          className="flex items-center gap-2"
+          aria-hidden="true"
+          data-matter-work-skeleton-row=""
+        >
+          <Skeleton className="size-3 shrink-0" data-matter-work-skeleton-glyph="" />
           <Skeleton
             shape="pill"
             className={index === 0 ? "h-2.5 w-2/5" : index === 1 ? "h-2.5 w-3/5" : "h-2.5 w-1/3"}
@@ -1901,7 +2016,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
           {row.label}
           {error ? ` · ${error}` : ""}
         </span>
-        <span className="text-2xs text-muted-foreground">
+        <span data-matter-attempt-note="" className="text-2xs text-muted-foreground">
           <T>Cut off by a steer</T>
         </span>
       </button>

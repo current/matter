@@ -1,0 +1,158 @@
+/* Native Mac · the thread header and the workflow opening block, scoped under
+   html[data-matter-native].
+
+   The header already reads native (kit tooltips, NSMenu thread menu, toolbar toggles); only the
+   in-place rename becomes the sidebar's rename field, and a narrow title row collapses the project
+   crumb to its icon, as NSPathControl does. The workflow opening is a subagent batch
+   (MatterWorkflowOpening.matter.tsx; the row, the hairline and the agent rows are
+   chat-worklog.css's); this file adds the name, description, phase headings and script. */
+
+/* ======================================================================================
+   Header: in-place rename
+   ====================================================================================== */
+
+/* The same field as a sidebar row's rename (sidebar.css .mfs-rename), so renaming a thread looks
+   alike wherever it starts. The negative margin keeps the text where the title sat. */
+html[data-matter-native] [data-chat-header] [data-matter-thread-rename] {
+  height: 22px;
+  margin-inline-start: -5px;
+  padding-inline: 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+/* ======================================================================================
+   Header: a narrow title row keeps the project's icon, not its name
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-chat-title] {
+  container: matter-chat-title / inline-size;
+}
+@container matter-chat-title (max-width: 400px) {
+  html[data-matter-native] [data-matter-project-crumb] [data-slot="workspace-breadcrumb-text"] {
+    display: none;
+  }
+}
+
+/* ======================================================================================
+   Workflow opening
+   ====================================================================================== */
+
+/* "Workflow" is the verb, the name its target. */
+html[data-matter-native] [data-matter-workflow-name] {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: 0.3em;
+  text-overflow: ellipsis;
+}
+/* The tally never truncates: the name gives way first, and below 480px the routine counts (running,
+   done, idle; also on every row and phase heading) step aside. Below 260px the name does too,
+   rather than leave a letter or two, and below 300px a failure or stop takes the name's and the
+   agent total's room, so the tally never runs into the duration column. All stay for screen
+   readers. */
+html[data-matter-native] [data-workflow-opening] {
+  container: matter-workflow / inline-size;
+}
+html[data-matter-native] [data-matter-workflow-tally] {
+  flex: none;
+}
+@container matter-workflow (max-width: 480px) {
+  html[data-matter-native]
+    [data-matter-workflow-tally]
+    [data-matter-subagent-count]:is([data-tone="running"], [data-tone="done"], [data-tone="idle"]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    animation: none;
+  }
+}
+@container matter-workflow (max-width: 300px) {
+  html[data-matter-native]
+    [data-matter-workflow-name]:has(
+      ~ [data-matter-workflow-tally] > :is([data-tone="failed"], [data-tone="stopped"])
+    ),
+  html[data-matter-native]
+    [data-matter-workflow-tally]:has(> :is([data-tone="failed"], [data-tone="stopped"]))
+    > [data-matter-subagent-count]:not([data-tone]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container matter-workflow (max-width: 260px) {
+  html[data-matter-native] [data-matter-workflow-name] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+html[data-matter-native] [data-workflow-opening] [data-matter-subagent-mark][data-live] {
+  color: var(--foreground);
+}
+
+/* The description and the script sit on the heading's label column (the row's 2px inset, the
+   marks' 24px lane and the 6px gap), where the agent rows' marks also start, and end on the
+   duration column (the row's 2px inset and the work log's chevron slot); the rows between them
+   hang off the batch's hairline. */
+html[data-matter-native] [data-matter-workflow-lane] {
+  padding-inline: 32px calc(2px + var(--matter-wl-chevron-slot));
+}
+html[data-matter-native] p[data-matter-workflow-lane] {
+  padding-block: 2px 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-matter-workflow-script] {
+  padding-block-start: 8px;
+}
+/* "Show full script" reads on the lane's edge with the description: its button's 8px text inset
+   less the 4px upstream already pulls it back. */
+html[data-matter-native]
+  [data-matter-workflow-script]
+  [data-slot="button"][data-scroll-anchor-ignore] {
+  margin-inline-start: -4px;
+}
+
+/* Phase headings: a source list's section titles, on the rows' mark column. */
+html[data-matter-native] [data-matter-workflow-phase-heading] {
+  display: flex;
+  min-width: 0;
+  height: 24px;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0 2px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--mla-ink-3);
+  white-space: nowrap;
+}
+html[data-matter-native]
+  [data-matter-workflow-phase]
+  + [data-matter-workflow-phase]
+  > [data-matter-workflow-phase-heading] {
+  height: 30px;
+}
+html[data-matter-native] [data-matter-workflow-phase-title] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-matter-native] [data-matter-workflow-phase-count] {
+  flex: none;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}

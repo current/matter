@@ -7,7 +7,7 @@ import {
   type CanvasWorkSummary,
 } from "@t3tools/contracts";
 import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { Link2OffIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -41,7 +41,7 @@ export function useTokenLibrarySources(enabled: boolean) {
 const useTokenCount = () => {
   const gt = useGT();
   return (count: number) =>
-    gt("{count, plural, one {{count} token} other {{count} tokens}}", { count });
+    gt`${plural({ count }, { one: part`${{ count }} token`, other: part`${{ count }} tokens` })}`;
 };
 
 /** The header button that links another work's tokens. */
@@ -68,7 +68,7 @@ export function LinkLibraryMenu({
       <MenuTrigger
         disabled={full}
         render={
-          <IconButton label={gt("Link a token library")} tooltip={gt("Link a token library")}>
+          <IconButton label={gt`Link a token library`} tooltip={gt`Link a token library`}>
             <LinkIcon />
           </IconButton>
         }
@@ -76,7 +76,7 @@ export function LinkLibraryMenu({
       <MenuPopup align="end">
         {candidates.length === 0 ? (
           <MenuItem disabled>
-            {loading ? gt("Loading…") : gt("No other canvas has tokens to link")}
+            {loading ? gt`Loading…` : gt`No other canvas has tokens to link`}
           </MenuItem>
         ) : (
           candidates.map((source) => (
@@ -127,7 +127,7 @@ function LibraryTokenRow({
         {token.name}
       </span>
       <span className="max-w-[45%] shrink-0 truncate text-muted-foreground tabular-nums">
-        {overridden ? gt("Overridden") : tokenDisplayValue(token, mode)}
+        {overridden ? gt`Overridden` : tokenDisplayValue(token, mode)}
       </span>
     </li>
   );
@@ -176,7 +176,7 @@ export function TokenLibrariesGroup({
         onClick={() => setGroupOpen((value) => !value)}
       >
         <DisclosureChevron open={shown} />
-        <span className="min-w-0 flex-1 truncate">{gt("Libraries")}</span>
+        <span className="min-w-0 flex-1 truncate">{gt`Libraries`}</span>
         <span className="shrink-0 tabular-nums">{libraries.length}</span>
       </button>
       {shown ? (
@@ -205,8 +205,8 @@ export function TokenLibrariesGroup({
                   </button>
                   {readOnly ? null : (
                     <IconButton
-                      label={gt("Unlink {title}", { title: library.title })}
-                      tooltip={gt("Unlink")}
+                      label={gt`Unlink ${{ title: library.title }}`}
+                      tooltip={gt`Unlink`}
                       className="-me-1"
                       onClick={() =>
                         void apply([{ type: "unlink_library", workId: library.workId }])
@@ -218,7 +218,7 @@ export function TokenLibrariesGroup({
                 </div>
                 {changed && !readOnly ? (
                   <InspectorActionRow
-                    label={gt("Library changed · Update")}
+                    label={gt`Library changed · Update`}
                     onClick={() => void apply([{ type: "update_library", workId: library.workId }])}
                   />
                 ) : null}

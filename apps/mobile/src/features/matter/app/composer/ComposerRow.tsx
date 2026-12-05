@@ -1,0 +1,436 @@
+import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { SFSymbol } from "expo-symbols";
+import { useGT } from "gt-react-native";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type ColorValue,
+} from "react-native";
+import Animated, {
+  runOnJS,
+  runOnUI,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
+
+import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
+import { afterCommitMount } from "../chat/ChatMotionHeight";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors } from "../ui/tokens";
+import { composerCircleLook, type ComposerCircleKind } from "./composerLogic";
+import { useComposerMotion } from "./composerMotion";
+import type { ComposerMetrics } from "./useComposerMetrics";
+
+/** Sleeve's placeholder grey, a neutral one rather than the theme's blue-grey. */
+export const COMPOSER_QUIET_INK = { light: "#636363", dark: "#98989D" } as const;
+
+/** The field's placeholder ink, which the chips and the prediction share: the card has one grey. */
+export function useComposerQuietInk(): ColorValue {
+  return useColorScheme() === "dark" ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light;
+}
+
+/**
+ * A native menu in the current scheme. The menu bridge draws an action's symbol transparent
+ * unless it names a colour, so every symbol takes the label ink (system red when destructive).
+ */
+function ComposerMenu(props: {
+  readonly actions: MenuAction[];
+  readonly onPick: (id: string) => void;
+  readonly openOnLongPress?: boolean;
+  readonly shrink?: boolean;
+  readonly children: ReactNode;
+}) {
+  const dark = useColorScheme() === "dark";
+  const actions = useMemo(
+    () =>
+      withMenuActionIconColors(props.actions, {
+        icon: dark ? "#FFFFFF" : "#000000",
+        destructiveIcon: dark ? "#FF453A" : "#FF3B30",
+      }),
+    [props.actions, dark],
+  );
+  return (
+    <MenuView
+      actions={actions}
+      themeVariant={dark ? "dark" : "light"}
+      shouldOpenOnLongPress={props.openOnLongPress === true}
+      onPressAction={({ nativeEvent }) => props.onPick(nativeEvent.event)}
+      {...(props.shrink ? { style: styles.shrink } : {})}
+    >
+      {props.children}
+    </MenuView>
+  );
+}
+
+// Sleeve's mic is Hugeicons' mic-01 (MIT): a wider capsule and no foot, unlike SF Symbols' mic.
+const MIC_PATH =
+  "M7 6.5a4.5 4.5 0 0 1 9 0v5a4.5 4.5 0 1 1-9 0zM11.5 19h-.417A7.18 7.18 0 0 1 4 13m7.5 6h.417A7.18 7.18 0 0 0 19 13m-7.5 6v3";
+
+function MicGlyph(props: { readonly size: number }) {
+  return (
+    <Svg width={props.size} height={props.size} viewBox="-0.5 0 24 24" fill="none">
+      <Path
+        d={MIC_PATH}
+        stroke={MatterColors.label}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+// Sleeve's Voice Mode glyph is Hugeicons' audio-wave-01 (MIT): seven bars, the third tallest.
+const WAVE_PATH = "M9 3v18M6 7v10m6-11v12m3-9v6m3-8v10m3-6v2M3 11v2";
+
+function WaveGlyph(props: { readonly size: number; readonly color: string }) {
+  return (
+    <Svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d={WAVE_PATH}
+        stroke={props.color}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Row 2's leading +. Tapping opens the native menu: attachments, then model, mode and access. */
+export function ComposerPlus(props: {
+  readonly metrics: ComposerMetrics;
+  readonly actions: MenuAction[];
+  readonly disabled: boolean;
+  readonly onPick: (id: string) => void;
+}) {
+  const gt = useGT();
+  const glyph = (
+    <View
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={gt`Add`}
+      accessibilityHint={gt`Attach files or change the model and mode`}
+      accessibilityState={{ disabled: props.disabled }}
+      style={[
+        styles.center,
+        {
+          width: props.metrics.target,
+          height: props.metrics.target,
+          opacity: props.disabled ? 0.35 : 1,
+        },
+      ]}
+    >
+      {/* Sleeve draws its + 12pt wide, a step under the mic. */}
+      <MSymbol name="plus" size={Math.round(props.metrics.glyph * 0.8)} color="label" />
+    </View>
+  );
+  if (props.disabled) return glyph;
+  return (
+    <ComposerMenu actions={props.actions} onPick={props.onPick}>
+      {glyph}
+    </ComposerMenu>
+  );
+}
+
+/**
+ * A quiet text chip in row 2: the mode or the model, in words with no fill, on a 44pt target. Its
+ * native menu switches the value.
+ */
+export function ComposerQuietChip(props: {
+  readonly metrics: ComposerMetrics;
+  readonly label: string;
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint?: string;
+  readonly symbol?: SFSymbol;
+  /** The mode chip is in the tint; the model chip in secondary ink. */
+  readonly ink?: ColorValue;
+  readonly actions: MenuAction[];
+  readonly disabled: boolean;
+  readonly onPick: (id: string) => void;
+}) {
+  const quietInk = useComposerQuietInk();
+  const ink = props.ink ?? quietInk;
+  const content = (
+    <View
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
+      accessibilityState={{ disabled: props.disabled }}
+      style={[styles.chip, { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : 1 }]}
+    >
+      {props.symbol ? (
+        <MSymbol
+          name={props.symbol}
+          size={props.metrics.smallGlyph}
+          weight="medium"
+          tintColor={ink}
+        />
+      ) : null}
+      <MText
+        variant="subheadline"
+        weight="500"
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.6}
+        style={[styles.chipText, { color: ink }]}
+      >
+        {props.label}
+      </MText>
+    </View>
+  );
+  if (props.disabled) return content;
+  return (
+    <ComposerMenu actions={props.actions} onPick={props.onPick} shrink>
+      {content}
+    </ComposerMenu>
+  );
+}
+
+/**
+ * The context window, as a quiet count: compacting before the next send is a toggle, shown the way
+ * iOS shows a toggled toolbar item, on a soft fill. Words stay in the card's grey either way, so
+ * the count never reads as a link.
+ */
+export function ComposerCompactChip(props: {
+  readonly metrics: ComposerMetrics;
+  readonly tokens: string;
+  readonly compacts: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+}) {
+  const gt = useGT();
+  const quietInk = useComposerQuietInk();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: props.compacts, disabled: props.disabled }}
+      accessibilityLabel={gt`Compact ${{ tokens: props.tokens }} tokens of history before sending`}
+      disabled={props.disabled}
+      onPress={props.onToggle}
+      style={({ pressed }) => [
+        styles.countTarget,
+        { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : pressed ? 0.5 : 1 },
+      ]}
+    >
+      <Animated.View
+        style={[
+          styles.count,
+          {
+            backgroundColor: props.compacts ? MatterColors.fill : "transparent",
+            transitionProperty: "backgroundColor",
+            transitionDuration: 160,
+          },
+        ]}
+      >
+        <MSymbol
+          name="arrow.down.right.and.arrow.up.left"
+          size={props.metrics.smallGlyph - 1}
+          weight="medium"
+          tintColor={quietInk}
+        />
+        <MText
+          variant="footnote"
+          weight="500"
+          tabular
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.6}
+          style={[styles.chipText, { color: quietInk }]}
+        >
+          {props.tokens}
+        </MText>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** The plain dictation mic beside the circle, on a 44pt target; it folds away once there is text. */
+export function ComposerMic(props: {
+  readonly metrics: ComposerMetrics;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const motion = useComposerMotion();
+  const size = props.metrics.target;
+  return (
+    <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting} style={styles.mic}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Dictate`}
+        accessibilityHint={gt`Speak to write your message`}
+        accessibilityState={{ disabled: props.disabled }}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        style={({ pressed }) => [
+          styles.center,
+          { width: size, height: size, opacity: props.disabled ? 0.35 : pressed ? 0.45 : 1 },
+        ]}
+      >
+        <MicGlyph size={props.metrics.glyph} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const CIRCLE_SYMBOL: Record<"arrow" | "stop" | "play", SFSymbol> = {
+  arrow: "arrow.up",
+  stop: "stop.fill",
+  play: "play.fill",
+};
+
+/**
+ * The circle at row 2's end: Voice Mode on an empty draft, Send once there is text, a spinner
+ * while the message is on its way, then Stop while the run streams. Each state has its own fill
+ * and glyph (`composerCircleLook`); the fill cross-fades and the glyph morphs (scale and fade on
+ * the default spring; a fade under Reduce Motion). It sinks a little under the finger.
+ */
+export function ComposerCircle(props: {
+  readonly kind: ComposerCircleKind;
+  readonly metrics: ComposerMetrics;
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint?: string;
+  readonly disabled: boolean;
+  readonly busy?: boolean;
+  readonly onPress: () => void;
+  /** Long press offers these (Queue, Steer, Restart) while a turn runs. */
+  readonly menu?: {
+    readonly actions: MenuAction[];
+    readonly onPick: (id: string) => void;
+  };
+}) {
+  const motion = useComposerMotion();
+  const dark = useColorScheme() === "dark";
+  const { metrics } = props;
+  // Stop gives way in the frame the transcript starts the turn's end (its reply, its status row
+  // folding), which waits for the commit's views; on its own it would change a few frames early.
+  const [kind, setKind] = useState(props.kind);
+  const leavingStop = kind === "stop" && props.kind !== "stop";
+  if (kind !== props.kind && !leavingStop) setKind(props.kind);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lands Stop's change on the UI frame the transcript's turn-end springs start
+  useLayoutEffect(() => {
+    if (!leavingStop) return;
+    let live = true;
+    const land = (next: ComposerCircleKind) => {
+      if (live) setKind(next);
+    };
+    afterCommitMount(() =>
+      runOnUI((next: ComposerCircleKind) => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(land)(next));
+      })(props.kind),
+    );
+    return () => {
+      live = false;
+    };
+  }, [leavingStop, props.kind]);
+  const circle = metrics.circle;
+  const busy = props.busy === true;
+  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark });
+  const pressed = useSharedValue(0);
+  const press = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - 0.08 * pressed.get() }],
+  }));
+  const pressTo = (to: number) => {
+    if (motion.reduced) return;
+    pressed.set(withTiming(to, { duration: to === 1 ? 90 : 160 }));
+  };
+  const button = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
+      accessibilityState={{ disabled: props.disabled, busy }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      onPressIn={() => pressTo(1)}
+      onPressOut={() => pressTo(0)}
+      style={[styles.center, { width: metrics.target, height: metrics.target }]}
+    >
+      <Animated.View
+        style={[
+          styles.center,
+          {
+            width: circle,
+            height: circle,
+            borderRadius: circle / 2,
+            backgroundColor: look.fill,
+            transitionProperty: "backgroundColor",
+            transitionDuration: 180,
+            transitionTimingFunction: "ease-out",
+          },
+          press,
+        ]}
+      >
+        <Animated.View
+          key={look.glyph}
+          entering={motion.glyphEntering}
+          exiting={motion.glyphExiting}
+          style={styles.glyph}
+        >
+          {look.glyph === "spinner" ? (
+            <ActivityIndicator size="small" color={look.ink} />
+          ) : look.glyph === "wave" ? (
+            <WaveGlyph size={Math.round(circle * 0.58)} color={look.ink} />
+          ) : (
+            <MSymbol
+              name={CIRCLE_SYMBOL[look.glyph]}
+              size={
+                look.glyph === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph
+              }
+              weight={look.glyph === "arrow" ? "bold" : "semibold"}
+              tintColor={look.ink}
+            />
+          )}
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+  if (!props.menu || props.disabled) return button;
+  return (
+    <ComposerMenu actions={props.menu.actions} onPick={props.menu.onPick} openOnLongPress>
+      {button}
+    </ComposerMenu>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { alignItems: "center", justifyContent: "center" },
+  glyph: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Sleeve's mic sits 42.5pt from the circle's centre, a little inside the targets' 44pt.
+  mic: { marginRight: -1.5 },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    minWidth: 0,
+  },
+  chipText: { flexShrink: 1 },
+  countTarget: { justifyContent: "center", paddingHorizontal: 4, minWidth: 0 },
+  count: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    minHeight: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    borderCurve: "continuous",
+  },
+});

@@ -57,8 +57,8 @@ export function CanvasResourceDialog({
   const [error, setError] = useState<string | null>(null);
   const projects = useCanvasProjects();
   const tree = canvasFolderTree(folders);
-  const noFolderLabel = gt("No folder");
-  const noProject = gt("No project");
+  const noFolderLabel = gt`No folder`;
+  const noProject = gt`No project`;
   return (
     <Dialog
       open
@@ -79,7 +79,7 @@ export function CanvasResourceDialog({
                 setError(
                   cause instanceof Error
                     ? cause.message
-                    : gt("Could not save the change. Retry before leaving."),
+                    : gt`Could not save the change. Retry before leaving.`,
                 ),
               )
               .finally(() => setBusy(false));
@@ -90,7 +90,7 @@ export function CanvasResourceDialog({
           </DialogHeader>
           <DialogPanel>
             <Label className="flex-col items-stretch">
-              {gt("Name")}
+              {gt`Name`}
               <Input
                 autoFocus
                 value={fields.title}
@@ -100,7 +100,7 @@ export function CanvasResourceDialog({
               />
             </Label>
             <div className="flex flex-col gap-2">
-              <Label render={<span />}>{gt("Folder")}</Label>
+              <Label render={<span />}>{gt`Folder`}</Label>
               <Select
                 value={fields.folderId ?? ""}
                 onValueChange={(value) => setFields({ ...fields, folderId: value || null })}
@@ -109,7 +109,7 @@ export function CanvasResourceDialog({
                   ...folders.map((folder) => ({ value: folder.id, label: folder.title })),
                 ]}
               >
-                <SelectTrigger aria-label={gt("Folder")}>
+                <SelectTrigger aria-label={gt`Folder`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectPopup>
@@ -138,7 +138,7 @@ export function CanvasResourceDialog({
             </div>
             {work && (
               <div className="flex flex-col gap-2">
-                <Label render={<span />}>{gt("Associated project")}</Label>
+                <Label render={<span />}>{gt`Associated project`}</Label>
                 <Select
                   value={fields.projectId ?? ""}
                   onValueChange={(value) =>
@@ -149,7 +149,7 @@ export function CanvasResourceDialog({
                     ...projects.map((project) => ({ value: project.id, label: project.title })),
                   ]}
                 >
-                  <SelectTrigger aria-label={gt("Associated project")}>
+                  <SelectTrigger aria-label={gt`Associated project`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectPopup>
@@ -171,10 +171,10 @@ export function CanvasResourceDialog({
           </DialogPanel>
           <DialogFooter>
             <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-              {gt("Cancel")}
+              {gt`Cancel`}
             </Button>
             <Button type="submit" size="sm" disabled={busy || !fields.title.trim()}>
-              {gt("Save")}
+              {gt`Save`}
             </Button>
           </DialogFooter>
         </form>

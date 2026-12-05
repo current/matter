@@ -124,6 +124,26 @@
 [data-slot="input-group-addon"] {
   color: var(--muted-foreground);
 }
+/* A trailing icon button's glyph ends as far in as the text starts: the addon's padding already
+   mirrors the input's, so the button gives back only its inset to the glyph (24px around 16px,
+   28px around 18px on phones), where upstream's -me-2 took 4px more, or nothing when the button
+   sits in a wrapper. Pill find fields keep their own inset. */
+html[data-matter-native]
+  [data-slot="input-group"]:not(.dropdown-glass)
+  > [data-slot="input-group-addon"][data-align="inline-end"]:has(
+    [data-slot="button"][data-size="icon-xs"]:last-child
+  ) {
+  margin-inline-end: -5px;
+}
+@media (min-width: 640px) {
+  html[data-matter-native]
+    [data-slot="input-group"]:not(.dropdown-glass)
+    > [data-slot="input-group-addon"][data-align="inline-end"]:has(
+      [data-slot="button"][data-size="icon-xs"]:last-child
+    ) {
+    margin-inline-end: -4px;
+  }
+}
 
 [data-slot="number-field-group"]
   :is([data-slot="number-field-decrement"], [data-slot="number-field-increment"]) {
@@ -427,7 +447,12 @@
   filter: brightness(0.97);
 }
 
-.dark :is(a, button)[data-slot="badge"]:hover {
+/* White words on a solid badge lose contrast as its fill brightens, so those keep the darkening. */
+.dark
+  :is(a, button)[data-slot="badge"]:not(
+    [data-variant="default"],
+    [data-variant="destructive"]
+  ):hover {
   filter: brightness(1.15);
 }
 

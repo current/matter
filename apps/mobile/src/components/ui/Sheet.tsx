@@ -57,15 +57,37 @@ export function Sheet(props: SheetProps) {
               titleFontSize={18}
               titleFontWeight="800"
               translucent
+              headerLeftBarButtonItems={
+                props.confirmAction
+                  ? [
+                      {
+                        type: "button",
+                        title: gt`Cancel`,
+                        identifier: `app-sheet-cancel-${screenId}`,
+                        disabled: props.dismissDisabled,
+                        onPress: close,
+                      },
+                    ]
+                  : undefined
+              }
               headerRightBarButtonItems={[
-                {
-                  type: "button",
-                  icon: { name: "xmark", type: "sfSymbol" },
-                  accessibilityLabel: gt("Close {title}", { title: props.title }),
-                  identifier: `app-sheet-close-${screenId}`,
-                  disabled: props.dismissDisabled,
-                  onPress: close,
-                },
+                props.confirmAction
+                  ? {
+                      type: "button",
+                      title: props.confirmAction.label,
+                      variant: "done",
+                      identifier: `app-sheet-confirm-${screenId}`,
+                      disabled: props.confirmAction.disabled,
+                      onPress: props.confirmAction.onPress,
+                    }
+                  : {
+                      type: "button",
+                      icon: { name: "xmark", type: "sfSymbol" },
+                      accessibilityLabel: gt`Close ${{ title: props.title }}`,
+                      identifier: `app-sheet-close-${screenId}`,
+                      disabled: props.dismissDisabled,
+                      onPress: close,
+                    },
               ]}
             />
           </NativeScreen>

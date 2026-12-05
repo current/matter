@@ -166,15 +166,21 @@ function ThemeColorPickerPanel({
 
   return (
     <div className="w-72">
-      <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+      <div
+        className="flex items-center justify-between border-b border-border/70 px-4 py-3"
+        data-theme-picker-head=""
+      >
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-foreground">{label}</p>
-          <p className="text-2xs text-muted-foreground">
+          <p className="truncate text-xs font-semibold text-foreground" data-theme-picker-title="">
+            {label}
+          </p>
+          <p className="text-2xs text-muted-foreground" data-theme-picker-hint="">
             <T>Choose a color</T>
           </p>
         </div>
         <span
           className="size-7 shrink-0 rounded-full shadow-sm"
+          data-theme-picker-swatch=""
           style={{ backgroundColor: currentColor }}
         />
       </div>
@@ -186,23 +192,24 @@ function ThemeColorPickerPanel({
           onInteractionEnd={committer.flush}
         />
         <ColorHueSlider
-          label={gt("{label} hue", { label })}
+          label={gt`${{ label }} hue`}
           value={hsv.h}
           onChange={(h) => commitHsv({ ...hsv, h })}
           onInteractionEnd={committer.flush}
         />
         <div className="grid grid-cols-[1fr_1.2fr] gap-2">
-          <label className="grid min-w-0 gap-1">
+          <label className="grid min-w-0 gap-1" data-theme-picker-field="">
             <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
               HEX
             </span>
             <span className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2 focus-within:border-ring">
               <span
                 className="size-3.5 shrink-0 rounded-full"
+                data-theme-picker-dot=""
                 style={{ backgroundColor: currentColor }}
               />
               <input
-                aria-label={gt("{label} picker hex value", { label })}
+                aria-label={gt`${{ label }} picker hex value`}
                 className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
                 onBlur={() => {
                   setIsEditingText(false);
@@ -218,13 +225,13 @@ function ThemeColorPickerPanel({
               />
             </span>
           </label>
-          <label className="grid min-w-0 gap-1">
+          <label className="grid min-w-0 gap-1" data-theme-picker-field="">
             <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
               RGB
             </span>
             <span className="flex min-w-0 items-center rounded-lg border border-input bg-background px-2 focus-within:border-ring">
               <input
-                aria-label={gt("{label} picker RGB value", { label })}
+                aria-label={gt`${{ label }} picker RGB value`}
                 className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
                 onBlur={() => {
                   setIsEditingText(false);
@@ -295,7 +302,8 @@ function ThemeColorPicker({
           <PopoverTrigger
             render={
               <button
-                aria-label={gt("Choose {label} color", { label })}
+                aria-label={gt`Choose ${{ label }} color`}
+                data-theme-color-well=""
                 className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-foreground/30 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 onFocus={onInteract}
                 onPointerDown={onInteract}
@@ -309,7 +317,7 @@ function ThemeColorPicker({
             }
           />
         }
-        label={gt("Choose {label} color", { label })}
+        label={gt`Choose ${{ label }} color`}
       />
       <PopoverPopup
         align="end"
@@ -376,10 +384,9 @@ export const ThemeColorField = memo(function ThemeColorField({
       <SharedTooltipTrigger
         render={
           <button
-            aria-label={
-              selected ? gt("Hide {label} usage", { label }) : gt("Show {label} usage", { label })
-            }
+            aria-label={selected ? gt`Hide ${{ label }} usage` : gt`Show ${{ label }} usage`}
             aria-pressed={selected}
+            data-theme-color-label=""
             className="flex min-w-0 flex-1 cursor-pointer items-center rounded-md text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => onToggleSelected?.(role)}
             type="button"
@@ -387,11 +394,7 @@ export const ThemeColorField = memo(function ThemeColorField({
             <span className="min-w-0 flex-1 truncate">{label}</span>
           </button>
         }
-        label={
-          selected
-            ? gt("Hide where {label} is used", { label })
-            : gt("Show where {label} is used", { label })
-        }
+        label={selected ? gt`Hide where ${{ label }} is used` : gt`Show where ${{ label }} is used`}
       />
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <ThemeColorPicker
@@ -404,7 +407,7 @@ export const ThemeColorField = memo(function ThemeColorField({
         />
         <Input
           aria-invalid={!isThemeColor(hexText)}
-          aria-label={gt("{label} hex value", { label })}
+          aria-label={gt`${{ label }} hex value`}
           className="w-28 shrink-0"
           font="mono"
           id={`${role}-hex`}

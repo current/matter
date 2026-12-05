@@ -47,7 +47,7 @@ export function useMatterRibbonGitMenu(
       },
       onOpenPullRequest: (url) => {
         void openPullRequest(url).then((opened) => {
-          if (!opened) Dialog.alert(gt("Unable to open PR"));
+          if (!opened) Dialog.alert(gt`Unable to open PR`);
         });
       },
       onOpenAgents: () => {

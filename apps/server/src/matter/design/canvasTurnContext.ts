@@ -43,10 +43,14 @@ async function canvasTurnContext(stateDir: string, threadId: ThreadId): Promise<
   if (selection) {
     // Only identifiers and element tags: names and text inside designs are untrusted.
     const work = await store.get(selection.workId).catch(() => null);
-    const items = canvasSelectedItems(work, selection).map((item) =>
-      item.layerId === null
-        ? `frame ${JSON.stringify(item.frameId)}`
-        : `<${item.tag}> layer ${JSON.stringify(item.layerId)} in frame ${JSON.stringify(item.frameId)}`,
+    const items = canvasSelectedItems(work, selection).map(
+      (item) =>
+        (item.layerId === null
+          ? `frame ${JSON.stringify(item.frameId)}`
+          : `<${item.tag}> layer ${JSON.stringify(item.layerId)} in frame ${JSON.stringify(item.frameId)}`) +
+        (item.breakpoint === null
+          ? ""
+          : ` at its ${item.breakpoint}px breakpoint (style edits there take breakpoint: ${item.breakpoint})`),
     );
     if (items.length > 0)
       lines.push(

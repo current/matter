@@ -36,7 +36,7 @@ export function PreviewEmptyState({
 
   if (servers.length === 0 && recents.length === 0) {
     return (
-      <Empty>
+      <Empty data-matter-content-unavailable="">
         <EmptyMedia variant="icon">
           <Globe className="size-4.5 text-muted-foreground" />
         </EmptyMedia>
@@ -54,11 +54,17 @@ export function PreviewEmptyState({
   }
 
   return (
-    <div className="scrollbar-gutter-both flex h-full min-h-0 overflow-y-auto px-5 py-8">
+    <div
+      data-matter-preview-start=""
+      className="scrollbar-gutter-both flex h-full min-h-0 overflow-y-auto px-5 py-8"
+    >
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
         {recents.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div
+              data-matter-section-title=""
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
               <History className="size-4 shrink-0" />
               <h2 className="font-medium">
                 <T>Recently used</T>
@@ -79,7 +85,10 @@ export function PreviewEmptyState({
         ) : null}
         {servers.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div
+              data-matter-section-title=""
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
               <RadioTower className="size-4 shrink-0" />
               <h2 className="font-medium">
                 <T>Local servers</T>
@@ -95,7 +104,7 @@ export function PreviewEmptyState({
                 />
               ))}
             </DiscoveryList>
-            <p className="px-1 text-xs text-muted-foreground">
+            <p data-matter-section-footer="" className="px-1 text-xs text-muted-foreground">
               <T>Select a live local server to open it in this browser tab.</T>
             </p>
           </div>

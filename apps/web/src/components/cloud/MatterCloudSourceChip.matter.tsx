@@ -24,7 +24,7 @@ export function MatterCloudSourceChip({
       : scopeThreadRef(environmentId, sourceThreadId);
   const source = useQuietThreadShell(ref);
   if (ref === null || source === null) return null;
-  const title = source.title.trim() || gt("Untitled thread");
+  const title = source.title.trim() || gt`Untitled thread`;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -33,7 +33,7 @@ export function MatterCloudSourceChip({
             to="/$environmentId/$threadId"
             params={buildThreadRouteParams(ref)}
             data-matter-cloud-source=""
-            aria-label={gt("Started from {title}", { title })}
+            aria-label={gt`Started from ${{ title }}`}
             className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground hover:text-foreground"
           />
         }

@@ -1,0 +1,1040 @@
+/* Native Mac: the right panel and its tools, scoped under html[data-matter-native].
+
+   The panel reads as a Mac inspector: its tabs sit in the frame's toolbar row as one segmented
+   control (a recessed track with the open tab raised), the empty panel is a
+   grouped inset list like Settings, a diff is a stack of file cards under a summary of the change,
+   and the search fields and terminal list are source-list parts. */
+
+/* ---------- Tokens: aliases of Matter's own ---------- */
+
+html[data-matter-native] {
+  --mnp-ink: var(--mla-ink);
+  --mnp-ink-2: var(--mla-ink-2);
+  --mnp-ink-3: var(--mla-ink-3);
+  --mnp-line: var(--mk-line);
+  --mnp-hover: var(--mk-hover);
+  --mnp-press: var(--mk-press);
+  /* The tab track: recessed, with the open tab raised. */
+  --mnp-track: var(--mk-fill);
+  --mnp-raised: var(--mk-raised);
+  --mnp-raised-edge: 0 0 0 0.5px rgb(0 0 0 / 7%), 0 1px 2px rgb(0 0 0 / 9%);
+  /* The composer card, for grouped lists. */
+  --mnp-card: var(--mla-card);
+  --mnp-card-line: var(--mla-card-line);
+  --mnp-card-shadow: var(--mla-card-shadow);
+  --mnp-well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --mnp-focus: var(--mla-focus);
+  /* The edge of an image or page on a viewer's canvas. */
+  --mnp-sheet-shadow: 0 0 0 1px var(--mnp-card-line), 0 2px 8px rgb(0 0 0 / 8%);
+}
+
+html.dark[data-matter-native] {
+  --mnp-raised-edge: inset 0 0.5px 0 rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 30%);
+  --mnp-well: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mnp-sheet-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 4px 14px rgb(0 0 0 / 45%);
+}
+
+/* ======================================================================================
+   Tab strip: one segmented control in the toolbar row
+   ====================================================================================== */
+
+/* The track is the tab list's own box, which hugs its tabs and never scrolls: the tabs scroll and
+   fade inside it, so an overflowing strip keeps its rounded ends. With no tab open, the add button
+   stands alone. */
+html[data-matter-native] [data-right-panel-tab-list]:has([data-active-tab]) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 28px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--mnp-track);
+}
+html[data-matter-native]
+  [data-right-panel-tab-list]:has([data-active-tab])
+  [data-slot="scroll-area-viewport"] {
+  /* A cut tab fades out over 4rem and its outer third is clear, so the track's edge shows no
+     half letters. Its own mask replaces the scroll area's, which fades over 1.5rem. */
+  --mnp-tab-fade-start: min(4rem, var(--scroll-area-overflow-x-start));
+  --mnp-tab-fade-end: min(4rem, var(--scroll-area-overflow-x-end));
+  border-radius: 7px;
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--mnp-tab-fade-start) / 3),
+    black var(--mnp-tab-fade-start),
+    black calc(100% - var(--mnp-tab-fade-end)),
+    transparent calc(100% - var(--mnp-tab-fade-end) / 3)
+  );
+}
+html[data-matter-native]
+  [data-right-panel-tab-list]:has([data-active-tab])
+  [data-slot="scroll-area-viewport"]:focus-visible {
+  mask-image: none;
+}
+html[data-matter-native] [data-right-panel-tab-list] [data-slot="scroll-area-viewport"] > div {
+  gap: 2px;
+}
+
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab] {
+  height: 24px;
+  max-width: 164px;
+  gap: 5px;
+  padding: 0 10px 0 6px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+  letter-spacing: -0.003em;
+}
+
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab="false"]:hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab="true"] {
+  background: var(--mnp-raised);
+  box-shadow: var(--mnp-raised-edge);
+  color: var(--mnp-ink);
+  font-weight: 500;
+}
+
+html[data-matter-native]
+  [data-right-panel-tab-list]
+  [data-selected-tab]:not([data-active-tab="true"]) {
+  box-shadow: none;
+}
+
+/* Shift-selected tabs: the accent's tint, like selected rows in a source list. */
+html[data-matter-native] [data-right-panel-tab-list] [data-selected-tab] {
+  background: color-mix(in srgb, var(--mk-accent) 16%, transparent);
+  color: var(--mnp-ink);
+}
+
+/* The glyph slot (which turns into the close button on hover) is a 16px square. */
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab] > button:first-child {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+html[data-matter-native]
+  [data-right-panel-tab-list]
+  [data-active-tab]
+  > button:first-child
+  :is(svg, img) {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab] > button:first-child > span {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab] > button:first-child:hover {
+  background: var(--mnp-press);
+}
+
+/* The add button is the track's last segment. */
+html[data-matter-native] [data-right-panel-tab-list] [data-slot="menu-trigger"] {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-right-panel-tab-list] [data-slot="menu-trigger"] svg {
+  width: 15px;
+  height: 15px;
+}
+html[data-matter-native]
+  [data-right-panel-tab-list]
+  [data-slot="menu-trigger"]:is(:hover, [data-popup-open]) {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+
+/* Scroll arrows when the tabs overflow: quiet toolbar buttons beside the track. */
+html[data-matter-native] [data-right-panel-tabbar] > [role="group"] [data-slot="button"] {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+}
+
+/* ======================================================================================
+   Empty panel: a grouped inset list, like Settings
+   ====================================================================================== */
+
+html[data-matter-native] [data-surface-launcher-keys] > div {
+  max-width: 340px;
+}
+
+html[data-matter-native] [data-surface-launcher-keys] h3 {
+  margin-bottom: 7px;
+  padding-inline: 2px;
+  color: var(--mnp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: left;
+}
+
+html[data-matter-native] [data-surface-launcher-list] {
+  --mnp-launcher-pad: 8px;
+  --mnp-launcher-glyph: 16px;
+  --mnp-launcher-gap: 10px;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mnp-card-line);
+  border-radius: 13px;
+  background: var(--mnp-card);
+  box-shadow: var(--mnp-card-shadow);
+}
+
+/* Rows divide with inset hairlines on the label's rail: the row's start padding, glyph and gap. */
+html[data-matter-native] [data-surface-launcher-list] > * + * {
+  --mnp-launcher-rail: calc(
+    var(--mnp-launcher-pad) + var(--mnp-launcher-glyph) + var(--mnp-launcher-gap)
+  );
+  background-image: linear-gradient(var(--mnp-line), var(--mnp-line));
+  background-position: var(--mnp-launcher-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnp-launcher-rail) - var(--mnp-launcher-pad)) 1px;
+}
+
+html[data-matter-native] [data-surface-launcher-list] :is(button, [aria-disabled]) {
+  height: 34px;
+  gap: var(--mnp-launcher-gap);
+  padding-inline: var(--mnp-launcher-pad) 10px;
+  border-radius: 9px;
+  color: var(--mnp-ink);
+  font-size: 13px;
+}
+html[data-matter-native] [data-surface-launcher-list] [aria-disabled] {
+  opacity: 1;
+  color: var(--mnp-ink-3);
+}
+html[data-matter-native] [data-surface-launcher-list] button:not([data-slot]) svg {
+  width: var(--mnp-launcher-glyph);
+  height: var(--mnp-launcher-glyph);
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-surface-launcher-list] [aria-disabled] svg {
+  width: var(--mnp-launcher-glyph);
+  height: var(--mnp-launcher-glyph);
+}
+
+/* The shortcut reads as the menu's own hint, not a keycap. */
+html[data-matter-native] [data-surface-launcher-keys] [data-slot="kbd"] {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mnp-ink-3);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* ======================================================================================
+   Surface toolbars: Mac search fields (the file tree's filter, the browser's address bar)
+   ====================================================================================== */
+
+/* Search fields: a recessed, rounded Mac search field with its magnifier. */
+html[data-matter-native] [data-surface-subheader] [data-slot="input-group"] {
+  position: relative;
+  height: 26px;
+  border-color: transparent;
+  border-radius: 7px;
+  background: var(--mnp-well);
+}
+html[data-matter-native] [data-surface-subheader] [data-slot="input-group"]::before {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 13px;
+  height: 13px;
+  translate: 0 -50%;
+  background: var(--mnp-ink-3);
+  content: "";
+  pointer-events: none;
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+html[data-matter-native] [data-surface-subheader] [data-slot="input-group"] input {
+  padding-inline-start: 27px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-surface-subheader] [data-slot="input-group"]:focus-within {
+  box-shadow: 0 0 0 3px var(--mnp-focus);
+}
+html[data-matter-native] {
+  --mnp-magnifier: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M7 1.5a5.5 5.5 0 0 1 4.38 8.83l3.15 3.14a.75.75 0 1 1-1.06 1.06l-3.14-3.15A5.5 5.5 0 1 1 7 1.5Zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z'/%3E%3C/svg%3E");
+}
+
+/* ======================================================================================
+   Terminal: the list of several terminals is a source list; panes take the card's tone
+   ====================================================================================== */
+
+/* The default theme's terminal is the root background (pure black in dark), a hole in the
+   #141414 card; resolve it against the card instead. App themes keep their own terminal colour. */
+html[data-matter-native]:not([data-theme-id]:not([data-theme-id=""]))
+  [data-slot="sidebar-wrapper"]
+  > [data-slot="sidebar-inset"] {
+  --terminal-background: var(--background);
+}
+
+/* Several terminals: the list reads as a source list beside the panes. */
+html[data-matter-native] [data-terminal-sidebar] {
+  width: 172px;
+  min-width: 172px;
+  border: 0;
+  border-inline-start: 1px solid var(--mnp-line);
+  background: var(--mnp-well);
+}
+html[data-matter-native] [data-terminal-sidebar-toolbar] {
+  height: 32px;
+  align-items: center;
+  padding-inline: 4px;
+  border-bottom: 0;
+}
+html[data-matter-native] [data-terminal-sidebar-actions] {
+  align-items: center;
+  gap: 1px;
+}
+html[data-matter-native] [data-terminal-sidebar-toolbar] button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-terminal-sidebar-toolbar] button:not([aria-disabled="true"]):hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-terminal-sidebar-toolbar] button svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-terminal-sidebar-list] {
+  padding: 0 6px 6px;
+}
+
+/* Group headers are the Timeline's section labels. */
+html[data-matter-native] [data-terminal-group] {
+  height: 24px;
+  margin-top: 4px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  background: none;
+  color: var(--mnp-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-terminal-group]:hover {
+  background: none;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-terminal-group] svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[data-matter-native] [data-terminal-row] {
+  height: 26px;
+  gap: 6px;
+  padding-inline: 6px 0;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+  font-size: 13px;
+}
+html[data-matter-native] [data-terminal-row]:hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-terminal-row="active"] {
+  background: var(--mnp-press);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-terminal-row] > button:first-child,
+html[data-matter-native] [data-terminal-row] > svg:first-child {
+  width: 16px;
+  height: 16px;
+}
+html[data-matter-native] [data-terminal-row] > button:first-child svg,
+html[data-matter-native] [data-terminal-row] > svg:first-child {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-terminal-row] > button:first-child > span {
+  width: 14px;
+  height: 14px;
+}
+
+/* ======================================================================================
+   Diff: one inset card per changed file under a summary of the change
+   ====================================================================================== */
+
+/* Pierre's virtualizer places files from exact heights (StyledDiffCodeView's itemMetrics: a 32px
+   header and an 8px paddingBottom tail, no gap), so the
+   cards change no geometry: the scroller only gains side insets, each file fills with the raised
+   card colour, and a pointer-transparent overlay paints the canvas outside a rounded rect that
+   ends above the file's 8px tail, which becomes the gap between cards. A collapsed file has no
+   tail, so its card runs to its own bottom. */
+html[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr-code]) {
+  --mnp-diff-canvas: color-mix(in srgb, var(--background) 97%, var(--foreground));
+}
+html.dark[data-matter-native] :is([data-right-panel-surface-content], [data-matter-pr-code]) {
+  --mnp-diff-canvas: var(--background);
+}
+/* A folded file's hairline runs from its name to the end of its header's trailing content, as a
+   grouped list's does. The name sits past the header's 8px padding, the fold toggle and the change
+   icon; the trailing content ends at the header's 12px end padding (StyledDiffCodeView). */
+html[data-matter-native] [data-right-panel-surface-content] {
+  --mnp-fold-rule-start: 58px;
+  --mnp-fold-rule-end: 12px;
+}
+/* The Code tab's toggle carries a 4px end margin (its header insets match the panel's through
+   native-pr-review.css). */
+html[data-matter-native] [data-matter-pr-code] {
+  --mnp-fold-rule-start: 62px;
+  --mnp-fold-rule-end: 12px;
+}
+/* The gap above the first card sits outside the scroller, so scroll offsets stay the files'.
+   :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :where([data-right-panel-surface-content] *, [data-matter-pr-code] *):has(
+    > .diff-render-surface:not(.file-preview-virtualizer)
+  ) {
+  padding-top: 8px;
+  background: var(--mnp-diff-canvas);
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer) {
+  padding-inline: 10px;
+  background: var(--mnp-diff-canvas);
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container {
+  --code-background: var(--card);
+  /* itemMetrics.paddingBottom in StyledDiffCodeView.tsx. */
+  --mnp-file-tail: 8px;
+  position: relative;
+  isolation: isolate;
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container:has(:is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]) {
+  --mnp-file-tail: 0px;
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container::after {
+  position: absolute;
+  z-index: 10;
+  inset: 0 0 var(--mnp-file-tail);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--mnp-card-line),
+    0 1px 2px rgb(0 0 0 / 5%),
+    0 0 0 48px var(--mnp-diff-canvas);
+  content: "";
+  pointer-events: none;
+}
+
+/* Collapsed files have no tail to gap them, so a run of them joins the next file's card as rows
+   of one grouped list, divided by a hairline under the names (--mnp-fold-rule-*). */
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container:has(
+    :is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]
+  )::after {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container:has(:is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"])
+  + diffs-container::after {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  background: linear-gradient(var(--mnp-card-line), var(--mnp-card-line)) var(--mnp-fold-rule-start)
+    0 / calc(100% - var(--mnp-fold-rule-start) - var(--mnp-fold-rule-end)) 1px no-repeat;
+}
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  .diff-render-surface:not(.file-preview-virtualizer)
+  diffs-container:has(
+    :is([data-diff-file-key], [data-matter-diff-fold])[aria-expanded="false"]
+  ):not(:has(+ diffs-container))::after {
+  border-end-start-radius: 10px;
+  border-end-end-radius: 10px;
+}
+
+/* The summary takes the counts out of the toolbar's right edge and puts them beside the picker,
+   keeping its width so the pickers truncate first. It needs 30rem of toolbar beside the scope
+   picker alone, or 40rem when a repository picker, commit or head → base refs share the row
+   (data-diff-refs-crowded); narrower, the counts stay at the edge as upstream draws them. */
+html[data-matter-native] [data-matter-diff-summary] {
+  display: none;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--mnp-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+/* A toolbar separator keeps the summary apart from a commit SHA or ref beside the picker. */
+html[data-matter-native] [data-matter-diff-summary]::before {
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  background: var(--mnp-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-diff-summary] [data-stat] {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+@container diff-header (min-width: 30rem) {
+  html[data-matter-native]
+    [data-surface-subheader]:not(:has([data-diff-refs-crowded]))
+    [data-matter-diff-summary] {
+    display: inline-flex;
+  }
+  html[data-matter-native]
+    [data-surface-subheader]:not(:has([data-diff-refs-crowded])):has([data-matter-diff-summary])
+    [data-diff-header-stat] {
+    display: none;
+  }
+}
+@container diff-header (min-width: 40rem) {
+  html[data-matter-native] [data-surface-subheader] [data-matter-diff-summary] {
+    display: inline-flex;
+  }
+  html[data-matter-native]
+    [data-surface-subheader]:has([data-matter-diff-summary])
+    [data-diff-header-stat] {
+    display: none;
+  }
+}
+
+/* ======================================================================================
+   Code viewers: legible line numbers
+   ====================================================================================== */
+
+/* Pierre mixes numbers 65% toward the theme's own background, which nearly vanishes on dark
+   themes once the card replaces that background. */
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 42%, transparent);
+}
+html.dark[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+
+/* A short file's code surface ends at its last line; the scroller carries it to the panel's foot. */
+html[data-matter-native] [data-right-panel-surface-content] .file-preview-virtualizer {
+  background: var(--code-background);
+}
+
+/* ======================================================================================
+   Browser preview: Safari's start page and error page, a Mac find bar
+   ====================================================================================== */
+
+/* Recently used and local servers are grouped inset lists like the empty panel's: a titled card of
+   rows divided on the label's rail. Scoped to the start page: the Device panel draws its own
+   DiscoveryList rows. */
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-title] {
+  padding-inline: 2px;
+  color: var(--mnp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-title] > svg {
+  display: none;
+}
+html[data-matter-native] [data-matter-preview-start] [data-matter-section-footer] {
+  margin-top: -4px;
+  padding-inline: 2px;
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] {
+  --mnp-row-pad: 8px;
+  --mnp-row-glyph: 20px;
+  --mnp-row-gap: 10px;
+  --mnp-row-rail: calc(var(--mnp-row-pad) + var(--mnp-row-glyph) + var(--mnp-row-gap));
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mnp-card-line);
+  border-radius: 13px;
+  background: var(--mnp-card);
+  box-shadow: var(--mnp-card-shadow);
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] > * {
+  border-width: 0;
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list"] > * + * {
+  background-image: linear-gradient(var(--mnp-line), var(--mnp-line));
+  background-position: var(--mnp-row-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnp-row-rail) - var(--mnp-row-pad)) 1px;
+}
+/* A highlighted row drops the hairlines on both of its edges. */
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list"]
+  > :is(:hover, :focus-within, :hover + *, :focus-within + *) {
+  background-image: none;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list-row"] {
+  gap: var(--mnp-row-gap);
+  min-height: 44px;
+  padding-block: 6px;
+  padding-inline: var(--mnp-row-pad) 10px;
+  border-radius: 9px;
+}
+html[data-matter-native] [data-matter-preview-start] [data-slot="discovery-list-row"]:hover {
+  background-color: var(--mnp-hover);
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > :first-child {
+  width: var(--mnp-row-glyph);
+  height: var(--mnp-row-glyph);
+  border-radius: 5px;
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > div
+  > :first-child {
+  color: var(--mnp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+}
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-slot="discovery-list-row"]
+  > div
+  > :last-child {
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A recent URL's row keeps room for its remove button (right-3, a 22px hit area) at its end. */
+html[data-matter-native]
+  [data-matter-preview-start]
+  [data-matter-recent-url]
+  > [data-slot="discovery-list-row"] {
+  padding-inline-end: 40px;
+}
+
+/* Nothing to show: a ContentUnavailableView (matter/native-pages.css) through its attribute. */
+
+/* The error page is Safari's: centred, a faint glyph, a short title, the reason, then the buttons
+   under it rather than pinned to the panel's foot. */
+html[data-matter-native] [data-matter-preview-error] > div {
+  max-width: 440px;
+  align-items: center;
+  justify-content: center;
+  padding-block: 32px;
+  text-align: center;
+}
+html[data-matter-native] [data-matter-preview-error-glyph] {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
+  color: var(--mk-faint);
+}
+html[data-matter-native] [data-matter-preview-error] h1 {
+  margin-bottom: 4px;
+  color: var(--mnp-ink);
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+}
+html[data-matter-native] [data-matter-preview-error] h1 + p {
+  max-width: 360px;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-preview-error-host] {
+  color: var(--mnp-ink-2);
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-preview-error-code] {
+  margin-top: 8px;
+  color: var(--mnp-ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+html[data-matter-native] [data-matter-preview-error-details] {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--mnp-card-line);
+  border-radius: 10px;
+  background: var(--mnp-card);
+  box-shadow: var(--mnp-card-shadow);
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+  text-align: left;
+}
+html[data-matter-native] [data-matter-preview-error-actions] {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 0;
+}
+html[data-matter-native] [data-matter-preview-error-spacer] {
+  display: none;
+}
+
+/* Find in page floats like a Mac find bar: the kit's popup surface holding a search field. */
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group"] {
+  height: 34px;
+  border-color: var(--mk-pop-ring);
+  border-radius: var(--mk-radius-pop);
+  background: color-mix(in srgb, var(--popover) var(--mk-glass), transparent);
+  box-shadow: var(--mk-pop-shadow);
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group"]::before {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 13px;
+  height: 13px;
+  translate: 0 -50%;
+  background: var(--mnp-ink-3);
+  content: "";
+  pointer-events: none;
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-find-bar] input {
+  padding-inline-start: 31px;
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="input-group-addon"] {
+  gap: 1px;
+}
+html[data-matter-native] [data-matter-find-bar] [aria-live] {
+  min-width: 36px;
+  margin-inline-end: 3px;
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="button"] {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-matter-find-bar] [data-slot="button"]:not(:disabled):hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+
+/* ======================================================================================
+   File viewers: Preview's toolbar and canvas for images and PDFs; framed media
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-viewer-bar] {
+  color: var(--mnp-ink-2);
+  font-size: 12px;
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is([data-slot="button"], [data-slot="toggle"]):not(
+    :has(+ [data-matter-zoom-label]),
+    [data-matter-zoom-label] + *
+  ) {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--mk-radius-control);
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is([data-slot="button"], [data-slot="toggle"]):not(:disabled):hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-slot="toggle"][data-pressed] {
+  background: var(--mnp-press);
+  color: var(--mnp-ink);
+}
+
+/* Zoom out, the zoom level and zoom in are one segmented control. Both bars space their items
+   with gap-1 (4px); the label's -4px margins cancel it so the three read as one track. */
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]),
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label],
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  height: 24px;
+  background: var(--mnp-track);
+}
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]),
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  width: 26px;
+  min-width: 26px;
+  padding: 0;
+  color: var(--mnp-ink-2);
+}
+html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]) {
+  border-radius: var(--mk-radius-control) 0 0 var(--mk-radius-control);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
+  border-radius: 0 var(--mk-radius-control) var(--mk-radius-control) 0;
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  :is(:has(+ [data-matter-zoom-label]), [data-matter-zoom-label] + *):not(:disabled):hover {
+  background: var(--mk-fill-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  color: var(--mnp-ink);
+  font-size: 11.5px;
+  line-height: 24px;
+}
+
+/* Find in PDF is the toolbar's search field (see the surface toolbars above). */
+html[data-matter-native] [data-matter-viewer-find] {
+  width: 150px;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"] {
+  height: 26px;
+  border-color: transparent;
+  border-radius: var(--mk-radius-control);
+  background: var(--mnp-well);
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]::before {
+  inset: 50% auto auto 8px;
+  width: 12px;
+  height: 12px;
+  translate: 0 -50%;
+  border-radius: 0;
+  background: var(--mnp-ink-3);
+  box-shadow: none;
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-viewer-find] input {
+  height: 26px;
+  padding-inline-start: 26px;
+  font-size: 12px;
+}
+html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]:focus-within {
+  box-shadow: 0 0 0 3px var(--mnp-focus);
+}
+
+/* Images and pages sit on a recessed canvas, each with a sheet's edge. */
+html[data-matter-native] [data-right-panel-surface-content] [data-matter-viewer-canvas] {
+  background: var(--mnp-diff-canvas);
+}
+html[data-matter-native] [data-matter-viewer-canvas] img,
+html[data-matter-native] [data-matter-pdf-page] {
+  box-shadow: var(--mnp-sheet-shadow);
+}
+
+/* A video plays in a rounded frame; one that can't load is a ContentUnavailableView. */
+html[data-matter-native] [data-matter-video-preview] video {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--mnp-card-line);
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed] {
+  gap: 16px;
+  border: 0;
+  background: none;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed-message] {
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-matter-native] [data-matter-video-preview] [data-matter-video-failed-message] svg {
+  width: 34px;
+  height: 34px;
+  color: var(--mk-faint);
+}
+
+/* Audio plays on a card, not Chromium's grey control strip. */
+html[data-matter-native] [data-matter-audio-preview] audio {
+  border-radius: 13px;
+  background: var(--mnp-card);
+  box-shadow:
+    0 0 0 1px var(--mnp-card-line),
+    var(--mnp-card-shadow);
+}
+html[data-matter-native] [data-matter-audio-preview] audio::-webkit-media-controls-enclosure {
+  border-radius: 13px;
+  background: transparent;
+}
+html[data-matter-native] [data-matter-audio-preview] audio::-webkit-media-controls-panel {
+  background: transparent;
+}
+
+/* ======================================================================================
+   Project search: Spotlight rows for matches, files as section headers
+   ====================================================================================== */
+
+/* Match case, whole word and regex are one segmented control (the kit's .mk-seg track). */
+html[data-matter-native] [data-matter-search-options] {
+  /* On the rows' 18px trailing inset, as the leading glyph and the count badges are. */
+  inset-inline-end: 18px;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+html[data-matter-native] [data-matter-search-status] {
+  height: 30px;
+  padding-inline: 18px;
+  border-bottom-color: var(--mla-line);
+  color: var(--mnp-ink-3);
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-search-file] {
+  height: 30px;
+  gap: 7px;
+  padding-inline: 18px;
+  color: var(--mnp-ink-3);
+  font-size: 12px;
+}
+html[data-matter-native] [data-matter-search-file-name] {
+  color: var(--mnp-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-search-count] {
+  min-width: 18px;
+  padding: 0 6px;
+  background: var(--mk-fill);
+  color: var(--mnp-ink-3);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+/* Matches are the palette's rows: inset and rounded, the highlight the kit's hover fill. */
+html[data-matter-native] [data-matter-search-match] {
+  width: calc(100% - 16px);
+  height: 26px;
+  gap: 10px;
+  margin-inline: 8px;
+  padding-inline: 2px 10px;
+  border-radius: 6px;
+}
+html[data-matter-native] [data-matter-search-match]:hover,
+html[data-matter-native] [data-matter-search-match="selected"] {
+  background: var(--mk-hover);
+  color: inherit;
+}
+html[data-matter-native] [data-matter-search-line] {
+  width: 38px;
+  color: var(--mk-faint);
+  font-size: 11px;
+}
+html[data-matter-native] [data-matter-search-match="selected"] [data-matter-search-line] {
+  color: var(--mnp-ink-3);
+}
+/* No results or no query yet: Spotlight's quiet glyph over one line. */
+html[data-matter-native] [data-matter-search-empty] {
+  flex-direction: column;
+  gap: 10px;
+  color: var(--mnp-ink-3);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-search-empty]::before {
+  width: 28px;
+  height: 28px;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
+  mask: var(--mnp-magnifier) center / contain no-repeat;
+}
+
+/* ======================================================================================
+   Automations: row actions appear on hover or focus, as Servers' do
+   ====================================================================================== */
+
+/* Edit and Run take the title's room only while the row is pointed at or holds focus; touch keeps
+   them. Collapsed, they stay in the tab order, so Tab reaches them and focus-within opens them.
+   The -10px margin cancels the row's gap-2.5 (THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS). */
+@media (hover: hover) and (pointer: fine) {
+  html[data-matter-native]
+    [data-matter-automation-row]:not(:hover, :focus-within)
+    [data-matter-row-action] {
+    width: 0;
+    min-width: 0;
+    margin-inline-start: -10px;
+    padding: 0;
+    overflow: hidden;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+/* Manage sits with its glyph on the switches' trailing edge: the icon button's 5px inset
+   (24px around a 14px glyph) hangs past the header's padding. */
+html[data-matter-native] [data-matter-automations-manage] {
+  margin-inline-end: -5px;
+}
+/* The mini switch. switch.tsx sizes its track and thumb from --thumb-size. */
+html[data-matter-native] [data-matter-automation-row] [data-slot="switch"] {
+  --thumb-size: 14px;
+  margin-inline-start: 4px;
+}
+
+/* ======================================================================================
+   Diff comparison picker: the column header on the rows' edges
+   ====================================================================================== */
+
+/* Native Mac rows carry no check column (it trails the row), so the header drops the 1rem column
+   it reserves for one and puts its labels and rule on the rows' text edges (4px row inset + 8px
+   padding). The Remote column grows to its word, which outruns upstream's 2rem in capitals. */
+html[data-matter-native] [data-matter-diff-ref-head] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 12px;
+  border-bottom: 0;
+  background: linear-gradient(var(--mk-line), var(--mk-line)) 12px 100% / calc(100% - 24px) 1px
+    no-repeat;
+}
+html[data-matter-native] [data-matter-diff-ref-head] > :not([aria-hidden="true"]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+html[data-matter-native] [data-matter-diff-ref-head] > [aria-hidden="true"] {
+  display: none;
+}

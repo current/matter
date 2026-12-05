@@ -1,0 +1,272 @@
+/* Native Mac · dropping files on a thread and sharing it with a guest, scoped under
+   html[data-matter-native].
+
+   A file dragged over the chat lights the page card the way Finder and Mail light a drop target:
+   an accent ring inset concentric with the card over a veil of the page, and a quiet centred
+   glyph and label instead of a dashed box with a capsule. The guest share sheet keeps one grouped
+   row through its states (what a link does, what a new one ends, then the link itself with its
+   Copy push button), and the header says who is watching as a status pill beside a toolbar chip
+   to stop. The push button and the toolbar chip are native-mac.css's shared blocks. */
+
+html[data-matter-native] {
+  /* SF Symbols' link, drawn as a mask in the tile's ink. */
+  --mnsh-glyph-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
+  /* How far the drop ring sits inside the page card. */
+  --mnsh-drop-inset: 4px;
+}
+
+/* ======================================================================================
+   File drop: the page card as a drop target
+   ====================================================================================== */
+
+/* The ring follows the card's corner at its inset; below 768px the card has no corner and the
+   fallback keeps the ring's own. The veil keeps the label readable over the timeline; on the
+   frosted materials it frosts like the popups do. */
+html[data-matter-native] [data-chat-workspace-drop-overlay] {
+  inset: var(--mnsh-drop-inset);
+  border: 0;
+  border-radius: calc(var(--matter-shell-radius, 10px) - var(--mnsh-drop-inset));
+  background-color: color-mix(in srgb, var(--background) 96%, transparent);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--mk-accent) 6%, transparent),
+    color-mix(in srgb, var(--mk-accent) 6%, transparent)
+  );
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--mk-accent) 78%, transparent);
+}
+
+html[data-matter-native][data-matter-shell-material]:not([data-matter-shell-material="solid"])
+  [data-chat-workspace-drop-overlay] {
+  background-color: color-mix(in srgb, var(--background) 66%, transparent);
+  -webkit-backdrop-filter: blur(6px) saturate(1.1);
+  backdrop-filter: blur(6px) saturate(1.1);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-matter-native][data-matter-shell-material]:not([data-matter-shell-material="solid"])
+    [data-chat-workspace-drop-overlay] {
+    background-color: color-mix(in srgb, var(--background) 96%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A centred glyph over its label, on the veil rather than on a capsule of its own. */
+html[data-matter-native] [data-matter-drop-label] {
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mla-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+html[data-matter-native] [data-matter-drop-glyph] {
+  width: 32px;
+  height: 32px;
+  color: var(--mk-accent);
+}
+
+/* ======================================================================================
+   Guest share sheet: one grouped row through its states
+   ====================================================================================== */
+
+/* Before a link exists the row says what it does (or, with one live, what a new one ends); once
+   made, the same row holds the link and its Copy push button. */
+html[data-matter-native] :is([data-matter-guest-note], [data-matter-guest-link]) {
+  display: flex;
+  min-height: calc(var(--mnpa-tile) + 16px);
+  align-items: center;
+  gap: var(--mnpa-gap);
+  padding: 8px var(--mnpa-row-x);
+  border: 1px solid var(--mla-card-line);
+  border-radius: var(--mnpa-group-radius);
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+  color: var(--mla-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* The panel spaces its blocks 16px apart; an error footnote hangs closer (below). */
+html[data-matter-native] [data-matter-guest-note] {
+  margin-block-end: 0;
+}
+
+html[data-matter-native] :is([data-matter-guest-note], [data-matter-guest-link])::before {
+  content: "";
+  width: var(--mnpa-tile);
+  height: var(--mnpa-tile);
+  flex: none;
+  border-radius: 8px;
+  background: var(--mnpa-tile-fill);
+}
+
+/* The tile's glyph is a mask on a layer of its own, so the tile keeps its fill. */
+html[data-matter-native] :is([data-matter-guest-note], [data-matter-guest-link]) {
+  position: relative;
+}
+html[data-matter-native] :is([data-matter-guest-note], [data-matter-guest-link])::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(var(--mnpa-row-x) + (var(--mnpa-tile) - 17px) / 2);
+  width: 17px;
+  height: 17px;
+  translate: 0 -50%;
+  background: var(--mla-ink-2);
+  -webkit-mask: var(--mnsh-glyph-link) center / contain no-repeat;
+  mask: var(--mnsh-glyph-link) center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* A new link ends the live one: the caution's tile takes the warning tone. */
+html[data-matter-native] [data-matter-guest-note="replace"]::before {
+  background: color-mix(in srgb, var(--mk-warning) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native] [data-matter-guest-note="replace"]::after {
+  background: var(--mk-warning);
+  -webkit-mask-image: var(--mnf-glyph-alert);
+  mask-image: var(--mnf-glyph-alert);
+}
+
+/* The made link is live: its tile takes the accent. */
+html[data-matter-native] [data-matter-guest-link]::before {
+  background: color-mix(in srgb, var(--mk-accent) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native] [data-matter-guest-link]::after {
+  background: var(--mk-accent);
+}
+
+/* The link sits flush in its row, its text on the row's text rail; hover shows the field and
+   focus keeps the kit ring. The Copy push button ends the row on the leading inset. */
+html[data-matter-native] [data-matter-guest-link] {
+  /* The field's own 8px padding and 1px edge make up the rest of the tile-to-text gap. */
+  gap: calc(var(--mnpa-gap) - 9px);
+}
+html[data-matter-native] [data-matter-guest-link] [data-slot="input-control"] {
+  margin-inline-end: 4px;
+}
+html[data-matter-native] [data-matter-guest-link] [data-slot="input-control"]:not(:focus-within) {
+  border-color: transparent;
+  background-color: transparent;
+}
+html[data-matter-native]
+  [data-matter-guest-link]
+  [data-slot="input-control"]:hover:not(:focus-within) {
+  background-color: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-guest-link] [data-slot="input"] {
+  height: 28px;
+  padding-inline: 8px;
+  color: var(--mla-ink);
+  line-height: 28px;
+  text-overflow: ellipsis;
+}
+/* Phones keep upstream's 16px so selecting the link doesn't zoom the page. */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-matter-guest-link] [data-slot="input"] {
+    font-size: 13px;
+  }
+}
+
+/* An error is the row's footnote, on the tile's edge (past the row's 1px edge), in the error ink. */
+html[data-matter-native] [data-matter-guest-error] {
+  margin-top: 6px;
+  padding-inline: calc(var(--mnpa-row-x) + 1px);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* ======================================================================================
+   Header: who is watching, and the way to stop
+   ====================================================================================== */
+
+/* The status is a kit pill (a dot that is green while the link is live), so the person glyph
+   beside it goes; a long guest name truncates in the pill, which gives way before the title. */
+html[data-matter-native] [data-matter-guest-share] {
+  --mla-chip-h: 26px;
+  gap: 6px;
+  /* Upstream's shrink-0 let the indicator spill past the title row onto the ribbon's chips. */
+  flex-shrink: 1;
+  min-width: 0;
+}
+html[data-matter-native] [data-matter-guest-glyph] {
+  display: none;
+}
+html[data-matter-native] [data-matter-guest-share] [data-matter-status] {
+  display: block;
+  min-width: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+/* The title row's breadcrumb only gets what the indicator leaves (its basis is 0), so a narrow row
+   caps the pill further (the row is native-threadheader.css's matter-chat-title container). */
+@container matter-chat-title (max-width: 560px) {
+  html[data-matter-native] [data-matter-guest-share] [data-matter-status] {
+    max-width: 9rem;
+  }
+}
+html[data-matter-native] [data-matter-guest-share] [data-matter-status]::before {
+  display: inline-block;
+  margin-inline-end: 5px;
+  vertical-align: 1px;
+}
+/* As the row narrows, the project crumb steps aside first (with the title's hover-only chevron),
+   then the pill folds into Stop sharing as a leading status dot (its words stay for screen readers),
+   so the title keeps its room and the chip never runs into the ribbon, as the ribbon folds its own. */
+@container matter-chat-title (max-width: 640px) {
+  html[data-matter-native]
+    [data-matter-chat-title]:has(> [data-matter-guest-share])
+    :is(li:has(> [data-matter-project-crumb]), li:has(> [data-matter-project-crumb]) + li),
+  html[data-matter-native]
+    [data-matter-chat-title]:has(> [data-matter-guest-share])
+    [data-thread-title-chevron] {
+    display: none;
+  }
+}
+@container matter-chat-title (max-width: 500px) {
+  html[data-matter-native] [data-matter-guest-share] [data-matter-status] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The dot is a background layer (the chip's ::before and ::after are its own); the doubled
+     [data-slot] outranks the chip's padding rule below. */
+  html[data-matter-native] [data-matter-guest-share] [data-slot="button"][data-slot] {
+    --mnsh-dot: var(--mk-success);
+    padding-inline-start: 22px;
+    background-image: radial-gradient(circle at 13px 50%, var(--mnsh-dot) 2.6px, transparent 3.2px);
+    background-repeat: no-repeat;
+  }
+  html[data-matter-native]
+    [data-matter-guest-share]:has([data-matter-status="expired"])
+    [data-slot="button"][data-slot] {
+    --mnsh-dot: var(--muted-foreground);
+  }
+}
+html[data-matter-native] [data-matter-guest-share] [data-matter-status="active"] {
+  --mk-pill: var(--mk-success);
+}
+/* An ended link reads quieter than a live one. */
+html[data-matter-native] [data-matter-guest-share] [data-matter-status="expired"] {
+  --mk-pill: var(--muted-foreground);
+}
+
+/* Stop sharing is a toolbar chip (native-mac.css) at the ribbon chips' height. */
+html[data-matter-native] [data-matter-guest-share] [data-slot="button"] {
+  flex: none;
+  height: var(--mla-chip-h);
+  min-height: var(--mla-chip-h);
+  padding-inline: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}

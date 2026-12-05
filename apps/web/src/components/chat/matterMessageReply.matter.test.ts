@@ -41,7 +41,7 @@ describe("extractReplyExcerpt", () => {
 
     const excerpt = extractReplyExcerpt(markdown);
     expect(excerpt).toBe(
-      "Summary of changes Important: see router.ts and handleReply() for details. Added bold, italic, and old items Second item with diagram const value = compute(42);",
+      "Summary of changes. Important: see router.ts and handleReply() for details. Added bold, italic, and old items. Second item with diagram. const value = compute(42);",
     );
   });
 
@@ -221,19 +221,15 @@ describe("composerCommandKeyHandler Escape reply dismissal", () => {
       followUpBehavior: "queue",
       isSoftwareKeyboardOpen: false,
       isLiteralPendingAnswer: false,
-      pendingUserInputs: [],
-      promptHistoryEntries: [],
+      readPromptHistory: () => ({ entries: [], earlier: null }),
+      canRecallPromptHistory: () => false,
+      pendingPromptHistoryRef: { current: null },
       promptHistoryPositionRef: { current: null },
       composerDraftTarget: {
         environmentId: EnvironmentId.make("env-1"),
         threadId: ThreadId.make("thread-1"),
       },
       promptRef: { current: options.prompt },
-      composerImagesRef: { current: [] },
-      composerFilesRef: { current: [] },
-      composerTerminalContextsRef: { current: [] },
-      composerPreviewAnnotations: [],
-      composerReviewComments: [],
       composerEditorRef: { current: null },
       composerMenuItemsRef: { current: [] },
       activeComposerMenuItemRef: { current: null },

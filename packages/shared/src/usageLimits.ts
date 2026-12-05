@@ -43,6 +43,16 @@ export function modelUsageWindows(provider: ServerProvider | undefined, model: s
         );
       case "opencode":
         return !window.id.startsWith("go_") || model.startsWith("opencode-go/");
+      case "antigravity": {
+        // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
+        const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+        const pool = window.id.match(/^(gemini|3p)-/)?.[1];
+        return (
+          pool === undefined ||
+          family === undefined ||
+          (pool === "gemini") === (family === "gemini")
+        );
+      }
       default:
         return true;
     }

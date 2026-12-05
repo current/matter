@@ -1,8 +1,7 @@
-import type { AddonEntry, AddonRuntimeStatusKind } from "@t3tools/contracts";
+import type { AddonCategory, AddonEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { T, msg, useGT, useMessages } from "gt-react";
 
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import {
@@ -16,53 +15,66 @@ import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
 
-const STATUS_VARIANT: Readonly<
-  Record<AddonRuntimeStatusKind, "outline" | "success" | "info" | "warning" | "error">
-> = {
-  disabled: "outline",
-  enabled_unconfigured: "warning",
-  app_unavailable: "warning",
-  connecting: "info",
-  connected: "success",
-  disconnected: "warning",
-  auth_required: "warning",
-  incompatible_version: "warning",
-  error: "error",
+const GROUP_TITLES = { bots: msg("Bots"), cloud: msg("Cloud"), tools: msg("Tools") };
+
+// Exhaustive, so a new category fails to compile instead of hiding its add-ons.
+const GROUP_OF_CATEGORY: Record<AddonCategory, keyof typeof GROUP_TITLES> = {
+  bots: "bots",
+  cloud: "cloud",
+  assistant: "tools",
+  design: "tools",
 };
 
 const ADDONS_PAGE = "/settings/addons";
 
-/** Settings → Add-ons: turn optional features on or off. Off means no UI and no background work. */
+/**
+ * Settings → Add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
+ * Off means no UI and no background work; an add-on's own settings open under its row.
+ */
 export function AddonsSettingsPanel() {
   const gt = useGT();
+  const m = useMessages();
   const registry = useAddonRegistry();
+  const groups = Object.entries(GROUP_TITLES)
+    .map(([id, title]) => ({
+      id,
+      title,
+      entries: registry.entries.filter(
+        (entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id,
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
   return (
     <SettingsPageContainer>
-      <SettingsSection
-        id="addons"
-        title={gt("Add-ons")}
-        headerAction={
-          registry.source === "local" && registry.loading ? (
-            <span className="text-xs text-muted-foreground" role="status">
-              <T>Checking the server…</T>
-            </span>
-          ) : null
-        }
-      >
-        {registry.entries.map((entry) => (
-          <AddonRow
-            key={entry.manifest.id}
-            entry={entry}
-            pending={registry.pendingIds.includes(entry.manifest.id)}
-            canWrite={registry.canWrite}
-            onToggle={(enabled) => void registry.setEnabled(entry.manifest.id, enabled)}
-            onReconnect={() => registry.reconnect(entry.manifest.id)}
-          />
-        ))}
-      </SettingsSection>
+      {groups.map((group, index) => (
+        <SettingsSection
+          key={group.id}
+          // The first group keeps the page's search target.
+          {...(index === 0 ? { id: "addons" } : {})}
+          title={m(group.title)}
+          headerAction={
+            index === 0 && registry.source === "local" && registry.loading ? (
+              <span className="text-xs text-muted-foreground" role="status">
+                <T>Checking the server…</T>
+              </span>
+            ) : null
+          }
+        >
+          {group.entries.map((entry) => (
+            <AddonRow
+              key={entry.manifest.id}
+              entry={entry}
+              pending={registry.pendingIds.includes(entry.manifest.id)}
+              canWrite={registry.canWrite}
+              onToggle={(enabled) => void registry.setEnabled(entry.manifest.id, enabled)}
+              onReconnect={() => registry.reconnect(entry.manifest.id)}
+            />
+          ))}
+        </SettingsSection>
+      ))}
       {registry.error ? (
         <p className="px-3 text-sm text-destructive-foreground sm:px-4" role="alert">
-          {gt("Could not reach the server's add-on settings: {error}", { error: registry.error })}
+          {gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}
         </p>
       ) : null}
     </SettingsPageContainer>
@@ -90,41 +102,65 @@ function AddonRow({
   const [configurePath, configureHash] = manifest.settingsRoute.split("#");
   const showConfigure =
     state.enabled && configurePath !== undefined && configurePath !== ADDONS_PAGE;
-  const showGrokBotSettings = state.enabled && manifest.id === "grok-bot";
-  const showClaudeCloudSettings = state.enabled && manifest.id === "claude-cloud";
-  const showDevinBotSettings = state.enabled && manifest.id === "devin-bot";
+  const ownSettings = !state.enabled ? null : manifest.id === "grok-bot" ? (
+    <GrokBotAddonSettings
+      status={state.status}
+      busy={pending}
+      canWrite={canWrite}
+      onReconnect={onReconnect}
+    />
+  ) : manifest.id === "devin-bot" ? (
+    <DevinBotAddonSettings
+      status={state.status}
+      busy={pending}
+      canWrite={canWrite}
+      onReconnect={onReconnect}
+    />
+  ) : manifest.id === "claude-cloud" ? (
+    <ClaudeCloudAddonSettings canWrite={canWrite} />
+  ) : null;
+  const statusDetail =
+    state.enabled && manifest.id !== "grok-bot" && manifest.id !== "devin-bot"
+      ? state.status.detail
+      : undefined;
   return (
     <SettingsRow
       id={`addon-${manifest.id}`}
+      data-addon={manifest.id}
       title={
         <span className="inline-flex items-center gap-2">
-          <presentation.Icon className="size-4 shrink-0 text-muted-foreground" />
+          <span data-addon-icon="" className="inline-flex shrink-0" aria-hidden>
+            <presentation.Icon className="size-4 text-muted-foreground" />
+          </span>
           {title}
           {manifest.experimental ? (
-            <Badge variant="outline" size="sm">
+            <span data-addon-tag="" className="text-xs text-muted-foreground">
               <T>Experimental</T>
-            </Badge>
+            </span>
           ) : null}
         </span>
       }
       description={
         <>
           {m(presentation.description)}
-          {state.enabled && !showGrokBotSettings && !showDevinBotSettings && state.status.detail ? (
-            <span className="mt-1 block text-muted-foreground">{state.status.detail}</span>
+          {statusDetail ? (
+            <span className="mt-1 block text-muted-foreground">{statusDetail}</span>
           ) : null}
         </>
       }
-      status={
-        <Badge variant={STATUS_VARIANT[state.status.kind]} size="sm" data-addon-status="">
-          {m(
-            presentation.statusLabels?.[state.status.kind] ??
-              ADDON_STATUS_LABELS[state.status.kind],
-          )}
-        </Badge>
-      }
       control={
         <div className="flex items-center gap-2">
+          {state.enabled ? (
+            <span
+              data-addon-status={state.status.kind}
+              className="text-xs whitespace-nowrap text-muted-foreground"
+            >
+              {m(
+                presentation.statusLabels?.[state.status.kind] ??
+                  ADDON_STATUS_LABELS[state.status.kind],
+              )}
+            </span>
+          ) : null}
           {showConfigure ? (
             <Button
               size="xs"
@@ -140,28 +176,12 @@ function AddonRow({
             checked={state.enabled}
             disabled={pending || !canWrite}
             onCheckedChange={(checked) => onToggle(Boolean(checked))}
-            aria-label={gt("Enable {name}", { name: title })}
+            aria-label={gt`Enable ${{ name: title }}`}
           />
         </div>
       }
     >
-      {showGrokBotSettings ? (
-        <GrokBotAddonSettings
-          status={state.status}
-          busy={pending}
-          canWrite={canWrite}
-          onReconnect={onReconnect}
-        />
-      ) : null}
-      {showClaudeCloudSettings ? <ClaudeCloudAddonSettings canWrite={canWrite} /> : null}
-      {showDevinBotSettings ? (
-        <DevinBotAddonSettings
-          status={state.status}
-          busy={pending}
-          canWrite={canWrite}
-          onReconnect={onReconnect}
-        />
-      ) : null}
+      {ownSettings ? <div data-addon-settings="">{ownSettings}</div> : null}
     </SettingsRow>
   );
 }

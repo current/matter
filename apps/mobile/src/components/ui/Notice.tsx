@@ -3,11 +3,16 @@ import { useEffect } from "react";
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { MatterNotice } from "../../features/matter/kit/MatterNotice.matter";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { GlassSurface } from "./GlassSurface";
 
-export function Notice(props: {
+export function Notice(props: Parameters<typeof UpstreamNotice>[0]) {
+  return <MatterNotice {...props} />;
+}
+
+function UpstreamNotice(props: {
   readonly message: string;
   readonly tone?: "default" | "danger";
   readonly icon?: AppSymbolName;
@@ -54,7 +59,7 @@ export function Notice(props: {
       {props.onDismiss ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={props.dismissLabel ?? gt("Dismiss message")}
+          accessibilityLabel={props.dismissLabel ?? gt`Dismiss message`}
           onPress={props.onDismiss}
           hitSlop={10}
           className="min-h-6 min-w-6 items-center justify-center active:opacity-60"

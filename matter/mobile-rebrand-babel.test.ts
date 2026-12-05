@@ -1,0 +1,64 @@
+import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
+import { describe, expect, it } from "vite-plus/test";
+
+const MOBILE_ROOT = NodePath.resolve(import.meta.dirname, "../apps/mobile");
+const requireFromMobile = NodeModule.createRequire(NodePath.join(MOBILE_ROOT, "package.json"));
+const babel = requireFromMobile("@babel/core") as {
+  transformSync(code: string, options: object): { code?: string | null } | null;
+};
+const { precomputeMessages, lowerTaggedTemplates } = requireFromMobile(
+  "@generaltranslation/compiler/babel",
+);
+const requireFromHere = NodeModule.createRequire(import.meta.url);
+
+function compile(source: string, withRebrand: boolean): string {
+  const vitest = process.env.VITEST;
+  delete process.env.VITEST;
+  try {
+    const rebrand = requireFromHere("./mobile-rebrand-babel.cjs");
+    return babel.transformSync(source, {
+      filename: NodePath.join(MOBILE_ROOT, "src/rebrandCheck.tsx"),
+      babelrc: false,
+      configFile: false,
+      parserOpts: { plugins: ["jsx", "typescript"] },
+      plugins: withRebrand
+        ? [rebrand, precomputeMessages, lowerTaggedTemplates]
+        : [precomputeMessages, lowerTaggedTemplates],
+    })!.code!;
+  } finally {
+    process.env.VITEST = vitest;
+  }
+}
+
+const header = `import { msg, part, plural, select, T, useGT } from "gt-react-native";\n`;
+
+describe("matter/mobile-rebrand-babel", () => {
+  it("rewrites every GT v12 message form before GT hashes it", () => {
+    const upstream = `${header}export const a = msg\`Settled \${plural({ count }, { one: part\`\${{ count }} settled thread\`, other: "Settled threads" })}\`;
+export const b = msg({ context: "thread action" })\`Archive\`;
+export const c = msg({ context: "verb, archives a project" })\`Archive\`;
+export const d = msg("Settle thread");
+export const e = msg\`State: \${select({ settled }, { settled: "Settled", other: \`Archived\` })}\`;
+export function Row({ archivedAt }: { archivedAt: string }) {
+  const gt = useGT();
+  return [<T>Settled in T3 Code</T>, gt\`Settled \${{ archivedAt }} in T3 Code\`];
+}
+`;
+    const shown = `${header}export const a = msg\`Archived \${plural({ count }, { one: part\`\${{ count }} archived thread\`, other: "Archived threads" })}\`;
+export const b = msg({ context: "thread action" })\`Hide\`;
+export const c = msg({ context: "verb, archives a project" })\`Archive\`;
+export const d = msg("Archive thread");
+export const e = msg\`State: \${select({ settled }, { settled: "Archived", other: \`Hidden\` })}\`;
+export function Row({ archivedAt }: { archivedAt: string }) {
+  const gt = useGT();
+  return [<T>Archived in Matter</T>, gt\`Archived \${{ archivedAt }} in Matter\`];
+}
+`;
+    const compiled = compile(upstream, true);
+    expect(compiled).toBe(compile(shown, false));
+    expect(compiled).toContain('$_tree: ["Archived ", ["archivedAt"], " in Matter"]');
+    expect(compiled).toContain("{\n  settled\n}");
+    expect(compiled).not.toMatch(/Settl|T3 Code/);
+  });
+});

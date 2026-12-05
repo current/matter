@@ -16,7 +16,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
-import { setLocalStorageItem } from "~/hooks/useLocalStorage";
+import { setLocalStorageItem, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
 import { getRouter } from "~/router";
@@ -218,7 +218,7 @@ it("sits under the card and shows the chat's branch, context and each account's 
 
   const barRect = bar()!.getBoundingClientRect();
   const cardRect = card()!.getBoundingClientRect();
-  expect(barRect.height).toBe(28);
+  expect(barRect.height).toBe(36);
   expect(Math.round(barRect.bottom)).toBe(window.innerHeight);
   expect(Math.round(barRect.top)).toBe(Math.round(cardRect.bottom));
   expect(Math.round(barRect.left)).toBe(Math.round(cardRect.left));
@@ -240,4 +240,17 @@ it("off draws no bar and leaves the card's gap alone", async () => {
   await using _app = await openApp(false, false);
   await expect.element(page.getByText("Status bar prototype").first()).toBeVisible();
   expect(bar()).toBeNull();
+});
+
+it("turned off live, gives the card and the sidebar's footer their room back", async () => {
+  await using _app = await openApp(true, false);
+  await expect.element(inBar().getByText("78%")).toBeVisible();
+  expect(getComputedStyle(card()!).marginBottom).toBe("36px");
+
+  writeLocalStorageValue("mattr:statusbar:v1", false, true, Schema.Boolean);
+  await expect.poll(() => bar()).toBeNull();
+  expect(getComputedStyle(card()!).marginBottom).not.toBe("36px");
+  expect(
+    document.querySelector<HTMLElement>(".mts-foot .mts-set")?.offsetParent ?? null,
+  ).not.toBeNull();
 });

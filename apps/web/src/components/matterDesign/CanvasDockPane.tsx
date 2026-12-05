@@ -175,7 +175,7 @@ function DockPaneBody({
     if (workTitle) updateCanvasPane(hostThreadRef, workId, { title: workTitle });
   }, [hostThreadRef, workId, workTitle]);
   const selectPage = (next: string) => updateCanvasPane(hostThreadRef, workId, { pageId: next });
-  const expandLabel = gt("Open full size");
+  const expandLabel = gt`Open full size`;
   const openFullSize = (
     <HeaderIconButton
       label={expandLabel}
@@ -200,13 +200,13 @@ function DockPaneBody({
         <MatterDesignOff />
       </div>
     );
-  const inspectorLabel = inspectorOpen ? gt("Hide inspector") : gt("Show inspector");
+  const inspectorLabel = inspectorOpen ? gt`Hide inspector` : gt`Show inspector`;
   return (
     <div ref={setElement} className="flex min-h-0 flex-1 flex-col" data-matter-design-pane="">
       {!work || !page ? (
         <>
           <PaneHeader
-            title={<span className="truncate px-1.5">{gt("Design")}</span>}
+            title={<span className="truncate px-1.5">{gt`Design`}</span>}
             actions={openFullSize}
           />
           <CanvasStatus

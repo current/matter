@@ -1,0 +1,287 @@
+/* Native Mac: chat messages and Markdown, scoped under html[data-matter-native].
+
+   The Tighter chat (chat-messages.css) already reads as Matter, so this file only fixes what
+   still looks like upstream: status words as kit pills instead of raw mono enums, context popovers
+   without a card inside the popup, unavailable context in tertiary ink, and Mermaid diagrams on
+   the same frame as the code block they toggle with. */
+
+/* ---------- Message status: the kit's status pill with a dot, not a mono enum ---------- */
+
+/* The status is the item's raw one-word enum ("interrupted"), untranslated upstream too; so is a
+   subagent hover card's. */
+html[data-matter-native]
+  :is([data-timeline-row-kind], [data-matter-subagent-hc])
+  [data-matter-status] {
+  text-transform: capitalize;
+}
+
+/* The kit pill's warning and danger tones. */
+html[data-matter-native] [data-matter-status="interrupted"] {
+  --mk-pill: var(--mk-warning);
+}
+
+html[data-matter-native] [data-matter-status="failed"] {
+  --mk-pill: var(--mk-danger);
+}
+
+/* ---------- Labels beside a user bubble: on its text edge ---------- */
+
+/* Tighter's bubble pads 12px inline (chat-messages.css), so the time and actions under it, the
+   Steer and guest labels above it and the status pill under it end where its text does. */
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is(
+    [data-matter-actions-below],
+    [data-user-message-intent],
+    [data-user-message-attribution],
+    :has(> [data-matter-guest-name], > [data-matter-status])
+  ) {
+  padding-inline-end: 12px;
+}
+
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is([data-user-message-intent], [data-user-message-attribution], :has(> [data-matter-status])),
+html[data-matter-native] [data-matter-user-row] [data-matter-guest-name] {
+  margin-inline-end: 0;
+}
+
+/* A bubble grouped with the next one floats its actions beside it when there is room. When there
+   isn't, upstream puts them on a row under it, holding the pair 32px apart at rest. Here they float
+   as a toolbar in the bubble's bottom trailing corner (a 4px concentric inset), where the ragged
+   last line usually leaves room, so grouped bubbles sit 4px apart as they do wide and hovering
+   never moves the list (it keeps its bottom pinned, so a row opening under the pointer would lift
+   the bubble). List rows paint-contain, so the toolbar can't hang outside the bubble. Touch keeps
+   the row. */
+@media (hover: hover) and (pointer: fine) {
+  @container (width < 37rem) {
+    html[data-matter-native]
+      [data-matter-user-row]
+      > [data-matter-actions-below][data-matter-actions-float] {
+      display: none;
+    }
+
+    html[data-matter-native] [data-matter-user-row] [data-matter-actions-overlay] {
+      display: flex;
+      inset-inline: auto 4px;
+      top: auto;
+      bottom: 4px;
+      z-index: 1;
+      max-width: none;
+      margin: 0;
+      padding: 2px 8px 2px 3px;
+      translate: none;
+      border: 1px solid var(--mk-pop-ring);
+      border-radius: 10px;
+      /* Concentric with the bubble's grouped corner (rounded-br-md) beside it. */
+      border-end-end-radius: max(4px, calc(var(--radius-md) - 4px));
+      background: color-mix(in srgb, var(--mk-surface) var(--mk-glass), transparent);
+      -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+      backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+      box-shadow: var(--mk-tip-shadow);
+    }
+
+    /* At rest it is invisible, so it must not catch clicks or selection on the bubble's text. */
+    html[data-matter-native]
+      [data-matter-user-row]:not(:hover, :focus-within)
+      [data-matter-actions-overlay] {
+      pointer-events: none;
+    }
+  }
+}
+
+/* The sent-reply header is a hover pill (6px inline padding): its text lands on the same edge. */
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
+  margin-inline-end: 6px;
+}
+
+/* Every label above a bubble (Sent by, guest name, Steer, reply header) gets the same 14px line,
+   so each baseline sits 6px over the bubble whatever its size (upstream's 16px, 12px and 15.5px
+   lines left them 5 to 9px apart). The reply header's hover pill gives its 2px bottom padding back
+   to the row's gap (only the bottom: the row clips its paint, so a negative top would cut the
+   pill's top and its focus ring). */
+html[data-matter-native]
+  [data-matter-user-row]
+  > :is([data-user-message-attribution="t3code"], [data-user-message-intent]),
+html[data-matter-native]
+  [data-matter-user-row]
+  :is([data-matter-guest-name], [data-matter-reply-header]) {
+  line-height: 14px;
+}
+
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
+  margin-block-end: -2px;
+}
+
+/* The header starts on the row's clipped top edge and ends 2px over the bubble, so its focus
+   ring draws inside the pill: outside, its top was cut off and its bottom touched the bubble. */
+html[data-matter-native] [data-matter-user-row] [data-matter-reply-header]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* A status pill belongs to the bubble above it: 4px under it and 4px more before the next row, so
+   it doesn't read as the label of a grouped next bubble. */
+html[data-matter-native] [data-matter-user-row] > :has(> [data-matter-status]) {
+  margin-block-end: 4px;
+}
+
+/* ---------- Show full message: its words on the bubble's text edges ---------- */
+
+/* The ghost button keeps its padding and 24px height for its hover fill, so it bleeds by them: its
+   words end on the bubble's 12px text edge (7px padding plus its 1px border) and its 16px text
+   line closes 10px above the bubble's bottom, the inset the first line opens with. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  [data-user-message-footer]
+  > [data-slot="button"] {
+  margin-inline-end: calc(-2 * var(--spacing));
+  margin-block-end: -4px;
+}
+
+/* ---------- A quoted response: its text on the bubble's text edge ---------- */
+
+/* The card bleeds to a 4px concentric inset of the bubble (Tighter's 10px × 12px padding), so
+   its text sits on the bubble's own edges instead of a second padding inside it. */
+html[data-matter-native] [data-user-message-bubble] [data-matter-response-quote] > a {
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: calc(var(--radius-2xl) - 4px);
+}
+
+/* Upstream's muted ink is 3.3:1 on the card in light; the kit's secondary ink keeps 4.5:1. Set on
+   the preview itself, because the link's colour is a layered !important utility. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  [data-matter-response-quote]
+  > a
+  > span:last-child {
+  color: var(--mla-ink-2);
+}
+
+/* At the top or bottom of the bubble it bleeds there too, keeping the inset concentric. */
+html[data-matter-native]
+  [data-user-message-bubble]
+  .chat-markdown
+  > :first-child
+  [data-matter-response-quote~="leading"]
+  > a {
+  margin-block-start: -6px;
+}
+
+html[data-matter-native]
+  [data-user-message-bubble]
+  .chat-markdown
+  > :last-child
+  [data-matter-response-quote~="trailing"]
+  > a:last-child {
+  margin-block-end: -6px;
+}
+
+/* ---------- Context popovers: the details sit on the popup, not in a card inside it ---------- */
+
+/* Bleeds to the popup's edges so its own padding is the only inset. The block margin cancels
+   the viewport's py-2 from ContextChipPopover's padding="compact" (contextChipParts.tsx). */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-card] {
+  max-width: none;
+  margin: -0.5rem calc(-1 * var(--viewport-inline-padding, 0px));
+  border: 0;
+  border-radius: calc(var(--mk-radius-pop) - 1px);
+  background: transparent;
+}
+
+/* The header's hairline starts and ends on its text (its own 12px inline padding), not on the
+   popup's edges. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-head] {
+  border-bottom: 0;
+  background: linear-gradient(
+      color-mix(in srgb, var(--border) 70%, transparent),
+      color-mix(in srgb, var(--border) 70%, transparent)
+    )
+    center bottom / calc(100% - 24px) 1px no-repeat;
+}
+
+/* Code wells hug their source instead of holding a fixed, mostly empty height. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-code-well] {
+  height: auto;
+  max-height: 10rem;
+}
+
+/* The virtualizer reserves its rows without Pierre's 8px code tail, so a hugging well gives it
+   back or the last line sits on the well's edge. */
+html[data-matter-native]
+  [data-slot="popover-popup"]
+  [data-matter-code-well]
+  .file-preview-virtualizer {
+  padding-block-end: 8px;
+}
+
+/* A review comment's diff ends on its last line: Pierre's 8px code tail drew as a bare band of
+   its page colour (white in light, black in dark) under the line's tint. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-context-card] diffs-container {
+  margin-block-end: -8px;
+  clip-path: inset(0 0 8px);
+}
+
+/* A skill's details sit on the popup's own 12px × 8px padding like the context cards above, not
+   on a second 8px inside it (SkillInlineText.tsx's p-2): 13px to the words on every side but the
+   block ends, which take 11px as the cards' headers and bodies do. */
+html[data-matter-native] [data-slot="popover-popup"] [data-matter-skill-card] {
+  padding: 2px 0;
+}
+
+/* ---------- Citation comment editor: one inset on every side ---------- */
+
+/* The compact popup gives 1px of border plus 8px block and 12px inline padding. With the
+   textarea's own padding gone, the text's ink, the buttons and the popup's edges keep 14px on
+   every side (the first line's half-leading makes up the top). */
+html[data-matter-native] [data-citation-comment-editor] {
+  padding: 1px 1px 5px 0;
+}
+
+html[data-matter-native] [data-citation-comment-editor] textarea {
+  padding: 0;
+}
+
+/* ---------- Unavailable context reads as unavailable, not as the loudest chip ---------- */
+
+html[data-matter-native] [data-timeline-row-kind] [data-context-unresolved="true"] {
+  color: var(--mla-ink-3);
+}
+
+/* ---------- Mermaid: the diagram shares its code block's frame ---------- */
+
+/* Same surface as MarkdownCodeBlockFrame (MarkdownCodeBlock.tsx) and index.css's custom-theme
+   code block. Opaque, because pele paints node and edge-label backgrounds from --pele-bg: on the
+   frame's own colour the labels sit flush instead of as page-coloured boxes. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] {
+  --matter-diagram-surface: var(--secondary);
+  overflow: hidden;
+  /* Tighter's code block rhythm (chat-messages.css). */
+  margin-block: 0.5rem;
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--matter-diagram-surface);
+}
+
+html.dark[data-matter-native] .chat-markdown [data-matter-diagram] {
+  --matter-diagram-surface: color-mix(in srgb, var(--input) 32%, var(--background));
+  border-color: transparent;
+}
+
+html[data-matter-native][data-theme-id]:not([data-theme-id=""])
+  .chat-markdown
+  [data-matter-diagram] {
+  --matter-diagram-surface: var(--code-background);
+  border-color: var(--contrast-border);
+}
+
+/* index.css sets pele's colours on its .pele root. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] .pele {
+  --pele-bg: var(--matter-diagram-surface);
+}
+
+/* The toolbar row is the frame's header, as on a code block; the diagram ends with the code
+   block's bottom inset. */
+html[data-matter-native] .chat-markdown [data-matter-diagram] > .chat-markdown-mermaid {
+  padding-block-end: 0.75rem;
+}

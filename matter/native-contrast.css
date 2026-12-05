@@ -1,0 +1,442 @@
+/* Native Mac: text contrast. Light mode set status and secondary words in Tailwind's bright
+   defaults (amber-500 at 2.1:1, red-500 at 3.8:1, the half-ink tertiary grey at 3.4:1), so every
+   text colour here reaches 4.5:1 on the surfaces it sits on. Words take the darker ink the theme
+   already ships (--*-foreground); dots, status glyphs, fills and borders keep the bright token. Dark keeps
+   its values except where they fail too (destructive words, timestamps, faded muted text).
+   Class rules sit under :where() so an area file's own colour still wins, and skip SVG shapes and
+   elements with a hover or open text colour (unlayered, they would beat those state variants). */
+
+/* ---------- Grey inks ---------- */
+
+/* Secondary text: zinc-500 fails on wells, tracks and the user bubble (4.0–4.4:1). Placeholders
+   and muted icons keep zinc-500. Custom themes bring their own greys. */
+html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])) {
+  /* Between zinc-500 and zinc-600 (Tailwind emits only the zinc steps upstream uses). */
+  --muted-foreground: oklch(0.508 0.016 285.9);
+  --placeholder: var(--color-zinc-500);
+  --icon-muted: var(--color-zinc-500);
+}
+
+/* Tertiary ink (footnotes, durations, captions) and the kit's muted ink. */
+html[data-matter-native]:not(.dark) {
+  --mla-ink-3: color-mix(in srgb, var(--foreground) 62%, transparent);
+  --mk-muted: color-mix(in srgb, var(--popover-foreground) 62%, transparent);
+}
+
+/* Inside the user bubble secondary text sits on its fill, and a quoted passage on a darker one. */
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  [data-user-message-bubble] {
+  /* zinc-600 */
+  --contrast-muted-foreground: oklch(0.442 0.017 285.786);
+}
+
+/* The app sidebar resets its greys to zinc-500 (index.css), which undid the secondary ink above:
+   ages, counts and project names fell to 3.3–3.8:1 on the open row. Glyphs drawn in that ink
+   follow it, as they do outside the sidebar; the icon token keeps zinc-500 like --icon-muted. */
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  [data-app-sidebar] {
+  --muted-foreground: inherit;
+  --sidebar-muted-foreground: inherit;
+}
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""]))) .mfs {
+  --mfs-secondary: var(--mfs-muted);
+  --mfs-icon: var(--color-zinc-500);
+}
+/* Status words in the Default rail; --mfs-success and --mfs-warning stay bright for its dots. */
+:where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
+  :is(.mfs-a, .mfs-st)[data-tone="running"] {
+  color: var(--success-foreground);
+}
+/* Waiting words take the kit's warning ink in every light theme, custom ones included (amber-700
+   was 4.1:1 on a selected row), as kit.css's do; it assumes a light sidebar surface. */
+:where(html[data-matter-native]:not(.dark))
+  :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need, .mfs-cnt) {
+  color: var(--mk-warning-ink);
+}
+/* A quiet run's age too (native-sidebar-rows.css sets it amber, at 4.1:1 selected); its glyph
+   keeps the bright amber. Not under :where(): it has to outrank that file's rule. */
+html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] > svg {
+  color: var(--mfs-warning);
+}
+/* Timeline's amber words (Approval, No activity, the Needs you header and pill) take the same
+   ink as the Default rail's, which holds 4.9:1 on a selected row; dark keeps the bright amber the
+   Default rail draws. */
+html[data-matter-native]:not(.dark) .mts.mlf {
+  --mlf-needs-ink: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark) .mlf-menu-needs {
+  color: var(--mk-warning-ink);
+}
+html[data-matter-native].dark .mts.mlf {
+  --mlf-needs-ink: var(--mts-needs);
+}
+/* The menu is portaled outside both rails, so it names the Default rail's dark --mfs-warning. */
+html[data-matter-native].dark .mlf-menu-needs {
+  color: #fbbf24;
+}
+
+/* Faded muted words (/50 to /90) read as the secondary ink. */
+:where(html[data-matter-native])
+  :is(
+    [class~="text-muted-foreground/50"],
+    [class~="text-muted-foreground/55"],
+    [class~="text-muted-foreground/60"],
+    [class~="text-muted-foreground/65"],
+    [class~="text-muted-foreground/70"],
+    [class~="text-muted-foreground/72"],
+    [class~="text-muted-foreground/75"],
+    [class~="text-muted-foreground/80"],
+    [class~="text-muted-foreground/85"],
+    [class~="text-muted-foreground/90"]
+  ):not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--contrast-muted-foreground);
+}
+
+/* Message timestamps and the reply header's excerpt showed through a fade (2.8:1 light, 4.0:1
+   dark on the bubble). */
+html[data-matter-native]
+  :is([data-matter-user-row], .group\/assistant):is(:hover, :focus-within)
+  [data-matter-message-time] {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  html[data-matter-native] [data-matter-message-time] {
+    opacity: 1;
+  }
+}
+html[data-matter-native]:not(.dark) [data-matter-reply-header-excerpt] {
+  opacity: 1;
+}
+
+/* ---------- Status words ---------- */
+
+:where(html[data-matter-native])
+  :is(
+    .text-destructive,
+    .text-error,
+    [class~="text-destructive/80"],
+    [class~="text-destructive/90"],
+    [class~="text-error/80"]
+  ):not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--destructive-foreground);
+}
+/* Warning words outside the surfaces kit.css covers take its warning ink too (custom themes
+   included, as kit.css does). */
+:where(html[data-matter-native]:not(.dark))
+  .text-warning:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--mk-warning-ink);
+}
+:where(html[data-matter-native]:not(.dark))
+  .text-success:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--success-foreground);
+}
+:where(html[data-matter-native]:not(.dark))
+  .text-info:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--info-foreground);
+}
+:where(html[data-matter-native])
+  .text-diff-deletion:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--diff-deletion-foreground);
+}
+:where(html[data-matter-native]:not(.dark))
+  .text-diff-addition:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="hover:text-"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="pressed:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--diff-addition-foreground);
+}
+
+/* Destructive words whose hover is the same red (inline destructive buttons, Thread Details'
+   Fix and Resolve) take the ink at rest and on hover, so this rule overrides no other state. */
+:where(html[data-matter-native])
+  :is(.text-destructive, [class~="text-destructive/80"])[class~="hover:text-destructive"]:not(
+    svg,
+    svg *,
+    [aria-hidden="true"],
+    [class*="open:text-"],
+    [class*="active:text-"],
+    [class*="selected:text-"],
+    [class*="focus-visible:text-"]
+  ) {
+  color: var(--destructive-foreground);
+}
+
+/* A glyph inside a status word keeps the bright token. */
+:where(html[data-matter-native]) :is(.text-destructive, .text-error) > svg:not([class*="text-"]) {
+  color: var(--destructive);
+}
+:where(html[data-matter-native]:not(.dark)) .mk-menu-item[data-destructive] > svg {
+  color: var(--destructive);
+}
+:where(html[data-matter-native]:not(.dark)) .text-warning > svg:not([class*="text-"]) {
+  color: var(--warning);
+}
+:where(html[data-matter-native]:not(.dark)) .text-success > svg:not([class*="text-"]) {
+  color: var(--success);
+}
+:where(html[data-matter-native]:not(.dark)) .text-info > svg:not([class*="text-"]) {
+  color: var(--info);
+}
+
+/* Area rules that set words in the bright token. Each repeats its rule's selector so it wins by
+   order. */
+html[data-matter-native] [data-mns-form-note="error"],
+html[data-matter-native] [data-mns-form] > * > [role="alert"]:nth-child(n + 3),
+html[data-matter-native] [data-mns-hop="failed"],
+html[data-matter-native] [data-matter-file-password="incorrect"] > p,
+html[data-matter-native]
+  :is([data-matter-subagent-count], [data-matter-subagent-state])[data-tone="failed"] {
+  color: var(--destructive-foreground);
+}
+html[data-matter-native]
+  [data-matter-pr-check]:is([data-matter-pr-check="failure"], [data-matter-pr-check="cancelled"])
+  [data-matter-pr-check-name]
+  + :where(:not(.dark *)),
+:where(html[data-matter-native]:not(.dark)) .mk-menu-item[data-destructive] {
+  color: var(--destructive-foreground);
+}
+
+/* A warning alert outside settings and dialogs: its body was its ink at 80% on the tint (3.5:1). */
+:where(html[data-matter-native]:not(.dark))
+  [data-slot="alert"][data-variant="warning"]
+  [data-slot="alert-description"] {
+  color: var(--mk-warning-ink);
+}
+
+/* Status pills: the word mixes further toward the ink than the dot does (82% gave 4.0–4.4:1 on
+   the tint). Outdated and stale pills keep their own tertiary ink (native-pr-review.css).
+   `:where(:not(.dark *))` leaves dark mode out without adding specificity. */
+:where(html[data-matter-native]:not(.dark)) .mk-pill,
+html[data-matter-native]
+  [data-matter-status]:not([data-matter-status="outdated"], [data-matter-pr-stale]):where(
+    :not(.dark *)
+  ) {
+  color: color-mix(in srgb, var(--mk-pill) 65%, var(--foreground));
+}
+:where(html[data-matter-native]:not(.dark)) .mk-pill[data-dot]::before,
+html[data-matter-native]
+  [data-matter-status]:not([data-matter-status="outdated"], [data-matter-pr-stale]):where(
+    :not(.dark *)
+  )::before {
+  background: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+}
+
+/* Project icons, wherever they show: a monogram's letters drew in the tile's own *-600 colour over
+   a 14% tint of it, 2.1–2.5:1 on a selected sidebar row (yellow, emerald), and a chosen Lucide icon
+   in the bare *-600 (2.3:1 for yellow). Leaning both toward the ink keeps every colour over 3:1;
+   :where() leaves theme CSS on the monogram hook free to win. */
+:where(html[data-matter-native]:not(.dark)) [data-slot="project-monogram"] text {
+  fill: color-mix(in srgb, currentColor 72%, var(--foreground));
+}
+:where(html[data-matter-native]:not(.dark)) [data-matter-project-icon] > svg {
+  color: color-mix(in srgb, currentColor 72%, var(--foreground));
+}
+
+/* ---------- White on the accent ---------- */
+
+/* White words on the accent were 4.07:1 (light) and 3.20:1 (dark). A fill behind white text caps
+   the accent's lightness where white reaches 4.5:1 on Matter's blue, keeping hue and chroma: a
+   step darker in light, close to the light fill in dark. A lightness cap alone leaves greens, teals
+   and greys at 3.6–4.5:1 (their luminance sits higher at the same L), so the capped colour is
+   clipped to sRGB and then scaled in linear light until its luminance is at most 0.175 (white
+   4.6:1 or more on any accent). A custom theme's primary only ever gets darker. Rings, glyphs and
+   tints keep --mk-accent. */
+html[data-matter-native] {
+  --mla-accent-fill: color(
+    from
+      color(
+        from oklab(from var(--mk-accent) min(l, 0.57) a b) srgb clamp(0, r, 1) clamp(0, g, 1)
+          clamp(0, b, 1)
+      )
+      xyz-d65 calc(x * min(1, 0.175 / y)) calc(y * min(1, 0.175 / y)) calc(z * min(1, 0.175 / y))
+  );
+}
+/* Where relative colour or its number channels in calc() are missing (Safari before 18), the fill
+   would be invalid and the button bare. */
+@supports not (
+  (color: oklab(from red min(l, 0.57) a b)) and
+    (color: color(from red xyz-d65 calc(x * min(1, 0.175 / y)) y z))
+) {
+  html[data-matter-native] {
+    --mla-accent-fill: var(--mk-accent);
+  }
+}
+/* The push buttons' accent default takes it in native-mac.css. */
+html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
+  background: var(--mla-accent-fill);
+}
+/* The default badge set white words on the bare accent (kit-controls.css). */
+html[data-matter-native]
+  [data-slot="badge"][data-variant="default"]:not([data-matter-pill], [data-matter-status]) {
+  --mk-pill: var(--mla-accent-fill);
+}
+/* The destructive badge's white words were 3.9:1 on --mk-danger; a step darker reaches 6.1:1. */
+html[data-matter-native]
+  [data-slot="badge"][data-variant="destructive"]:not([data-matter-pill], [data-matter-status]) {
+  --mk-pill: color-mix(in oklab, var(--mk-danger) 82%, black);
+}
+
+/* White words on a footer's destructive primary were 3.81:1 (light) and 3.53:1 (dark). The same
+   linear-light scale as --mla-accent-fill (without its lightness cap) darkens the red only as far
+   as white needs, keeping its hue and chroma. Pressed still steps darker (native-mac.css); the
+   selectors are native-mac.css's footer and Settings primaries, so keep them in step. */
+html[data-matter-native] {
+  --mla-danger-fill: color(
+    from color(from var(--destructive) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1)) xyz-d65
+      calc(x * min(1, 0.175 / y)) calc(y * min(1, 0.175 / y)) calc(z * min(1, 0.175 / y))
+  );
+}
+@supports not (color: color(from red xyz-d65 calc(x * min(1, 0.175 / y)) y z)) {
+  html[data-matter-native] {
+    --mla-danger-fill: var(--destructive);
+  }
+}
+html[data-matter-native]
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
+  [data-mns-cancel]
+  ~ [data-variant="destructive"],
+html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="destructive"] {
+  --mla-primary-fill: var(--mla-danger-fill);
+  border-color: var(--mla-primary-fill);
+  background-color: var(--mla-primary-fill);
+}
+
+/* ---------- Snap Shot tiles ---------- */
+
+/* The app name and window title sit on a scrim over the capture. It was 55% black under the name
+   (3.3:1 for white over a white window, 4.0:1 for the 70% title); holding 62% to the name's line
+   keeps both over 5:1 on any capture, in the composer and in a sent message alike (one component). */
+html[data-matter-native] [data-matter-snapshot-details] {
+  background-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 85%),
+    rgb(0 0 0 / 62%) 60%,
+    rgb(0 0 0 / 0%)
+  );
+}
+
+/* ---------- Code ---------- */
+
+/* Line numbers were 2.7:1 (light) and 3.6:1 (dark) beside the code; they take the tertiary ink
+   in light and just 4.5:1 in dark, where more would outweigh the code's own punctuation. A
+   changed line's number takes its diff ink instead of the bright marker colour (3.0:1). */
+html[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: var(--mla-ink-3);
+}
+html.dark[data-matter-native]
+  :is([data-right-panel-surface-content], [data-matter-pr-code])
+  :is(.diff-render-surface, .file-preview-virtualizer)
+  diffs-container {
+  --diffs-fg-number-override: color-mix(in srgb, var(--foreground) 48%, transparent);
+}
+html[data-matter-native] diffs-container {
+  --diffs-fg-number-addition-override: var(--diff-addition-foreground);
+  --diffs-fg-number-deletion-override: var(--diff-deletion-foreground);
+}
+/* Project search: the selected match's number stays a step darker than the rest. */
+html[data-matter-native] [data-matter-search-line] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-search-match="selected"] [data-matter-search-line] {
+  color: var(--mla-ink-2);
+}
+
+/* Code syntax colours reach 4.5:1 through the themes themselves (t3-light, and matter-dark in
+   `matterDiffContrast.matter.ts`), since Pierre's diff tokens sit in its shadow root. A file
+   header's counts drew the bright marker colours (+ at 3.2:1 in light); they take the diff inks,
+   as the toolbar's counts do. */
+html[data-matter-native] diffs-container {
+  --matter-diff-additions-ink: var(--diff-addition-foreground);
+  --matter-diff-deletions-ink: var(--diff-deletion-foreground);
+}
+
+/* ---------- Focus ring ---------- */
+
+/* The keyboard focus halo was 1.6:1 (light) and 2.5:1 (dark); 3:1 is the floor for an indicator. */
+html[data-matter-native]:not(.dark) {
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 90%, transparent);
+}
+html.dark[data-matter-native] {
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 75%, transparent);
+}
+/* Theme tiles mark the selected tile with a solid accent ring of the same shape, so their focus
+   keeps the soft halo, under 3:1 on purpose. */
+html[data-matter-native] [data-theme-mode-tiles] {
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
+}
+html.dark[data-matter-native] [data-theme-mode-tiles] {
+  --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
+}

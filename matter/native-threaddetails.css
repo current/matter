@@ -1,0 +1,500 @@
+/* Native Mac · the thread details card's leftovers and the chat's dialogs, scoped under
+   html[data-matter-native].
+
+   The card's rows already read as a source list, so only what still read as upstream changes:
+   a dragged block lifts as a kit popup row and lands on NSTableView's drop indicator; meters line
+   their bars up across sections and never wrap a value. Link pull request is the palette's
+   Spotlight field with the resolved pull request as its highlighted row. Background work is one
+   grouped inset list with the work log's command wells. The usage access prompt is a macOS
+   permission alert. */
+
+html[data-matter-native] {
+  --mtd-pr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M13 6h3a2 2 0 0 1 2 2v7'/%3E%3Cpath d='M6 9v12'/%3E%3C/svg%3E");
+  --mtd-alert-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 9.75a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8ZM8 4a.75.75 0 0 0-.75.75v4a.75.75 0 0 0 1.5 0v-4A.75.75 0 0 0 8 4Z'/%3E%3C/svg%3E");
+  /* A card row's geometry, mirrored from apps/web/src/components/chat/threadDetailsPanelStyles.ts
+     (CSS can't read it); change both together. */
+  /* ThreadDetailsControl's 1px border + THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS's px-2.5. */
+  --mtd-row-x: 11px;
+  /* THREAD_DETAILS_PANEL_ICON_CLASS's size-4. */
+  --mtd-row-icon: 16px;
+  /* THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS's gap-2.5. */
+  --mtd-row-gap: 10px;
+  /* The w-8 trailing lane of THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS and the select row. */
+  --mtd-row-lane: 32px;
+}
+
+/* ======================================================================================
+   Thread details: meters
+   ====================================================================================== */
+
+/* Usage, context and machine load are separate grids, so the card lays its blocks on one grid and
+   each meter block's wrappers down to its rows are subgrids of it: every bar starts and ends at the
+   same x, and the value column is as wide as the widest value present. Other units span the whole
+   grid and lay out as before. The meter blocks are named by their ids in ThreadDetailsPanel.tsx. */
+html[data-matter-native] [data-matter-blocks] {
+  /* ThreadDetailsSection.tsx's px-2, which a subgrid's edge tracks include. */
+  --mtd-section-x: 8px;
+  /* The meter grids' gap-x-3 (ThreadDetailsUsage.tsx, ThreadDetailsMachineLoad.tsx). */
+  --mtd-meter-gap: 12px;
+  display: grid;
+  /* The label minimum (machine load's widest English label, Memory) keeps bars from jumping when
+     only short labels show, without holding space the bars need. A bar never drops below 4rem:
+     past that a long value (Memory's used / total) truncates instead. */
+  grid-template-columns:
+    minmax(calc(3.5rem + var(--mtd-section-x)), max-content)
+    minmax(4rem, 1fr)
+    minmax(0, max-content);
+  column-gap: var(--mtd-meter-gap);
+}
+html[data-matter-native] [data-matter-blocks] > [data-thread-details-unit],
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block],
+html[data-matter-native] [data-thread-details-block] > [data-matter-section],
+html[data-matter-native] [data-matter-section] > [data-thread-details-meters] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+html[data-matter-native]
+  [data-matter-blocks]
+  > :is([data-matter-unit="usage"], [data-matter-unit="context"], [data-matter-unit="machineLoad"]),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  ),
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block],
+html[data-matter-native]
+  :is(
+    [data-thread-details-block-id="usage"],
+    [data-thread-details-block-id="context"],
+    [data-thread-details-block-id="machineLoad"]
+  )
+  > [data-thread-details-block]
+  > [data-matter-section],
+html[data-matter-native] [data-matter-section] > [data-thread-details-meters] {
+  grid-template-columns: subgrid;
+}
+/* Layered below Tailwind's utilities, so upstream's `hidden` on an empty unit, block or section
+   still wins. */
+@layer components {
+  html[data-matter-native]
+    [data-matter-blocks]
+    > :is(
+      [data-matter-unit="usage"],
+      [data-matter-unit="context"],
+      [data-matter-unit="machineLoad"]
+    ),
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    ),
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    )
+    > [data-thread-details-block],
+  html[data-matter-native]
+    :is(
+      [data-thread-details-block-id="usage"],
+      [data-thread-details-block-id="context"],
+      [data-thread-details-block-id="machineLoad"]
+    )
+    > [data-thread-details-block]
+    > [data-matter-section] {
+    display: grid;
+  }
+}
+html[data-matter-native] [data-thread-details-meter-value] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ======================================================================================
+   Thread details: rows
+   ====================================================================================== */
+
+/* A task leads like the card's other rows: its 14px glyph centred in their 16px icon column, its
+   text on their text rail. */
+html[data-matter-native] [data-matter-task] {
+  column-gap: var(--mtd-row-gap);
+  padding-inline: var(--mtd-row-x);
+}
+html[data-matter-native] [data-matter-task-glyph] {
+  width: var(--mtd-row-icon);
+  justify-content: center;
+}
+
+/* The card's disclosure chevrons share one axis: the middle of the trailing lane that the workflow
+   row's split button and the branch picker already centre theirs in. */
+html[data-matter-native] [data-matter-lineage-chevron="split"] {
+  width: var(--mtd-row-icon);
+  height: var(--mtd-row-icon);
+}
+html[data-matter-native] [data-matter-lineage-chevron="row"] {
+  margin-inline-end: calc((var(--mtd-row-lane) - var(--mtd-row-icon)) / 2 - var(--mtd-row-x));
+}
+/* The Tasks toggle's 12px chevron reaches the header's content edge, which puts its centre on that
+   axis; the button's own end inset moves past the edge so its hover fill keeps its shape. 4px
+   mirrors ui/button.tsx: size "micro"'s 5px padding and 1px border, less the -mx-0.5 on its icons. */
+html[data-matter-native] [data-matter-tasks-toggle] {
+  margin-inline-end: -4px;
+}
+
+/* ======================================================================================
+   Thread details: moving a block
+   ====================================================================================== */
+
+/* The grip sits in the middle of the gutter between the card's edge and its content, so its focus
+   ring clears the card's border: an 18px gutter (ThreadDetailsSection's px-2 + a row's px-2.5) less
+   the grip's w-2.5 (ThreadDetailsBlocks.tsx), halved. */
+html[data-matter-native] [data-matter-block-grip] {
+  margin-inline-start: 4px;
+}
+
+/* The dragged block lifts off the card as one of its rows on a kit popup surface. */
+html[data-matter-native] [data-thread-details-drag-chip] {
+  height: 32px;
+  gap: 8px;
+  padding-inline: 8px 14px;
+  border: 1px solid var(--mk-pop-ring);
+  border-radius: var(--mk-radius-pop);
+  background: color-mix(in srgb, var(--popover) var(--mk-glass), transparent);
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  box-shadow: var(--mk-pop-shadow);
+  color: var(--mk-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-matter-native][data-matter-shell-material="solid"] [data-thread-details-drag-chip] {
+  background: var(--popover);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-matter-native] [data-thread-details-drag-chip] svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mk-faint);
+}
+
+/* NSTableView's drop indicator: an accent line led by a hollow ring, kept inside the block so the
+   card's rounded edge never clips it at either end of the list. */
+html[data-matter-native] [data-thread-details-drop-line] {
+  inset-inline: 18px 10px;
+  height: 2px;
+  background: var(--mk-accent);
+}
+html[data-matter-native] [data-thread-details-drop-line="after"] {
+  translate: 0 -4px;
+}
+html[data-matter-native] [data-thread-details-drop-line="before"] {
+  translate: 0 4px;
+}
+html[data-matter-native] [data-thread-details-drop-line]::before {
+  position: absolute;
+  top: -3px;
+  left: -8px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--mk-accent);
+  border-radius: 50%;
+  background: var(--popover);
+  content: "";
+}
+
+/* ======================================================================================
+   Link pull request: the palette's Spotlight field
+   ====================================================================================== */
+
+/* Narrow windows keep upstream's bottom sheet. */
+@media (min-width: 640px) {
+  /* The field and its result fill the top; the hint and the buttons share the bottom row. Glyphs,
+     text and the hint line up on the field's columns. */
+  html[data-matter-native] [data-matter-link-pr] {
+    --mtd-link-glyph: 18px;
+    --mtd-link-gap: 10px;
+    --mtd-link-text: calc(var(--mk-dialog-pad) + var(--mtd-link-glyph) + var(--mtd-link-gap));
+    /* The resolved row's trailing Return glyph, a 13px box. */
+    --mtd-link-return: 13px;
+    /* The result row's inset from the dialog's edges. */
+    --mtd-link-row: 6px;
+    display: grid;
+    grid-template-areas:
+      "panel panel"
+      "hint actions";
+    grid-template-columns: minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  /* The bottom row sits under one hairline, whether or not a result shows. */
+  html[data-matter-native] [data-matter-link-pr] > :has([data-slot="dialog-panel"]) {
+    grid-area: panel;
+    border-radius: 0;
+    box-shadow: inset 0 -1px var(--mk-line);
+  }
+
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-panel"] {
+    padding: 0;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-panel"] > * {
+    margin: 0;
+  }
+
+  /* The title stays for assistive tech; the placeholder and glyph say what the field takes. */
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-header"] {
+    grid-area: hint;
+    justify-content: center;
+    padding: 12px 0 12px var(--mk-dialog-pad);
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-title"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-description"] {
+    color: var(--mla-ink-3);
+    font-size: 12px;
+    line-height: 16px;
+    text-wrap: pretty;
+  }
+
+  html[data-matter-native] [data-matter-link-pr] [data-slot="dialog-footer"] {
+    grid-area: actions;
+    flex-direction: row;
+    align-items: center;
+    padding: 12px var(--mk-dialog-pad) 12px 12px;
+    border-top: 0;
+  }
+
+  /* Spotlight has no close box: Cancel and Escape close it. */
+  html[data-matter-native] [data-matter-link-pr] > [data-slot="dialog-close"],
+  html[data-matter-native] [data-matter-link-pr] > [data-slot="button"] {
+    display: none;
+  }
+
+  /* The field: borderless, the palette's size, led by the pull request glyph. */
+  html[data-matter-native] [data-matter-link-pr] [data-slot="input-control"] {
+    border-width: 0;
+    border-color: transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none !important;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="input-control"]::before {
+    display: block;
+    content: "";
+    inset: 50% auto auto var(--mk-dialog-pad);
+    width: var(--mtd-link-glyph);
+    height: var(--mtd-link-glyph);
+    border-radius: 0;
+    background: var(--mla-ink-3);
+    box-shadow: none !important;
+    translate: 0 -50%;
+    -webkit-mask: var(--mtd-pr-glyph) center / contain no-repeat;
+    mask: var(--mtd-pr-glyph) center / contain no-repeat;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="input"] {
+    height: 52px;
+    padding-inline: var(--mtd-link-text) var(--mk-dialog-pad);
+    font-size: 17px;
+    line-height: 52px;
+    letter-spacing: -0.005em;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-slot="input"]::placeholder {
+    color: var(--mla-ink-3);
+  }
+
+  /* What the entry resolves to is the palette's highlighted row; Return links it. Its glyph and text
+     sit under the field's, and it clears the hairlines above and below it by the same gap. */
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result] {
+    position: relative;
+    min-height: 40px;
+    margin: var(--mtd-link-row) var(--mtd-link-row) calc(var(--mtd-link-row) + 1px);
+    padding-inline: calc(var(--mtd-link-text) - var(--mtd-link-row))
+      calc(
+        var(--mk-dialog-pad) - var(--mtd-link-row) + var(--mtd-link-return) + var(--mtd-link-gap)
+      );
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 40px;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="resolved"] {
+    background: var(--mk-hover);
+    color: var(--mk-ink);
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result]::before {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
+    width: var(--mtd-link-glyph);
+    height: var(--mtd-link-glyph);
+    background: var(--mla-ink-3);
+    content: "";
+    translate: 0 -50%;
+    -webkit-mask: var(--mtd-pr-glyph) center / contain no-repeat;
+    mask: var(--mtd-pr-glyph) center / contain no-repeat;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="resolved"]::after {
+    position: absolute;
+    top: 0;
+    right: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
+    width: var(--mtd-link-return);
+    color: var(--mla-ink-3);
+    content: "\21A9" / "";
+    font-size: var(--mtd-link-return);
+    text-align: center;
+  }
+
+  /* A problem keeps its red, on a warning glyph in place of the row's own. */
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="error"] {
+    padding-inline-end: calc(var(--mk-dialog-pad) - var(--mtd-link-row));
+    line-height: 18px;
+    padding-block: 11px;
+    white-space: normal;
+  }
+  html[data-matter-native] [data-matter-link-pr] [data-matter-link-pr-result="error"]::before {
+    background: var(--mk-danger);
+    -webkit-mask-image: var(--mtd-alert-glyph);
+    mask-image: var(--mtd-alert-glyph);
+  }
+
+  /* An empty field ends at its hairline; a result adds its own breathing room above that line. */
+  html[data-matter-native]
+    [data-matter-link-pr]
+    [data-slot="dialog-panel"]:has([data-matter-link-pr-result])
+    [data-slot="input-control"] {
+    box-shadow: inset 0 -1px var(--mk-line) !important;
+  }
+}
+
+/* ======================================================================================
+   Background work: one grouped inset list
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-bg-work] [data-matter-bg-task] {
+  position: relative;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--mla-card-line);
+  border-block: 0;
+  background: var(--mnpa-group);
+}
+html[data-matter-native]
+  [data-matter-bg-work]
+  [data-matter-bg-task]:nth-child(1 of [data-matter-bg-task]) {
+  border-top-width: 1px;
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+html[data-matter-native]
+  [data-matter-bg-work]
+  [data-matter-bg-task]:nth-last-child(1 of [data-matter-bg-task]) {
+  border-bottom-width: 1px;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native]
+  [data-matter-bg-work]
+  [data-matter-bg-task]
+  + [data-matter-bg-task]::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 14px;
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-bg-work] [data-matter-bg-task] h3 {
+  font-size: 13px;
+}
+
+/* The command sits in the work log's recessed well (native-worklog.css). */
+html[data-matter-native] [data-matter-bg-command] {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+  font-size: var(--font-size-code, var(--text-2xs));
+  line-height: 1.5;
+}
+
+/* Open subagent is native-mac.css's push button, as tight as native-pages-account.css's list
+   actions. */
+html[data-matter-native] [data-matter-bg-task] [data-slot="button"] {
+  padding-inline: 11px;
+}
+
+/* ======================================================================================
+   Usage access: a macOS permission alert
+   ====================================================================================== */
+
+/* native-overlays.css draws the alert; this one is wider for its agent list. */
+@media (min-width: 640px) {
+  html[data-matter-native] [data-matter-permission] {
+    width: 360px;
+    max-width: 360px;
+  }
+
+  html[data-matter-native] [data-matter-permission] [data-slot="dialog-header"] {
+    padding-bottom: 14px;
+  }
+
+  html[data-matter-native] [data-matter-permission] [data-slot="dialog-panel"] {
+    padding: 0 16px;
+  }
+
+  /* The agent list is a grouped list: a light tint inside the dark alert, like native-pages-account.css.
+     Hairlines run on the text rail and end at the switch's edge, as Settings' grouped lists do. */
+  html[data-matter-native] [data-matter-permission] [data-slot="settings-group"] {
+    /* Mirrors UsageAccessDialog.tsx's row (px-3.5, gap-3) and ProviderInstanceIcon's size-5; change both. */
+    --mtd-perm-x: 14px;
+    --mtd-perm-rail: calc(var(--mtd-perm-x) + 1.25rem + 12px);
+    background: var(--mnpa-group);
+  }
+  html[data-matter-native]
+    [data-matter-permission]
+    [data-matter-permission-row]
+    + [data-matter-permission-row] {
+    border-top-color: transparent;
+    background-image: linear-gradient(var(--mla-line), var(--mla-line));
+    background-origin: border-box;
+    background-position: var(--mtd-perm-rail) 0;
+    background-repeat: no-repeat;
+    background-size: calc(100% - var(--mtd-perm-rail) - var(--mtd-perm-x)) 1px;
+  }
+
+  html[data-matter-native] [data-matter-permission] [data-slot="dialog-footer"] {
+    padding: 16px;
+  }
+}

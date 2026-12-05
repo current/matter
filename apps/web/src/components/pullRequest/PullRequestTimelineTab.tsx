@@ -23,7 +23,7 @@ import {
   MessageSquareIcon,
   MessageSquarePlusIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 
 import { m } from "~/i18n/messages";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
@@ -130,6 +130,7 @@ function TimelineMarker({
 }) {
   return (
     <span
+      data-matter-pr-marker=""
       className={cn(
         "absolute left-0 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center bg-background",
         className,
@@ -204,7 +205,8 @@ function AddToChatButton({
           size="icon-xs"
           variant="ghost-muted"
           className="-mt-1 shrink-0"
-          aria-label={gt("Add to chat")}
+          data-matter-pr-hover-action=""
+          aria-label={gt`Add to chat`}
           onClick={() => onAddToChat(comment)}
         />
       }
@@ -231,7 +233,8 @@ function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnH
       size="icon-xs"
       variant="ghost-muted"
       className="-mr-1 shrink-0"
-      aria-label={gt("Open activity on host")}
+      data-matter-pr-hover-action=""
+      aria-label={gt`Open activity on host`}
       onClick={(event) => onOpen(url, event)}
     >
       <ExternalLinkIcon className="size-3" />
@@ -285,6 +288,7 @@ function ConversationCard({
 
   return (
     <article
+      data-matter-pr-message={reply ? "reply" : ""}
       {...(reactions.revealAnchor != null &&
       pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url)
         ? {
@@ -334,12 +338,8 @@ function ConversationCard({
             </PullRequestMetaLine>
           </div>
           {editable !== null && !editing ? (
-            <PullRequestEditButton
-              aria-label={gt("Edit comment")}
-              onClick={() => setEditing(true)}
-            />
+            <PullRequestEditButton aria-label={gt`Edit comment`} onClick={() => setEditing(true)} />
           ) : null}
-          {resolveButton}
           {event.body && event.comment && !reply ? (
             <AddToChatButton comment={event.comment} reactions={reactions} />
           ) : null}
@@ -355,6 +355,7 @@ function ConversationCard({
             />
           ) : null}
           <OpenOnHostButton url={event.url} onOpen={onOpen} />
+          {resolveButton}
         </div>
       </div>
       {editing && editable !== null ? (
@@ -365,7 +366,7 @@ function ConversationCard({
             environmentId={reactions.environmentId}
             completionScope={reactions.completionScope}
             threadRef={reactions.threadRef}
-            label={gt("Edit comment")}
+            label={gt`Edit comment`}
             saving={saving}
             onSave={(body) => void save(body)}
             onCancel={() => setEditing(false)}
@@ -421,7 +422,10 @@ function ConversationGroup({
   if (first === undefined) return null;
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-card="group"
+      className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <ActorTimelineMarker
         actors={actors}
         className="top-6"
@@ -438,16 +442,22 @@ function ConversationGroup({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold">
-                {gt("{count, plural, one {{formatted} comment} other {{formatted} comments}}", {
-                  count: events.length,
-                  formatted: events.length.toLocaleString(),
-                })}
+                {gt`${plural(
+                  { count: events.length },
+                  {
+                    one: part`${{ formatted: events.length.toLocaleString() }} comment`,
+                    other: part`${{ formatted: events.length.toLocaleString() }} comments`,
+                  },
+                )}`}
               </span>
               <span className="block truncate text-3xs text-muted-foreground">
-                {gt("{count, plural, one {{formatted} author} other {{formatted} authors}}", {
-                  count: actors.length,
-                  formatted: actors.length.toLocaleString(),
-                })}{" "}
+                {gt`${plural(
+                  { count: actors.length },
+                  {
+                    one: part`${{ formatted: actors.length.toLocaleString() }} author`,
+                    other: part`${{ formatted: actors.length.toLocaleString() }} authors`,
+                  },
+                )}`}{" "}
                 · <RelativeTime timestamp={first.at} />
               </span>
             </span>
@@ -514,7 +524,10 @@ function ReviewThreadEvent({
   const replyCount = thread.replies.length + thread.moreReplies;
 
   return (
-    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-card="thread"
+      className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <ActorTimelineMarker
         actors={event.actor ? [event.actor] : []}
         className="top-4"
@@ -540,18 +553,21 @@ function ReviewThreadEvent({
           </>
         )}
         {thread.isResolved ? (
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground">
+          <span
+            data-matter-status="resolved"
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground"
+          >
             <CircleCheckIcon aria-hidden className="size-3" />
             <T context="review thread state">Resolved</T>
           </span>
         ) : null}
         {dismissed ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 font-medium" data-matter-status="dismissed">
             <T>Review dismissed</T>
           </span>
         ) : null}
         {thread.isOutdated ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 font-medium" data-matter-status="outdated">
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}
@@ -562,10 +578,13 @@ function ReviewThreadEvent({
               <>
                 {" "}
                 ·{" "}
-                {gt("{count, plural, one {{formatted} reply} other {{formatted} replies}}", {
-                  count: replyCount,
-                  formatted: replyCount.toLocaleString(),
-                })}
+                {gt`${plural(
+                  { count: replyCount },
+                  {
+                    one: part`${{ formatted: replyCount.toLocaleString() }} reply`,
+                    other: part`${{ formatted: replyCount.toLocaleString() }} replies`,
+                  },
+                )}`}
               </>
             ) : null}
           </span>
@@ -595,7 +614,10 @@ function ReviewThreadEvent({
             }
           />
           {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">
+            <div
+              data-matter-pr-replies=""
+              className="ml-2 space-y-1 border-l border-border/60 pl-3"
+            >
               {thread.replies.map((reply) => (
                 <ConversationCard
                   key={reply.id}
@@ -632,8 +654,9 @@ function CommitEvent({
   return (
     <button
       type="button"
+      data-matter-pr-event="commit"
       className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      aria-label={gt("View commit {sha}", { sha: event.id })}
+      aria-label={gt`View commit ${{ sha: event.id }}`}
       onClick={() => onOpen(event.id)}
     >
       <ActorTimelineMarker
@@ -643,7 +666,7 @@ function CommitEvent({
       <div className="flex min-w-0 items-center gap-2.5 py-1.5">
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
-            {event.body ?? gt("Untitled commit")}
+            {event.body ?? gt`Untitled commit`}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-3xs text-muted-foreground">
             <code className="font-mono">{event.id.slice(0, 7)}</code>
@@ -676,29 +699,44 @@ function LifecycleEvent({
     event.kind === "opened"
       ? {
           icon: <PullRequestGlyph.pullRequest className="size-3.5" />,
-          label: gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} opened",
+          label: gt`${select(
             { term },
-          ),
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} opened`,
         }
       : event.kind === "merged"
         ? {
             icon: <PullRequestGlyph.merged className="size-3.5" />,
-            label: gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} merged",
+            label: gt`${select(
               { term },
-            ),
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} merged`,
           }
         : {
             icon: <PullRequestGlyph.closed className="size-3.5" />,
-            label: gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} closed",
+            label: gt`${select(
               { term },
-            ),
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} closed`,
           };
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div
+      data-matter-pr-event="lifecycle"
+      className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]"
+    >
       <IconMarker icon={presentation.icon} />
       <div className="py-1.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -719,11 +757,11 @@ function staleReviewOutcomeLabel(
 ): string {
   switch (outcome) {
     case "approved":
-      return gt("Approved, before the latest commits");
+      return gt`Approved, before the latest commits`;
     case "changes-requested":
-      return gt("Changes requested, before the latest commits");
+      return gt`Changes requested, before the latest commits`;
     case "dismissed":
-      return gt("Review dismissed, before the latest commits");
+      return gt`Review dismissed, before the latest commits`;
   }
 }
 
@@ -750,6 +788,8 @@ function ReviewVerdictEvent({
     pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
   return (
     <div
+      data-matter-pr-card={event.body ? "verdict" : undefined}
+      data-matter-pr-event={event.body ? undefined : "verdict"}
       data-pr-link-target={isTarget ? "true" : undefined}
       tabIndex={isTarget ? -1 : undefined}
       className={cn(
@@ -773,6 +813,8 @@ function ReviewVerdictEvent({
               disabled={!stale}
               render={
                 <span
+                  data-matter-status={outcome}
+                  data-matter-pr-stale={stale ? "" : undefined}
                   className={cn(
                     "font-medium lowercase",
                     stale

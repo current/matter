@@ -107,9 +107,9 @@ export function BranchPicker({
       value={value}
     >
       {children}
-      <ComboboxPopup {...popupProps}>
+      <ComboboxPopup {...popupProps} data-branch-picker-popup="">
         <ComboboxSearchInput
-          placeholder={gt("Search refs...")}
+          placeholder={gt`Search refs...`}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
@@ -139,6 +139,7 @@ export function BranchPicker({
             <ComboboxListVirtualized className="flex size-full min-h-0 min-w-0 flex-col">
               <LegendList<string>
                 ref={branchScrollRef}
+                data-branch-picker-list=""
                 data={filteredItems}
                 initialScrollOffset={0}
                 keyExtractor={(item) => item}
@@ -179,7 +180,7 @@ export function BranchPicker({
                     id={startFromOriginSwitchId}
                     checked={originControl.checked}
                     size="sm"
-                    aria-label={gt("Start worktree from remote")}
+                    aria-label={gt`Start worktree from remote`}
                     onCheckedChange={(checked) => originControl.onCheckedChange(Boolean(checked))}
                   />
                 </label>
@@ -226,13 +227,13 @@ export function BranchPickerRefItem({
   const hasSecondaryWorktree =
     refName.worktreePath && activeProjectCwd && refName.worktreePath !== activeProjectCwd;
   const badge = refName.current
-    ? gt("current", { $context: "git ref badge, the checked-out branch" })
+    ? gt({ context: "git ref badge, the checked-out branch" })`current`
     : hasSecondaryWorktree
-      ? gt("worktree", { $context: "git ref badge, checked out in another worktree" })
+      ? gt({ context: "git ref badge, checked out in another worktree" })`worktree`
       : refName.isRemote
-        ? gt("remote", { $context: "git ref badge, a remote branch" })
+        ? gt({ context: "git ref badge, a remote branch" })`remote`
         : refName.isDefault
-          ? gt("default", { $context: "git ref badge, the default branch" })
+          ? gt({ context: "git ref badge, the default branch" })`default`
           : null;
   return (
     <ComboboxItem
@@ -246,7 +247,11 @@ export function BranchPickerRefItem({
     >
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <MiddleTruncate value={itemValue} className="flex-1" />
-        {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
+        {badge && (
+          <span className="shrink-0 text-3xs text-muted-foreground/45" data-branch-picker-badge="">
+            {badge}
+          </span>
+        )}
       </div>
     </ComboboxItem>
   );

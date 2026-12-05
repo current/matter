@@ -12,6 +12,7 @@ import {
   DESIGN_CANVAS_MAX_LAYERS,
   DESIGN_CANVAS_MAX_SVG_LAYERS,
   DESIGN_FRAME_MAX_KEYFRAMES,
+  type DesignFrameBreakpoint,
   type DesignKeyframes,
   type DesignLayer,
   type DesignLayerAppliedEdit,
@@ -54,6 +55,11 @@ import {
   sanitizeDeclarationValue,
 } from "./designCanvasInline.ts";
 import { formControlLabel } from "./designCanvasFormControls.ts";
+import {
+  designBreakpointStyleAttribute,
+  designBreakpointWidthOfAttribute,
+} from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
+import { requireDesignBreakpoint } from "./canvasBreakpoints.ts";
 
 /**
  * A part of an inline SVG the import left out for safety: what it was (`<script>`, `onclick on
@@ -862,8 +868,10 @@ export function patchStyles(
   return rule.nodes.map((node) => node.toString()).join(";");
 }
 
-const isHoverStyleAttribute = (name: string) =>
-  (DESIGN_HOVER_STYLE_ATTRIBUTES as readonly string[]).includes(name);
+/** Attributes holding declarations, checked like `style`: hover styles and breakpoint overrides. */
+const isStyleLikeAttribute = (name: string) =>
+  (DESIGN_HOVER_STYLE_ATTRIBUTES as readonly string[]).includes(name) ||
+  designBreakpointWidthOfAttribute(name) !== null;
 
 const position = (beforeId: string | undefined) => (beforeId === undefined ? {} : { beforeId });
 const newLayerId = () => `layer_${NodeCrypto.randomUUID()}`;
@@ -932,6 +940,8 @@ export type DesignLayerEditResult = {
   frameStyle: string;
   /** The frame's keyframes after the edit. */
   keyframes: DesignKeyframes[];
+  /** The frame's breakpoints after the edit (set_frame_styles with a breakpoint restyles one). */
+  breakpoints: DesignFrameBreakpoint[];
   dropped: string[];
   applied: DesignLayerAppliedEdit[];
   duplicates: DesignLayerDuplicate[];
@@ -942,6 +952,7 @@ type FrameContext = {
   width: number;
   height: number;
   keyframes?: readonly DesignKeyframes[] | undefined;
+  breakpoints?: readonly DesignFrameBreakpoint[] | undefined;
 };
 
 /** "operations[2] (set_styles on layer x)": how a refusal names the operation it stopped at. */
@@ -971,6 +982,7 @@ function applyDesignLayerOperations(
 ): DesignLayerEditResult {
   let frameStyle = frame.style;
   let keyframes = [...(frame.keyframes ?? [])];
+  let breakpoints = [...(frame.breakpoints ?? [])];
   const dropped: string[] = [];
   const applied: DesignLayerAppliedEdit[] = [];
   const duplicates: DesignLayerDuplicate[] = [];
@@ -1158,11 +1170,12 @@ function applyDesignLayerOperations(
       width: frame.width,
       height: frame.height,
       sourceTags,
+      breakpoints: breakpoints.map((breakpoint) => breakpoint.width),
     });
     dropped.push(...inlined.dropped);
     if (inlined.keyframes.length > 0)
       keyframes = mergeDesignKeyframes(keyframes, inlined.keyframes);
-    if (inlined.frameDeclarations)
+    if (inlined.frameDeclarations || inlined.frameBreakpointDeclarations.length > 0)
       dropped.push("Ignored html/body/:root rules in inserted HTML; use set_frame_styles");
     return inlined.layers;
   };
@@ -1264,7 +1277,7 @@ function applyDesignLayerOperations(
                   : `Unsupported layer attribute: ${key}`,
               );
             if (value === null) delete node.attributes[key];
-            else if (key === "style" || isHoverStyleAttribute(key)) {
+            else if (key === "style" || isStyleLikeAttribute(key)) {
               // Same value checks as set_styles; an empty result removes the attribute.
               const style = patchStyles("", Object.fromEntries(styleEntries(value)), rejected);
               if (style) node.attributes[key] = style;
@@ -1280,18 +1293,34 @@ function applyDesignLayerOperations(
           const holder =
             nodes.get(operation.nodeId)?.type === "text" ? parentOf(operation.nodeId) : null;
           const node = holder?.children.length === 1 ? holder : requireElement(operation.nodeId);
-          const style = patchStyles(node.attributes.style ?? "", operation.styles, rejected);
-          if (style) node.attributes.style = style;
-          else delete node.attributes.style;
+          // With a breakpoint the patch goes to that width's override, which applies there and narrower.
+          const name =
+            operation.breakpoint === undefined
+              ? "style"
+              : designBreakpointStyleAttribute(
+                  requireDesignBreakpoint(breakpoints, operation.breakpoint).width,
+                );
+          const style = patchStyles(node.attributes[name] ?? "", operation.styles, rejected);
+          if (style) node.attributes[name] = style;
+          else delete node.attributes[name];
           applied.push({
             type: "set_attributes",
             nodeId: node.id,
-            attributes: { style: style || null },
+            attributes: { [name]: style || null },
           });
           break;
         }
         case "set_frame_styles": {
-          frameStyle = patchStyles(frameStyle, operation.styles, rejected);
+          if (operation.breakpoint === undefined) {
+            frameStyle = patchStyles(frameStyle, operation.styles, rejected);
+            break;
+          }
+          const target = requireDesignBreakpoint(breakpoints, operation.breakpoint);
+          const style = patchStyles(target.style ?? "", operation.styles, rejected);
+          const { style: _previous, ...rest } = target;
+          breakpoints = breakpoints.map((breakpoint) =>
+            breakpoint === target ? (style ? { ...rest, style } : rest) : breakpoint,
+          );
           break;
         }
         case "set_keyframes": {
@@ -1339,8 +1368,10 @@ function applyDesignLayerOperations(
               throw new Error(
                 `Layer ID already exists: ${node.id}. Use insert_html for new layers.`,
               );
-            if (node.type === "element" && node.attributes.style)
-              patchStyles("", Object.fromEntries(styleEntries(node.attributes.style)));
+            if (node.type === "element")
+              for (const [name, value] of Object.entries(node.attributes))
+                if (name === "style" || designBreakpointWidthOfAttribute(name) !== null)
+                  patchStyles("", Object.fromEntries(styleEntries(value)));
           }
           insert(children, operation.layers.roots, operation.beforeId);
           add(operation.layers);
@@ -1426,6 +1457,7 @@ function applyDesignLayerOperations(
     createdNodeIds: createdNodeIds.filter((id) => nodes.has(id)),
     frameStyle,
     keyframes,
+    breakpoints,
     dropped: [...new Set(dropped)],
     applied,
     duplicates,

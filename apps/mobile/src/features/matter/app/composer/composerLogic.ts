@@ -1,0 +1,492 @@
+import type { MenuAction } from "@react-native-menu/menu";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
+import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import { msg } from "gt-react-native";
+
+import { m, type MessageResolver } from "../../../../i18n/messages";
+import type { ModelOption } from "../../../../lib/modelOptions";
+import type { RuntimeModeChoice } from "../../../threads/thread-settings-options";
+
+/** The composer's three interaction modes, as the + menu and the mode pill name them. */
+export const COMPOSER_MODE_COPY = {
+  default: {
+    label: msg({ context: "composer interaction mode" })`Default`,
+    description: msg("Normal interactive coding"),
+    symbol: "bubble.left",
+  },
+  plan: {
+    label: msg({ context: "composer interaction mode" })`Plan`,
+    description: msg("Research and propose a plan before editing"),
+    symbol: "checklist",
+  },
+  goal: {
+    label: msg({ context: "composer interaction mode" })`Goal`,
+    description: msg("Work on its own until the task is verified"),
+    symbol: "target",
+  },
+} as const;
+
+const COMPOSER_MODES = [
+  "default",
+  "plan",
+  "goal",
+] as const satisfies ReadonlyArray<ProviderInteractionMode>;
+
+const PLUS_MENU_COPY = {
+  model: msg({ context: "composer model picker menu row" })`Model`,
+  moreModelOptions: msg({ context: "opens the full model settings sheet" })`More Options…`,
+  photos: msg("Photo Library"),
+  camera: msg("Take Photo"),
+  files: msg("Choose Files"),
+  mode: msg({ context: "composer interaction mode menu" })`Mode`,
+  permissions: msg("Permissions"),
+} as const;
+
+export const PLUS_ACTION = {
+  photos: "photos",
+  camera: "camera",
+  files: "files",
+  moreModelOptions: "model:more",
+} as const;
+const MODEL_ACTION_PREFIX = "model:";
+const MODE_ACTION_PREFIX = "mode:";
+const PERMISSIONS_ACTION_PREFIX = "permissions:";
+
+export interface PlusMenuModel {
+  readonly options: ReadonlyArray<ModelOption>;
+  readonly currentKey: string | null;
+  readonly currentLabel: string;
+  readonly canChange: boolean;
+  /** Ends the list with More Options…, which opens the full model settings. */
+  readonly hasMoreOptions: boolean;
+}
+
+export interface PlusMenuPermissions {
+  readonly choices: ReadonlyArray<RuntimeModeChoice>;
+  readonly current: RuntimeMode;
+  readonly canChange: boolean;
+}
+
+/**
+ * A model's name in menus and the chip: its short name when the provider gives one, unless that
+ * leaves a bare version ("6 Astra" from "GPT-6-Astra"), which reads as a count.
+ */
+export function composerModelLabel(option: Pick<ModelOption, "label" | "shortName">): string {
+  const short = option.shortName?.trim();
+  return short && !/^\d/.test(short) ? short : option.label;
+}
+
+/**
+ * Models for a native menu. One provider lists its models flat; several get a submenu each,
+ * named by the provider, as Mail groups mailboxes by account. Legacy and hidden models stay out
+ * unless they are the current one, which always shows with its check.
+ */
+export function buildModelMenuActions(
+  model: PlusMenuModel,
+  resolve: MessageResolver = m,
+): MenuAction[] {
+  const visible = model.options.filter(
+    (option) =>
+      option.key === model.currentKey ||
+      (option.isHidden !== true && option.isLegacy !== true && option.isUnavailable !== true),
+  );
+  const toAction = (option: ModelOption): MenuAction => ({
+    id: `${MODEL_ACTION_PREFIX}${option.key}`,
+    title: composerModelLabel(option),
+    ...(option.subtitle ? { subtitle: option.subtitle } : {}),
+    state: option.key === model.currentKey ? "on" : "off",
+    attributes: model.canChange ? undefined : { disabled: true },
+  });
+  const providers = new Map<string, { label: string; options: ModelOption[] }>();
+  for (const option of visible) {
+    const group = providers.get(option.providerKey) ?? { label: option.providerLabel, options: [] };
+    group.options.push(option);
+    providers.set(option.providerKey, group);
+  }
+  const models: MenuAction[] =
+    providers.size <= 1
+      ? visible.map(toAction)
+      : [...providers.entries()].map(([key, group]) => {
+          const current = group.options.find((option) => option.key === model.currentKey);
+          return {
+            id: `${MODEL_ACTION_PREFIX}provider:${key}`,
+            title: group.label,
+            ...(current ? { subtitle: composerModelLabel(current) } : {}),
+            state: current ? ("on" as const) : ("off" as const),
+            subactions: group.options.map(toAction),
+          };
+        });
+  if (!model.hasMoreOptions) return models;
+  return [
+    { id: "model:list", title: "", displayInline: true, subactions: models },
+    {
+      id: PLUS_ACTION.moreModelOptions,
+      title: resolve(PLUS_MENU_COPY.moreModelOptions),
+      image: "slider.horizontal.3",
+    },
+  ];
+}
+
+/** The model a model-menu action picks, or null for any other action or the current model. */
+export function modelForAction(
+  actionId: string,
+  model: Pick<PlusMenuModel, "options" | "currentKey">,
+): ModelOption | null {
+  if (!actionId.startsWith(MODEL_ACTION_PREFIX)) return null;
+  const key = actionId.slice(MODEL_ACTION_PREFIX.length);
+  if (key === model.currentKey) return null;
+  return model.options.find((option) => option.key === key) ?? null;
+}
+
+function modeAction(
+  mode: ProviderInteractionMode,
+  current: ProviderInteractionMode,
+  resolve: MessageResolver,
+): MenuAction {
+  return {
+    id: `${MODE_ACTION_PREFIX}${mode}`,
+    title: resolve(COMPOSER_MODE_COPY[mode].label),
+    subtitle: resolve(COMPOSER_MODE_COPY[mode].description),
+    image: COMPOSER_MODE_COPY[mode].symbol,
+    state: mode === current ? "on" : "off",
+  };
+}
+
+/**
+ * The three modes, for the mode pill's menu and the + menu's Mode submenu. Both open upward from
+ * the card's foot, where UIKit puts the first declared item nearest the control, so they're
+ * declared last-first and read Default, Plan, Goal from the top.
+ */
+export function buildModeMenuActions(
+  current: ProviderInteractionMode,
+  resolve: MessageResolver = m,
+): MenuAction[] {
+  return [...COMPOSER_MODES].reverse().map((mode) => modeAction(mode, current, resolve));
+}
+
+/** The interaction mode a mode action picks, or null for any other action or the current mode. */
+export function modeForAction(
+  actionId: string,
+  current: ProviderInteractionMode,
+): ProviderInteractionMode | null {
+  if (!actionId.startsWith(MODE_ACTION_PREFIX)) return null;
+  const next = actionId.slice(MODE_ACTION_PREFIX.length);
+  if (next !== "default" && next !== "plan" && next !== "goal") return null;
+  return next === current ? null : next;
+}
+
+/** The runtime mode a permissions action picks, or null for any other action or the current one. */
+export function permissionsForAction(
+  actionId: string,
+  permissions: PlusMenuPermissions | null,
+): RuntimeMode | null {
+  if (permissions === null || !actionId.startsWith(PERMISSIONS_ACTION_PREFIX)) return null;
+  const mode = actionId.slice(PERMISSIONS_ACTION_PREFIX.length);
+  const choice = permissions.choices.find((entry) => entry.mode === mode);
+  if (!choice || choice.disabledReason !== undefined || choice.mode === permissions.current) {
+    return null;
+  }
+  return choice.mode;
+}
+
+/**
+ * The + menu, in UIKit's inline sections: the model first (the chip above the field shows only
+ * while typing), then the ways to attach, then how the agent works. A row that can't change here
+ * shows disabled, so the menu still says what applies.
+ */
+export function buildPlusMenuActions(
+  input: {
+    readonly model: PlusMenuModel | null;
+    readonly attachmentsDisabled: boolean;
+    readonly supportsFiles: boolean;
+    readonly supportsCamera: boolean;
+    readonly mode: {
+      readonly current: ProviderInteractionMode;
+      readonly canChange: boolean;
+    } | null;
+    readonly permissions: PlusMenuPermissions | null;
+    /** A new-thread draft's project and workspace rows, just past the attachments. */
+    readonly project?: ReadonlyArray<MenuAction>;
+  },
+  resolve: MessageResolver = m,
+): MenuAction[] {
+  // UIKit lists an upward menu from the button up, so the first section sits nearest the +.
+  const sections: MenuAction[] = [];
+  const attachmentAttributes = input.attachmentsDisabled ? { disabled: true } : undefined;
+  sections.push({
+    id: "section:attach",
+    title: "",
+    displayInline: true,
+    subactions: [
+      {
+        id: PLUS_ACTION.photos,
+        title: resolve(PLUS_MENU_COPY.photos),
+        image: "photo.on.rectangle",
+        attributes: attachmentAttributes,
+      },
+      ...(input.supportsCamera
+        ? [
+            {
+              id: PLUS_ACTION.camera,
+              title: resolve(PLUS_MENU_COPY.camera),
+              image: "camera",
+              attributes: attachmentAttributes,
+            },
+          ]
+        : []),
+      ...(input.supportsFiles
+        ? [
+            {
+              id: PLUS_ACTION.files,
+              title: resolve(PLUS_MENU_COPY.files),
+              image: "folder",
+              attributes: attachmentAttributes,
+            },
+          ]
+        : []),
+    ],
+  });
+  sections.push(...(input.project ?? []));
+  if (input.model) {
+    sections.push({
+      id: "section:model",
+      title: "",
+      displayInline: true,
+      subactions: [
+        {
+          id: "model",
+          title: resolve(PLUS_MENU_COPY.model),
+          subtitle: input.model.currentLabel,
+          image: "cpu",
+          attributes: input.model.canChange ? undefined : { disabled: true },
+          subactions: buildModelMenuActions(input.model, resolve),
+        },
+      ],
+    });
+  }
+  const work: MenuAction[] = [];
+  if (input.mode) {
+    const mode = input.mode;
+    work.push({
+      id: "mode",
+      title: resolve(PLUS_MENU_COPY.mode),
+      subtitle: resolve(COMPOSER_MODE_COPY[mode.current].label),
+      image: COMPOSER_MODE_COPY[mode.current].symbol,
+      attributes: mode.canChange ? undefined : { disabled: true },
+      subactions: buildModeMenuActions(mode.current, resolve),
+    });
+  }
+  if (input.permissions) {
+    const permissions = input.permissions;
+    const current = permissions.choices.find((choice) => choice.mode === permissions.current);
+    work.push({
+      id: "permissions",
+      title: resolve(PLUS_MENU_COPY.permissions),
+      subtitle: current ? resolve(current.label) : undefined,
+      image: "lock.shield",
+      attributes: permissions.canChange ? undefined : { disabled: true },
+      subactions: permissions.choices.map((choice) => ({
+        id: `${PERMISSIONS_ACTION_PREFIX}${choice.mode}`,
+        title: resolve(choice.label),
+        subtitle: choice.disabledReason ?? resolve(choice.description),
+        attributes: choice.disabledReason ? { disabled: true } : undefined,
+        state: choice.mode === permissions.current ? ("on" as const) : ("off" as const),
+      })),
+    });
+  }
+  if (work.length > 0) {
+    sections.push({ id: "section:work", title: "", displayInline: true, subactions: work });
+  }
+  return sections;
+}
+
+export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";
+
+/**
+ * What the blue circle at the row's end does: Stop or Resume while the draft is empty and the
+ * thread can, Send once there is something to send, else Voice Mode. Without Voice Mode an empty
+ * draft shows Send, disabled.
+ */
+export function resolveCircleKind(input: {
+  readonly showStop: boolean;
+  readonly showResume: boolean;
+  readonly hasContent: boolean;
+  readonly voiceModeAvailable: boolean;
+}): ComposerCircleKind {
+  if (input.showStop) return "stop";
+  if (input.showResume) return "resume";
+  if (input.hasContent || !input.voiceModeAvailable) return "send";
+  return "voice";
+}
+
+/** Sleeve's muted blue, measured on its reference; it stays the same in dark mode. */
+export const COMPOSER_VOICE_BLUE = "#5B79A9";
+
+// Opaque so the fill can cross-fade between states. The ink is the label colour; the idle fill
+// is systemGray5, which reads as unavailable rather than as a dimmed version of ready.
+const CIRCLE_INK = { light: "#1C1C1E", dark: "#F2F2F7" } as const;
+const CIRCLE_ON_INK = { light: "#FFFFFF", dark: "#000000" } as const;
+const CIRCLE_IDLE_FILL = { light: "#E5E5EA", dark: "#2C2C2E" } as const;
+const CIRCLE_IDLE_INK = { light: "#AEAEB2", dark: "#636366" } as const;
+
+export type ComposerCircleGlyph = "wave" | "arrow" | "spinner" | "stop" | "play";
+
+/**
+ * How the circle looks in each state, so no two read alike: Voice Mode keeps Sleeve's blue; a
+ * send that can't go yet is a grey disc with a grey arrow; ready, sending, stop and resume are
+ * the solid ink disc, told apart by their glyph.
+ */
+export function composerCircleLook(input: {
+  readonly kind: ComposerCircleKind;
+  readonly disabled: boolean;
+  readonly busy: boolean;
+  readonly dark: boolean;
+}): { readonly fill: string; readonly ink: string; readonly glyph: ComposerCircleGlyph } {
+  const scheme = input.dark ? "dark" : "light";
+  if (input.kind === "voice") {
+    return {
+      fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : COMPOSER_VOICE_BLUE,
+      ink: input.disabled ? CIRCLE_IDLE_INK[scheme] : "#FFFFFF",
+      glyph: "wave",
+    };
+  }
+  const glyph: ComposerCircleGlyph = input.busy
+    ? "spinner"
+    : input.kind === "stop"
+      ? "stop"
+      : input.kind === "resume"
+        ? "play"
+        : "arrow";
+  if (input.disabled && !input.busy) {
+    return { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph };
+  }
+  return { fill: CIRCLE_INK[scheme], ink: CIRCLE_ON_INK[scheme], glyph };
+}
+
+/**
+ * Which quiet chips fit in the control row between + and the mic. The mode pill outranks the
+ * model chip, since it is the only place that shows the mode; both fold into the + menu at
+ * accessibility text sizes or when the row is too narrow.
+ */
+export function composerRowChips(input: {
+  /** The row's free width between the + target and the trailing targets. */
+  readonly freeWidth: number;
+  readonly textScale: number;
+  readonly accessibilitySize: boolean;
+  readonly hasModePill: boolean;
+  readonly hasModelChip: boolean;
+}): { readonly modePill: boolean; readonly modelChip: boolean } {
+  if (input.accessibilitySize) return { modePill: false, modelChip: false };
+  const gap = 4;
+  const modeWidth = Math.ceil(96 * input.textScale);
+  const modelWidth = Math.ceil(104 * input.textScale);
+  const modePill = input.hasModePill && input.freeWidth >= modeWidth;
+  const left = input.freeWidth - (modePill ? modeWidth + gap : 0);
+  return { modePill, modelChip: input.hasModelChip && left >= modelWidth };
+}
+
+/** UIKit's text sizes for one Dynamic Type style, from xSmall to AX5. */
+interface TextRamp {
+  readonly sizes: readonly number[];
+  readonly leading: readonly number[];
+}
+
+// React Native's font scale for each content size category, xSmall to AX5.
+const FONT_SCALE_STEPS = [
+  0.823, 0.882, 0.941, 1, 1.118, 1.235, 1.353, 1.786, 2.143, 2.643, 3.143, 3.571,
+] as const;
+
+/** Apple's Subheadline style, the composer's text (15/20 at the default size, as in Sleeve). */
+export const SUBHEADLINE_RAMP: TextRamp = {
+  sizes: [12, 13, 14, 15, 17, 19, 21, 25, 30, 36, 42, 49],
+  leading: [16, 18, 19, 20, 22, 24, 28, 31, 37, 43, 53, 58],
+};
+
+/** Apple's Footnote style, xSmall to AX5. */
+export const FOOTNOTE_RAMP: TextRamp = {
+  sizes: [12, 12, 12, 13, 15, 17, 19, 23, 27, 33, 38, 44],
+  leading: [16, 16, 16, 18, 20, 22, 24, 29, 33, 40, 45, 52],
+};
+
+/** The content size step nearest React Native's font scale (0 = xSmall, 3 = Large, 11 = AX5). */
+export function contentSizeStep(fontScale: number): number {
+  let best = 0;
+  for (let index = 1; index < FONT_SCALE_STEPS.length; index += 1) {
+    if (
+      Math.abs(FONT_SCALE_STEPS[index]! - fontScale) < Math.abs(FONT_SCALE_STEPS[best]! - fontScale)
+    ) {
+      best = index;
+    }
+  }
+  return best;
+}
+
+/** The size and leading UIKit gives a text style at the user's text size. */
+export function rampMetrics(ramp: TextRamp, fontScale: number) {
+  const step = contentSizeStep(fontScale);
+  return { fontSize: ramp.sizes[step]!, lineHeight: ramp.leading[step]! };
+}
+
+/** The first accessibility size (AX1). */
+export const ACCESSIBILITY_STEP = 7;
+
+// The least room kept above and below a line of text inside the field.
+const FIELD_MIN_INSET = 8;
+/** The smallest tappable size, and the field's height at one line of default text. */
+export const COMPOSER_HIT = 44;
+
+/**
+ * The field's single-line height: 44pt, growing with large text so a line keeps at least 8pt
+ * above and below it.
+ */
+export function composerControlHeight(lineHeight: number): number {
+  return Math.max(COMPOSER_HIT, Math.ceil(lineHeight + 2 * FIELD_MIN_INSET));
+}
+
+/** The editor's inset above and below its text, which centres one line in the field. */
+export function composerEditorInset(controlHeight: number, lineHeight: number): number {
+  return Math.max(0, (controlHeight - lineHeight) / 2);
+}
+
+/**
+ * The editor's height for its measured text: one line centred in the field, growing a line at a
+ * time to `maxLines` (fewer when the window is short), where it scrolls inside its own insets. The
+ * native editor reports at most `maxLines` lines, so reaching the cap turns scrolling on.
+ */
+export function composerEditorMetrics(input: {
+  readonly lineHeight: number;
+  readonly contentHeight: number;
+  readonly inset: number;
+  readonly minHeight: number;
+  readonly maxLines: number;
+  readonly maxHeight: number;
+}) {
+  const natural = Math.ceil(Math.max(input.contentHeight, input.lineHeight) + 2 * input.inset);
+  const capped = Math.min(
+    input.maxHeight,
+    Math.ceil(input.lineHeight * input.maxLines + 2 * input.inset),
+  );
+  const ceiling = Math.max(input.minHeight, capped);
+  return {
+    height: Math.max(input.minHeight, Math.min(ceiling, natural)),
+    scrollEnabled: natural >= ceiling,
+    // The native field always takes the scroll ceiling and the card clips it to `height`, so a
+    // wrapped line lands below the clip instead of scrolling the field until the clip catches up.
+    frameHeight: ceiling,
+  };
+}
+
+const DROPPED_TOKEN = "\uE000";
+
+/**
+ * Drops the inline tokens of the given context ids, each with the space that joined it to its
+ * neighbour, so a draft that held only those tokens reads empty again.
+ */
+export function withoutContextTokens(text: string, contextIds: ReadonlySet<string>): string {
+  if (contextIds.size === 0) return text;
+  const marked = replaceComposerContextReferences(text, (occurrence) =>
+    contextIds.has(occurrence.contextId) ? DROPPED_TOKEN : occurrence.source,
+  );
+  const stripped = marked.replace(/ ?\uE000 ?/g, (match) => (match.length === 3 ? " " : ""));
+  return stripped.trim().length === 0 ? "" : stripped;
+}

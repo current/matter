@@ -1,0 +1,58 @@
+import {
+  CommonActions,
+  type NavigationAction,
+  type NavigationState,
+  type PartialState,
+} from "@react-navigation/native";
+
+import type { ChatParams } from "./matterRoutes";
+
+/**
+ * Where a chat opens. With a drawer (a phone's Sidebar navigation) or beside the iPad's sidebar it
+ * is the page itself, in Home's place, so the drawer opens from it and closes back to it. Under the
+ * phone's Tab Bar there is no drawer, so it pushes over the shell with Back.
+ */
+export function chatOpensInPage(shell: { readonly wide: boolean; readonly tabs: boolean }) {
+  return shell.wide || !shell.tabs;
+}
+
+/** Opens a chat from a page outside the shell (Search, a sheet, a link), where it belongs. */
+export function openChatAction(chat: ChatParams, inPage: boolean): NavigationAction {
+  const params = { environmentId: chat.environmentId, threadId: chat.threadId };
+  return inPage
+    ? CommonActions.navigate({
+        name: "Main",
+        params: { screen: "HomeTab", params: { selected: params } },
+      })
+    : CommonActions.navigate({ name: "Chat", params });
+}
+
+type LinkState = PartialState<NavigationState>;
+
+/** A link to a chat (a notification, a shortcut) lands where a chat opens on this device. */
+export function withLinkedChatPlacement(state: LinkState, inPage: boolean): LinkState {
+  if (!inPage) return state;
+  const top = state.routes.at(-1);
+  if (top?.name !== "Chat") return state;
+  const chat = top.params as ChatParams | undefined;
+  if (!chat?.environmentId || !chat.threadId) return state;
+  return {
+    routes: [
+      {
+        name: "Main",
+        state: {
+          routes: [
+            {
+              name: "HomeTab",
+              params: { selected: { environmentId: chat.environmentId, threadId: chat.threadId } },
+            },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+export function chatKey(chat: ChatParams | null | undefined): string | null {
+  return chat ? `${chat.environmentId}:${chat.threadId}` : null;
+}

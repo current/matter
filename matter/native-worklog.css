@@ -1,0 +1,199 @@
+/* Native Mac: the chat work log's tool bodies and child-thread approvals, scoped under
+   html[data-matter-native]. Builds on native-mac.css's text rail, approval panel and buttons. */
+
+/* ---------- Tool bodies: a command or path heads its output in one recessed well ---------- */
+
+/* Read and skill rows render their body outside the inspector; hang it on the same rail. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > :is(pre, [data-matter-tool-body]) {
+  margin-inline-start: var(--mla-rail);
+}
+
+html[data-matter-native]
+  [data-work-entry-id]
+  :is([data-matter-wl-details="panel"] > pre, [data-matter-tool-body]:not(:empty)) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+}
+html[data-matter-native]
+  [data-work-entry-id]
+  :is(
+    [data-matter-wl-details="panel"] > pre,
+    [data-matter-tool-body],
+    [data-matter-tool-body] > pre
+  ) {
+  /* Typography's code size, as upstream's tool bodies use. */
+  font-size: var(--font-size-code, var(--text-2xs));
+  line-height: 1.5;
+}
+
+/* The command or a tool call's arguments head its output, like a terminal's prompt line. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-tool-body]
+  > :is([data-matter-shell-command], [data-matter-tool-args]):not(:last-child) {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--mla-well-line);
+}
+
+/* Read's path line and its fetched output join into one well with the same header rule. */
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > pre:has(+ [data-matter-tool-body]:not(:empty)) {
+  padding-bottom: 6px;
+  border-radius: 8px 8px 0 0;
+  background:
+    linear-gradient(var(--mla-well-line), var(--mla-well-line)) center bottom / calc(100% - 20px)
+      1px no-repeat,
+    var(--mla-well);
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 1px var(--mla-well-line),
+    var(--mla-well-depth);
+}
+html[data-matter-native]
+  [data-work-entry-id]
+  [data-matter-wl-details="panel"]
+  > pre
+  + [data-matter-tool-body]:not(:empty) {
+  margin-top: 0;
+  padding-top: 6px;
+  border-radius: 0 0 8px 8px;
+  box-shadow:
+    inset 1px 0 var(--mla-well-line),
+    inset -1px 0 var(--mla-well-line),
+    inset 0 -1px var(--mla-well-line);
+}
+
+/* Images a turn viewed start on its work rows' text edge: the rail plus the row's 6px gap. */
+html[data-matter-native] [data-timeline-row-kind="viewed-images"] [data-image-gallery] {
+  padding-inline-start: calc(var(--mla-rail) + 6px);
+}
+
+/* Worktree setup: the header's title and hairline start on the step rows' glyphs and end on
+   their times. */
+html[data-matter-native] [data-matter-setup-header] {
+  margin-inline: calc(var(--spacing) * 1.5) calc(var(--spacing) / 2);
+  border-bottom-color: var(--mla-line);
+}
+html[data-matter-native] [data-matter-setup-header] > * {
+  padding-inline: 0;
+}
+/* The setup script's output (failed, or still running) ends where the hairline and the step
+   times do. */
+html[data-matter-native] [data-matter-setup-tail] {
+  margin-inline-end: calc(var(--spacing) / 2);
+}
+/* Details' closed chevron draws its stroke on the text column the output and error start on
+   (their ml-8): the column less the xs button's 6px inset to its glyph and the right chevron's
+   5px side bearing. The open, down chevron lands 2px earlier. */
+html[data-matter-native] [data-matter-setup-actions] {
+  margin-inline-start: calc(var(--spacing) * 8 - 6px - 5px);
+}
+
+/* ---------- Request cards: one body size, content on the title's text edge ---------- */
+
+html[data-matter-native] [data-matter-request-head] > :not(:first-child) {
+  font-size: 13px;
+  line-height: 18px;
+}
+/* A title led by a glyph hangs the rest of its card on the title's text, as approvals do. */
+html[data-matter-native] [data-matter-request-head]:has(> h3 > svg) > :not(h3),
+html[data-matter-native]
+  [data-v2-item-type]:has(> [data-matter-request-head] > h3 > svg)
+  > :not([data-matter-request-head]) {
+  /* The title's size-3.5 glyph and gap-1.5; full-width fields shrink by as much. */
+  --mnw-request-hang: calc(var(--spacing) * 5);
+  max-inline-size: calc(100% - var(--mnw-request-hang));
+  margin-inline-start: var(--mnw-request-hang);
+}
+/* A button beside a field keeps the field's height, as Settings' row buttons do. */
+html[data-matter-native]
+  [data-v2-item-type="secret_request"]
+  [data-slot="button"][type="submit"]:not([data-variant="ghost-muted"] + *) {
+  align-self: stretch;
+  height: auto;
+}
+
+/* Link a machine: the choices are one grouped radio list (native-settings-3.css's data-mns-list).
+   A row is its 14px padding, radio, machine glyph and name; hairlines start on the name. The
+   radio is size-4.5 on phones and sm:size-4 above. */
+html[data-matter-native] [data-matter-link-machines] {
+  --mnw-radio: 18px;
+  --mnw-machine-name: calc(14px + var(--mnw-radio) + var(--mnpa-gap) + 16px + var(--mnpa-gap));
+}
+@media (min-width: 640px) {
+  html[data-matter-native] [data-matter-link-machines] {
+    --mnw-radio: 16px;
+  }
+}
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row] {
+  gap: var(--mnpa-gap);
+}
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row] + [data-mns-list-row] {
+  background-position: var(--mnw-machine-name) 0;
+  background-size: calc(100% - var(--mnw-machine-name) - 14px) 1px;
+}
+/* The chosen machine keeps the selection fill; a filled row has no hairline across its edges. */
+html[data-matter-native] [data-matter-link-machines] > [data-mns-list-row]:has([data-checked]) {
+  background-color: var(--mla-selected);
+}
+html[data-matter-native]
+  [data-matter-link-machines]
+  > [data-mns-list-row]:is(:hover, :has([data-checked])),
+html[data-matter-native]
+  [data-matter-link-machines]
+  > [data-mns-list-row]:is(:hover, :has([data-checked]))
+  + [data-mns-list-row] {
+  background-image: none;
+}
+/* A choice without a machine glyph keeps its name on the others' names. */
+html[data-matter-native] [data-matter-machine-other] {
+  margin-inline-start: calc(16px + var(--mnpa-gap));
+}
+
+/* ---------- Timeline approvals: stacked panels keep their own edges ---------- */
+
+/* Each list item is absolutely positioned, so this margin stays inside its measured box. */
+html[data-matter-native] [data-v2-item-type="approval_request"][role="group"] {
+  margin-block-start: 8px;
+}
+
+/* ---------- Child-thread approvals: the same panel as the timeline's ---------- */
+
+html[data-matter-native] [data-matter-child-approval] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-matter-child-approval] > * {
+  margin-block: 0;
+}
+html[data-matter-native] [data-matter-child-approval] [data-approval-detail] {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+  line-height: 18px;
+}
+
+/* native-mac.css draws the push buttons; a child card has no status text to sit beside. */
+html[data-matter-native] [data-matter-child-approval-actions] {
+  justify-content: flex-end;
+  gap: 8px;
+}
+html[data-matter-native] [data-matter-child-approval-actions] [data-matter-approval-action] {
+  margin-inline-start: 0;
+}

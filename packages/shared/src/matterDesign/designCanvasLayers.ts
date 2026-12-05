@@ -11,6 +11,7 @@ import {
   DESIGN_SVG_TAGS,
   DESIGN_SVG_TEXT_TAGS,
   designSvgAttributeProblem,
+  isMalformedDesignBreakpointAttribute,
 } from "./designCanvasSvg.ts";
 import {
   DESIGN_SHADER_ATTRIBUTES,
@@ -45,6 +46,7 @@ const ATTRIBUTES = new Set(
  */
 export function isDesignAttributeAllowed(tag: string, name: string, value: string): boolean {
   if (name === DESIGN_LAYER_ATTRIBUTE) return false;
+  if (isMalformedDesignBreakpointAttribute(name)) return false;
   if (DESIGN_SVG_TAGS.has(tag)) return designSvgAttributeProblem(tag, name, value) === null;
   if (tag === DESIGN_SHADER_TAG)
     return DESIGN_SHADER_ATTRIBUTES.has(name)

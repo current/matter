@@ -967,6 +967,35 @@ export const checkFinishLast = (steps: ReadonlyArray<Step>): Check => {
       };
 };
 
+/**
+ * Responsive pages: one desktop frame with breakpoints (a design_update_layout breakpoints list),
+ * never a frame per width (several new frames, or a copy made with fromFrameId).
+ */
+export const checkBreakpoints = (steps: ReadonlyArray<Step>): Check => {
+  const all = calls(steps);
+  const added = all.some(
+    (call) =>
+      call.tool === "design_update_layout" &&
+      isRecord(call.input) &&
+      Array.isArray(call.input.frames) &&
+      call.input.frames.some(
+        (frame) => isRecord(frame) && Array.isArray(frame.breakpoints) && frame.breakpoints.length,
+      ),
+  );
+  const created = all.filter(
+    (call) =>
+      call.tool === "design_put_frame" &&
+      isRecord(call.input) &&
+      isRecord(call.input.frame) &&
+      call.input.frame.expectedRevision === 0,
+  ).length;
+  if (created > 1)
+    return { id: "breakpoints", pass: false, reason: `${created} frames: a copy per width` };
+  return added
+    ? { id: "breakpoints", pass: true, reason: "one frame with breakpoints" }
+    : { id: "breakpoints", pass: false, reason: "no breakpoints added" };
+};
+
 export const grade = (steps: ReadonlyArray<Step>) => {
   const checks = [
     checkBriefFirst(steps),

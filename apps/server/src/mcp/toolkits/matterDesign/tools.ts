@@ -16,6 +16,7 @@ import {
   DesignFrameHeight,
   DesignFrameId,
   DesignFrameLiveUrl,
+  DesignFrameWidth,
   DesignFramePutInput,
   DesignLayerId,
   DesignLayersEditInput,
@@ -76,6 +77,9 @@ const Verdict = Schema.optional(
 );
 const SearchText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 const FrameInput = Schema.Struct({ ...CanvasPageInput.fields, frameId: DesignFrameId });
+/** A width the frame has a breakpoint at, for reading or rendering it there. */
+const AtBreakpoint = (description: string) =>
+  Schema.optional(DesignFrameWidth.annotate({ description }));
 
 const GuideTool = Tool.make("design_guide", {
   ...shared,
@@ -128,7 +132,7 @@ const OpenCanvasTool = Tool.make("design_open_canvas", {
 
 const ReadCanvasTool = Tool.make("design_read_canvas", {
   ...shared,
-  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, the work's pages and assets with font weights, its tokens (count, theme, hash; read them with design_get_tokens), its components (names, variants, text props, instance counts), the page's prototype flow starts and links, and styleSummary: the fonts, colours, type sizes, radii and spacing the work's frames use, most used first, to match when adding to it. ${GUIDE_FIRST}`,
+  description: `Read one page: its frames (IDs, titles, positions, sizes, revisions, styles, root layer IDs), comment count, the work's pages and assets with font weights, its tokens (count, theme, hash; read them with design_get_tokens), its components (names, variants, text props, instance counts), the page's prototype flow starts and links, and styleSummary: the fonts, colours, type sizes, radii and spacing the work's frames use, most used first, to match when adding to it. Frames list their breakpoints (narrower widths they also design for). ${GUIDE_FIRST}`,
   parameters: CanvasPageInput,
   success: Result,
 })
@@ -270,6 +274,9 @@ const ExportTool = Tool.make("design_export", {
       Schema.Struct({ frameId: DesignFrameId, layerId: Schema.optional(DesignLayerId) }),
     ).check(Schema.isMinLength(1), Schema.isMaxLength(DESIGN_CANVAS_MAX_FRAMES)),
     format: Schema.Literals(["png", "jpg", "webp", "svg", "pdf", "mp4", "webm", "code"]),
+    breakpoint: AtBreakpoint(
+      "Render every target at this breakpoint width (each target's frame must have it; not for code).",
+    ),
     durationMs: Schema.optional(
       Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 60_000 })),
     ),
@@ -309,6 +316,7 @@ const ReadStylesTool = Tool.make("design_read_styles", {
       Schema.isMinLength(1),
       Schema.isMaxLength(CANVAS_MEASURE_MAX_STYLED_LAYERS),
     ),
+    breakpoint: AtBreakpoint("Measure with the frame laid out at this breakpoint width."),
   }),
   success: Result,
 })
@@ -320,7 +328,7 @@ const NoInput = Schema.Record(Schema.String, Schema.Never);
 
 const ReadSelectionTool = Tool.make("design_read_selection", {
   ...shared,
-  description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
+  description: `Read what the user selected on the canvas beside this chat (frame and layer IDs and tags, and the breakpoint width when they selected in a breakpoint view), when that canvas is linked to this chat. ${GUIDE_FIRST}`,
   parameters: NoInput,
   success: Result,
 })
@@ -339,7 +347,7 @@ const AgentLayersEdit = Schema.Struct({
 
 const EditLayersTool = Tool.make("design_edit_layers", {
   ...shared,
-  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a nav bar, a headline block, a list row or two, a button row, a card. Never a whole screen or section in one call: a new section is its container with the heading, then its rows in following calls (parentId the container). Take design_screenshot after each section and at least every 3 writes (a fourth write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse a layer of any frame in this work inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. A piece used on several screens is a component: <x-instance component="Button" props='{"label":"Save"}'></x-instance> places one (design_components lists them). Wire a flow: set_attributes data-link-to (target frame ID) and data-link-transition ("instant", "dissolve 200ms", "slide left 300ms", "push up") on the layer a user clicks. A whole next screen is design_put_frame with fromFrameId. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
+  description: `Edit one frame's layers by ID, all or nothing. IMPORTANT: ONE visual group per call, with at most one insert_html or replace_html (a second is refused) of at most 20 elements (an inline SVG counts as one) or 2,000 characters, about 15 lines of HTML: a nav bar, a headline block, a list row or two, a button row, a card. Never a whole screen or section in one call: a new section is its container with the heading, then its rows in following calls (parentId the container). Take design_screenshot after each section and at least every 3 writes (a fourth write without one is refused); the user watches each write land. For repeats, duplicate the first item, or reuse a layer of any frame in this work inside insert_html as <x-clone layer-id="ID" style="overrides"></x-clone> (a copy with new IDs; the element count stays one), then retext copies with set_text on duplicates[].textLayers IDs. A piece used on several screens is a component: <x-instance component="Button" props='{"label":"Save"}'></x-instance> places one (design_components lists them). Wire a flow: set_attributes data-link-to (target frame ID) and data-link-transition ("instant", "dissolve 200ms", "slide left 300ms", "push up") on the layer a user clicks. A whole next screen is design_put_frame with fromFrameId. Every margin is 0, on h1–h6, p and lists too: space text from its neighbours with the parent's gap and inset with padding, never margin-bottom; no grid, no tables; inline SVG icons, never emoji. Fix with targeted operations, never by rewriting the frame. Operations: set_text, set_styles, set_frame_styles, set_attributes (data-name names a layer), insert_html (parentId null = frame root), duplicate, replace_html, move (keeps IDs), delete. On a frame with breakpoints, set_styles and set_frame_styles with breakpoint (a breakpoint width) restyle that width and narrower; css @media (max-width: Npx) rules do the same. Give each batch a fresh mutationId. Pass verdict after a screenshot. ${GUIDE_FIRST}`,
   parameters: Schema.Struct({
     ...CanvasEditLayersInput.fields,
     edit: AgentLayersEdit,
@@ -362,7 +370,7 @@ const AgentPageLayoutInput = Schema.Struct({
 
 const UpdateLayoutTool = Tool.make("design_update_layout", {
   ...shared,
-  description: `Move, resize, rename, hide, lock or remove frames on a page, set the token mode a frame renders in (tokenMode; null follows its page), mark a prototype flow's first screen (flowStart: true), or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. liveUrl links a frame to the page of the running app it is built as (a URL, or a route like "/settings" on the preview tab's site; null clears it), for design_compare. ${GUIDE_FIRST}`,
+  description: `Move, resize, rename, hide, lock or remove frames on a page, set the token mode a frame renders in (tokenMode; null follows its page), mark a prototype flow's first screen (flowStart: true), or set export rows. A frame with heightMode "hug" follows its content; a new height makes it fixed, heightMode "hug" makes it hug again. liveUrl links a frame to the page of the running app it is built as (a URL, or a route like "/settings" on the preview tab's site; null clears it), for design_compare. breakpoints replaces a frame's list of narrower widths it also designs for ([{name:"Tablet",width:768},{name:"Phone",width:390}]); previousWidth moves one with its overrides, and one left out loses them. ${GUIDE_FIRST}`,
   parameters: AgentPageLayoutInput,
   success: Result,
 })
@@ -483,6 +491,9 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
     layerId: Schema.optional(DesignLayerId),
     scale: Schema.optional(Schema.Literals([1, 2])),
     maxSide: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 256, maximum: 2048 }))),
+    breakpoint: AtBreakpoint(
+      "Show the frame laid out at this breakpoint width (needs frameId); review each breakpoint after adapting it.",
+    ),
     time: Schema.optional(
       CanvasMotionTime.annotate({
         description:
@@ -494,6 +505,7 @@ export const MatterDesignScreenshotTool = Tool.make("design_screenshot", {
     frameId: Schema.NullOr(Schema.String),
     layerId: Schema.NullOr(Schema.String),
     time: Schema.optional(Schema.Finite),
+    breakpoint: Schema.optional(Schema.Int),
     review: Schema.String,
     screenshot: Schema.Struct({
       mimeType: Schema.Literals(["image/png", "image/jpeg"]),

@@ -1,3 +1,4 @@
+import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import type { CanvasToken, DesignFrame, DesignLayer } from "@t3tools/contracts";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { DESIGN_SHADER_TAG } from "@t3tools/shared/matterDesign/designCanvasShaders";
@@ -64,7 +65,10 @@ type TreeLine =
   | { kind: "text"; level: number; node: TextLayer };
 
 export type DesignLayerTreePlan = {
-  frame: Pick<DesignFrame, "id" | "title" | "width" | "height" | "revision" | "style" | "layers">;
+  frame: Pick<
+    DesignFrame,
+    "id" | "title" | "width" | "height" | "revision" | "style" | "layers" | "breakpoints"
+  >;
   rootLayerId: string | null;
   parentId: string | null;
   depth: number;
@@ -184,6 +188,10 @@ export function formatDesignLayerTree(
     header.push(
       `Frame style: ${frame.style.length > 400 ? `${frame.style.slice(0, 399)}…` : frame.style}`,
     );
+  if (frame.breakpoints?.length)
+    header.push(
+      `Breakpoints: ${frame.breakpoints.map((breakpoint) => `${breakpoint.name} ${breakpoint.width}px${breakpoint.style ? ` (frame style ${preview(breakpoint.style, 120)})` : ""}`).join(", ")}. "@768" marks a layer with an override at that width (format "html" shows its data-bp-style-768).`,
+    );
   const body = plan.lines.map((line) => {
     const indent = "  ".repeat(line.level - 1);
     if (line.kind === "text") return `${indent}text ${line.node.id} ${preview(line.node.text)}`;
@@ -192,6 +200,10 @@ export function formatDesignLayerTree(
     const flags = [
       node.attributes["data-hidden"] === "true" ? " hidden" : "",
       node.attributes["data-locked"] === "true" ? " locked" : "",
+      ...Object.keys(node.attributes).flatMap((attribute) => {
+        const width = designBreakpointWidthOfAttribute(attribute);
+        return width === null ? [] : [` @${width}`];
+      }),
     ].join("");
     const text = line.text
       ? ` text ${line.text.id} ${preview(line.text.text)}`

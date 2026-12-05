@@ -11,9 +11,14 @@ export function WorkspaceFileDropOverlay() {
     >
       <div
         role="status"
+        data-matter-drop-label=""
         className="flex items-center gap-2 rounded-full border border-primary/25 bg-background/95 px-4 py-2.5 text-sm font-medium text-foreground shadow-lg"
       >
-        <PaperclipIcon className="size-4 text-primary" aria-hidden="true" />
+        <PaperclipIcon
+          className="size-4 text-primary"
+          aria-hidden="true"
+          data-matter-drop-glyph=""
+        />
         <T>Drop files to attach</T>
       </div>
     </div>

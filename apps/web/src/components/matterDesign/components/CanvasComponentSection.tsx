@@ -7,7 +7,7 @@ import {
   designMainHolding,
   type DesignInstanceOverride,
 } from "@t3tools/shared/matterDesign/designCanvasComponents";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import {
   DESIGN_LINK_ATTRIBUTE,
   DESIGN_LINK_TRANSITION_ATTRIBUTE,
@@ -107,72 +107,70 @@ function InstanceSection({
     const duration = transition.durationMs;
     switch (transition.type) {
       case "instant":
-        return gt("Instant", { $context: "prototype transition" });
+        return gt({ context: "prototype transition" })`Instant`;
       case "dissolve":
-        return gt("Dissolve · {duration} ms", { duration });
+        return gt`Dissolve · ${{ duration }} ms`;
       case "slide":
         return {
-          left: gt("Slide left · {duration} ms", { duration }),
-          right: gt("Slide right · {duration} ms", { duration }),
-          up: gt("Slide up · {duration} ms", { duration }),
-          down: gt("Slide down · {duration} ms", { duration }),
+          left: gt`Slide left · ${{ duration }} ms`,
+          right: gt`Slide right · ${{ duration }} ms`,
+          up: gt`Slide up · ${{ duration }} ms`,
+          down: gt`Slide down · ${{ duration }} ms`,
         }[transition.direction];
       case "push":
         return {
-          left: gt("Push left · {duration} ms", { duration }),
-          right: gt("Push right · {duration} ms", { duration }),
-          up: gt("Push up · {duration} ms", { duration }),
-          down: gt("Push down · {duration} ms", { duration }),
+          left: gt`Push left · ${{ duration }} ms`,
+          right: gt`Push right · ${{ duration }} ms`,
+          up: gt`Push up · ${{ duration }} ms`,
+          down: gt`Push down · ${{ duration }} ms`,
         }[transition.direction];
     }
   };
   /** An override as its row reads it: the property it changes, then its value. */
   const overrideParts = (override: DesignInstanceOverride): { title: string; detail: string } => {
-    const removed = gt("Removed", { $context: "an instance override that removes a value" });
+    const removed = gt({ context: "an instance override that removes a value" })`Removed`;
     switch (override.kind) {
       case "text":
-        return { title: gt("Text"), detail: `“${override.text}”` };
+        return { title: gt`Text`, detail: `“${override.text}”` };
       case "style":
         return { title: override.property, detail: override.value ?? removed };
       case "attribute":
         if (override.name === DESIGN_LINK_ATTRIBUTE) {
           const to = page.frames.find((item) => item.id === override.value?.trim());
           return {
-            title: gt("Link"),
+            title: gt`Link`,
             detail:
-              override.value === null
-                ? removed
-                : gt("To {frame}", { frame: to?.title ?? override.value }),
+              override.value === null ? removed : gt`To ${{ frame: to?.title ?? override.value }}`,
           };
         }
         if (override.name === DESIGN_LINK_TRANSITION_ATTRIBUTE)
-          return { title: gt("Link animation"), detail: linkTransitionLabel(override.value) };
+          return { title: gt`Link animation`, detail: linkTransitionLabel(override.value) };
         return { title: override.name, detail: override.value ?? removed };
       case "content":
-        return { title: gt("Content"), detail: gt("Replaced") };
+        return { title: gt`Content`, detail: gt`Replaced` };
       default: {
         const swapped = components.find((item) => item.id === override.componentId);
         return {
-          title: gt("Component"),
+          title: gt`Component`,
           detail: swapped ? componentLabel(swapped) : "?",
         };
       }
     }
   };
   return (
-    <InspectorSection title={gt("Instance")}>
+    <InspectorSection title={gt`Instance`}>
       <div
         data-canvas-instance-of={component?.id ?? ""}
         className="flex h-6 min-w-0 items-center gap-2"
       >
         <InstanceIcon className="size-3.5 shrink-0 text-(--canvas-accent)" />
         <span className="min-w-0 flex-1 truncate text-xs">
-          {component ? componentLabel(component) : gt("Missing component")}
+          {component ? componentLabel(component) : gt`Missing component`}
         </span>
         {component ? (
           <IconButton
-            label={gt("Go to main component")}
-            tooltip={gt("Go to main component")}
+            label={gt`Go to main component`}
+            tooltip={gt`Go to main component`}
             className="-me-1"
             onClick={() => selectComponentMain(editor, component)}
           >
@@ -187,7 +185,7 @@ function InstanceSection({
           disabled={readOnly}
           onClick={() => void change({ type: "detach", ...target })}
         >
-          {gt("Detach")}
+          {gt`Detach`}
         </Button>
         <Button
           variant="secondary"
@@ -195,16 +193,16 @@ function InstanceSection({
           disabled={readOnly || overrides.length === 0}
           onClick={() => void change({ type: "reset", ...target })}
         >
-          {gt("Reset all")}
+          {gt`Reset all`}
         </Button>
       </InspectorRow>
       {nested && swapOptions.length > 0 ? (
         <>
-          <InspectorSubheader title={gt("Nested instance")} />
+          <InspectorSubheader title={gt`Nested instance`} />
           <InspectorSelect
             value={nestedOf ?? null}
             options={swapOptions}
-            ariaLabel={gt("Swap the nested instance")}
+            ariaLabel={gt`Swap the nested instance`}
             disabled={readOnly}
             onChange={(componentId) => {
               if (componentId !== nestedOf)
@@ -219,13 +217,13 @@ function InstanceSection({
           />
         </>
       ) : null}
-      <InspectorSubheader title={gt("Overrides")} dimmed={overrides.length === 0}>
+      <InspectorSubheader title={gt`Overrides`} dimmed={overrides.length === 0}>
         <span className="text-2xs text-muted-foreground tabular-nums">{overrides.length}</span>
       </InspectorSubheader>
       {overrides.length === 0 ? (
-        <p className="text-2xs text-muted-foreground">{gt("Same as the main component.")}</p>
+        <p className="text-2xs text-muted-foreground">{gt`Same as the main component.`}</p>
       ) : (
-        <ul className="flex min-w-0 flex-col gap-1" aria-label={gt("Overrides")}>
+        <ul className="flex min-w-0 flex-col gap-1" aria-label={gt`Overrides`}>
           {overrides.map((override) => {
             const id = designInstanceOverrideId(override);
             // The root's name is the component's own; a nested layer says which one changed.
@@ -257,8 +255,8 @@ function InstanceSection({
                 </button>
                 {readOnly ? null : (
                   <IconButton
-                    label={gt("Reset {name}", { name: `${title}: ${detail}` })}
-                    tooltip={gt("Reset")}
+                    label={gt`Reset ${{ name: `${title}: ${detail}` }}`}
+                    tooltip={gt`Reset`}
                     className="-me-1"
                     onClick={() => void change({ type: "reset", ...target, overrides: [id] })}
                   >
@@ -300,12 +298,12 @@ function MainSection({
     saveVariant([...variant, [key, "default"]]);
   };
   return (
-    <InspectorSection title={gt("Main component")}>
+    <InspectorSection title={gt`Main component`}>
       <div data-canvas-main-component={component.id} className="flex min-w-0 items-center gap-2">
         <MainComponentIcon aria-hidden className="size-3.5 shrink-0 text-(--canvas-accent)" />
         <ComponentTextField
           value={component.name}
-          ariaLabel={gt("Component name")}
+          ariaLabel={gt`Component name`}
           disabled={readOnly}
           maxLength={80}
           className="flex-1"
@@ -317,13 +315,16 @@ function MainSection({
         />
       </div>
       <p className="text-2xs text-muted-foreground tabular-nums">
-        {gt("{count, plural, one {{count} instance} other {{count} instances}}", { count })}
+        {gt`${plural(
+          { count },
+          { one: part`${{ count }} instance`, other: part`${{ count }} instances` },
+        )}`}
       </p>
-      <InspectorSubheader title={gt("Variant properties")} dimmed={variant.length === 0}>
+      <InspectorSubheader title={gt`Variant properties`} dimmed={variant.length === 0}>
         {readOnly ? null : (
           <IconButton
-            label={gt("Add a variant property")}
-            tooltip={gt("Add a variant property")}
+            label={gt`Add a variant property`}
+            tooltip={gt`Add a variant property`}
             className="-me-1"
             onClick={addProperty}
           >
@@ -336,7 +337,7 @@ function MainSection({
           <InspectorRow>
             <ComponentTextField
               value={key}
-              ariaLabel={gt("Property name")}
+              ariaLabel={gt`Property name`}
               disabled={readOnly}
               maxLength={40}
               onCommit={(text) => {
@@ -348,7 +349,7 @@ function MainSection({
             />
             <ComponentTextField
               value={value}
-              ariaLabel={gt("Value of {name}", { name: key })}
+              ariaLabel={gt`Value of ${{ name: key }}`}
               disabled={readOnly}
               maxLength={40}
               onCommit={(text) => {
@@ -360,8 +361,8 @@ function MainSection({
           </InspectorRow>
           {readOnly ? null : (
             <IconButton
-              label={gt("Remove {name}", { name: key })}
-              tooltip={gt("Remove {name}", { name: key })}
+              label={gt`Remove ${{ name: key }}`}
+              tooltip={gt`Remove ${{ name: key }}`}
               className="-mx-1"
               onClick={() => saveVariant(variant.filter((_, index) => index !== at))}
             >

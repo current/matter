@@ -6,7 +6,7 @@ import {
   textDirection,
   type TextDirection,
 } from "@t3tools/shared/textDirection";
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Platform,
@@ -174,7 +174,7 @@ function InlineCustomAnswerRow(props: {
         submitBehavior={props.multiline ? "newline" : "blurAndSubmit"}
         returnKeyType={props.multiline ? "default" : props.isLastQuestion ? "done" : "next"}
         placeholder={props.placeholder}
-        accessibilityLabel={gt("Your own answer")}
+        accessibilityLabel={gt`Your own answer`}
         style={
           props.value.length > 0 ? proseDirectionStyle(props.value, props.setDirection) : undefined
         }
@@ -313,7 +313,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
 
   const stopButton = props.onStopThread ? (
     <MatterComposerSendButton
-      accessibilityLabel={gt("Stop", { $context: "verb, stops the thread" })}
+      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
       variant="stop"
       disabled={!props.canOperateThread}
@@ -322,10 +322,10 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
   ) : null;
 
   const continueLabel = isResponding
-    ? gt("Sending…")
+    ? gt`Sending…`
     : progress.isLastQuestion
-      ? gt("Submit", { $context: "button that sends the answers to the agent's questions" })
-      : gt("Continue", { $context: "button that goes to the next question" });
+      ? gt({ context: "button that sends the answers to the agent's questions" })`Submit`
+      : gt({ context: "button that goes to the next question" })`Continue`;
 
   const questionCount = progress.total;
   const allowsCustomAnswer = activeQuestion?.allowCustomAnswer !== false;
@@ -340,10 +340,13 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt(
-          "{count, plural, one {Expand questions, {count} question} other {Expand questions, {count} questions}}",
+        accessibilityLabel={gt`${plural(
           { count: questionCount },
-        )}
+          {
+            one: part`Expand questions, ${{ count: questionCount }} question`,
+            other: part`Expand questions, ${{ count: questionCount }} questions`,
+          },
+        )}`}
         onPress={props.onToggleCollapsed}
         className="min-h-11 flex-1 flex-row items-center gap-2 active:opacity-70"
       >
@@ -355,7 +358,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
             type="monochrome"
           />
         </View>
-        <Text className="font-t3-medium text-sm text-foreground">{gt("Questions")}</Text>
+        <Text className="font-t3-medium text-sm text-foreground">{gt`Questions`}</Text>
         {questionCount > 1 ? (
           <View className="rounded-full bg-grouped-card px-2 py-0.5">
             <Text
@@ -390,7 +393,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
       <View className="flex-row items-center gap-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Collapse questions")}
+          accessibilityLabel={gt`Collapse questions`}
           onPress={props.onToggleCollapsed}
           className="min-h-11 flex-1 flex-row items-center gap-2.5 active:opacity-70"
         >
@@ -402,7 +405,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
               type="monochrome"
             />
           </View>
-          <Text className="font-t3-medium text-sm text-foreground">{gt("Questions")}</Text>
+          <Text className="font-t3-medium text-sm text-foreground">{gt`Questions`}</Text>
           {activeQuestion && shouldShowQuestionTopicPill(activeQuestion.header) ? (
             <View className="max-w-[50%] rounded-full bg-grouped-card px-2 py-0.5">
               <Text
@@ -439,9 +442,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
         >
           {!canRespond ? (
             <Text className="font-sans text-sm leading-5 text-foreground-muted">
-              {gt(
-                "The provider process for this request is no longer available. Interrupt or restart the run to continue.",
-              )}
+              {gt`The provider process for this request is no longer available. Interrupt or restart the run to continue.`}
             </Text>
           ) : null}
 
@@ -456,7 +457,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
 
           {activeQuestion.multiSelect ? (
             <Text className="font-sans text-2xs text-foreground-muted">
-              {gt("Select all that apply")}
+              {gt`Select all that apply`}
             </Text>
           ) : null}
 
@@ -536,9 +537,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
                 disabled={responseDisabled}
                 multiline={activeQuestion.initialAnswer !== undefined}
                 placeholder={
-                  activeQuestion.options.length === 0
-                    ? gt("Type your answer…")
-                    : gt("Something else…")
+                  activeQuestion.options.length === 0 ? gt`Type your answer…` : gt`Something else…`
                 }
                 isLastQuestion={progress.isLastQuestion}
                 setDirection={setDirection}
@@ -559,7 +558,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
           <View className="-ml-1.5 flex-row items-center">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Previous question")}
+              accessibilityLabel={gt`Previous question`}
               accessibilityState={{ disabled: progress.isFirstQuestion || isResponding }}
               disabled={progress.isFirstQuestion || isResponding}
               onPress={handlePrevious}
@@ -583,7 +582,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Next question")}
+              accessibilityLabel={gt`Next question`}
               accessibilityState={{
                 disabled: progress.isLastQuestion || !progress.canAdvance || responseDisabled,
               }}
@@ -611,9 +610,9 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
           {props.pendingUserInput.dismissible ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Skip", {
-                $context: "button that dismisses the agent's questions",
-              })}
+              accessibilityLabel={gt({
+                context: "button that dismisses the agent's questions",
+              })`Skip`}
               accessibilityState={{ disabled: isResponding || !props.canOperateThread }}
               disabled={isResponding || !props.canOperateThread}
               onPress={() => {
@@ -626,7 +625,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
               )}
             >
               <Text className="font-t3-medium text-sm text-foreground">
-                {gt("Skip", { $context: "button that dismisses the agent's questions" })}
+                {gt({ context: "button that dismisses the agent's questions" })`Skip`}
               </Text>
             </Pressable>
           ) : null}
@@ -656,7 +655,7 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
 
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-tertiary">
-          {gt("This connection cannot submit answers.")}
+          {gt`This connection cannot submit answers.`}
         </Text>
       ) : null}
     </Animated.View>

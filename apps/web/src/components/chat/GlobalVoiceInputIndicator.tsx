@@ -26,7 +26,10 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-3 z-100 flex justify-center px-4">
-      <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-popover p-0.5 shadow-lg/5 [-webkit-app-region:no-drag]">
+      <div
+        className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-popover p-0.5 shadow-lg/5 [-webkit-app-region:no-drag]"
+        data-matter-voice-indicator=""
+      >
         <Button
           type="button"
           size="sm-pill"
@@ -35,7 +38,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           onClick={() => target.open?.()}
           className="min-w-0 shrink"
         >
-          <span className="truncate">{target.label ?? gt("Untitled thread")}</span>
+          <span className="truncate">{target.label ?? gt`Untitled thread`}</span>
         </Button>
         <ComposerSpeechRecordingPill
           state={state}

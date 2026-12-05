@@ -61,10 +61,11 @@ export function PullRequestResolveThreadButton({
       size="xs"
       variant="ghost"
       className="shrink-0"
+      data-matter-pr-push=""
       disabled={pending}
       onClick={() => void toggle()}
     >
-      {thread.isResolved ? gt("Unresolve") : gt("Resolve")}
+      {thread.isResolved ? gt`Unresolve` : gt`Resolve`}
     </Button>
   );
 }

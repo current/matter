@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { useCanvasCache } from "../canvasWorkCache";
 import { useCanvasEditor } from "../editor/CanvasEditorContext";
+import { designFrameAtWidth } from "../lib/designBreakpoints";
 import { isMatterDesignPage } from "../matterDesignRoutes";
 import { offerDesignCompare } from "./designCompareStore";
 import { designCompareFrameId } from "./designCompareTarget";
@@ -27,8 +28,11 @@ export function useDesignCompare(options: { readonly offer?: boolean } = {}) {
       : null;
   const start = threadRef
     ? (frameId: string) => {
-        const frame = editor.frame(frameId);
-        if (!frame) return;
+        const stored = editor.frame(frameId);
+        if (!stored) return;
+        // A breakpoint being edited compares at its width.
+        const width = editor.breakpointOf({ kind: "frame", frameId });
+        const frame = width === null ? stored : designFrameAtWidth(stored, width);
         void startDesignCompare({ threadRef, work: editor.work, frame, api: cache.api }).then(
           (opened) => {
             // The full-size canvas has no preview panel: the chat it is linked to shows it.

@@ -21,7 +21,7 @@ export function MatterDelegationWelcome({
   );
   if (serverConfig === null || signedIn.length < 2) return null;
   return (
-    <WelcomeSection title={gt("Subscriptions")}>
+    <WelcomeSection title={gt`Subscriptions`}>
       <div className="flex min-h-10 items-center gap-3 py-1 pl-8">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
@@ -67,7 +67,7 @@ function DelegationSwitch({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   return (
     <Switch
-      aria-label={gt("Multi-provider delegation")}
+      aria-label={gt`Multi-provider delegation`}
       checked={checked}
       onCheckedChange={(enabled) => updateSettings({ mattrMultiProviderDelegation: enabled })}
     />

@@ -4,7 +4,7 @@ import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import type { ServerProvider } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
 import {
   Fragment,
@@ -54,12 +54,12 @@ import {
 } from "./matterFinalSidebar.logic";
 import {
   buildTimelineSections,
+  compactAge,
   emptyTimelineSettledSection,
   isTimelineSectionOpen,
   timelineRaisesHand,
   timelineRowState,
   shortTimelineBranchLabel,
-  visibleTimelineSubagents,
   type MatterTimelineNeedsKind,
   type MatterTimelineRowState,
   type MatterTimelineSection,
@@ -93,6 +93,7 @@ import {
   SearchGlyph,
   SortGlyph,
   SpinnerGlyph,
+  StalledGlyph,
   TargetGlyph,
   WaitingGlyph,
   WorktreeGlyph,
@@ -112,8 +113,17 @@ import {
   renameTriggers,
   useMatterPinnedDrag,
 } from "./MatterSidebarActions.matter";
+import { warmThreadOnPress } from "./matterThreadPressPrefetch";
 import { MatterUsagePopover, usageAccountsFor } from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
+import { JumpHintBadge } from "../SidebarThreadRow";
+import {
+  matterNavigationOrder,
+  timelineSectionRows,
+  timelineSubagentRows,
+} from "./matterThreadNavigation.logic";
+import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
+import { useMatterNoActivity } from "./useMatterNoActivity";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -182,36 +192,36 @@ function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
 function needsLabel(kind: MatterTimelineNeedsKind, gt: GT): string {
   switch (kind) {
     case "approval":
-      return gt("Approval", { $context: "a thread is waiting for the user to approve an action" });
+      return gt({ context: "a thread is waiting for the user to approve an action" })`Approval`;
     case "input":
-      return gt("Question", { $context: "a thread is waiting for the user to answer a question" });
+      return gt({ context: "a thread is waiting for the user to answer a question" })`Question`;
     case "limited":
-      return gt("Usage limit", { $context: "a thread stopped at its provider's usage limit" });
+      return gt({ context: "a thread stopped at its provider's usage limit" })`Usage limit`;
     case "subagent":
-      return gt("Subagent", { $context: "one of a thread's subagents is waiting for the user" });
+      return gt({ context: "one of a thread's subagents is waiting for the user" })`Subagent`;
     case "request":
-      return gt("Guest", { $context: "a guest of a thread is waiting for its owner" });
+      return gt({ context: "a guest of a thread is waiting for its owner" })`Guest`;
   }
 }
 
 function sectionLabel(section: MatterTimelineSection, nowMs: number, gt: GT): string {
   switch (section.kind) {
     case "needs":
-      return gt("Needs you");
+      return gt`Needs you`;
     case "pinned":
-      return gt("Pinned");
+      return gt`Pinned`;
     case "working":
-      return gt("Active", {
-        $context: "threads whose agents are working or waiting on background work",
-      });
+      return gt({
+        context: "threads whose agents are working or waiting on background work",
+      })`Active`;
     case "today":
-      return gt("Today");
+      return gt`Today`;
     case "yesterday":
-      return gt("Yesterday");
+      return gt`Yesterday`;
     case "week":
-      return gt("Previous 7 days");
+      return gt`Previous 7 days`;
     case "days30":
-      return gt("Previous 30 days");
+      return gt`Previous 30 days`;
     case "month": {
       const month = new Date(section.monthStartMs ?? nowMs);
       return new Intl.DateTimeFormat(
@@ -222,51 +232,61 @@ function sectionLabel(section: MatterTimelineSection, nowMs: number, gt: GT): st
       ).format(month);
     }
     case "snoozed":
-      return gt("Snoozed", { $context: "sidebar section" });
+      return gt({ context: "sidebar section" })`Snoozed`;
     case "settled":
-      return gt("Settled", { $context: "sidebar section" });
+      return gt({ context: "sidebar section" })`Settled`;
   }
 }
 
 /** What a screen reader hears after a row's title: everything its two lines show. */
 function subagentCountLabel(count: number, gt: GT): string {
-  return gt("{count, plural, one {{count} subagent running} other {{count} subagents running}}", {
-    count,
-  });
+  return gt`${plural(
+    { count },
+    { one: part`${{ count }} subagent running`, other: part`${{ count }} subagents running` },
+  )}`;
+}
+
+function noActivityLabel(gt: GT): string {
+  return gt({ context: "thread status: agent has sent nothing" })`No activity`;
 }
 
 function rowSummary(
   item: MatterThreadItem,
   state: MatterTimelineRowState,
   subagentCount: number,
+  quietFor: string | null,
   gt: GT,
 ): string {
   const parts: string[] = [];
   switch (state.tone) {
     case "needs":
-      parts.push(gt("Needs you: {reason}", { reason: needsLabel(state.kind, gt) }), state.age);
+      parts.push(gt`Needs you: ${{ reason: needsLabel(state.kind, gt) }}`, state.age);
       break;
     case "running":
-      parts.push(gt("Working for {duration}", { duration: state.elapsed }));
+      if (quietFor === null) {
+        parts.push(gt`Working for ${{ duration: state.elapsed }}`);
+      } else {
+        parts.push(noActivityLabel(gt), quietFor);
+      }
       break;
     case "background":
-      parts.push(gt("Waiting on background work for {duration}", { duration: state.elapsed }));
+      parts.push(gt`Waiting on background work for ${{ duration: state.elapsed }}`);
       break;
     case "failed":
-      parts.push(gt("Failed"));
+      parts.push(gt`Failed`);
       if (state.age !== "") parts.push(state.age);
       break;
     case "idle":
-      if (item.unread) parts.push(gt("Unread"));
+      if (item.unread) parts.push(gt`Unread`);
       if (state.age !== "") parts.push(state.age);
       break;
   }
   if (subagentCount > 0) parts.push(subagentCountLabel(subagentCount, gt));
   if (item.projectName !== null) parts.push(item.projectName);
   if (item.providerName !== null) parts.push(item.providerName);
-  if (item.branch !== null) parts.push(gt("Branch {branch}", { branch: item.branch }));
+  if (item.branch !== null) parts.push(gt`Branch ${{ branch: item.branch }}`);
   if (item.pullRequest !== null) {
-    parts.push(gt("Pull request #{number}", { number: item.pullRequest.number }));
+    parts.push(gt`Pull request #${{ number: item.pullRequest.number }}`);
   }
   return parts.join(", ");
 }
@@ -295,6 +315,8 @@ interface TimelineRowContext {
   readonly showRowMenuButton: boolean;
   readonly revealActiveRow: (row: HTMLElement | null, rowKey: string) => (() => void) | undefined;
   readonly projectByKey: ReadonlyMap<string, MatterSidebarProject>;
+  /** Jump shortcut labels by row while the jump modifier is held. */
+  readonly jumpLabels: ReadonlyMap<string, string> | null;
 }
 
 function hasNativeContextMenu(): boolean {
@@ -353,12 +375,16 @@ function TimelineRow({
   const pr = item.pullRequest;
   const PrGlyph = pr === null ? null : PR_GLYPH[pr.state];
   const revealKey = active ? item.key : holdsActive ? model.activeThreadKey : null;
+  const jumpLabel = context.jumpLabels?.get(item.key);
+  const quietSince = useMatterNoActivity(item.ref, state.tone === "running");
+  const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
       ? (context.subagentCounts.get(item.key) ?? 0)
       : 0;
+  // A quiet run's count stays in its summary: "+3" after No activity reads as activity.
   const subagentTail =
-    subagentCount > 0 ? (
+    subagentCount > 0 && quietFor === null ? (
       <MatterTip label={subagentCountLabel(subagentCount, gt)} side="top">
         <span className="mlf-sub-count" onClick={() => model.actions.openThread(item)}>
           {`+${subagentCount}`}
@@ -389,10 +415,11 @@ function TimelineRow({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
-        {rowSummary(item, state, subagentCount, gt)}
+        {rowSummary(item, state, subagentCount, quietFor, gt)}
       </span>
       <span className="mts-l1">
         <span className="mts-pi" aria-hidden>
@@ -412,15 +439,17 @@ function TimelineRow({
         </span>
         <MatterRowTitle model={model} item={item} className="mts-t" />
         {item.interactionMode === "goal" ? (
-          <TargetGlyph className="mts-goal" role="img" aria-label={gt("Goal mode")} />
+          <TargetGlyph className="mts-goal" role="img" aria-label={gt`Goal mode`} />
         ) : null}
-        {item.pinned ? <PinGlyph className="mts-pin" role="img" aria-label={gt("Pinned")} /> : null}
+        {item.pinned ? <PinGlyph className="mts-pin" role="img" aria-label={gt`Pinned`} /> : null}
         {density === "compact" && pr !== null && PrGlyph !== null ? (
           <span className="mts-pr mlf-pr-mark" data-state={pr.state}>
             <PrGlyph role="img" aria-label={`#${pr.number}`} />
           </span>
         ) : null}
-        {state.tone === "needs" ? (
+        {jumpLabel !== undefined ? (
+          <JumpHintBadge label={jumpLabel} />
+        ) : state.tone === "needs" ? (
           <>
             {state.age !== "" ? (
               <span className="mts-age" aria-hidden>
@@ -430,10 +459,17 @@ function TimelineRow({
             <span className="mts-need" aria-hidden />
           </>
         ) : state.tone === "running" ? (
-          <span className="mlf-st" data-tone="running" aria-hidden>
-            {state.elapsed}
-            <SpinnerGlyph className="mts-spin" />
-          </span>
+          quietFor !== null ? (
+            <span className="mlf-st" data-tone="quiet" aria-hidden>
+              {quietFor}
+              <StalledGlyph className="mlf-wait" />
+            </span>
+          ) : (
+            <span className="mlf-st" data-tone="running" aria-hidden>
+              {state.elapsed}
+              <SpinnerGlyph className="mts-spin" />
+            </span>
+          )
         ) : state.tone === "background" ? (
           <span className="mlf-st" data-tone="background" aria-hidden>
             {state.elapsed}
@@ -451,7 +487,7 @@ function TimelineRow({
             </>
           ) : (
             <span className="mlf-st" data-tone="failed" aria-hidden>
-              {gt("Failed")}
+              {gt`Failed`}
               <span className="mts-fail" aria-hidden />
             </span>
           )
@@ -469,7 +505,7 @@ function TimelineRow({
           <button
             type="button"
             className="mts-more"
-            aria-label={gt("Actions for {title}", { title: item.title })}
+            aria-label={gt`Actions for ${{ title: item.title }}`}
             aria-haspopup="menu"
             onClick={(event) => {
               event.stopPropagation();
@@ -488,15 +524,11 @@ function TimelineRow({
             </span>
           ) : null}
           {!context.projectScoped ? (
-            <span className="mts-proj">{item.projectName ?? gt("No project")}</span>
+            <span className="mts-proj">{item.projectName ?? gt`No project`}</span>
           ) : null}
           {item.branch !== null ? (
             <MatterTip
-              label={
-                kind === "worktree"
-                  ? gt("Worktree · {branch}", { branch: item.branch })
-                  : item.branch
-              }
+              label={kind === "worktree" ? gt`Worktree · ${{ branch: item.branch }}` : item.branch}
               side="top"
             >
               <span
@@ -517,18 +549,20 @@ function TimelineRow({
             </span>
           ) : state.tone === "failed" ? (
             <span className="mlf-st" data-tone="failed">
-              {gt("Failed")}
+              {gt`Failed`}
             </span>
           ) : state.tone === "running" ? (
-            <span className="mlf-st" data-tone="running">
-              {gt("Working", { $context: "a thread's agent is running now" })}
+            <span className="mlf-st" data-tone={quietFor === null ? "running" : "quiet"}>
+              {quietFor === null
+                ? gt({ context: "a thread's agent is running now" })`Working`
+                : noActivityLabel(gt)}
               {subagentTail}
             </span>
           ) : state.tone === "background" ? (
             <span className="mlf-st" data-tone="background">
-              {gt("Waiting", {
-                $context: "a thread's agent resumes by itself once its background work ends",
-              })}
+              {gt({
+                context: "a thread's agent resumes by itself once its background work ends",
+              })`Waiting`}
               {subagentTail}
             </span>
           ) : pr !== null && PrGlyph !== null ? (
@@ -555,14 +589,15 @@ function TimelineSubagent({
   const gt = useGT();
   const active = item.key === model.activeThreadKey;
   const status = subagentStatus(item, model.nowMs);
+  const jumpLabel = context.jumpLabels?.get(item.key);
   const statusText =
     status.tone === "needs"
-      ? gt("Needs you: {reason}", { reason: needsLabel(item.needsKind ?? "request", gt) })
+      ? gt`Needs you: ${{ reason: needsLabel(item.needsKind ?? "request", gt) }}`
       : status.tone === "running"
-        ? gt("Working for {duration}", { duration: status.age })
+        ? gt`Working for ${{ duration: status.age }}`
         : status.tone === "failed"
-          ? gt("Failed")
-          : gt("Done");
+          ? gt`Failed`
+          : gt`Done`;
   return (
     <li
       ref={active ? (row) => context.revealActiveRow(row, item.key) : undefined}
@@ -579,6 +614,7 @@ function TimelineSubagent({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
+        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
@@ -593,7 +629,7 @@ function TimelineSubagent({
         <button
           type="button"
           className="mts-more"
-          aria-label={gt("Actions for {title}", { title: item.title })}
+          aria-label={gt`Actions for ${{ title: item.title }}`}
           aria-haspopup="menu"
           onClick={(event) => {
             event.stopPropagation();
@@ -604,7 +640,9 @@ function TimelineSubagent({
         </button>
       ) : null}
       <span className="mts-sm" data-tone={status.tone} aria-hidden>
-        {status.tone === "needs" ? (
+        {jumpLabel !== undefined ? (
+          <JumpHintBadge label={jumpLabel} />
+        ) : status.tone === "needs" ? (
           needsLabel(item.needsKind ?? "request", gt)
         ) : status.tone === "running" ? (
           <>
@@ -612,9 +650,9 @@ function TimelineSubagent({
             {status.age}
           </>
         ) : status.tone === "failed" ? (
-          gt("Failed")
+          gt`Failed`
         ) : (
-          gt("Done")
+          gt`Done`
         )}
       </span>
     </li>
@@ -637,17 +675,12 @@ function TimelineSubagents({
     context.openFinishedChild?.ancestorKey === parent.key ? context.openFinishedChild : null;
   if (active.length === 0 && cloudRuns.length === 0 && openFinished === null) return null;
   const expanded = context.expandedSubagents.has(parent.key);
-  const collapsed = visibleTimelineSubagents(active, {
-    expanded: false,
+  const { rows, hiddenCount } = timelineSubagentRows(active, {
+    expanded,
     activeThreadKey: model.activeThreadKey,
   });
-  const rows = expanded ? active : collapsed.shown;
   return (
-    <ul
-      role="list"
-      className="mlf-subs"
-      aria-label={gt("Subagents of {title}", { title: parent.title })}
-    >
+    <ul role="list" className="mlf-subs" aria-label={gt`Subagents of ${{ title: parent.title }}`}>
       {cloudRuns.map((run) => (
         <MatterTimelineCloudRunRow key={run.id} run={run} nowMs={model.nowMs} />
       ))}
@@ -657,7 +690,7 @@ function TimelineSubagents({
       {openFinished !== null ? (
         <TimelineSubagent model={model} item={openFinished} context={context} />
       ) : null}
-      {collapsed.hiddenCount > 0 ? (
+      {hiddenCount > 0 ? (
         <li className="mts-sub mlf-more">
           <button
             type="button"
@@ -665,16 +698,14 @@ function TimelineSubagents({
             aria-expanded={expanded}
             aria-label={
               expanded
-                ? gt("Show fewer subagents")
-                : gt("Show {count} more running subagents", { count: collapsed.hiddenCount })
+                ? gt`Show fewer subagents`
+                : gt`Show ${{ count: hiddenCount }} more running subagents`
             }
             onClick={() => context.toggleSubagents(parent.key)}
           />
           <span className="mts-conn" aria-hidden />
           <span className="mts-st">
-            {expanded
-              ? gt("Show fewer")
-              : gt("{count} more running", { count: collapsed.hiddenCount })}
+            {expanded ? gt`Show fewer` : gt`${{ count: hiddenCount }} more running`}
           </span>
           <ChevronGlyph className="mts-cr" />
         </li>
@@ -706,9 +737,7 @@ function TimelineSection({
   const label = sectionLabel(section, model.nowMs, gt);
   const count = totalCount ?? section.items.length;
   const footer = lastRow ?? null;
-  const rows = open
-    ? section.items
-    : section.items.filter((item) => item.key === context.openRowKey);
+  const rows = timelineSectionRows(section.items, open, context.openRowKey);
   const listId = `mlf-section-${section.id}`;
   const pinnedDrag = useMatterPinnedDrag(model, section.kind === "pinned" ? rows : NO_ROWS);
   const hiddenUnread = !open && section.items.some((item) => item.unread && !rows.includes(item));
@@ -721,7 +750,7 @@ function TimelineSection({
             className="mts-fold"
             aria-label={
               hiddenUnread
-                ? gt("{label}, {count}, has unread threads", { label, count })
+                ? gt`${{ label }}, ${{ count }}, has unread threads`
                 : `${label}, ${count}`
             }
             aria-expanded={open}
@@ -759,14 +788,14 @@ function meterTip(meter: MatterUsageMeter, nowMs: number, gt: GT, spoken = false
   const tone = usageMeterTone(meter.usedPercent);
   const used =
     tone === "critical"
-      ? gt("{percent}% used, at the limit", { percent: meter.usedPercent })
+      ? gt`${{ percent: meter.usedPercent }}% used, at the limit`
       : tone === "warn"
-        ? gt("{percent}% used, close to the limit", { percent: meter.usedPercent })
-        : gt("{percent}% used", { percent: meter.usedPercent });
+        ? gt`${{ percent: meter.usedPercent }}% used, close to the limit`
+        : gt`${{ percent: meter.usedPercent }}% used`;
   const soon = formatResetLabel(meter.resetsAt, nowMs);
   const window = spoken ? meter.windowLabel : compactWindowLabel(meter.windowLabel);
   const head = `${meter.accountName} · ${window} · ${used}`;
-  return soon === null ? head : `${head} · ${gt("Resets in {duration}", { duration: soon })}`;
+  return soon === null ? head : `${head} · ${gt`Resets in ${{ duration: soon }}`}`;
 }
 
 /** Every provider's tightest limit in one row; each opens its provider's limits. */
@@ -787,7 +816,7 @@ function TimelineMeters({
     <div
       className="mts-use mlf-use-row"
       role="group"
-      aria-label={gt("Usage limits")}
+      aria-label={gt`Usage limits`}
       style={{ "--mlf-meters": Math.min(meters.length, 4) } as CSSProperties}
     >
       {meters.map((meter) => {
@@ -913,6 +942,30 @@ export function MatterTimelineSidebar({
   const activeChildHasRow =
     activeChild !== undefined &&
     (subagents.get(activeChild.ancestorKey) ?? []).some((child) => child.key === activeChild.key);
+  const openRowKey = activeChild?.ancestorKey ?? activeThreadKey;
+  const openFinishedChild =
+    activeChild !== undefined && showSubagents && !activeChildHasRow ? activeChild : null;
+  const navigationOrder = matterNavigationOrder(
+    sections.flatMap((section) =>
+      timelineSectionRows(
+        section.kind === "settled" ? settledShelf.rows : section.items,
+        isTimelineSectionOpen(section, folds),
+        openRowKey,
+      ),
+    ),
+    (row) => [
+      ...timelineSubagentRows(subagents.get(row.key) ?? [], {
+        expanded: expandedSubagents.has(row.key),
+        activeThreadKey,
+      }).rows,
+      ...(openFinishedChild?.ancestorKey === row.key ? [openFinishedChild] : []),
+    ],
+  );
+  const jumpLabels = useMatterThreadShortcuts(
+    model,
+    navigationOrder,
+    activeChild?.ancestorKey ?? null,
+  );
   const rowContext: TimelineRowContext = {
     subagents,
     subagentCounts,
@@ -920,9 +973,8 @@ export function MatterTimelineSidebar({
     needsChildParents,
     hiddenActiveParent:
       activeChild !== undefined && !showSubagents ? activeChild.ancestorKey : null,
-    openFinishedChild:
-      activeChild !== undefined && showSubagents && !activeChildHasRow ? activeChild : null,
-    openRowKey: activeChild?.ancestorKey ?? activeThreadKey,
+    openFinishedChild,
+    openRowKey,
     expandedSubagents,
     toggleSubagents: (parentKey) =>
       setExpandedSubagents((current) => {
@@ -935,6 +987,7 @@ export function MatterTimelineSidebar({
     showRowMenuButton: !hasNativeContextMenu() || isMobile,
     revealActiveRow,
     projectByKey: new Map(projects.map((project) => [project.key, project])),
+    jumpLabels,
   };
   const needsRows = items.filter((item) => timelineRaisesHand(item, needsChildParents));
   const needsCount = needsRows.length + crew.needsCount;
@@ -949,8 +1002,8 @@ export function MatterTimelineSidebar({
       : needsRows.filter((item) => item.projectKey !== projectFilter).length;
   const scopeName =
     projectFilter === null
-      ? gt("All activity")
-      : (projects.find((project) => project.key === projectFilter)?.name ?? gt("All activity"));
+      ? gt`All activity`
+      : (projects.find((project) => project.key === projectFilter)?.name ?? gt`All activity`);
   const activeProjectKey =
     items.find((item) => item.key === activeThreadKey)?.projectKey ??
     activeChild?.projectKey ??
@@ -966,11 +1019,11 @@ export function MatterTimelineSidebar({
           onNavigate={closeMobile}
           caret={<ChevronDownGlyph className="mfs-caret" />}
         />
-        <MatterTip label={searchHint ? `${gt("Search")}  ${searchHint}` : gt("Search")}>
+        <MatterTip label={searchHint ? `${gt`Search`}  ${searchHint}` : gt`Search`}>
           <button
             type="button"
             className="mts-ib"
-            aria-label={gt("Search")}
+            aria-label={gt`Search`}
             onClick={() => openCommandPalette()}
           >
             <SearchGlyph />
@@ -979,19 +1032,17 @@ export function MatterTimelineSidebar({
         <MatterTip
           label={
             filter === "needs"
-              ? gt("Show all threads")
+              ? gt`Show all threads`
               : needsCount > 0
-                ? gt("Show only what needs you")
-                : gt("Nothing needs you")
+                ? gt`Show only what needs you`
+                : gt`Nothing needs you`
           }
         >
           <button
             type="button"
             className="mts-ib"
             aria-label={
-              needsCount > 0
-                ? gt("Needs you, {count} waiting", { count: needsCount })
-                : gt("Needs you")
+              needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
             }
             aria-pressed={filter === "needs"}
             data-has-needs={needsCount > 0 ? "" : undefined}
@@ -1002,7 +1053,7 @@ export function MatterTimelineSidebar({
         </MatterTip>
       </div>
 
-      <nav className="mts-nav" aria-label={gt("Sidebar navigation")}>
+      <nav className="mts-nav" aria-label={gt`Sidebar navigation`}>
         <button
           type="button"
           className="mts-ni"
@@ -1010,7 +1061,7 @@ export function MatterTimelineSidebar({
           onClick={() => actions.newThread(projectFilter ?? activeProjectKey)}
         >
           <ComposeGlyph />
-          <span>{gt("New thread")}</span>
+          <span>{gt`New thread`}</span>
           {newThreadHint ? <kbd className="mts-kbd">{newThreadHint}</kbd> : null}
         </button>
         <button
@@ -1020,7 +1071,7 @@ export function MatterTimelineSidebar({
           onClick={() => go(() => void navigate({ to: "/tasks" }))}
         >
           <ChecklistGlyph />
-          <span>{gt("Tasks")}</span>
+          <span>{gt`Tasks`}</span>
         </button>
         <MatterDesignNavItem
           className="mts-ni"
@@ -1037,7 +1088,7 @@ export function MatterTimelineSidebar({
           }
         >
           <BoardGlyph />
-          <span>{gt("Issues", { $context: "sidebar link to the list of issues" })}</span>
+          <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
         </button>
         <button
           type="button"
@@ -1054,7 +1105,7 @@ export function MatterTimelineSidebar({
           }
         >
           <PullRequestOpenGlyph />
-          <span>{gt("Pull requests")}</span>
+          <span>{gt`Pull requests`}</span>
         </button>
         <button
           type="button"
@@ -1063,7 +1114,7 @@ export function MatterTimelineSidebar({
           onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
         >
           <ClockGlyph />
-          <span>{gt("Automations")}</span>
+          <span>{gt`Automations`}</span>
         </button>
       </nav>
 
@@ -1071,7 +1122,7 @@ export function MatterTimelineSidebar({
         <MenuPrimitive.Root>
           <MenuPrimitive.Trigger
             className="mts-scope"
-            aria-label={gt("Activity scope: {scope}", { scope: scopeName })}
+            aria-label={gt`Activity scope: ${{ scope: scopeName }}`}
           >
             <span>{scopeName}</span>
             <ChevronDownGlyph className="mts-cr" />
@@ -1088,7 +1139,7 @@ export function MatterTimelineSidebar({
                 label={
                   <span className="mlf-menu-proj">
                     <LayersIcon aria-hidden className="size-3.5 text-muted-foreground" />
-                    <span>{gt("All activity")}</span>
+                    <span>{gt`All activity`}</span>
                   </span>
                 }
               />
@@ -1108,7 +1159,7 @@ export function MatterTimelineSidebar({
                       waiting > 0 ? (
                         <span
                           className="mlf-menu-needs"
-                          aria-label={gt("Needs you: {count}", { count: waiting })}
+                          aria-label={gt`Needs you: ${{ count: waiting }}`}
                         >
                           {waiting}
                         </span>
@@ -1126,7 +1177,7 @@ export function MatterTimelineSidebar({
                   <FolderPlusIcon aria-hidden />
                 </>
               }
-              label={gt("Add project")}
+              label={gt`Add project`}
               onClick={() => go(() => openCommandPalette({ open: "add-project" }))}
             />
             <MatterMenuItem
@@ -1136,7 +1187,7 @@ export function MatterTimelineSidebar({
                   <SettingsIcon aria-hidden />
                 </>
               }
-              label={gt("Project settings")}
+              label={gt`Project settings`}
               onClick={() =>
                 go(() =>
                   projectFilter === null
@@ -1154,46 +1205,46 @@ export function MatterTimelineSidebar({
           <button
             type="button"
             className="mts-pill"
-            aria-label={gt("Clear Needs you filter")}
+            aria-label={gt`Clear Needs you filter`}
             onClick={() => setFilter("all")}
           >
-            <span>{gt("Needs you")}</span>
+            <span>{gt`Needs you`}</span>
             <CloseGlyph />
           </button>
         ) : null}
         <MenuPrimitive.Root>
-          <MatterTip label={gt("View options")}>
+          <MatterTip label={gt`View options`}>
             <MenuPrimitive.Trigger
               className="mts-so"
               aria-label={
-                sort === "created" ? gt("View options: sorted by created") : gt("View options")
+                sort === "created" ? gt`View options: sorted by created` : gt`View options`
               }
               data-sort={sort}
             >
               <SortGlyph />
-              {sort === "created" ? <span className="mts-so-lab">{gt("Created")}</span> : null}
+              {sort === "created" ? <span className="mts-so-lab">{gt`Created`}</span> : null}
             </MenuPrimitive.Trigger>
           </MatterTip>
           <MatterMenuPopup align="end">
             <MenuPrimitive.Group>
               <MenuPrimitive.GroupLabel className="mk-menu-label">
-                {gt("Sort", { $context: "heading over the ways to order the thread list" })}
+                {gt({ context: "heading over the ways to order the thread list" })`Sort`}
               </MenuPrimitive.GroupLabel>
               <MenuPrimitive.RadioGroup
                 value={sort}
                 onValueChange={(value: MatterTimelineSort) => setSort(value)}
               >
-                <MatterMenuRadioItem value="updated" label={gt("Last update")} />
+                <MatterMenuRadioItem value="updated" label={gt`Last update`} />
                 <MatterMenuRadioItem
                   value="created"
-                  label={gt("Created", { $context: "sort threads by when they were created" })}
+                  label={gt({ context: "sort threads by when they were created" })`Created`}
                 />
               </MenuPrimitive.RadioGroup>
             </MenuPrimitive.Group>
             <MenuPrimitive.Separator className="mk-menu-sep" />
             <MenuPrimitive.Group>
               <MenuPrimitive.GroupLabel className="mk-menu-label">
-                {gt("Show", { $context: "heading over what the thread list includes" })}
+                {gt({ context: "heading over what the thread list includes" })`Show`}
               </MenuPrimitive.GroupLabel>
               <MenuPrimitive.CheckboxItem
                 className="mk-menu-item"
@@ -1205,7 +1256,7 @@ export function MatterTimelineSidebar({
                     <CheckIcon aria-hidden className="mk-menu-check" />
                   </MenuPrimitive.CheckboxItemIndicator>
                 </span>
-                <span className="mk-menu-text">{gt("Active subagents")}</span>
+                <span className="mk-menu-text">{gt`Active subagents`}</span>
               </MenuPrimitive.CheckboxItem>
             </MenuPrimitive.Group>
           </MatterMenuPopup>
@@ -1217,13 +1268,11 @@ export function MatterTimelineSidebar({
           <button
             type="button"
             className="mlf-elsewhere"
-            aria-label={gt("Needs you in other projects: {count}. Show all activity", {
-              count: needsElsewhere,
-            })}
+            aria-label={gt`Needs you in other projects: ${{ count: needsElsewhere }}. Show all activity`}
             onClick={() => setProjectFilter(null)}
           >
             <span className="mts-need" aria-hidden />
-            <span>{gt("Needs you in other projects")}</span>
+            <span>{gt`Needs you in other projects`}</span>
             <span className="mlf-count">{needsElsewhere}</span>
             <ChevronGlyph className="mts-cr" aria-hidden />
           </button>
@@ -1254,13 +1303,16 @@ export function MatterTimelineSidebar({
                             <ChevronDownGlyph aria-hidden />
                             <span>
                               {settledShelf.loading
-                                ? gt("Loading")
+                                ? gt`Loading`
                                 : settledShelf.failed
-                                  ? gt("Could not load older threads. Retry")
-                                  : gt(
-                                      "{count, plural, one {Show {count} more} other {Show {count} more}}",
+                                  ? gt`Could not load older threads. Retry`
+                                  : gt`${plural(
                                       { count: settledShelf.nextCount },
-                                    )}
+                                      {
+                                        one: part`Show ${{ count: settledShelf.nextCount }} more`,
+                                        other: part`Show ${{ count: settledShelf.nextCount }} more`,
+                                      },
+                                    )}`}
                             </span>
                           </button>
                         </li>
@@ -1275,11 +1327,11 @@ export function MatterTimelineSidebar({
             <p className="mfs-empty">
               {filter === "needs"
                 ? projectFilter === null
-                  ? gt("Nothing needs you right now.")
-                  : gt("Nothing in {project} needs you.", { project: scopeName })
+                  ? gt`Nothing needs you right now.`
+                  : gt`Nothing in ${{ project: scopeName }} needs you.`
                 : projectFilter === null
-                  ? gt("No threads yet.")
-                  : gt("No threads in {project} yet.", { project: scopeName })}
+                  ? gt`No threads yet.`
+                  : gt`No threads in ${{ project: scopeName }} yet.`}
             </p>
             {filter === "all" ? (
               <button
@@ -1290,8 +1342,8 @@ export function MatterTimelineSidebar({
                 <ComposeGlyph />
                 <span>
                   {projectFilter === null
-                    ? gt("New thread")
-                    : gt("New thread in {project}", { project: scopeName })}
+                    ? gt`New thread`
+                    : gt`New thread in ${{ project: scopeName }}`}
                 </span>
               </button>
             ) : null}
@@ -1302,7 +1354,7 @@ export function MatterTimelineSidebar({
                 onClick={() => setProjectFilter(null)}
               >
                 <LayersIcon aria-hidden />
-                <span>{gt("Show all activity")}</span>
+                <span>{gt`Show all activity`}</span>
               </button>
             ) : null}
           </div>
@@ -1331,16 +1383,16 @@ export function MatterTimelineSidebar({
           }
         >
           <GearGlyph />
-          <span>{gt("Settings")}</span>
+          <span>{gt`Settings`}</span>
         </button>
         <ul className="mlf-foot-update">
           <MatterUpdateNotice />
         </ul>
-        <MatterTip label={gt("Keyboard shortcuts")} side="top">
+        <MatterTip label={gt`Keyboard shortcuts`} side="top">
           <button
             type="button"
             className="mts-help"
-            aria-label={gt("Keyboard shortcuts")}
+            aria-label={gt`Keyboard shortcuts`}
             onClick={() => go(() => void navigate({ to: "/settings/keybindings" }))}
           >
             <HelpGlyph />

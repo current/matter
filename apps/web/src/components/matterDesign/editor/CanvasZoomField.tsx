@@ -51,7 +51,7 @@ export function CanvasZoomField({
         ref={input}
         value={value}
         inputMode="decimal"
-        aria-label={gt("Zoom level")}
+        aria-label={gt`Zoom level`}
         className={INSPECTOR_INPUT_CLASS_NAME}
         onFocus={() => {
           setDraft(percentOf(zoom));

@@ -19,7 +19,7 @@ export function useCanvasHandoffPaletteItem(): CommandPaletteActionItem | null {
       "design to code",
       "matter design",
     ],
-    title: gt("Build selected design in code"),
+    title: gt`Build selected design in code`,
     icon: <CodeIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openCanvasHandoff(available);

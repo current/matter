@@ -188,6 +188,35 @@ describe("buildDesignHandoff", () => {
     expect(prompt.text).not.toContain("Design tokens this component reads");
   });
 
+  it("names the frame's breakpoints and carries their rules and the tokens they read", () => {
+    const base = frame();
+    const card = base.layers.nodes[0]! as Extract<DesignLayer, { type: "element" }>;
+    const responsive: DesignFrame = {
+      ...base,
+      breakpoints: [{ name: "Small", width: 320, style: "padding: 8px" }],
+      layers: {
+        ...base.layers,
+        nodes: [
+          {
+            ...card,
+            attributes: { ...card.attributes, "data-bp-style-320": "gap: var(--unused)" },
+          },
+          ...base.layers.nodes.slice(1),
+        ],
+      },
+    };
+    const prompt = buildDesignHandoff(work({}, [responsive]), target, {
+      screenshotAttached: true,
+      now,
+    });
+    expect(prompt.text).toContain(
+      "- Breakpoints: Small 320px; each applies at its width and narrower (the code's @media rules)",
+    );
+    expect(prompt.text).toContain(" * @media (max-width: 320px) {");
+    expect(prompt.text).toContain(" *   .bp-1 { gap: var(--unused) !important }");
+    expect(prompt.text).toContain("Design tokens it reads (4), as plain CSS:");
+  });
+
   it("names the layer and exports only its subtree", () => {
     const prompt = buildDesignHandoff(
       work(),

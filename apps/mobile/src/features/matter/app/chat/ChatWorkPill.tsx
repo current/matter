@@ -1,0 +1,424 @@
+import { useNavigation } from "@react-navigation/native";
+import {
+  deriveMatterWhisperRows,
+  deriveMatterWhisperSegments,
+  isMatterWhisperActive,
+  oldestMatterWhisperStart,
+  uniqueMatterWhisperAgents,
+  type MatterWhisperRow,
+  type MatterWhisperSegmentKind,
+  type MatterWhisperSegments,
+} from "@t3tools/client-runtime/matter/whisper";
+import type {
+  EnvironmentId,
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2Subagent,
+  ServerProvider,
+  ThreadId,
+} from "@t3tools/contracts";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import type { SFSymbol } from "expo-symbols";
+import { useGT, useMessages, plural, part } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type ColorValue,
+} from "react-native";
+import Animated, { LinearTransition, ReduceMotion } from "react-native-reanimated";
+
+import { ProviderIcon } from "../../../../components/ProviderIcon";
+import { useEnvironmentQuery } from "../../../../state/query";
+import { previewEnvironment } from "../../../../state/preview";
+import { serverEnvironment } from "../../../../state/server";
+import { openSettings } from "../../../settings/settings-navigation";
+import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
+import { ComposerFold } from "../composer/ComposerFold";
+import { COMPOSER_SPRING } from "../composer/composerMotion";
+import { composerCircleLook } from "../composer/composerLogic";
+import { useComposerQuietInk } from "../composer/ComposerRow";
+import { GlassSurface } from "../ui/GlassSurface";
+import { tapHaptic } from "../ui/haptics";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
+
+// A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
+// segments keep 44pt targets through their slop.
+const PILL_HEIGHT = 36;
+const SEGMENT_SLOP = { top: (MatterSpace.hit - PILL_HEIGHT) / 2, bottom: 4 } as const;
+const STOP_DISC = 26;
+const MAX_AVATARS = 3;
+// A segment arriving or leaving resizes the capsule on the composer's spring.
+const RESIZE = LinearTransition.springify()
+  .duration(COMPOSER_SPRING.duration)
+  .dampingRatio(COMPOSER_SPRING.dampingRatio)
+  .reduceMotion(ReduceMotion.System);
+
+interface PillContent {
+  readonly summary: MatterWhisperSegments;
+  readonly serverPorts: ReadonlyArray<number>;
+  readonly canStop: boolean;
+}
+
+/**
+ * It folds in and out inside the dock's measured height, so the transcript moves with it, and
+ * keeps its last counts drawn while it folds away. What counts as running is decided in
+ * `@t3tools/client-runtime/matter/whisper`.
+ */
+export function ChatWorkPill(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly subagents: ReadonlyArray<OrchestrationV2Subagent>;
+  readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
+  readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
+}) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
+  const serversQuery = useEnvironmentQuery(
+    previewEnvironment.discoveredServers({ environmentId: props.environmentId, input: {} }),
+  );
+  const tasksQuery = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
+  );
+  const servers = (serversQuery.data?.servers ?? []).filter(
+    (server) =>
+      server.terminal?.threadId === props.threadId || server.agent?.threadId === props.threadId,
+  );
+  const runningAutomations = (tasksQuery.data?.tasks ?? []).filter(
+    (task) => task.threadId === props.threadId && task.lastRunStatus === "running",
+  ).length;
+  const rows = deriveMatterWhisperRows({
+    subagents: props.subagents,
+    backgroundTasks: props.backgroundTasks,
+    fallbackTitle: gt`Subagent`,
+  });
+  const active = isMatterWhisperActive({
+    rowCount: rows.length,
+    serverCount: servers.length,
+    runningAutomationCount: runningAutomations,
+  });
+  const current: PillContent | null = active
+    ? {
+        summary: deriveMatterWhisperSegments({
+          rows,
+          serverCount: servers.length,
+          runningAutomationCount: runningAutomations,
+        }),
+        serverPorts: servers.map((server) => server.port),
+        canStop: props.backgroundTasks.length > 0,
+      }
+    : null;
+  // The last work stays drawn while the capsule folds away.
+  const [shown, setShown] = useState(current);
+  if (current !== null && (shown === null || pillKey(current) !== pillKey(shown))) {
+    setShown(current);
+  }
+  const content = current ?? shown;
+
+  return (
+    <ComposerFold open={active} anchor="bottom">
+      {content === null ? null : (
+        <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
+          <PillCapsule {...props} content={content} />
+        </View>
+      )}
+    </ComposerFold>
+  );
+}
+
+/** What the capsule draws; equal keys draw the same capsule. */
+function pillKey(content: PillContent): string {
+  const { summary } = content;
+  return JSON.stringify([
+    summary.segments,
+    summary.agents.map((row) => [row.key, row.driver, row.providerInstanceId, row.startedAtMs]),
+    summary.commands.length,
+    summary.runningAutomationCount,
+    content.serverPorts,
+    content.canStop,
+  ]);
+}
+
+function PillCapsule(
+  props: Parameters<typeof ChatWorkPill>[0] & { readonly content: PillContent },
+) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const dark = useColorScheme() === "dark";
+  const { summary, serverPorts, canStop } = props.content;
+  const target = { environmentId: props.environmentId, threadId: props.threadId };
+  const open = (segment: MatterWhisperSegmentKind) => {
+    Keyboard.dismiss();
+    if (segment === "agents" && props.subagents.length > 0) {
+      navigation.navigate("ThreadAgents", target);
+    } else if (segment === "agents" || segment === "commands") {
+      navigation.navigate("ThreadBackgroundWork", target);
+    } else if (segment === "servers") {
+      navigation.navigate("ThreadBrowserPreview", target);
+    } else {
+      openSettings(navigation, "SettingsScheduledTasks");
+    }
+  };
+  const oldestAgent = oldestMatterWhisperStart(summary.agents);
+  const solo = summary.segments.length === 1;
+  const stopLook = composerCircleLook({
+    kind: "stop",
+    disabled: props.stop.pending,
+    busy: false,
+    dark,
+  });
+
+  const segment = (kind: MatterWhisperSegmentKind, index: number) => {
+    const divided = index > 0;
+    if (kind === "agents") {
+      const count = summary.agents.length;
+      return (
+        <Segment
+          key={kind}
+          divided={divided}
+          accessibilityLabel={gt`${plural(
+            { count },
+            { one: part`${{ count }} agent running`, other: part`${{ count }} agents running` },
+          )}`}
+          accessibilityHint={gt`Opens this thread's agents`}
+          onPress={() => open(kind)}
+        >
+          <AgentStack rows={summary.agents} providers={props.providers} />
+          <Count>
+            {gt`${plural(
+              { count },
+              { one: part`${{ count }} agent`, other: part`${{ count }} agents` },
+            )}`}
+          </Count>
+          {oldestAgent === null ? null : <Elapsed startedAtMs={oldestAgent} />}
+        </Segment>
+      );
+    }
+    if (kind === "commands") {
+      const count = summary.commands.length;
+      return (
+        <Segment
+          key={kind}
+          divided={divided}
+          accessibilityLabel={gt`${plural(
+            { count },
+            {
+              one: part`${{ count }} background command`,
+              other: part`${{ count }} background commands`,
+            },
+          )}`}
+          accessibilityHint={gt`Opens this thread's background work`}
+          onPress={() => open(kind)}
+        >
+          <Glyph name="terminal" />
+          <Count>{solo ? gt`${{ count }} running` : String(count)}</Count>
+        </Segment>
+      );
+    }
+    if (kind === "servers") {
+      const count = serverPorts.length;
+      return (
+        <Segment
+          key={kind}
+          divided={divided}
+          accessibilityLabel={gt`Servers on ports ${{ ports: serverPorts.join(", ") }}`}
+          accessibilityHint={gt`Opens the browser preview`}
+          onPress={() => open(kind)}
+        >
+          <Glyph name="globe" color={MatterColors.green} />
+          <Count>
+            {solo
+              ? gt`${plural(
+                  { count },
+                  { one: part`${{ count }} server`, other: part`${{ count }} servers` },
+                )}`
+              : String(count)}
+          </Count>
+        </Segment>
+      );
+    }
+    const count = summary.runningAutomationCount;
+    return (
+      <Segment
+        key={kind}
+        divided={divided}
+        accessibilityLabel={gt`${plural(
+          { count },
+          {
+            one: part`${{ count }} automation running`,
+            other: part`${{ count }} automations running`,
+          },
+        )}`}
+        accessibilityHint={gt`Opens scheduled tasks`}
+        onPress={() => open(kind)}
+      >
+        <Glyph name="calendar.badge.clock" />
+        <Count>{String(count)}</Count>
+      </Segment>
+    );
+  };
+
+  return (
+    <Animated.View layout={RESIZE} style={styles.shadow}>
+      <GlassSurface interactive style={styles.capsule}>
+        <View style={styles.row}>
+          {summary.segments.map(segment)}
+          {canStop && props.stop.enabled ? (
+            <Animated.View layout={RESIZE} style={styles.stopSlot}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={props.stop.pending ? gt`Stopping...` : gt`Stop background work`}
+                accessibilityState={{ disabled: props.stop.pending, busy: props.stop.pending }}
+                disabled={props.stop.pending}
+                hitSlop={{ top: 9, bottom: 9, left: 6, right: 9 }}
+                onPress={() => {
+                  tapHaptic();
+                  props.stop.run();
+                }}
+                style={({ pressed }) => [
+                  styles.stop,
+                  { backgroundColor: stopLook.fill, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <MSymbol name="stop.fill" size={10} tintColor={stopLook.ink} />
+              </Pressable>
+            </Animated.View>
+          ) : null}
+        </View>
+      </GlassSurface>
+    </Animated.View>
+  );
+}
+
+function Segment(props: {
+  readonly divided: boolean;
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint?: string;
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Animated.View layout={RESIZE} style={styles.segmentSlot}>
+      {props.divided ? <View style={styles.divider} /> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityHint={props.accessibilityHint}
+        hitSlop={SEGMENT_SLOP}
+        onPress={props.onPress}
+        style={({ pressed }) => [styles.segment, { opacity: pressed ? 0.55 : 1 }]}
+      >
+        {props.children}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function Glyph(props: { readonly name: SFSymbol; readonly color?: ColorValue }) {
+  const quietInk = useComposerQuietInk();
+  return (
+    <MSymbol name={props.name} size={13} weight="medium" tintColor={props.color ?? quietInk} />
+  );
+}
+
+function Count(props: { readonly children: ReactNode }) {
+  return (
+    <MText variant="subheadline" weight="500" tabular numberOfLines={1} maxFontSizeMultiplier={1.6}>
+      {props.children}
+    </MText>
+  );
+}
+
+/** Ticks alone, so the capsule around it doesn't re-render every second. */
+function Elapsed(props: { readonly startedAtMs: number }) {
+  const messages = useMessages();
+  const quietInk = useComposerQuietInk();
+  const nowMs = useVisibleSecondClock(true);
+  const elapsed = Math.max(0, nowMs - props.startedAtMs);
+  if (elapsed < 1000) return null;
+  return (
+    <MText
+      variant="footnote"
+      tabular
+      numberOfLines={1}
+      maxFontSizeMultiplier={1.6}
+      // Centred beside the 15pt count, the smaller face's baseline would sit a point high.
+      style={{ color: quietInk, marginTop: 1 }}
+    >
+      {formatDuration(elapsed, messages)}
+    </MText>
+  );
+}
+
+/** Who is working, one mark per agent kind, overlapping like a stack of discs. */
+function AgentStack(props: {
+  readonly rows: ReadonlyArray<MatterWhisperRow>;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+}) {
+  const providerOf = (row: MatterWhisperRow) =>
+    props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
+  const driverOf = (row: MatterWhisperRow) => row.driver ?? providerOf(row)?.driver ?? null;
+  const shown = uniqueMatterWhisperAgents(props.rows, (row) => driverOf(row) ?? "agent").slice(
+    0,
+    MAX_AVATARS,
+  );
+  return (
+    <View style={styles.stack} accessibilityElementsHidden>
+      {shown.map((row, index) => {
+        const driver = driverOf(row);
+        return (
+          <View
+            key={row.key}
+            style={[styles.avatar, { zIndex: shown.length - index }, index > 0 && styles.overlap]}
+          >
+            {driver === null ? (
+              <Glyph name="person.2" />
+            ) : (
+              <ProviderIcon provider={driver} iconUrl={providerOf(row)?.iconUrl} size={14} />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  lane: { flexDirection: "row", paddingBottom: 8 },
+  shadow: { borderRadius: PILL_HEIGHT / 2, boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.06)" },
+  capsule: { borderRadius: PILL_HEIGHT / 2, borderCurve: "continuous" },
+  row: { flexDirection: "row", alignItems: "center", minHeight: PILL_HEIGHT, paddingHorizontal: 4 },
+  segmentSlot: { flexDirection: "row", alignItems: "center" },
+  segment: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: PILL_HEIGHT,
+    paddingHorizontal: 10,
+  },
+  divider: { width: StyleSheet.hairlineWidth, height: 16, backgroundColor: MatterColors.separator },
+  stopSlot: { paddingLeft: 2, paddingRight: 1 },
+  stop: {
+    width: STOP_DISC,
+    height: STOP_DISC,
+    borderRadius: STOP_DISC / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stack: { flexDirection: "row", alignItems: "center" },
+  avatar: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: MatterColors.groupedCell,
+  },
+  overlap: { marginLeft: -6 },
+});

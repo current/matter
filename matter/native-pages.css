@@ -1,0 +1,272 @@
+/* Native Mac: page chrome and full-page empty states, scoped under html[data-matter-native].
+
+   Page headers sit in the shell's 38pt top row, like a Mac window's toolbar, beside the chat
+   header's thread ribbon; their buttons are chips of the ribbon's shape in the kit's fill, and an inset page's actions end
+   in a toolbar separator before Close, as the ribbon does before the panel toggles. A page with
+   nothing to show is a ContentUnavailableView: a large faint glyph, a title, one line of copy.
+   The first-run hero keeps the draft hero's display type, so both read as one sentence. */
+
+/* ---------- Page toolbar ---------- */
+
+/* Outline and text ghost buttons (and the menus they open) and selects in a page header or a
+   list's toolbar become toolbar chips (native-mac.css draws them), so every page's actions share one
+   style; icon-only ghost buttons (Close, Refresh) stay bare, and tinted ghosts keep their tone.
+   A select sizes to its value, as a toolbar pop-up button does, instead of taking the row's
+   width from the title. A list toolbar's chips match its search field's height. */
+html[data-matter-native] :is([data-workspace-page-header], [data-matter-work-toolbar]) {
+  --mla-chip-h: 26px;
+}
+html[data-matter-native] [data-matter-work-toolbar] {
+  --mla-chip-h: 28px;
+}
+/* In the top row a page header's chips take the thread ribbon's lighter fill (--mr-chip and
+   --mr-chip-hover in thread-ribbon.css), so both toolbars of the row read alike; its segmented
+   controls and a list toolbar keep the kit's fill, level with the page's other tracks and fields. */
+html[data-matter-native]
+  [data-workspace-page-header]
+  :is(
+    [data-slot="button"],
+    [data-slot="menu-trigger"],
+    [data-slot="tooltip-trigger"],
+    [data-slot="select-trigger"]
+  ) {
+  --mk-fill: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  --mk-fill-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  ) {
+  height: var(--mla-chip-h);
+  min-height: var(--mla-chip-h);
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+/* Icon-only buttons stay square at the chip's height. */
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  [data-variant="outline"][data-size^="icon"]:is(
+    [data-slot="button"],
+    [data-slot="menu-trigger"],
+    [data-slot="tooltip-trigger"]
+  ) {
+  width: var(--mla-chip-h);
+  padding-inline: 0;
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"]) {
+  width: auto;
+  min-width: 0;
+  max-width: 220px;
+  flex: none;
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  )::before {
+  display: none;
+}
+html[data-matter-native]
+  :is([data-workspace-page-header], [data-matter-work-toolbar])
+  :is(
+    :is(
+      [data-variant="outline"],
+      [data-variant="ghost"]:not([data-size]),
+      [data-variant="ghost-muted"]:not([data-size])
+    ):is([data-slot="button"], [data-slot="menu-trigger"], [data-slot="tooltip-trigger"]),
+    [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
+  )
+  svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mla-ink-2);
+}
+
+/* Usage's header collapses its path the way NSPathControl does, leading items first, so neither
+   pop-up is ever cut to "All en…": the page crumb goes (kept for screen readers), then the
+   environment pop-up shows only its glyph, then the provider pop-up does too, its value kept as
+   the button's name. Each width is the path's natural width plus the controls after it; Cost and
+   Tokens add a period pop-up, so their steps come sooner. The clip is a backstop; its margin
+   keeps crumb focus rings. */
+html[data-matter-native] [data-workspace-page-header] [data-slot="workspace-breadcrumb"] {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+@container usage-header (width < 31.25rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-crumb: collapse;
+  }
+}
+@container usage-header (width < 27.5rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-environment: collapse;
+  }
+}
+@container usage-header (width < 21.75rem) {
+  html[data-matter-native] [data-matter-usage-header="usage"] {
+    --mla-usage-provider: collapse;
+  }
+}
+@container usage-header (width < 26.75rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-crumb: collapse;
+  }
+}
+@container usage-header (width < 22.75rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-environment: collapse;
+  }
+}
+@container usage-header (width < 17.25rem) {
+  html[data-matter-native] [data-matter-usage-header="limits"] {
+    --mla-usage-provider: collapse;
+  }
+}
+@container style(--mla-usage-crumb: collapse) {
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child:not(:only-child) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li:first-child + li[aria-hidden] {
+    display: none;
+  }
+}
+@container style(--mla-usage-environment: collapse) {
+  html[data-matter-native] [data-matter-usage-filter-glyph="environment"] {
+    display: block;
+  }
+  /* The crumb's 40px floor would leave a gap after the glyph button, before the separator. */
+  html[data-matter-native]
+    [data-slot="workspace-breadcrumb"]
+    li:has([data-matter-usage-filter-glyph="environment"]) {
+    min-width: 0;
+  }
+  html[data-matter-native] [data-matter-usage-filter-label="environment"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* With both pop-ups down to glyphs, the path is two glyph buttons, so its separators go. */
+@container style(--mla-usage-provider: collapse) {
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] > ol {
+    gap: 8px;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li {
+    min-width: 0;
+  }
+  html[data-matter-native] [data-slot="workspace-breadcrumb"] li[aria-hidden] {
+    display: none;
+  }
+  html[data-matter-native] [data-matter-usage-filter-glyph="provider"] {
+    display: block;
+  }
+  html[data-matter-native] [data-matter-usage-filter-label="provider"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+html[data-matter-native] [data-matter-usage-filter-glyph] {
+  flex: none;
+  color: var(--mla-ink-2);
+}
+
+/* An empty actions slot (a canvas still loading) leaves Close alone. */
+html[data-matter-native] :empty + [data-matter-toolbar-separator] {
+  display: none;
+}
+html[data-matter-native] [data-matter-toolbar-separator] {
+  width: 1px;
+  height: 16px;
+  margin-inline: 4px 2px;
+  background: var(--mk-line);
+}
+/* After actions kept in the breadcrumb (Usage), the header's 12px gap stands in for the actions
+   row's 4px, so the separator keeps the same 8px from the last action. */
+html[data-matter-native] [data-matter-toolbar-separator]:first-child {
+  margin-inline-start: -4px;
+}
+
+/* ---------- Content unavailable ---------- */
+
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-header"] {
+  max-width: 440px;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-media"] {
+  margin-bottom: 12px;
+}
+html[data-matter-native]
+  [data-matter-content-unavailable]
+  [data-slot="empty-media"]
+  > :not([aria-hidden]) {
+  width: auto;
+  height: auto;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-media"] svg {
+  width: 34px;
+  height: 34px;
+  color: var(--mk-faint);
+}
+html[data-matter-native] [data-matter-content-unavailable="warning"] [data-slot="empty-media"] svg {
+  color: var(--warning);
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-title"] {
+  color: var(--mla-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+}
+html[data-matter-native] [data-matter-content-unavailable] [data-slot="empty-description"] {
+  max-width: 400px;
+  margin-top: 4px;
+  color: var(--mla-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Setup steps under a ContentUnavailableView: each numeral sits on its step's first line (a
+   label, or a button's label), and the column is wide enough to show the install commands
+   whole. */
+html[data-matter-native] [data-matter-setup-step] {
+  align-items: baseline;
+}
+html[data-matter-native]
+  [data-matter-content-unavailable]
+  [data-slot="empty-content"]:has([data-matter-setup-step]) {
+  max-width: 480px;
+}
+
+/* ---------- First-run hero ---------- */
+
+/* DraftHeroProjectHeading's display type (`font-normal tracking-tight`). */
+html[data-matter-native] [data-slot="empty"][data-size="hero"] [data-slot="empty-title"] {
+  font-weight: var(--font-weight-normal, 400);
+  letter-spacing: var(--tracking-tight, -0.025em);
+}

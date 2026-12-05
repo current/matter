@@ -205,6 +205,75 @@ describe("instances", () => {
   });
 });
 
+describe("instances at breakpoints", () => {
+  /** The work with one layer's attributes replaced, in frame `index` of its page. */
+  const withAttributes = (
+    work: CanvasWork,
+    index: number,
+    id: string,
+    attributes: Record<string, string>,
+  ): CanvasWork => {
+    const page = work.pages[0]!;
+    return {
+      ...work,
+      pages: [
+        {
+          ...page,
+          frames: page.frames.map((item, at) =>
+            at !== index
+              ? item
+              : {
+                  ...item,
+                  revision: item.revision + 1,
+                  layers: {
+                    ...item.layers,
+                    nodes: item.layers.nodes.map((node) =>
+                      node.id === id && node.type === "element" ? { ...node, attributes } : node,
+                    ),
+                  },
+                },
+          ),
+        },
+      ],
+    };
+  };
+  const layerOf = (work: CanvasWork, index: number, id: string) =>
+    work.pages[0]!.frames[index]!.layers.nodes.find((node) => node.id === id);
+
+  it("keeps an instance's own override properties and takes the rest from the main", () => {
+    const { work: base, rootId } = workWithInstance("Publish");
+    const root = layerOf(base, 1, rootId);
+    if (root?.type !== "element") throw new Error("no instance root");
+    const work = withAttributes(base, 1, rootId, {
+      ...root.attributes,
+      "data-bp-style-390": "padding:4px;left:0",
+    });
+    const screen = work.pages[0]!.frames[1]!;
+    expect(
+      designInstanceOverrides(
+        { nodes: new Map(screen.layers.nodes.map((node) => [node.id, node])), rootId },
+        { nodes: new Map(mainNodes.map((node) => [node.id, node])), rootId: "btn" },
+      ),
+    ).toEqual([
+      { kind: "style", key: "btn", property: "padding", value: "4px", breakpoint: 390 },
+      { kind: "text", key: "lbl", index: 0, text: "Publish" },
+    ]);
+
+    const edited = withAttributes(work, 0, "btn", {
+      style: "padding:8px;background:#111;color:#fff",
+      "data-bp-style-390": "padding:6px;color:red",
+      "data-bp-style-768": "padding:7px",
+    });
+    const synced = syncDesignComponents(work, edited, newId);
+    const after = layerOf(synced.work, 1, rootId);
+    expect(after?.type === "element" && after.attributes).toMatchObject({
+      // The instance's padding at 390 wins; colour comes from the main; its placement stays.
+      "data-bp-style-390": "padding:4px;color:red;left:0",
+      "data-bp-style-768": "padding:7px",
+    });
+  });
+});
+
 describe("code export with components", () => {
   it("imports a main's shaders and writes its motion beside the component", () => {
     const { work } = workWithInstance("Publish");

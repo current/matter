@@ -3,7 +3,9 @@ import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
   DESIGN_CANVAS_MAX_FRAMES,
   CanvasTokenModeId,
+  DESIGN_FRAME_MAX_BREAKPOINTS,
   DesignFrame,
+  DesignFrameBreakpoint,
   DesignFrameHeight,
   DesignFrameHeightMode,
   DesignLayoutGrid,
@@ -656,6 +658,22 @@ export const CanvasFrameLayoutPatch = Schema.Struct({
   flowStart: Schema.optional(Schema.Boolean),
   /** Links the frame to its page in the running app; null clears the link. */
   liveUrl: Schema.optional(Schema.NullOr(DesignFrameLiveUrl)),
+  /**
+   * Replaces the frame's breakpoints (null or empty removes them all). An entry with
+   * `previousWidth` is that existing breakpoint moved to `width`: its overrides move with it.
+   * Overrides of a breakpoint left out are deleted.
+   */
+  breakpoints: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({
+          name: DesignFrameBreakpoint.fields.name,
+          width: DesignFrameWidth,
+          previousWidth: Schema.optional(DesignFrameWidth),
+        }),
+      ).check(Schema.isMaxLength(DESIGN_FRAME_MAX_BREAKPOINTS)),
+    ),
+  ),
 });
 export type CanvasFrameLayoutPatch = typeof CanvasFrameLayoutPatch.Type;
 export const CanvasPageLayoutInput = Schema.Struct({
@@ -972,6 +990,11 @@ export const CanvasStreamEvent = Schema.Union([
     format: Schema.optional(Schema.Literal("jpeg")),
     /** Paint the frame's motion at this time (ms); without it, the still design. */
     time: Schema.optional(CanvasMotionTime),
+    /**
+     * Lay `frameId` out at this width, one of its breakpoints (screenshots, measures, exports
+     * and video alike); without it, the frame's own width.
+     */
+    width: Schema.optional(DesignFrameWidth),
     /** Answer with a video of the frame's motion (needs `frameId`) instead of an image. */
     video: Schema.optional(
       Schema.Struct({
@@ -1091,7 +1114,12 @@ export const CanvasChatSelectionInput = Schema.Struct({
   workId: CanvasId,
   pageId: CanvasId,
   items: Schema.Array(
-    Schema.Struct({ frameId: DesignFrameId, layerId: Schema.NullOr(DesignLayerId) }),
+    Schema.Struct({
+      frameId: DesignFrameId,
+      layerId: Schema.NullOr(DesignLayerId),
+      /** The breakpoint view it was selected in; absent for the frame's own width. */
+      breakpoint: Schema.optional(DesignFrameWidth),
+    }),
   ).check(Schema.isMaxLength(50)),
 });
 export type CanvasChatSelectionInput = typeof CanvasChatSelectionInput.Type;

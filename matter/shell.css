@@ -21,6 +21,33 @@
 @import "./design-editor.css";
 @import "./design-inspector.css";
 @import "./native-mac.css";
+@import "./native-settings.css";
+@import "./native-panel.css";
+@import "./native-messages.css";
+@import "./native-overlays.css";
+@import "./native-pages.css";
+@import "./native-chatchrome.css";
+@import "./native-worklog.css";
+@import "./native-chatheader.css";
+@import "./native-lifecycle.css";
+@import "./native-pages-work.css";
+@import "./native-pages-account.css";
+@import "./native-pr-review.css";
+@import "./native-threaddetails.css";
+@import "./native-git.css";
+@import "./native-shell.css";
+@import "./native-files.css";
+@import "./native-threadheader.css";
+@import "./native-settings-3.css";
+@import "./native-sidebar.css";
+@import "./native-timeline.css";
+@import "./native-subagents.css";
+@import "./native-settings-4.css";
+@import "./native-sidebar-rows.css";
+@import "./native-settings-5.css";
+@import "./native-sharing.css";
+@import "./native-composer-extras.css";
+@import "./native-contrast.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
    others drop it. Shadow and Frost lay a sticky strip over the scroller's top edge whose net height
@@ -486,10 +513,30 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     inset-inline-end: max(0px, 100% - var(--chat-lane-clamp-width));
   }
 
-  [data-sidebar-state="collapsed"] > [data-slot="sidebar-inset"] {
-    /* Clear traffic lights (89pt inset) + sidebar toggle + Matter wordmark + history chevrons (~194pt). */
-    --workspace-titlebar-content-left: 204px;
+  /* `main:where()`, not a bare [data-slot]: Blink invalidates by the subject's attribute name, so
+     that would restyle every [data-slot] element on each sidebar toggle. */
+  [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"]) {
     margin-inline-start: var(--matter-shell-gap);
+  }
+
+  /* Clear traffic lights + toggle + wordmark + history chevrons (~194pt) on the headers that read
+     it (a new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS element needs adding). */
+  [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"])
+    :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+    --workspace-titlebar-content-left: 204px;
+  }
+
+  /* Held while expanded too, where the headers don't read it, so a toggle doesn't change it: a
+     changed custom property restyles each header's subtree. 48rem because their max-md read is
+     rem-based (a larger browser font size moves it past 768px). */
+  @media (min-width: 48rem) {
+    [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
+      > main:where([data-slot="sidebar-inset"])
+      :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+      --workspace-titlebar-content-left: 204px;
+    }
   }
 
   /* The closed sidebar's titlebar row (MatterCollapsedSidebarHeader). Narrow when closed so it
@@ -512,7 +559,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   [data-slot="sidebar-inner"]
-    :is([data-matter-sidebar-layout="inbox"], [data-matter-sidebar-layout="timeline"])
+    [data-matter-sidebar-layout]
     .drag-region
     div:has(> button > svg.lucide-arrow-left) {
     margin-inline-start: var(--workspace-titlebar-content-left);
@@ -582,9 +629,9 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
 
   /* Right panels, the terminal drawer and the docked details card slide on the sidebar's curve.
      panelAnimations.ts turns upstream's panel animations on; data-panel-animations is off for
-     the first frames of a navigation, so switching threads doesn't replay these. */
-  [data-panel-animations="true"]
-    :is([data-preview-panel-mode], div:has(> div > [data-terminal-owner="drawer"])) {
+     the first frames of a navigation, so switching threads doesn't replay these. The drawer's
+     wrapper is marked (data-matter-terminal-drawer) rather than found with :has(). */
+  [data-panel-animations="true"] :is([data-preview-panel-mode], [data-matter-terminal-drawer]) {
     transition-timing-function: var(--matter-sidebar-ease);
   }
 
@@ -593,7 +640,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   /* The drawer rises from the bottom edge instead of unrolling from its header. */
-  [data-panel-animations="true"] div:has(> [data-terminal-owner="drawer"]) {
+  [data-panel-animations="true"] [data-matter-terminal-drawer] > div {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;

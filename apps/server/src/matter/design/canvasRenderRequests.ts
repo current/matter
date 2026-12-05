@@ -111,6 +111,8 @@ export function requestCanvasRender(
     scale?: 1 | 2;
     format?: "jpeg";
     time?: number;
+    /** Lay the frame out at this breakpoint width. */
+    width?: number;
   },
   signal?: AbortSignal,
 ): Promise<RenderResult> {
@@ -148,6 +150,7 @@ export function requestCanvasVideo(
     layerId?: string;
     maxSide: number;
     scale?: 1 | 2;
+    width?: number;
     video: { format: CanvasVideoFormat; durationMs?: number; fps?: 24 | 30 | 60 };
   },
   signal?: AbortSignal,
@@ -188,6 +191,8 @@ export function requestCanvasMeasure(
     frameId: string;
     layerIds: readonly string[];
     styles?: boolean;
+    /** Lay the frame out at this breakpoint width. */
+    width?: number;
   },
   signal?: AbortSignal,
   timeoutMs = CANVAS_MEASURE_TIMEOUT_MS,
@@ -200,6 +205,7 @@ export function requestCanvasMeasure(
       pageId: input.pageId,
       frameId: input.frameId,
       maxSide: 64,
+      ...(input.width === undefined ? {} : { width: input.width }),
       measure: { layerIds: [...wanted], ...(input.styles ? { styles: true } : {}) },
     },
     {
@@ -222,7 +228,8 @@ export function requestCanvasMeasure(
 /** A frame's content height, laid out by an open window with an automatic height. */
 export function requestCanvasContentHeight(
   publish: (event: RenderEvent) => void,
-  input: { workId: string; pageId: string; frameId: string },
+  /** With `width`, laid out at that breakpoint width. */
+  input: { workId: string; pageId: string; frameId: string; width?: number },
   signal?: AbortSignal,
 ): Promise<number> {
   return requestFromWindow(
@@ -251,10 +258,11 @@ export type CanvasExportFile = Extract<Answer, { file: string }>;
  */
 export function requestCanvasExport(
   publish: (event: RenderEvent) => void,
-  input: { workId: string; pageId: string } & ExportRequest,
+  /** With `width`, the one target frame laid out at that breakpoint width. */
+  input: { workId: string; pageId: string; width?: number } & ExportRequest,
   signal?: AbortSignal,
 ): Promise<CanvasExportFile> {
-  const { workId, pageId, ...request } = input;
+  const { workId, pageId, width, ...request } = input;
   const [first] = request.targets;
   return requestFromWindow(
     publish,
@@ -263,6 +271,7 @@ export function requestCanvasExport(
       pageId,
       frameId: first?.frameId ?? null,
       ...(first?.layerId !== undefined ? { layerId: first.layerId } : {}),
+      ...(width === undefined ? {} : { width }),
       maxSide: 4096,
       export: request,
     },

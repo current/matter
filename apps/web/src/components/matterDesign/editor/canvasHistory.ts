@@ -13,6 +13,7 @@ import {
   designLayerSubtree,
   designStyleKey,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
+import { designBreakpointStyleAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import { selectionKey, type CanvasSelectionItem } from "../canvasStores";
 
 /** A change the editor can send and later invert. Only the user's own changes are recorded. */
@@ -139,11 +140,18 @@ export function invertEdit(
       case "set_styles": {
         const node = layerOf(layers, operation.nodeId);
         if (node?.type !== "element") break;
+        const { breakpoint } = operation;
         // Per property, so undo never discards what an agent changed on the same layer since.
         inverse.unshift({
           type: "set_styles",
           nodeId: node.id,
-          styles: invertStylePatch(node.attributes.style ?? "", operation.styles),
+          styles: invertStylePatch(
+            (breakpoint === undefined
+              ? node.attributes.style
+              : node.attributes[designBreakpointStyleAttribute(breakpoint)]) ?? "",
+            operation.styles,
+          ),
+          ...(breakpoint === undefined ? {} : { breakpoint }),
         });
         break;
       }
@@ -160,9 +168,16 @@ export function invertEdit(
         break;
       }
       case "set_frame_styles": {
+        const { breakpoint } = operation;
         inverse.unshift({
           type: "set_frame_styles",
-          styles: invertStylePatch(frame.style ?? "", operation.styles),
+          styles: invertStylePatch(
+            (breakpoint === undefined
+              ? frame.style
+              : frame.breakpoints?.find((item) => item.width === breakpoint)?.style) ?? "",
+            operation.styles,
+          ),
+          ...(breakpoint === undefined ? {} : { breakpoint }),
         });
         break;
       }
@@ -318,31 +333,44 @@ export function invertLayout(
 ): CanvasChange[] {
   const removed = new Set(patches.filter((patch) => patch.remove).map((patch) => patch.id));
   if (removed.size > 0) return restoreRemovedFrames(page, removed);
+  // A breakpoint change moves or deletes overrides on the frame's layers: undo puts the frame
+  // back whole, overrides included.
+  const rebreakpointed = page.frames.filter((frame) =>
+    patches.some((patch) => patch.id === frame.id && patch.breakpoints !== undefined),
+  );
+  const frames = patches.flatMap((patch) => {
+    const frame = page.frames.find((item) => item.id === patch.id);
+    if (!frame || patch.breakpoints !== undefined) return [];
+    return [
+      {
+        id: frame.id,
+        ...(patch.x !== undefined ? { x: frame.x } : {}),
+        ...(patch.y !== undefined ? { y: frame.y } : {}),
+        ...(patch.width !== undefined ? { width: frame.width } : {}),
+        ...(patch.height !== undefined ? { height: frame.height } : {}),
+        ...(patch.title !== undefined ? { title: frame.title } : {}),
+        ...(patch.hidden !== undefined ? { hidden: frame.hidden === true } : {}),
+        ...(patch.locked !== undefined ? { locked: frame.locked === true } : {}),
+        ...(patch.layoutGrid !== undefined ? { layoutGrid: frame.layoutGrid ?? null } : {}),
+        ...(patch.tokenMode !== undefined ? { tokenMode: frame.tokenMode ?? null } : {}),
+        ...(patch.flowStart !== undefined ? { flowStart: frame.flowStart === true } : {}),
+        ...(patch.liveUrl !== undefined ? { liveUrl: frame.liveUrl ?? null } : {}),
+      },
+    ];
+  });
   return [
-    {
-      kind: "layout",
-      ...(order ? { order: page.frames.map((frame) => frame.id) } : {}),
-      frames: patches.flatMap((patch) => {
-        const frame = page.frames.find((item) => item.id === patch.id);
-        if (!frame) return [];
-        return [
+    ...(rebreakpointed.length
+      ? [{ kind: "restore" as const, frames: rebreakpointed, removeFrameIds: [] }]
+      : []),
+    ...(frames.length || order || !rebreakpointed.length
+      ? [
           {
-            id: frame.id,
-            ...(patch.x !== undefined ? { x: frame.x } : {}),
-            ...(patch.y !== undefined ? { y: frame.y } : {}),
-            ...(patch.width !== undefined ? { width: frame.width } : {}),
-            ...(patch.height !== undefined ? { height: frame.height } : {}),
-            ...(patch.title !== undefined ? { title: frame.title } : {}),
-            ...(patch.hidden !== undefined ? { hidden: frame.hidden === true } : {}),
-            ...(patch.locked !== undefined ? { locked: frame.locked === true } : {}),
-            ...(patch.layoutGrid !== undefined ? { layoutGrid: frame.layoutGrid ?? null } : {}),
-            ...(patch.tokenMode !== undefined ? { tokenMode: frame.tokenMode ?? null } : {}),
-            ...(patch.flowStart !== undefined ? { flowStart: frame.flowStart === true } : {}),
-            ...(patch.liveUrl !== undefined ? { liveUrl: frame.liveUrl ?? null } : {}),
+            kind: "layout" as const,
+            ...(order ? { order: page.frames.map((frame) => frame.id) } : {}),
+            frames,
           },
-        ];
-      }),
-    },
+        ]
+      : []),
   ];
 }
 

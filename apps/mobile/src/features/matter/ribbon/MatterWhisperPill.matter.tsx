@@ -16,7 +16,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode } from "react";
 import { Keyboard, Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
@@ -175,7 +175,7 @@ export function MatterWhisperPill(props: {
   const rows = deriveMatterWhisperRows({
     subagents: props.subagents,
     backgroundTasks: props.backgroundTasks,
-    fallbackTitle: gt("Subagent"),
+    fallbackTitle: gt`Subagent`,
   });
   const summary = deriveMatterWhisperSegments({
     rows,
@@ -222,15 +222,15 @@ export function MatterWhisperPill(props: {
         <Segment
           key={kind}
           first={first}
-          accessibilityLabel={gt(
-            "{count, plural, one {{count} agent running} other {{count} agents running}}",
+          accessibilityLabel={gt`${plural(
             { count },
-          )}
-          accessibilityHint={gt("Opens this thread's agents")}
+            { one: part`${{ count }} agent running`, other: part`${{ count }} agents running` },
+          )}`}
+          accessibilityHint={gt`Opens this thread's agents`}
           onPress={() => open(kind)}
         >
           <AgentAvatars rows={summary.agents} providers={props.providers} />
-          <SegmentCount>{gt("{count} running", { count })}</SegmentCount>
+          <SegmentCount>{gt`${{ count }} running`}</SegmentCount>
           {oldestAgent === null ? null : <OldestTimer startedAtMs={oldestAgent} />}
         </Segment>
       );
@@ -241,18 +241,19 @@ export function MatterWhisperPill(props: {
         <Segment
           key={kind}
           first={first}
-          accessibilityLabel={gt(
-            "{count, plural, one {{count} background command} other {{count} background commands}}",
+          accessibilityLabel={gt`${plural(
             { count },
-          )}
-          accessibilityHint={gt("Opens this thread's background work")}
+            {
+              one: part`${{ count }} background command`,
+              other: part`${{ count }} background commands`,
+            },
+          )}`}
+          accessibilityHint={gt`Opens this thread's background work`}
           onPress={() => open(kind)}
         >
           <SegmentGlyph name="terminal" />
           <SegmentCount>
-            {first && summary.segments.length === 1
-              ? gt("{count} running", { count })
-              : String(count)}
+            {first && summary.segments.length === 1 ? gt`${{ count }} running` : String(count)}
           </SegmentCount>
         </Segment>
       );
@@ -262,10 +263,8 @@ export function MatterWhisperPill(props: {
         <Segment
           key={kind}
           first={first}
-          accessibilityLabel={gt("Servers on ports {ports}", {
-            ports: servers.map((server) => server.port).join(", "),
-          })}
-          accessibilityHint={gt("Opens the browser preview")}
+          accessibilityLabel={gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`}
+          accessibilityHint={gt`Opens the browser preview`}
           onPress={() => open(kind)}
         >
           <SymbolView
@@ -276,9 +275,13 @@ export function MatterWhisperPill(props: {
           />
           <SegmentCount>
             {first
-              ? gt("{count, plural, one {{count} server} other {{count} servers}}", {
-                  count: servers.length,
-                })
+              ? gt`${plural(
+                  { count: servers.length },
+                  {
+                    one: part`${{ count: servers.length }} server`,
+                    other: part`${{ count: servers.length }} servers`,
+                  },
+                )}`
               : String(servers.length)}
           </SegmentCount>
         </Segment>
@@ -288,11 +291,14 @@ export function MatterWhisperPill(props: {
       <Segment
         key={kind}
         first={first}
-        accessibilityLabel={gt(
-          "{count, plural, one {{count} automation running} other {{count} automations running}}",
+        accessibilityLabel={gt`${plural(
           { count: runningAutomations },
-        )}
-        accessibilityHint={gt("Opens scheduled tasks")}
+          {
+            one: part`${{ count: runningAutomations }} automation running`,
+            other: part`${{ count: runningAutomations }} automations running`,
+          },
+        )}`}
+        accessibilityHint={gt`Opens scheduled tasks`}
         onPress={() => open(kind)}
       >
         <SegmentGlyph name="calendar.badge.clock" />
@@ -322,7 +328,7 @@ export function MatterWhisperPill(props: {
         {canStop ? (
           <Segment
             first={false}
-            accessibilityLabel={props.stop.pending ? gt("Stopping...") : gt("Stop background work")}
+            accessibilityLabel={props.stop.pending ? gt`Stopping...` : gt`Stop background work`}
             disabled={!props.stop.enabled || props.stop.pending}
             onPress={props.stop.run}
           >

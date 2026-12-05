@@ -287,7 +287,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     <div
       ref={rootRef}
       role="toolbar"
-      aria-label={gt("Thread actions")}
+      aria-label={gt`Thread actions`}
       data-matter-ribbon=""
       data-density={density}
       data-right-panel-open={props.rightPanelOpen || undefined}
@@ -321,8 +321,8 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                         data-matter-ribbon-chip="pr"
                         aria-label={
                           displayedPr.number !== undefined
-                            ? gt("Pull request #{number}", { number: displayedPr.number })
-                            : gt("Linked issues")
+                            ? gt`Pull request #${{ number: displayedPr.number }}`
+                            : gt`Linked issues`
                         }
                       />
                     }
@@ -349,7 +349,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                 )}
               </TooltipTrigger>
               <TooltipPopup side="bottom">
-                {displayedPr.status?.tooltip ?? gt("Pull requests and issues")}
+                {displayedPr.status?.tooltip ?? gt`Pull requests and issues`}
               </TooltipPopup>
             </Tooltip>
             {prPopup}
@@ -382,7 +382,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                     <button
                       type="button"
                       data-matter-ribbon-chip="more"
-                      aria-label={gt("More thread actions")}
+                      aria-label={gt`More thread actions`}
                     />
                   }
                 />

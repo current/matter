@@ -1,0 +1,276 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  emptyTimelineSettledSection,
+  isTimelineSectionOpen,
+} from "@t3tools/client-runtime/matter/timeline-feed";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
+import { useMessages } from "gt-react-native";
+import { useMemo, useState } from "react";
+
+import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
+import { useProjects } from "../../../../state/entities";
+import {
+  useOlderSettledShelf,
+  useOlderSettledShelfGrowth,
+} from "../../../../state/olderSettledShelf";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
+import { threadListEnvironmentsAtom } from "../../../../state/presentation";
+import { steadyNavigationThreadShellsAtom } from "../../../../state/threads";
+import { useAtomCommand } from "../../../../state/use-atom-command";
+import { useLaunchingThreads } from "../../../../state/use-pending-new-tasks";
+import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { homeListFilterEnvironments } from "../../../home/home-list-filter-menu";
+import {
+  buildHomeProjectScopes,
+  findHomeProjectScope,
+  sortHomeProjectScopes,
+  type HomeProjectScope,
+} from "../../../home/homeThreadList";
+import { useThreadListNow } from "../../../threads/use-thread-list-now";
+import {
+  THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_V2_SETTLED_PAGE_COUNT,
+} from "../../../threads/threadListV2";
+import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
+import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
+import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { buildChatsList, inChatsScope, type ChatsScope } from "./chatsTimeline";
+
+const ALL: ChatsScope = { environmentId: null, projectKeys: null, projectRefs: null };
+
+/**
+ * The machine and project filter, saved where the classic list saves its own, so switching
+ * interfaces keeps it. A machine that is gone or off reads as every machine.
+ */
+export function useChatsFilter() {
+  const m = useMessages();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const save = useAtomCommand(saveMobilePreferences);
+  const saved = AsyncResult.isSuccess(preferences)
+    ? preferences.value.threadListFilters
+    : undefined;
+  const environments = homeListFilterEnvironments(useWorkspaceEnvironments());
+  const projects = useProjects();
+  const threads = useAtomValue(steadyNavigationThreadShellsAtom);
+  const environmentId =
+    saved?.environmentId != null &&
+    environments.some((environment) => environment.environmentId === saved.environmentId)
+      ? saved.environmentId
+      : null;
+  const projectScopes = useMemo(
+    () =>
+      pickableProjectGroups(
+        sortHomeProjectScopes({
+          scopes: buildHomeProjectScopes(
+            { projects, environmentId, projectGroupingMode: "repository" },
+            m,
+          ),
+          threads,
+          pendingTasks: [],
+          projectSortOrder: "updated_at",
+        }),
+      ),
+    [projects, environmentId, threads, m],
+  );
+  const project: HomeProjectScope | null = findHomeProjectScope(
+    projectScopes,
+    saved?.projectKey ?? null,
+  );
+  // Keyed on the members, not the group object: the groups are rebuilt on every thread change,
+  // and a new scope would restart Archived's paging.
+  const projectRefs = project?.projectRefs ?? null;
+  const memberKeys =
+    projectRefs?.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)).join("\n") ??
+    null;
+  const scopeKey = `${environmentId ?? ""}\0${memberKeys ?? ""}`;
+  const [kept, setKept] = useState<{ readonly key: string; readonly scope: ChatsScope }>({
+    key: "\0",
+    scope: ALL,
+  });
+  if (kept.key !== scopeKey) {
+    setKept({
+      key: scopeKey,
+      scope:
+        environmentId === null && projectRefs === null
+          ? ALL
+          : {
+              environmentId,
+              projectKeys: memberKeys === null ? null : new Set(memberKeys.split("\n")),
+              projectRefs,
+            },
+    });
+  }
+  const scope = kept.key === scopeKey ? kept.scope : ALL;
+  const setFilter = (next: {
+    readonly environmentId: EnvironmentId | null;
+    readonly projectKey: string | null;
+  }) => void save({ threadListFilters: next });
+  return {
+    environments,
+    projectScopes,
+    environmentId,
+    project,
+    active: environmentId !== null || project !== null,
+    scope,
+    setEnvironment: (id: EnvironmentId | null) =>
+      setFilter({ environmentId: id, projectKey: project?.key ?? null }),
+    setProject: (key: string | null) => setFilter({ environmentId, projectKey: key }),
+    clear: () => setFilter({ environmentId: null, projectKey: null }),
+  };
+}
+
+/**
+ * Every machine's chats as the Timeline lists them, refreshed each minute for ages. Archived
+ * lists the newest ten and pages older ones in from the server while it is open.
+ */
+export function useChatsTimeline(
+  scope: ChatsScope = ALL,
+  {
+    pageArchived = true,
+    archivedOpen: openArchived = false,
+  }: {
+    /** Search reads only the chats already here, never older archived pages. */
+    readonly pageArchived?: boolean;
+    /** The Archived page lists Archived open, whatever the list's own fold says. */
+    readonly archivedOpen?: boolean;
+  } = {},
+) {
+  const threads = useLaunchingThreads(useAtomValue(steadyNavigationThreadShellsAtom));
+  const projects = useProjects();
+  const { settlementEnvironmentIds } = useAtomValue(threadListEnvironmentsAtom);
+  const now = useThreadListNow(threads);
+  const { folds, loaded } = useMatterTimelineFolds();
+  const projectNameByKey = useMemo(
+    () =>
+      new Map(
+        projects.map((project) => [
+          scopedProjectKey(project.environmentId, project.id),
+          project.title,
+        ]),
+      ),
+    [projects],
+  );
+  const projectByKey = useMemo(
+    () =>
+      new Map(
+        projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
+      ),
+    [projects],
+  );
+  const shellByKey = useMemo(
+    () =>
+      new Map<string, EnvironmentThreadShell>(
+        threads.map((thread) => [scopedThreadKey(thread.environmentId, thread.id), thread]),
+      ),
+    [threads],
+  );
+
+  // Older archived chats come from the server in pages, only while Archived is open.
+  const settledSection = emptyTimelineSettledSection();
+  const archivedOpen = openArchived || isTimelineSectionOpen(settledSection, folds);
+  const listFolds = useMemo(
+    () => (openArchived ? { ...folds, [settledSection.id]: true } : folds),
+    [openArchived, folds, settledSection.id],
+  );
+  const [archivedLimit, setArchivedLimit] = useState(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
+  // A new filter starts Archived over at its first page.
+  const [limitScope, setLimitScope] = useState(scope);
+  if (limitScope !== scope) {
+    setLimitScope(scope);
+    setArchivedLimit(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
+  }
+  const scopes = useMemo(
+    () => olderArchivedScopes(scope, settlementEnvironmentIds),
+    [scope, settlementEnvironmentIds],
+  );
+  const shelf = useOlderSettledShelf({
+    scopes,
+    expanded: pageArchived && archivedOpen,
+    visibleCount: archivedLimit,
+  });
+
+  const allItems = useMemo(
+    () => [...buildMatterTimelineItems({ threads, projectNameByKey, nowIso: now }).values()],
+    [threads, projectNameByKey, now],
+  );
+  const { isListed, unloadedCount } = shelf;
+  const { items, listedArchived, archivedTotal } = useMemo(() => {
+    const inScope = allItems.filter((item) => inChatsScope(item, scope));
+    // An archived chat older than the shelf's loaded range waits for its page, so the merged
+    // list never shows a gap above a page still loading.
+    const listed = inScope.filter((item) => {
+      if (!item.settled) return true;
+      const shell = shellByKey.get(item.key);
+      return shell === undefined || isListed(shell);
+    });
+    const archivedShells = listed.flatMap((item) => {
+      const shell = item.settled && item.parentKey === null ? shellByKey.get(item.key) : undefined;
+      return shell ? [shell] : [];
+    });
+    const scopedShells = inScope.flatMap((item) => {
+      const shell = shellByKey.get(item.key);
+      return shell ? [shell] : [];
+    });
+    return {
+      items: listed,
+      listedArchived: archivedShells,
+      archivedTotal: archivedShells.length + unloadedCount(scopedShells),
+    };
+  }, [allItems, scope, shellByKey, isListed, unloadedCount]);
+  useOlderSettledShelfGrowth(shelf, listedArchived);
+
+  const entries = useMemo(
+    () =>
+      buildChatsList({
+        items,
+        nowMs: Date.parse(now),
+        folds: listFolds,
+        archived: { limit: archivedLimit, total: archivedTotal },
+      }),
+    [items, now, listFolds, archivedLimit, archivedTotal],
+  );
+  const needsYouCount = entries.reduce(
+    (count, entry) =>
+      entry.type === "section" && entry.section.kind === "needs" ? count + entry.count : count,
+    0,
+  );
+  return {
+    entries,
+    /** Every chat, unfiltered, for search. */
+    items: allItems,
+    shellByKey,
+    nowMs: Date.parse(now),
+    projectByKey,
+    loaded,
+    empty: allItems.length === 0,
+    needsYouCount,
+    archived: {
+      loading: shelf.loading,
+      failed: shelf.failed,
+      showMore: () => {
+        shelf.retry();
+        setArchivedLimit((limit) => limit + THREAD_LIST_V2_SETTLED_PAGE_COUNT);
+      },
+    },
+  };
+}
+
+function olderArchivedScopes(
+  scope: ChatsScope,
+  settlementEnvironmentIds: ReadonlySet<EnvironmentId>,
+): ReadonlyArray<OlderSettledScope> {
+  const environmentIds =
+    scope.environmentId === null
+      ? [...settlementEnvironmentIds]
+      : [...settlementEnvironmentIds].filter((id) => id === scope.environmentId);
+  return environmentIds.flatMap((environmentId): ReadonlyArray<OlderSettledScope> => {
+    if (scope.projectRefs === null) return [{ environmentId, projectIds: null }];
+    const projectIds = scope.projectRefs.flatMap((ref) =>
+      ref.environmentId === environmentId ? [ref.projectId] : [],
+    );
+    return projectIds.length === 0 ? [] : [{ environmentId, projectIds }];
+  });
+}

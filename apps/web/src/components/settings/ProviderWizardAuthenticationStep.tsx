@@ -41,7 +41,7 @@ export function ProviderWizardAuthenticationStep({
   return (
     <>
       <WizardPanel className="min-h-72">
-        <SettingsGroup variant="plain">
+        <SettingsGroup data-mns-row-group="signin" variant="plain">
           {provider && (canAuthenticate || signedIn) ? (
             <ProviderAuthenticationSection
               environmentId={environmentId}
@@ -59,13 +59,13 @@ export function ProviderWizardAuthenticationStep({
             />
           ) : (
             <SettingsRow
-              title={gt("Account")}
+              title={gt`Account`}
               description={
                 isDiscovering
-                  ? gt("Discovering sign-in methods…")
+                  ? gt`Discovering sign-in methods…`
                   : (query.error ??
                     auth?.message ??
-                    gt("No in-app sign-in advertised. Follow the provider's docs to finish setup."))
+                    gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`)
               }
               control={
                 isDiscovering ? (
@@ -95,7 +95,7 @@ export function ProviderWizardAuthenticationStep({
           disabled={active}
           onClick={onFinish}
         >
-          {signedIn ? gt("Done") : gt("Skip for now")}
+          {signedIn ? gt`Done` : gt`Skip for now`}
         </Button>
       </WizardFooter>
     </>

@@ -76,7 +76,7 @@ export function ClaudeCloudTimeline(props: {
   });
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
-      {gt("Open this session on claude.ai to see this visual.")}
+      {gt`Open this session on claude.ai to see this visual.`}
     </p>
   ));
   return (

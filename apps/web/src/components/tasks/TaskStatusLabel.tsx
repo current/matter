@@ -6,13 +6,13 @@ export function useTaskStatusLabel() {
   return (status: MatterTaskStatus) => {
     switch (status) {
       case "todo":
-        return gt("To Do", { $context: "task board column" });
+        return gt({ context: "task board column" })`To Do`;
       case "in_progress":
-        return gt("In Progress", { $context: "task board column" });
+        return gt({ context: "task board column" })`In Progress`;
       case "in_review":
-        return gt("In Review", { $context: "task board column" });
+        return gt({ context: "task board column" })`In Review`;
       case "done":
-        return gt("Done", { $context: "task board column" });
+        return gt({ context: "task board column" })`Done`;
     }
   };
 }

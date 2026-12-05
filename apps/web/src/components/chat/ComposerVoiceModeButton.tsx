@@ -15,7 +15,7 @@ export function ComposerVoiceModeButton(props: {
   readonly onOpen: () => void;
 }) {
   const gt = useGT();
-  const label = gt("Start voice mode");
+  const label = gt`Start voice mode`;
 
   return (
     <Tooltip>
@@ -38,7 +38,7 @@ export function ComposerVoiceModeButton(props: {
           </Button>
         }
       />
-      <TooltipPopup side="top">{gt("Voice mode")}</TooltipPopup>
+      <TooltipPopup side="top">{gt`Voice mode`}</TooltipPopup>
     </Tooltip>
   );
 }

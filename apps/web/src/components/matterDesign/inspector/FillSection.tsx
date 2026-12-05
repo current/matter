@@ -214,14 +214,14 @@ export function FillSection({ model }: { model: InspectorModel }) {
     <InspectorSection
       title={
         boxOfSvg
-          ? gt("Background", { $context: "an SVG layer's box fill, apart from its shapes" })
-          : gt("Fill")
+          ? gt({ context: "an SVG layer's box fill, apart from its shapes" })`Background`
+          : gt`Fill`
       }
       empty={empty}
       disabled={readOnly}
       onAdd={add}
       headerAction={
-        <IconButton label={gt("Add fill")} tooltip={gt("Add fill")} onClick={add}>
+        <IconButton label={gt`Add fill`} tooltip={gt`Add fill`} onClick={add}>
           <PlusIcon className="size-3.5" />
         </IconButton>
       }
@@ -246,14 +246,14 @@ export function FillSection({ model }: { model: InspectorModel }) {
       />
       {mixed ? (
         <InspectorMixedRow
-          label={gt("Mixed fills · click to unify")}
+          label={gt`Mixed fills · click to unify`}
           disabled={readOnly}
           onReplace={() => commit(first)}
         />
       ) : (
         <InspectorSortableList
           ids={shared.map((_, index) => `fill-${index}`)}
-          reorderLabel={(index) => gt("Reorder fill {number}", { number: index + 1 })}
+          reorderLabel={(index) => gt`Reorder fill ${{ number: index + 1 }}`}
           disabled={readOnly}
           onReorder={(from, to) => commit(moveItem(shared, from, to))}
         >
@@ -312,9 +312,7 @@ function FillRow({
 }) {
   const gt = useGT();
   const disabled = model.readOnly;
-  const removeLabel = gt("Remove {name}", {
-    name: gt("Fill"),
-  });
+  const removeLabel = gt`Remove ${{ name: gt`Fill` }}`;
   const menu = disabled ? null : (
     <FillMenu
       fill={fill}
@@ -330,7 +328,7 @@ function FillRow({
     return (
       <ColorField
         value={fill.color}
-        ariaLabel={gt("Fill")}
+        ariaLabel={gt`Fill`}
         disabled={disabled}
         frameRoot={() =>
           model.targets[0]
@@ -436,7 +434,7 @@ function FillPopoverRow({
         <PopoverTrigger
           ref={triggerRef}
           disabled={!editable}
-          aria-label={gt("Edit {name} fill", { name: label })}
+          aria-label={gt`Edit ${{ name: label }} fill`}
           render={
             <button
               type="button"
@@ -507,8 +505,8 @@ function FillMenu({
       <MenuTrigger
         render={
           <IconButton
-            label={gt("Fill type and blending")}
-            tooltip={gt("Fill type and blending")}
+            label={gt`Fill type and blending`}
+            tooltip={gt`Fill type and blending`}
             size="icon-micro"
             variant="ghost-muted"
             className="shrink-0"
@@ -534,7 +532,7 @@ function FillMenu({
           <>
             <MenuSeparator />
             <MenuSub>
-              <MenuSubTrigger>{gt("Blend mode")}</MenuSubTrigger>
+              <MenuSubTrigger>{gt`Blend mode`}</MenuSubTrigger>
               <MenuSubPopup>
                 <MenuRadioGroup
                   value={fill.blend}
@@ -612,9 +610,9 @@ function GradientEditor({
       : null;
   return (
     <>
-      <InspectorRow label={gt("Type")}>
+      <InspectorRow label={gt`Type`}>
         <InspectorSelect<GradientType>
-          ariaLabel={gt("Type")}
+          ariaLabel={gt`Type`}
           value={gradient.type}
           disabled={disabled}
           options={(Object.keys(GRADIENT_TYPE_KEYS) as GradientType[]).map((value) => ({
@@ -635,7 +633,7 @@ function GradientEditor({
           <InspectorNumberField
             label={<InspectorIcon icon={RotateCwIcon} small />}
             suffix="°"
-            ariaLabel={gt("Angle")}
+            ariaLabel={gt`Angle`}
             value={gradient.angle}
             // Canvas handle drags land between whole degrees and percents; show them rounded.
             text={String(Math.round(gradient.angle))}
@@ -649,9 +647,9 @@ function GradientEditor({
           />
         )}
       </InspectorRow>
-      <InspectorRow label={gt("Blend in")} columns={1}>
+      <InspectorRow label={gt`Blend in`} columns={1}>
         <InspectorSelect<GradientInterpolation>
-          ariaLabel={gt("Blend in")}
+          ariaLabel={gt`Blend in`}
           value={gradient.interpolation}
           disabled={disabled}
           options={[
@@ -669,16 +667,16 @@ function GradientEditor({
           aria-hidden
           className="flex h-4 min-w-0 items-end gap-1.5 text-2xs text-muted-foreground"
         >
-          <span className="w-14 shrink-0 ps-1.5">{gt("Position")}</span>
+          <span className="w-14 shrink-0 ps-1.5">{gt`Position`}</span>
           <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate ps-1.5">{gt("Color")}</span>
+            <span className="min-w-0 flex-1 truncate ps-1.5">{gt`Color`}</span>
             <span
               className="shrink-0 text-end"
               style={{
                 paddingInlineEnd: opacityHeaderEnd(colorTokensOf(work).length > 0, removable),
               }}
             >
-              {gt("Opacity")}
+              {gt`Opacity`}
             </span>
           </span>
         </div>
@@ -687,7 +685,7 @@ function GradientEditor({
           // oxlint-disable-next-line no-array-index-key
           <div key={index} className="flex min-w-0 items-center gap-1.5">
             <InspectorNumberField
-              ariaLabel={gt("Color stop {number} position", { number: index + 1 })}
+              ariaLabel={gt`Color stop ${{ number: index + 1 }} position`}
               suffix="%"
               unit="%"
               value={stop.position}
@@ -711,7 +709,7 @@ function GradientEditor({
             <div className="min-w-0 flex-1">
               <ColorField
                 value={stop.color}
-                ariaLabel={gt("Color stop {number}", { number: index + 1 })}
+                ariaLabel={gt`Color stop ${{ number: index + 1 }}`}
                 disabled={disabled}
                 frameRoot={frameRoot}
                 onPreview={(color) =>
@@ -720,9 +718,7 @@ function GradientEditor({
                 onCommit={(color) =>
                   onCommit({ ...gradient, stops: withStop(index, { ...stop, color }) })
                 }
-                removeLabel={
-                  removable ? gt("Remove color stop {number}", { number: index + 1 }) : undefined
-                }
+                removeLabel={removable ? gt`Remove color stop ${{ number: index + 1 }}` : undefined}
                 onRemove={
                   removable
                     ? () =>
@@ -745,7 +741,7 @@ function GradientEditor({
             className="flex-1"
             onClick={() => onCommit({ ...gradient, stops: addGradientStop(gradient.stops) })}
           >
-            {gt("Add color")}
+            {gt`Add color`}
           </Button>
           <Button
             variant="ghost"
@@ -754,7 +750,7 @@ function GradientEditor({
             disabled={gradient.stops.length < 3}
             onClick={() => onCommit({ ...gradient, stops: distributeStops(gradient.stops) })}
           >
-            {gt("Spread evenly")}
+            {gt`Spread evenly`}
           </Button>
         </div>
       )}
@@ -777,23 +773,23 @@ function ImageEditor({
   const fit = imageFitOf(fill.layout);
   return (
     <>
-      <InspectorRow label={gt("Fit")} columns={1}>
+      <InspectorRow label={gt`Fit`} columns={1}>
         <InspectorSelect<ImageFit>
-          ariaLabel={gt("Fit")}
+          ariaLabel={gt`Fit`}
           value={fit}
           mixed={fit === null}
           disabled={disabled}
           options={[
-            { value: "cover", label: gt("Cover") },
-            { value: "contain", label: gt("Contain") },
-            { value: "tile", label: gt("Tile") },
+            { value: "cover", label: gt`Cover` },
+            { value: "contain", label: gt`Contain` },
+            { value: "tile", label: gt`Tile` },
           ]}
           onChange={onFit}
         />
       </InspectorRow>
       {disabled ? null : (
         <Button variant="ghost" size="xs" className="w-full" onClick={onReplace}>
-          {gt("Choose another image…")}
+          {gt`Choose another image…`}
         </Button>
       )}
     </>

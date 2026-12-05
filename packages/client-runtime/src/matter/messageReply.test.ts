@@ -47,7 +47,7 @@ function token(record: ReturnType<typeof reply>) {
 }
 
 describe("extractReplyExcerpt", () => {
-  it("strips markdown into one plain line", () => {
+  it("strips markdown into one plain line of sentences", () => {
     const markdown = [
       "## Summary of changes",
       "",
@@ -61,8 +61,44 @@ describe("extractReplyExcerpt", () => {
       "```",
     ].join("\n");
     expect(extractReplyExcerpt(markdown)).toBe(
-      "Summary of changes Important: see router.ts and handleReply() for details. Added bold, italic, and old items Second item with diagram const value = compute(42);",
+      "Summary of changes. Important: see router.ts and handleReply() for details. Added bold, italic, and old items. Second item with diagram. const value = compute(42);",
     );
+  });
+
+  it("ends a heading and list items as sentences instead of running them together", () => {
+    const text =
+      "## Done\nI added `clamp` next to `sum` and the tests pass.\n\n- Reads the manifest first\n- Asks before it writes";
+    expect(extractReplyExcerpt(text)).toBe(
+      "Done. I added clamp next to sum and the tests pass. Reads the manifest first. Asks before it writes",
+    );
+  });
+
+  it("keeps punctuation a line already has, inside emphasis too", () => {
+    expect(extractReplyExcerpt("**Plan:**\nRead it first!")).toBe("Plan: Read it first!");
+  });
+
+  it("adds nothing to a one-line message and leaves code blocks alone", () => {
+    expect(extractReplyExcerpt("Fix the bug")).toBe("Fix the bug");
+    expect(extractReplyExcerpt("Run this\n```sh\nvp test\n```")).toBe("Run this. vp test");
+  });
+
+  it("keeps a wrapped paragraph whole and ends only its blocks", () => {
+    expect(extractReplyExcerpt("Please fix the bug in\nthe parser\n\nThen ship it")).toBe(
+      "Please fix the bug in the parser. Then ship it",
+    );
+    expect(
+      extractReplyExcerpt("[old](t3-context://v1/response/response_1)\nMy reply\non two lines"),
+    ).toBe("My reply on two lines");
+  });
+
+  it("reads a table as cells, not pipes", () => {
+    expect(
+      extractReplyExcerpt("Results\n\n| Step | Result |\n| --- | --- |\n| Read | `1 file` |"),
+    ).toBe("Results. Step, Result; Read, 1 file");
+  });
+
+  it("keeps a full-width stop instead of adding one", () => {
+    expect(extractReplyExcerpt("完成了。\n\n下一步")).toBe("完成了。 下一步");
   });
 
   it("drops nested reply cards and keeps other context labels", () => {
@@ -111,6 +147,17 @@ describe("buildMatterReplyRecord", () => {
     expect(record?.itemId).toBe("item-u");
     expect(record?.citation.text).toBe("Check src/index.ts please");
     expect(resolveReplyRole(record!)).toBe("user");
+  });
+
+  it("cites the message's own words, its blocks apart, so excerpts still read as sentences", () => {
+    const record = reply("assistant", "## Done\nTests pass on\nevery target", "msg-h");
+    expect(record.citation.text).toBe("Done\n\nTests pass on every target");
+    expect(extractReplyExcerpt(record.citation.text)).toBe("Done. Tests pass on every target");
+    const provider = projectComposerContextForProvider({
+      text: token(record),
+      records: [record],
+    });
+    expect(provider).toContain("starts: Done Tests pass on every target");
   });
 
   it("returns null for a message with no text", () => {

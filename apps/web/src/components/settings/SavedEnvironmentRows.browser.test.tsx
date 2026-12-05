@@ -1,11 +1,17 @@
+import {
+  BearerConnectionProfile,
+  BearerConnectionTarget,
+} from "@t3tools/client-runtime/connection";
 import { EnvironmentId, type EnvironmentCloudLinkStateResult } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { useCloudLinkState } from "~/cloud/cloudLinkState";
 import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import type { EnvironmentPresentation } from "~/state/environments";
 import { render } from "../../../test/render";
-import { CloudLinkRow } from "./SavedEnvironmentRows";
+import { CloudLinkRow, SavedBackendListRow } from "./SavedEnvironmentRows";
 
 const server = vi.hoisted(() => ({
   managedTunnelActive: false,
@@ -60,6 +66,7 @@ vi.mock(import("~/state/session"), async (original) => ({
   readEnvironmentScope: () => true,
   useEnvironmentScope: () => true,
   useEnvironmentCanConfigureRelay: () => true,
+  usePreparedConnection: (() => Option.none()) as never,
 }));
 vi.mock(import("@clerk/react"), async (original) => ({
   ...(await original()),
@@ -123,5 +130,78 @@ describe("CloudLinkRow", () => {
     answer();
     await expect.element(toggle).toBeChecked();
     expect(server).toMatchObject({ started: 1, interrupted: 0 });
+  });
+});
+
+const LONG_ADDRESS = `https://${"very-long-machine-name.".repeat(6)}tail1234.ts.net/`;
+
+function connectedEnvironment(): EnvironmentPresentation {
+  const environmentId = EnvironmentId.make("long-address");
+  return {
+    environmentId,
+    label: "Desk",
+    displayUrl: LONG_ADDRESS,
+    relayManaged: false,
+    entry: {
+      target: new BearerConnectionTarget({ environmentId, label: "Desk", connectionId: "direct" }),
+      profile: Option.some(
+        new BearerConnectionProfile({
+          connectionId: "direct",
+          environmentId,
+          label: "Desk",
+          httpBaseUrl: LONG_ADDRESS,
+          wsBaseUrl: LONG_ADDRESS.replace(/^http/, "ws"),
+        }),
+      ),
+      alternateRoutes: [],
+      enabled: true,
+    },
+    connection: { phase: "connected", error: null, traceId: null },
+    serverConfig: null,
+    refusedRouteIds: [],
+  };
+}
+
+function textRect(root: Element, text: string): DOMRect {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const start = node.textContent?.indexOf(text) ?? -1;
+    if (start === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    return range.getBoundingClientRect();
+  }
+  throw new Error(`No text node contains "${text}"`);
+}
+
+describe("SavedBackendListRow", () => {
+  it("keeps the status readable when a long address truncates in a narrow row", async () => {
+    await using screen = await render(
+      <AppAtomRegistryProvider>
+        <div style={{ width: 400 }}>
+          <SavedBackendListRow
+            environment={connectedEnvironment()}
+            removingEnvironmentId={null}
+            onSetEnabled={() => {}}
+            onRemove={() => {}}
+            onAddRoute={() => {}}
+          />
+        </div>
+      </AppAtomRegistryProvider>,
+    );
+    const trigger = screen.container.querySelector('[data-environment-status="connected"]');
+    if (!trigger) throw new Error("No connection status in the row");
+    expect(trigger.textContent).toContain(" · Connected");
+
+    const box = trigger.getBoundingClientRect();
+    const status = textRect(trigger, "Connected");
+    expect(status.width).toBeGreaterThan(0);
+    expect(status.left).toBeGreaterThanOrEqual(box.left);
+    expect(status.right).toBeLessThanOrEqual(box.right);
+    const clipped = [trigger, ...trigger.querySelectorAll("*")].some(
+      (element) => element.scrollWidth > element.clientWidth,
+    );
+    expect(clipped, "the address truncates").toBe(true);
   });
 });

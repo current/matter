@@ -8,11 +8,14 @@
 }
 
 @media (min-width: 768px) {
-  [data-slot="sidebar-wrapper"]:has(> .msb) {
-    --matter-statusbar-height: 28px;
+  /* macOS 26 rounds the window at 16pt. At 28px the end items sat down in that curve; 36px
+     centres the row at least one corner radius above the bottom edge, with as much room under
+     the card as above the rim. */
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] {
+    --matter-statusbar-height: 36px;
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) > [data-slot="sidebar-inset"] {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] > [data-slot="sidebar-inset"] {
     anchor-name: --matter-page;
     margin-bottom: var(--matter-statusbar-height);
   }
@@ -36,8 +39,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    /* Sits 1px high so the row reads centred between the card and the window's bottom rim. */
-    padding: 0 8px 1px 2px;
+    /* Sits 1px high so the row reads centred between the card and the window's bottom rim. The
+       ends match: each item's own 6px pad puts the first dot and the last figure 8px in. */
+    padding: 0 2px 1px;
     color: var(--msb-muted);
     font-size: 11.5px;
     line-height: 1;
@@ -51,17 +55,49 @@
   }
 
   /* The sidebar ends above the bar, which takes over its Settings row. */
-  [data-slot="sidebar-wrapper"]:has(> .msb)
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
     [data-slot="sidebar"][data-side="left"]
     > [data-slot="sidebar-container"] {
     height: calc(100svh - var(--matter-statusbar-height));
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot:not(:has(.mlf-foot-update > *)) {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
+    .mts-foot:not(:has(.mlf-foot-update > *)) {
     display: none;
   }
 
-  [data-slot="sidebar-wrapper"]:has(> .msb) .mts-foot :is(.mts-set, .mts-help) {
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts-foot :is(.mts-set, .mts-help) {
+    display: none;
+  }
+
+  /* With Settings in the bar, the footer holds only the update button, which floats over the
+     list's bottom trailing corner rather than keeping a row; the list scrolls clear of it. */
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts {
+    position: relative;
+  }
+
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts .mts-foot {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts .mts-foot .mlf-foot-update {
+    flex: none;
+    margin: 0;
+  }
+
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
+    .mts-list:has(~ .mts-foot .mlf-foot-update > *) {
+    padding-bottom: 52px;
+  }
+
+  /* Default's footer repeats the bar's meters, host and Settings; its notices stay. */
+  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mfs-f {
     display: none;
   }
 
@@ -138,6 +174,19 @@
 
 .msb-side .msb-i .msb-t {
   max-width: 180px;
+}
+
+/* The branch takes whatever the row leaves free and truncates only past that. */
+.msb-i[data-fill] {
+  flex: 0 1 auto;
+}
+
+.msb-side .msb-i[data-fill] .msb-t {
+  max-width: none;
+}
+
+.msb-end {
+  flex: none;
 }
 
 .msb-q {
@@ -231,6 +280,8 @@
 }
 
 /* With the bar on, usage lives there, not in the sidebar footer as well. */
-[data-slot="sidebar-wrapper"]:has(> .msb) [data-slot="sidebar"] :is(.mfs-mg, .mlf-use-row) {
+[data-slot="sidebar-wrapper"][data-matter-statusbar-host]
+  [data-slot="sidebar"]
+  :is(.mfs-mg, .mlf-use-row) {
   display: none;
 }

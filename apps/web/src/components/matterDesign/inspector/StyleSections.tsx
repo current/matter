@@ -79,10 +79,10 @@ export function RadiusSection({ model }: { model: InspectorModel }) {
     CORNERS.map((corner) => [`border-${corner}-radius`, null]),
   ) as StylePatch;
   const cornerLabels = {
-    "top-left": gt("Top left radius"),
-    "top-right": gt("Top right radius"),
-    "bottom-right": gt("Bottom right radius"),
-    "bottom-left": gt("Bottom left radius"),
+    "top-left": gt`Top left radius`,
+    "top-right": gt`Top right radius`,
+    "bottom-right": gt`Bottom right radius`,
+    "bottom-left": gt`Bottom left radius`,
   };
   const cornerField = (corner: (typeof CORNERS)[number], index: number) => (
     <InspectorNumberField
@@ -103,10 +103,10 @@ export function RadiusSection({ model }: { model: InspectorModel }) {
   );
   return (
     <InspectorSection
-      title={gt("Radius")}
+      title={gt`Radius`}
       headerAction={
         <InspectorToggle
-          label={gt("Individual corners")}
+          label={gt`Individual corners`}
           pressed={individual}
           onPressedChange={setIndividual}
         >
@@ -118,7 +118,7 @@ export function RadiusSection({ model }: { model: InspectorModel }) {
         <InspectorRow>
           <InspectorNumberField
             label={<InspectorIcon icon={SquareRoundCornerIcon} />}
-            ariaLabel={gt("Radius")}
+            ariaLabel={gt`Radius`}
             {...mixedNumber(model.value(uniform))}
             min={0}
             disabled={model.readOnly}
@@ -175,10 +175,10 @@ export function BlendingSection({ model }: { model: InspectorModel }) {
   const opacityValue = (percent: number) =>
     percent >= 100 ? null : formatNumber(Math.max(0, percent) / 100, 3);
   return (
-    <InspectorSection title={gt("Blending")}>
+    <InspectorSection title={gt`Blending`}>
       <InspectorRow>
         <InspectorNumberField
-          ariaLabel={gt("Opacity")}
+          ariaLabel={gt`Opacity`}
           suffix="%"
           unit="%"
           {...opacity}
@@ -192,7 +192,7 @@ export function BlendingSection({ model }: { model: InspectorModel }) {
           }}
         />
         <InspectorSelect
-          ariaLabel={gt("Blend mode")}
+          ariaLabel={gt`Blend mode`}
           value={single(blend)}
           mixed={isMixed(blend)}
           disabled={model.readOnly}
@@ -220,17 +220,15 @@ export function SvgSection({ model }: { model: InspectorModel }) {
   );
   const declared = targets.some((target) => target.declared.has("color"));
   return (
-    <InspectorSection title={gt("SVG")}>
+    <InspectorSection title={gt`SVG`}>
       <ColorField
         value={color ?? null}
-        ariaLabel={gt("Color")}
+        ariaLabel={gt`Color`}
         disabled={model.readOnly}
         frameRoot={frameRootOf(model)}
         onPreview={(next) => model.preview({ color: next }, targets)}
         onCommit={(next) => void model.commit({ color: next }, targets)}
-        removeLabel={gt("Remove {name}", {
-          name: gt("Color"),
-        })}
+        removeLabel={gt`Remove ${{ name: gt`Color` }}`}
         onRemove={declared ? () => void model.commit({ color: null }, targets) : undefined}
       />
     </InspectorSection>
@@ -313,15 +311,10 @@ export function BorderSection({ model }: { model: InspectorModel }) {
       "border-color": "#000000",
     });
   return (
-    <InspectorSection
-      title={gt("Border")}
-      empty={empty}
-      disabled={model.readOnly}
-      onAdd={addBorder}
-    >
+    <InspectorSection title={gt`Border`} empty={empty} disabled={model.readOnly} onAdd={addBorder}>
       {mixedList ? (
         <InspectorMixedRow
-          label={gt("Mixed borders · click to unify")}
+          label={gt`Mixed borders · click to unify`}
           disabled={model.readOnly}
           onReplace={() => {
             const first = model.targets[0];
@@ -332,20 +325,18 @@ export function BorderSection({ model }: { model: InspectorModel }) {
         <>
           <ColorField
             value={color ?? null}
-            ariaLabel={gt("Border color")}
+            ariaLabel={gt`Border color`}
             disabled={model.readOnly}
             frameRoot={frameRootOf(model)}
             onPreview={(next) => model.preview({ ...nulls("color"), "border-color": next })}
             onCommit={(next) => void model.commit({ ...nulls("color"), "border-color": next })}
-            removeLabel={gt("Remove {name}", {
-              name: gt("Border"),
-            })}
+            removeLabel={gt`Remove ${{ name: gt`Border` }}`}
             onRemove={() => void model.commit(BORDER_RESET)}
           />
           <InspectorRow>
             <InspectorNumberField
               label={<InspectorIcon icon={SquareIcon} />}
-              ariaLabel={gt("Width")}
+              ariaLabel={gt`Width`}
               {...width}
               min={0}
               disabled={model.readOnly}
@@ -371,7 +362,7 @@ export function BorderSection({ model }: { model: InspectorModel }) {
               trailing={
                 <InspectorSelect<Side | "all">
                   chip
-                  ariaLabel={gt("Sides")}
+                  ariaLabel={gt`Sides`}
                   value={
                     sideValue === "all" ||
                     (sideValue && sideValue !== "none" && sideValue !== "custom")
@@ -381,11 +372,11 @@ export function BorderSection({ model }: { model: InspectorModel }) {
                   mixed={isMixed(sides) || sideValue === "custom"}
                   disabled={model.readOnly}
                   options={[
-                    { value: "all", label: gt("All") },
-                    { value: "top", label: gt("Top") },
-                    { value: "right", label: gt("Right") },
-                    { value: "bottom", label: gt("Bottom") },
-                    { value: "left", label: gt("Left") },
+                    { value: "all", label: gt`All` },
+                    { value: "top", label: gt`Top` },
+                    { value: "right", label: gt`Right` },
+                    { value: "bottom", label: gt`Bottom` },
+                    { value: "left", label: gt`Left` },
                   ]}
                   onChange={(next) =>
                     void model.commit((target) =>
@@ -396,15 +387,15 @@ export function BorderSection({ model }: { model: InspectorModel }) {
               }
             />
             <InspectorSelect
-              ariaLabel={gt("Border style")}
+              ariaLabel={gt`Border style`}
               value={single(style)}
               mixed={isMixed(style)}
               disabled={model.readOnly}
               options={[
-                { value: "solid", label: gt("Solid") },
-                { value: "dashed", label: gt("Dashed") },
-                { value: "dotted", label: gt("Dotted") },
-                { value: "double", label: gt("Double") },
+                { value: "solid", label: gt`Solid` },
+                { value: "dashed", label: gt`Dashed` },
+                { value: "dotted", label: gt`Dotted` },
+                { value: "double", label: gt`Double` },
               ]}
               onChange={(next) => void model.commit({ ...nulls("style"), "border-style": next })}
             />
@@ -480,7 +471,7 @@ export function OutlineSection({ model }: { model: InspectorModel }) {
   );
   return (
     <InspectorSection
-      title={gt("Outline")}
+      title={gt`Outline`}
       empty={empty}
       disabled={disabled}
       onAdd={() =>
@@ -494,7 +485,7 @@ export function OutlineSection({ model }: { model: InspectorModel }) {
     >
       {mixedList ? (
         <InspectorMixedRow
-          label={gt("Mixed outlines · click to unify")}
+          label={gt`Mixed outlines · click to unify`}
           disabled={disabled}
           onReplace={() => {
             const first = targets[0];
@@ -505,34 +496,30 @@ export function OutlineSection({ model }: { model: InspectorModel }) {
         <>
           <ColorField
             value={color ?? null}
-            ariaLabel={gt("Outline color")}
+            ariaLabel={gt`Outline color`}
             disabled={disabled}
             frameRoot={frameRootOf(model)}
             onPreview={(next) => preview({ "outline-color": next })}
             onCommit={(next) => commit({ "outline-color": next })}
-            removeLabel={gt("Remove {name}", {
-              name: gt("Outline"),
-            })}
+            removeLabel={gt`Remove ${{ name: gt`Outline` }}`}
             onRemove={() => commit(OUTLINE_RESET)}
           />
           <InspectorRow>
-            {lengthField("outline-width", SquareIcon, gt("Outline width"), 0)}
+            {lengthField("outline-width", SquareIcon, gt`Outline width`, 0)}
             <InspectorSelect
-              ariaLabel={gt("Outline style")}
+              ariaLabel={gt`Outline style`}
               value={single(style)}
               mixed={isMixed(style)}
               disabled={disabled}
               options={[
-                { value: "solid", label: gt("Solid") },
-                { value: "dashed", label: gt("Dashed") },
-                { value: "dotted", label: gt("Dotted") },
+                { value: "solid", label: gt`Solid` },
+                { value: "dashed", label: gt`Dashed` },
+                { value: "dotted", label: gt`Dotted` },
               ]}
               onChange={(next) => commit({ outline: null, "outline-style": next })}
             />
           </InspectorRow>
-          <InspectorRow>
-            {lengthField("outline-offset", MoveIcon, gt("Outline offset"))}
-          </InspectorRow>
+          <InspectorRow>{lengthField("outline-offset", MoveIcon, gt`Outline offset`)}</InspectorRow>
         </>
       )}
     </InspectorSection>
@@ -551,7 +538,7 @@ export function OtherStylesSection({ model }: { model: InspectorModel }) {
     }
   if (rows.size === 0) return null;
   return (
-    <InspectorSection title={gt("Other styles")} collapsible>
+    <InspectorSection title={gt`Other styles`} collapsible>
       <ul className="flex flex-col">
         {[...rows].map(([property, values]) => {
           const value = values.size === 1 ? [...values][0]! : "–";
@@ -571,8 +558,8 @@ export function OtherStylesSection({ model }: { model: InspectorModel }) {
               {model.readOnly ? null : (
                 <span className="flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                   <IconButton
-                    label={gt("Remove {name}", { name: property })}
-                    tooltip={gt("Remove {name}", { name: property })}
+                    label={gt`Remove ${{ name: property }}`}
+                    tooltip={gt`Remove ${{ name: property }}`}
                     variant="ghost-muted"
                     onClick={() => void model.commit({ [property]: null })}
                   >

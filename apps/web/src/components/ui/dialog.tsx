@@ -144,8 +144,9 @@ function DialogPopup({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
-            aria-label={gt("Close", { $context: "button, closes the dialog" })}
+            aria-label={gt({ context: "button, closes the dialog" })`Close`}
             className="absolute end-2 top-2"
+            data-matter-dialog-close=""
             render={<Button size={closeButtonSize} variant="ghost" />}
           >
             <XIcon />

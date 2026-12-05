@@ -1,0 +1,425 @@
+/* Native Mac, settings batch 4: the pages and dialogs batch 3 left (browser profiles and the
+   cookie import, device sources and their host editors, hidden threads, licenses, the update-track
+   alert), scoped under html[data-matter-native]. It reuses batch 3's vocabulary ([data-mns-form],
+   the recessed well); nothing here is a new look. */
+
+/* ======================================================================================
+   Drill-in pages: a back chip before the title
+   ====================================================================================== */
+
+/* Diagnostics and Licenses open from a row of another page; the chip returns there, as System
+   Settings' toolbar back button does. It is the toolbar chip (native-mac.css), square, on the title line. */
+html[data-matter-native] .mla-pane-back {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  width: var(--mla-chip-h, 26px);
+  height: var(--mla-chip-h, 26px);
+  margin-inline-end: -6px;
+  place-items: center;
+}
+html[data-matter-native] .mla-pane-back > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ======================================================================================
+   Licenses: an open notice is a recessed well on the name's rail
+   ====================================================================================== */
+
+/* The notice keeps upstream's padding, which already starts its text on the name's rail; the well
+   is drawn behind it, 4px in from the card on every side like a concentric inset. */
+html[data-matter-native] [data-mla-settings] [data-mns-license-text] {
+  position: relative;
+  isolation: isolate;
+  padding-block: 16px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-license-text]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  border-radius: var(--mns-well-radius);
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+  content: "";
+}
+html[data-matter-native] [data-mla-settings] [data-mns-license-text] > pre {
+  color: var(--mla-ink-2);
+}
+
+/* ======================================================================================
+   Browser: profiles are a recessed list in their row, the default a neutral pill
+   ====================================================================================== */
+
+/* The list bleeds to 4px inside the card so its names sit on the row's own text edge. */
+html[data-matter-native] [data-mla-settings] [data-mns-browser-profiles] {
+  margin: 8px -10px 10px;
+  border: 0;
+  border-radius: var(--mns-well-radius);
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-browser-profiles] > * {
+  min-height: 38px;
+  padding: 5px 10px;
+  border: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-browser-profiles] > * + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 10px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 20px) 1px;
+}
+/* The built-in names match the custom ones' fields, at the settings row's 13px. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-browser-profiles]
+  :is([data-mns-profile-name], input) {
+  font-size: 13px;
+}
+/* A custom profile's name is a field that sits flush, as in a grouped form; its text stays on the
+   list's text edge, so the field bleeds out by its padding and border (size="sm": 9px + 1px). */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-browser-profiles]
+  [data-slot="input-control"] {
+  margin-inline-start: -10px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-browser-profiles]
+  [data-slot="input-control"]:not(:focus-within, :has([aria-invalid="true"])) {
+  border-color: transparent;
+  background-color: transparent;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-browser-profiles]
+  [data-slot="input-control"]:hover:not(:focus-within, :has([aria-invalid="true"])) {
+  background-color: var(--mla-hover);
+}
+
+/* ======================================================================================
+   Hidden threads: row actions show on hover or focus
+   ====================================================================================== */
+
+/* As the automations list does: at rest the buttons take no room, so the title runs to the
+   edge. Touch keeps them. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-row-actions]
+  :is([data-slot="button"], [data-slot="tooltip-trigger"]) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-row-actions]
+  :is([data-slot="button"], [data-slot="tooltip-trigger"])::before {
+  display: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-row-actions]
+  :is([data-slot="button"], [data-slot="tooltip-trigger"]):hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-row-actions]
+  :is([data-slot="button"], [data-slot="tooltip-trigger"]):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-slot="settings-row"]:not(:hover, :focus-within)
+    [data-mns-row-actions] {
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+  /* The row's text and control tracks close up too, so no gap is left where the buttons were. */
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-slot="settings-row"]:not(:hover, :focus-within)
+    :has(> * > [data-mns-row-actions]) {
+    gap: 0;
+  }
+}
+
+/* ======================================================================================
+   Devices: source rows read as settings rows
+   ====================================================================================== */
+
+html[data-matter-native] [data-mla-settings] [data-mns-device-source] {
+  padding: 10px 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-device-title] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-device-description] {
+  margin-top: 2px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+/* The kind is the add-on tag's quiet suffix, not a bordered badge. */
+html[data-matter-native] [data-mla-settings] [data-mns-device-kind] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-device-kind]::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+
+/* ======================================================================================
+   Device host editors: grouped forms with the access check as their own group
+   ====================================================================================== */
+
+/* A row wrapper after a block starts its own run, so its first row takes the top corners
+   (native-settings-3.css only rounds a run's first direct child). */
+html[data-matter-native]
+  [data-mns-form]
+  > [data-mns-form-block]
+  + [data-mns-form-rows]
+  > :first-child {
+  margin-top: 18px;
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+
+/* The access check is one group: its status and button on one row, per-machine results under it. */
+html[data-matter-native]
+  [data-mns-form][data-mns-form]
+  > [data-mns-host-check][data-mns-host-check] {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--mns-form-radius);
+  background: var(--mnpa-group);
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+/* Expo's check is the row itself; SSH's is a disclosure whose first child is the row. */
+html[data-matter-native]
+  [data-mns-form][data-mns-form]
+  > [data-mns-host-check][data-mns-host-check]:not([data-slot="collapsible"]),
+html[data-matter-native] [data-mns-host-check][data-slot="collapsible"] > :first-child {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 14px;
+}
+html[data-matter-native] [data-mns-host-check] [role="status"] {
+  color: var(--mla-ink-2);
+  font-size: 12px;
+}
+html[data-matter-native] [data-mns-host-check] [data-slot="collapsible-panel"] {
+  border-color: var(--mla-line);
+}
+/* A secret field sits flush like the form's other text fields (it is nested one level deeper,
+   beside its Clear button). */
+html[data-matter-native]
+  [data-mns-form-field]
+  [data-slot="input-control"]:not(:focus-within, :has([aria-invalid="true"])) {
+  border-color: transparent;
+  background-color: transparent;
+}
+html[data-matter-native]
+  [data-mns-form-field]
+  [data-slot="input-control"]:hover:not(:focus-within, :has([aria-invalid="true"])) {
+  background-color: var(--mla-hover);
+}
+
+/* A row whose label carries a machine's name (Simlock's token per environment) stacks its label
+   over the field, as every row does on a phone, so the name never breaks in the label column. */
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > [data-mns-form-stacked][data-mns-form-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+  padding-block: 8px;
+}
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > [data-mns-form-stacked][data-mns-form-stacked]
+  > * {
+  grid-column: 1;
+}
+/* Stacked, the label, the field's text and the caption share one edge: the flush field bleeds out
+   by the 12px batch 3 hangs captions on (the kit field's padding plus its edge). */
+html[data-matter-native] [data-mns-form-stacked] > [data-mns-form-field] {
+  margin-inline-start: -12px;
+}
+html[data-matter-native]
+  :is([data-mns-form], [data-mns-form-rows])
+  > [data-mns-form-stacked][data-mns-form-stacked]
+  > :nth-child(n + 3) {
+  padding-inline-start: 0;
+  padding-bottom: 0;
+}
+
+/* SSH options: a disclosure, its rows a group of their own. */
+html[data-matter-native] [data-mns-host-options] > summary {
+  width: fit-content;
+  padding-inline: 14px;
+  color: var(--mla-ink-2);
+  font-size: 13px;
+}
+html[data-matter-native] [data-mns-host-options] > summary:focus-visible {
+  border-radius: var(--mk-radius-control);
+  outline: 2px solid var(--mla-focus);
+  outline-offset: 0;
+}
+html[data-matter-native] [data-mns-host-options] > [data-mns-form] {
+  margin-top: 8px;
+}
+
+/* ======================================================================================
+   Cookie import: From and Into are grouped radio lists with a trailing check
+   ====================================================================================== */
+
+/* Long profile names truncate instead of pushing Into out of the dialog. */
+html[data-matter-native] [data-mns-import-list] {
+  min-width: 0;
+}
+html[data-matter-native] [data-mns-import] {
+  --mns-import-label-h: 18px;
+  --mns-import-label-gap: 7px;
+}
+html[data-matter-native] [data-mns-import-label] {
+  margin: 0 0 var(--mns-import-label-gap, 7px);
+  padding-inline: 2px;
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: var(--mns-import-label-h, 18px);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* With no group under it (the done step's Skipped), a label keeps the text's own edge. */
+html[data-matter-native] [data-mns-import-label]:not(:has(+ [data-mns-import-option])) {
+  padding-inline: 0;
+}
+/* Side by side (upstream's sm: row), the arrow centres on the lists, not on label and list. */
+@media (min-width: 40rem) {
+  html[data-matter-native] [data-mns-import] > :not([data-mns-import-list]) {
+    padding-top: calc(var(--mns-import-label-h) + var(--mns-import-label-gap));
+  }
+}
+/* The rows draw the group themselves, as a grouped form's do. */
+html[data-matter-native] [data-mns-import-option] {
+  position: relative;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--mnpa-group);
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 14px 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 28px) 1px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-import-label] + [data-mns-import-option] {
+  border-top-left-radius: var(--mns-form-radius);
+  border-top-right-radius: var(--mns-form-radius);
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-import-option]:last-child {
+  border-bottom-left-radius: var(--mns-form-radius);
+  border-bottom-right-radius: var(--mns-form-radius);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line);
+}
+html[data-matter-native] [data-mns-import-label] + [data-mns-import-option]:last-child {
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+/* A picked or hovered row hides the hairline above it and the one under it. */
+html[data-matter-native] [data-mns-import-option]:is(:hover, [aria-pressed="true"]),
+html[data-matter-native]
+  [data-mns-import-option]:is(:hover, [aria-pressed="true"])
+  + [data-mns-import-option] {
+  background-image: none;
+}
+html[data-matter-native] [data-mns-import-option]:hover:not([aria-pressed="true"]) {
+  background-image: linear-gradient(var(--mla-hover), var(--mla-hover));
+  background-position: 0 0;
+  background-size: 100% 100%;
+}
+html[data-matter-native] [data-mns-import-option][aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--mnpa-group), var(--mk-accent) 11%);
+}
+html.dark[data-matter-native] [data-mns-import-option][aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--mnpa-group), var(--mk-accent) 18%);
+}
+html[data-matter-native] [data-mns-import-option]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+html[data-matter-native] [data-mns-import-title] {
+  font-weight: 400;
+}
+html[data-matter-native] [data-mns-import-detail] {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+/* Only the picked row shows its check, in the accent, as a menu's does. */
+html[data-matter-native] [data-mns-import-check] {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  background: none;
+  color: var(--mk-accent);
+}
+html[data-matter-native] [data-mns-import-check] > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ======================================================================================
+   Scheduled task editor: the model pickers sit flush in their row
+   ====================================================================================== */
+
+/* As the form's text fields do: no bezel at rest, the hover fill on hover, and the trigger's own
+   focus ring and open state left alone. */
+html[data-matter-native] [data-mns-pickers] > button:not(:focus-visible, [data-popup-open]) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mns-pickers]
+  > button:not(:focus-visible, [data-popup-open])::before {
+  display: none;
+}
+html[data-matter-native] [data-mns-pickers] > button:hover:not(:focus-visible, [data-popup-open]) {
+  background: var(--mla-hover);
+}
