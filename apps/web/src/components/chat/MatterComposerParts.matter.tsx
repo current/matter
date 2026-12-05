@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { msg, T, useGT } from "gt-react";
 import { FileIcon, FolderIcon, PlusIcon } from "lucide-react";
 import {
   type CSSProperties,
@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 
+import type { MessageResolver } from "../../i18n/messages";
 import { useMatterComposerAppearance } from "../../matterComposerAppearance";
 import { shouldShowComposerContextStrip } from "../BranchToolbar.logic";
 import { Button } from "../ui/button";
@@ -92,7 +93,107 @@ export function MatterComposerAttachButton({
   );
 }
 
-/** The project name leading the composer's under-tray. */
+/**
+ * The project leading the under-tray, then a faint slash; the branch control after it carries its
+ * own branch glyph, so a branch name with a slash never reads as a second path segment.
+ */
+export function MatterComposerProjectLabel({ title }: { readonly title: string }) {
+  return (
+    <span data-matter-composer-project="">
+      <span data-matter-composer-project-name="">{title}</span>
+      <span data-matter-composer-project-slash="" aria-hidden="true">
+        /
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The under-tray's short workspace word ("Local" or "Worktree"), as in the C+ mockup. A thread
+ * locked to an existing worktree keeps its folder name, which says more than "Worktree".
+ */
+export function matterTrayWorkspaceLabel(input: {
+  readonly label: string;
+  readonly effectiveEnvMode: "local" | "worktree";
+  readonly forceNewWorktree: boolean;
+  readonly envModeLocked: boolean;
+  readonly activeWorktreePath: string | null;
+  readonly resolve: MessageResolver;
+}): string {
+  if (input.envModeLocked && input.activeWorktreePath) return input.label;
+  return input.forceNewWorktree || input.effectiveEnvMode === "worktree" || input.activeWorktreePath
+    ? input.resolve(msg("Worktree"))
+    : input.resolve(msg("Local"));
+}
+
+/**
+ * The bar's @ and / buttons: each types its trigger at the caret, so the mention and slash menus
+ * open exactly as they do from the keyboard.
+ */
+export function MatterComposerTriggerButtons({
+  disabled,
+  onInsert,
+}: {
+  readonly disabled: boolean;
+  readonly onInsert: (trigger: "@" | "/") => void;
+}) {
+  const gt = useGT();
+  const buttons = [
+    { trigger: "@", label: gt`Mention files`, icon: <MatterMentionIcon /> },
+    { trigger: "/", label: gt`Commands`, icon: <MatterCommandsIcon /> },
+  ] as const;
+  return buttons.map((button) => (
+    <Tooltip key={button.trigger}>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            data-matter-composer-trigger={button.trigger}
+            disabled={disabled}
+            // Keep the prompt's caret: the trigger lands where the user was typing.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => onInsert(button.trigger)}
+            aria-label={button.label}
+          />
+        }
+      >
+        {button.icon}
+      </TooltipTrigger>
+      <TooltipPopup>{button.label}</TooltipPopup>
+    </Tooltip>
+  ));
+}
+
+function MatterMentionIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+      <path
+        d="M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8m4 0v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function MatterCommandsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+      <path
+        d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m9 5l-4 8"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /**
  * Unifies the under-tray across new-chat drafts and active threads for real projects, while
  * collapsing the outer cradle cleanly when a thread has no project (or in scratch active threads).
@@ -117,21 +218,6 @@ export function shouldShowMatterComposerContextStrip(input: {
     isGitRepo: input.isGitRepo,
     showEnvironmentIndicator: input.showEnvironmentIndicator,
   });
-}
-
-/**
- * One button for talk and send (C+ variant 3): with nothing typed the mic is the bar's last
- * button and the idle send circle is hidden; once there is something to send, the mic steps aside.
- * A running turn keeps upstream's mic beside Stop.
- */
-export function matterVoiceSendFooterAttributes(input: {
-  readonly hasContent: boolean;
-  readonly dictationAvailable: boolean;
-  readonly stopShown: boolean;
-}): { "data-matter-voice-send"?: "voice" | "send" } {
-  if (input.hasContent) return { "data-matter-voice-send": "send" };
-  if (input.dictationAvailable && !input.stopShown) return { "data-matter-voice-send": "voice" };
-  return {};
 }
 
 export function useMatterComposerContextStrip(

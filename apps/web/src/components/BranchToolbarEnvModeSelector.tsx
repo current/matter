@@ -11,6 +11,7 @@ import {
   type EnvMode,
 } from "./BranchToolbar.logic";
 import { useComposerMenuProps } from "./chat/composerEventScope";
+import { matterTrayWorkspaceLabel } from "./chat/MatterComposerParts.matter";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import {
   Select,
@@ -67,6 +68,16 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       : []),
   ];
 
+  const trayLabel = (label: string) =>
+    matterTrayWorkspaceLabel({
+      label,
+      effectiveEnvMode,
+      forceNewWorktree,
+      envModeLocked: envLocked,
+      activeWorktreePath,
+      resolve: m,
+    });
+
   const stopContextMenuMouseDown = (event: ReactMouseEvent) => {
     if (event.button !== 0 || event.ctrlKey) {
       event.stopPropagation();
@@ -87,9 +98,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <FolderIcon className="size-3" />
         )}
         <ComposerContextLabel>
-          {forceNewWorktree
-            ? resolveEnvModeLabel("worktree", m)
-            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)}
+          {trayLabel(
+            forceNewWorktree
+              ? resolveEnvModeLabel("worktree", m)
+              : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m),
+          )}
         </ComposerContextLabel>
       </span>
     );
@@ -148,7 +161,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <FolderIcon className="size-3" />
         )}
         <ComposerContextLabel>
-          <SelectValue />
+          <SelectValue>{trayLabel("")}</SelectValue>
         </ComposerContextLabel>
       </SharedTooltipTrigger>
       <SelectPopup

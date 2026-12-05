@@ -75,6 +75,10 @@ import {
 import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
+import {
+  MatterComposerProjectLabel,
+  matterTrayWorkspaceLabel,
+} from "./chat/MatterComposerParts.matter";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
 
@@ -278,7 +282,18 @@ const RunContextSelector = memo(function RunContextSelector({
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
         {autoEnvironmentLabel ??
-          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
+          (showEnvironmentIndicator
+            ? (activeEnvironment?.label ?? gt`Run on`)
+            : isPanel
+              ? workspaceLabel
+              : matterTrayWorkspaceLabel({
+                  label: workspaceLabel,
+                  effectiveEnvMode,
+                  forceNewWorktree,
+                  envModeLocked,
+                  activeWorktreePath,
+                  resolve: m,
+                }))}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
@@ -801,6 +816,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       data-compact={labelsOverflow ? "" : undefined}
       className={cn("gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground")}
     >
+      <MatterComposerProjectLabel title={activeProject.title} />
       {showGitControls ? (
         <div className="contents @xl/composer-surface:hidden">
           <RunContextSelector

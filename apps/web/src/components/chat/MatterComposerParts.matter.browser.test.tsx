@@ -10,9 +10,13 @@ import {
   useMatterGooeyVoiceSetting,
   writeMatterGooeyVoice,
 } from "../../matterGooeyVoice";
+import { m } from "../../i18n/messages";
 import { ComposerSurface } from "./ComposerSurface";
 import {
   MatterComposerAttachButton,
+  MatterComposerProjectLabel,
+  MatterComposerTriggerButtons,
+  matterTrayWorkspaceLabel,
   MatterDictateIcon,
   MatterGooeyAnchor,
   MatterVoiceModeIcon,
@@ -45,7 +49,6 @@ function Composer(props: {
   readonly onSubmit?: () => void;
   readonly onDictate?: () => void;
   readonly onVoiceMode?: () => void;
-  readonly voiceSend?: "voice" | "send";
 }) {
   const [gooeyVoice] = useMatterGooeyVoiceSetting();
   const mic = (
@@ -73,13 +76,10 @@ function Composer(props: {
             <ComposerSurface.Main>
               <div data-chat-composer-surface="true">
                 <div data-chat-composer-body="true" />
-                <div
-                  data-chat-composer-footer="true"
-                  data-matter-voice-send={props.voiceSend}
-                  className="flex items-center"
-                >
-                  <div className="me-2">
+                <div data-chat-composer-footer="true" className="flex items-center">
+                  <div className="me-2 flex items-center">
                     <MatterComposerAttachButton onOpenPicker={() => {}} />
+                    <MatterComposerTriggerButtons disabled={false} onInsert={() => {}} />
                   </div>
                   <div data-chat-composer-actions="right" className="flex flex-1 items-center">
                     <div
@@ -135,6 +135,7 @@ function Composer(props: {
           </ComposerSurface.Host>
           {props.contextRow ? (
             <ComposerSurface.ContextStrip>
+              <MatterComposerProjectLabel title="Matter" />
               <div className="flex flex-1 items-center">
                 {props.activeThread ? (
                   <span data-composer-context-control="">t3-gooey</span>
@@ -188,6 +189,11 @@ describe("final choice composer", () => {
         '[data-slot="composer-context-strip"] button[aria-haspopup="menu"]',
       )!;
       const branch = document.querySelector('button[data-slot="combobox-trigger"]')!;
+      const project = document.querySelector("[data-matter-composer-project]")!;
+      expect(project.getBoundingClientRect().right).toBeLessThanOrEqual(
+        branch.getBoundingClientRect().left + 1,
+      );
+      expect(project.textContent).toBe("Matter/");
       expect(branch.getBoundingClientRect().right).toBeLessThan(
         workspace.getBoundingClientRect().left,
       );
@@ -213,7 +219,7 @@ describe("final choice composer", () => {
   it("draws send as a red circle once there is something to send", async () => {
     await using _ = await render(<Composer sendDisabled={false} contextRow />, { router: false });
     const send = document.querySelector('button[type="submit"]')!;
-    expect(style(send).width).toBe("32px");
+    expect(style(send).width).toBe("28px");
     expect(style(send).backgroundColor).toBe("rgb(229, 72, 77)");
   });
 
@@ -223,32 +229,66 @@ describe("final choice composer", () => {
     expect(style(send).backgroundColor).not.toBe("rgb(229, 72, 77)");
   });
 
-  it("shows the mic alone while the prompt is empty, and send alone once there is text", async () => {
-    await using screen = await render(<Composer sendDisabled contextRow voiceSend="voice" />, {
-      router: false,
-    });
+  it("keeps the mic beside send whether or not there is text", async () => {
+    await using screen = await render(<Composer sendDisabled contextRow />, { router: false });
     const mic = () => document.querySelector("[data-composer-dictate]")!;
     const send = () => document.querySelector('button[type="submit"]')!;
-    expect(style(send()).display).toBe("none");
-    expect(style(mic()).width).toBe("32px");
-    expect(style(mic()).borderTopLeftRadius).toBe("999px");
-
-    await screen.rerender(<Composer sendDisabled={false} contextRow voiceSend="send" />);
     expect(style(send()).display).not.toBe("none");
-    expect(style(mic()).display).toBe("none");
+    expect(style(mic()).display).not.toBe("none");
+
+    await screen.rerender(<Composer sendDisabled={false} contextRow />);
+    expect(style(send()).display).not.toBe("none");
+    expect(style(mic()).display).not.toBe("none");
   });
 
-  it("puts the model on the left of the bar, beside +", async () => {
+  it("leads the bar with +, @ and / and ends it with the model before the mic and send", async () => {
     await using _ = await render(<Composer sendDisabled contextRow />, { router: false });
-    const plus = document.querySelector("[data-matter-composer-attach]")!;
-    const picker = document.querySelector("[data-chat-provider-model-picker]")!;
-    const send = document.querySelector('button[type="submit"]')!;
-    expect(picker.getBoundingClientRect().left - plus.getBoundingClientRect().right).toBeLessThan(
-      120,
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const plus = rect("[data-matter-composer-attach]");
+    const mention = rect('[data-matter-composer-trigger="@"]');
+    const slash = rect('[data-matter-composer-trigger="/"]');
+    const picker = rect("[data-chat-provider-model-picker]");
+    const mic = rect("[data-composer-dictate]");
+    const send = rect('button[type="submit"]');
+    expect(plus.right).toBeLessThanOrEqual(mention.left + 1);
+    expect(mention.right).toBeLessThanOrEqual(slash.left + 1);
+    expect(picker.left - slash.right).toBeGreaterThan(200);
+    expect(picker.right).toBeLessThanOrEqual(mic.left + 1);
+    expect(mic.right).toBeLessThanOrEqual(send.left + 1);
+  });
+
+  it("types @ or / at the caret from its bar button", async () => {
+    const onInsert = vi.fn();
+    await using screen = await render(
+      <MatterComposerTriggerButtons disabled={false} onInsert={onInsert} />,
+      { router: false },
     );
+    const click = async (name: string) => {
+      const button = screen.getByRole("button", { name }).element() as HTMLElement;
+      await act(() => button.click());
+    };
+    await click("Mention files");
+    await click("Commands");
+    expect(onInsert.mock.calls).toEqual([["@"], ["/"]]);
+  });
+
+  it("names the workspace in one word unless a locked worktree has its own name", () => {
+    const label = (input: Partial<Parameters<typeof matterTrayWorkspaceLabel>[0]>) =>
+      matterTrayWorkspaceLabel({
+        label: "Local checkout",
+        effectiveEnvMode: "local",
+        forceNewWorktree: false,
+        envModeLocked: false,
+        activeWorktreePath: null,
+        resolve: m,
+        ...input,
+      });
+    expect(label({})).toBe("Local");
+    expect(label({ effectiveEnvMode: "worktree" })).toBe("Worktree");
+    expect(label({ forceNewWorktree: true })).toBe("Worktree");
     expect(
-      send.getBoundingClientRect().left - picker.getBoundingClientRect().right,
-    ).toBeGreaterThan(200);
+      label({ envModeLocked: true, activeWorktreePath: "/w/feature-x", label: "feature-x" }),
+    ).toBe("feature-x");
   });
 
   it("moves permissions to the left of the footer", async () => {
