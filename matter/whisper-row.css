@@ -80,7 +80,8 @@
   width: 100%;
   min-width: 0;
   height: 28px;
-  padding-inline: 8px;
+  /* Leads on the tray words' edge (strip 4px + label 6px). */
+  padding-inline: 10px 8px;
   border-radius: var(--mlr-radius);
 }
 
