@@ -35,22 +35,3 @@ export function toMatterThreadItem(
     driver,
   });
 }
-
-function byActivityDesc(left: MatterThreadItem, right: MatterThreadItem): number {
-  return Date.parse(right.activityAt) - Date.parse(left.activityAt);
-}
-
-/** Searches titles and project names; every whitespace-separated term must match. */
-export function filterThreadsByQuery(
-  items: ReadonlyArray<MatterThreadItem>,
-  query: string,
-): ReadonlyArray<MatterThreadItem> {
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return items;
-  return items
-    .filter((item) => {
-      const haystack = `${item.title} ${item.projectName ?? ""}`.toLocaleLowerCase();
-      return terms.every((term) => haystack.includes(term));
-    })
-    .toSorted(byActivityDesc);
-}

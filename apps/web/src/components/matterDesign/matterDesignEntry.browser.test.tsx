@@ -1,4 +1,4 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mfs`, `mts-*` and `mlf` classes come from the fork stylesheets matter/sidebar.css, matter/timeline-sidebar.css and matter/timeline-feed.css, which load outside Tailwind. */
 import { render } from "../../../test/render";
 import { MATTER_ADDON_MANIFESTS, type AddonEntry, type AddonManifest } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -6,6 +6,8 @@ import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
 import "../../../../../matter/sidebar.css";
+import "../../../../../matter/timeline-sidebar.css";
+import "../../../../../matter/timeline-feed.css";
 import { resetAddonStoreForTests } from "../../addons/addonStore";
 
 const config = vi.hoisted(() => ({ baseUrl: "http://server.test", headers: {} }));
@@ -101,18 +103,18 @@ describe("Matter Design entry points", () => {
           <AddonsSettingsPanel />
         </div>
         <div
-          className="mfs bg-background p-2 text-foreground"
-          data-matter-sidebar="default"
+          className="mfs mts mlf bg-background p-2 text-foreground"
+          data-matter-sidebar="timeline"
           data-testid="sidebar"
         >
-          <nav className="mfs-qn">
+          <nav className="mts-nav">
             {["Tasks", "Issues", "PRs", "Automations"].map((label) => (
-              <button key={label} type="button" className="mfs-ni">
+              <button key={label} type="button" className="mts-ni">
                 <span>{label}</span>
               </button>
             ))}
-            <MatterDesignNavItem className="mfs-ni" pathname="/design" go={(to) => to()} />
-            <button type="button" className="mfs-ni">
+            <MatterDesignNavItem className="mts-ni" pathname="/design" go={(to) => to()} />
+            <button type="button" className="mts-ni">
               <span>Needs you</span>
             </button>
           </nav>
@@ -130,7 +132,7 @@ describe("Matter Design entry points", () => {
     await using screen = await render(
       <>
         <AddonsSettingsPanel />
-        <MatterDesignNavItem className="mfs-ni" pathname="/" go={(to) => to()} />
+        <MatterDesignNavItem className="mts-ni" pathname="/" go={(to) => to()} />
       </>,
     );
     await expect

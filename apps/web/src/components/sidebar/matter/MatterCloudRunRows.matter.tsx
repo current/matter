@@ -1,8 +1,7 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mts-*` classes come from the fork stylesheets matter/sidebar.css and matter/timeline-sidebar.css, which load outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mts-*` classes come from the fork stylesheet matter/timeline-sidebar.css, which loads outside Tailwind. */
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { CloudIcon } from "lucide-react";
 
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CloudGlyph } from "./MatterTimelineIcons";
@@ -34,30 +33,6 @@ const linkProps = (run: MatterCloudRun) =>
     params: { sessionId: run.id },
     search: { instanceId: run.instanceId },
   }) as const;
-
-/** The Default rail's subagent tree row. */
-export function MatterDefaultCloudRunRow({ run, nowMs }: { run: MatterCloudRun; nowMs: number }) {
-  const row = useCloudRunRow(run, nowMs);
-  return (
-    <li data-matter-cloud-run={run.id} data-state={run.state}>
-      <Link
-        {...linkProps(run)}
-        className="mfs-sub"
-        data-active={row.active ? "" : undefined}
-        aria-current={row.active ? "page" : undefined}
-        aria-label={row.label}
-      >
-        <span className="mfs-pm">
-          <CloudIcon aria-hidden />
-        </span>
-        <span className="mfs-t">{run.title}</span>
-        <span className="mfs-st" data-tone={row.needsInput ? "needs" : "running"}>
-          {row.status}
-        </span>
-      </Link>
-    </li>
-  );
-}
 
 /** The Timeline's active subagent row. */
 export function MatterTimelineCloudRunRow({ run, nowMs }: { run: MatterCloudRun; nowMs: number }) {

@@ -4,84 +4,43 @@ import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state
 import { SettingResetButton, SettingsRow } from "../../settings/settingsLayout";
 import { Switch } from "../../ui/switch";
 import { Checkbox } from "../../ui/checkbox";
-import { Toggle, ToggleGroup } from "../../ui/toggle-group";
-import { MatterProviderMark } from "./MatterDefaultSidebarParts";
+import { MatterProviderMark } from "./MatterRailParts";
 import { pickUsageMeters } from "./matterFinalSidebar.logic";
-import {
-  DEFAULT_MATTER_SIDEBAR_LAYOUT,
-  MatterSidebarLayout,
-  useMatterHiddenUsageMeters,
-  useMatterSidebarLayout,
-  useMatterTimelineSubagents,
-} from "./matterSidebarStore";
-import * as Schema from "effect/Schema";
+import { useMatterHiddenUsageMeters, useMatterTimelineSubagents } from "./matterSidebarStore";
 
-const isMatterSidebarLayout = Schema.is(MatterSidebarLayout);
-
-/** Settings → Appearance rows choosing the sidebar body; saved on this device. */
-export function MatterSidebarLayoutSetting() {
+/** Settings → Appearance rows for the Timeline sidebar; saved on this device. */
+export function MatterSidebarSettings() {
   const gt = useGT();
-  const [layout, setLayout] = useMatterSidebarLayout();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   return (
     <>
       <SettingsRow
-        id="matter-sidebar-layout"
-        title={gt`Sidebar layout`}
-        description={gt`The default groups threads by project with their subagents nested. Timeline lists threads by day with their branch and pull request.`}
+        id="matter-timeline-subagents"
+        title={gt`Show active subagents`}
+        description={gt`Nest a thread's running subagents under it. Each one leaves the list when it finishes.`}
         devicePreference
         resetAction={
-          layout !== DEFAULT_MATTER_SIDEBAR_LAYOUT ? (
+          showSubagents ? null : (
             <SettingResetButton
-              ariaLabel={gt`Reset sidebar layout to default`}
-              onClick={() => setLayout(DEFAULT_MATTER_SIDEBAR_LAYOUT)}
+              ariaLabel={gt`Reset show active subagents to default`}
+              onClick={() => setShowSubagents(true)}
             />
-          ) : null
+          )
         }
         control={
-          <ToggleGroup
-            aria-label={gt`Sidebar layout`}
-            variant="segmented"
-            value={[layout]}
-            onValueChange={(next) => {
-              const value = next[0];
-              if (isMatterSidebarLayout(value)) setLayout(value);
-            }}
-          >
-            <Toggle value="inbox">{gt`Default`}</Toggle>
-            <Toggle value="timeline">{gt`Timeline`}</Toggle>
-          </ToggleGroup>
+          <Switch
+            checked={showSubagents}
+            onCheckedChange={(checked) => setShowSubagents(Boolean(checked))}
+            aria-label={gt`Show active subagents`}
+          />
         }
       />
-      {layout === "timeline" ? (
-        <SettingsRow
-          id="matter-timeline-subagents"
-          title={gt`Show active subagents`}
-          description={gt`Nest a thread's running subagents under it. Each one leaves the list when it finishes.`}
-          devicePreference
-          resetAction={
-            showSubagents ? null : (
-              <SettingResetButton
-                ariaLabel={gt`Reset show active subagents to default`}
-                onClick={() => setShowSubagents(true)}
-              />
-            )
-          }
-          control={
-            <Switch
-              checked={showSubagents}
-              onCheckedChange={(checked) => setShowSubagents(Boolean(checked))}
-              aria-label={gt`Show active subagents`}
-            />
-          }
-        />
-      ) : null}
       <MatterUsageMetersSetting />
     </>
   );
 }
 
-/** Which providers' limits the Default and Timeline footers show; saved on this device. */
+/** Which providers' limits the Timeline footer and the status bar show; saved on this device. */
 function MatterUsageMetersSetting() {
   const gt = useGT();
   const [hidden, setHidden] = useMatterHiddenUsageMeters();

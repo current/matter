@@ -21,7 +21,6 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
 import { getRouter } from "~/router";
 import shellCss from "../../../../../../matter/shell.css?inline";
-import { MatterSidebarLayout } from "../../sidebar/matter/matterSidebarStore";
 import {
   CODEX_PROVIDER,
   ENVIRONMENT_ID,
@@ -124,7 +123,7 @@ async function openApp(enabled: boolean, dark: boolean): Promise<AsyncDisposable
   document.documentElement.classList.toggle("dark", dark);
   await page.viewport(1440, 860);
   setLocalStorageItem("mattr:statusbar:v1", enabled, Schema.Boolean);
-  setLocalStorageItem("mattr:sidebar:layout:v1", "timeline", MatterSidebarLayout);
+  setLocalStorageItem("mattr:sidebar:layout:v1", "timeline", Schema.String);
   const thread = chatThread();
   const environment = installFakeEnvironment(
     [thread, runningThread(), threadWithQuestion("thread-statusbar-needs", "Ship it?")],

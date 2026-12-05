@@ -32,7 +32,6 @@ vi.mock(import("../../../state/environments"), async (original) => ({
   useEnvironmentProviders: (() => new Map()) as never,
 }));
 
-import { MatterDefaultSidebar } from "./MatterDefaultSidebar";
 import type { MatterChildItem } from "./matterFinalSidebar.logic";
 import {
   toMatterThreadItem,
@@ -230,35 +229,5 @@ describe("Timeline parent with working subagents", () => {
       )
       .toBeVisible();
     expect(timelineRow(screen.container)!.querySelector(".mts-spin")).not.toBeNull();
-  });
-});
-
-describe("Default parent with working subagents", () => {
-  it("shows running on the row and the folded project until the subagent finishes", async () => {
-    using _server = useServer();
-    const rail = (children: ReadonlyArray<MatterChildItem>) => (
-      <SidebarProvider>
-        <MatterDefaultSidebar model={model(children)} />
-      </SidebarProvider>
-    );
-    await using screen = await render(rail([subagent("Audit adapters", "running")]));
-    const status = () =>
-      screen.container.querySelector(`[data-matter-thread-row="${parent.key}"] .mfs-row .mfs-a`);
-    await expect.element(page.getByRole("button", { name: parent.title })).toBeVisible();
-    expect(status()?.getAttribute("data-tone")).toBe("running");
-    expect(status()?.textContent).toBe("4m");
-
-    await page.getByRole("button", { name: `Hide subagents of ${parent.title}` }).click();
-    expect(status()?.getAttribute("data-tone")).toBe("running");
-
-    const group = page.getByRole("region", { name: "Matter" });
-    await group.getByRole("button", { name: /^Matter/ }).click();
-    await expect.element(group.getByRole("img", { name: "Running" })).toBeVisible();
-
-    await screen.rerender(rail([subagent("Audit adapters", "completed")]));
-    await expect.element(group.getByRole("img", { name: "Running" })).not.toBeInTheDocument();
-    await group.getByRole("button", { name: /^Matter/ }).click();
-    await expect.element(page.getByRole("button", { name: parent.title })).toBeVisible();
-    expect(status()?.getAttribute("data-tone")).toBe("muted");
   });
 });

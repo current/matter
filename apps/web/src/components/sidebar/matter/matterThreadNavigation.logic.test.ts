@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  defaultSubagentRows,
   matterNavigationOrder,
   matterNavigationTarget,
   timelineSectionRows,
@@ -42,26 +41,6 @@ describe("timelineSubagentRows", () => {
   it("keeps the open subagent in the preview", () => {
     const rows = timelineSubagentRows(active, { expanded: false, activeThreadKey: "s5" }).rows;
     expect(keysOf(rows)).toEqual(["s1", "s5", "s6"]);
-  });
-});
-
-describe("defaultSubagentRows", () => {
-  const subagents = ["a", "b", "c", "d"];
-
-  it("shows nothing while the tree is folded", () => {
-    expect(defaultSubagentRows(subagents, { expanded: false, showAll: true, limit: 2 })).toEqual(
-      [],
-    );
-  });
-
-  it("previews up to the limit until Show more", () => {
-    expect(defaultSubagentRows(subagents, { expanded: true, showAll: false, limit: 2 })).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(defaultSubagentRows(subagents, { expanded: true, showAll: true, limit: 2 })).toEqual(
-      subagents,
-    );
   });
 });
 

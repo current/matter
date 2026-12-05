@@ -16,11 +16,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
-import {
-  useEnvironmentProviders,
-  usePrimaryEnvironment,
-  usePrimaryEnvironmentId,
-} from "../../../state/environments";
+import { usePrimaryEnvironment } from "../../../state/environments";
 import { BotAvatar } from "../../bots/BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "../../bots/botActivity";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
@@ -31,11 +27,7 @@ import {
 } from "../../desktopUpdate.logic";
 import { T3Wordmark } from "../../T3Wordmark";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
-import { useSidebarMobile } from "../../ui/sidebar";
-import { useNavigateToMainApp } from "../mainAppLocation";
-import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
-import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "../SidebarUpdatePill";
+import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
 import {
@@ -45,20 +37,9 @@ import {
   rankCrew,
   shortHostLabel,
 } from "./matterBots.logic";
-import {
-  compactAge,
-  formatResetLabel,
-  pickUsageMeters,
-  type MatterUsageMeter,
-} from "./matterFinalSidebar.logic";
+import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
-import { MatterTip } from "./MatterSidebarParts";
-import {
-  useMatterHiddenUsageMeters,
-  useMatterSidebarLayout,
-  useMatterTimelineSubagents,
-  type MatterSidebarLayout,
-} from "./matterSidebarStore";
+import { useMatterTimelineSubagents } from "./matterSidebarStore";
 
 /** A thread's provider as its own colored brand mark. */
 export function MatterProviderMark({ driver }: { driver: ProviderDriverKind | null }) {
@@ -169,7 +150,7 @@ function useHostStatus() {
   return { fullLabel, label: shortHostLabel(fullLabel), tone, status };
 }
 
-/** The "Matter ⌄" brand menu: Settings, Usage, Voice Mode, layout, and the host's state. */
+/** The "Matter ⌄" brand menu: Settings, Usage, Voice Mode, the subagents toggle, and the host's state. */
 export function MatterBrandMenu({
   onNavigate,
   caret,
@@ -179,7 +160,6 @@ export function MatterBrandMenu({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [layout, setLayout] = useMatterSidebarLayout();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const voiceEnabled = useIsAddonEnabled("voice-assistant");
   const host = useHostStatus();
@@ -213,35 +193,18 @@ export function MatterBrandMenu({
           />
         ) : null}
         <div className="mk-menu-sep" />
-        <MenuPrimitive.Group>
-          <MenuPrimitive.GroupLabel className="mk-menu-label">
-            {gt`Sidebar layout`}
-          </MenuPrimitive.GroupLabel>
-          <MenuPrimitive.RadioGroup
-            value={layout}
-            onValueChange={(value: MatterSidebarLayout) => setLayout(value)}
-          >
-            <MatterMenuRadioItem value="inbox" label={gt`Default`} />
-            <MatterMenuRadioItem value="timeline" label={gt`Timeline`} />
-          </MenuPrimitive.RadioGroup>
-          {layout === "timeline" ? (
-            <>
-              <div className="mk-menu-sep" />
-              <MenuPrimitive.CheckboxItem
-                className="mk-menu-item"
-                checked={showSubagents}
-                onCheckedChange={(checked: boolean) => setShowSubagents(checked)}
-              >
-                <span className="inline-flex size-3.5 items-center justify-center">
-                  <MenuPrimitive.CheckboxItemIndicator>
-                    <CheckIcon aria-hidden className="mk-menu-check" />
-                  </MenuPrimitive.CheckboxItemIndicator>
-                </span>
-                <span className="mk-menu-text">{gt`Show active subagents`}</span>
-              </MenuPrimitive.CheckboxItem>
-            </>
-          ) : null}
-        </MenuPrimitive.Group>
+        <MenuPrimitive.CheckboxItem
+          className="mk-menu-item"
+          checked={showSubagents}
+          onCheckedChange={(checked: boolean) => setShowSubagents(checked)}
+        >
+          <span className="inline-flex size-3.5 items-center justify-center">
+            <MenuPrimitive.CheckboxItemIndicator>
+              <CheckIcon aria-hidden className="mk-menu-check" />
+            </MenuPrimitive.CheckboxItemIndicator>
+          </span>
+          <span className="mk-menu-text">{gt`Show active subagents`}</span>
+        </MenuPrimitive.CheckboxItem>
         <div className="mk-menu-sep" />
         <div className="mfs-menu-host" data-matter-host-status={host.tone ?? "ok"}>
           <span className="mfs-dot" style={{ background: host.status.color }} />
@@ -362,65 +325,7 @@ export function MatterCrew({
   );
 }
 
-function resetText(meter: MatterUsageMeter, nowMs: number, gt: ReturnType<typeof useGT>) {
-  // A reset that already passed means the meter is stale until the next poll; skip the time.
-  if (meter.resetsAt === null || !(Date.parse(meter.resetsAt) > nowMs)) {
-    return gt`${{ percent: 100 - meter.usedPercent }}% left`;
-  }
-  const soon = formatResetLabel(meter.resetsAt, nowMs);
-  if (soon !== null) return gt`Resets in ${{ duration: soon }}`;
-  const when = new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(meter.resetsAt));
-  return gt`Resets ${{ when }}`;
-}
-
-/** Footer A's meters, pure so tests can render them without a server. */
-export function MatterUsageMeters({
-  meters,
-  nowMs,
-  onOpen,
-}: {
-  meters: ReadonlyArray<MatterUsageMeter>;
-  nowMs: number;
-  onOpen: () => void;
-}) {
-  const gt = useGT();
-  if (meters.length === 0) return null;
-  return (
-    <div className="mfs-mg" role="group" aria-label={gt`Usage limits`}>
-      {meters.map((meter) => {
-        const label = `${meter.providerName} ${meter.windowLabel}`;
-        const reset = resetText(meter, nowMs, gt);
-        const color = meter.driver === "claudeAgent" ? "var(--mfs-claude)" : "var(--mfs-fg)";
-        return (
-          <MatterTip key={meter.key} label={`${meter.accountName} · ${reset}`} side="top">
-            <button
-              type="button"
-              className="mfs-m"
-              aria-label={gt`${{ label }}: ${{ percent: meter.usedPercent }}% used. ${{ reset }}`}
-              onClick={onOpen}
-            >
-              <span className="mfs-ln">
-                <MatterProviderMark driver={meter.driver} />
-                <span>{label}</span>
-                <b>{`${meter.usedPercent}%`}</b>
-              </span>
-              <span className="mfs-tr" aria-hidden>
-                <i style={{ width: `${meter.usedPercent}%`, background: color }} />
-              </span>
-              <span className="mfs-rs block">{reset}</span>
-            </button>
-          </MatterTip>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Upstream's pill doubles as an always-on "Check for updates" button; Default shows it only while an update applies. */
+/** Upstream's pill doubles as an always-on "Check for updates" button; the rail shows it only while an update applies. */
 export function MatterUpdateNotice() {
   const state = useDesktopUpdateState();
   const action = state ? resolveDesktopUpdateButtonAction(state) : "none";
@@ -431,78 +336,4 @@ export function MatterUpdateNotice() {
   const applies =
     run !== null || everything.hasUpdates || action !== "none" || state?.status === "downloading";
   return applies ? <SidebarUpdatePill /> : null;
-}
-
-/** Footer A: notices while they apply, the two tightest usage meters, then host and Settings. */
-export function MatterFooter({ nowMs }: { nowMs: number }) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const navigateToMainApp = useNavigateToMainApp();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const onSettings = pathname.startsWith("/settings");
-  const primaryId = usePrimaryEnvironmentId();
-  const providers = useEnvironmentProviders();
-  const [hiddenMeters] = useMatterHiddenUsageMeters();
-  const meters = pickUsageMeters(
-    primaryId === null ? [] : (providers.get(primaryId) ?? []),
-    2,
-    hiddenMeters,
-  );
-  const host = useHostStatus();
-  const go = (to: () => void) => {
-    if (isMobile) setOpenMobile(false);
-    to();
-  };
-  return (
-    <>
-      <div className="mfs-notices">
-        <SidebarProviderUpdatePill />
-        <SidebarUpdateArchitectureWarning />
-        <MatterUpdateNotice />
-        <SidebarThreadUndoNotice />
-      </div>
-      <footer className="mfs-f" data-matter-footer>
-        <MatterUsageMeters
-          meters={meters}
-          nowMs={nowMs}
-          onOpen={() => go(() => void navigate({ to: "/usage" }))}
-        />
-        <div className="mfs-hl">
-          <MatterTip label={`${host.fullLabel} · ${host.status.label}`} side="top">
-            <button
-              type="button"
-              className="mfs-host"
-              aria-label={gt`${{ host: host.fullLabel }}, ${{ status: host.status.label }}`}
-              onClick={() => go(() => void navigate({ to: "/settings/connections" }))}
-            >
-              {host.tone !== null ? (
-                <span
-                  className="mfs-dot"
-                  data-matter-host-dot={host.tone}
-                  style={{ background: host.status.color }}
-                />
-              ) : null}
-              <span>{host.label}</span>
-            </button>
-          </MatterTip>
-          <MatterTip label={gt`Settings`} side="top">
-            <button
-              type="button"
-              className="mfs-gear"
-              aria-label={gt`Settings`}
-              aria-current={onSettings ? "page" : undefined}
-              onClick={() =>
-                go(() =>
-                  onSettings ? void navigateToMainApp() : void navigate({ to: "/settings" }),
-                )
-              }
-            >
-              <SettingsIcon aria-hidden />
-            </button>
-          </MatterTip>
-        </div>
-      </footer>
-    </>
-  );
 }

@@ -41,7 +41,7 @@ import {
   MatterProviderMark,
   MatterUpdateNotice,
   useCrewBots,
-} from "./MatterDefaultSidebarParts";
+} from "./MatterRailParts";
 import {
   formatResetLabel,
   indexChildrenByParent,

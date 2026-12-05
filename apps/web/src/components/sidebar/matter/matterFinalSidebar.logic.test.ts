@@ -12,19 +12,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
 import {
   attachListedAncestors,
-  buildThreadGroups,
   compactAge,
-  countNeedsYou,
-  countOpenPullRequests,
   formatResetLabel,
   indexChildrenByParent,
   parentsWithNeedsChild,
   pickUsageMeters,
   shortWindowLabel,
-  shouldAutoExpand,
   subagentStatus,
-  summarizeProjects,
-  threadRowStatus,
 } from "./matterFinalSidebar.logic";
 import { toMatterThreadItem } from "./matterSidebar.logic";
 
@@ -32,7 +26,6 @@ const NOW_ISO = "2026-03-10T15:00:00.000Z";
 const NOW_MS = Date.parse(NOW_ISO);
 const env = EnvironmentId.make("local");
 const MATTER = { key: "local:matter", name: "Matter" };
-const LILT = { key: "local:lilt", name: "Lilt" };
 
 function item(
   id: string,
@@ -139,68 +132,6 @@ describe("thread item lineage and pull requests", () => {
   });
 });
 
-describe("buildThreadGroups", () => {
-  const items = [
-    item("older", { latestUserMessageAt: "2026-03-10T09:00:00.000Z" }),
-    item("newer"),
-    item("pinned", {
-      pinnedAt: "2026-03-01T00:00:00.000Z",
-      latestUserMessageAt: "2026-03-01T00:00:00.000Z",
-    }),
-    item("lilt-blocked", { hasPendingApprovals: true }, LILT),
-    item("loose", {}, null),
-    item("settled", { settledOverride: "settled" }),
-  ];
-
-  it("groups by project in project order with pinned first and orphans last", () => {
-    const groups = buildThreadGroups(items, [LILT, MATTER], {
-      sort: "project",
-      projectFilter: null,
-      filter: "all",
-    });
-    expect(groups.map((group) => group.name)).toEqual(["Lilt", "Matter", null]);
-    expect(groups[1]!.items.map((entry) => entry.title)).toEqual(["pinned", "newer", "older"]);
-  });
-
-  it("flattens to one recency list", () => {
-    const groups = buildThreadGroups(items, [MATTER, LILT], {
-      sort: "recent",
-      projectFilter: null,
-      filter: "all",
-    });
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.items.at(-1)!.title).toBe("pinned");
-  });
-
-  it("narrows to Needs you and to one project", () => {
-    const needs = buildThreadGroups(items, [MATTER, LILT], {
-      sort: "project",
-      projectFilter: null,
-      filter: "needs",
-    });
-    expect(needs.flatMap((group) => group.items.map((entry) => entry.title))).toEqual([
-      "lilt-blocked",
-    ]);
-    const lilt = buildThreadGroups(items, [MATTER, LILT], {
-      sort: "project",
-      projectFilter: LILT.key,
-      filter: "all",
-    });
-    expect(lilt.map((group) => group.name)).toEqual(["Lilt"]);
-  });
-
-  it("counts listed threads per project and open PRs", () => {
-    expect(summarizeProjects(items).get(LILT.key)).toEqual({ count: 1, running: false });
-    expect(
-      countOpenPullRequests([
-        item("a", pullRequest(1, null)),
-        item("b", pullRequest(2, "open", true)),
-        item("c", pullRequest(3, "merged")),
-      ]),
-    ).toBe(2);
-  });
-});
-
 describe("subagent trees", () => {
   const parent = item("parent");
   const under = (child: ReturnType<typeof item>, ancestor = parent.key) => ({
@@ -268,7 +199,7 @@ describe("subagent trees", () => {
     expect(index.size).toBe(1);
   });
 
-  it("counts and keeps parents whose subagents need you", () => {
+  it("keeps parents whose subagents need you", () => {
     const settled = item("settled", { settledOverride: "settled" });
     const ask = under(
       item("ask", { ...subagentOf("settled"), hasPendingUserInput: true }),
@@ -279,36 +210,12 @@ describe("subagent trees", () => {
     const index = indexChildrenByParent(children);
     const needsChildParents = parentsWithNeedsChild(index);
     expect([...needsChildParents].toSorted()).toEqual(["local:archived", parent.key, settled.key]);
-    expect(countNeedsYou([parent, settled], children)).toBe(2);
-
-    const needs = buildThreadGroups([parent, settled, item("quiet")], [MATTER], {
-      sort: "recent",
-      projectFilter: null,
-      filter: "needs",
-      needsChildParents,
-    });
-    expect(needs[0]!.items.map((entry) => entry.title).toSorted()).toEqual(["parent", "settled"]);
-    const all = buildThreadGroups([parent, settled], [MATTER], {
-      sort: "recent",
-      projectFilter: null,
-      filter: "all",
-      needsChildParents: new Set(),
-    });
-    expect(all[0]!.items.map((entry) => entry.title)).toEqual(["parent"]);
-  });
-
-  it("opens a tree for the active thread or live children only", () => {
-    expect(shouldAutoExpand(parent, [done], null)).toBe(false);
-    expect(shouldAutoExpand(parent, [done], parent.key)).toBe(true);
-    expect(shouldAutoExpand(parent, [done], done.key)).toBe(true);
-    expect(shouldAutoExpand(parent, [done, live], null)).toBe(true);
   });
 
   it("labels children with elapsed time, a raised hand, or done", () => {
     expect(subagentStatus(live, NOW_MS)).toEqual({ tone: "running", age: "4m" });
     expect(subagentStatus(blocked, NOW_MS)).toEqual({ tone: "needs", age: null });
     expect(subagentStatus(done, NOW_MS)).toEqual({ tone: "done", age: null });
-    expect(threadRowStatus(parent, NOW_MS)).toEqual({ tone: "muted", age: "1h" });
   });
 });
 

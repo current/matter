@@ -7,88 +7,12 @@ import type {
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 
-import type { MatterProjectRef, MatterThreadItem } from "./matterSidebar.logic";
+import type { MatterThreadItem } from "./matterSidebar.logic";
 
 export { compactAge, type MatterListFilter };
 
-export type MatterSortMode = "project" | "recent";
-
-/** A thread the rail lists: live, or settled/snoozed but raising a hand itself or through a child. */
-function isListed(item: MatterThreadItem, needsChildParents?: ReadonlySet<string>): boolean {
-  return (
-    item.attention === "needs" ||
-    needsChildParents?.has(item.key) === true ||
-    (!item.settled && !item.snoozed)
-  );
-}
-
 function byActivityDesc(left: MatterThreadItem, right: MatterThreadItem): number {
   return Date.parse(right.activityAt) - Date.parse(left.activityAt);
-}
-
-/** Pinned threads first, then the most recent. */
-function byPinThenActivity(left: MatterThreadItem, right: MatterThreadItem): number {
-  if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
-  return byActivityDesc(left, right);
-}
-
-export interface MatterThreadGroup {
-  /** The project key, or null for the flat Recent list and for threads with no project. */
-  readonly key: string | null;
-  readonly name: string | null;
-  readonly items: ReadonlyArray<MatterThreadItem>;
-}
-
-/**
- * The rail's thread list: one group per project in the projects' own order, or one flat group
- * by recency. A project filter and the Needs you filter narrow both.
- */
-export function buildThreadGroups(
-  items: ReadonlyArray<MatterThreadItem>,
-  projects: ReadonlyArray<MatterProjectRef>,
-  options: {
-    readonly sort: MatterSortMode;
-    readonly projectFilter: string | null;
-    readonly filter: MatterListFilter;
-    /** Rows with a subagent that needs you, from `parentsWithNeedsChild`. */
-    readonly needsChildParents?: ReadonlySet<string>;
-  },
-): ReadonlyArray<MatterThreadGroup> {
-  const needsChildParents = options.needsChildParents;
-  const listed = items.filter(
-    (item) =>
-      isListed(item, needsChildParents) &&
-      (options.projectFilter === null || item.projectKey === options.projectFilter) &&
-      (options.filter === "all" ||
-        item.attention === "needs" ||
-        needsChildParents?.has(item.key) === true),
-  );
-  if (options.sort === "recent") {
-    return listed.length === 0
-      ? []
-      : [{ key: null, name: null, items: listed.toSorted(byActivityDesc) }];
-  }
-  const byProject = new Map<string | null, MatterThreadItem[]>();
-  for (const item of listed) {
-    const bucket = byProject.get(item.projectKey) ?? [];
-    bucket.push(item);
-    byProject.set(item.projectKey, bucket);
-  }
-  const groups: MatterThreadGroup[] = [];
-  for (const project of projects) {
-    const bucket = byProject.get(project.key);
-    if (bucket === undefined) continue;
-    groups.push({
-      key: project.key,
-      name: project.name,
-      items: bucket.toSorted(byPinThenActivity),
-    });
-  }
-  const orphans = byProject.get(null);
-  if (orphans !== undefined) {
-    groups.push({ key: null, name: null, items: orphans.toSorted(byPinThenActivity) });
-  }
-  return groups;
 }
 
 const CHILD_RANK: Record<MatterThreadItem["attention"], number> = {
@@ -149,31 +73,6 @@ export function parentsWithNeedsChild(
   return keys;
 }
 
-/** The Needs you badge: threads and the subagents of listed threads that are waiting on you. */
-export function countNeedsYou(
-  items: ReadonlyArray<MatterThreadItem>,
-  children: ReadonlyArray<MatterChildItem>,
-): number {
-  const rowKeys = new Set(items.map((item) => item.key));
-  return (
-    items.filter((item) => item.attention === "needs").length +
-    children.filter((child) => child.attention === "needs" && rowKeys.has(child.ancestorKey)).length
-  );
-}
-
-/** A tree opens by itself while it is on screen or still has live children. */
-export function shouldAutoExpand(
-  parent: MatterThreadItem,
-  children: ReadonlyArray<MatterThreadItem>,
-  activeThreadKey: string | null,
-): boolean {
-  if (parent.key === activeThreadKey) return true;
-  return children.some(
-    (child) =>
-      child.key === activeThreadKey || child.attention === "running" || child.attention === "needs",
-  );
-}
-
 export type MatterStatusTone = "running" | "needs" | "done" | "failed" | "muted";
 
 export interface MatterRowStatus {
@@ -190,38 +89,6 @@ export function subagentStatus(child: MatterThreadItem, nowMs: number): MatterRo
   }
   if (child.failed) return { tone: "failed", age: null };
   return { tone: "done", age: null };
-}
-
-/** What a top-level row says on its right when it has no pull request to show. */
-export function threadRowStatus(item: MatterThreadItem, nowMs: number): MatterRowStatus {
-  if (item.attention === "needs") return { tone: "needs", age: compactAge(item.activityAt, nowMs) };
-  if (item.attention === "running") {
-    return { tone: "running", age: compactAge(item.runningSince ?? item.activityAt, nowMs) };
-  }
-  return { tone: "muted", age: compactAge(item.activityAt, nowMs) };
-}
-
-/** Listed threads with an open or draft pull request, for the PRs count. */
-export function countOpenPullRequests(items: ReadonlyArray<MatterThreadItem>): number {
-  return items.filter(
-    (item) =>
-      isListed(item) && (item.pullRequest?.state === "open" || item.pullRequest?.state === "draft"),
-  ).length;
-}
-
-/** Live threads per project, for the activity scope menu. */
-export function summarizeProjects(
-  items: ReadonlyArray<MatterThreadItem>,
-): ReadonlyMap<string, { readonly count: number; readonly running: boolean }> {
-  const summary = new Map<string, { count: number; running: boolean }>();
-  for (const item of items) {
-    if (item.projectKey === null || !isListed(item)) continue;
-    const entry = summary.get(item.projectKey) ?? { count: 0, running: false };
-    entry.count += 1;
-    if (item.attention === "running") entry.running = true;
-    summary.set(item.projectKey, entry);
-  }
-  return summary;
 }
 
 const SHORT_PROVIDER_NAME: Partial<Record<string, string>> = {

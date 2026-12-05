@@ -76,17 +76,16 @@ const THREADS = [
   pinSecond,
 ];
 
-/** Renders the app with a Matter layout on `first`, every command accepted. */
+/** Renders the app with Matter's Timeline sidebar on `first`, every command accepted. */
 async function openApp(
   first: FakeThread,
-  layout: "timeline" | "inbox" = "timeline",
   settings: Partial<ClientSettings> = {},
 ): Promise<AsyncDisposable & { readonly router: ReturnType<typeof getRouter> }> {
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
   await page.viewport(1400, 900);
-  window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+  window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("timeline"));
   const environment = installFakeEnvironment(THREADS, { acceptCommands: true });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -110,12 +109,10 @@ async function openApp(
   };
 }
 
-/** The element that carries a row's menu in Timeline or Default. */
+/** The element that carries a row's menu. */
 function rowOf(thread: FakeThread): HTMLElement {
   const key = `${ENVIRONMENT_ID}:${thread.id}`;
-  const row =
-    document.querySelector<HTMLElement>(`[data-matter-timeline-row="${key}"]`) ??
-    document.querySelector<HTMLElement>(`[data-matter-thread-row="${key}"] > .mfs-row`);
+  const row = document.querySelector<HTMLElement>(`[data-matter-timeline-row="${key}"]`);
   if (row === null) throw new Error(`No row for ${thread.id}`);
   return row;
 }
@@ -201,7 +198,7 @@ it("renames a thread in place, and Escape leaves it as it was", async () => {
 
 it("asks before deleting and before hiding when the setting asks for it", async () => {
   const thread = deleteTarget;
-  await using _app = await openApp(thread, "inbox", { confirmThreadArchive: true });
+  await using _app = await openApp(thread, { confirmThreadArchive: true });
 
   await openMenu(thread);
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -220,12 +217,13 @@ it("asks before deleting and before hiding when the setting asks for it", async 
   await vi.waitFor(() => expect(commandsOf("thread.archive")).toHaveLength(1));
 });
 
-it("opens the project menu from a group header", async () => {
-  await using app = await openApp(plain, "inbox");
+it("opens the project menu from a row's project icon", async () => {
+  await using app = await openApp(plain);
 
-  const header = document.querySelector<HTMLElement>(".mfs-lab");
-  expect(header).not.toBeNull();
-  header!.dispatchEvent(
+  await vi.waitFor(() => rowOf(plain), { timeout: 10_000 });
+  const icon = rowOf(plain).querySelector<HTMLElement>(".mlf-proj-icon");
+  expect(icon).not.toBeNull();
+  icon!.dispatchEvent(
     new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }),
   );
   for (const name of ["New thread", "Copy path", "Project settings"]) {
