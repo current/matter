@@ -83,7 +83,8 @@ html[data-matter-native] [data-matter-user-row] [data-matter-guest-name] {
 
     /* At rest it is invisible, so it must not catch clicks or selection on the bubble's text. */
     html[data-matter-native]
-      [data-matter-user-row]:not(:hover, :focus-within)
+      [data-timeline-row-id]:not([data-matter-near])
+      [data-matter-user-row]:not(:focus-within)
       [data-matter-actions-overlay] {
       pointer-events: none;
     }

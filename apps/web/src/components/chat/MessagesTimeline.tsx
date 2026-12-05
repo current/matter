@@ -111,6 +111,7 @@ import {
   useMatterPinnedMessageMaxHeight,
   useMatterSendToTopEnabled,
 } from "./matterSendToTop.matter";
+import { observeMatterMessageProximity } from "./matterMessageProximity.matter";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -1119,8 +1120,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
       measureTimelineGutter(viewportElement);
       scheduleMinimapRefresh();
     });
+    const stopProximity = observeMatterMessageProximity(viewportElement);
     return () => {
       stopObserving();
+      stopProximity();
       setTimelineViewportElement(null);
     };
   };
