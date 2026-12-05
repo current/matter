@@ -68,6 +68,8 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   readonly interrupted: boolean;
   /** A thread launch the spoken "say stop to cancel" window can still stop. */
   readonly pendingLaunch: boolean;
+  /** The user paused listening in an open session (not a muted one, and not one still starting). */
+  readonly paused: boolean;
 }
 
 export interface VoiceAssistantHostBridge {
@@ -301,6 +303,7 @@ function createInitialState(): VoiceAssistantStoreState {
     micBlocked: false,
     interrupted: false,
     pendingLaunch: false,
+    paused: false,
   };
 }
 
@@ -1193,6 +1196,22 @@ let nativeUnsubscribe: (() => void) | null = null;
 let nativeRuntimePhase: string | null = null;
 let turnSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let nativeReplyTurnId: string | null = null;
+let nativeStopSentAt = Number.NEGATIVE_INFINITY;
+const NATIVE_STOP_SETTLE_MS = 1500;
+
+function sendNativeStop(): void {
+  nativeStopSentAt = performance.now();
+  void nativeVoiceRuntime()?.command({ type: "stop" });
+}
+
+function sendNativeStart(mode: "handsfree" | "ptt"): void {
+  nativeStopSentAt = Number.NEGATIVE_INFINITY;
+  void nativeVoiceRuntime()?.command({
+    type: "start",
+    mode,
+    activeThreadId: state.scopedThread?.threadId ?? null,
+  });
+}
 
 function patchNativeLatency(patch: Partial<NativeVoiceLatency>): void {
   const base: NativeVoiceLatency = state.nativeLatency ?? {
@@ -1221,10 +1240,13 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           pendingLaunch: false,
         });
       } else {
+        // A status already on its way when Mute or Pause stopped the runtime would undo them.
+        if (performance.now() - nativeStopSentAt < NATIVE_STOP_SETTLE_MS) return;
         nativeRuntimePhase = event.status;
         emit({
           handsFreeActive: true,
           muted: false,
+          paused: false,
           mode: "voice-mode",
           speaking: event.status === "speaking",
           phase: event.status === "connecting" ? "listening" : event.status,
@@ -1248,6 +1270,8 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
         emit({ sessionOpen: true, mode: "voice-mode" });
         return;
       }
+      if (event.kind === "toggle" || event.kind === "ptt-down")
+        nativeStopSentAt = Number.NEGATIVE_INFINITY;
       if ((event.kind === "toggle" || event.kind === "ptt-down") && !state.sessionOpen) {
         const scope = routedThreadScope();
         emit({
@@ -1517,12 +1541,8 @@ export function retryVoiceSession(): void {
   const native = nativeVoiceRuntime();
   if (native) {
     if (state.handsFreeActive) void native.command({ type: "stop" });
-    emit({ handsFreeActive: true, phase: "listening" });
-    void native.command({
-      type: "start",
-      mode: state.inputMode,
-      activeThreadId: state.scopedThread?.threadId ?? null,
-    });
+    emit({ handsFreeActive: true, muted: false, paused: false, phase: "listening" });
+    sendNativeStart(state.inputMode);
     return;
   }
   if (state.handsFreeActive) stopHandsFree({ silent: true });
@@ -1571,26 +1591,25 @@ export function bargeInVoiceAssistant(): void {
 }
 
 export function toggleVoiceAssistantMute(): void {
-  const nextMuted = !state.muted;
   const native = nativeVoiceRuntime();
-  if (native) {
-    // The native runtime has no muted-but-connected state: muting ends the capture session.
-    void native.command(
-      nextMuted
-        ? { type: "stop" }
-        : {
-            type: "start",
-            mode: state.inputMode,
-            activeThreadId: state.scopedThread?.threadId ?? null,
-          },
-    );
+  if (state.muted) {
+    if (native) {
+      // The native runtime has no muted-but-connected state, so Unmute starts it again; say
+      // Listening now rather than flashing Paused until its first status arrives.
+      emit({ muted: false, paused: false, handsFreeActive: true, phase: "listening", error: null });
+      sendNativeStart(state.inputMode);
+      return;
+    }
+    vadCapture?.setMuted(false);
+    emit({ muted: false, paused: false });
+    if (!state.handsFreeActive) void startHandsFree();
+    return;
   }
-  vadCapture?.setMuted(nextMuted);
-  if (nextMuted) userSpeaking = false;
-  emit({
-    muted: nextMuted,
-    ...(nextMuted ? { inputLevel: 0 } : {}),
-  });
+  // Mute wins over Paused, and the words still being heard go with it.
+  if (native) sendNativeStop();
+  vadCapture?.setMuted(true);
+  userSpeaking = false;
+  emit({ muted: true, paused: false, inputLevel: 0, liveTranscript: "" });
 }
 
 async function startVadCapture(): Promise<void> {
@@ -1666,15 +1685,12 @@ async function startHandsFree(): Promise<void> {
     emit({
       handsFreeActive: true,
       muted: false,
+      paused: false,
       mode: "voice-mode",
       phase: "listening",
       error: null,
     });
-    void native.command({
-      type: "start",
-      mode: "handsfree",
-      activeThreadId: state.scopedThread?.threadId ?? null,
-    });
+    sendNativeStart("handsfree");
     return;
   }
 
@@ -1683,6 +1699,7 @@ async function startHandsFree(): Promise<void> {
   emit({
     handsFreeActive: true,
     muted: false,
+    paused: false,
     mode: "voice-mode",
     phase: "listening",
     liveTranscript: "",
@@ -1801,8 +1818,7 @@ async function startHandsFree(): Promise<void> {
 
 function stopHandsFree(options?: { readonly silent?: boolean }): void {
   const playCloseCue = !options?.silent && state.handsFreeActive && !state.sessionOpen;
-  if (nativeVoiceRuntime() && state.handsFreeActive)
-    void nativeVoiceRuntime()?.command({ type: "stop" });
+  if (nativeVoiceRuntime() && state.handsFreeActive) sendNativeStop();
   userSpeaking = false;
   if (vadCapture) {
     vadCapture.stop();
@@ -1824,9 +1840,12 @@ function stopHandsFree(options?: { readonly silent?: boolean }): void {
   emit({
     handsFreeActive: false,
     muted: false,
+    paused: false,
     speaking: false,
     outputLevel: 0,
     inputLevel: 0,
+    // Words heard but not yet a turn are dropped, not left as a stale bubble.
+    liveTranscript: "",
     mode: nextMode,
     phase: "idle",
     statusLabel: null,
@@ -1840,6 +1859,7 @@ function stopHandsFree(options?: { readonly silent?: boolean }): void {
 export function toggleVoiceAssistantHandsFree(): void {
   if (state.handsFreeActive) {
     stopHandsFree();
+    if (state.sessionOpen) emit({ paused: true });
   } else {
     void startHandsFree();
   }
@@ -2142,6 +2162,7 @@ export function submitQuickBriefing(req: VoiceBriefingRequest): void {
 export function resetVoiceAssistantStoreForTests(): void {
   stopHandsFree({ silent: true });
   autoStartPending = false;
+  nativeStopSentAt = Number.NEGATIVE_INFINITY;
   briefingQueue = [];
   briefingSequence = 0;
   turnSequence = 0;

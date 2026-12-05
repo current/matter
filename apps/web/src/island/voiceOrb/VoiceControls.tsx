@@ -9,14 +9,13 @@ const circle =
   "flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50";
 
 /**
- * Mute as ChatGPT draws it: filled red while the mic is off. On a card it is a quiet circle; in the
- * composer bar (`bar`) it is a plain icon button like the mic it stands in for.
+ * Mute as ChatGPT draws it: a quiet filled circle, red while the mic is off. The same circle in
+ * the composer and on the card, so it never reads as the composer's Dictate.
  */
 export function VoiceMuteButton(props: {
   readonly muted: boolean;
   readonly disabled?: boolean;
   readonly onToggle: () => void;
-  readonly variant?: "card" | "bar";
   readonly className?: string;
 }) {
   const gt = useGT();
@@ -37,12 +36,10 @@ export function VoiceMuteButton(props: {
             className={cn(
               circle,
               "[&_svg]:size-4",
+              // Beats the composer's pressed-toggle fill, which would grey the muted state out.
               props.muted
-                ? // Beats the composer's pressed-toggle fill, which would grey the muted state out.
-                  "bg-destructive! text-white! hover:bg-destructive/90!"
-                : props.variant === "bar"
-                  ? "text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
-                  : "bg-foreground/8 text-foreground hover:bg-foreground/14",
+                ? "bg-destructive! text-white! hover:bg-destructive/90!"
+                : "bg-foreground/8! text-foreground! hover:bg-foreground/14!",
               props.className,
             )}
           />
@@ -86,6 +83,8 @@ export function VoiceEndButton(props: { readonly onEnd: () => void; readonly cla
 export function VoiceExceptionLine(props: {
   readonly exception: VoiceException;
   readonly onAction: () => void;
+  /** One line, the whole text in its tooltip: where the line's room is fixed. */
+  readonly singleLine?: boolean;
   readonly className?: string;
 }) {
   const { exception } = props;
@@ -104,7 +103,15 @@ export function VoiceExceptionLine(props: {
           exception.tone === "neutral" && "bg-muted-foreground",
         )}
       />
-      <p className="line-clamp-2 min-w-0 flex-1 text-foreground">{exception.text}</p>
+      <p
+        title={props.singleLine ? exception.text : undefined}
+        className={cn(
+          "min-w-0 flex-1 text-foreground",
+          props.singleLine ? "truncate" : "line-clamp-2",
+        )}
+      >
+        {exception.text}
+      </p>
       {exception.action ? (
         <button
           type="button"

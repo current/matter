@@ -15,21 +15,55 @@ import {
   cancelVoiceLaunch,
   openVoiceMicSettings,
   retryVoiceSession,
+  toggleVoiceAssistantHandsFree,
   useVoiceAssistantState,
+  type VoiceAssistantStoreState,
 } from "../voiceAssistantStore";
 import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 
 /**
+ * Where an open session stands apart from what the runtime reports: paused by the user, or not
+ * listening yet because it is still starting. Muted is neither.
+ */
+export function voicePresence(
+  state: VoiceAssistantStoreState,
+  view: VoiceSessionView,
+): "live" | "paused" | "starting" {
+  if (state.handsFreeActive || state.muted || view.state !== "listening") return "live";
+  return state.paused ? "paused" : "starting";
+}
+
+/** The session's label, with the two states only the web store knows (Paused, Connecting). */
+export function useVoicePresenceLabel(
+  presence: ReturnType<typeof voicePresence>,
+  stateLabel: string,
+): string {
+  const gt = useGT();
+  if (presence === "paused") return gt({ context: "Voice Mode status" })`Paused`;
+  if (presence === "starting") return gt({ context: "Voice Mode status" })`Connecting`;
+  return stateLabel;
+}
+
+/**
  * What a state needs from you, if anything: a stopped session, a blocked mic, a launch you can
- * still cancel, or an approval in another chat. In the chat that asks, its timeline card answers.
+ * still cancel, paused listening, or an approval in another chat. In the chat that asks, its
+ * timeline card answers.
  */
 export function useVoiceException(
   view: VoiceSessionView,
   hostThreadKey: string | null,
 ): VoiceException | null {
   const gt = useGT();
+  const presence = voicePresence(useVoiceAssistantState(), view);
+  if (presence === "paused" && view.state === "listening") {
+    return {
+      tone: "neutral",
+      text: gt({ context: "Voice Mode status" })`Listening is paused`,
+      action: { id: "resume", label: gt({ context: "verb, starts listening again" })`Resume` },
+    };
+  }
   switch (view.state) {
     case "error":
       return {
@@ -103,6 +137,9 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
       case "cancel-launch":
         cancelVoiceLaunch();
         return;
+      case "resume":
+        toggleVoiceAssistantHandsFree();
+        return;
       case "review-approval": {
         const approval = view.approval;
         if (!approval) return;
@@ -123,17 +160,13 @@ export function useVoiceOverlaySnapshot(): {
   readonly snapshot: VoiceOverlaySnapshot;
   readonly view: VoiceSessionView;
 } {
-  const gt = useGT();
   const state = useVoiceAssistantState();
   const orbStyle = useIslandSettings().voiceOrbStyle;
   const view = useVoiceSessionView();
   const stateLabel = useVoiceSessionLabel(view);
   const exception = useVoiceException(view, null);
-  const paused =
-    !state.handsFreeActive &&
-    !state.muted &&
-    view.state === "listening" &&
-    view.mode === "handsfree";
+  const presence = voicePresence(state, view);
+  const label = useVoicePresenceLabel(presence, stateLabel);
   const userNewest = view.state === "user-speaking" || view.state === "interrupted";
   const text = userNewest ? view.userCaption : view.assistantCaption || view.userCaption;
   const role = userNewest || !view.assistantCaption ? "user" : "assistant";
@@ -141,16 +174,13 @@ export function useVoiceOverlaySnapshot(): {
     view,
     snapshot: {
       orbStyle,
-      orbState: voiceOrbState(view),
+      orbState: presence === "paused" ? "muted" : voiceOrbState(view),
       level: view.level,
-      label: paused ? gt({ context: "Voice Mode status" })`Paused` : stateLabel,
+      label,
       threadTitle: state.scopedThread?.title ?? null,
       caption: text ? { role, text: captionTail(text) } : null,
       muted: state.muted,
-      canMute:
-        (state.handsFreeActive || state.muted) &&
-        view.state !== "error" &&
-        view.state !== "no-permission",
+      canMute: view.state !== "error" && view.state !== "no-permission",
       exception,
     },
   };

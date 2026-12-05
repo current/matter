@@ -5,7 +5,8 @@ export type VoiceExceptionActionId =
   | "retry"
   | "open-mic-settings"
   | "cancel-launch"
-  | "review-approval";
+  | "review-approval"
+  | "resume";
 
 export interface VoiceException {
   readonly tone: "danger" | "warning" | "neutral";
@@ -32,8 +33,8 @@ export interface VoiceOverlaySnapshot {
   readonly exception: VoiceException | null;
 }
 
-/** The newest end of a caption, so a two-line clamp never hides what was just said. */
-export function captionTail(text: string, max = 64): string {
+/** The newest end of a caption, so a one-line clamp never hides what was just said. */
+export function captionTail(text: string, max = 40): string {
   if (text.length <= max) return text;
   const tail = text.slice(-max);
   const space = tail.indexOf(" ");

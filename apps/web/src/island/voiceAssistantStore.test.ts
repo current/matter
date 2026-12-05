@@ -31,6 +31,7 @@ import {
   submitVoiceAssistantUtterance as submitUtterance,
   syncVoiceTtsPreferencesToServer,
   toggleVoiceAssistantHandsFree,
+  toggleVoiceAssistantMute,
   tryFastPathIntent,
   type VoiceAssistantThreadScope,
   type VoiceChunkPlayer,
@@ -1252,6 +1253,76 @@ describe("voice barge-in guard", () => {
       expect(harness.utterances).toEqual(["how is the build", "actually check the tests"]),
     );
     expect(reply.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Voice Mode mute and pause", () => {
+  beforeEach(() => {
+    updateIslandSettings(DEFAULT_ISLAND_SETTINGS);
+    resetVoiceAssistantStoreForTests();
+  });
+
+  afterEach(() => {
+    resetVoiceAssistantStoreForTests();
+  });
+
+  function startSession() {
+    let flux: DeepgramFluxCaptureOptions | null = null;
+    registerHostBridge({
+      getWorkspaceContext: () => makeContext(),
+      executeClientAction: () => undefined,
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      createFluxCapture: (opts) => {
+        flux = opts;
+        let active = false;
+        return {
+          start: async () => {
+            active = true;
+          },
+          stop: () => {
+            active = false;
+          },
+          setMuted: () => undefined,
+          setSpeakingDuck: () => undefined,
+          isActive: () => active,
+        };
+      },
+    });
+    setVoiceModeOpen(true);
+    return { hear: (words: string) => flux?.onLiveTranscript(words) };
+  }
+
+  it("pausing is its own state, and Mute wins over it, then Unmute listens again", async () => {
+    startSession();
+    await vi.waitFor(() => expect(getVoiceAssistantState().handsFreeActive).toBe(true));
+
+    toggleVoiceAssistantHandsFree();
+    expect(getVoiceAssistantState()).toMatchObject({ handsFreeActive: false, paused: true });
+
+    toggleVoiceAssistantMute();
+    expect(getVoiceAssistantState()).toMatchObject({ muted: true, paused: false });
+
+    toggleVoiceAssistantMute();
+    await vi.waitFor(() => expect(getVoiceAssistantState().handsFreeActive).toBe(true));
+    expect(getVoiceAssistantState()).toMatchObject({ muted: false, paused: false });
+  });
+
+  it("drops words still being heard on Mute and on End", async () => {
+    const session = startSession();
+    await vi.waitFor(() => expect(getVoiceAssistantState().handsFreeActive).toBe(true));
+
+    session.hear("Have");
+    expect(getVoiceAssistantState().liveTranscript).toBe("Have");
+    toggleVoiceAssistantMute();
+    expect(getVoiceAssistantState().liveTranscript).toBe("");
+
+    toggleVoiceAssistantMute();
+    await vi.waitFor(() => expect(getVoiceAssistantState().handsFreeActive).toBe(true));
+    session.hear("Have a");
+    expect(getVoiceAssistantState().liveTranscript).toBe("Have a");
+    setVoiceModeOpen(false);
+    expect(getVoiceAssistantState()).toMatchObject({ liveTranscript: "", paused: false });
   });
 });
 

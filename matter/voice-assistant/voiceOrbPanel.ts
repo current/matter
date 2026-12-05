@@ -21,13 +21,14 @@ const EXCEPTION_ACTIONS: ReadonlySet<string> = new Set([
   "open-mic-settings",
   "cancel-launch",
   "review-approval",
+  "resume",
 ] as const);
 
 export type VoiceOrbPanelAction =
   | "toggle-mute"
   | "end"
   | "open"
-  | `action:${"retry" | "open-mic-settings" | "cancel-launch" | "review-approval"}`;
+  | `action:${"retry" | "open-mic-settings" | "cancel-launch" | "review-approval" | "resume"}`;
 
 export function isVoiceOrbPanelAction(raw: unknown): raw is VoiceOrbPanelAction {
   if (typeof raw !== "string") return false;
