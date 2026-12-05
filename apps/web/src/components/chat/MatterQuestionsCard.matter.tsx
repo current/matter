@@ -251,8 +251,12 @@ export function MatterQuestionsCard({
           <span data-matter-qp-heading="" data-matter-qp-asker="">
             <span data-matter-qp-asker-kind="">
               {asker.sideChat
-                ? gt({ context: "heading of a side chat's questions shown in its parent chat" })`Side chat asks`
-                : gt({ context: "heading of a subagent's questions shown in its parent chat" })`Subagent asks`}
+                ? gt({
+                    context: "heading of a side chat's questions shown in its parent chat",
+                  })`Side chat asks`
+                : gt({
+                    context: "heading of a subagent's questions shown in its parent chat",
+                  })`Subagent asks`}
             </span>
             <span data-matter-qp-asker-title="" dir={textDirection(asker.title)}>
               {asker.title}

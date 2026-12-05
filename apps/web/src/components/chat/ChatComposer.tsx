@@ -142,7 +142,7 @@ import {
   canHoverGooeyAnchor,
   MatterComposerAttachButton,
   MatterGooeyAnchor,
-  matterVoiceSendFooterAttributes,
+  MatterComposerTriggerButtons,
   MatterVoiceModeIcon,
 } from "./MatterComposerParts.matter";
 import { MatterComposerReplyBar } from "./MatterComposerReplyBar.matter";
@@ -4432,11 +4432,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             {isComposerCollapsedMobile && speechInput.state.phase === "idle" ? null : (
               <div
                 data-chat-composer-footer="true"
-                {...matterVoiceSendFooterAttributes({
-                  hasContent: hasMessageToSend || voiceInputActive,
-                  dictationAvailable: speechInput.available,
-                  stopShown: canInterrupt || pendingPrimaryAction !== null,
-                })}
                 className={cn(
                   "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
                   pendingUserInputs.length > 0 && "pt-2",
@@ -4445,8 +4440,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton && !dictationTakesFooter ? (
-                  <div className="me-2">{composerAttachButton}</div>
+                {!dictationTakesFooter ? (
+                  <div className="me-2 flex items-center gap-0.5">
+                    {composerAttachButton}
+                    {!isLiteralPendingAnswer ? (
+                      <MatterComposerTriggerButtons
+                        disabled={!canInsertComposerText}
+                        onInsert={(trigger) =>
+                          insertComposerTextStable(trigger, "cursor", {
+                            ensureLeadingBoundary: true,
+                          })
+                        }
+                      />
+                    ) : null}
+                  </div>
                 ) : null}
                 {!dictationTakesFooter && !isLiteralPendingAnswer ? (
                   <MatterComposerModeControl

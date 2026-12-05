@@ -104,7 +104,9 @@ export function MatterComposerLimitBand(props: {
         </span>
         {resets ? (
           <span data-matter-limit-band-reset="">
-            {gt({ context: "a usage limit resets at a time, after a separator dot" })`resets ${{ time: resets }}`}
+            {gt({
+              context: "a usage limit resets at a time, after a separator dot",
+            })`resets ${{ time: resets }}`}
           </span>
         ) : null}
       </span>
