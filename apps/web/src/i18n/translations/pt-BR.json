@@ -18829,6 +18829,9 @@
     "-second countdown. Click the countdown to cancel it."
   ],
   "5598d02c668b8a2b": "Reset auto-approve plans to default",
+  "d9c65bd06362c65a": "Rolar novas mensagens para o topo",
+  "cf6a0f6158053a3d": "A mensagem enviada sobe para o topo do chat e a resposta aparece abaixo dela, sem o chat rolar enquanto ela cresce.",
+  "1a01ee3bbbc4087b": "Redefinir rolar novas mensagens para o topo para o padrão",
   "20103d55d8334f3d": "Solid",
   "b4fd7ebe7a41dd24": "Transparent",
   "8af1252a833ee241": "Blur",

@@ -235,6 +235,10 @@
       "types": "./src/matterVoiceHttp.ts",
       "default": "./src/matterVoiceHttp.ts"
     },
+    "./matter/send-to-top": {
+      "types": "./src/matter/sendToTop.ts",
+      "default": "./src/matter/sendToTop.ts"
+    },
     "./matter/merge-settle-prompt": {
       "types": "./src/matter/mergeSettlePrompt.ts",
       "default": "./src/matter/mergeSettlePrompt.ts"

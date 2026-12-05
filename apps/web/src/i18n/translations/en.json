@@ -18586,6 +18586,9 @@
     "-second countdown. Click the countdown to cancel it."
   ],
   "5598d02c668b8a2b": "Reset auto-approve plans to default",
+  "d9c65bd06362c65a": "New messages scroll to top",
+  "cf6a0f6158053a3d": "A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.",
+  "1a01ee3bbbc4087b": "Reset new messages scroll to top to default",
   "20103d55d8334f3d": "Solid",
   "b4fd7ebe7a41dd24": "Transparent",
   "8af1252a833ee241": "Blur",

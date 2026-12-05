@@ -39,6 +39,11 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadActivityRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
 import type { TimelineEntry } from "../../session-logic";
+import {
+  liftSentMessage,
+  pinnedReplyRunsPastEnd,
+  useMatterSendToTopEnabled,
+} from "./matterSendToTop.matter";
 
 interface TimelineAnchor {
   readonly threadKey: string | null;
@@ -203,6 +208,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
       current.visit === visit && current.show === show ? current : { visit, show },
     );
   const [followStore] = useState(createTimelineFollowStore);
+  // Matter: a pinned turn keeps its anchor until the reader lets go (matter/send-to-top).
+  const matterSendToTop = useMatterSendToTopEnabled();
+  const pinnedReserveRef = useRef(0);
   const followSnapshot = useSyncExternalStore(followStore.subscribe, followStore.snapshot);
   const follow =
     followSnapshot.visit === visit ? followSnapshot.follow : initialTimelineFollow(visit.followEnd);
@@ -335,8 +343,15 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   useLayoutEffect(() => {
     const grew = composerTimelineInset > followedInsetRef.current;
     followedInsetRef.current = composerTimelineInset;
+    if (matterSendToTop && timelineAnchorMessageId !== null) return;
     if (grew && readCurrentFollow().mode === "following") scrollToEndStable();
-  }, [composerTimelineInset, readCurrentFollow, scrollToEndStable]);
+  }, [
+    composerTimelineInset,
+    matterSendToTop,
+    readCurrentFollow,
+    scrollToEndStable,
+    timelineAnchorMessageId,
+  ]);
 
   const handleNavigation = (navigation: TimelineNavigation) => {
     const awayFromEnd = () => resolveTimelineIsAtEnd(legendListRef.current?.getState()) === false;
@@ -377,6 +392,14 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     if (scroll.positionedAnchor === messageId) {
       return;
     }
+    // Matter: the list reports ready on every change of the reserved room; a lifted
+    // or let-go turn never lifts again.
+    if (
+      matterSendToTop &&
+      (scroll.settledAnchor === messageId || readFollow().mode !== "following")
+    ) {
+      return;
+    }
     stopAnchorPositioning(scroll);
     scroll.positionedAnchor = messageId;
     // The positioning scroll moves up when the anchor sits above the view.
@@ -406,28 +429,38 @@ export function useTimelineFollow(input: TimelineFollowInput) {
           return;
         }
         // LegendList waits for queued layout and the animation before resolving.
-        void list
-          .scrollToIndex({
-            index: anchorIndex,
-            animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-            viewPosition: 0,
-            viewOffset: CHAT_LIST_ANCHOR_OFFSET,
-          })
-          .then(() => {
-            if (legendListRef.current === list && isPositioning()) {
-              scroll.settledAnchor = messageId;
-              releaseHold();
-              scroll.releaseAnchorScrollHold = null;
-            } else {
-              abandon();
-            }
-          });
+        void (
+          matterSendToTop
+            ? liftSentMessage({
+                list,
+                anchorIndex,
+                composerInset: () => composerTimelineInset,
+                isCurrent: isPositioning,
+              })
+            : list.scrollToIndex({
+                index: anchorIndex,
+                animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+                viewPosition: 0,
+                viewOffset: CHAT_LIST_ANCHOR_OFFSET,
+              })
+        ).then(() => {
+          if (legendListRef.current === list && isPositioning()) {
+            scroll.settledAnchor = messageId;
+            releaseHold();
+            scroll.releaseAnchorScrollHold = null;
+          } else {
+            abandon();
+          }
+        });
       });
     };
-    requestAnimationFrame(() => positionAnchor(12));
+    // Matter: the lift measures the DOM itself, so it starts a frame sooner.
+    if (matterSendToTop) positionAnchor(12);
+    else requestAnimationFrame(() => positionAnchor(12));
   };
   const onTimelineAnchorReadyStable = useStableCallback(onTimelineAnchorReady);
-  const onTimelineAnchorSizeChanged = (messageId: MessageId) => {
+  const onTimelineAnchorSizeChanged = (messageId: MessageId, size: number) => {
+    pinnedReserveRef.current = size;
     const scroll = visitScroll();
     if (scroll.settledAnchor !== messageId || readFollow().mode === "following") {
       return;
@@ -463,12 +496,25 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // The list ignores footer layout, so a new queued turn or status line there would land
   // under the composer. Follow it when the reader was following the end.
   const onTimelineFooterGrow = () => {
+    if (matterSendToTop && timelineAnchorMessageId !== null) return;
     if (readFollow().mode === "following") scrollToEndStable();
   };
   const onTimelineFooterGrowStable = useStableCallback(onTimelineFooterGrow);
 
   const onIsAtEndChange = (isAtEnd: boolean) => {
     const scroll = visitScroll();
+    if (matterSendToTop && timelineAnchorMessageId !== null && readFollow().mode === "following") {
+      // A pinned reply that runs past the bottom edge offers the end; the chat never follows it.
+      const pastEnd =
+        scroll.settledAnchor === timelineAnchorMessageId &&
+        pinnedReplyRunsPastEnd(legendListRef.current, pinnedReserveRef.current) === true;
+      if (pastEnd) scroll.showScrollDebouncer.maybeExecute();
+      else {
+        scroll.showScrollDebouncer.cancel();
+        setShowScrollToBottom(false);
+      }
+      return;
+    }
     if (!isAtEnd && readFollow().mode === "following") {
       scroll.showScrollDebouncer.cancel();
       setShowScrollToBottom(false);
@@ -479,7 +525,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     });
     if (after === before) return;
     if (after.mode === "following") {
-      setTimelineAnchor(releaseChatTimelineAnchor);
+      if (!matterSendToTop) setTimelineAnchor(releaseChatTimelineAnchor);
       scroll.showScrollDebouncer.cancel();
       setShowScrollToBottom(false);
     } else {
@@ -501,7 +547,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // be 0, so dropping it changes no size and no list event fires.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the timeline to the end after the commit that drops anchored end space
   useLayoutEffect(() => {
-    if (timelineAnchorMessageId === null || !timelineLiveFollowEnabled) return;
+    if (matterSendToTop || timelineAnchorMessageId === null || !timelineLiveFollowEnabled) return;
     if (
       runningTurnHasReasoning ||
       shouldReleaseTimelineAnchorForToolActivity({
@@ -515,6 +561,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     }
   }, [
     activeRunningTurnId,
+    matterSendToTop,
     runningTurnHasReasoning,
     scrollToEndStable,
     timelineAnchorMessageId,

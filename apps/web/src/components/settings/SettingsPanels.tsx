@@ -73,6 +73,7 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
+import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
@@ -1358,6 +1359,7 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
+        <MatterSendToTopSetting />
         <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
           <SettingsRow
             {...setting("skills-in-slash-menu")}

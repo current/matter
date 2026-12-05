@@ -18792,6 +18792,9 @@
     "-second countdown. Click the countdown to cancel it."
   ],
   "5598d02c668b8a2b": "Reset auto-approve plans to default",
+  "d9c65bd06362c65a": "Desplazar los mensajes nuevos arriba",
+  "cf6a0f6158053a3d": "El mensaje que envías sube a la parte superior del chat y la respuesta aparece debajo, sin que el chat se desplace mientras crece.",
+  "1a01ee3bbbc4087b": "Restablecer «Desplazar los mensajes nuevos arriba» al valor predeterminado",
   "20103d55d8334f3d": "Solid",
   "b4fd7ebe7a41dd24": "Transparent",
   "8af1252a833ee241": "Blur",
