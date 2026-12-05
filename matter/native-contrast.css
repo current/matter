@@ -42,7 +42,7 @@ html[data-matter-native]:not(.dark) {
   --mfs-secondary: var(--mfs-muted);
   --mfs-icon: var(--color-zinc-500);
 }
-/* Status words in the Default rail; --mfs-success and --mfs-warning stay bright for its dots. */
+/* Status words in the sidebar's Crew rows; --mfs-success and --mfs-warning stay bright for its dots. */
 :where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
   :is(.mfs-a, .mfs-st)[data-tone="running"] {
   color: var(--success-foreground);
@@ -50,7 +50,7 @@ html[data-matter-native]:not(.dark) {
 /* Waiting words take the kit's warning ink in every light theme, custom ones included (amber-700
    was 4.1:1 on a selected row), as kit.css's do; it assumes a light sidebar surface. */
 :where(html[data-matter-native]:not(.dark))
-  :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need, .mfs-cnt) {
+  :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need) {
   color: var(--mk-warning-ink);
 }
 /* A quiet run's age too (native-sidebar-rows.css sets it amber, at 4.1:1 selected); its glyph

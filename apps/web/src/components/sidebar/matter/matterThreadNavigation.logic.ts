@@ -37,15 +37,6 @@ export function timelineSubagentRows<T extends Pick<MatterThreadItem, "key" | "a
   };
 }
 
-/** The subagents a Default row nests: none while folded, a preview until "more" is pressed. */
-export function defaultSubagentRows<T>(
-  subagents: ReadonlyArray<T>,
-  options: { readonly expanded: boolean; readonly showAll: boolean; readonly limit: number },
-): ReadonlyArray<T> {
-  if (!options.expanded) return [];
-  return options.showAll ? subagents : subagents.slice(0, options.limit);
-}
-
 /** Thread rows top to bottom as a layout draws them, each followed by the rows nested under it. */
 export function matterNavigationOrder<T extends Keyed>(
   rows: ReadonlyArray<T>,

@@ -2,7 +2,6 @@ import { ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contrac
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
-import { buildThreadGroups, threadRowStatus } from "./matterFinalSidebar.logic";
 import {
   toMatterThreadItem,
   withDescendantWork,
@@ -100,7 +99,6 @@ describe("descendant work", () => {
       attention: "running",
       runningSince: "2026-03-10T14:56:00.000Z",
     });
-    expect(threadRowStatus(lifted!, NOW_MS)).toEqual({ tone: "running", age: "4m" });
   });
 
   it("lifts every ancestor of a running grandchild, the middle subagent too", () => {
@@ -183,7 +181,7 @@ describe("descendant work", () => {
     expect([...since.keys()]).toEqual([b.key]);
   });
 
-  it("keeps the parent in Active and in the Default list", () => {
+  it("keeps the parent in Active", () => {
     const child = subagentOf("Parent", "Child", { runtime: runtime("running") });
     const { items } = lift([parent], [child]);
     const sections = buildTimelineSections(items, {
@@ -195,12 +193,6 @@ describe("descendant work", () => {
     expect(
       sections.find((section) => section.kind === "working")?.items.map((entry) => entry.key),
     ).toEqual([parent.key]);
-    const groups = buildThreadGroups(items, [MATTER], {
-      sort: "project",
-      projectFilter: null,
-      filter: "all",
-    });
-    expect(groups[0]!.items[0]!.attention).toBe("running");
   });
 
   // A provider-native subagent has no run of its own, so its shell stays idle while it works,

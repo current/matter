@@ -4,10 +4,7 @@ import { page } from "vite-plus/test/browser";
 
 import { render } from "../../../../test/render";
 import "../../../index.css";
-import {
-  MATTER_SIDEBAR_LAYOUT_STORAGE_KEY,
-  useMatterHiddenUsageMeters,
-} from "./matterSidebarStore";
+import { useMatterHiddenUsageMeters } from "./matterSidebarStore";
 
 const PRIMARY = EnvironmentId.make("local");
 
@@ -39,20 +36,19 @@ vi.mock(import("../../../state/environments"), async (original) => ({
     ]),
 }));
 
-import { MatterSidebarLayoutSetting } from "./MatterSidebarLayoutSetting";
+import { MatterSidebarSettings } from "./MatterSidebarSettings";
 
 function HiddenMeters() {
   const [hidden] = useMatterHiddenUsageMeters();
   return <output data-testid="hidden">{hidden.join(",")}</output>;
 }
 
-describe("Sidebar layout setting", () => {
+describe("Sidebar settings", () => {
   it("hides and shows a provider's meter on this device, keeping at least one", async () => {
     window.localStorage.clear();
-    window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("timeline"));
     await using _screen = await render(
       <>
-        <MatterSidebarLayoutSetting />
+        <MatterSidebarSettings />
         <HiddenMeters />
       </>,
     );
@@ -72,18 +68,11 @@ describe("Sidebar layout setting", () => {
     window.localStorage.clear();
   });
 
-  it("loads Default for a device that saved a removed layout", async () => {
+  it("has no layout choice, Timeline being the only sidebar", async () => {
     window.localStorage.clear();
-    window.localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("spaces"));
-    using consoleError = vi.spyOn(console, "error");
-    await using _screen = await render(<MatterSidebarLayoutSetting />);
-    await expect
-      .element(page.getByRole("button", { name: "Default" }))
-      .toHaveAttribute("aria-pressed", "true");
-    await expect.element(page.getByText("Usage meters")).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Spaces" })).not.toBeInTheDocument();
-    await expect.element(page.getByRole("button", { name: "Classic" })).not.toBeInTheDocument();
-    expect(consoleError).not.toHaveBeenCalled();
-    window.localStorage.clear();
+    await using _screen = await render(<MatterSidebarSettings />);
+    await expect.element(page.getByRole("switch", { name: "Show active subagents" })).toBeChecked();
+    await expect.element(page.getByText("Sidebar layout")).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Default" })).not.toBeInTheDocument();
   });
 });

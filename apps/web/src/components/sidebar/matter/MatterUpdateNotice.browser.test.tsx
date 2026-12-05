@@ -44,7 +44,7 @@ vi.mock("../useUpdateEverything", () => ({
   }),
 }));
 
-import { MatterUpdateNotice } from "./MatterDefaultSidebarParts";
+import { MatterUpdateNotice } from "./MatterRailParts";
 
 function updateState(status: DesktopUpdateState["status"]): DesktopUpdateState {
   return {

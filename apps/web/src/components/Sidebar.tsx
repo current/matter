@@ -953,10 +953,8 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 }
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
-  const matterLayout = useMatterSidebarBody();
-  if (matterLayout !== null) {
-    return <MatterCustomSidebarHost layout={matterLayout} routeReveal={routeReveal} />;
-  }
+  const matterBody = useMatterSidebarBody();
+  if (matterBody) return <MatterCustomSidebarHost routeReveal={routeReveal} />;
   return <ClassicSidebar routeReveal={routeReveal} />;
 }
 

@@ -44,7 +44,7 @@ import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
-import { MatterProviderMark } from "../sidebar/matter/MatterDefaultSidebarParts";
+import { MatterProviderMark } from "../sidebar/matter/MatterRailParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";

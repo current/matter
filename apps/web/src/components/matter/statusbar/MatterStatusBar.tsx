@@ -28,7 +28,7 @@ import {
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
-import { MatterProviderMark } from "../../sidebar/matter/MatterDefaultSidebarParts";
+import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
 import {

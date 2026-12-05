@@ -58,14 +58,11 @@ vi.mock(import("../../../state/environments"), async (original) => ({
   useEnvironmentProviders: (() => new Map()) as never,
 }));
 
-import { MatterBrandMenu } from "./MatterDefaultSidebarParts";
+import { MatterBrandMenu } from "./MatterRailParts";
 import type { MatterChildItem } from "./matterFinalSidebar.logic";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
 import { toMatterThreadItem, type MatterThreadItem } from "./matterSidebar.logic";
-import {
-  MATTER_SIDEBAR_LAYOUT_STORAGE_KEY,
-  MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY,
-} from "./matterSidebarStore";
+import { MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY } from "./matterSidebarStore";
 import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
 
 const FOLDS_STORAGE_KEY = "mattr:sidebar:timeline-folds:v1";
@@ -713,12 +710,13 @@ describe("MatterTimelineSidebar", () => {
   });
 });
 
-describe("Timeline layout choice", () => {
-  it("is offered in the Matter menu", async () => {
+describe("Matter menu", () => {
+  it("toggles active subagents and offers no layout choice", async () => {
     using _server = useServer();
     await using _screen = await render(<MatterBrandMenu onNavigate={() => {}} />);
     await page.getByRole("button", { name: "Matter menu" }).click();
-    await page.getByRole("menuitemradio", { name: "Timeline" }).click();
-    expect(window.localStorage.getItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY)).toBe('"timeline"');
+    await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
+    await page.getByRole("menuitemcheckbox", { name: "Show active subagents" }).click();
+    expect(window.localStorage.getItem(MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY)).toBe("false");
   });
 });

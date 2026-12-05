@@ -38,8 +38,8 @@ vi.mock("../../env", async (importOriginal) => ({
 }));
 // Blur amount and glass style are macOS-only; CI browsers may run elsewhere.
 Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
-vi.mock("../sidebar/matter/MatterSidebarLayoutSetting", () => ({
-  MatterSidebarLayoutSetting: () => null,
+vi.mock("../sidebar/matter/MatterSidebarSettings", () => ({
+  MatterSidebarSettings: () => null,
 }));
 vi.mock("./MatterUiFontSetting", () => ({ MatterUiFontSetting: () => null }));
 vi.mock("./MatterIconPackSetting", () => ({ MatterIconPackSetting: () => null }));

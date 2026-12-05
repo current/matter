@@ -2,11 +2,10 @@ import { ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contrac
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
-import { filterThreadsByQuery, toMatterThreadItem } from "./matterSidebar.logic";
+import { toMatterThreadItem } from "./matterSidebar.logic";
 
 const NOW_ISO = "2026-03-10T15:00:00.000Z";
 const MATTER = { key: "env:matter", name: "Matter" };
-const LILT = { key: "env:lilt", name: "Lilt" };
 
 function item(
   id: string,
@@ -108,18 +107,5 @@ describe("toMatterThreadItem", () => {
       }),
     ).toMatchObject({ attention: "idle", waitsOnBackground: false });
     expect(item("r", { runtime: runtime("running") }).waitsOnBackground).toBe(false);
-  });
-});
-
-describe("filterThreadsByQuery", () => {
-  it("matches every term against the title and project name", () => {
-    const items = [item("Island spring morphs"), item("Onboarding copy", {}, LILT)];
-    expect(filterThreadsByQuery(items, "spring Matter").map((entry) => entry.title)).toEqual([
-      "Island spring morphs",
-    ]);
-    expect(filterThreadsByQuery(items, "lilt").map((entry) => entry.title)).toEqual([
-      "Onboarding copy",
-    ]);
-    expect(filterThreadsByQuery(items, "  ")).toBe(items);
   });
 });
