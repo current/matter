@@ -46,9 +46,9 @@ export function computeIslandPlacement(
 ): ComputedIslandPlacement {
   const { x, y, width } = display.bounds;
   const topInset = Math.max(0, display.workArea.y - display.bounds.y);
-  // Notched MacBooks have a 37-38pt menu bar while the physical camera notch sits at 32pt.
+  // The camera notch is 32pt; the menu bar beside it is 33pt on macOS 27 and 37-38pt before.
   const hasNotch = isMac && topInset >= 30;
-  const notchHeight = hasNotch ? Math.min(32, Math.max(30, topInset - 5)) : 34;
+  const notchHeight = hasNotch ? Math.min(32, topInset) : 34;
   const notchWidth = hasNotch ? NOTCHED_DISPLAY_NOTCH_WIDTH : STANDARD_DISPLAY_NOTCH_WIDTH;
   return {
     bounds: {

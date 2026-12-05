@@ -123,6 +123,17 @@ describe("computeIslandPlacement & buildIslandWindowOptions", () => {
     expect(ISLAND_WINDOW_WIDTH).toBeGreaterThanOrEqual(420 * 1.06 + 36);
   });
 
+  it("fills the notch when macOS 27's menu bar is only 1pt taller than it", () => {
+    const placement = computeIslandPlacement(
+      {
+        bounds: { x: 0, y: 0, width: 1512, height: 982 },
+        workArea: { x: 0, y: 33, width: 1512, height: 875 },
+      },
+      true,
+    );
+    expect(placement.metrics.notchHeight).toBe(32);
+  });
+
   it("anchors external displays to display.bounds.y without notch ears", () => {
     const placement = computeIslandPlacement(
       {
