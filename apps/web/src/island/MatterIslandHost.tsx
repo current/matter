@@ -31,7 +31,7 @@ import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import type { Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { msg } from "gt-react";
+import { msg, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -73,7 +73,8 @@ import {
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { resolveThreadRouteTarget } from "../threadRoutes";
-import { MatterVoiceModeBar } from "./MatterVoiceModeBar";
+import { MatterVoiceOrbOverlayHost } from "./voiceOrb/MatterVoiceOrbOverlayHost";
+import { MatterVoiceOrbPanelBridge } from "../voiceOverlay/MatterVoiceOrbPanelBridge";
 import { useHasVoiceModeHost } from "./voiceModeHost";
 import { VoiceBriefingCoordinator } from "./VoiceBriefingCoordinator";
 import { captureTaskTitle, composeCaptureText } from "./islandCapture";
@@ -91,13 +92,18 @@ import {
 } from "./islandThreadActivity";
 import { useIslandSettings } from "./islandSettingsStore";
 import {
+  getVoiceAssistantState,
+  cancelVoiceLaunch,
   registerHostBridge,
+  retryVoiceSession,
   setVoiceModeOpen,
   toIslandVoiceAssistantState,
   toggleVoiceAssistantHandsFree,
+  toggleVoiceAssistantMute,
   useVoiceAssistantState,
   type VoiceAssistantThreadScope,
 } from "./voiceAssistantStore";
+import { useVoiceSessionLabel, useVoiceSessionView } from "./voiceSessionView";
 import { buildVoiceApiConfig } from "./voiceApiConfig";
 import { encodeWav16k } from "./voiceModeAudio";
 import type {
@@ -665,6 +671,9 @@ export function MatterIslandHost() {
   const floatingVoiceMode = assistantState.sessionOpen && !hasVoiceModeHost;
   const [pageCard, setPageCard] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
+  const gt = useGT();
+  const voiceSessionView = useVoiceSessionView();
+  const voiceSessionLabel = useVoiceSessionLabel(voiceSessionView);
   const navigate = useNavigate();
   const location = useLocation();
   const routeParams = useParams({ strict: false });
@@ -1522,6 +1531,51 @@ export function MatterIslandHost() {
         });
         return;
       }
+      case "voice-session-mute": {
+        toggleVoiceAssistantMute();
+        return;
+      }
+      case "voice-session-end": {
+        setVoiceModeOpen(false);
+        return;
+      }
+      case "voice-session-open-chat": {
+        // Main has already brought the window forward; land on the chat the session is about.
+        const voice = getVoiceAssistantState();
+        const scope = voice.scopedThread ?? voice.originThread;
+        if (scope) {
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: {
+              environmentId: EnvironmentId.make(scope.environmentId),
+              threadId: ThreadId.make(scope.threadId),
+            },
+          });
+        }
+        return;
+      }
+      case "voice-session-approve":
+      case "voice-session-deny": {
+        void respondToApprovalFromIsland({
+          environmentId: EnvironmentId.make(action.environmentId),
+          input: {
+            threadId: ThreadId.make(action.threadId),
+            requestId: RuntimeRequestId.make(action.requestId),
+            decision: action.type === "voice-session-approve" ? "accept" : "decline",
+          },
+        });
+        return;
+      }
+      case "voice-session-retry": {
+        retryVoiceSession();
+        return;
+      }
+      case "voice-session-cancel-launch": {
+        cancelVoiceLaunch();
+        return;
+      }
+      // Main opens System Settings itself; nothing reaches here.
+      case "voice-session-open-mic-settings":
       case "close-panel":
         return;
       case "composer-dictation-hold": {
@@ -1568,6 +1622,34 @@ export function MatterIslandHost() {
           available: speech.available || deepgramAvailable,
         },
         assistant: toIslandVoiceAssistantState(assistantState),
+        voiceSession: assistantState.sessionOpen
+          ? {
+              view: voiceSessionView,
+              label: voiceSessionLabel,
+              labels: {
+                mute: gt({ context: "Voice Mode button" })`Mute`,
+                unmute: gt({ context: "Voice Mode button" })`Unmute`,
+                openChat: gt({ context: "Voice Mode button" })`Open in chat`,
+                end: gt({ context: "Voice Mode button, ends the voice session" })`End`,
+                allow: gt({ context: "verb, response to an approval request" })`Approve`,
+                deny: gt({ context: "verb, response to an approval request" })`Decline`,
+                cancel: gt({ context: "Voice Mode button, stops a thread from starting" })`Cancel`,
+                retry: gt({ context: "Voice Mode button" })`Retry`,
+                micBlockedHelp: gt`Matter can't use the microphone. Allow it in System Settings.`,
+                launchHint: gt({
+                  context: "beside a Cancel button; stops a thread from starting",
+                })`Say stop, or Cancel`,
+                openSettings: gt({
+                  context: "Voice Mode button, opens macOS microphone privacy settings",
+                })`Open Settings`,
+                keyReturn: gt({ context: "Keyboard key name, read by VoiceOver" })`Return`,
+                keyEscape: gt({ context: "Keyboard key name, read by VoiceOver" })`Escape`,
+                keyEndGesture: gt({
+                  context: "Keyboard gesture that ends a Voice Mode session, read by VoiceOver",
+                })`Double-tap Right Option`,
+              },
+            }
+          : null,
       }
     : null;
 
@@ -1607,17 +1689,16 @@ export function MatterIslandHost() {
   return (
     <>
       <VoiceBriefingCoordinator />
+      <MatterVoiceOrbPanelBridge mainWindowFocused={mainWindowFocused} />
       {floatingVoiceMode
         ? createPortal(
             <div
               className={cn(
-                "pointer-events-none inset-x-0 bottom-4 z-40 flex justify-end px-6",
+                "pointer-events-none inset-x-0 bottom-4 z-40 flex justify-center px-4",
                 pageCard ? "absolute" : "fixed",
               )}
             >
-              <div className="w-full max-w-xl">
-                <MatterVoiceModeBar variant="floating" />
-              </div>
+              <MatterVoiceOrbOverlayHost />
             </div>,
             pageCard ?? document.body,
           )

@@ -4,6 +4,8 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { matterDevUserDataDir } from "./DesktopUserData.matter.ts";
+
 export class DesktopUserDataInitializationError extends Schema.TaggedError<DesktopUserDataInitializationError>()(
   "DesktopUserDataInitializationError",
   {
@@ -53,7 +55,9 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
           ),
         );
     if (input.isDevelopment) {
-      return (yield* inspect(legacyPath)) ? legacyPath : destinationPath;
+      return (
+        matterDevUserDataDir(true) ?? ((yield* inspect(legacyPath)) ? legacyPath : destinationPath)
+      );
     }
     // Chromium databases require their own profile for each running version.
     if (input.platform !== "win32") return destinationPath;

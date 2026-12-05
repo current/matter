@@ -456,6 +456,7 @@ import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransitio
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
 import { latestProposedPlan } from "@t3tools/client-runtime/matter/interaction-mode";
+import { useVoiceThreadMessages } from "../island/voiceThreadTranscript";
 import { clearPersistedComposerInteractionMode } from "./chat/matterInteractionMode.matter";
 import {
   isCompactCommandMessage,
@@ -1825,6 +1826,8 @@ export default function ChatView(props: ChatViewProps) {
     blobPreviews: optimisticBlobPreviews,
     setOptimisticUserMessages: setHeldOptimisticUserMessages,
   });
+  // Called before the derivation below: a hook between them stops React Compiler memoizing it.
+  const voiceTimelineMessages = useVoiceThreadMessages(isServerThread ? activeThreadId : null);
   const anchoredTimelineMessages = feedbackSubmissions.flatMap((submission) =>
     submission.status === "interrupted"
       ? []
@@ -1835,7 +1838,10 @@ export default function ChatView(props: ChatViewProps) {
   );
   const timelineEntriesInput = {
     optimisticMessages: optimisticUserMessages,
-    anchoredMessages: anchoredTimelineMessages,
+    anchoredMessages:
+      voiceTimelineMessages.length === 0
+        ? anchoredTimelineMessages
+        : [...anchoredTimelineMessages, ...voiceTimelineMessages],
     attachmentUrlById: timelineAttachmentUrlById,
     ...(serverProjection === null
       ? {}

@@ -1,0 +1,95 @@
+import { useGT } from "gt-react";
+
+import { cn } from "~/lib/utils";
+import type {
+  VoiceExceptionActionId,
+  VoiceOverlaySnapshot,
+} from "../../../../../matter/voice-assistant/voiceOverlaySnapshot";
+import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
+import { VoiceOrb } from "./VoiceOrb";
+
+/**
+ * Voice Mode away from its chat: the orb with the state, the newest words, Mute and End.
+ * A click on the orb or the words opens the chat. Plain data in, callbacks out, so the web
+ * page and the desktop's floating panel draw the same thing.
+ */
+export function VoiceOrbOverlay(props: {
+  readonly snapshot: VoiceOverlaySnapshot;
+  readonly onOpen: (() => void) | null;
+  readonly onToggleMute: () => void;
+  readonly onEnd: () => void;
+  readonly onAction: (id: VoiceExceptionActionId) => void;
+  readonly className?: string;
+}) {
+  const gt = useGT();
+  const { snapshot } = props;
+  const alerting = snapshot.exception !== null && snapshot.exception.tone !== "neutral";
+  const head = (
+    <>
+      <VoiceOrb state={snapshot.orbState} level={snapshot.level} size={44} />
+      <span className="flex min-w-0 flex-1 flex-col text-start">
+        <span
+          data-voice-label
+          role={alerting ? "alert" : "status"}
+          aria-live={alerting ? "assertive" : "polite"}
+          className="truncate text-xs text-muted-foreground"
+        >
+          {snapshot.threadTitle ? `${snapshot.label} · ${snapshot.threadTitle}` : snapshot.label}
+        </span>
+        {snapshot.caption ? (
+          <span
+            data-voice-caption={snapshot.caption.role}
+            className={cn(
+              "line-clamp-2 text-sm leading-snug",
+              snapshot.caption.role === "user" ? "text-muted-foreground" : "text-foreground",
+            )}
+          >
+            {snapshot.caption.text}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  return (
+    <div
+      data-voice-overlay
+      data-voice-orb-state={snapshot.orbState}
+      className={cn(
+        "pointer-events-auto flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2 rounded-3xl border border-border bg-popover p-2 pe-2.5 text-popover-foreground shadow-lg",
+        props.className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        {props.onOpen ? (
+          <button
+            type="button"
+            aria-label={gt`Open the Voice Mode chat`}
+            onClick={props.onOpen}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            {head}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">{head}</div>
+        )}
+        {snapshot.canMute ? (
+          <VoiceMuteButton
+            muted={snapshot.muted}
+            onToggle={props.onToggleMute}
+            className="size-9"
+          />
+        ) : null}
+        <VoiceEndButton onEnd={props.onEnd} className="size-9" />
+      </div>
+      {snapshot.exception ? (
+        <VoiceExceptionLine
+          exception={snapshot.exception}
+          className="ps-2"
+          onAction={() =>
+            snapshot.exception?.action && props.onAction(snapshot.exception.action.id)
+          }
+        />
+      ) : null}
+    </div>
+  );
+}

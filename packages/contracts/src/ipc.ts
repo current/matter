@@ -1276,6 +1276,16 @@ export interface DesktopBridge {
     closePanel: () => Promise<void>;
     onAction: (listener: (action: unknown) => void) => () => void;
   };
+  /** Matter Voice Mode's floating orb panel over other apps; absent in older desktop builds. */
+  voiceOrbPanel?: {
+    sync: (snapshot: unknown) => Promise<void>;
+    onAction: (listener: (action: unknown) => void) => () => void;
+  };
+  /** Matter Voice Mode's native runtime (macOS helper + server socket); absent elsewhere. */
+  voiceRuntime?: {
+    command: (command: unknown) => Promise<unknown>;
+    onEvent: (listener: (event: unknown) => void) => () => void;
+  };
 }
 
 /** Renderer callback invoked by Electron with a fresh user gesture before display-media capture. */

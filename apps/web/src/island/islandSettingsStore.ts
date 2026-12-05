@@ -158,6 +158,10 @@ export function normalizeIslandSettings(
       typeof parsed.showNotifications === "boolean"
         ? parsed.showNotifications
         : base.showNotifications,
+    voiceOverlay:
+      parsed.voiceOverlay === "orb" || parsed.voiceOverlay === "island"
+        ? parsed.voiceOverlay
+        : base.voiceOverlay,
     voiceAssistant: normalizeVoiceAssistantSettings(parsed.voiceAssistant, base.voiceAssistant),
   };
 }

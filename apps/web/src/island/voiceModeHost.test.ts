@@ -6,12 +6,15 @@ describe("electVoiceModeHost", () => {
   const first = { id: Symbol("first"), threadKey: "env:a" };
   const second = { id: Symbol("second"), threadKey: "env:b" };
 
-  it("prefers the composer showing the scoped thread", () => {
+  it("elects the composer showing the scoped thread", () => {
     expect(electVoiceModeHost([first, second], "env:b")).toBe(second.id);
   });
 
-  it("falls back to the first composer on screen", () => {
-    expect(electVoiceModeHost([first, second], "env:c")).toBe(first.id);
+  it("leaves other chats to the overlay while a thread is scoped", () => {
+    expect(electVoiceModeHost([first, second], "env:c")).toBeNull();
+  });
+
+  it("gives a session with no thread the first composer on screen", () => {
     expect(electVoiceModeHost([first, second], null)).toBe(first.id);
   });
 

@@ -1,0 +1,154 @@
+import { useNavigate } from "@tanstack/react-router";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
+
+import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
+import {
+  captionTail,
+  type VoiceException,
+  type VoiceExceptionActionId,
+  type VoiceOverlaySnapshot,
+} from "../../../../../matter/voice-assistant/voiceOverlaySnapshot";
+import type { VoiceSessionView } from "../../../../../matter/voice-assistant/voiceSessionView";
+import {
+  canOpenVoiceMicSettings,
+  cancelVoiceLaunch,
+  openVoiceMicSettings,
+  retryVoiceSession,
+  useVoiceAssistantState,
+} from "../voiceAssistantStore";
+import { voiceModeThreadKey } from "../voiceModeHost";
+import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
+
+/**
+ * What a state needs from you, if anything: a stopped session, a blocked mic, a launch you can
+ * still cancel, or an approval in another chat. In the chat that asks, its timeline card answers.
+ */
+export function useVoiceException(
+  view: VoiceSessionView,
+  hostThreadKey: string | null,
+): VoiceException | null {
+  const gt = useGT();
+  switch (view.state) {
+    case "error":
+      return {
+        tone: "danger",
+        text: view.detail ?? gt({ context: "Voice Mode status" })`Voice stopped`,
+        action: { id: "retry", label: gt({ context: "verb" })`Retry` },
+      };
+    case "no-permission":
+      return canOpenVoiceMicSettings()
+        ? {
+            tone: "danger",
+            text: gt`Matter can't use the microphone. Allow it in System Settings.`,
+            action: {
+              id: "open-mic-settings",
+              label: gt({
+                context: "verb, opens macOS microphone privacy settings",
+              })`Open Settings`,
+            },
+          }
+        : {
+            tone: "danger",
+            text: gt`Allow the microphone for this site in your browser, then try again.`,
+            action: { id: "retry", label: gt({ context: "verb" })`Try again` },
+          };
+    case "tool":
+      if (!view.pendingLaunch) return null;
+      return {
+        tone: "neutral",
+        text: view.detail
+          ? gt({ context: "a thread about to start; the value is its task" })`Starting: ${{
+              task: view.detail,
+            }}`
+          : gt({ context: "Voice Mode status" })`Starting a thread`,
+        action: {
+          id: "cancel-launch",
+          label: gt({ context: "verb, stops a thread from starting" })`Cancel`,
+        },
+      };
+    case "approval": {
+      const approval = view.approval;
+      if (!approval) return null;
+      if (voiceModeThreadKey(approval.environmentId, approval.threadId) === hostThreadKey) {
+        return null;
+      }
+      return {
+        tone: "warning",
+        text: gt({ context: "an agent chat waits on an approval; the value is its title" })`${{
+          title: approval.threadTitle,
+        }} needs you`,
+        action: {
+          id: "review-approval",
+          label: gt({ context: "verb, opens the chat whose approval request is waiting" })`Review`,
+        },
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export function useRunVoiceExceptionAction(view: VoiceSessionView) {
+  const navigate = useNavigate();
+  return (id: VoiceExceptionActionId) => {
+    switch (id) {
+      case "retry":
+        retryVoiceSession();
+        return;
+      case "open-mic-settings":
+        openVoiceMicSettings();
+        return;
+      case "cancel-launch":
+        cancelVoiceLaunch();
+        return;
+      case "review-approval": {
+        const approval = view.approval;
+        if (!approval) return;
+        void navigate({
+          to: "/$environmentId/$threadId",
+          params: {
+            environmentId: EnvironmentId.make(approval.environmentId),
+            threadId: ThreadId.make(approval.threadId),
+          },
+        });
+      }
+    }
+  };
+}
+
+/** The floating orb's content, built from the live session. */
+export function useVoiceOverlaySnapshot(): {
+  readonly snapshot: VoiceOverlaySnapshot;
+  readonly view: VoiceSessionView;
+} {
+  const gt = useGT();
+  const state = useVoiceAssistantState();
+  const view = useVoiceSessionView();
+  const stateLabel = useVoiceSessionLabel(view);
+  const exception = useVoiceException(view, null);
+  const paused =
+    !state.handsFreeActive &&
+    !state.muted &&
+    view.state === "listening" &&
+    view.mode === "handsfree";
+  const userNewest = view.state === "user-speaking" || view.state === "interrupted";
+  const text = userNewest ? view.userCaption : view.assistantCaption || view.userCaption;
+  const role = userNewest || !view.assistantCaption ? "user" : "assistant";
+  return {
+    view,
+    snapshot: {
+      orbState: voiceOrbState(view),
+      level: view.level,
+      label: paused ? gt({ context: "Voice Mode status" })`Paused` : stateLabel,
+      threadTitle: state.scopedThread?.title ?? null,
+      caption: text ? { role, text: captionTail(text) } : null,
+      muted: state.muted,
+      canMute:
+        (state.handsFreeActive || state.muted) &&
+        view.state !== "error" &&
+        view.state !== "no-permission",
+      exception,
+    },
+  };
+}

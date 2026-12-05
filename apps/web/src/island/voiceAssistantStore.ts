@@ -23,7 +23,16 @@ import type {
   VoiceWorkspaceContext,
 } from "../../../../matter/voice-assistant/types";
 import { getIslandSettings } from "./islandSettingsStore";
+import {
+  nativeVoiceRuntime,
+  onNativeVoiceEvent,
+  probeNativeVoiceRuntime,
+  reportNativeOverlayPainted,
+  type NativeVoiceLatency,
+} from "./voiceNativeRuntime";
+import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
+import { toastManager } from "../components/ui/toast";
 import {
   createDeepgramFluxCapture,
   createHandsFreeVadCapture,
@@ -49,6 +58,16 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   readonly scopedThread: VoiceAssistantThreadScope | null;
   /** Thread that opened the current Voice Mode session, so switching to All workspace is reversible. */
   readonly originThread: VoiceAssistantThreadScope | null;
+  /** Set while the desktop's native runtime runs the session; feeds the live latency readout. */
+  readonly nativeLatency: NativeVoiceLatency | null;
+  /** Push-to-talk over other apps (the hotkey panel), hands-free in the chat. */
+  readonly inputMode: "handsfree" | "ptt";
+  /** macOS or the browser refused the microphone. */
+  readonly micBlocked: boolean;
+  /** The user cut in and the reply stopped; cleared by their next words. */
+  readonly interrupted: boolean;
+  /** A thread launch the spoken "say stop to cancel" window can still stop. */
+  readonly pendingLaunch: boolean;
 }
 
 export interface VoiceAssistantHostBridge {
@@ -277,6 +296,11 @@ function createInitialState(): VoiceAssistantStoreState {
     sessionOpen: false,
     scopedThread: null,
     originThread: null,
+    nativeLatency: null,
+    inputMode: "handsfree",
+    micBlocked: false,
+    interrupted: false,
+    pendingLaunch: false,
   };
 }
 
@@ -408,7 +432,33 @@ let turnStreamUnsupported = false;
 
 function emit(patch: Partial<VoiceAssistantStoreState>): void {
   state = { ...state, ...patch };
+  if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript) armIdleEnd();
   for (const listener of listeners) listener();
+}
+
+/** A session nobody has spoken in for this long ends itself, so a forgotten mic never stays open. */
+const VOICE_IDLE_END_MS = 10 * 60_000;
+let idleEndTimer: ReturnType<typeof setTimeout> | null = null;
+
+function armIdleEnd(): void {
+  if (idleEndTimer) clearTimeout(idleEndTimer);
+  idleEndTimer = null;
+  if (!state.sessionOpen) return;
+  idleEndTimer = setTimeout(() => {
+    idleEndTimer = null;
+    if (!state.sessionOpen) return;
+    setVoiceModeOpen(false);
+    toastManager.add({
+      type: "info",
+      title: m(msg("Voice Mode ended after 10 minutes without talking.")),
+    });
+  }, VOICE_IDLE_END_MS);
+}
+
+function isMicPermissionError(error: unknown): boolean {
+  return (
+    error instanceof Error && (error.name === "NotAllowedError" || error.name === "SecurityError")
+  );
 }
 
 function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): void {
@@ -421,9 +471,17 @@ function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): v
   emit({ recentTurns: nextTurns });
 }
 
+export function getVoiceApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig {
+  return getApiConfig();
+}
+
 function getApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig {
   if (hostBridge) return hostBridge.getApiBaseUrlAndHeaders();
   return { baseUrl: "", headers: {}, credentials: "include" };
+}
+
+export function getVoiceFetch(): typeof fetch {
+  return getFetchImpl();
 }
 
 function getFetchImpl(): typeof fetch {
@@ -1130,6 +1188,156 @@ async function drainBriefingQueue(): Promise<void> {
   }
 }
 
+let nativeUnsubscribe: (() => void) | null = null;
+// The phase the native runtime last reported, and the timer that undoes an early Thinking.
+let nativeRuntimePhase: string | null = null;
+let turnSettleTimer: ReturnType<typeof setTimeout> | null = null;
+let nativeReplyTurnId: string | null = null;
+
+function patchNativeLatency(patch: Partial<NativeVoiceLatency>): void {
+  const base: NativeVoiceLatency = state.nativeLatency ?? {
+    turn: null,
+    micReadyMs: null,
+    connectMs: null,
+    hotkeyToOverlayMs: null,
+    model: null,
+  };
+  emit({ nativeLatency: { ...base, ...patch } });
+}
+
+/** Maps the native runtime's events onto the store, so the bar and the island draw them unchanged. */
+function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
+  switch (event.type) {
+    case "status":
+      if (event.status === "idle") {
+        emit({
+          handsFreeActive: false,
+          speaking: false,
+          phase: state.phase === "error" ? "error" : "idle",
+          inputLevel: 0,
+          outputLevel: 0,
+          statusLabel: null,
+          interrupted: false,
+          pendingLaunch: false,
+        });
+      } else {
+        nativeRuntimePhase = event.status;
+        emit({
+          handsFreeActive: true,
+          muted: false,
+          mode: "voice-mode",
+          speaking: event.status === "speaking",
+          phase: event.status === "connecting" ? "listening" : event.status,
+          // A pending launch keeps its line on screen while it plays, so Cancel says what it stops.
+          statusLabel:
+            event.status === "connecting"
+              ? m(msg("Connecting…"))
+              : state.pendingLaunch
+                ? state.statusLabel
+                : null,
+          micBlocked: false,
+          ...(event.status === "connecting" ? { error: null } : {}),
+          ...(event.mode ? { inputMode: event.mode } : {}),
+          ...(event.status === "speaking" ? { interrupted: false } : {}),
+        });
+      }
+      return;
+    case "hotkey":
+      if (state.micBlocked && (event.kind === "toggle" || event.kind === "ptt-down")) {
+        // The runtime refused to open the mic; keep the session open on its blocked state.
+        emit({ sessionOpen: true, mode: "voice-mode" });
+        return;
+      }
+      if ((event.kind === "toggle" || event.kind === "ptt-down") && !state.sessionOpen) {
+        const scope = routedThreadScope();
+        emit({
+          sessionOpen: true,
+          mode: "voice-mode",
+          scopedThread: scope,
+          originThread: scope,
+          handsFreeActive: true,
+        });
+        reportNativeOverlayPainted();
+      } else if (event.kind === "toggle" && state.sessionOpen) {
+        // The helper has already stopped the session; the second double tap also puts the bar away.
+        emit({ sessionOpen: false });
+      }
+      return;
+    case "transcript":
+      if (event.final) {
+        appendTurn({ role: "user", text: event.text });
+        nativeReplyTurnId = null;
+        // A finished turn is being answered: show Thinking now rather than a Listening blip
+        // before the runtime says so, and go back if it never does (a turn the rules dropped).
+        const answering = state.phase === "listening";
+        emit({
+          liveTranscript: "",
+          interrupted: false,
+          ...(answering ? { phase: "thinking" } : {}),
+        });
+        if (answering) {
+          if (turnSettleTimer !== null) clearTimeout(turnSettleTimer);
+          turnSettleTimer = setTimeout(() => {
+            turnSettleTimer = null;
+            if (nativeRuntimePhase === "listening" && state.phase === "thinking")
+              emit({ phase: "listening" });
+          }, 1500);
+        }
+      } else {
+        emit({ liveTranscript: event.text });
+      }
+      return;
+    case "interrupted":
+      emit({ interrupted: true });
+      return;
+    case "mic-permission":
+      emit({ micBlocked: event.permission !== "granted" });
+      return;
+    case "reply": {
+      if (nativeReplyTurnId === null) {
+        appendTurn({ role: "assistant", text: event.text });
+        nativeReplyTurnId = state.recentTurns.at(-1)?.id ?? null;
+      } else {
+        emit({
+          recentTurns: state.recentTurns.map((turn) =>
+            turn.id === nativeReplyTurnId ? { ...turn, text: event.text } : turn,
+          ),
+        });
+      }
+      emit({ lastReply: event.text });
+      return;
+    }
+    case "level":
+      emit({ inputLevel: event.input, outputLevel: event.output });
+      return;
+    case "confirm":
+      emit({
+        pendingLaunch: event.outcome === null,
+        ...(event.text ? { statusLabel: event.text } : {}),
+      });
+      return;
+    case "session":
+      patchNativeLatency({
+        micReadyMs: event.micReadyMs,
+        connectMs: event.connectMs,
+        ...(event.model ? { model: event.model } : {}),
+      });
+      return;
+    case "latency":
+      patchNativeLatency({
+        turn: event.turn,
+        ...(event.turn.model ? { model: event.turn.model } : {}),
+      });
+      return;
+    case "overlay":
+      patchNativeLatency({ hotkeyToOverlayMs: event.hotkeyToOverlayMs });
+      return;
+    case "error":
+      emit({ phase: "error", error: event.message });
+      return;
+  }
+}
+
 export function getVoiceAssistantState(): VoiceAssistantStoreState {
   return state;
 }
@@ -1155,7 +1363,7 @@ export function toIslandVoiceAssistantState(
   };
 }
 
-function subscribeVoiceAssistantState(listener: () => void): () => void {
+export function subscribeVoiceAssistantState(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -1177,8 +1385,27 @@ export function useVoiceAssistantSelector<T>(select: (state: VoiceAssistantStore
   );
 }
 
+/** Voice Mode opened before the host registered: start listening once it does. */
+let autoStartPending = false;
+
+function requestAutoStart(options: { readonly autoStartHandsFree?: boolean } | undefined) {
+  if (options?.autoStartHandsFree === false || state.handsFreeActive) return;
+  if (hostBridge === null) {
+    autoStartPending = true;
+    return;
+  }
+  void startHandsFree();
+}
+
 export function registerHostBridge(bridge: VoiceAssistantHostBridge): () => void {
   hostBridge = bridge;
+  void probeNativeVoiceRuntime().then((native) => {
+    if (native && !nativeUnsubscribe) nativeUnsubscribe = onNativeVoiceEvent(applyNativeVoiceEvent);
+    if (autoStartPending && hostBridge === bridge) {
+      autoStartPending = false;
+      if (state.sessionOpen && !state.handsFreeActive) void startHandsFree();
+    }
+  });
   if (ttsPlayer) {
     ttsPlayer.stop();
     ttsPlayer = null;
@@ -1220,14 +1447,13 @@ export function setVoiceModeOpen(
     }
     emit({ sessionOpen: true, mode: "voice-mode", scopedThread: null, originThread: null });
     playMatterAudioCue("voice-mode-open");
-    if (options?.autoStartHandsFree !== false && hostBridge !== null && !state.handsFreeActive) {
-      void startHandsFree();
-    }
+    requestAutoStart(options);
     return;
   }
+  autoStartPending = false;
   if (!state.sessionOpen) return;
   stopHandsFree({ silent: true });
-  emit({ sessionOpen: false });
+  emit({ sessionOpen: false, micBlocked: false, interrupted: false, pendingLaunch: false });
   playMatterAudioCue("voice-mode-close");
 }
 
@@ -1261,9 +1487,7 @@ export function openThreadVoiceMode(
   if (!wasOpen) {
     playMatterAudioCue("voice-mode-open");
   }
-  if (options?.autoStartHandsFree !== false && hostBridge !== null && !state.handsFreeActive) {
-    void startHandsFree();
-  }
+  requestAutoStart(options);
 }
 
 /** Switches the active Voice Mode session between a thread scope and All workspace (`null`). */
@@ -1281,6 +1505,39 @@ export function setVoiceAssistantScopedThread(scope: VoiceAssistantThreadScope |
   });
 }
 
+/** The on-screen Cancel while a spoken thread launch can still be stopped. */
+export function cancelVoiceLaunch(): void {
+  void nativeVoiceRuntime()?.command({ type: "cancel-launch" });
+  emit({ pendingLaunch: false });
+}
+
+/** Starts the session again after an error, in the mode it had. */
+export function retryVoiceSession(): void {
+  emit({ phase: "idle", error: null, micBlocked: false });
+  const native = nativeVoiceRuntime();
+  if (native) {
+    if (state.handsFreeActive) void native.command({ type: "stop" });
+    emit({ handsFreeActive: true, phase: "listening" });
+    void native.command({
+      type: "start",
+      mode: state.inputMode,
+      activeThreadId: state.scopedThread?.threadId ?? null,
+    });
+    return;
+  }
+  if (state.handsFreeActive) stopHandsFree({ silent: true });
+  void startHandsFree();
+}
+
+/** System Settings › Privacy › Microphone; only the Mac app can open it. */
+export function canOpenVoiceMicSettings(): boolean {
+  return nativeVoiceRuntime() !== null;
+}
+
+export function openVoiceMicSettings(): void {
+  void nativeVoiceRuntime()?.command({ type: "open-mic-settings" });
+}
+
 export function clearVoiceAssistantHistory(): void {
   emit({
     recentTurns: [],
@@ -1292,6 +1549,8 @@ export function clearVoiceAssistantHistory(): void {
 }
 
 export function bargeInVoiceAssistant(): void {
+  if (nativeVoiceRuntime() && state.handsFreeActive)
+    void nativeVoiceRuntime()?.command({ type: "cancel" });
   ttsPlayer?.stop();
   stopActiveReply();
   if (activeAbortController) {
@@ -1313,6 +1572,19 @@ export function bargeInVoiceAssistant(): void {
 
 export function toggleVoiceAssistantMute(): void {
   const nextMuted = !state.muted;
+  const native = nativeVoiceRuntime();
+  if (native) {
+    // The native runtime has no muted-but-connected state: muting ends the capture session.
+    void native.command(
+      nextMuted
+        ? { type: "stop" }
+        : {
+            type: "start",
+            mode: state.inputMode,
+            activeThreadId: state.scopedThread?.threadId ?? null,
+          },
+    );
+  }
   vadCapture?.setMuted(nextMuted);
   if (nextMuted) userSpeaking = false;
   emit({
@@ -1376,6 +1648,7 @@ async function startVadCapture(): Promise<void> {
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
+        micBlocked: isMicPermissionError(error),
         error:
           error instanceof Error && error.message
             ? error.message
@@ -1387,6 +1660,23 @@ async function startVadCapture(): Promise<void> {
 
 async function startHandsFree(): Promise<void> {
   if (state.handsFreeActive && vadCapture?.isActive()) return;
+  const native = nativeVoiceRuntime();
+  if (native) {
+    if (!state.sessionOpen) playMatterAudioCue("voice-mode-open");
+    emit({
+      handsFreeActive: true,
+      muted: false,
+      mode: "voice-mode",
+      phase: "listening",
+      error: null,
+    });
+    void native.command({
+      type: "start",
+      mode: "handsfree",
+      activeThreadId: state.scopedThread?.threadId ?? null,
+    });
+    return;
+  }
 
   const playOpenCue = !state.sessionOpen;
   vadCapture?.stop();
@@ -1398,6 +1688,7 @@ async function startHandsFree(): Promise<void> {
     liveTranscript: "",
     statusLabel: m(msg("Listening...")),
     error: null,
+    micBlocked: false,
   });
   if (playOpenCue) {
     playMatterAudioCue("voice-mode-open");
@@ -1498,6 +1789,7 @@ async function startHandsFree(): Promise<void> {
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
+        micBlocked: isMicPermissionError(error),
         error:
           error instanceof Error && error.message
             ? error.message
@@ -1509,6 +1801,8 @@ async function startHandsFree(): Promise<void> {
 
 function stopHandsFree(options?: { readonly silent?: boolean }): void {
   const playCloseCue = !options?.silent && state.handsFreeActive && !state.sessionOpen;
+  if (nativeVoiceRuntime() && state.handsFreeActive)
+    void nativeVoiceRuntime()?.command({ type: "stop" });
   userSpeaking = false;
   if (vadCapture) {
     vadCapture.stop();
@@ -1847,6 +2141,7 @@ export function submitQuickBriefing(req: VoiceBriefingRequest): void {
 /** Resets module-level store state cleanly between unit tests. */
 export function resetVoiceAssistantStoreForTests(): void {
   stopHandsFree({ silent: true });
+  autoStartPending = false;
   briefingQueue = [];
   briefingSequence = 0;
   turnSequence = 0;

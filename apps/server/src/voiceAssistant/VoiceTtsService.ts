@@ -143,6 +143,18 @@ const readEnvDeepgramKey = Config.String("DEEPGRAM_API_KEY").pipe(
   Effect.orElseSucceed(() => ""),
 );
 
+const readEnvTogetherKey = Config.String("TOGETHER_API_KEY").pipe(
+  Config.withDefault(""),
+  Effect.map((value) => value.trim()),
+  Effect.orElseSucceed(() => ""),
+);
+
+const readEnvGroqKey = Config.String("GROQ_API_KEY").pipe(
+  Config.withDefault(""),
+  Effect.map((value) => value.trim()),
+  Effect.orElseSucceed(() => ""),
+);
+
 const readEnvElevenLabsKey = Config.String("ELEVENLABS_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
@@ -152,6 +164,8 @@ const readEnvElevenLabsKey = Config.String("ELEVENLABS_API_KEY").pipe(
 const VoiceSecretsFileSchema = Schema.Struct({
   deepgramApiKey: Schema.optional(Schema.String),
   elevenlabsApiKey: Schema.optional(Schema.String),
+  togetherApiKey: Schema.optional(Schema.String),
+  groqApiKey: Schema.optional(Schema.String),
 });
 
 const VoiceSecretsJsonSchema = Schema.fromJsonString(VoiceSecretsFileSchema);
@@ -161,6 +175,8 @@ const encodeVoiceSecretsJson = Schema.encodeEffect(VoiceSecretsJsonSchema);
 interface VoiceSecretsFile {
   readonly deepgramApiKey?: string;
   readonly elevenlabsApiKey?: string;
+  readonly togetherApiKey?: string;
+  readonly groqApiKey?: string;
 }
 
 /** `undefined` leaves a key unchanged; an empty string clears it. */
@@ -237,6 +253,9 @@ export class VoiceTtsService extends Context.Service<
       patch: VoiceServerTtsPreferencesPatch,
     ) => Effect.Effect<VoiceServerTtsPreferences>;
     readonly resolveDeepgramApiKey: () => Effect.Effect<string | null>;
+    readonly resolveElevenLabsApiKey: () => Effect.Effect<string | null>;
+    /** Direct LLM host keys for Voice Mode, from the voice secrets file or the environment. */
+    readonly resolveDirectLlmApiKey: (host: "together" | "groq") => Effect.Effect<string | null>;
   }
 >()("t3/voiceAssistant/VoiceTtsService") {}
 
@@ -419,12 +438,18 @@ function sanitizeLanguageParam(language: string | undefined): string {
 function compactSecrets(secrets: {
   readonly deepgramApiKey?: string | undefined;
   readonly elevenlabsApiKey?: string | undefined;
+  readonly togetherApiKey?: string | undefined;
+  readonly groqApiKey?: string | undefined;
 }): VoiceSecretsFile {
   const deepgramApiKey = secrets.deepgramApiKey?.trim();
   const elevenlabsApiKey = secrets.elevenlabsApiKey?.trim();
+  const togetherApiKey = secrets.togetherApiKey?.trim();
+  const groqApiKey = secrets.groqApiKey?.trim();
   return {
     ...(deepgramApiKey ? { deepgramApiKey } : {}),
     ...(elevenlabsApiKey ? { elevenlabsApiKey } : {}),
+    ...(togetherApiKey ? { togetherApiKey } : {}),
+    ...(groqApiKey ? { groqApiKey } : {}),
   };
 }
 
@@ -473,6 +498,8 @@ const make = Effect.gen(function* () {
     return compactSecrets({
       deepgramApiKey: decoded?.deepgramApiKey,
       elevenlabsApiKey: decoded?.elevenlabsApiKey,
+      togetherApiKey: decoded?.togetherApiKey,
+      groqApiKey: decoded?.groqApiKey,
     });
   });
 
@@ -574,6 +601,8 @@ const make = Effect.gen(function* () {
     const next = compactSecrets({
       deepgramApiKey: patch.deepgramApiKey ?? stored.deepgramApiKey,
       elevenlabsApiKey: patch.elevenlabsApiKey ?? stored.elevenlabsApiKey,
+      togetherApiKey: stored.togetherApiKey,
+      groqApiKey: stored.groqApiKey,
     });
     const encoded = yield* encodeVoiceSecretsJson(next).pipe(Effect.orElseSucceed(() => "{}"));
     yield* writeOwnerOnlyFile(secretsPath, encoded);
@@ -986,6 +1015,14 @@ const make = Effect.gen(function* () {
     getTtsPreferences,
     saveTtsPreferences,
     resolveDeepgramApiKey: resolveDeepgramKey,
+    resolveElevenLabsApiKey: resolveElevenLabsKey,
+    resolveDirectLlmApiKey: Effect.fn("VoiceTtsService.resolveDirectLlmApiKey")(function* (host) {
+      const stored = yield* readStoredVoiceSecrets();
+      const fromFile = host === "together" ? stored.togetherApiKey : stored.groqApiKey;
+      if (fromFile) return fromFile;
+      const fromEnv = yield* host === "together" ? readEnvTogetherKey : readEnvGroqKey;
+      return fromEnv.length > 0 ? fromEnv : null;
+    }),
   });
 });
 

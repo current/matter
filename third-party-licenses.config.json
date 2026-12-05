@@ -3,6 +3,18 @@
     {
       "bundles": ["desktop", "web"],
       "license": "MIT",
+      "name": "orb-ui (adapted as Voice Mode's Cloud orb, by way of Lilt)",
+      "sourceUrl": "https://www.npmjs.com/package/orb-ui",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 Alexander Chen"]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
       "name": "tactile-design (adapted as Matter Design's tactile style register)",
       "sourceUrl": "https://github.com/kosta4a/tactile-design",
       "generatedNotices": [

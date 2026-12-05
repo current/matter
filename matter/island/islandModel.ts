@@ -6,7 +6,9 @@ import type {
   IslandRequest,
   IslandSnapshot,
   IslandThread,
+  IslandVoiceSession,
 } from "./types.ts";
+import type { VoiceSessionView } from "../voice-assistant/voiceSessionView.ts";
 
 /** What the notch shows while nobody is looking at it. */
 export type IslandCompactKind = "idle" | "listening" | "needs-you" | "failed" | "running" | "done";
@@ -43,7 +45,18 @@ export interface IslandHudState {
   readonly current: IslandHud | null;
 }
 
-export type IslandMode = "hidden" | "compact" | "hud" | "open";
+export type IslandMode = "hidden" | "compact" | "hud" | "open" | "voice" | "voice-open";
+
+/** How big the Voice Mode layout is: wings with the label, or the full panel. */
+export type IslandVoiceSize = "compact" | "expanded";
+
+/** The voice session the island shows, held so each state stays up long enough to read. */
+export interface IslandVoiceHold {
+  readonly session: IslandVoiceSession;
+  readonly since: number;
+  /** When Listening first came in while another state showed; it must last before it shows. */
+  readonly listeningSince?: number;
+}
 
 export interface IslandModifierGestureState {
   readonly lastTapAt: number | null;
@@ -94,6 +107,13 @@ export function islandModelRuntime() {
   const HUD_WIDTH = 372;
   const HUD_ROW = 34;
   const OPEN_WIDTH = 408;
+  // Voice Mode over other apps: wings with the label under the camera, then the full panel.
+  const VOICE_WIDTH = 300;
+  const VOICE_OPEN_WIDTH = 420;
+  // VOICE_SESSION_STATE_HOLD_MS, copied so the notch needs no imports.
+  const VOICE_HOLD_MS = 700;
+  // A turn's final words land a moment before its Thinking state; Listening between them is noise.
+  const VOICE_LISTENING_SETTLE_MS = 250;
   const PILL_TOP = 6;
   const INPUT_GUARD_MS = 300;
   // A response that hasn't cleared the request by then probably failed: show it again.
@@ -109,6 +129,7 @@ export function islandModelRuntime() {
   }
 
   function isListening(snapshot: IslandSnapshot): boolean {
+    if (snapshot.voiceSession) return true;
     const phase = snapshot.voice ? snapshot.voice.phase : "idle";
     if (phase === "preparing" || phase === "recording" || phase === "transcribing") return true;
     const assistant = snapshot.assistant;
@@ -285,10 +306,108 @@ export function islandModelRuntime() {
     readonly hover: boolean;
     readonly hud: boolean;
     readonly compactKind: IslandCompactKind;
+    /** Set while a Voice Mode session is open: it beats everything but an opened island or a drop. */
+    readonly voice?: IslandVoiceSize | null;
   }): IslandMode {
-    if (input.open || input.dropActive || input.hover) return "open";
+    if (input.open || input.dropActive) return "open";
+    if (input.voice) return input.voice === "expanded" ? "voice-open" : "voice";
+    if (input.hover) return "open";
     if (input.hud) return "hud";
     return input.compactKind === "idle" ? "hidden" : "compact";
+  }
+
+  /**
+   * Compact (level, label, mute) unless something needs room: an approval, a tool step, an error
+   * always expand, since they carry buttons; captions expand from the first words on while Matter
+   * isn't in front (its own Voice Mode bar shows them there). Listening before anyone has spoken
+   * stays compact; hovering or a click on the island opens the panel for the controls.
+   */
+  function voiceSize(
+    view: VoiceSessionView,
+    input: {
+      readonly hover: boolean;
+      readonly pinned: boolean;
+      readonly mainWindowFocused: boolean;
+      /** The floating orb panel carries the session over other apps; the notch stays compact. */
+      readonly orbPanel?: boolean;
+    },
+  ): IslandVoiceSize {
+    if (input.hover || input.pinned) return "expanded";
+    if (input.orbPanel && !input.mainWindowFocused) return "compact";
+    const state = view.state;
+    if (
+      state === "approval" ||
+      state === "tool" ||
+      state === "error" ||
+      state === "no-permission"
+    ) {
+      return "expanded";
+    }
+    if (input.mainWindowFocused) return "compact";
+    // Once the conversation has words it stays open through thinking, the reply and the next
+    // listen, so the panel grows once instead of on every turn.
+    return view.userCaption.length > 0 || view.assistantCaption.length > 0 ? "expanded" : "compact";
+  }
+
+  /**
+   * A quiet state (listening, thinking) waits until the one on screen has had VOICE_HOLD_MS, so
+   * gaps between turns don't flicker; every other state shows at once, so the label never lags.
+   * `wakeAt` is when to look again.
+   */
+  function stepVoiceHold(
+    hold: IslandVoiceHold | null,
+    next: IslandVoiceSession | null,
+    nowMs: number,
+  ): { readonly hold: IslandVoiceHold | null; readonly wakeAt: number | null } {
+    if (!next) return { hold: null, wakeAt: null };
+    if (!hold) return { hold: { session: next, since: nowMs }, wakeAt: null };
+    if (hold.session.view.state === next.view.state) {
+      return { hold: { session: next, since: hold.since }, wakeAt: null };
+    }
+    const quiet = next.view.state === "listening" || next.view.state === "thinking";
+    if (!quiet) return { hold: { session: next, since: nowMs }, wakeAt: null };
+    const held = { session: hold.session, since: hold.since };
+    if (next.view.state === "listening") {
+      const listeningSince = hold.listeningSince ?? nowMs;
+      const settledAt = Math.max(
+        listeningSince + VOICE_LISTENING_SETTLE_MS,
+        hold.since + VOICE_HOLD_MS,
+      );
+      if (nowMs < settledAt) return { hold: { ...held, listeningSince }, wakeAt: settledAt };
+      return { hold: { session: next, since: nowMs }, wakeAt: null };
+    }
+    if (nowMs - hold.since >= VOICE_HOLD_MS) {
+      return { hold: { session: next, since: nowMs }, wakeAt: null };
+    }
+    return { hold: held, wakeAt: hold.since + VOICE_HOLD_MS };
+  }
+
+  /**
+   * The wave moves only while someone is talking: hearing you (unless muted) and speaking. A quiet
+   * Listening, every other state and Reduce Motion show one still frame, so an idle session
+   * draws nothing, as the in-chat strip's resting meter doesn't.
+   */
+  function voiceWaveLive(view: VoiceSessionView, reducedMotion: boolean): boolean {
+    if (reducedMotion) return false;
+    if (view.state === "speaking") return true;
+    return view.state === "user-speaking" && !view.muted;
+  }
+
+  /**
+   * Key hints the Voice Mode actions show: only keys that work right now. M, Return and Esc reach
+   * the notch only while it is the key window; double-tapping Right Option ends the session from
+   * anywhere, through the voice helper, so not once the session has stopped on an error.
+   */
+  function voiceControlKeys(
+    windowKey: boolean,
+    stopped = false,
+  ): {
+    readonly mute: "m" | null;
+    readonly openChat: "return" | null;
+    readonly end: "escape" | "right-option" | null;
+  } {
+    if (windowKey) return { mute: "m", openChat: "return", end: "escape" };
+    return { mute: null, openChat: null, end: stopped ? null : "right-option" };
   }
 
   /** "42s", "4m", "1h 5m": short enough for a row's time column, never mistaken for a clock. */
@@ -508,6 +627,17 @@ export function islandModelRuntime() {
         pill,
       };
     }
+    if (mode === "voice" || mode === "voice-open") {
+      const expanded = mode === "voice-open";
+      return {
+        width: Math.round(Math.max(expanded ? VOICE_OPEN_WIDTH : VOICE_WIDTH, notchW + 100)),
+        // Under a notch the content starts below the camera band; a pill has no band to clear.
+        height: Math.round((pill ? 0 : notchH) + Math.max(0, contentHeight)),
+        topRadius: expanded ? 18 : 12,
+        bottomRadius: expanded ? 28 : 18,
+        pill,
+      };
+    }
     return {
       // Whole points, so the ears meet the body edge without a half-pixel kink.
       width: Math.round(Math.max(OPEN_WIDTH, notchW + current.wingWidth * 2)),
@@ -640,6 +770,7 @@ export function islandModelRuntime() {
     INPUT_GUARD_MS,
     ANSWER_TIMEOUT_MS,
     OPEN_WIDTH,
+    VOICE_HOLD_MS,
     keyOf,
     requestId,
     isListening,
@@ -649,6 +780,10 @@ export function islandModelRuntime() {
     stepHud,
     activeHud,
     resolveMode,
+    voiceSize,
+    stepVoiceHold,
+    voiceWaveLive,
+    voiceControlKeys,
     formatElapsed,
     captureTargets,
     sameTarget,

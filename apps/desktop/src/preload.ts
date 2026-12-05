@@ -593,4 +593,22 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       return () => ipcRenderer.removeListener("desktop:island-action", wrappedListener);
     },
   },
+  voiceOrbPanel: {
+    sync: (snapshot) => ipcRenderer.invoke("desktop:voice-orb-panel-sync", snapshot),
+    onAction: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, action: unknown) => listener(action);
+      ipcRenderer.on("desktop:voice-orb-panel-action", wrapped);
+      return () => ipcRenderer.removeListener("desktop:voice-orb-panel-action", wrapped);
+    },
+  },
+  voiceRuntime: {
+    command: (command) => ipcRenderer.invoke("desktop:voice-runtime-command", command),
+    onEvent: (listener) => {
+      const wrappedListener = (_event: Electron.IpcRendererEvent, event: unknown) => {
+        if (typeof event === "object" && event !== null) listener(event);
+      };
+      ipcRenderer.on("desktop:voice-runtime-event", wrappedListener);
+      return () => ipcRenderer.removeListener("desktop:voice-runtime-event", wrappedListener);
+    },
+  },
 } satisfies DesktopBridge);

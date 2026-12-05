@@ -6,7 +6,13 @@ import {
   sampleSpringEasing,
   springFromDurationBounce,
 } from "../../../../matter/island/islandMotion.ts";
-import type { IslandRequest } from "../../../../matter/island/types.ts";
+import type { IslandRequest, IslandVoiceSession } from "../../../../matter/island/types.ts";
+import { VOICE_SESSION_SAMPLES } from "../../../../matter/voice-assistant/voiceSessionView.fixtures.ts";
+import {
+  deriveVoiceSessionView,
+  VOICE_SESSION_STATE_HOLD_MS,
+  type VoiceSessionState,
+} from "../../../../matter/voice-assistant/voiceSessionView.ts";
 import {
   makeIslandApproval,
   makeIslandApprovalRequest,
@@ -489,5 +495,265 @@ describe("answering safely", () => {
         }),
       ),
     ).toBeNull();
+  });
+});
+
+function voiceSession(state: VoiceSessionState): IslandVoiceSession {
+  return {
+    view: VOICE_SESSION_SAMPLES[state],
+    label: state,
+    labels: {
+      mute: "Mute",
+      unmute: "Unmute",
+      openChat: "Open in chat",
+      end: "End",
+      allow: "Allow",
+      deny: "Deny",
+      cancel: "Cancel",
+      retry: "Retry",
+      openSettings: "Open Settings",
+      micBlockedHelp: "Allow the microphone in System Settings.",
+      launchHint: "Say stop, or Cancel",
+      keyReturn: "Return",
+      keyEscape: "Escape",
+      keyEndGesture: "Double-tap Right Option",
+    },
+  };
+}
+
+describe("Voice Mode layout", () => {
+  const away = { hover: false, pinned: false, mainWindowFocused: false };
+
+  it("never hides while a session is open, and beats everything but an opened island", () => {
+    const snapshot = makeIslandSnapshot({ voiceSession: voiceSession("listening") });
+    expect(M.deriveCompact(snapshot, 0).kind).toBe("listening");
+    const base = {
+      open: false,
+      dropActive: false,
+      hover: true,
+      hud: true,
+      compactKind: "idle" as const,
+    };
+    expect(M.resolveMode({ ...base, voice: "compact" })).toBe("voice");
+    expect(M.resolveMode({ ...base, voice: "expanded" })).toBe("voice-open");
+    expect(M.resolveMode({ ...base, voice: "compact", open: true })).toBe("open");
+  });
+
+  it("stays compact until someone speaks, then open through every turn, and for buttons and hover", () => {
+    const size = (state: VoiceSessionState, input = away) =>
+      M.voiceSize(VOICE_SESSION_SAMPLES[state], input);
+    const silent = { ...VOICE_SESSION_SAMPLES.listening, userCaption: "", assistantCaption: "" };
+    expect(M.voiceSize(silent, away)).toBe("compact");
+    // No bounce: thinking and the listen after a reply keep the panel and its words.
+    expect(size("listening")).toBe("expanded");
+    expect(size("thinking")).toBe("expanded");
+    expect(size("speaking")).toBe("expanded");
+    expect(size("user-speaking")).toBe("expanded");
+    expect(size("interrupted")).toBe("expanded");
+    for (const state of ["approval", "tool", "error", "no-permission"] as const) {
+      expect(size(state, { ...away, mainWindowFocused: true })).toBe("expanded");
+    }
+    // Matter's own Voice Mode bar shows the captions while it is in front.
+    expect(size("speaking", { ...away, mainWindowFocused: true })).toBe("compact");
+    expect(M.voiceSize(silent, { ...away, hover: true })).toBe("expanded");
+    expect(M.voiceSize(silent, { ...away, pinned: true })).toBe("expanded");
+  });
+
+  it("stays compact over other apps while the orb panel carries the session", () => {
+    const orb = { ...away, orbPanel: true };
+    for (const state of ["speaking", "approval", "tool", "error", "no-permission"] as const) {
+      expect(M.voiceSize(VOICE_SESSION_SAMPLES[state], orb)).toBe("compact");
+    }
+    // With Matter in front the panel hides, so the Island keeps its own behaviour.
+    expect(M.voiceSize(VOICE_SESSION_SAMPLES.approval, { ...orb, mainWindowFocused: true })).toBe(
+      "expanded",
+    );
+    expect(M.voiceSize(VOICE_SESSION_SAMPLES.speaking, { ...orb, hover: true })).toBe("expanded");
+  });
+
+  it("holds a state for the shared hold time before a quiet one replaces it", () => {
+    expect(M.VOICE_HOLD_MS).toBe(VOICE_SESSION_STATE_HOLD_MS);
+    const first = M.stepVoiceHold(null, voiceSession("speaking"), 1000);
+    expect(first.hold?.since).toBe(1000);
+    const early = M.stepVoiceHold(first.hold, voiceSession("thinking"), 1200);
+    expect(early.hold?.session.view.state).toBe("speaking");
+    expect(early.wakeAt).toBe(1700);
+    const later = M.stepVoiceHold(early.hold, voiceSession("thinking"), 1700);
+    expect(later.hold?.session.view.state).toBe("thinking");
+    expect(later.hold?.since).toBe(1700);
+    // New captions in the same state show at once and keep the clock.
+    const same = M.stepVoiceHold(later.hold, voiceSession("thinking"), 1750);
+    expect(same.hold?.since).toBe(1700);
+    expect(M.stepVoiceHold(same.hold, null, 1760).hold).toBeNull();
+  });
+
+  it("shows what you hear, say or must act on at once, never behind the hold", () => {
+    const thinking = M.stepVoiceHold(null, voiceSession("thinking"), 1000);
+    for (const state of [
+      "speaking",
+      "user-speaking",
+      "interrupted",
+      "approval",
+      "tool",
+      "error",
+    ] as const) {
+      const next = M.stepVoiceHold(thinking.hold, voiceSession(state), 1050);
+      expect(next.hold?.session.view.state).toBe(state);
+      expect(next.wakeAt).toBeNull();
+    }
+  });
+
+  it("skips a Listening blip between a turn's final words and its Thinking state", () => {
+    const hearing = M.stepVoiceHold(null, voiceSession("user-speaking"), 1000);
+    const blip = M.stepVoiceHold(hearing.hold, voiceSession("listening"), 3000);
+    expect(blip.hold?.session.view.state).toBe("user-speaking");
+    expect(blip.wakeAt).toBe(3250);
+    const thinking = M.stepVoiceHold(blip.hold, voiceSession("thinking"), 3010);
+    expect(thinking.hold?.session.view.state).toBe("thinking");
+    // A Listening that lasts still shows once it has settled.
+    const quiet = M.stepVoiceHold(hearing.hold, voiceSession("listening"), 3000);
+    expect(
+      M.stepVoiceHold(quiet.hold, voiceSession("listening"), 3250).hold?.session.view.state,
+    ).toBe("listening");
+  });
+
+  it("moves the wave only while someone talks, and never under Reduce Motion", () => {
+    const live = (state: VoiceSessionState, muted = false, reduced = false) =>
+      M.voiceWaveLive({ ...VOICE_SESSION_SAMPLES[state], muted }, reduced);
+    expect(live("listening")).toBe(false);
+    expect(live("user-speaking")).toBe(true);
+    expect(live("speaking")).toBe(true);
+    for (const state of [
+      "thinking",
+      "interrupted",
+      "tool",
+      "approval",
+      "error",
+      "no-permission",
+    ] as const) {
+      expect(live(state)).toBe(false);
+    }
+    // Muted, the mic hears nothing; the reply still plays.
+    expect(live("listening", true)).toBe(false);
+    expect(live("speaking", true)).toBe(true);
+    expect(live("speaking", false, true)).toBe(false);
+  });
+
+  it("shows only the keys that work: M, Return and Esc need the key window", () => {
+    expect(M.voiceControlKeys(true)).toEqual({ mute: "m", openChat: "return", end: "escape" });
+    expect(M.voiceControlKeys(false)).toEqual({
+      mute: null,
+      openChat: null,
+      end: "right-option",
+    });
+    // The helper that hears Right Option may be what failed.
+    expect(M.voiceControlKeys(false, true)).toEqual({ mute: null, openChat: null, end: null });
+    expect(M.voiceControlKeys(true, true).end).toBe("escape");
+  });
+
+  it("sizes the voice shell: 300pt with the label and wave, then the 420pt panel", () => {
+    const c = M.deriveCompact(makeIslandSnapshot({ voiceSession: voiceSession("listening") }), 0);
+    expect(M.shellGeometry("voice", c, NOTCH, 28)).toMatchObject({ width: 300, height: 60 });
+    expect(M.shellGeometry("voice-open", c, NOTCH, 78.2)).toMatchObject({
+      width: 420,
+      height: 110,
+      topRadius: 18,
+      bottomRadius: 28,
+    });
+    const commands = (mode: "voice" | "voice-open") =>
+      M.shellPath(M.shellGeometry(mode, c, NOTCH, 80), 520, 0).replace(/[^A-Z]/g, "");
+    expect(commands("voice")).toBe("MLALCLCLAZ");
+    expect(commands("voice-open")).toBe("MLALCLCLAZ");
+    // A pill has no camera band above the content.
+    const pill = { ...NOTCH, hasNotch: false, notchWidth: 168, notchHeight: 34 };
+    expect(M.shellGeometry("voice", c, pill, 44)).toMatchObject({ width: 300, height: 44 });
+  });
+});
+
+describe("deriveVoiceSessionView", () => {
+  it("keeps a launch cancellable while its confirmation line plays", () => {
+    const view = deriveVoiceSessionView({
+      phase: "speaking",
+      speaking: true,
+      muted: false,
+      inputLevel: 0,
+      outputLevel: 0.4,
+      liveTranscript: "",
+      lastUserText: "Start a thread to add dark mode.",
+      lastReply: "Starting a Claude thread. Say stop to cancel.",
+      statusLabel: null,
+      error: null,
+      micBlocked: false,
+      interrupted: false,
+      pendingLaunch: true,
+      approval: null,
+      mode: "handsfree",
+    });
+    expect(view.state).toBe("tool");
+    expect(view.pendingLaunch).toBe(true);
+    expect(view.level).toBe(0.4);
+  });
+
+  it("shows a cut reply's last words ending in a dash, and a launch line without repeating its label", () => {
+    const base = {
+      phase: "listening",
+      speaking: false,
+      muted: false,
+      inputLevel: 0,
+      outputLevel: 0,
+      liveTranscript: "Wait. Stop",
+      lastUserText: "",
+      lastReply: "Cut the preamble. ".repeat(8),
+      statusLabel: null,
+      error: null,
+      micBlocked: false,
+      interrupted: true,
+      pendingLaunch: false,
+      approval: null,
+      mode: "handsfree" as const,
+    };
+    const cut = deriveVoiceSessionView(base).assistantCaption;
+    expect(cut).toMatch(/^…/u);
+    expect(cut).toMatch(/preamble—$/u);
+    expect(cut.length).toBeLessThanOrEqual(92);
+    expect(deriveVoiceSessionView({ ...base, lastReply: "Two files." }).assistantCaption).toBe(
+      "Two files—",
+    );
+    const launch = deriveVoiceSessionView({
+      ...base,
+      interrupted: false,
+      liveTranscript: "",
+      pendingLaunch: true,
+      statusLabel: "Starting a Claude thread to fix it. Say stop to cancel.",
+    });
+    expect(launch.detail).toBe("Fix it");
+    expect(launch.launchTarget).toBe("Claude");
+  });
+
+  it("drops the last reply once the user starts a new turn", () => {
+    const base = {
+      phase: "listening",
+      speaking: false,
+      muted: false,
+      inputLevel: 0.2,
+      outputLevel: 0,
+      liveTranscript: "And another",
+      lastUserText: "What changed?",
+      lastReply: "Two files.",
+      statusLabel: null,
+      error: null,
+      micBlocked: false,
+      interrupted: false,
+      pendingLaunch: false,
+      approval: null,
+      mode: "handsfree" as const,
+    };
+    expect(deriveVoiceSessionView(base).assistantCaption).toBe("");
+    expect(
+      deriveVoiceSessionView({ ...base, liveTranscript: "", phase: "thinking" }).assistantCaption,
+    ).toBe("");
+    expect(deriveVoiceSessionView({ ...base, liveTranscript: "" }).assistantCaption).toBe(
+      "Two files.",
+    );
   });
 });

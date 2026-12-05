@@ -87,7 +87,8 @@ describe("Matter Island document", () => {
 
   it("draws a pure black notch, with Alcove's faint rim and shadow only once it opens", () => {
     const html = buildIslandHtml();
-    expect(html).toContain("#fill { fill: #000; }");
+    expect(html).toContain("--shell-fill: #000;");
+    expect(html).toContain("#fill { fill: var(--shell-fill); }");
     expect(html).toMatch(/#rim \{[^}]*opacity: 0;/);
     expect(html).toContain(".mode-open #rim");
     expect(html).toContain(".mode-open #body, .mode-hud #body { box-shadow:");
@@ -516,6 +517,8 @@ describe("island actions", () => {
     expect(isIslandRendererAction({ type: "submit-capture" })).toBe(true);
     expect(isIslandRendererAction({ type: "composer-dictation-hold", phase: "start" })).toBe(false);
     expect(isIslandRendererAction({ type: "close-panel" })).toBe(false);
+    expect(isIslandRendererAction({ type: "voice-session-end" })).toBe(true);
+    expect(isIslandRendererAction({ type: "voice-session-open-mic-settings" })).toBe(true);
     expect(isIslandRendererAction(null)).toBe(false);
     expect(isIslandRendererAction({ type: 1 })).toBe(false);
   });
