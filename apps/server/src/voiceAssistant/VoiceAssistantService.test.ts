@@ -51,6 +51,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import { VOICE_LLM_ROUTES } from "../matter/voiceRuntime/voiceLlm.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VoiceAssistantService from "./VoiceAssistantService.ts";
 import * as VoiceAssistantFluxWs from "./voiceAssistantFluxWs.ts";
@@ -718,7 +719,7 @@ describe("VoiceAssistantService", () => {
   });
 
   it.effect(
-    "uses OpenRouter google/gemini-2.5-flash with reasoning effort none and falls back to openai/gpt-4.1-mini on failure",
+    "uses the pinned OpenRouter voice route with reasoning effort none and falls back to the second route on failure",
     () =>
       Effect.gen(function* () {
         const upstream = vi.fn<typeof fetch>(async (_input, init) => {
@@ -726,7 +727,7 @@ describe("VoiceAssistantService", () => {
             readonly model: string;
             readonly reasoning?: { readonly effort?: string };
           };
-          if (body.model === "google/gemini-2.5-flash") {
+          if (body.model === VOICE_LLM_ROUTES[0]!.model) {
             return new Response("upstream overloaded", { status: 503 });
           }
           return Response.json({
@@ -770,10 +771,10 @@ describe("VoiceAssistantService", () => {
         assert.strictEqual(result.spokenReply, "Everything looks healthy.");
         assert.strictEqual(upstream.mock.calls.length, 2);
         const firstBody = JSON.parse(String(upstream.mock.calls[0]![1]?.body));
-        assert.strictEqual(firstBody.model, "google/gemini-2.5-flash");
+        assert.strictEqual(firstBody.model, VOICE_LLM_ROUTES[0]!.model);
         assert.deepStrictEqual(firstBody.reasoning, { effort: "none" });
         const secondBody = JSON.parse(String(upstream.mock.calls[1]![1]?.body));
-        assert.strictEqual(secondBody.model, "openai/gpt-4.1-mini");
+        assert.strictEqual(secondBody.model, VOICE_LLM_ROUTES[1]!.model);
         assert.isUndefined(secondBody.reasoning);
       }),
   );
@@ -1091,7 +1092,12 @@ describe("VoiceAssistantService.streamTurn", () => {
       const result = yield* VoiceAssistantService.VoiceAssistantService.pipe(
         Effect.flatMap((service) =>
           service.streamTurn(
-            { utterance: "run an audit", mode: "voice-mode", history: [], context: emptyContext() },
+            {
+              utterance: "start a thread to run an audit",
+              mode: "voice-mode",
+              history: [],
+              context: emptyContext(),
+            },
             {
               onSpokenDelta: (text) => Effect.sync(() => deltas.push(text)),
               onToolResults: (results) => Effect.sync(() => toolBatches.push(results)),

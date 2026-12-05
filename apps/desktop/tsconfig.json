@@ -21,6 +21,11 @@
     "../../matter/island/islandMotion.ts",
     "../../matter/island/islandPlacement.ts",
     "../../matter/island/islandVisibility.ts",
-    "../../matter/voice-assistant/types.ts"
+    "../../matter/voice-assistant/types.ts",
+    "../../matter/voice-assistant/runtimeProtocol.ts",
+    "../../matter/voice-assistant/runtimeBridge.ts",
+    "../../matter/voice-assistant/voiceOrbPanel.ts",
+    "../../matter/voice-assistant/voiceSessionView.ts",
+    "../../matter/voice-assistant/voiceSessionView.fixtures.ts"
   ]
 }

@@ -56,3 +56,6 @@ node_modules/
 .claude/settings.local.json*
 trajector-doctor-*.tar.gz
 trajector-doctor-*/
+
+# matter-voice helper build output
+/matter/voice-native/build/

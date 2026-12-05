@@ -1,0 +1,952 @@
+// @effect-diagnostics globalTimers:off globalDate:off globalRandom:off -- The real-time turn loop runs on socket callbacks at the adapter boundary.
+
+import type {
+  VoiceNativeAction,
+  VoiceRuntimeClientMessage,
+  VoiceRuntimeServerMessage,
+} from "../../../../../matter/voice-assistant/runtimeProtocol.ts";
+import {
+  APP_MATCH_STRONG,
+  APP_MATCH_WEAK,
+  matchVoiceAppName,
+  routeVoiceCommand,
+} from "./voiceCommandRules.ts";
+import { hasExplicitDelegationIntent, requestedVoiceDriver } from "./voiceDelegationGuard.ts";
+import { connectVoiceFlux, type VoiceFluxClient, type VoiceFluxTurnEvent } from "./voiceFlux.ts";
+import { voiceTranscriptLooksUnfinished } from "./voiceHoldRule.ts";
+import {
+  streamVoiceReply,
+  type VoiceLlmKeys,
+  type VoiceLlmMessage,
+  type VoiceLlmTool,
+} from "./voiceLlm.ts";
+import { createVoicePhraseChunker, type VoicePhraseChunker } from "./voicePhraseChunker.ts";
+import { createVoiceTtsPool, type VoiceTtsPool, type VoiceTtsSpeaker } from "./voiceTts.ts";
+
+/** How long a turn that ends mid-thought waits for more words before it is answered anyway. */
+const VOICE_HOLD_MS = 1_200;
+const VOICE_ACTION_GATE_MS = 400;
+/** After a delegation's confirmation line has played, how long "stop" can still cancel it. */
+const VOICE_DELEGATION_CANCEL_MS = 2_000;
+/** Words after a barge-in must arrive this soon, or the barge-in was noise. */
+const BARGE_IN_WORDS_MS = 900;
+const HISTORY_TURNS = 6;
+
+const BACKCHANNEL = new Set([
+  "mhm",
+  "mhmm",
+  "mm",
+  "hmm",
+  "uh",
+  "huh",
+  "yeah",
+  "yep",
+  "yes",
+  "right",
+  "okay",
+  "ok",
+  "sure",
+  "got",
+  "it",
+  "i",
+  "see",
+  "cool",
+  "nice",
+  "true",
+  "totally",
+  "exactly",
+]);
+const STOP_WORDS = /^(stop|cancel|no|nope|wait|don't|do not|never ?mind|hold on|abort)\b/i;
+const AFFIRM = /^(yes|yeah|yep|yup|sure|correct|right|exactly|do it|go ahead|please)\b/i;
+
+export interface VoiceWorkspaceDigest {
+  /** One compact paragraph for the system prompt: projects and recent threads. */
+  readonly prompt: string;
+  readonly projectNames: ReadonlyArray<string>;
+}
+
+export interface VoiceRuntimeDeps {
+  readonly deepgramKey: string;
+  readonly elevenLabsKey: string;
+  readonly voiceId: string;
+  readonly llmKeys: VoiceLlmKeys;
+  readonly availableRoutes: ReadonlySet<string>;
+  /** Project names and other words Flux should expect, ahead of the installed app names. */
+  readonly extraKeyterms: ReadonlyArray<string>;
+  readonly workspace: () => Promise<VoiceWorkspaceDigest>;
+  readonly threadStatus: (query: string | null) => Promise<string>;
+  /** Starts a coding thread; resolves to what to say about it. */
+  readonly launchThread: (input: {
+    readonly task: string;
+    readonly project: string | null;
+    readonly requestedDriver: string | null;
+  }) => Promise<{ readonly ok: boolean; readonly spoken: string }>;
+  /** Says whether a named provider can take voice work, before the confirmation is spoken. */
+  readonly delegationTarget: (
+    requestedDriver: string | null,
+  ) => Promise<{ readonly ok: boolean; readonly label: string; readonly reason?: string }>;
+  readonly send: (message: VoiceRuntimeServerMessage) => void;
+  readonly sendAudio: (turnId: number, pcm: Uint8Array) => void;
+  readonly log: (message: string, data?: Record<string, unknown>) => void;
+}
+
+const SYSTEM_PROMPT = `You are Matter, the voice assistant in the Matter app on the user's Mac. The user is a developer talking to you hands-free. Your words are spoken aloud by text-to-speech as they stream.
+
+Speak in one or two short sentences, under thirty words. Lead with the answer; no preamble. Plain speech only: no markdown, lists, code, emoji or URLs. Calm, friendly, slightly dry. Transcripts may have recognition errors; pick the likely meaning, but never guess an app or project name you didn't hear.
+
+Tools (choose fast):
+- computer_action: immediate Mac commands (open or switch to an app, play or pause media, next or previous track, set volume with the percent in level, read the clipboard, open a URL with the full https URL in target). The app name goes in target, as the user said it.
+- thread_status: only for questions about the user's Matter agents or threads (what's running, finished, waiting). You can't see commits, builds, email, calendars or lists; say so briefly instead.
+- delegate_to_agent (only offered when the user asks for an agent): real software work for a coding agent. Task is one short instruction; project from the list below.
+Chat, opinions, jokes, quick facts and arithmetic need no tool. With a tool call say nothing else.`;
+
+const COMPUTER_ACTION: VoiceLlmTool = {
+  type: "function",
+  function: {
+    name: "computer_action",
+    description: "Run a direct command on the user's Mac right now.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "open_app",
+            "focus_app",
+            "open_url",
+            "set_volume",
+            "media_play_pause",
+            "media_next",
+            "media_previous",
+            "clipboard_read",
+          ],
+        },
+        target: { type: "string", description: "App name as heard, or a full https URL" },
+        level: { type: "number", description: "Volume percent 0-100" },
+      },
+      required: ["action"],
+    },
+  },
+};
+const THREAD_STATUS: VoiceLlmTool = {
+  type: "function",
+  function: {
+    name: "thread_status",
+    description:
+      "Read the status of the user's Matter agent threads: which are running, finished, failed or waiting on the user. Only for questions about agents or threads, never for commits, builds, email or other data.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string", description: "Optional project or thread filter" } },
+    },
+  },
+};
+const DELEGATE: VoiceLlmTool = {
+  type: "function",
+  function: {
+    name: "delegate_to_agent",
+    description:
+      "Start a background coding agent thread. Only when the user explicitly asked for an agent or thread.",
+    parameters: {
+      type: "object",
+      properties: {
+        task: { type: "string", description: "One-sentence instruction for the agent" },
+        project: { type: "string", description: "Project name from the workspace list" },
+      },
+      required: ["task"],
+    },
+  },
+};
+
+interface Generation {
+  readonly turnId: number;
+  readonly text: string;
+  confirmed: boolean;
+  cancelled: boolean;
+  readonly speculative: boolean;
+  readonly speaker: VoiceTtsSpeaker;
+  readonly chunker: VoicePhraseChunker;
+  readonly held: Uint8Array[];
+  spoken: string;
+  route: string;
+  llm: ReturnType<typeof streamVoiceReply> | null;
+  llmDone: boolean;
+  /** A rule action or tool call waiting for the turn to be confirmed. */
+  pendingTool: { readonly name: string; readonly args: Record<string, unknown> } | null;
+  pendingRule: VoiceNativeAction | null;
+  /** Hands-free end of turn this turn's actions wait out; null runs them at once. */
+  gateFrom: number | null;
+  toolBusy: boolean;
+  finishing: boolean;
+  costUsd: number | null;
+  readonly metrics: {
+    eagerAt: number | null;
+    endOfTurnAt: number | null;
+    llmStartAt: number | null;
+    firstTokenAt: number | null;
+    firstPhraseAt: number | null;
+    ttsFirstAudioAt: number | null;
+  };
+}
+
+interface PendingDelegation {
+  readonly id: string;
+  readonly turnId: number;
+  readonly task: string;
+  readonly project: string | null;
+  readonly requestedDriver: string | null;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+export class VoiceRuntimeSession {
+  private readonly flux: VoiceFluxClient;
+  private readonly tts: VoiceTtsPool;
+  private readonly apps: ReadonlyArray<string>;
+  private workspace: VoiceWorkspaceDigest | null = null;
+  private turnSeq = 0;
+  private speculative: Generation | null = null;
+  private active: Generation | null = null;
+  private history: VoiceLlmMessage[] = [];
+  private holding: { text: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  private mergePrefix: string | null = null;
+  private pttForced = false;
+  /** The current turn already cancelled a pending thread; its end is not a new request. */
+  private swallowTurn = false;
+  private speechAt = 0;
+  private bargeIn: { at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  private recentReply = "";
+  private suggestion: VoiceNativeAction | null = null;
+  private delegation: PendingDelegation | null = null;
+  private readonly actionWaiters = new Map<
+    string,
+    (result: { ok: boolean; summary: string }) => void
+  >();
+  private closed = false;
+
+  private readonly deps: VoiceRuntimeDeps;
+  private readonly start: Extract<VoiceRuntimeClientMessage, { type: "start" }>;
+
+  constructor(
+    deps: VoiceRuntimeDeps,
+    start: Extract<VoiceRuntimeClientMessage, { type: "start" }>,
+  ) {
+    this.deps = deps;
+    this.start = start;
+    this.apps = start.apps;
+    const startedAt = nowMs();
+    this.tts = createVoiceTtsPool(deps.elevenLabsKey, deps.voiceId);
+    const workspace = deps.workspace().then((digest) => {
+      this.workspace = digest;
+      return digest;
+    });
+    workspace.catch((error) => deps.log("voice workspace digest failed", { error: String(error) }));
+    this.flux = connectVoiceFlux(
+      {
+        apiKey: deps.deepgramKey,
+        mode: start.mode,
+        keyterms: ["Matter", "Claude", "Codex", ...deps.extraKeyterms, ...start.apps],
+      },
+      (event) => this.onFlux(event),
+      (reason) => {
+        if (!this.closed) deps.send({ type: "error", message: reason, fatal: true });
+      },
+    );
+    void Promise.all([this.flux.ready, this.tts.ready]).then(
+      ([sttReadyAt, ttsReadyAt]) =>
+        deps.send({
+          type: "ready",
+          at: nowMs(),
+          sttReadyAt,
+          ttsReadyAt,
+          model: [...deps.availableRoutes][0] ?? "none",
+        }),
+      (error) => deps.send({ type: "error", message: String(error), fatal: true }),
+    );
+    deps.log("voice runtime session started", {
+      mode: start.mode,
+      apps: start.apps.length,
+      startedAt,
+    });
+  }
+
+  onMicAudio(pcm: Uint8Array) {
+    if (!this.closed) this.flux.send(pcm);
+  }
+
+  onClientMessage(message: VoiceRuntimeClientMessage) {
+    switch (message.type) {
+      case "ptt-end":
+        this.pttForced = true;
+        this.flux.forceEndTurn();
+        return;
+      case "speech-start":
+        this.speechAt = nowMs();
+        return;
+      case "barge-in":
+        this.speechAt = nowMs();
+        this.onBargeIn(message.at);
+        return;
+      case "playback":
+        this.onPlayback(message);
+        return;
+      case "action-result":
+        this.actionWaiters.get(message.id)?.({ ok: message.ok, summary: message.summary });
+        this.actionWaiters.delete(message.id);
+        return;
+      case "cancel":
+        this.cancelEverything("cancel");
+        return;
+      case "cancel-launch":
+        this.cancelDelegation();
+        return;
+      case "stop":
+        this.close();
+        return;
+      case "start":
+        return;
+    }
+  }
+
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    this.cancelEverything("close");
+    this.flux.close();
+    this.tts.close();
+  }
+
+  private onFlux(event: VoiceFluxTurnEvent) {
+    const text = event.transcript.trim();
+    const speaking =
+      event.event === "StartOfTurn" ||
+      event.event === "TurnResumed" ||
+      (event.event === "Update" && text.length > 0);
+    if (speaking) this.speechAt = nowMs();
+    if (event.event === "Update" || event.event === "StartOfTurn") {
+      if (text.length > 0) {
+        this.deps.send({
+          type: "transcript",
+          kind: "update",
+          text: this.withPrefix(text),
+          at: event.at,
+        });
+        // "Stop" cancels a pending thread as soon as it is heard: push-to-talk turns end only on
+        // release, so waiting for the final transcript would let the launch window run out.
+        if (this.delegation && STOP_WORDS.test(text)) {
+          this.cancelDelegation();
+          this.swallowTurn = true;
+          this.say("Cancelled.", event.at, text);
+          return;
+        }
+        if (this.holding) this.resumeHeldTurn();
+        if (this.bargeIn) this.judgeBargeIn(text);
+      }
+      return;
+    }
+    if (event.event === "TurnResumed") {
+      this.deps.send({ type: "transcript", kind: "resumed", text, at: event.at });
+      this.dropSpeculation();
+      return;
+    }
+    if (text.length === 0) return;
+    if (this.isEcho(text)) {
+      this.deps.log("voice runtime dropped an echo turn", { text });
+      return;
+    }
+    if (this.swallowTurn) {
+      if (event.event === "EagerEndOfTurn") return;
+      this.swallowTurn = false;
+      this.pttForced = false;
+      this.deps.send({ type: "transcript", kind: "final", text, at: event.at });
+      return;
+    }
+    if (event.event === "EagerEndOfTurn") {
+      this.deps.send({
+        type: "transcript",
+        kind: "eager",
+        text: this.withPrefix(text),
+        at: event.at,
+      });
+      if (this.start.mode === "handsfree" && !voiceTranscriptLooksUnfinished(text)) {
+        this.dropSpeculation();
+        this.speculative = this.startGeneration(this.withPrefix(text), true, event.at);
+      }
+      return;
+    }
+    // EndOfTurn.
+    const forced = this.pttForced;
+    this.pttForced = false;
+    if (this.bargeIn) this.judgeBargeIn(text);
+    const full = this.withPrefix(text);
+    if (!forced && this.start.mode === "handsfree" && voiceTranscriptLooksUnfinished(text)) {
+      this.dropSpeculation();
+      this.deps.send({ type: "transcript", kind: "update", text: full, at: event.at });
+      this.holding = {
+        text: full,
+        timer: setTimeout(() => this.commitHeldTurn(event.at), VOICE_HOLD_MS),
+      };
+      return;
+    }
+    this.mergePrefix = null;
+    this.deps.send({ type: "transcript", kind: "final", text: full, at: event.at });
+    this.commitTurn(full, event.at, !forced && this.start.mode === "handsfree" ? nowMs() : null);
+  }
+
+  private withPrefix(text: string) {
+    return this.mergePrefix ? `${this.mergePrefix} ${text}` : text;
+  }
+
+  private resumeHeldTurn() {
+    if (!this.holding) return;
+    clearTimeout(this.holding.timer);
+    this.mergePrefix = this.holding.text;
+    this.holding = null;
+  }
+
+  private commitHeldTurn(endOfTurnAt: number) {
+    if (!this.holding) return;
+    const text = this.holding.text;
+    this.holding = null;
+    this.mergePrefix = null;
+    this.deps.send({ type: "transcript", kind: "final", text, at: nowMs() });
+    // The hold already waited for more speech, so its actions need no gate.
+    this.commitTurn(text, endOfTurnAt, null);
+  }
+
+  private commitTurn(text: string, endOfTurnAt: number, gateFrom: number | null) {
+    if (this.delegation && STOP_WORDS.test(text)) {
+      this.dropSpeculation();
+      void this.passGate(gateFrom).then((pass) => {
+        if (!pass || !this.delegation) return;
+        this.cancelDelegation();
+        this.say("Cancelled.", endOfTurnAt, text);
+      });
+      return;
+    }
+    if (/^(stop|cancel|never ?mind|be quiet|shut up|enough)[.!]?$/i.test(text)) {
+      this.dropSpeculation();
+      void this.passGate(gateFrom).then((pass) => {
+        if (pass) this.cancelEverything("spoken stop");
+      });
+      return;
+    }
+    const spec = this.speculative;
+    this.speculative = null;
+    if (spec && spec.text === text && !spec.cancelled) {
+      spec.metrics.endOfTurnAt = endOfTurnAt;
+      spec.gateFrom = gateFrom;
+      this.confirm(spec);
+      return;
+    }
+    if (spec) this.cancelGeneration(spec);
+    const generation = this.startGeneration(text, false, endOfTurnAt);
+    generation.metrics.endOfTurnAt = endOfTurnAt;
+    generation.gateFrom = gateFrom;
+    this.confirm(generation);
+  }
+
+  /**
+   * Flux ends some hands-free turns at a pause ("Pause the build. | No wait"). Replies may start
+   * at once, but anything that changes state waits out this window and is dropped if speech resumes.
+   */
+  private async passGate(gateFrom: number | null): Promise<boolean> {
+    if (gateFrom === null) return true;
+    const wait = gateFrom + VOICE_ACTION_GATE_MS - nowMs();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    const pass = this.speechAt <= gateFrom && !this.closed;
+    if (!pass) this.deps.log("voice action dropped: speech resumed", {});
+    return pass;
+  }
+
+  private dropSpeculation() {
+    if (this.speculative) this.cancelGeneration(this.speculative);
+    this.speculative = null;
+  }
+
+  private startGeneration(
+    text: string,
+    speculative: boolean,
+    signalAt: number,
+    fixedReply?: string,
+  ): Generation {
+    const turnId = ++this.turnSeq;
+    const generation: Generation = {
+      turnId,
+      text,
+      confirmed: false,
+      cancelled: false,
+      speculative,
+      speaker: this.tts.speaker((pcm) => this.onAudio(generation, pcm)),
+      chunker: createVoicePhraseChunker((phrase) => this.sayPhrase(generation, phrase)),
+      held: [],
+      spoken: "",
+      route: "llm",
+      llm: null,
+      llmDone: false,
+      pendingTool: null,
+      pendingRule: null,
+      gateFrom: null,
+      toolBusy: false,
+      finishing: false,
+      costUsd: null,
+      metrics: {
+        eagerAt: speculative ? signalAt : null,
+        endOfTurnAt: null,
+        llmStartAt: null,
+        firstTokenAt: null,
+        firstPhraseAt: null,
+        ttsFirstAudioAt: null,
+      },
+    };
+
+    if (fixedReply !== undefined) {
+      generation.route = "say";
+      generation.llmDone = true;
+      this.sayPhrase(generation, fixedReply);
+      return generation;
+    }
+
+    const suggestion = this.suggestion;
+    if (suggestion && AFFIRM.test(text)) {
+      generation.route = "rule:confirm-suggestion";
+      generation.pendingRule = suggestion;
+      generation.llmDone = true;
+      this.sayPhrase(
+        generation,
+        suggestion.kind === "open_app" ? `Opening ${suggestion.target}.` : "Done.",
+      );
+      return generation;
+    }
+
+    const rule = routeVoiceCommand(text, this.apps, null);
+    if (rule) {
+      generation.route = `rule:${rule.kind === "action" ? rule.action.kind : "ask"}`;
+      generation.llmDone = true;
+      if (rule.kind === "action") generation.pendingRule = rule.action;
+      else generation.pendingTool = { name: "ask", args: { suggestion: rule.suggestion } };
+      this.sayPhrase(generation, rule.spoken);
+      return generation;
+    }
+
+    const tools = [
+      COMPUTER_ACTION,
+      THREAD_STATUS,
+      ...(hasExplicitDelegationIntent(text) ? [DELEGATE] : []),
+    ];
+    const messages: VoiceLlmMessage[] = [
+      { role: "system", content: this.systemPrompt() },
+      ...this.history,
+      { role: "user", content: text },
+    ];
+    generation.metrics.llmStartAt = nowMs();
+    generation.llm = streamVoiceReply({
+      keys: this.deps.llmKeys,
+      available: this.deps.availableRoutes,
+      messages,
+      tools,
+      hooks: {
+        onText: (delta) => {
+          generation.metrics.firstTokenAt ??= nowMs();
+          generation.chunker.push(delta);
+        },
+        onToolName: () => {
+          generation.metrics.firstTokenAt ??= nowMs();
+        },
+        onToolCall: (name, args) => {
+          generation.pendingTool = { name, args };
+          generation.route =
+            name === "computer_action" ? `tool:${String(args.action)}` : `tool:${name}`;
+          if (generation.confirmed) void this.runTool(generation);
+        },
+        onEnd: ({ costUsd, error }) => {
+          generation.costUsd = costUsd;
+          if (error && error !== "aborted") this.deps.log("voice llm failed", { error });
+          generation.chunker.flush();
+          generation.llmDone = true;
+          if (error && error !== "aborted" && generation.spoken === "" && !generation.pendingTool)
+            this.sayPhrase(generation, "Sorry, I couldn't reach the model.");
+          this.maybeFinish(generation);
+        },
+      },
+    });
+    return generation;
+  }
+
+  private systemPrompt() {
+    const workspace = this.workspace?.prompt ?? "";
+    return workspace ? `${SYSTEM_PROMPT}\n\n${workspace}` : SYSTEM_PROMPT;
+  }
+
+  private sayPhrase(generation: Generation, phrase: string) {
+    if (generation.cancelled) return;
+    generation.metrics.firstPhraseAt ??= nowMs();
+    generation.spoken = generation.spoken ? `${generation.spoken} ${phrase}` : phrase;
+    generation.speaker.say(phrase);
+    if (generation.confirmed)
+      this.deps.send({ type: "reply", turnId: generation.turnId, text: generation.spoken });
+  }
+
+  private onAudio(generation: Generation, pcm: Uint8Array) {
+    if (generation.cancelled) return;
+    generation.metrics.ttsFirstAudioAt ??= nowMs();
+    if (generation.confirmed) this.deps.sendAudio(generation.turnId, pcm);
+    else generation.held.push(pcm);
+  }
+
+  private confirm(generation: Generation) {
+    if (generation.cancelled) return;
+    if (this.active && this.active !== generation) this.cancelGeneration(this.active, true);
+    generation.confirmed = true;
+    this.active = generation;
+    this.suggestion = null;
+    this.deps.send({
+      type: "turn",
+      turnId: generation.turnId,
+      state: "thinking",
+      at: nowMs(),
+      userText: generation.text,
+    });
+    if (generation.spoken)
+      this.deps.send({ type: "reply", turnId: generation.turnId, text: generation.spoken });
+    for (const pcm of generation.held.splice(0)) this.deps.sendAudio(generation.turnId, pcm);
+    if (generation.pendingRule) void this.runAction(generation, generation.pendingRule);
+    if (generation.pendingTool) void this.runTool(generation);
+    this.maybeFinish(generation);
+  }
+
+  private say(text: string, endOfTurnAt: number, userText: string) {
+    this.confirm(this.startGeneration(userText, false, endOfTurnAt, text));
+  }
+
+  private async runAction(
+    generation: Generation,
+    action: VoiceNativeAction,
+  ): Promise<{ ok: boolean; summary: string }> {
+    if (action.kind !== "clipboard_read" && !(await this.passGate(generation.gateFrom)))
+      return { ok: false, summary: "dropped: speech resumed" };
+    if (generation.cancelled) return { ok: false, summary: "cancelled" };
+    const id = `${generation.turnId}-${Math.random().toString(36).slice(2, 8)}`;
+    const result = new Promise<{ ok: boolean; summary: string }>((resolve) => {
+      this.actionWaiters.set(id, resolve);
+      setTimeout(() => {
+        if (this.actionWaiters.delete(id)) resolve({ ok: false, summary: "timed out" });
+      }, 6_000);
+    });
+    this.deps.send({ type: "action", turnId: generation.turnId, id, action });
+    return result;
+  }
+
+  private async runTool(generation: Generation) {
+    const tool = generation.pendingTool;
+    if (!tool || generation.toolBusy || generation.cancelled) return;
+    generation.toolBusy = true;
+    try {
+      if (tool.name === "ask") {
+        const name = String(tool.args.suggestion);
+        this.suggestion = { kind: "open_app", target: name };
+      } else if (tool.name === "computer_action") {
+        await this.runComputerAction(generation, tool.args);
+      } else if (tool.name === "thread_status") {
+        const query = typeof tool.args.query === "string" ? tool.args.query : null;
+        this.sayPhrase(generation, await this.deps.threadStatus(query));
+      } else if (tool.name === "delegate_to_agent") {
+        if (await this.passGate(generation.gateFrom))
+          await this.proposeDelegation(generation, tool.args);
+      }
+    } catch (error) {
+      this.deps.log("voice tool failed", { tool: tool.name, error: String(error) });
+      this.sayPhrase(generation, "That didn't work.");
+    } finally {
+      generation.pendingTool = null;
+      generation.toolBusy = false;
+      this.maybeFinish(generation);
+    }
+  }
+
+  private async runComputerAction(generation: Generation, args: Record<string, unknown>) {
+    const kind = String(args.action ?? "");
+    const target = typeof args.target === "string" ? args.target.trim() : "";
+    if (kind === "open_app" || kind === "focus_app") {
+      const match = matchVoiceAppName(target, this.apps);
+      const heard = this.heardSupport(generation.text, match?.name ?? target);
+      if (!match || match.score < APP_MATCH_WEAK) {
+        this.sayPhrase(generation, `I couldn't find ${target || "that app"}.`);
+        return;
+      }
+      // The model may have guessed a name it never heard ("open soft" → Spotify): ask, don't act.
+      if (match.score < APP_MATCH_STRONG || heard < APP_MATCH_STRONG) {
+        this.suggestion = { kind: "open_app", target: match.name };
+        if (generation.spoken === "") this.sayPhrase(generation, `Did you mean ${match.name}?`);
+        else this.sayPhrase(generation, `Wait, did you mean ${match.name}?`);
+        return;
+      }
+      if (generation.spoken === "")
+        this.sayPhrase(
+          generation,
+          `${kind === "focus_app" ? "Switching to" : "Opening"} ${match.name}.`,
+        );
+      const result = await this.runAction(generation, { kind, target: match.name });
+      if (!result.ok) this.sayPhrase(generation, `That didn't work: ${result.summary}.`);
+      return;
+    }
+    if (kind === "open_url") {
+      if (!/^https:\/\//.test(target)) {
+        this.sayPhrase(generation, "I need a full web address for that.");
+        return;
+      }
+      if (generation.spoken === "") this.sayPhrase(generation, "Opening it.");
+      await this.runAction(generation, { kind: "open_url", target });
+      return;
+    }
+    if (kind === "set_volume") {
+      const level = Math.max(0, Math.min(100, Math.round(Number(args.level ?? args.value ?? 50))));
+      if (generation.spoken === "") this.sayPhrase(generation, `Volume ${level}.`);
+      await this.runAction(generation, { kind: "set_volume", level });
+      return;
+    }
+    if (kind.startsWith("media_")) {
+      const target =
+        kind === "media_next" ? "next" : kind === "media_previous" ? "previous" : "play_pause";
+      if (generation.spoken === "") this.sayPhrase(generation, "Done.");
+      await this.runAction(generation, { kind: "media", target });
+      return;
+    }
+    if (kind === "clipboard_read") {
+      const result = await this.runAction(generation, { kind: "clipboard_read" });
+      this.sayPhrase(
+        generation,
+        result.ok
+          ? result.summary.slice(0, 240) || "The clipboard is empty."
+          : "I couldn't read the clipboard.",
+      );
+      return;
+    }
+    this.sayPhrase(generation, "I can't do that one yet.");
+  }
+
+  /** How well the words actually heard support a name the model chose (0–1). */
+  private heardSupport(utterance: string, name: string): number {
+    const words = utterance
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    let best = 0;
+    for (let size = 1; size <= 3; size++) {
+      for (let index = 0; index + size <= words.length; index++) {
+        const score =
+          matchVoiceAppName(words.slice(index, index + size).join(" "), [name])?.score ?? 0;
+        best = Math.max(best, score);
+      }
+    }
+    return best;
+  }
+
+  private async proposeDelegation(generation: Generation, args: Record<string, unknown>) {
+    const task = typeof args.task === "string" ? args.task.trim() : "";
+    // The tool is only offered on explicit intent; this re-checks the confirmed words, not the eager ones.
+    if (!task || !hasExplicitDelegationIntent(generation.text)) {
+      this.sayPhrase(generation, 'Say "start a thread" if you want an agent on that.');
+      return;
+    }
+    const requestedDriver = requestedVoiceDriver(generation.text);
+    const target = await this.deps.delegationTarget(requestedDriver);
+    if (!target.ok) {
+      this.sayPhrase(generation, target.reason ?? "No agent account can take that right now.");
+      return;
+    }
+    this.cancelDelegation();
+    const id = `delegate-${generation.turnId}`;
+    // "to Add dark mode" reads wrong; a leading capital only stays on a name or acronym ("API").
+    const clause = task.replace(/[.!?]+$/, "").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+    const line = `Starting a ${target.label} thread to ${clause}. Say stop to cancel.`;
+    this.delegation = {
+      id,
+      turnId: generation.turnId,
+      task,
+      project: typeof args.project === "string" ? args.project : null,
+      requestedDriver,
+      timer: null,
+    };
+    this.sayPhrase(generation, line);
+    this.deps.send({
+      type: "confirm",
+      turnId: generation.turnId,
+      id,
+      text: line,
+      deadlineAt: nowMs() + 8_000,
+    });
+    // The cancel window starts when the line has played (see onPlayback); this is the backstop.
+    this.delegation.timer = setTimeout(() => void this.launchDelegation(id), 8_000);
+  }
+
+  private async launchDelegation(id: string) {
+    const pending = this.delegation;
+    if (!pending || pending.id !== id) return;
+    this.delegation = null;
+    if (pending.timer) clearTimeout(pending.timer);
+    const result = await this.deps
+      .launchThread({
+        task: pending.task,
+        project: pending.project,
+        requestedDriver: pending.requestedDriver,
+      })
+      .catch((error) => ({ ok: false, spoken: `I couldn't start it: ${String(error)}` }));
+    this.deps.send({
+      type: "confirm",
+      turnId: pending.turnId,
+      id,
+      text: result.spoken,
+      deadlineAt: nowMs(),
+      outcome: result.ok ? "started" : "failed",
+    });
+    if (!result.ok && !this.closed) this.say(result.spoken, nowMs(), "");
+  }
+
+  private cancelDelegation() {
+    const pending = this.delegation;
+    if (!pending) return;
+    this.delegation = null;
+    if (pending.timer) clearTimeout(pending.timer);
+    this.deps.send({
+      type: "confirm",
+      turnId: pending.turnId,
+      id: pending.id,
+      text: "Cancelled.",
+      deadlineAt: nowMs(),
+      outcome: "cancelled",
+    });
+  }
+
+  private maybeFinish(generation: Generation) {
+    if (!generation.confirmed || generation.cancelled || generation.finishing) return;
+    if (!generation.llmDone || generation.pendingTool || generation.toolBusy) return;
+    generation.finishing = true;
+    void generation.speaker.finished().then(() => {
+      if (generation.cancelled) return;
+      generation.speaker.release();
+      this.deps.send({ type: "end-of-turn-audio", turnId: generation.turnId });
+      this.recordHistory(generation.text, generation.spoken);
+      this.recentReply = generation.spoken;
+      this.deps.send({
+        type: "metrics",
+        turnId: generation.turnId,
+        ...generation.metrics,
+        speculative: generation.speculative,
+        route: generation.route,
+        model: generation.llm?.current()?.model ?? null,
+        costUsd: generation.costUsd,
+      });
+      if (generation.spoken === "")
+        this.deps.send({ type: "turn", turnId: generation.turnId, state: "done", at: nowMs() });
+    });
+  }
+
+  private onPlayback(message: Extract<VoiceRuntimeClientMessage, { type: "playback" }>) {
+    if (message.event === "started")
+      this.deps.send({ type: "turn", turnId: message.turnId, state: "speaking", at: message.at });
+    if (message.event === "drained") {
+      this.deps.send({ type: "turn", turnId: message.turnId, state: "done", at: message.at });
+      const pending = this.delegation;
+      if (pending && pending.turnId === message.turnId) {
+        if (pending.timer) clearTimeout(pending.timer);
+        const deadlineAt = nowMs() + VOICE_DELEGATION_CANCEL_MS;
+        this.deps.send({
+          type: "confirm",
+          turnId: pending.turnId,
+          id: pending.id,
+          text: "",
+          deadlineAt,
+        });
+        pending.timer = setTimeout(
+          () => void this.launchDelegation(pending.id),
+          VOICE_DELEGATION_CANCEL_MS,
+        );
+      }
+    }
+  }
+
+  private onBargeIn(at: number) {
+    if (!this.active || this.bargeIn) return;
+    this.bargeIn = {
+      at,
+      timer: setTimeout(() => this.resolveBargeIn("noise"), BARGE_IN_WORDS_MS),
+    };
+  }
+
+  private judgeBargeIn(transcript: string) {
+    if (!this.bargeIn) return;
+    const words = transcript
+      .toLowerCase()
+      .replace(/[^\p{L}\s']/gu, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length === 0) return;
+    if (this.isEcho(transcript)) return this.resolveBargeIn("echo");
+    if (words.every((word) => BACKCHANNEL.has(word)) && words.length <= 3)
+      return this.resolveBargeIn("backchannel");
+    this.resolveBargeIn("interrupt");
+  }
+
+  private resolveBargeIn(outcome: "interrupt" | "backchannel" | "echo" | "noise") {
+    const pending = this.bargeIn;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.bargeIn = null;
+    this.deps.send({ type: "barge-in-result", outcome, at: nowMs() });
+    if (outcome === "interrupt" && this.active) {
+      const interrupted = this.active;
+      this.cancelGeneration(interrupted, true);
+      this.recordHistory(interrupted.text, `${interrupted.spoken} [interrupted by the user]`);
+    }
+  }
+
+  /** Words that are mostly the reply we just played: our own voice leaking into the mic. */
+  private isEcho(transcript: string): boolean {
+    const recent = `${this.recentReply} ${this.active?.spoken ?? ""}`.toLowerCase();
+    if (recent.trim().length === 0) return false;
+    const words = transcript
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s']/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 1);
+    if (words.length < 2) return false;
+    const hits = words.filter((word) => recent.includes(word)).length;
+    return hits / words.length >= 0.8;
+  }
+
+  private cancelGeneration(generation: Generation, flush = false) {
+    if (generation.cancelled) return;
+    generation.cancelled = true;
+    generation.llm?.abort();
+    generation.speaker.cancel();
+    if (flush && generation.confirmed) {
+      this.deps.send({ type: "flush", turnId: generation.turnId });
+      this.deps.send({ type: "turn", turnId: generation.turnId, state: "cancelled", at: nowMs() });
+    }
+    if (this.active === generation) this.active = null;
+  }
+
+  private cancelEverything(reason: string) {
+    this.deps.log("voice runtime cancelled", { reason });
+    this.dropSpeculation();
+    if (this.active) this.cancelGeneration(this.active, true);
+    this.cancelDelegation();
+    if (this.holding) clearTimeout(this.holding.timer);
+    this.holding = null;
+    if (this.bargeIn) clearTimeout(this.bargeIn.timer);
+    this.bargeIn = null;
+  }
+
+  private recordHistory(user: string, assistant: string) {
+    if (!user && !assistant) return;
+    this.history.push(
+      { role: "user", content: user || "(silence)" },
+      { role: "assistant", content: assistant || "(no reply)" },
+    );
+    this.history = this.history.slice(-HISTORY_TURNS * 2);
+  }
+}
+
+function nowMs(): number {
+  return performance.timeOrigin + performance.now();
+}

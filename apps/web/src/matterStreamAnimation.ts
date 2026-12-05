@@ -155,13 +155,18 @@ const subscribeNothing = () => () => {};
 const readInstant = (): MatterStreamAnimation => "instant";
 
 /** The animated mode for a message, or null when it renders exactly as upstream does. */
-export function useEffectiveMatterStreamAnimation(active: boolean): MatterAnimatedStream | null {
+export function useEffectiveMatterStreamAnimation(
+  active: boolean,
+  /** Played when the setting is Instant: spoken replies always fade their words in, as ChatGPT's do. */
+  floor?: MatterAnimatedStream,
+): MatterAnimatedStream | null {
   const mode = useSyncExternalStore(
     active ? subscribeEffectiveMatterStreamAnimation : subscribeNothing,
     active ? readEffectiveMatterStreamAnimation : readInstant,
     readInstant,
   );
-  return mode === "instant" ? null : mode;
+  if (mode !== "instant") return mode;
+  return active && floor && !reducedMotionQuery()?.matches ? floor : null;
 }
 
 // Smooth Pace: the shown length chases the arrived length at a speed proportional to the
@@ -381,8 +386,9 @@ export function usePhrasePacedText(text: string, pacing: boolean): string {
 export function useMatterStreamingText(
   text: string,
   streaming: boolean,
+  floor?: MatterAnimatedStream,
 ): { readonly text: string; readonly animation: MatterAnimatedStream | null } {
-  const animation = useEffectiveMatterStreamAnimation(streaming);
+  const animation = useEffectiveMatterStreamAnimation(streaming, floor);
   const paced = usePacedText(text, animation === "typewriter");
   const burst = useBurstPacedText(paced, animation === "rareui");
   const phrased = usePhrasePacedText(burst, animation === "phrase");

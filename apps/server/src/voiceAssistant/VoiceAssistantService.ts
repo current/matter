@@ -7,6 +7,7 @@ import {
   ThreadId,
   type ModelSelection,
   type RuntimeMode,
+  type ServerProvider,
   type ServerSettings as ServerSettingsContract,
   type TextGeneratorConfig,
 } from "@t3tools/contracts";
@@ -14,6 +15,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
+import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -27,6 +29,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
@@ -38,10 +41,12 @@ import type {
   VoiceBriefingRequest,
   VoiceBriefingResponse,
   VoiceWorkspaceApprovalSummary,
+  VoiceWorkspaceContext,
   VoiceWorkspaceProjectSummary,
   VoiceWorkspaceQuestionSummary,
   VoiceWorkspaceThreadSummary,
 } from "../../../../matter/voice-assistant/types.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -55,6 +60,20 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { createJsonStringFieldReader } from "./voiceSentenceChunker.ts";
 import { sanitizeSpeechText } from "./VoiceTtsService.ts";
 import { capVoiceLaunchModel } from "./voiceLaunchModel.ts";
+import { VOICE_LLM_ROUTES } from "../matter/voiceRuntime/voiceLlm.ts";
+import {
+  encodeVoiceTranscriptFile,
+  parseVoiceTranscriptFile,
+  upsertVoiceTranscriptMessage,
+  VOICE_TRANSCRIPTS_FILENAME,
+  type VoiceTranscriptFile,
+  type VoiceTranscriptMessage,
+} from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
+import {
+  chooseVoiceDelegationInstance,
+  hasExplicitDelegationIntent,
+  requestedVoiceDriver,
+} from "../matter/voiceRuntime/voiceDelegationGuard.ts";
 import { hydrateVoiceWorkspaceContext } from "./voiceWorkspaceHydrator.ts";
 import {
   readSafeProjectFile,
@@ -67,8 +86,16 @@ const DIRECT_TURN_TIMEOUT_MS = 15_000;
 const FALLBACK_TURN_TIMEOUT_MS = 25_000;
 const BRIEFING_LLM_TIMEOUT_MS = 4_000;
 const ANTHROPIC_API_VERSION = "2023-06-01";
-const OPENROUTER_PRIMARY_MODEL = "google/gemini-2.5-flash";
-const OPENROUTER_FALLBACK_MODEL = "openai/gpt-4.1-mini";
+// Voice Mode's model IDs live in one place (VOICE_LLM_ROUTES), checked against OpenRouter at startup.
+const OPENROUTER_PRIMARY_ROUTE = VOICE_LLM_ROUTES[0]!;
+const OPENROUTER_FALLBACK_ROUTE = VOICE_LLM_ROUTES[1] ?? OPENROUTER_PRIMARY_ROUTE;
+/** Pins an OpenRouter voice model to the host it was measured on, with no silent reroute. */
+function openRouterRoutePin(target: { readonly baseUrl: string; readonly model: string }) {
+  if (!target.baseUrl.includes("openrouter.ai")) return {};
+  const route = VOICE_LLM_ROUTES.find((candidate) => candidate.model === target.model);
+  return route ? { provider: { order: route.openRouterOrder, allow_fallbacks: false } } : {};
+}
+
 const isApprovalRequestKind = Schema.is(ProviderRequestKind);
 
 export type VoicePlannedAction =
@@ -205,6 +232,13 @@ export interface VoiceTurnStreamHooks {
 const PLAN_ACTIONS_EMPTY = /"actions"\s*:\s*\[\s*\]/;
 const PLAN_ROUTE_DICTATION = /"route"\s*:\s*"dictation"/;
 
+/** A home holding this file in its state dir is a voice bench: voice never starts threads there. */
+const VOICE_BENCH_MARKER = "matter-voice-bench";
+const readBenchLaunchAllowed = Config.Boolean("MATTER_VOICE_BENCH_ALLOW_LAUNCH").pipe(
+  Config.withDefault(false),
+  Effect.orElseSucceed(() => false),
+);
+
 const readEnvOpenAiKey = Config.String("OPENAI_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
@@ -226,8 +260,31 @@ export class VoiceAssistantService extends Context.Service<
       hooks: VoiceTurnStreamHooks,
     ) => Effect.Effect<VoiceAssistantTurnResponse>;
     readonly generateBriefing: (req: VoiceBriefingRequest) => Effect.Effect<VoiceBriefingResponse>;
+    /** What the Voice Mode runtime (`matter/voiceRuntime`) needs from the workspace. */
+    readonly runtime: VoiceRuntimeWorkspaceHooks;
+    /** Voice turns said in a chat, which its timeline shows as messages. */
+    readonly transcripts: {
+      readonly read: (threadId: string) => Effect.Effect<ReadonlyArray<VoiceTranscriptMessage>>;
+      readonly upsert: (threadId: string, message: VoiceTranscriptMessage) => Effect.Effect<void>;
+    };
   }
 >()("t3/voiceAssistant/VoiceAssistantService") {}
+
+export interface VoiceRuntimeWorkspaceHooks {
+  readonly openRouterKey: Effect.Effect<string | null>;
+  readonly workspace: (activeThreadId: string | null) => Effect.Effect<VoiceWorkspaceContext>;
+  /** Which account a voice-started thread would run on, with the exclusion lists applied. */
+  readonly delegationTarget: (
+    requestedDriver: string | null,
+    activeThreadId: string | null,
+  ) => Effect.Effect<{ readonly ok: boolean; readonly label: string; readonly reason?: string }>;
+  readonly launchThread: (input: {
+    readonly task: string;
+    readonly project: string | null;
+    readonly requestedDriver: string | null;
+    readonly activeThreadId: string | null;
+  }) => Effect.Effect<{ readonly ok: boolean; readonly spoken: string }>;
+}
 
 const VOICE_ASSISTANT_SYSTEM_PROMPT = `You are Matter, a warm, sharp conversational voice engineering co-pilot built directly into the user's coding agent workspace.
 
@@ -1278,8 +1335,8 @@ const make = Effect.gen(function* () {
             kind: "openaiCompatible",
             baseUrl: "https://openrouter.ai/api/v1",
             apiKey: apiKey.trim(),
-            model: OPENROUTER_PRIMARY_MODEL,
-            fallbackModel: OPENROUTER_FALLBACK_MODEL,
+            model: OPENROUTER_PRIMARY_ROUTE.model,
+            fallbackModel: OPENROUTER_FALLBACK_ROUTE.model,
             disableThinking: true,
           };
         }
@@ -1334,6 +1391,7 @@ const make = Effect.gen(function* () {
           temperature: 0.2,
           max_tokens: 1024,
           ...(suppressThinking ? { reasoning: { effort: "none" } } : {}),
+          ...openRouterRoutePin(target),
           ...(input.expectJson ? { response_format: { type: "json_object" } } : {}),
           messages: [
             { role: "system", content: input.systemPrompt },
@@ -1425,6 +1483,7 @@ const make = Effect.gen(function* () {
           max_tokens: 1024,
           stream: true,
           ...(suppressThinking ? { reasoning: { effort: "none" } } : {}),
+          ...openRouterRoutePin(target),
           ...(input.expectJson ? { response_format: { type: "json_object" } } : {}),
           messages: [
             { role: "system", content: input.systemPrompt },
@@ -1637,8 +1696,54 @@ const make = Effect.gen(function* () {
     };
   };
 
+  // Server recovery resumes any thread a bench run starts, so a bench home refuses launches outright.
+  const benchBlocksLaunch = Effect.gen(function* () {
+    const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+    if (Option.isNone(config)) return false;
+    const marked = yield* fileSystem
+      .exists(path.join(config.value.stateDir, VOICE_BENCH_MARKER))
+      .pipe(Effect.orElseSucceed(() => false));
+    return marked && !(yield* readBenchLaunchAllowed);
+  });
+  const BENCH_REFUSAL = "This is a voice bench home, so I won't start real threads here.";
+
+  const threadInstanceId = (threadId: string | null) =>
+    threadId === null
+      ? Effect.succeed(null)
+      : threadManagement.getThreadShell(ThreadId.make(threadId)).pipe(
+          Effect.map((shell) => shell?.modelSelection.instanceId ?? null),
+          Effect.orElseSucceed(() => null),
+        );
+
+  // Same pool as delegate_task: excluded accounts never, Claude by pace rank, Codex only when named.
+  const chooseVoiceInstance = Effect.fn("VoiceAssistantService.chooseVoiceInstance")(function* (
+    settings: ServerSettingsContract | null,
+    providers: ReadonlyArray<ServerProvider>,
+    requestedDriver: string | null,
+    activeThreadId: string | null,
+  ) {
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    return chooseVoiceDelegationInstance({
+      candidates: rankByUsagePace(providers, now).map(({ provider }) => ({
+        instanceId: provider.instanceId,
+        driverKind: provider.driver,
+        enabled: provider.enabled && provider.models.length > 0,
+      })),
+      excludedInstanceIds: [
+        ...(settings?.mattrDelegationExcludedInstanceIds ?? []),
+        ...(settings?.fallbackExcludedInstanceIds ?? []),
+      ],
+      requestedDriver,
+      threadInstanceId: yield* threadInstanceId(activeThreadId),
+    });
+  });
+
   const resolveLaunchModelAndMode = Effect.fn("VoiceAssistantService.resolveLaunchModelAndMode")(
-    function* (projectId: ProjectId) {
+    function* (
+      projectId: ProjectId,
+      requestedDriver: string | null,
+      activeThreadId: string | null,
+    ) {
       const [settings, providers, projectOption] = yield* Effect.all(
         [
           settingsService.getSettings.pipe(Effect.orElseSucceed(() => null)),
@@ -1675,6 +1780,22 @@ const make = Effect.gen(function* () {
           modelSelection = settings.textGenerationModelSelection;
         }
       }
+      // Voice never starts work on an account excluded from delegation or from account fallback.
+      let delegationProblem: "excluded" | "none" | null = null;
+      const target = yield* chooseVoiceInstance(
+        settings,
+        providers,
+        requestedDriver,
+        activeThreadId,
+      );
+      if (!target.ok) {
+        delegationProblem = target.reason;
+        modelSelection = null;
+      } else if (modelSelection?.instanceId !== target.instanceId) {
+        const provider = providers.find((candidate) => candidate.instanceId === target.instanceId);
+        const model = provider?.models[0]?.slug;
+        modelSelection = model ? { instanceId: provider.instanceId, model } : null;
+      }
       if (modelSelection !== null) modelSelection = capVoiceLaunchModel(modelSelection, providers);
 
       const defaultRuntimeMode: RuntimeMode =
@@ -1688,7 +1809,7 @@ const make = Effect.gen(function* () {
           ? (supported[0] ?? defaultRuntimeMode)
           : defaultRuntimeMode;
 
-      return { modelSelection, runtimeMode, project, projectSettings };
+      return { modelSelection, runtimeMode, project, projectSettings, delegationProblem };
     },
   );
 
@@ -1982,6 +2103,19 @@ const make = Effect.gen(function* () {
         }
 
         case "launch_thread": {
+          // Threads start only when the words ask for one, never from a stray or clipped utterance.
+          if (!hasExplicitDelegationIntent(utterance)) {
+            toolResults.push({
+              tool: "launch_thread",
+              ok: false,
+              summary: 'Say "start a thread" to put an agent on that.',
+            });
+            break;
+          }
+          if (yield* benchBlocksLaunch) {
+            toolResults.push({ tool: "launch_thread", ok: false, summary: BENCH_REFUSAL });
+            break;
+          }
           let matchedProject = yield* resolveProject(action.projectId, action.projectName);
           if (!matchedProject && !action.projectId && !action.projectName) {
             const activeThread = hydratedContext.activeThreadId
@@ -2017,13 +2151,20 @@ const make = Effect.gen(function* () {
             break;
           }
 
-          const { modelSelection, runtimeMode, project, projectSettings } =
-            yield* resolveLaunchModelAndMode(projectId);
+          const { modelSelection, runtimeMode, project, projectSettings, delegationProblem } =
+            yield* resolveLaunchModelAndMode(
+              projectId,
+              requestedVoiceDriver(utterance),
+              hydratedContext.activeThreadId ?? null,
+            );
           if (modelSelection === null) {
             toolResults.push({
               tool: "launch_thread",
               ok: false,
-              summary: "No model provider is configured to launch a thread.",
+              summary:
+                delegationProblem === "excluded"
+                  ? "That account is excluded from delegation."
+                  : "No model provider is configured to launch a thread.",
               projectId,
             });
             break;
@@ -2952,7 +3093,206 @@ const make = Effect.gen(function* () {
     } satisfies VoiceBriefingResponse;
   });
 
-  return VoiceAssistantService.of({ handleTurn, streamTurn, generateBriefing });
+  const runtimeWorkspace = Effect.fn("VoiceAssistantService.runtimeWorkspace")(function* (
+    activeThreadId: string | null,
+  ) {
+    const localEnvironmentId = yield* serverEnvironment.getEnvironmentId;
+    return yield* hydrateVoiceWorkspaceContext({
+      reqContext: {
+        activeEnvironmentId: localEnvironmentId,
+        activeThreadId,
+        activeRoute: null,
+        mainWindowFocused: false,
+        composerFocused: false,
+        projects: [],
+        threads: [],
+        pendingApprovals: [],
+        pendingQuestions: [],
+      },
+      localEnvironmentId,
+      projectService,
+      threadManagement,
+    });
+  });
+
+  const providerLabel = (driver: string | undefined) =>
+    driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : (driver ?? "agent");
+
+  const runtime: VoiceRuntimeWorkspaceHooks = {
+    openRouterKey: settingsService.getSettings.pipe(
+      Effect.flatMap((settings) => {
+        const source = settings.cloudSpeechCredentials.openrouter;
+        return source
+          ? requireSettingsSecret(secretResolver, source).pipe(
+              Effect.map((key) => key.trim() || null),
+            )
+          : Effect.succeed(null);
+      }),
+      Effect.orElseSucceed(() => null),
+    ),
+    workspace: runtimeWorkspace,
+    delegationTarget: Effect.fn("VoiceAssistantService.runtimeDelegationTarget")(function* (
+      requestedDriver: string | null,
+      activeThreadId: string | null,
+    ) {
+      const [settings, providers] = yield* Effect.all([
+        settingsService.getSettings.pipe(Effect.orElseSucceed(() => null)),
+        providerRegistry.getProviders,
+      ]);
+      const target = yield* chooseVoiceInstance(
+        settings,
+        providers,
+        requestedDriver,
+        activeThreadId,
+      );
+      if (!target.ok)
+        return {
+          ok: false,
+          label: providerLabel(requestedDriver ?? undefined),
+          reason:
+            target.reason === "excluded"
+              ? `${providerLabel(requestedDriver ?? undefined)} is excluded from delegation, so I won't start it there.`
+              : "No agent account can take that right now.",
+        };
+      const provider = providers.find((candidate) => candidate.instanceId === target.instanceId);
+      return { ok: true, label: providerLabel(provider?.driver) };
+    }),
+    launchThread: Effect.fn("VoiceAssistantService.runtimeLaunchThread")(function* (input: {
+      readonly task: string;
+      readonly project: string | null;
+      readonly requestedDriver: string | null;
+      readonly activeThreadId: string | null;
+    }) {
+      if (yield* benchBlocksLaunch) return { ok: false, spoken: BENCH_REFUSAL };
+      const context = yield* runtimeWorkspace(input.activeThreadId);
+      const wanted = input.project?.trim().toLowerCase() ?? "";
+      const named = wanted
+        ? (context.projects.find((project) => project.title.toLowerCase() === wanted) ??
+          context.projects.find((project) => project.title.toLowerCase().includes(wanted)))
+        : undefined;
+      if (wanted && !named)
+        return { ok: false, spoken: `I couldn't find the ${input.project} project.` };
+      const activeProjectId = context.threads.find(
+        (thread) => thread.threadId === input.activeThreadId,
+      )?.projectId;
+      let projectId = named
+        ? ProjectId.make(named.id)
+        : activeProjectId
+          ? ProjectId.make(activeProjectId)
+          : undefined;
+      if (projectId === undefined) {
+        const scratch = yield* managedProjectFolders.ensureScratchProject.pipe(
+          Effect.orElseSucceed(() => null),
+        );
+        projectId = scratch?.projectId;
+      }
+      if (projectId === undefined)
+        return { ok: false, spoken: "I couldn't pick a project for that." };
+
+      const { modelSelection, runtimeMode, project, projectSettings, delegationProblem } =
+        yield* resolveLaunchModelAndMode(projectId, input.requestedDriver, input.activeThreadId);
+      if (modelSelection === null)
+        return {
+          ok: false,
+          spoken:
+            delegationProblem === "excluded"
+              ? "That account is excluded from delegation."
+              : "No agent account can take that right now.",
+        };
+      const workspaceStrategy =
+        project !== undefined
+          ? yield* resolveWorktreeStrategy({
+              projectId,
+              workspaceRoot: project.workspaceRoot,
+              wantWorktree: projectSettings?.defaultThreadEnvMode === "worktree",
+              startFromOrigin: projectSettings?.newWorktreesStartFromOrigin ?? true,
+            })
+          : ({ type: "root" } as const);
+      const id = (prefix: string) =>
+        random.uuidV4().pipe(Effect.map((uuid) => `${prefix}:${uuid}`));
+      const launched = yield* threadLaunch
+        .launch({
+          commandId: CommandId.make(yield* id("voice-thread-launch")),
+          threadId: ThreadId.make(yield* id("thread")),
+          projectId,
+          title: "New thread",
+          generateTitle: true,
+          modelSelection,
+          runtimeMode,
+          interactionMode: "default",
+          workspaceStrategy,
+          initialMessage: {
+            messageId: MessageId.make(yield* id("message")),
+            text: input.task,
+            attachments: [],
+          },
+          createdBy: "user",
+          creationSource: "server",
+        })
+        .pipe(
+          Effect.map(() => ({ ok: true as const, spoken: "Started." })),
+          Effect.catch((error) =>
+            Effect.succeed({ ok: false as const, spoken: `I couldn't start it: ${error.message}` }),
+          ),
+        );
+      return launched;
+    }),
+  };
+
+  // One writer at a time, and the file read once: every later read is served from memory.
+  const transcriptLock = yield* Semaphore.make(1);
+  let transcriptCache: VoiceTranscriptFile | null = null;
+  const transcriptPath = Effect.gen(function* () {
+    const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+    return Option.isSome(config)
+      ? path.join(config.value.stateDir, VOICE_TRANSCRIPTS_FILENAME)
+      : null;
+  });
+  const loadTranscripts = Effect.gen(function* () {
+    if (transcriptCache) return transcriptCache;
+    const file = yield* transcriptPath;
+    const text =
+      file === null
+        ? null
+        : yield* fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => null));
+    transcriptCache = parseVoiceTranscriptFile(text);
+    return transcriptCache;
+  });
+  const readTranscript = Effect.fn("VoiceAssistantService.readTranscript")(function* (
+    threadId: string,
+  ) {
+    const file = yield* loadTranscripts.pipe(transcriptLock.withPermits(1));
+    return file.threads[threadId]?.messages ?? [];
+  });
+  const upsertTranscript = Effect.fn("VoiceAssistantService.upsertTranscript")(
+    function* (threadId: string, message: VoiceTranscriptMessage) {
+      const next = upsertVoiceTranscriptMessage(
+        yield* loadTranscripts,
+        threadId,
+        message,
+        DateTime.formatIso(yield* DateTime.now),
+      );
+      transcriptCache = next;
+      const file = yield* transcriptPath;
+      if (file === null) return;
+      const temp = `${file}.tmp`;
+      yield* fileSystem.writeFileString(temp, encodeVoiceTranscriptFile(next), { mode: 0o600 });
+      yield* fileSystem.rename(temp, file);
+    },
+    Effect.catch((error) =>
+      Effect.logWarning("Voice transcript not saved", { error: String(error) }),
+    ),
+    transcriptLock.withPermits(1),
+  );
+  const transcripts = { read: readTranscript, upsert: upsertTranscript };
+
+  return VoiceAssistantService.of({
+    handleTurn,
+    streamTurn,
+    generateBriefing,
+    runtime,
+    transcripts,
+  });
 });
 
 export const layer = Layer.effect(VoiceAssistantService, make);

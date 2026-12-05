@@ -99,19 +99,19 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
     const start = typeof performance !== "undefined" ? performance.now() : Date.now();
     let raf = 0;
+    let lastDrawn = -Infinity;
 
-    const draw = () => {
-      const t = reducedMotion
-        ? 1.2
-        : ((typeof performance !== "undefined" ? performance.now() : Date.now()) - start) / 1000;
+    // Shader frames repaint on the main thread: about 30 fps is smooth enough for a wave.
+    const draw = (now: number) => {
+      if (!reducedMotion) raf = requestAnimationFrame(draw);
+      if (now - lastDrawn < 32) return;
+      lastDrawn = now;
+      const t = reducedMotion ? 1.2 : (now - start) / 1000;
       gl.uniform2f(uRes, pxW, pxH);
       gl.uniform1f(uTime, t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!reducedMotion) {
-        raf = requestAnimationFrame(draw);
-      }
     };
-    draw();
+    draw(start);
 
     return () => {
       cancelAnimationFrame(raf);

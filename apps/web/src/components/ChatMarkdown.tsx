@@ -2219,7 +2219,11 @@ function ChatMarkdown({
   renderInsights = false,
   ...props
 }: ChatMarkdownProps) {
-  const stream = useMatterStreamingText(arrivedText, props.isStreaming === true && !inline);
+  const stream = useMatterStreamingText(
+    arrivedText,
+    props.isStreaming === true && !inline,
+    props.streamingId?.startsWith("voice:") ? "fade" : undefined,
+  );
   const text = stream.text;
   const { isStreaming, streamingId } = props;
   const [textAtMount] = useState(text);

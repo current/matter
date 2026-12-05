@@ -30,6 +30,8 @@ import {
 } from "../auth/http.ts";
 import * as VoiceAssistantService from "./VoiceAssistantService.ts";
 import { makeVoiceAssistantFluxRoute } from "./voiceAssistantFluxWs.ts";
+import { makeVoiceRuntimeRoute } from "../matter/voiceRuntime/voiceRuntimeWs.ts";
+import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
 
@@ -522,7 +524,50 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       saveConfigHandler,
     );
 
+    const threadTranscriptQuery = (request: HttpServerRequest.HttpServerRequest) =>
+      new URL(request.url, "http://local").searchParams.get("threadId")?.trim() ?? "";
+
+    const transcriptGetRoute = HttpRouter.add(
+      "GET",
+      "/api/mattr/voice-assistant/thread-transcript",
+      Effect.gen(function* () {
+        yield* authenticateOperate();
+        const threadId = threadTranscriptQuery(yield* HttpServerRequest.HttpServerRequest);
+        if (!threadId) {
+          return HttpServerResponse.jsonUnsafe(
+            { error: "invalid_request" },
+            { status: 400, headers: NO_STORE_HEADERS },
+          );
+        }
+        const messages = yield* assistant.transcripts.read(threadId);
+        return HttpServerResponse.jsonUnsafe({ messages }, { headers: NO_STORE_HEADERS });
+      }).pipe(catchAuthErrors),
+    );
+
+    const transcriptPutRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/voice-assistant/thread-transcript",
+      Effect.gen(function* () {
+        yield* authenticateOperate();
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const raw = yield* request.json.pipe(Effect.option);
+        const body = raw._tag === "Some" ? (raw.value as Record<string, unknown> | null) : null;
+        const threadId = typeof body?.threadId === "string" ? body.threadId.trim() : "";
+        const message = decodeVoiceTranscriptMessage(body?.message);
+        if (!threadId || threadId.length > 400 || !message) {
+          return HttpServerResponse.jsonUnsafe(
+            { error: "invalid_request" },
+            { status: 400, headers: NO_STORE_HEADERS },
+          );
+        }
+        yield* assistant.transcripts.upsert(threadId, message);
+        return HttpServerResponse.jsonUnsafe({ ok: true }, { headers: NO_STORE_HEADERS });
+      }).pipe(catchAuthErrors),
+    );
+
     return Layer.mergeAll(
+      transcriptGetRoute,
+      transcriptPutRoute,
       turnRoute,
       turnStreamRoute,
       briefingRoute,
@@ -535,6 +580,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       configSaveRoute,
       configPutRoute,
       makeVoiceAssistantFluxRoute(tts),
+      makeVoiceRuntimeRoute(tts, assistant),
     );
   }),
 );

@@ -93,6 +93,7 @@ export function makeIslandSnapshot(overrides: Partial<IslandSnapshot> = {}): Isl
       pendingBriefingCount: 0,
       error: null,
     },
+    voiceSession: null,
     ...overrides,
   };
 }

@@ -3,6 +3,8 @@ import {
   type VoiceAssistantSettings,
   type VoiceAssistantToolResult,
 } from "../voice-assistant/types.ts";
+import type { VoiceOverlayMode } from "../voice-assistant/voiceOrbPanel.ts";
+import type { VoiceSessionView } from "../voice-assistant/voiceSessionView.ts";
 
 export const ISLAND_SNAPSHOT_CHANNEL = "desktop:island-snapshot";
 export const ISLAND_ACTION_CHANNEL = "desktop:island-action";
@@ -38,6 +40,8 @@ export interface IslandSettings {
   readonly shortcut: IslandShortcutMode;
   /** Status wings and the needs-you auto-peek; off leaves only the shortcut and click. */
   readonly showNotifications: boolean;
+  /** Voice Mode over other apps: the floating orb panel, or the Island's own voice panel. */
+  readonly voiceOverlay: VoiceOverlayMode;
   readonly voiceAssistant: VoiceAssistantSettings;
 }
 
@@ -45,6 +49,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
   enabled: true,
   shortcut: "control",
   showNotifications: true,
+  voiceOverlay: "orb",
   voiceAssistant: DEFAULT_VOICE_ASSISTANT_SETTINGS,
 };
 
@@ -215,6 +220,36 @@ export interface IslandPendingPlan {
   readonly canApprove: boolean;
 }
 
+/** Button words for the Voice Mode layout, translated by the web app (the notch has no i18n). */
+export interface IslandVoiceSessionLabels {
+  readonly mute: string;
+  readonly unmute: string;
+  readonly openChat: string;
+  readonly end: string;
+  readonly allow: string;
+  readonly deny: string;
+  readonly cancel: string;
+  readonly retry: string;
+  readonly openSettings: string;
+  /** What to do about a blocked microphone. */
+  readonly micBlockedHelp: string;
+  /** Beside a pending launch's Cancel: the other way to stop it. */
+  readonly launchHint: string;
+  /** Spoken names of the key hints, for each button's accessible name. */
+  readonly keyReturn: string;
+  readonly keyEscape: string;
+  /** The global Right Option gesture that ends the session. */
+  readonly keyEndGesture: string;
+}
+
+/** An open Voice Mode session: what the notch shows instead of agents while it runs. */
+export interface IslandVoiceSession {
+  readonly view: VoiceSessionView;
+  /** The state's one-line label (`useVoiceSessionLabel`). */
+  readonly label: string;
+  readonly labels: IslandVoiceSessionLabels;
+}
+
 export interface IslandSnapshot {
   readonly theme: "dark" | "light";
   readonly mainWindowFocused: boolean;
@@ -234,6 +269,8 @@ export interface IslandSnapshot {
   readonly localEnvironmentId: string | null;
   readonly voice: IslandVoiceState;
   readonly assistant: IslandVoiceAssistantState;
+  /** Set while a Voice Mode session is open; the island then never hides. */
+  readonly voiceSession: IslandVoiceSession | null;
 }
 
 export type IslandCaptureTarget =
@@ -300,6 +337,19 @@ export type IslandAction =
   | { readonly type: "open-voice-settings" }
   | { readonly type: "open-island-settings" }
   | { readonly type: "close-panel" }
+  | { readonly type: "voice-session-mute" }
+  | { readonly type: "voice-session-end" }
+  | { readonly type: "voice-session-open-chat" }
+  | {
+      readonly type: "voice-session-approve" | "voice-session-deny";
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly requestId: string;
+    }
+  | { readonly type: "voice-session-cancel-launch" }
+  | { readonly type: "voice-session-retry" }
+  /** Handled in main: opens System Settings › Privacy › Microphone. */
+  | { readonly type: "voice-session-open-mic-settings" }
   | {
       readonly type: "composer-dictation-hold";
       readonly phase: ComposerDictationHoldPhase;

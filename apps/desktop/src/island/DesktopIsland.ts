@@ -50,6 +50,8 @@ import {
 import { focusIslandWithoutActivating } from "./IslandMacPanel.ts";
 
 const ISLAND_FALLBACK_SHORTCUT = "CommandOrControl+Shift+Space";
+const MICROPHONE_SETTINGS_URL =
+  "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 const HIDE_FALLBACK_TIMEOUT_MS = 420;
 const DRAG_WATCH_INTERVAL_MS = 60;
 const MONITOR_RETRY_BASE_MS = 1000;
@@ -195,6 +197,14 @@ const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["
   "assistant-open-voice-mode-modal",
   "open-voice-settings",
   "open-island-settings",
+  "voice-session-mute",
+  "voice-session-end",
+  "voice-session-open-chat",
+  "voice-session-approve",
+  "voice-session-deny",
+  "voice-session-cancel-launch",
+  "voice-session-retry",
+  "voice-session-open-mic-settings",
 ]);
 
 export function isIslandRendererAction(raw: unknown): raw is IslandAction {
@@ -688,7 +698,12 @@ export const layer = Layer.effect(
     const onIslandAction = (event: Electron.IpcMainEvent, rawAction: unknown) => {
       if (!fromIsland(event) || !isIslandRendererAction(rawAction)) return;
       const action = rawAction;
+      if (action.type === "voice-session-open-mic-settings") {
+        void Electron.shell.openExternal(MICROPHONE_SETTINGS_URL).catch(() => undefined);
+        return;
+      }
       if (
+        action.type === "voice-session-open-chat" ||
         action.type === "open-thread" ||
         action.type === "open-voice-settings" ||
         action.type === "open-island-settings" ||

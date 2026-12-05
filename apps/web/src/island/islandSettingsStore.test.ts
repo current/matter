@@ -18,6 +18,7 @@ describe("islandSettingsStore", () => {
       enabled: true,
       shortcut: "control",
       showNotifications: true,
+      voiceOverlay: "orb",
       voiceAssistant: DEFAULT_VOICE_ASSISTANT_SETTINGS,
     });
   });
@@ -108,8 +109,14 @@ describe("islandSettingsStore", () => {
       enabled: false,
       shortcut: "command-shift-space",
       showNotifications: false,
+      voiceOverlay: "orb",
       voiceAssistant: DEFAULT_VOICE_ASSISTANT_SETTINGS,
     });
+  });
+
+  it("keeps the voice overlay choice and drops an unknown one", () => {
+    expect(normalizeIslandSettings({ voiceOverlay: "island" }).voiceOverlay).toBe("island");
+    expect(normalizeIslandSettings({ voiceOverlay: "notch" }).voiceOverlay).toBe("orb");
   });
 
   it("accepts deepgram as a valid ttsProvider in normalizeIslandSettings and updates", () => {

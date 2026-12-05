@@ -47,6 +47,11 @@ export function buildIslandHtml(): string {
     --red: #ff5f57;
     --green: #3dd68c;
     --send: #e5484d;
+    --accent: #8fb3ff;
+    --amber-ink: var(--amber);
+    --red-ink: var(--red);
+    --shell-fill: #000;
+    --rim: rgba(255, 255, 255, 0.1);
     --shell-ease: var(--island-ease-settle);
     --shell-dur: var(--island-dur-settle);
     --sx: 1;
@@ -54,7 +59,8 @@ export function buildIslandHtml(): string {
   }
   @media (prefers-reduced-motion: reduce) {
     :root { ${reducedMotionVars} }
-    .swap-in, .content-in, .content-out, .tick { animation: none !important; }
+    .swap-in, .content-in, .content-out, .tick, .v-grow, .v-swap { animation: none !important; }
+    .v-wave { transition: none; }
   }
   * { box-sizing: border-box; }
   html, body {
@@ -70,11 +76,11 @@ export function buildIslandHtml(): string {
   #island.is-pressed { transition-duration: var(--island-dur-press); transition-timing-function: var(--island-ease-press); }
   #frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   #frame path { transition: d var(--shell-dur) var(--shell-ease), opacity 200ms ease-out; }
-  #fill { fill: #000; }
-  #rim { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; opacity: 0; }
-  .mode-open #rim, .is-pill #rim { opacity: 1; }
+  #fill { fill: var(--shell-fill); }
+  #rim { fill: none; stroke: var(--rim); stroke-width: 1; opacity: 0; }
+  .mode-open #rim, .mode-voice-open #rim, .is-pill #rim { opacity: 1; }
   /* An analytic box shadow, not drop-shadow: re-blurring the morphing outline each frame stalled the GPU. */
-  .mode-open #body, .mode-hud #body { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
+  .mode-open #body, .mode-hud #body, .mode-voice-open #body { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
   .is-hidden #frame path { opacity: 0; transition: d var(--shell-dur) var(--shell-ease), opacity 160ms ease-out var(--island-dur-collapse); }
   #body {
     position: absolute; top: 0; left: 50%; transform: translateX(-50%); overflow: hidden; pointer-events: auto;
@@ -287,6 +293,85 @@ export function buildIslandHtml(): string {
   .zone b { color: var(--fg); font-weight: 500; }
   .zone.is-over { background: rgba(255,255,255,0.12); border-style: solid; border-color: rgba(255,255,255,0.35); color: var(--fg); }
   .zone.is-disabled { opacity: 0.35; }
+
+  /* Voice Mode: the state label at the leading top, the Siri wave, captions or a state row, then
+     labelled actions with their keys on the trailing edge. Everything else is leading-aligned. */
+  /* The notch stays black in both schemes (it joins the camera housing); a pill on a Mac without one follows the theme. */
+  #island.voice-light {
+    --fg: #1d1d1f; --muted: rgba(0, 0, 0, 0.62); --subtle: rgba(0, 0, 0, 0.45); --faint: rgba(0, 0, 0, 0.05);
+    --surface: rgba(0, 0, 0, 0.06); --surface-hover: rgba(0, 0, 0, 0.1); --accent: #2f6fe4;
+    --amber-ink: #9a5b00; --red-ink: #c4231b; --shell-fill: #f5f5f7; --rim: rgba(0, 0, 0, 0.12);
+    color: var(--fg);
+  }
+  /* Laid out at the shell's final width, so the spring reveals it instead of reflowing it. */
+  #voice { position: absolute; top: var(--bar-h, 32px); left: 50%; width: var(--voice-w, 300px); transform: translateX(-50%);
+    padding: 2px 16px 10px; display: none; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+  .is-pill #voice { top: 0; padding-top: 13px; }
+  .mode-voice #voice, .mode-voice-open #voice { display: grid; }
+  .mode-voice-open #voice { padding-bottom: 16px; }
+  .v-head { grid-column: 1; height: 24px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .v-label { position: relative; min-width: 0; height: 18px; display: flex; }
+  .v-label > span { display: block; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: -0.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-label .amber { color: var(--amber-ink); }
+  .v-label .red { color: var(--red-ink); }
+  .v-muted { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--red-ink); }
+  .v-muted svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .v-wave-slot { grid-column: 2; width: 56px; height: 24px; }
+  .mode-voice-open .v-wave-slot { grid-column: 1 / -1; width: auto; height: 40px; margin-top: 6px; }
+  .v-wave { display: block; width: 100%; height: 100%; transition: opacity 200ms ease-out; }
+  .v-wave.is-still { opacity: 0.4; }
+  .v-body, .v-controls { grid-column: 1 / -1; min-width: 0; }
+  .v-body:empty, .v-controls:empty { display: none; }
+  .v-caps { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .v-cap { margin: 0; font-size: 13px; line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+  .v-cap.user { color: var(--muted); }
+  /* A cut reply fades back; your words that cut it keep the secondary ink. */
+  .v-cap.cut { color: var(--subtle); }
+  /* The wave is for sound: a request, a launch or a stop shows its own glyph instead. */
+  .v-stopped .v-wave-slot { display: none; }
+  .v-main.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  /* The outline grows first; the content fades in once there is room for it. */
+  /* The content fades in with the outline, never after it: an empty outline reads as broken. */
+  .v-grow { animation: v-grow 180ms ease-out both; }
+  /* Caption states keep one height (two two-line captions under the wave), so a caption change
+     never resizes the panel; a stopped row sets its own height rather than padding it with black. */
+  .mode-voice-open .v-body { display: block; min-height: 78px; }
+  .v-swap { animation: v-grow 140ms ease-out both; }
+  @keyframes v-grow { from { opacity: 0; } }
+  .v-row.amber .btn.primary { background: var(--amber); color: #1d1d1f; }
+  /* A stopped session's way back is the primary; End steps back beside it. */
+  .v-failed .v-act.end { background: var(--surface); color: var(--fg); }
+  .v-failed .v-act.end:hover { background: var(--surface-hover); }
+  .v-row.amber .btn.primary:hover { background: color-mix(in srgb, var(--amber) 85%, #fff); }
+  .v-row { margin-top: 8px; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; background: var(--faint); }
+  .v-row.amber { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+  .v-row.red { background: color-mix(in srgb, var(--red) 12%, transparent); }
+  .v-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 3px; }
+  .v-main { font-size: 12.5px; line-height: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+  .v-sub { font-size: 11.5px; line-height: 15px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-acts { display: flex; gap: 6px; margin-top: 8px; }
+  .v-well { width: 22px; height: 22px; border-radius: 11px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 12px; color: var(--muted); background: var(--surface); }
+  .v-well svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .v-well.amber { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber-ink); }
+  .v-well.red { background: color-mix(in srgb, var(--red) 20%, transparent); color: var(--red-ink); }
+  .voice-light .btn.primary { background: #1d1d1f; color: #fff; }
+  .voice-light .btn.primary:hover { background: #3a3a3c; }
+  /* The trailing action's key cap ends on the content edge: the row gives back the buttons' padding. */
+  /* The same controls as the chat strip: capsules, with End filled in the inverse ink. */
+  .v-controls { margin-top: 10px; display: flex; justify-content: flex-end; gap: 6px; }
+  .v-act { height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 500; color: var(--fg); background: var(--surface); white-space: nowrap; }
+  .v-act:hover { background: var(--surface-hover); }
+  .v-act.end { background: var(--fg); color: #000; padding-right: 5px; }
+  .voice-light .v-act.end { color: #fff; }
+  .v-act.end:hover { background: color-mix(in srgb, var(--fg) 85%, transparent); }
+  .v-act:not(.end):has(kbd) { padding-right: 5px; }
+  .v-act kbd { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--surface); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; font: 500 11px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  .v-act.end kbd { background: rgba(0, 0, 0, 0.12); color: inherit; }
+  .voice-light .v-act.end kbd { background: rgba(255, 255, 255, 0.2); }
 </style>
 </head>
 <body>
@@ -295,6 +380,7 @@ export function buildIslandHtml(): string {
   <div id="body">
     <div id="bar"><div class="wing" id="wing-left"></div><div class="dead"></div><div class="wing" id="wing-right"></div></div>
     <div id="hudrow"></div>
+    <div id="voice"></div>
     <div id="panel">
       <div id="stage"></div>
       <div class="chips" id="chips"></div>
@@ -331,6 +417,7 @@ export function buildIslandHtml(): string {
   const draftEl = document.getElementById("draft");
   const sendEl = document.getElementById("send");
   const micEl = document.getElementById("mic");
+  const voiceEl = document.getElementById("voice");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const ICONS = {
@@ -345,6 +432,9 @@ export function buildIslandHtml(): string {
     researching: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/></svg>',
     analyzing: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5-5-5M12 18h8"/></svg>',
     writing: '<svg viewBox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/></svg>',
+    vmicOff: '<svg viewBox="0 0 16 16"><path d="M10.25 6.5V4a2.25 2.25 0 0 0-4.5 0v3.5M3.5 7.5a4.5 4.5 0 0 0 7.4 3.45M12.5 7.5c0 .5-.08 1-.23 1.45M8 12v2.25M2.5 2.5l11 11"/></svg>',
+    vtool: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5-5-5M12 18h8"/></svg>',
+    vblocked: '<svg viewBox="0 0 16 16"><path d="M10.25 6.5V4a2.25 2.25 0 0 0-4.5 0v3.5M3.5 7.5a4.5 4.5 0 0 0 7.4 3.45M8 12v2.25M2.5 2.5l11 11"/></svg>',
   };
   const PHASE_ICON = {
     thinking: "thinking", searching: "researching", reading: "researching", browsing: "researching",
@@ -387,6 +477,12 @@ export function buildIslandHtml(): string {
   let lastWing = { left: "", right: "" };
   let lastStageKey = "";
   let lastPassthrough = null;
+  // Voice Mode: the session on screen (held per state), a click-to-keep-open flag, and its own guard.
+  let voiceHold = null;
+  let voiceWakeAt = null;
+  let voicePinned = false;
+  let voiceGuard = { key: "", since: 0 };
+  let lastVoiceState = "";
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -454,8 +550,9 @@ export function buildIslandHtml(): string {
     return (snapshot && snapshot.threads.find((thread) => thread.key === key)) || null;
   }
 
-  // ---- Siri wave (mounted only while listening) ----
-  let gl = null, progs = null, glBuf = null, waveCanvas = null, waveRaf = 0, waveStart = 0, waveLast = 0;
+  // ---- Siri wave (mounted only while listening or in a Voice Mode session) ----
+  let gl = null, progs = null, glBuf = null, waveCanvas = null, waveRaf = 0, waveStart = 0, waveTime = 0, waveTimer = 0;
+  let waveStillKey = "";
 
   function compile(fragSrc) {
     const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
@@ -467,9 +564,16 @@ export function buildIslandHtml(): string {
     return { prog, aPos: gl.getAttribLocation(prog, "aPos"), uRes: gl.getUniformLocation(prog, "iResolution"), uTime: gl.getUniformLocation(prog, "iTime") };
   }
 
-  function destroyWave() {
+  function stopWaveLoop() {
     if (waveRaf) cancelAnimationFrame(waveRaf);
+    clearTimeout(waveTimer);
     waveRaf = 0;
+    waveTimer = 0;
+  }
+
+  function destroyWave() {
+    stopWaveLoop();
+    waveStillKey = "";
     if (gl) {
       try {
         if (progs) { gl.deleteProgram(progs.wave.prog); gl.deleteProgram(progs.fluidDots.prog); }
@@ -481,17 +585,46 @@ export function buildIslandHtml(): string {
     gl = null; progs = null; glBuf = null; waveCanvas = null;
   }
 
+  // What the wave draws and whether it moves. A Voice Mode session moves it only while someone talks.
   function waveVisual() {
+    const view = voiceHold ? voiceHold.session.view : null;
+    if (view) {
+      const live = view.state === "speaking" || ((view.state === "listening" || view.state === "user-speaking") && !view.muted);
+      const level = view.state === "speaking" ? Math.max(0.18, view.level || 0)
+        : view.state === "user-speaking" && !view.muted ? Math.max(0.12, view.level || 0)
+        : live ? 0.12 : 0;
+      return { variant: "wave", level, live: M.voiceWaveLive(view, reducedMotion.matches), still: !live };
+    }
     const voice = snapshot ? snapshot.voice : null;
     const a = snapshot ? snapshot.assistant : null;
-    if (a && (a.phase === "speaking" || a.speaking)) return { variant: "wave", level: Math.max(0.18, a.outputLevel || 0) };
-    if (a && (a.phase === "thinking" || a.phase === "acting" || a.phase === "transcribing")) return { variant: "fluidDots", level: 0.4 };
-    if (voice && (voice.phase === "preparing" || voice.phase === "transcribing")) return { variant: "fluidDots", level: 0.2 };
-    return { variant: "wave", level: Math.max(voice ? voice.level : 0, a ? 0.12 : 0) };
+    const live = !reducedMotion.matches;
+    if (a && (a.phase === "speaking" || a.speaking)) return { variant: "wave", level: Math.max(0.18, a.outputLevel || 0), live, still: false };
+    if (a && (a.phase === "thinking" || a.phase === "acting" || a.phase === "transcribing")) return { variant: "fluidDots", level: 0.4, live, still: false };
+    if (voice && (voice.phase === "preparing" || voice.phase === "transcribing")) return { variant: "fluidDots", level: 0.2, live, still: false };
+    return { variant: "wave", level: Math.max(voice ? voice.level : 0, a ? 0.12 : 0), live, still: false };
+  }
+
+  function drawWave(visual, time) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round((waveCanvas.clientWidth || 56) * dpr));
+    const h = Math.max(1, Math.round((waveCanvas.clientHeight || 24) * dpr));
+    if (waveCanvas.width !== w || waveCanvas.height !== h) { waveCanvas.width = w; waveCanvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    const p = visual.variant === "fluidDots" ? progs.fluidDots : progs.wave;
+    gl.useProgram(p.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBuf);
+    gl.enableVertexAttribArray(p.aPos);
+    gl.vertexAttribPointer(p.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(p.uRes, w, h);
+    gl.uniform1f(p.uTime, time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const scale = reducedMotion.matches ? 0.8 : 0.55 + 0.9 * Math.min(1, visual.level);
+    waveCanvas.style.transform = "scaleY(" + scale.toFixed(3) + ")";
+    waveCanvas.classList.toggle("is-still", visual.still);
   }
 
   function mountWave() {
-    const canvas = document.getElementById("wave");
+    const canvas = document.querySelector("canvas[data-wave]");
     if (!canvas) { destroyWave(); return; }
     if (canvas !== waveCanvas) {
       destroyWave();
@@ -502,33 +635,33 @@ export function buildIslandHtml(): string {
       glBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, glBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(56 * dpr);
-      canvas.height = Math.round(24 * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
       waveStart = performance.now();
+      waveTime = 1.2;
     }
-    if (waveRaf || !gl) return;
-    const frame = (now) => {
-      waveRaf = 0;
-      if (!gl || !waveCanvas || !waveCanvas.isConnected) { destroyWave(); return; }
-      // Stepped at ~30 fps: the wave is the only thing that moves continuously.
-      if (now - waveLast >= 32) {
-        waveLast = now;
-        const visual = waveVisual();
-        const p = visual.variant === "fluidDots" ? progs.fluidDots : progs.wave;
-        gl.useProgram(p.prog);
-        gl.bindBuffer(gl.ARRAY_BUFFER, glBuf);
-        gl.enableVertexAttribArray(p.aPos);
-        gl.vertexAttribPointer(p.aPos, 2, gl.FLOAT, false, 0, 0);
-        gl.uniform2f(p.uRes, waveCanvas.width, waveCanvas.height);
-        gl.uniform1f(p.uTime, reducedMotion.matches ? 1.2 : (now - waveStart) / 1000);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        waveCanvas.style.transform = "scaleY(" + (0.55 + 0.9 * Math.min(1, visual.level)).toFixed(3) + ")";
-      }
-      if (!reducedMotion.matches) waveRaf = requestAnimationFrame(frame);
-    };
-    waveRaf = requestAnimationFrame(frame);
+    if (!gl) return;
+    const visual = waveVisual();
+    if (visual.live) {
+      waveStillKey = "";
+      if (waveRaf || waveTimer) return;
+      const frame = (now) => {
+        waveRaf = 0;
+        if (!gl || !waveCanvas || !waveCanvas.isConnected) { destroyWave(); return; }
+        const next = waveVisual();
+        if (!next.live) { mountWave(); return; }
+        waveTime = (now - waveStart) / 1000;
+        drawWave(next, waveTime);
+        // ~30 fps, waking once per drawn frame rather than on every display refresh.
+        waveTimer = setTimeout(() => { waveTimer = 0; waveRaf = requestAnimationFrame(frame); }, 30);
+      };
+      waveRaf = requestAnimationFrame(frame);
+      return;
+    }
+    // At rest: one frame, held where the motion stopped, redrawn only when its size or look changes.
+    stopWaveLoop();
+    const key = [visual.variant, visual.still, reducedMotion.matches ? 0 : visual.level.toFixed(2), waveCanvas.clientWidth, waveCanvas.clientHeight].join(":");
+    if (key === waveStillKey) return;
+    waveStillKey = key;
+    drawWave(visual, waveTime);
   }
 
   // ---- Wings ----
@@ -538,7 +671,7 @@ export function buildIslandHtml(): string {
     if (c.kind === "idle") return { left: NONE, right: NONE };
     if (c.kind === "listening") {
       return { left: { key: "mic", html: '<span class="phase" style="color:var(--fg)">' + ICONS.mic + "</span>" },
-        right: { key: "wave", html: '<canvas id="wave"></canvas>' } };
+        right: { key: "wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' } };
     }
     let left = c.lead ? { key: "p:" + c.lead.key, html: projectIcon(c.lead) } : NONE;
     if (c.kind === "running" && c.count > 1) {
@@ -599,7 +732,8 @@ export function buildIslandHtml(): string {
     else left = '<span class="summary">Matter</span>';
     const listening = c.kind === "listening";
     // The hover glance is read-only: no Voice Mode button until the island is opened.
-    const right = listening ? { key: "o:wave", html: '<canvas id="wave"></canvas>' }
+    // A Voice Mode session keeps its wave here, so the open list never hides that it listens.
+    const right = snapshot.voiceSession || listening ? { key: "o:wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' }
       : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
       : NONE;
     return { left: { key: "o:" + left, html: left }, right };
@@ -622,6 +756,176 @@ export function buildIslandHtml(): string {
     if (!next.html) return;
     void hudRow.offsetWidth;
     hudRow.classList.add("content-in");
+  }
+
+  // ---- Voice Mode ----
+  // One skeleton per session, so the wave's canvas and the label's live region survive every update.
+  const VOICE_SKELETON = '<div class="v-head"><div class="v-label" role="status" aria-live="polite" aria-atomic="true"></div>' +
+    '<span class="v-muted" hidden></span></div>' +
+    '<div class="v-wave-slot"><canvas class="v-wave" data-wave aria-hidden="true"></canvas></div>' +
+    '<div class="v-body"></div><div class="v-controls"></div>';
+  let voiceBuilt = false;
+  let lastVoiceLabel = "";
+  let lastVoiceBody = "";
+  let lastVoiceControls = "";
+  let lastVoiceExpanded = null;
+  // Whether this window has the keyboard: M, Return and Esc only work then, so only then are they shown.
+  let windowKey = document.hasFocus();
+
+  const KEY_CAPS = { m: "M", return: "↩", escape: "esc", "right-option": "2× Right ⌥" };
+  const KEY_ARIA = { m: "M", return: "Enter", escape: "Escape" };
+
+  function keyName(key, L) {
+    return key === "m" ? "M" : key === "return" ? L.keyReturn : key === "escape" ? L.keyEscape : L.keyEndGesture;
+  }
+
+  function voiceAct(action, label, key, L, extra) {
+    const name = key ? label + ", " + keyName(key, L) : label;
+    return '<button class="v-act' + (extra || "") + '" data-action="' + action + '" aria-label="' + esc(name) + '"' +
+      (key && KEY_ARIA[key] ? ' aria-keyshortcuts="' + KEY_ARIA[key] + '"' : "") +
+      (key ? ' title="' + esc(name) + '"' : "") + ">" + esc(label) +
+      (key ? '<kbd aria-hidden="true">' + KEY_CAPS[key] + "</kbd>" : "") + "</button>";
+  }
+
+  function voiceTone(state) {
+    return state === "approval" ? "amber" : state === "error" || state === "no-permission" ? "red" : "";
+  }
+
+  // Captions, or the one row a state carries; buttons sit under the row's text, leading-aligned.
+  function voiceBody(session) {
+    const v = session.view;
+    const L = session.labels;
+    if (v.state === "approval" && v.approval) {
+      const a = v.approval;
+      const data = ' data-env="' + esc(a.environmentId) + '" data-thread="' + esc(a.threadId) + '" data-request="' + esc(a.requestId) + '"';
+      // Never approved by voice: the buttons are the only way to answer.
+      return { item: "a:" + a.requestId, html: '<div class="v-row amber" role="alert" aria-live="assertive"><span class="v-well amber" aria-hidden="true">!</span>' +
+        '<div class="v-text"><div class="v-main code">' + esc(a.text) + '</div><div class="v-sub">' + esc(a.threadTitle) + "</div>" +
+        '<div class="v-acts"><button class="btn small" data-action="v-deny"' + data + ">" + esc(L.deny) + "</button>" +
+        '<button class="btn small primary" data-action="v-approve"' + data + ">" + esc(L.allow) + "</button></div></div></div>" };
+    }
+    if (v.state === "tool" && v.pendingLaunch) {
+      return { item: "", html: '<div class="v-row"><span class="v-well" aria-hidden="true">' + ICONS.vtool + '</span><div class="v-text"><div class="v-main">' +
+        esc(v.detail || session.label) + '</div><div class="v-sub">' + esc(L.launchHint) + '</div><div class="v-acts"><button class="btn small" data-action="v-cancel">' + esc(L.cancel) + "</button></div></div></div>" };
+    }
+    if (v.state === "error" || v.state === "no-permission") {
+      const blocked = v.state === "no-permission";
+      return { item: "", html: '<div class="v-row red" role="alert" aria-live="assertive"><span class="v-well red" aria-hidden="true">' + (blocked ? ICONS.vblocked : "!") + "</span>" +
+        '<div class="v-text"><div class="v-main">' + esc(blocked ? L.micBlockedHelp : v.detail || session.label) + '</div><div class="v-acts"><button class="btn small primary" data-action="' +
+        (blocked ? "v-mic-settings" : "v-retry") + '">' + esc(blocked ? L.openSettings : L.retry) + "</button></div></div></div>" };
+    }
+    if (!v.userCaption && !v.assistantCaption) return { item: "", html: "" };
+    // Live words show their newest end, so the clamp never hides what you just said.
+    const userText = v.state === "interrupted" && v.userCaption ? "\u201C" + liveTail(v.userCaption) + "\u201D"
+      : v.state === "user-speaking" ? liveTail(v.userCaption) : v.userCaption;
+    const user = userText ? '<p class="v-cap user">' + esc(userText) + "</p>" : "";
+    const reply = v.assistantCaption ? '<p class="v-cap' + (v.state === "interrupted" ? " cut" : "") + '">' + esc(v.assistantCaption) + "</p>" : "";
+    // A cut reply comes first, as it was said: then the words that stopped it.
+    return { item: "", html: '<div class="v-caps">' + (v.state === "interrupted" ? reply + user : user + reply) + "</div>" };
+  }
+
+  function liveTail(text) {
+    if (text.length <= 88) return text;
+    const tail = text.slice(-88);
+    const space = tail.indexOf(" ");
+    return "…" + (space > 0 && space < 20 ? tail.slice(space + 1) : tail);
+  }
+
+  function voiceControls(session) {
+    const v = session.view;
+    const L = session.labels;
+    const stopped = v.state === "error" || v.state === "no-permission";
+    const keys = M.voiceControlKeys(windowKey, stopped);
+    // Nothing to mute while the mic is blocked or the session has stopped.
+    const mute = stopped ? "" : voiceAct("v-mute", v.muted ? L.unmute : L.mute, keys.mute, L);
+    return mute +
+      voiceAct("v-open-chat", L.openChat, keys.openChat, L) +
+      voiceAct("v-end", L.end, keys.end, L, " end");
+  }
+
+  // The label swaps at once: a fading label reads as the wrong state, or as no state at all.
+  function paintVoiceLabel(text, tone) {
+    const key = tone + ":" + text;
+    if (key === lastVoiceLabel) return;
+    lastVoiceLabel = key;
+    const holder = voiceEl.querySelector(".v-label");
+    const span = document.createElement("span");
+    span.textContent = text;
+    if (tone) span.className = tone;
+    holder.replaceChildren(span);
+  }
+
+  function clearVoice() {
+    if (!voiceBuilt) return;
+    voiceBuilt = false;
+    voiceEl.innerHTML = "";
+    lastVoiceLabel = lastVoiceBody = lastVoiceControls = lastVoiceState = "";
+    lastVoiceExpanded = null;
+    voiceEl.classList.remove("v-grow", "v-stopped", "v-failed");
+  }
+
+  function paintVoice(session, expanded) {
+    if (!session || (mode !== "voice" && mode !== "voice-open")) {
+      voiceGuard = M.stepInputGuard(voiceGuard, "", Date.now());
+      clearVoice();
+      return;
+    }
+    if (!voiceBuilt) { voiceEl.innerHTML = VOICE_SKELETON; voiceBuilt = true; }
+    const v = session.view;
+    voiceEl.classList.toggle("v-stopped", expanded && (v.state === "error" || v.state === "no-permission" || v.state === "approval" || v.state === "tool"));
+    voiceEl.classList.toggle("v-failed", expanded && (v.state === "error" || v.state === "no-permission"));
+    if (expanded !== lastVoiceExpanded) {
+      const grew = expanded && lastVoiceExpanded === false;
+      lastVoiceExpanded = expanded;
+      voiceEl.classList.remove("v-grow");
+      if (grew && !reducedMotion.matches) { void voiceEl.offsetWidth; voiceEl.classList.add("v-grow"); }
+    }
+    paintVoiceLabel(session.label, voiceTone(v.state));
+    const muted = voiceEl.querySelector(".v-muted");
+    // "Muted" is already the label while listening; elsewhere the glyph says the mic is off.
+    const showMuted = v.muted && v.state !== "listening" && v.state !== "user-speaking";
+    if (muted.hidden === showMuted) { muted.hidden = !showMuted; muted.innerHTML = showMuted ? ICONS.vmicOff : ""; }
+    const body = expanded ? voiceBody(session) : { item: "", html: "" };
+    voiceGuard = M.stepInputGuard(voiceGuard, body.item, Date.now());
+    const controls = expanded ? voiceControls(session) : "";
+    // Captions swap in place as the state changes, so a turn never blanks the panel; only a new
+    // kind of body (captions, a request, a launch, an error) fades in.
+    const kind = body.html.slice(0, body.html.indexOf(">") + 1);
+    const fresh = kind !== lastVoiceState;
+    lastVoiceState = kind;
+    if (body.html !== lastVoiceBody) {
+      lastVoiceBody = body.html;
+      const el = voiceEl.querySelector(".v-body");
+      el.innerHTML = body.html;
+      if (fresh && body.html && !reducedMotion.matches) {
+        el.classList.remove("v-swap");
+        void el.offsetWidth;
+        el.classList.add("v-swap");
+      }
+    }
+    if (controls !== lastVoiceControls) {
+      lastVoiceControls = controls;
+      voiceEl.querySelector(".v-controls").innerHTML = controls;
+    }
+  }
+
+  function voiceAction(action, d) {
+    if (!voiceHold) return;
+    switch (action) {
+      case "v-mute": bridge.sendAction({ type: "voice-session-mute" }); break;
+      case "v-end": voicePinned = false; bridge.sendAction({ type: "voice-session-end" }); break;
+      case "v-open-chat": bridge.sendAction({ type: "voice-session-open-chat" }); if (open) { closeIsland(); return; } break;
+      case "v-approve":
+      case "v-deny":
+        if (M.isInputGuarded(voiceGuard, Date.now())) return;
+        bridge.sendAction({ type: action === "v-approve" ? "voice-session-approve" : "voice-session-deny", environmentId: d.env, threadId: d.thread, requestId: d.request });
+        break;
+      case "v-cancel": bridge.sendAction({ type: "voice-session-cancel-launch" }); break;
+      case "v-retry": bridge.sendAction({ type: "voice-session-retry" }); break;
+      case "v-mic-settings": bridge.sendAction({ type: "voice-session-open-mic-settings" }); break;
+      default: return;
+    }
+    afterPassiveAction();
   }
 
   // ---- Open panel ----
@@ -900,6 +1204,8 @@ export function buildIslandHtml(): string {
 
   // ---- Geometry ----
   function springFor(from, to, wingWidthChanged) {
+    if (to === "voice-open") return from === "open" || from === "voice-open" ? "morph" : "expand";
+    if (to === "voice") return from === "hidden" ? "notification" : from === "voice" ? "morph" : "collapse";
     if (to === "open") return from === "open" ? "morph" : "expand";
     if (to === "hud") return from === "open" ? "collapse" : "notification";
     if (to === "compact") {
@@ -911,7 +1217,10 @@ export function buildIslandHtml(): string {
   }
 
   function applyGeometry(c) {
-    const contentH = mode === "open" ? Math.ceil(panel.offsetHeight) : 0;
+    // The voice layout takes its final width before it is measured, so captions wrap once.
+    if (mode === "voice" || mode === "voice-open") root.style.setProperty("--voice-w", M.shellGeometry(mode, c, metrics, 0).width + "px");
+    const contentH = mode === "open" ? Math.ceil(panel.offsetHeight)
+      : mode === "voice" || mode === "voice-open" ? Math.ceil(voiceEl.offsetHeight) : 0;
     const g = M.shellGeometry(mode, c, metrics, contentH);
     root.style.setProperty("--bar-h", metrics.notchHeight + "px");
     root.style.setProperty("--notch-w", (g.pill && mode !== "compact" ? 24 : metrics.notchWidth) + "px");
@@ -930,7 +1239,7 @@ export function buildIslandHtml(): string {
     const br = g.pill ? Math.min(g.bottomRadius, g.height / 2) : g.bottomRadius;
     body.style.borderRadius = g.pill ? br + "px" : "0 0 " + br + "px " + br + "px";
     island.classList.toggle("is-pill", g.pill);
-    for (const name of ["hidden", "compact", "hud", "open"]) island.classList.toggle("mode-" + name, mode === name);
+    for (const name of ["hidden", "compact", "hud", "open", "voice", "voice-open"]) island.classList.toggle("mode-" + name, mode === name);
     island.classList.toggle("is-hidden", mode === "hidden");
     previousMode = mode;
     previousWingWidth = c.wingWidth;
@@ -975,7 +1284,7 @@ export function buildIslandHtml(): string {
     clearTimeout(deadlineTimer);
     const now = Date.now();
     const expiries = [...answered.values()].map((at) => at + M.ANSWER_TIMEOUT_MS);
-    const deadlines = [hud.current ? hud.current.until : null, c.expiresAt, ...expiries].filter((value) => typeof value === "number" && value > now);
+    const deadlines = [hud.current ? hud.current.until : null, c.expiresAt, voiceWakeAt, ...expiries].filter((value) => typeof value === "number" && value > now);
     if (deadlines.length === 0) return;
     deadlineTimer = setTimeout(render, Math.min(...deadlines) - now + 16);
   }
@@ -986,17 +1295,29 @@ export function buildIslandHtml(): string {
     answered = M.pruneAnswered(answered, new Set(M.openRequests(snapshot).map((entry) => entry.id)), now);
     const c = M.deriveCompact(snapshot, now, answered);
     const event = M.activeHud(hud, now);
+    const voiceStep = M.stepVoiceHold(voiceHold, snapshot.voiceSession || null, now);
+    voiceHold = voiceStep.hold;
+    voiceWakeAt = voiceStep.wakeAt;
+    if (!voiceHold) voicePinned = false;
+    const session = voiceHold ? voiceHold.session : null;
+    const voiceSize = session
+      ? M.voiceSize(session.view, { hover, pinned: voicePinned, mainWindowFocused: snapshot.mainWindowFocused, orbPanel: snapshot.settings.voiceOverlay !== "island" })
+      : null;
     mode = snapshot.settings.enabled
-      ? M.resolveMode({ open, dropActive, hover, hud: Boolean(event), compactKind: c.kind })
+      ? M.resolveMode({ open, dropActive, hover, hud: Boolean(event), compactKind: c.kind, voice: voiceSize })
       : "hidden";
-    const wings = mode === "open" ? openWings(c) : mode === "hud" ? hudContent(event) : mode === "compact" ? compactWings(c) : { left: NONE, right: NONE };
+    const voiceMode = mode === "voice" || mode === "voice-open";
+    island.classList.toggle("voice-light", Boolean(session) && !metrics.hasNotch && snapshot.theme === "light");
+    const wings = voiceMode ? { left: NONE, right: NONE } : mode === "open" ? openWings(c) : mode === "hud" ? hudContent(event) : mode === "compact" ? compactWings(c) : { left: NONE, right: NONE };
     paintWing(wingLeft, "left", wings.left);
     paintWing(wingRight, "right", wings.right);
     paintHudRow(wings.row || NONE);
-    if (document.getElementById("wave")) mountWave(); else destroyWave();
+    paintVoice(session, voiceSize === "expanded");
     paintStage();
     paintComposer();
     applyGeometry(c);
+    // After the geometry: the voice canvas takes its size from the shell's width.
+    mountWave();
     applyBloom();
     syncClock();
     scheduleDeadline(c);
@@ -1004,13 +1325,17 @@ export function buildIslandHtml(): string {
 
   if (typeof ResizeObserver === "function") {
     // Only height changes reshape the island; the width follows the body on every frame of a morph.
-    let panelHeight = -1;
-    new ResizeObserver(() => {
-      const height = panel.offsetHeight;
-      if (height === panelHeight) return;
-      panelHeight = height;
-      if (mode === "open") { lastGeometryKey = ""; render(); }
-    }).observe(panel);
+    const heights = new WeakMap();
+    const regrow = new ResizeObserver((entries) => {
+      let grew = false;
+      for (const entry of entries) {
+        const height = entry.target.offsetHeight;
+        if (heights.get(entry.target) !== height) { heights.set(entry.target, height); grew = true; }
+      }
+      if (grew && (mode === "open" || mode === "voice" || mode === "voice-open")) { lastGeometryKey = ""; render(); }
+    });
+    regrow.observe(panel);
+    regrow.observe(voiceEl);
   }
 
   // ---- Open / close ----
@@ -1193,11 +1518,14 @@ export function buildIslandHtml(): string {
     const inside = event.target.closest("#body");
     if (!el) {
       if (!inside) { if (open) closeIsland(); return; }
+      // A click on the voice layout keeps it open; only its buttons ever reach the keyboard.
+      if (!open && voiceHold) { voicePinned = !voicePinned; render(); return; }
       if (!open) openIsland("click");
       if (event.target.closest(".composer")) focusDraft();
       return;
     }
     const d = el.dataset;
+    if (d.action.startsWith("v-")) { voiceAction(d.action, d); return; }
     const answers = d.action === "approve" || d.action === "approve-plan" || d.action === "pick-option" || d.action === "submit-question" || d.action === "skip-question";
     if (answers && inputBlocked()) { event.stopPropagation(); return; }
     switch (d.action) {
@@ -1268,7 +1596,18 @@ export function buildIslandHtml(): string {
     if (submit && q) submit.disabled = !hasAnswer(question, q);
   });
 
+  window.addEventListener("focus", () => { windowKey = true; render(); });
+  window.addEventListener("blur", () => { windowKey = false; render(); });
+
   window.addEventListener("keydown", (event) => {
+    // Only while a voice button made the panel key: M mutes, Return opens the chat, Esc ends.
+    if (!open && voiceHold && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat) {
+      // Return on a focused button presses that button (Allow, Retry…), not Open in chat.
+      const onButton = event.target instanceof Element && event.target.closest("button");
+      const action = event.key === "Escape" ? "v-end" : event.key === "Enter" && !onButton ? "v-open-chat" : event.key.toLowerCase() === "m" ? "v-mute" : null;
+      if (action) { event.preventDefault(); voiceAction(action, {}); }
+      return;
+    }
     if (!open) return;
     if (event.key === "Escape") { event.preventDefault(); closeIsland(); return; }
     if (dropActive) return;
@@ -1331,7 +1670,7 @@ export function buildIslandHtml(): string {
       return x >= cx - half && x <= cx + half && y >= 0 && y <= metrics.notchHeight;
     }
     const rect = body.getBoundingClientRect();
-    const ear = mode === "open" ? 18 : 10;
+    const ear = mode === "open" || mode === "voice-open" ? 18 : mode === "voice" ? 12 : 10;
     return x >= rect.left - ear && x <= rect.right + ear && y >= rect.top && y <= rect.bottom;
   }
 
@@ -1460,7 +1799,7 @@ export function buildIslandHtml(): string {
       lastSyncedDraft = draft;
       if (draftEl.value !== draft) { draftEl.value = draft; autosize(); }
     }
-    const canAnnounce = !open && !hover && next.settings.showNotifications && !next.mainWindowFocused;
+    const canAnnounce = !open && !hover && !next.voiceSession && next.settings.showNotifications && !next.mainWindowFocused;
     hud = M.stepHud(hud, next, Date.now(), canAnnounce);
     render();
   });

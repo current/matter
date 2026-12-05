@@ -10,6 +10,7 @@
     "scripts",
     "integration",
     "../../scripts/lib",
-    "../../matter/voice-assistant/types.ts"
+    "../../matter/voice-assistant/types.ts",
+    "../../matter/voice-assistant/runtimeProtocol.ts"
   ]
 }

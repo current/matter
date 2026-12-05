@@ -48,6 +48,13 @@ function fakeAssistant(
     handleTurn: () => Effect.die("unused"),
     generateBriefing: () => Effect.die("unused"),
     streamTurn: run,
+    runtime: {
+      openRouterKey: Effect.succeed(null),
+      workspace: () => Effect.die("unused"),
+      delegationTarget: () => Effect.die("unused"),
+      launchThread: () => Effect.die("unused"),
+    },
+    transcripts: { read: () => Effect.succeed([]), upsert: () => Effect.void },
   };
 }
 

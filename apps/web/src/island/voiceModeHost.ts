@@ -26,16 +26,16 @@ export function voiceModeThreadKey(environmentId: string, threadId: string) {
   return `${environmentId}:${threadId}`;
 }
 
-/** The composer showing the scoped thread hosts Voice Mode; otherwise the first one on screen. */
+/**
+ * Only the scoped thread's composer hosts Voice Mode, since its turns land in that timeline; in any
+ * other chat the floating overlay shows instead. A session with no thread takes the first composer.
+ */
 export function electVoiceModeHost(
   candidates: ReadonlyArray<VoiceModeHost>,
   scopedThreadKey: string | null,
 ): symbol | null {
-  return (
-    candidates.find((host) => scopedThreadKey !== null && host.threadKey === scopedThreadKey)?.id ??
-    candidates[0]?.id ??
-    null
-  );
+  if (scopedThreadKey === null) return candidates[0]?.id ?? null;
+  return candidates.find((host) => host.threadKey === scopedThreadKey)?.id ?? null;
 }
 
 function useScopedThreadKey() {
@@ -44,7 +44,7 @@ function useScopedThreadKey() {
   );
 }
 
-/** Registers an on-screen composer that can show the Voice Mode bar; true while it should. */
+/** Registers an on-screen composer that can host Voice Mode; true while it does. */
 export function useIsVoiceModeHost(threadKey: string | null, enabled: boolean): boolean {
   const sessionOpen = useVoiceAssistantSelector((state) => state.sessionOpen);
   const [id] = useState(() => Symbol("voice-mode-host"));
@@ -61,7 +61,8 @@ export function useIsVoiceModeHost(threadKey: string | null, enabled: boolean): 
   return sessionOpen && enabled && electVoiceModeHost(registered, scopedThreadKey) === id;
 }
 
-/** True while some composer on screen can show the Voice Mode bar. */
+/** True while a composer on screen hosts Voice Mode. */
 export function useHasVoiceModeHost(): boolean {
-  return useSyncExternalStore(subscribe, getHosts, getHosts).length > 0;
+  const registered = useSyncExternalStore(subscribe, getHosts, getHosts);
+  return electVoiceModeHost(registered, useScopedThreadKey()) !== null;
 }

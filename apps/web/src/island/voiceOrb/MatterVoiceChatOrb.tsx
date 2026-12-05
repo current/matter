@@ -1,0 +1,116 @@
+import { useGT } from "gt-react";
+import { useEffect, useLayoutEffect } from "react";
+
+import { cn } from "~/lib/utils";
+import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
+import {
+  bargeInVoiceAssistant,
+  setVoiceAssistantScopedThread,
+  setVoiceModeOpen,
+  toggleVoiceAssistantHandsFree,
+  toggleVoiceAssistantMute,
+  useVoiceAssistantState,
+  type VoiceAssistantThreadScope,
+} from "../voiceAssistantStore";
+import { voiceModeThreadKey } from "../voiceModeHost";
+import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
+import { useRunVoiceExceptionAction, useVoiceException } from "./useVoiceOverlaySnapshot";
+import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
+import { VoiceOrb } from "./VoiceOrb";
+
+const TITLE_PREFIX = /^● .*? · /;
+
+/** "● Listening · Matter" in the tab while a session is open, so a background tab shows the mic. */
+function useVoiceTabTitle(label: string) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the voice state into document.title, which lives outside React
+  useEffect(() => {
+    document.title = `● ${label} · ${document.title.replace(TITLE_PREFIX, "")}`;
+    return () => {
+      document.title = document.title.replace(TITLE_PREFIX, "");
+    };
+  }, [label]);
+}
+
+/**
+ * Voice Mode in its chat, as ChatGPT draws it: an orb centred over the composer, and one line
+ * under it only when a state needs you. Both sides of the talk land in the timeline as messages.
+ */
+export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThreadScope | null }) {
+  const gt = useGT();
+  const state = useVoiceAssistantState();
+  const view = useVoiceSessionView();
+  const stateLabel = useVoiceSessionLabel(view);
+  const { thread } = props;
+  const hostThreadKey = thread ? voiceModeThreadKey(thread.environmentId, thread.threadId) : null;
+  const exception = useVoiceException(view, hostThreadKey);
+  const unscoped = state.scopedThread === null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a session opened outside any chat (or before its route loaded) takes the chat it shows in, so its turns land in that timeline
+  useLayoutEffect(() => {
+    if (unscoped && thread) setVoiceAssistantScopedThread(thread);
+  }, [unscoped, thread]);
+  const runAction = useRunVoiceExceptionAction(view);
+  // The native runtime mutes by stopping capture, so a muted session is not a paused one.
+  const paused =
+    !state.handsFreeActive &&
+    !state.muted &&
+    view.state === "listening" &&
+    view.mode === "handsfree";
+  const label = paused ? gt({ context: "Voice Mode status" })`Paused` : stateLabel;
+  useVoiceTabTitle(label);
+  // The orb says most states by itself; these ones need words to be told apart.
+  const showLabel = paused || view.muted || (view.mode === "ptt" && view.state === "listening");
+  const speaking = view.state === "speaking";
+  return (
+    <div
+      data-voice-chat-orb
+      data-voice-state={view.state}
+      className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex flex-col items-center gap-2 pb-3"
+    >
+      <button
+        type="button"
+        aria-label={
+          speaking
+            ? gt({ context: "verb, stops the spoken reply" })`Interrupt`
+            : state.handsFreeActive
+              ? gt`Pause listening`
+              : gt`Resume listening`
+        }
+        onClick={() => (speaking ? bargeInVoiceAssistant() : toggleVoiceAssistantHandsFree())}
+        className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <VoiceOrb state={voiceOrbState(view)} level={view.level} size={84} />
+      </button>
+      <p
+        data-voice-label
+        role={exception && exception.tone !== "neutral" ? undefined : "status"}
+        aria-live="polite"
+        className={cn("text-xs text-muted-foreground", !showLabel && "sr-only")}
+      >
+        {label}
+      </p>
+      {exception ? (
+        <VoiceExceptionLine
+          exception={exception}
+          onAction={() => exception.action && runAction(exception.action.id)}
+          className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-1 ps-3 pe-1 shadow-sm"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Mute and End in the composer's send slot while Voice Mode runs in this chat. */
+export function MatterVoiceComposerControls() {
+  const state = useVoiceAssistantState();
+  return (
+    <div data-voice-composer-controls className="flex items-center gap-1.5">
+      <VoiceMuteButton
+        muted={state.muted}
+        disabled={!state.handsFreeActive && !state.muted}
+        onToggle={toggleVoiceAssistantMute}
+        className="size-7"
+      />
+      <VoiceEndButton onEnd={() => setVoiceModeOpen(false)} className="size-7" />
+    </div>
+  );
+}

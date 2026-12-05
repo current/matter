@@ -181,7 +181,10 @@ import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmiss
 import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
 import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
 import { ComposerVoiceModeButton } from "./ComposerVoiceModeButton";
-import { MatterVoiceModeBar } from "../../island/MatterVoiceModeBar";
+import {
+  MatterVoiceChatOrb,
+  MatterVoiceComposerControls,
+} from "../../island/voiceOrb/MatterVoiceChatOrb";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
 import { useIsVoiceModeHost, voiceModeThreadKey } from "../../island/voiceModeHost";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
@@ -2764,6 +2767,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Matter: no phase check; the hook already drops it once a newer run starts, and a turn waiting
   // on background work counts as "running" here although the user can answer it.
   const offeredPromptSuggestion =
+    // Matter: no typed suggestion while you're talking to Voice Mode here.
+    !voiceModeHere &&
     !isSendBusy &&
     !freshSessionArmed &&
     !speechInput.freezesEditor &&
@@ -4099,17 +4104,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         />
       ) : null}
       <div className="relative">
+        {voiceModeHere ? (
+          <MatterVoiceChatOrb
+            thread={
+              routeKind === "server" && activeThreadId !== null
+                ? {
+                    environmentId,
+                    threadId: activeThreadId,
+                    title: activeThread?.title || gt`Untitled thread`,
+                  }
+                : null
+            }
+          />
+        ) : null}
         <ComposerSurface.Main
           ref={composerMainSurfaceRef}
           data-inline-resting-controls="true"
           className={composerProviderState.composerFrameClassName}
         >
-          {voiceModeHere ? (
-            <MatterVoiceModeBar variant="composer" hostThreadKey={voiceModeHostKey} />
-          ) : null}
           <div
             ref={composerSurfaceRef}
-            hidden={voiceModeHere}
             data-chat-composer-surface="true"
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
@@ -4362,7 +4376,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : voiceModeHere
+                                  ? gt({
+                                      context: "composer placeholder while Voice Mode runs",
+                                    })`Type`
+                                  : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderContent={
                       offeredPromptSuggestion !== null ? (
@@ -4482,127 +4500,139 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   >
                     {composerControls}
                   </div>
-                  <ComposerFooterPrimaryActions
-                    // Stop state belongs to one thread; the composer stays mounted across threads.
-                    key={`${environmentId}:${activeThreadId ?? "new"}`}
-                    compact={isComposerPrimaryActionsCompact}
-                    canOperateThread={canOperateThread}
-                    pendingAction={pendingPrimaryAction}
-                    isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
-                    canInterrupt={canInterrupt}
-                    runId={activeThread?.runtime?.activeRunId ?? null}
-                    followUpBehavior={followUpBehavior}
-                    canSteer={canSteer}
-                    alternateShortcutLabel={shortcutLabelForCommand(
-                      keybindings,
-                      "composer.sendAlternate",
-                      {
-                        context: {
-                          composerFocus: true,
-                          draftThreadRoute: routeKind === "draft",
-                          turnRunning: true,
-                          composerRequiresModifier: composerRequiresModifier(
-                            settings.sendShortcut,
-                            prompt,
-                          ),
+                  {voiceModeHere &&
+                  !hasMessageToSend &&
+                  pendingPrimaryAction === null &&
+                  !((phase === "running" || phase === "connecting") && !draftRunsLocally) ? (
+                    <MatterVoiceComposerControls />
+                  ) : (
+                    <ComposerFooterPrimaryActions
+                      // Stop state belongs to one thread; the composer stays mounted across threads.
+                      key={`${environmentId}:${activeThreadId ?? "new"}`}
+                      compact={isComposerPrimaryActionsCompact}
+                      canOperateThread={canOperateThread}
+                      pendingAction={pendingPrimaryAction}
+                      isRunning={
+                        (phase === "running" || phase === "connecting") && !draftRunsLocally
+                      }
+                      canInterrupt={canInterrupt}
+                      runId={activeThread?.runtime?.activeRunId ?? null}
+                      followUpBehavior={followUpBehavior}
+                      canSteer={canSteer}
+                      alternateShortcutLabel={shortcutLabelForCommand(
+                        keybindings,
+                        "composer.sendAlternate",
+                        {
+                          context: {
+                            composerFocus: true,
+                            draftThreadRoute: routeKind === "draft",
+                            turnRunning: true,
+                            composerRequiresModifier: composerRequiresModifier(
+                              settings.sendShortcut,
+                              prompt,
+                            ),
+                          },
                         },
-                      },
-                    )}
-                    voiceInputActive={voiceInputActive}
-                    isSendBusy={isSendBusy}
-                    isSendHeld={composerSendHeld}
-                    sendDisabledReason={primaryActionSendDisabledReason}
-                    isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
-                    isPreparingWorktree={isPreparingWorktree}
-                    hasSendableContent={hasMessageToSend || voiceInputActive}
-                    canResume={showResumeAction}
-                    preserveComposerFocusOnPointerDown={isMobileViewport}
-                    isEditingQueuedMessage={isEditingQueuedMessage}
-                    onSubmitMessage={handleSubmitMessageStable}
-                    onResume={onResume}
-                    onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
-                    onInterrupt={handleInterruptPrimaryActionStable}
-                    compactBeforeSendTokens={props.resumeCompactionTokens}
-                    hideCompactToggle={dictationTakesFooter}
-                    keepFullHistory={props.keepFullHistory}
-                    onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-                  >
-                    {speechInput.available ? (
-                      <>
-                        <ComposerSpeechRecordingPill
-                          state={speechInput.state}
-                          progress={null}
-                          finishShortcutLabel={dictationShortcutLabel}
-                          cancelShortcutLabel="Esc"
-                          level={speechInput.level}
-                          recordingStartedAt={speechInput.recordingStartedAt}
-                          disabled={dictationDisabled}
-                          onStart={() => void speechInput.start()}
-                          onStop={() => void speechInput.stop()}
-                          onCancel={() => speechInput.cancel()}
-                          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-                        />
-                        {gooeyVoice ? (
-                          <MatterGooeyAnchor
-                            label={
-                              dictationShortcutLabel
-                                ? `${gt`Dictate`} (${dictationShortcutLabel})`
-                                : gt`Dictate`
-                            }
-                            actions={[
-                              {
-                                id: "voice-mode",
-                                label: gt`Voice mode`,
-                                icon: <MatterVoiceModeIcon />,
-                                onSelect: handleOpenThreadVoiceModeStable,
-                              },
-                            ]}
-                          >
+                      )}
+                      voiceInputActive={voiceInputActive}
+                      isSendBusy={isSendBusy}
+                      isSendHeld={composerSendHeld}
+                      sendDisabledReason={primaryActionSendDisabledReason}
+                      isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
+                      isPreparingWorktree={isPreparingWorktree}
+                      hasSendableContent={hasMessageToSend || voiceInputActive}
+                      canResume={showResumeAction}
+                      preserveComposerFocusOnPointerDown={isMobileViewport}
+                      isEditingQueuedMessage={isEditingQueuedMessage}
+                      onSubmitMessage={handleSubmitMessageStable}
+                      onResume={onResume}
+                      onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
+                      onInterrupt={handleInterruptPrimaryActionStable}
+                      compactBeforeSendTokens={props.resumeCompactionTokens}
+                      hideCompactToggle={dictationTakesFooter}
+                      keepFullHistory={props.keepFullHistory}
+                      onToggleKeepFullHistory={props.onToggleKeepFullHistory}
+                    >
+                      {voiceModeHere ? (
+                        <MatterVoiceComposerControls />
+                      ) : speechInput.available ? (
+                        <>
+                          <ComposerSpeechRecordingPill
+                            state={speechInput.state}
+                            progress={null}
+                            finishShortcutLabel={dictationShortcutLabel}
+                            cancelShortcutLabel="Esc"
+                            level={speechInput.level}
+                            recordingStartedAt={speechInput.recordingStartedAt}
+                            disabled={dictationDisabled}
+                            onStart={() => void speechInput.start()}
+                            onStop={() => void speechInput.stop()}
+                            onCancel={() => speechInput.cancel()}
+                            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+                          />
+                          {gooeyVoice ? (
+                            <MatterGooeyAnchor
+                              label={
+                                dictationShortcutLabel
+                                  ? `${gt`Dictate`} (${dictationShortcutLabel})`
+                                  : gt`Dictate`
+                              }
+                              actions={[
+                                {
+                                  id: "voice-mode",
+                                  label: gt`Voice mode`,
+                                  icon: <MatterVoiceModeIcon />,
+                                  onSelect: handleOpenThreadVoiceModeStable,
+                                },
+                              ]}
+                            >
+                              <ComposerSpeechButton
+                                state={speechInput.state}
+                                hideTooltip
+                                disabled={dictationDisabled}
+                                onStart={() => speechInput.start()}
+                                onStop={() => void speechInput.stop()}
+                              />
+                            </MatterGooeyAnchor>
+                          ) : (
                             <ComposerSpeechButton
                               state={speechInput.state}
-                              hideTooltip
+                              shortcutLabel={dictationShortcutLabel}
                               disabled={dictationDisabled}
                               onStart={() => speechInput.start()}
                               onStop={() => void speechInput.stop()}
                             />
-                          </MatterGooeyAnchor>
-                        ) : (
-                          <ComposerSpeechButton
-                            state={speechInput.state}
-                            shortcutLabel={dictationShortcutLabel}
-                            disabled={dictationDisabled}
-                            onStart={() => speechInput.start()}
-                            onStop={() => void speechInput.stop()}
-                          />
-                        )}
-                      </>
-                    ) : null}
-                    {/* With the gooey pop-out on, an unavailable Voice Mode hides rather than
-                        jumping inline as a disabled button. */}
-                    {!gooeyVoice &&
-                    showVoiceModeTrigger &&
-                    !(gooeyVoiceEnabled && voiceModeDisabled) ? (
-                      <ComposerVoiceModeButton
-                        disabled={voiceModeDisabled}
-                        onOpen={handleOpenThreadVoiceModeStable}
+                          )}
+                        </>
+                      ) : null}
+                      {/* With the gooey pop-out on, an unavailable Voice Mode hides rather than
+                          jumping inline as a disabled button. */}
+                      {!voiceModeHere &&
+                      !gooeyVoice &&
+                      showVoiceModeTrigger &&
+                      !(gooeyVoiceEnabled && voiceModeDisabled) ? (
+                        <ComposerVoiceModeButton
+                          disabled={voiceModeDisabled}
+                          onOpen={handleOpenThreadVoiceModeStable}
+                        />
+                      ) : null}
+                      <VoiceInputSetup
+                        environmentId={speechInput.transcriptionEnvironmentId}
+                        open={speechInput.setup.open}
+                        step={speechInput.setup.step}
+                        status={speechInput.status}
+                        model={speechInput.setup.model}
+                        language={speechInput.setup.language}
+                        downloading={speechInput.setup.downloading}
+                        error={speechInput.setup.error}
+                        onOpenChange={speechInput.setup.setOpen}
+                        onRetryCatalog={speechInput.setup.retryCatalog}
+                        onDownload={() => void speechInput.setup.download()}
+                        onCancelDownload={() => void speechInput.setup.cancelDownload()}
+                        onStartRecording={() => void speechInput.setup.startRecording()}
                       />
-                    ) : null}
-                    <VoiceInputSetup
-                      environmentId={speechInput.transcriptionEnvironmentId}
-                      open={speechInput.setup.open}
-                      step={speechInput.setup.step}
-                      status={speechInput.status}
-                      model={speechInput.setup.model}
-                      language={speechInput.setup.language}
-                      downloading={speechInput.setup.downloading}
-                      error={speechInput.setup.error}
-                      onOpenChange={speechInput.setup.setOpen}
-                      onRetryCatalog={speechInput.setup.retryCatalog}
-                      onDownload={() => void speechInput.setup.download()}
-                      onCancelDownload={() => void speechInput.setup.cancelDownload()}
-                      onStartRecording={() => void speechInput.setup.startRecording()}
-                    />
-                  </ComposerFooterPrimaryActions>
+                    </ComposerFooterPrimaryActions>
+                  )}
                 </div>
               </div>
             )}
