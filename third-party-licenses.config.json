@@ -15,6 +15,18 @@
     {
       "bundles": ["desktop", "web"],
       "license": "MIT",
+      "name": "SiriGlass (adapted as Voice Mode's Siri Glass drop orb, by way of Lilt)",
+      "sourceUrl": "https://github.com/haplollc/SiriGlass",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 Haplo LLC"]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
       "name": "tactile-design (adapted as Matter Design's tactile style register)",
       "sourceUrl": "https://github.com/kosta4a/tactile-design",
       "generatedNotices": [
