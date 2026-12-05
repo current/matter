@@ -34,7 +34,7 @@ export interface VoiceOverlaySnapshot {
 }
 
 /** The newest end of a caption, so a one-line clamp never hides what was just said. */
-export function captionTail(text: string, max = 40): string {
+export function captionTail(text: string, max = 30): string {
   if (text.length <= max) return text;
   const tail = text.slice(-max);
   const space = tail.indexOf(" ");
