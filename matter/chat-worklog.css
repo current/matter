@@ -263,6 +263,12 @@
   opacity: 0.75;
 }
 
+/* A lone subagent's timeline row gets no padding (upstream leaves it to WorkLogBlock, which only
+   wraps a batch), so give it the batch's trailing 8px before the next row. */
+[data-timeline-row-kind="event"]:has(> [data-v2-item-type="subagent"]) {
+  padding-bottom: 8px;
+}
+
 /* One subagent: one 24px work row, its name like a verb and its latest step like a target. */
 [data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]) {
   display: flex;
