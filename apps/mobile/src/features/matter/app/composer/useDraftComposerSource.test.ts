@@ -193,6 +193,38 @@ describe("buildDraftProjectMenuActions", () => {
     ]);
   });
 
+  it("names each project once per machine, by its group, opening its root", () => {
+    const repository = { canonicalKey: "github.com/acme/app", name: "app" };
+    const root = {
+      ...project({ environmentId: MAC, id: "root", title: "App", workspaceRoot: "/code/app" }),
+      repositoryIdentity: { ...repository, rootPath: "/code/app" },
+    } as unknown as EnvironmentProject;
+    const server = {
+      ...project({ environmentId: MAC, id: "server", workspaceRoot: "/wt/app/apps/server" }),
+      repositoryIdentity: { ...repository, rootPath: "/wt/app" },
+    } as unknown as EnvironmentProject;
+    const menu = (selectedProject: EnvironmentProject) =>
+      rows(
+        buildDraftProjectMenuActions(
+          {
+            ...input,
+            selectedProject,
+            scopes: [scope("Site", [site]), scope("App", [server, root])],
+          },
+          english,
+        ),
+      )[0]!.subactions!.map((action) => [action.title, action.id, action.state]);
+
+    expect(menu(site)).toEqual([
+      ["Site", "project:mac:site", "on"],
+      ["App", "project:mac:root", "off"],
+    ]);
+    expect(menu(server)).toEqual([
+      ["Site", "project:mac:site", "off"],
+      ["App", "project:mac:server", "on"],
+    ]);
+  });
+
   it("disables the workspace choice where a project can't have one", () => {
     const [, workspaceRow] = rows(
       buildDraftProjectMenuActions(

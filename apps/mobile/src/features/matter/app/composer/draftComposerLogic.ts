@@ -2,6 +2,7 @@ import type { MenuAction } from "@react-native-menu/menu";
 import {
   isPickableProjectMember,
   isRepositoryRootProject,
+  selectGroupDefaultProject,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -108,13 +109,9 @@ export function chooseHomeDraftProject(input: {
 function projectChoice(
   project: EnvironmentProject,
   title: string,
-  selected: { readonly environmentId: EnvironmentId; readonly id: string } | null,
+  isCurrent: boolean,
   disabled: boolean,
 ): MenuAction {
-  const isCurrent =
-    selected !== null &&
-    selected.environmentId === project.environmentId &&
-    selected.id === project.id;
   return {
     id: `${PROJECT_ACTION_PREFIX}${scopedProjectKey(project.environmentId, project.id)}`,
     title,
@@ -124,9 +121,9 @@ function projectChoice(
 }
 
 /**
- * The draft's project and workspace as one inline + menu section. Projects list in the order of
- * their groups (most recently active first); with several machines each machine is a submenu,
- * as Mail groups mailboxes by account.
+ * The draft's project and workspace as one inline + menu section. Each project is one row per
+ * machine, named as Home names it and opening its root checkout (or the chosen one), in the order
+ * of their groups; with several machines each machine is a submenu, as Mail groups mailboxes.
  */
 export function buildDraftProjectMenuActions(
   input: {
@@ -146,14 +143,16 @@ export function buildDraftProjectMenuActions(
   for (const scope of input.scopes) {
     if (scope.archived) continue;
     const open = scope.projects.filter(isPickableProjectMember);
-    for (const project of open) {
-      const sameMachine = open.filter(
-        (candidate) => candidate.environmentId === project.environmentId,
+    for (const environmentId of new Set(open.map((project) => project.environmentId))) {
+      const members = open.filter((project) => project.environmentId === environmentId);
+      const current = members.find(
+        (project) =>
+          project.environmentId === selected?.environmentId && project.id === selected.id,
       );
-      const title = sameMachine.length > 1 ? project.title : scope.title;
-      const choices = byMachine.get(project.environmentId) ?? [];
-      choices.push(projectChoice(project, title, selected, input.disabled));
-      byMachine.set(project.environmentId, choices);
+      const target = current ?? selectGroupDefaultProject(members)!;
+      const choices = byMachine.get(environmentId) ?? [];
+      choices.push(projectChoice(target, scope.title, current !== undefined, input.disabled));
+      byMachine.set(environmentId, choices);
     }
   }
   const projects: MenuAction[] =

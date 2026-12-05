@@ -90,6 +90,7 @@ import {
   type ChatPendingMessage,
   type ChatRow,
 } from "./chatTranscriptRows";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
@@ -110,6 +111,7 @@ const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
+const NO_ROWS: ReadonlyArray<never> = [];
 /** How far below the header a jump lands a reply's target. */
 const JUMP_CLEARANCE = 12;
 /** The most of the transcript's height a turn's leftover room may keep once it ends. */
@@ -251,6 +253,7 @@ export function ChatTranscript({
   const [pinned, setPinned] = useState(true);
   const [opened, setOpened] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
+  const [composerRoom] = useState(() => makeShellMotion(props.openingComposerHeight));
   const [tails, setTails] = useState<ReadonlyArray<{ id: number; motion: ChatShellMotion }>>([]);
   const [registerTail] = useState(() => (motion: ChatShellMotion) => {
     const id = nextTailId();
@@ -327,7 +330,25 @@ export function ChatTranscript({
   if (jumpIndex >= 0 && jumpIndex < firstIndex) {
     setFirstKey(rows[Math.max(0, jumpIndex - 2)]!.key);
   }
-  const windowed = firstIndex > 0 ? rows.slice(firstIndex) : rows;
+  const [drawn, setDrawn] = useState(false);
+  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
+  const drewLoading = drawn && loading;
+  // Rows that load while the drawer slides back over the spinner this page drew wait for it to
+  // close: mounting them would stall the slide halfway. They join, and fade in, once it has.
+  const drawerOffset = use(ShellChromeContext)?.drawer?.offset ?? null;
+  const [openedLoading, setOpenedLoading] = useState(false);
+  if (drewLoading && !openedLoading) setOpenedLoading(true);
+  const [slideClosed, setSlideClosed] = useState(drawerOffset === null);
+  const awaitsSlide = openedLoading && !slideClosed;
+  useAnimatedReaction(
+    () => awaitsSlide && (drawerOffset === null || drawerOffset.get() <= 0.5),
+    (closed, before) => {
+      if (closed && before !== true) runOnJS(setSlideClosed)(true);
+    },
+    [awaitsSlide, drawerOffset],
+  );
+  const holdsRows = awaitsSlide && rows.length > 0;
+  const windowed = holdsRows ? NO_ROWS : firstIndex > 0 ? rows.slice(firstIndex) : rows;
   const [shown, setShown] = useState<ReadonlyArray<ShownRow>>([]);
   const nextShown = withLeavingRows(shown, windowed);
   if (!sameShown(shown, nextShown)) setShown(nextShown);
@@ -414,7 +435,6 @@ export function ChatTranscript({
   // The first page draws once the cached thread has loaded: its rows, or the spinner or empty
   // state standing in for them.
   const drawable = rows.length > 0 || status !== "empty";
-  const [drawn, setDrawn] = useState(false);
   const [growing, setGrowing] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits for UIKit to have mounted and drawn the first page
   useLayoutEffect(() => {
@@ -427,14 +447,15 @@ export function ChatTranscript({
     );
   }, [drawable, drawn]);
   const drawnKey = chatOpeningKey(thread.environmentId, thread.threadId);
-  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
   // Rows that load after the page has shown its spinner fade in, rather than cut in where it was.
   const rowsOpacity = useSharedValue(1);
-  const drewLoading = drawn && loading;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer the first page has drawn; timers: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer the first page has drawn
   useEffect(() => {
-    if (!drawn) return;
-    chatPageDrawn(drawnKey);
+    if (drawn) chatPageDrawn(drawnKey);
+  }, [drawn, drawnKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
+  useEffect(() => {
+    if (!drawn || holdsRows) return;
     const settle = setTimeout(() => {
       end.settled.set(true);
       setOpened(true);
@@ -444,7 +465,7 @@ export function ChatTranscript({
       clearTimeout(settle);
       clearTimeout(grow);
     };
-  }, [drawn, drawnKey, end]);
+  }, [drawn, holdsRows, end]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a page that showed its spinner hides its rows until they fade in
   useLayoutEffect(() => {
     if (drewLoading) rowsOpacity.set(0);
@@ -542,7 +563,7 @@ export function ChatTranscript({
     );
   };
 
-  const hasRows = rows.length > 0;
+  const hasRows = rows.length > 0 && !holdsRows;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the loaded rows in once their views have mounted, on the UI thread
   useLayoutEffect(() => {
     if (hasRows && rowsOpacity.get() < 1) {
@@ -648,17 +669,16 @@ export function ChatTranscript({
                     </View>
                   </View>
                   <ChatRoom end={end} />
-                  <ComposerRoom
-                    height={contentInsetEndAdjustment}
-                    initialHeight={props.openingComposerHeight}
-                  />
+                  <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
                   <View collapsable={false} style={styles.endMarker} />
+                  {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
+                  <ChatShellTail motion={composerRoom} />
                   {tails.map((tail) => (
                     <ChatShellTail key={tail.id} motion={tail.motion} />
                   ))}
                 </KeyboardChatScrollView>
               </Animated.View>
-              {rows.length === 0 ? (
+              {rows.length === 0 || holdsRows ? (
                 // Over the list, not inside it: an end-aligned list would sink it under the composer.
                 <View
                   pointerEvents="none"
@@ -667,7 +687,7 @@ export function ChatTranscript({
                     { top: barInset, bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset },
                   ]}
                 >
-                  {loading ? (
+                  {loading || holdsRows ? (
                     <OpeningSpinner />
                   ) : (
                     <MEmptyState
@@ -714,13 +734,10 @@ function OpeningSpinner() {
  */
 function ComposerRoom(props: {
   readonly height: SharedValue<number>;
-  readonly initialHeight: number;
+  readonly motion: ChatShellMotion;
 }) {
-  const [motion] = useState(() => makeShellMotion(props.initialHeight));
+  const { motion } = props;
   const end = use(ChatEndContext);
-  const register = use(ChatTailsContext);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this room's hold with the transcript, which draws it after the end marker
-  useEffect(() => register?.(motion), [register, motion]);
   useAnimatedReaction(
     () => props.height.get(),
     (next) => {

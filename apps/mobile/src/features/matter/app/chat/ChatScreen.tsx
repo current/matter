@@ -33,7 +33,8 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { CHAT_GROUND } from "./chatColors";
-import { ChatComposerDock, openingDockHeight } from "./ChatComposerDock";
+import { composerRestPadding } from "../composer/ComposerCard";
+import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { makeChatEndState } from "./ChatMotionHeight";
@@ -107,11 +108,13 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   const scrollMessageToEnd = (options: { readonly animated: boolean }) =>
     scrollToEnd(options.animated, false);
   const composerBottomInset = useComposerBottomInset();
-  // The dock measures itself on its first layout; until then the height it had before.
+  // The dock measures itself on its first layout; until then the height it had before, or what
+  // the question it opens on leaves of it.
   const [openingComposerHeight] = useState(() =>
     openingDockHeight(
       scopedThreadKey(thread.environmentId, thread.threadId),
       COMPOSER_COLLAPSED_CHROME + composerBottomInset,
+      shellAwaitsQuestion(shell) ? composerRestPadding(composerBottomInset) : null,
     ),
   );
   const contentInsetEndAdjustment = useSharedValue(openingComposerHeight);

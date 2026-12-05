@@ -125,7 +125,9 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
       : requests.approvals.length > 0 || requests.userInputs.length > 0;
   const working = threadRuntimeIsActive(shell?.runtime ?? null);
   const live = shell !== null && (working || awaitingUser);
-  const startedAt = shell?.latestRun?.startedAt ?? shell?.latestRun?.requestedAt ?? null;
+  // From the send, not the run's start: a run that first prepares its workspace would count up,
+  // then start again from 0 once it began.
+  const startedAt = shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null;
   // Kept while the row folds away, so it never redraws empty on its way out.
   const [shown, setShown] = useState<{
     readonly awaitingUser: boolean;

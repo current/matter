@@ -338,13 +338,15 @@ export function useComposerController(input: {
     }
     if (inFlightRef.current) return;
     inFlightRef.current = true;
+    // Asked before the press's own updates, so the read isn't queued behind their mount.
+    const flushed = input.editorRef.current?.flushPendingInput();
     // On the tap, with the press: waiting for the server would make it lag the release.
     tapHaptic();
     // An earlier send's release would drop this send's arrow before its run is reported.
     clearTimeout(runWaitRef.current);
     setAwaitingRun(true);
     setDispatching(true);
-    await input.editorRef.current?.flushPendingInput();
+    await flushed;
     const atSend = getComposerDraftSnapshot(draftKey);
     const stillSendable = () => {
       const current = getComposerDraftSnapshot(draftKey);
