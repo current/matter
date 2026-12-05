@@ -34,9 +34,54 @@ const listeners = new Set<() => void>();
 const turnThread = new Map<string, string>();
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let streamingId: string | null = null;
-/** Replies the user cut off; marked on the moment the runtime reports the interruption. */
-const cutTurns = new Set<string>();
+/** Replies the user cut off, and how much of each had been shown when they did. */
+const cutAt = new Map<string, number>();
 let wasInterrupted = false;
+
+// A reply's text arrives well before it is spoken, so the bubble shows it at a speaking pace
+// from when playback starts, as ChatGPT's does; a cut then ends where the voice stopped.
+const REVEAL_CHARS_PER_MS = 0.016;
+const REVEAL_LEAD_CHARS = 8;
+const REVEAL_TICK_MS = 100;
+/** How long a reply that stops playing keeps its shown length, for an interruption to land. */
+const REVEAL_SETTLE_MS = 300;
+const spokenFrom = new Map<string, number>();
+const shownChars = new Map<string, number>();
+const settlingUntil = new Map<string, number>();
+let revealTimer: ReturnType<typeof setInterval> | null = null;
+
+/** The prefix of a reply played so far, ending on a whole word. */
+function pacedLength(text: string, startedAt: number, now: number): number {
+  const target = REVEAL_LEAD_CHARS + (now - startedAt) * REVEAL_CHARS_PER_MS;
+  if (target >= text.length) return text.length;
+  const space = text.lastIndexOf(" ", Math.floor(target));
+  return space > 0 ? space : 0;
+}
+
+function replyText(turnId: string, text: string, streaming: boolean, now: number): string {
+  const cut = cutAt.get(turnId);
+  if (cut !== undefined) return text.slice(0, cut);
+  const startedAt = spokenFrom.get(turnId);
+  if (streaming) {
+    // Not spoken yet: the bubble waits for the voice.
+    if (startedAt === undefined) return "";
+    const length = pacedLength(text, startedAt, now);
+    shownChars.set(turnId, length);
+    return text.slice(0, length);
+  }
+  const settle = settlingUntil.get(turnId);
+  if (settle !== undefined && now < settle) return text.slice(0, shownChars.get(turnId) ?? 0);
+  return text;
+}
+
+function syncRevealTimer(needed: boolean) {
+  if (needed && revealTimer === null) {
+    revealTimer = setInterval(mirrorLiveTurns, REVEAL_TICK_MS);
+  } else if (!needed && revealTimer !== null) {
+    clearInterval(revealTimer);
+    revealTimer = null;
+  }
+}
 /** Your words while you are still saying them: one growing bubble, never saved. */
 let live: { readonly threadId: string; readonly text: string; readonly at: string } | null = null;
 
@@ -96,11 +141,23 @@ function mirrorLiveTurns() {
     last?.role === "assistant" && (state.phase === "thinking" || state.phase === "speaking")
       ? last.id
       : null;
+  const now = performance.now();
   let changed = streaming !== streamingId;
+  if (streamingId !== null && streaming !== streamingId && spokenFrom.has(streamingId)) {
+    settlingUntil.set(streamingId, now + REVEAL_SETTLE_MS);
+    setTimeout(mirrorLiveTurns, REVEAL_SETTLE_MS + 10);
+  }
   streamingId = streaming;
+  if (
+    streaming !== null &&
+    !spokenFrom.has(streaming) &&
+    (state.speaking || state.phase === "speaking")
+  )
+    spokenFrom.set(streaming, now);
   if (state.interrupted && !wasInterrupted) {
     const reply = state.recentTurns.findLast((turn) => turn.role === "assistant");
-    if (reply) cutTurns.add(reply.id);
+    if (reply && !cutAt.has(reply.id))
+      cutAt.set(reply.id, spokenFrom.has(reply.id) ? (shownChars.get(reply.id) ?? 0) : 0);
   }
   wasInterrupted = state.interrupted;
   const liveText = state.liveTranscript?.trim() ?? "";
@@ -117,8 +174,16 @@ function mirrorLiveTurns() {
     live = nextLive;
     changed = true;
   }
+  let revealing = false;
   for (const turn of state.recentTurns) {
-    if (turn.role === "briefing" || !turn.text.trim()) continue;
+    if (turn.role === "briefing") continue;
+    const text =
+      turn.role === "assistant"
+        ? replyText(turn.id, turn.text, turn.id === streaming, now)
+        : turn.text;
+    if (turn.role === "assistant" && text.length < turn.text.length && !cutAt.has(turn.id))
+      revealing = true;
+    if (!text.trim()) continue;
     let threadId = turnThread.get(turn.id);
     if (threadId === undefined) {
       // A turn said with no chat in scope stays out of every timeline, even one opened later.
@@ -129,15 +194,16 @@ function mirrorLiveTurns() {
     const message: TranscriptMessage = {
       id: `voice:${turn.id}`,
       role: turn.role,
-      text: turn.text,
+      text,
       at: new Date(turn.timestamp).toISOString(),
-      ...(cutTurns.has(turn.id) ? { cut: true as const } : {}),
+      ...(cutAt.has(turn.id) ? { cut: true as const } : {}),
     };
     if (put(threadId, message)) {
       changed = true;
       scheduleSave(threadId, message);
     }
   }
+  syncRevealTimer(revealing && streaming !== null);
   if (changed) {
     viewByThread.clear();
     notify();

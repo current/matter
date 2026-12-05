@@ -86,7 +86,7 @@ const VOICE_OVERLAY_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: "orb",
-    label: msg("Floating orb"),
+    label: msg("Floating card"),
     hint: msg("A card with captions, Mute and End above the Dock"),
   },
   {

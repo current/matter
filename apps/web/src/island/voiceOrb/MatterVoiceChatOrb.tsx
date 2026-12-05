@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "~/lib/utils";
@@ -16,7 +16,12 @@ import {
 import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
-import { useRunVoiceExceptionAction, useVoiceException } from "./useVoiceOverlaySnapshot";
+import {
+  useRunVoiceExceptionAction,
+  useVoiceException,
+  useVoicePresenceLabel,
+  voicePresence,
+} from "./useVoiceOverlaySnapshot";
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
 
@@ -54,6 +59,20 @@ export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThrea
   );
 }
 
+function subscribeReducedMotion(onChange: () => void) {
+  const query = matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
+
 function VoiceChatOrb(props: {
   readonly thread: VoiceAssistantThreadScope | null;
   readonly inFlow: boolean;
@@ -63,6 +82,7 @@ function VoiceChatOrb(props: {
   const view = useVoiceSessionView();
   const stateLabel = useVoiceSessionLabel(view);
   const orbStyle = useIslandSettings().voiceOrbStyle;
+  const reducedMotion = usePrefersReducedMotion();
   const { thread } = props;
   const hostThreadKey = thread ? voiceModeThreadKey(thread.environmentId, thread.threadId) : null;
   const exception = useVoiceException(view, hostThreadKey);
@@ -79,59 +99,70 @@ function VoiceChatOrb(props: {
     if (adopt && thread) setVoiceAssistantScopedThread(thread);
   }, [adopt, thread]);
   const runAction = useRunVoiceExceptionAction(view);
-  // The native runtime mutes by stopping capture, so a muted session is not a paused one.
-  const paused =
-    !state.handsFreeActive &&
-    !state.muted &&
-    view.state === "listening" &&
-    view.mode === "handsfree";
-  const label = paused ? gt({ context: "Voice Mode status" })`Paused` : stateLabel;
+  const presence = voicePresence(state, view);
+  const label = useVoicePresenceLabel(presence, stateLabel);
   useVoiceTabTitle(label);
-  // The orb says most states by itself; these ones need words to be told apart.
-  const showLabel = paused || view.muted || (view.mode === "ptt" && view.state === "listening");
+  // The orb says most states by itself; these need words, and under Reduce Motion every one does.
+  const showLabel =
+    reducedMotion ||
+    presence === "starting" ||
+    view.muted ||
+    (view.mode === "ptt" && view.state === "listening");
   const speaking = view.state === "speaking";
+  const orbAction = speaking
+    ? {
+        label: gt({ context: "verb, stops the spoken reply" })`Interrupt`,
+        run: bargeInVoiceAssistant,
+      }
+    : state.muted
+      ? { label: gt({ context: "verb, microphone" })`Unmute`, run: toggleVoiceAssistantMute }
+      : state.handsFreeActive
+        ? { label: gt`Pause listening`, run: toggleVoiceAssistantHandsFree }
+        : { label: gt`Resume listening`, run: toggleVoiceAssistantHandsFree };
   return (
     <div
       data-voice-chat-orb
       data-voice-state={view.state}
       className={cn(
-        "pointer-events-none flex flex-col items-center gap-2 pb-7",
+        "pointer-events-none flex flex-col items-center",
         props.inFlow ? "relative" : "absolute inset-x-0 bottom-full z-10",
       )}
     >
       <button
         type="button"
-        aria-label={
-          speaking
-            ? gt({ context: "verb, stops the spoken reply" })`Interrupt`
-            : state.handsFreeActive
-              ? gt`Pause listening`
-              : gt`Resume listening`
-        }
-        onClick={() => (speaking ? bargeInVoiceAssistant() : toggleVoiceAssistantHandsFree())}
+        aria-label={orbAction.label}
+        onClick={orbAction.run}
         className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <VoiceOrb style={orbStyle} state={voiceOrbState(view)} level={view.level} size={84} />
-      </button>
-      <p
-        data-voice-label
-        role={exception && exception.tone !== "neutral" ? undefined : "status"}
-        aria-live="polite"
-        // Sits in the room under the orb, so a label coming and going never moves it.
-        className={cn(
-          "absolute inset-x-0 bottom-2 text-center text-xs text-muted-foreground",
-          !showLabel && "sr-only",
-        )}
-      >
-        {label}
-      </p>
-      {exception ? (
-        <VoiceExceptionLine
-          exception={exception}
-          onAction={() => exception.action && runAction(exception.action.id)}
-          className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-1 ps-3 pe-1 shadow-sm"
+        <VoiceOrb
+          style={orbStyle}
+          state={presence === "paused" ? "muted" : voiceOrbState(view)}
+          level={view.level}
+          size={84}
         />
-      ) : null}
+      </button>
+      {/* A fixed room under the orb for the label or the line a state adds, so neither moves it. */}
+      <div className="relative flex h-11 w-full items-center justify-center">
+        {exception ? (
+          <VoiceExceptionLine
+            exception={exception}
+            singleLine
+            onAction={() => exception.action && runAction(exception.action.id)}
+            className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-1 ps-3 pe-1 shadow-sm"
+          />
+        ) : null}
+        <p
+          data-voice-label
+          role={exception && exception.tone !== "neutral" ? undefined : "status"}
+          aria-live="polite"
+          className={cn(
+            "text-center text-xs text-muted-foreground",
+            (!showLabel || exception) && "sr-only",
+          )}
+        >
+          {label}
+        </p>
+      </div>
     </div>
   );
 }
@@ -144,9 +175,8 @@ export function MatterVoiceComposerControls() {
     <div data-voice-composer-controls className="flex items-center gap-1.5">
       <VoiceMuteButton
         muted={state.muted}
-        disabled={!state.handsFreeActive && !state.muted}
+        disabled={state.phase === "error" || state.micBlocked}
         onToggle={toggleVoiceAssistantMute}
-        variant="bar"
         className="size-7"
       />
       <VoiceEndButton

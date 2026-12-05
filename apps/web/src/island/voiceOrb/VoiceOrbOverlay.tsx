@@ -44,8 +44,9 @@ export function VoiceOrbOverlay(props: {
         {snapshot.caption ? (
           <span
             data-voice-caption={snapshot.caption.role}
+            // One line, so a caption that grows never changes the card's height.
             className={cn(
-              "line-clamp-2 text-sm leading-snug",
+              "truncate text-sm leading-snug",
               snapshot.caption.role === "user" ? "text-muted-foreground" : "text-foreground",
             )}
           >
@@ -60,7 +61,7 @@ export function VoiceOrbOverlay(props: {
       data-voice-overlay
       data-voice-orb-state={snapshot.orbState}
       className={cn(
-        "pointer-events-auto flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2 rounded-3xl border border-border bg-popover p-2 pe-2.5 text-popover-foreground shadow-lg",
+        "pointer-events-auto flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2 rounded-3xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg",
         props.className,
       )}
     >
@@ -89,7 +90,8 @@ export function VoiceOrbOverlay(props: {
       {snapshot.exception ? (
         <VoiceExceptionLine
           exception={snapshot.exception}
-          className="ps-2"
+          singleLine
+          className="ps-1"
           onAction={() =>
             snapshot.exception?.action && props.onAction(snapshot.exception.action.id)
           }
