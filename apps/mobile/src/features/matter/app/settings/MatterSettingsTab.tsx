@@ -7,7 +7,7 @@ import { MachineScreen } from "../machines/MachineScreen";
 import { MachinesScreen } from "../machines/MachinesScreen";
 import { MaintenanceScreen } from "../machines/MaintenanceScreen";
 import { MatterConnectScreen } from "../machines/MatterConnectScreen";
-import { pageOptions, rootPageOptions } from "../navigation/matterScreenOptions";
+import { pageOptions, rootPageOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
 import { UsageScreen } from "../usage/UsageScreen";
 import { agentPages, type AgentPagesParamList } from "./agents/routes";
@@ -16,6 +16,7 @@ import { DeveloperScreen } from "./DeveloperScreen";
 import { scheduledPages, type ScheduledPagesParamList } from "./scheduled/routes";
 import { SettingsScreen } from "./SettingsScreen";
 import { systemPages, type SystemPagesParamList } from "./system/routes";
+import { pageSlideLayout } from "../navigation/PageSlideLayout";
 
 export type MatterSettingsStackParamList = {
   Settings: undefined;
@@ -43,13 +44,14 @@ export type MatterSettingsStack = typeof SettingsStack;
  */
 export function MatterSettingsTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   return (
     <SettingsEnvironmentFilterProvider open>
-      <SettingsStack.Navigator>
+      <SettingsStack.Navigator screenLayout={pageSlideLayout}>
         <SettingsStack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={rootPageOptions(gt`Settings`)}
+          options={rootPageOptions(gt`Settings`, large)}
         />
         <SettingsStack.Screen
           name="Machines"

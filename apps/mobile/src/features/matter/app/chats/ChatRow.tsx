@@ -29,6 +29,7 @@ import {
   useAccessibilityTextSize,
   useMatterGlyphScale,
   type MatterColorName,
+  type PageMargins,
 } from "../ui/tokens";
 import type { ChatRowActionSet, ChatRowState, ChatSwipeAction } from "./chatRowActions";
 import type { ChatsListEntry } from "./chatsTimeline";
@@ -69,7 +70,7 @@ interface ChatRowProps {
   readonly entry: ChatEntry;
   readonly project: EnvironmentProject | undefined;
   readonly selected: boolean;
-  readonly margin: number;
+  readonly margins: PageMargins;
   /** What the row sits on, so a swiped row covers its tiles. */
   readonly ground: ColorValue;
   /** A sidebar marks the open chat with an inset rounded highlight, as iPad sidebars do. */
@@ -185,7 +186,11 @@ function ChatRowView(props: ChatRowProps) {
       }}
       style={[
         styles.row,
-        { paddingLeft: props.margin, minHeight: compact ? 44 : 66, backgroundColor: props.ground },
+        {
+          paddingLeft: props.margins.left,
+          minHeight: compact ? 44 : 66,
+          backgroundColor: props.ground,
+        },
       ]}
     >
       {({ pressed }) => (
@@ -216,7 +221,7 @@ function ChatRowView(props: ChatRowProps) {
           <View
             style={[
               styles.body,
-              { paddingRight: props.margin },
+              { paddingRight: props.margins.right },
               props.entry.last || props.inset ? null : styles.separator,
             ]}
           >

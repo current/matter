@@ -26,10 +26,11 @@ import { MText } from "./MText";
 import {
   MatterColors,
   MatterSpace,
+  readableColumn,
   useAccessibilityTextSize,
-  useLayoutMargin,
   useMatterGlyphScale,
   useMatterTint,
+  usePageMargins,
 } from "./tokens";
 
 const ROW_PADDING = 16;
@@ -73,7 +74,7 @@ export function MSection(props: {
   /** Separators start after a 29pt icon tile, under the text, as in Settings. */
   readonly iconInset?: boolean;
 }) {
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const [textEdges, setTextEdges] = useState<Readonly<Record<string, number>>>({});
   const rows = Children.toArray(props.children)
     .filter(isValidElement)
@@ -85,7 +86,7 @@ export function MSection(props: {
     [],
   );
   return (
-    <View style={{ marginHorizontal: margin, marginBottom: MatterSpace.sectionGap }}>
+    <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
       {props.header ? (
         <MText
           variant="subheadline"

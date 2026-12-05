@@ -1,4 +1,4 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   useColorScheme,
   View,
+  type AccessibilityProps,
   type ColorValue,
 } from "react-native";
 import Animated, {
@@ -21,10 +22,15 @@ import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { composerCircleLook, type ComposerCircleKind } from "./composerLogic";
+import {
+  COMPOSER_CHIP_TEXT_MAX_SCALE,
+  composerCircleLook,
+  type ComposerCircleKind,
+} from "./composerLogic";
 import { useComposerMotion } from "./composerMotion";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
@@ -45,6 +51,8 @@ function ComposerMenu(props: {
   readonly onPick: (id: string) => void;
   readonly openOnLongPress?: boolean;
   readonly shrink?: boolean;
+  /** The button a tap opens the menu from, which the menu's host carries for VoiceOver. */
+  readonly accessibility?: AccessibilityProps;
   readonly children: ReactNode;
 }) {
   const dark = useColorScheme() === "dark";
@@ -57,7 +65,8 @@ function ComposerMenu(props: {
     [props.actions, dark],
   );
   return (
-    <MenuView
+    <AccessibleMenuView
+      {...props.accessibility}
       actions={actions}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress={props.openOnLongPress === true}
@@ -65,7 +74,7 @@ function ComposerMenu(props: {
       {...(props.shrink ? { style: styles.shrink } : {})}
     >
       {props.children}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 
@@ -112,13 +121,16 @@ export function ComposerPlus(props: {
   readonly onPick: (id: string) => void;
 }) {
   const gt = useGT();
+  const accessibility: AccessibilityProps = {
+    accessible: true,
+    accessibilityRole: "button",
+    accessibilityLabel: gt`Add`,
+    accessibilityHint: gt`Attach files or change the model and mode`,
+    accessibilityState: { disabled: props.disabled },
+  };
   const glyph = (
     <View
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={gt`Add`}
-      accessibilityHint={gt`Attach files or change the model and mode`}
-      accessibilityState={{ disabled: props.disabled }}
+      {...(props.disabled ? accessibility : null)}
       style={[
         styles.center,
         {
@@ -134,7 +146,7 @@ export function ComposerPlus(props: {
   );
   if (props.disabled) return glyph;
   return (
-    <ComposerMenu actions={props.actions} onPick={props.onPick}>
+    <ComposerMenu actions={props.actions} onPick={props.onPick} accessibility={accessibility}>
       {glyph}
     </ComposerMenu>
   );
@@ -158,13 +170,16 @@ export function ComposerQuietChip(props: {
 }) {
   const quietInk = useComposerQuietInk();
   const ink = props.ink ?? quietInk;
+  const accessibility: AccessibilityProps = {
+    accessible: true,
+    accessibilityRole: "button",
+    accessibilityLabel: props.accessibilityLabel,
+    accessibilityHint: props.accessibilityHint,
+    accessibilityState: { disabled: props.disabled },
+  };
   const content = (
     <View
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityHint={props.accessibilityHint}
-      accessibilityState={{ disabled: props.disabled }}
+      {...(props.disabled ? accessibility : null)}
       style={[styles.chip, { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : 1 }]}
     >
       {props.symbol ? (
@@ -179,16 +194,30 @@ export function ComposerQuietChip(props: {
         variant="subheadline"
         weight="500"
         numberOfLines={1}
-        maxFontSizeMultiplier={1.6}
+        maxFontSizeMultiplier={COMPOSER_CHIP_TEXT_MAX_SCALE}
         style={[styles.chipText, { color: ink }]}
       >
         {props.label}
       </MText>
+      {props.disabled ? null : (
+        // A pop-up button's indicator: the chip picks one value from its menu.
+        <MSymbol
+          name="chevron.up.chevron.down"
+          size={Math.round(props.metrics.smallGlyph * 0.7)}
+          weight="semibold"
+          tintColor={ink}
+        />
+      )}
     </View>
   );
   if (props.disabled) return content;
   return (
-    <ComposerMenu actions={props.actions} onPick={props.onPick} shrink>
+    <ComposerMenu
+      actions={props.actions}
+      onPick={props.onPick}
+      shrink
+      accessibility={accessibility}
+    >
       {content}
     </ComposerMenu>
   );
@@ -241,7 +270,7 @@ export function ComposerCompactChip(props: {
           weight="500"
           tabular
           numberOfLines={1}
-          maxFontSizeMultiplier={1.6}
+          maxFontSizeMultiplier={COMPOSER_CHIP_TEXT_MAX_SCALE}
           style={[styles.chipText, { color: quietInk }]}
         >
           {props.tokens}

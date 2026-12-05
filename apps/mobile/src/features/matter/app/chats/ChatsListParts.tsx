@@ -19,12 +19,18 @@ import {
 } from "../../../home/thread-undo-notice";
 import { matterTimelineSectionLabel } from "../../timeline/matterTimelineCopy";
 import { setMatterTimelineFold } from "../../timeline/matterTimelineFolds";
-import { GlassSurface } from "../ui/GlassSurface";
+import { GlassControl } from "../ui/GlassMaterial";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { NeedsYouBadge } from "../ui/NeedsYouBadge";
-import { MatterColors, MatterSpace, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useMatterGlyphScale,
+  useMatterTint,
+  type PageMargins,
+} from "../ui/tokens";
 import { chatRowTextInset } from "./ChatRow";
 import type { ChatsListEntry } from "./chatsTimeline";
 import type { useChatsFilter } from "./useChatsTimeline";
@@ -32,7 +38,7 @@ import type { useChatsFilter } from "./useChatsTimeline";
 /** A section's title, its chat count while folded (Needs you always counts), and its fold. */
 export function ChatsSectionHeader(props: {
   readonly entry: Extract<ChatsListEntry, { type: "section" }>;
-  readonly margin: number;
+  readonly margins: PageMargins;
   readonly nowMs: number;
 }) {
   const gt = useGT();
@@ -78,7 +84,10 @@ export function ChatsSectionHeader(props: {
       ) : null}
     </>
   );
-  const style = [styles.section, { paddingHorizontal: props.margin }];
+  const style = [
+    styles.section,
+    { paddingLeft: props.margins.left, paddingRight: props.margins.right },
+  ];
   if (!section.foldable) return <View style={style}>{content}</View>;
   return (
     <Pressable
@@ -102,7 +111,7 @@ export function ShowMoreRow(props: {
   readonly hidden: number;
   readonly loading: boolean;
   readonly failed: boolean;
-  readonly margin: number;
+  readonly margins: PageMargins;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -116,8 +125,8 @@ export function ShowMoreRow(props: {
       style={({ pressed }) => [
         styles.more,
         {
-          paddingLeft: chatRowTextInset(props.margin),
-          paddingRight: props.margin,
+          paddingLeft: chatRowTextInset(props.margins.left),
+          paddingRight: props.margins.right,
           opacity: pressed ? 0.6 : 1,
         },
       ]}
@@ -226,7 +235,10 @@ export function useChatsFilterMenu(filter: ChatsFilter) {
  * Which chats the list shows, as a native pull-down: every chat, one project, one machine.
  * Mail's "Filtered by" in words, so the list says what it leaves out.
  */
-export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly margin: number }) {
+export function ChatsFilterLine(props: {
+  readonly filter: ChatsFilter;
+  readonly margins: PageMargins;
+}) {
   const gt = useGT();
   const tint = useMatterTint();
   const glyph = useMatterGlyphScale();
@@ -236,7 +248,12 @@ export function ChatsFilterLine(props: { readonly filter: ChatsFilter; readonly 
   const name = filter.active ? chatsFilterName(filter) : gt`All Chats`;
   const color = filter.active ? tint : MatterColors.secondaryLabel;
   return (
-    <View style={[styles.filterLine, { paddingHorizontal: props.margin }]}>
+    <View
+      style={[
+        styles.filterLine,
+        { paddingLeft: props.margins.left, paddingRight: props.margins.right },
+      ]}
+    >
       <MenuView
         actions={actions}
         title={gt`Show Chats From`}
@@ -294,6 +311,8 @@ function undoMessage(
       : gt`Unpinned chat`;
 }
 
+const UNDO_HEIGHT = 50;
+
 /**
  * The undo for an archive, snooze or unpin: a glass capsule over the list's foot for five
  * seconds, as Mail offers Undo after a swipe.
@@ -316,37 +335,32 @@ export function ChatsUndoNotice(props: { readonly bottom: number; readonly margi
       pointerEvents="box-none"
       style={[styles.noticeSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
     >
-      {/* Glass alone vanishes on the drawer's light ground; a soft shadow lifts it off the list. */}
-      <View style={styles.undoLift}>
-        <GlassSurface style={styles.undo} interactive>
-          {/* Clear glass over rows of text reads as more text, so the capsule is opaque inside its rim. */}
-          <View pointerEvents="none" style={styles.undoBacking} />
-          <View accessible accessibilityLabel={message} style={styles.undoText}>
-            <MText variant="subheadline" weight="600" numberOfLines={2}>
-              {message}
-            </MText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void notice.undo()}
-            style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <MText variant="subheadline" weight="600" style={{ color: tint }}>
-              {gt`Undo`}
-            </MText>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Dismiss`}
-            onPress={() => {
-              if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
-            }}
-            style={styles.undoClose}
-          >
-            <MSymbol name="xmark" size={13} weight="semibold" color="secondaryLabel" />
-          </Pressable>
-        </GlassSurface>
-      </View>
+      <GlassControl radius={UNDO_HEIGHT / 2} style={styles.undo}>
+        <View accessible accessibilityLabel={message} style={styles.undoText}>
+          <MText variant="subheadline" weight="600" numberOfLines={2}>
+            {message}
+          </MText>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void notice.undo()}
+          style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <MText variant="subheadline" weight="600" style={{ color: tint }}>
+            {gt`Undo`}
+          </MText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Dismiss`}
+          onPress={() => {
+            if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
+          }}
+          style={styles.undoClose}
+        >
+          <MSymbol name="xmark" size={13} weight="semibold" color="secondaryLabel" />
+        </Pressable>
+      </GlassControl>
     </Animated.View>
   );
 }
@@ -379,23 +393,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   noticeSlot: { position: "absolute", left: 0, right: 0 },
-  undoLift: {
-    borderRadius: 25,
-    borderCurve: "continuous",
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.1)",
-  },
   undo: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 50,
+    minHeight: UNDO_HEIGHT,
     paddingLeft: 20,
     paddingRight: 4,
-    borderRadius: 25,
-    borderCurve: "continuous",
-  },
-  undoBacking: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: MatterColors.groupedCell,
   },
   undoText: { flex: 1, minWidth: 0, paddingVertical: 8 },
   undoButton: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 12 },

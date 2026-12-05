@@ -1,5 +1,12 @@
 import { useGT } from "gt-react-native";
+import { useMemo, type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  SafeAreaFrameContext,
+  SafeAreaInsetsContext,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
@@ -13,33 +20,40 @@ import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { PullRequestScreen } from "../pullRequests/PullRequestScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
 import { pullRequestPages } from "../pullRequests/routes";
+import { SearchScreen } from "../search/SearchScreen";
 import { MatterSettingsTab } from "../settings/MatterSettingsTab";
 import { MatterTasksTab } from "../tasks/routes";
-import { useLayoutMargin } from "../ui/tokens";
+import { usePageMargins } from "../ui/tokens";
 import { UsageScreen } from "../usage/UsageScreen";
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { createMatterShellNavigator } from "./createMatterShellNavigator";
 import { isRegularShell } from "./regularShell";
 import { useMatterNavigationMode } from "./matterNavigationStore";
+import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 import type {
   ChatsStackParamList,
   MatterShellParamList,
   PullRequestsStackParamList,
+  SearchStackParamList,
   UsageStackParamList,
 } from "./matterRoutes";
-import { pageOptions, rootPageOptions } from "./matterScreenOptions";
+import { pageOptions, rootPageOptions, useLargeTitle } from "./matterScreenOptions";
+import { pageSlideLayout } from "./PageSlideLayout";
+import { ShellSideInsetsContext } from "./shellChrome";
 
 const Shell = createMatterShellNavigator<MatterShellParamList>();
 const ChatsStack = createV5StackNavigator<ChatsStackParamList>();
 const PullRequestsStack = createV5StackNavigator<PullRequestsStackParamList>();
 const UsageStack = createV5StackNavigator<UsageStackParamList>();
+const SearchStack = createV5StackNavigator<SearchStackParamList>();
 
 /** The drawer's list as a page of its own: search, then every chat. */
 function ChatsList() {
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   return (
     <ChatsScreen
       header={
-        <View style={[styles.search, { paddingHorizontal: margin }]}>
+        <View style={[styles.search, { paddingLeft: margins.left, paddingRight: margins.right }]}>
           <ChatsSearchCapsule />
         </View>
       }
@@ -49,15 +63,20 @@ function ChatsList() {
 
 function ChatsTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   return (
-    <ChatsStack.Navigator>
-      <ChatsStack.Screen name="Chats" component={ChatsList} options={rootPageOptions(gt`Chats`)} />
-      {pullRequestPages(ChatsStack, gt)}
-      {archivePages(ChatsStack, gt)}
+    <ChatsStack.Navigator screenLayout={pageSlideLayout}>
+      <ChatsStack.Screen
+        name="Chats"
+        component={ChatsList}
+        options={rootPageOptions(gt`Chats`, large)}
+      />
+      {pullRequestPages(ChatsStack, gt, large)}
+      {archivePages(ChatsStack, gt, large)}
       <ChatsStack.Screen
         name="Usage"
         component={UsageScreen}
-        options={{ ...pageOptions(gt`Usage`), headerLargeTitle: true }}
+        options={{ ...pageOptions(gt`Usage`), headerLargeTitle: large }}
       />
     </ChatsStack.Navigator>
   );
@@ -65,12 +84,13 @@ function ChatsTab() {
 
 function PullRequestsTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   return (
-    <PullRequestsStack.Navigator>
+    <PullRequestsStack.Navigator screenLayout={pageSlideLayout}>
       <PullRequestsStack.Screen
         name="PullRequests"
         component={PullRequestsScreen}
-        options={rootPageOptions(gt`Pull Requests`)}
+        options={rootPageOptions(gt`Pull Requests`, large)}
       />
       <PullRequestsStack.Screen
         name="PullRequest"
@@ -83,14 +103,59 @@ function PullRequestsTab() {
 
 function UsageTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   return (
-    <UsageStack.Navigator>
+    <UsageStack.Navigator screenLayout={pageSlideLayout}>
       <UsageStack.Screen
         name="Usage"
         component={UsageScreen}
-        options={rootPageOptions(gt`Usage`)}
+        options={rootPageOptions(gt`Usage`, large)}
       />
     </UsageStack.Navigator>
+  );
+}
+
+function SearchTab() {
+  const gt = useGT();
+  const large = useLargeTitle();
+  return (
+    <SearchStack.Navigator screenLayout={pageSlideLayout}>
+      <SearchStack.Screen
+        name="Search"
+        component={SearchScreen}
+        options={rootPageOptions(gt`Search`, large)}
+      />
+    </SearchStack.Navigator>
+  );
+}
+
+/**
+ * The shell's own safe area, beside the sides it keeps clear (the iPhone Duo's bar, a landscape
+ * sensor housing). They come from the native metrics: UIKit can move the Duo's bar without telling
+ * the screen's safe-area provider. A nested SafeAreaProvider would measure the shell, but it hides
+ * the app from accessibility once a chat opens (XCTest finds no window).
+ */
+function ShellSafeArea(props: { readonly children: ReactNode }) {
+  const provided = useSafeAreaInsets();
+  const frame = useSafeAreaFrame();
+  const { top, bottom, left, right } = useNativeLayoutMetrics()?.safeArea ?? provided;
+  const sides = useMemo(() => ({ left, right }), [left, right]);
+  const shellInsets = useMemo(() => ({ top, bottom, left: 0, right: 0 }), [top, bottom]);
+  const shellFrame = useMemo(
+    () => ({
+      x: frame.x + left,
+      y: frame.y,
+      width: frame.width - left - right,
+      height: frame.height,
+    }),
+    [frame, left, right],
+  );
+  return (
+    <ShellSideInsetsContext value={sides}>
+      <SafeAreaFrameContext value={shellFrame}>
+        <SafeAreaInsetsContext value={shellInsets}>{props.children}</SafeAreaInsetsContext>
+      </SafeAreaFrameContext>
+    </ShellSideInsetsContext>
   );
 }
 
@@ -105,80 +170,93 @@ export function MatterShell() {
   const design = useMatterDesignMachines();
   const mode = useMatterNavigationMode();
   const needsYou = useMatterNeedsYouCount();
-  const wide = isRegularShell(useWindowDimensions().width);
+  const wide = isRegularShell(useWindowDimensions());
+  const layout = useShellLayout();
+  const tabletop = useTabletopDeck() > 0;
   // The stored choice is read in a moment; until then the shell waits rather than flip.
   if (!mode.loaded) return null;
   const tabs = !wide && mode.value === "tabs";
   return (
-    <Shell.Navigator sidebar={<MatterDrawer />} tabs={tabs}>
-      <Shell.Screen
-        name="HomeTab"
-        component={HomeScreen}
-        options={{ title: gt`Home`, icon: "house", selectedIcon: "house.fill", home: true }}
-      />
-      {tabs ? (
+    <ShellSafeArea>
+      <Shell.Navigator sidebar={<MatterDrawer />} tabs={tabs}>
         <Shell.Screen
-          name="ChatsTab"
-          component={ChatsTab}
+          name="HomeTab"
+          component={HomeScreen}
+          options={{ title: gt`Home`, icon: "house", selectedIcon: "house.fill", home: true }}
+        />
+        {tabs ? (
+          <Shell.Screen
+            name="ChatsTab"
+            component={ChatsTab}
+            options={{
+              title: gt`Chats`,
+              icon: "bubble.left.and.bubble.right",
+              selectedIcon: "bubble.left.and.bubble.right.fill",
+              badge: needsYou,
+            }}
+          />
+        ) : null}
+        <Shell.Screen
+          name="TasksTab"
+          component={MatterTasksTab}
           options={{
-            title: gt`Chats`,
-            icon: "bubble.left.and.bubble.right",
-            selectedIcon: "bubble.left.and.bubble.right.fill",
-            badge: needsYou,
+            title: gt`Tasks`,
+            icon: "list.bullet.clipboard",
+            selectedIcon: "list.bullet.clipboard.fill",
           }}
         />
-      ) : null}
-      <Shell.Screen
-        name="TasksTab"
-        component={MatterTasksTab}
-        options={{
-          title: gt`Tasks`,
-          icon: "list.bullet.clipboard",
-          selectedIcon: "list.bullet.clipboard.fill",
-        }}
-      />
-      {design.machines.length > 0 ? (
+        {design.machines.length > 0 ? (
+          <Shell.Screen
+            name="CanvasTab"
+            component={MatterCanvasTab}
+            options={{
+              title: gt`Canvas`,
+              icon: "square.on.square.dashed",
+              selectedIcon: "square.on.square",
+            }}
+          />
+        ) : null}
+        {tabs ? null : (
+          <Shell.Screen
+            name="PullRequestsTab"
+            component={PullRequestsTab}
+            options={{ title: gt`Pull Requests`, icon: PullRequestGlyph.pullRequest }}
+          />
+        )}
+        {tabs ? null : (
+          <Shell.Screen
+            name="UsageTab"
+            component={UsageTab}
+            options={{ title: gt`Usage`, icon: "gauge.with.dots.needle.33percent" }}
+          />
+        )}
+        {tabs ? null : (
+          <Shell.Screen
+            name="ArchivedTab"
+            component={MatterArchivedTab}
+            options={{
+              title: gt({ context: "page title, settled chats" })`Settled`,
+              icon: "archivebox",
+            }}
+          />
+        )}
         <Shell.Screen
-          name="CanvasTab"
-          component={MatterCanvasTab}
-          options={{
-            title: gt`Canvas`,
-            icon: "square.on.square.dashed",
-            selectedIcon: "square.on.square",
-          }}
+          name="SettingsTab"
+          component={MatterSettingsTab}
+          options={{ title: gt`Settings`, icon: "gearshape", selectedIcon: "gearshape.fill" }}
         />
-      ) : null}
-      {tabs ? null : (
-        <Shell.Screen
-          name="PullRequestsTab"
-          component={PullRequestsTab}
-          options={{ title: gt`Pull Requests`, icon: PullRequestGlyph.pullRequest }}
-        />
-      )}
-      {tabs ? null : (
-        <Shell.Screen
-          name="UsageTab"
-          component={UsageTab}
-          options={{ title: gt`Usage`, icon: "gauge.with.dots.needle.33percent" }}
-        />
-      )}
-      {tabs ? null : (
-        <Shell.Screen
-          name="ArchivedTab"
-          component={MatterArchivedTab}
-          options={{
-            title: gt({ context: "page title, settled chats" })`Settled`,
-            icon: "archivebox",
-          }}
-        />
-      )}
-      <Shell.Screen
-        name="SettingsTab"
-        component={MatterSettingsTab}
-        options={{ title: gt`Settings`, icon: "gearshape", selectedIcon: "gearshape.fill" }}
-      />
-    </Shell.Navigator>
+        {/* Search is a page of its own beside a sidebar, over the deck, and as a tab of the Duo's
+            vertical bar; elsewhere it opens over the shell. */}
+        {layout.split || tabletop || (layout.rail !== null && !tabs) ? (
+          <Shell.Screen
+            name="SearchTab"
+            component={SearchTab}
+            options={{ title: gt`Search`, icon: "magnifyingglass" }}
+          />
+        ) : null}
+      </Shell.Navigator>
+    </ShellSafeArea>
   );
 }
 
-const styles = StyleSheet.create({ search: { paddingBottom: 8 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, search: { paddingBottom: 8 } });

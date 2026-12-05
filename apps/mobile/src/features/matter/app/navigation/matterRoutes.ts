@@ -53,6 +53,11 @@ export type MatterShellParamList = {
   UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
   /** Archived chats, with Hidden below; the drawer's row (under the Tab Bar, Chats' More menu). */
   ArchivedTab: NavigatorScreenParams<ArchivePagesParamList> | undefined;
+  /**
+   * Search on the Duo's inner display: the page half, or above the tabletop deck. Elsewhere it
+   * pushes over the shell.
+   */
+  SearchTab: NavigatorScreenParams<SearchStackParamList> | undefined;
   // No `| undefined` on a stack a link enters below its root: the linking config's nested
   // `initialRouteName` is only typed for a plain NavigatorScreenParams.
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;

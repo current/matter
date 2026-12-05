@@ -4,7 +4,6 @@ import {
   runOnJS,
   useAnimatedReaction,
   useReducedMotion,
-  withSpring,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
@@ -12,19 +11,19 @@ import { runOnUISync } from "react-native-worklets";
 
 import { withSteadyClock } from "../ui/steadyClock";
 
-import { DRAWER_REDUCED_TIMING, DRAWER_TAP_SPRING } from "./drawerMotion";
+import { DRAWER_REDUCED_TIMING, withTapSpring } from "./drawerMotion";
 
 /** The tap's spring to `target`, on a steady clock: a page mounting as it starts waits it out. */
-function tapSettle(target: number, reducedMotion: boolean): number {
+function tapSettle(target: number, reducedMotion: boolean, done?: () => void): number {
   "worklet";
   return withSteadyClock(
-    reducedMotion
-      ? withTiming(target, DRAWER_REDUCED_TIMING)
-      : withSpring(target, DRAWER_TAP_SPRING),
+    reducedMotion ? withTiming(target, DRAWER_REDUCED_TIMING, done) : withTapSpring(target, done),
   );
 }
 
 export interface DrawerMotion {
+  /** The phone's drawer under the page, or the pinned sidebar folding to its icon rail. */
+  readonly kind: "drawer" | "sidebar";
   readonly offset: SharedValue<number>;
   readonly width: number;
   readonly reducedMotion: boolean;
@@ -56,12 +55,25 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
     if (Math.abs(offset.get() - openWidth.current) < 0.5) offset.set(width);
     openWidth.current = width;
   }, [offset, width]);
+  // Where the last tap sent the drawer, until it gets there or a drag takes it over: a second tap
+  // turns it back on its way, on whichever side of halfway it is.
+  const heading = useRef<{ readonly open: boolean } | null>(null);
   const settle = (open: boolean) => {
-    const target = open ? width : 0;
+    const sent = { open };
+    heading.current = sent;
+    const ended = () => {
+      if (heading.current === sent) heading.current = null;
+    };
     if (open) void KeyboardController.dismiss();
-    offset.set(tapSettle(target, reducedMotion));
+    offset.set(
+      tapSettle(open ? width : 0, reducedMotion, () => {
+        "worklet";
+        runOnJS(ended)();
+      }),
+    );
   };
   return {
+    kind: "drawer",
     offset,
     width,
     reducedMotion,
@@ -73,6 +85,6 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
         "worklet";
         requestAnimationFrame(() => offset.set(tapSettle(0, reducedMotion)));
       }),
-    toggle: () => settle(offset.get() < width / 2),
+    toggle: () => settle(!(heading.current?.open ?? offset.get() >= width / 2)),
   };
 }

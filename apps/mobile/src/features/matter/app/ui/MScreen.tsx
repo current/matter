@@ -3,7 +3,7 @@ import type { RefreshControlProps } from "react-native";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 
-import { MatterColors } from "./tokens";
+import { MatterColors, useUnderBarReach } from "./tokens";
 
 /**
  * A grouped screen that scrolls under its glass bar. `automatic` insets let the native large title
@@ -14,6 +14,7 @@ export function MGroupedScreen(props: {
   readonly refreshControl?: ReactElement<RefreshControlProps>;
   readonly keyboard?: boolean;
 }) {
+  const reach = useUnderBarReach();
   return (
     <NativeScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -21,8 +22,8 @@ export function MGroupedScreen(props: {
       keyboardShouldPersistTaps={props.keyboard ? "handled" : undefined}
       keyboardDismissMode={props.keyboard ? "interactive" : undefined}
       refreshControl={props.refreshControl}
-      style={{ flex: 1, backgroundColor: MatterColors.groupedBackground }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 24 }}
+      style={[{ flex: 1, backgroundColor: MatterColors.groupedBackground }, reach.frame]}
+      contentContainerStyle={[{ paddingTop: 8, paddingBottom: 24 }, reach.content]}
     >
       {props.children}
     </NativeScrollView>

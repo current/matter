@@ -24,9 +24,10 @@ import { MText } from "../ui/MText";
 import {
   MatterColors,
   MatterSpace,
-  useLayoutMargin,
+  readableColumn,
   useMatterTint,
   useMatterTintFill,
+  usePageMargins,
 } from "../ui/tokens";
 import { MatterConnectSection } from "./MatterConnectSection";
 
@@ -43,10 +44,15 @@ export function MatterPairingForm(props: {
   /** Adds the pairing as another route to this machine; pairing a different machine fails. */
   readonly routeFor?: EnvironmentId;
   readonly onPaired: () => void;
+  /**
+   * Lays the form across the iPhone Duo's two halves, held as a book: the scanner on the left
+   * half, the fields on the right. `start` and `end` are the crease's edges in the page.
+   */
+  readonly spread?: { readonly start: number; readonly end: number } | null;
 }) {
   const gt = useGT();
   const navigation = useMatterNavigation();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const routePairingUrl = props.pairingUrl?.trim() ?? "";
   const [initial] = useState(() => parsePairingUrl(routePairingUrl));
   const [host, setHost] = useState(initial.host);
@@ -163,61 +169,63 @@ export function MatterPairingForm(props: {
     edit();
   };
 
-  return (
-    <>
-      <View style={{ marginHorizontal: margin, marginBottom: MatterSpace.sectionGap }}>
-        <Pressable
-          accessibilityRole={cameraActive ? undefined : "button"}
-          accessibilityLabel={cameraActive ? gt`QR code scanner` : gt`Scan QR code`}
-          accessibilityHint={
-            cameraActive ? undefined : gt`Uses the camera to read the code Matter shows`
-          }
-          disabled={cameraActive}
-          onPress={() => void scanPress()}
-          style={[styles.scan, cameraActive ? styles.scanLive : null]}
-        >
+  const scanner = (
+    <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
+      <Pressable
+        accessibilityRole={cameraActive ? undefined : "button"}
+        accessibilityLabel={cameraActive ? gt`QR code scanner` : gt`Scan QR code`}
+        accessibilityHint={
+          cameraActive ? undefined : gt`Uses the camera to read the code Matter shows`
+        }
+        disabled={cameraActive}
+        onPress={() => void scanPress()}
+        style={[styles.scan, cameraActive ? styles.scanLive : null]}
+      >
+        {cameraActive ? (
+          <CameraView
+            active
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onBarcodeScanned={onScan}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <View pointerEvents="none" style={styles.scanContent}>
           {cameraActive ? (
-            <CameraView
-              active
-              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={onScan}
-              style={StyleSheet.absoluteFill}
+            <View style={styles.reticle} />
+          ) : (
+            <MSymbol
+              name={scanned ? "checkmark.circle.fill" : "qrcode.viewfinder"}
+              size={44}
+              weight="light"
+              tintColor={scanned ? MatterColors.green : tint}
             />
-          ) : null}
-          <View pointerEvents="none" style={styles.scanContent}>
-            {cameraActive ? (
-              <View style={styles.reticle} />
-            ) : (
-              <MSymbol
-                name={scanned ? "checkmark.circle.fill" : "qrcode.viewfinder"}
-                size={44}
-                weight="light"
-                tintColor={scanned ? MatterColors.green : tint}
-              />
-            )}
-            <MText
-              variant="headline"
-              align="center"
-              color={cameraActive ? undefined : "label"}
-              style={[styles.scanTitle, cameraActive ? styles.liveTitle : null]}
-            >
-              {cameraActive
-                ? gt`Point at the QR code`
-                : scanned
-                  ? gt`Code scanned`
-                  : gt`Scan QR Code`}
-            </MText>
-            <MText
-              variant="footnote"
-              align="center"
-              color={cameraActive ? undefined : "secondaryLabel"}
-              style={cameraActive ? styles.liveCaption : null}
-            >
-              {gt`On your Mac: Matter → Settings → Sharing & access`}
-            </MText>
-          </View>
-        </Pressable>
-      </View>
+          )}
+          <MText
+            variant="headline"
+            align="center"
+            color={cameraActive ? undefined : "label"}
+            style={[styles.scanTitle, cameraActive ? styles.liveTitle : null]}
+          >
+            {cameraActive
+              ? gt`Point at the QR code`
+              : scanned
+                ? gt`Code scanned`
+                : gt`Scan QR Code`}
+          </MText>
+          <MText
+            variant="footnote"
+            align="center"
+            color={cameraActive ? undefined : "secondaryLabel"}
+            style={cameraActive ? styles.liveCaption : null}
+          >
+            {gt`On your Mac: Matter → Settings → Sharing & access`}
+          </MText>
+        </View>
+      </Pressable>
+    </View>
+  );
+  const fields = (
+    <>
       <MSection
         header={gt`Enter Manually`}
         footer={
@@ -254,6 +262,22 @@ export function MatterPairingForm(props: {
       {props.routeFor ? null : <MatterConnectSection />}
     </>
   );
+  if (!props.spread) {
+    return (
+      <>
+        {scanner}
+        {fields}
+      </>
+    );
+  }
+  return (
+    <View style={styles.spread}>
+      <View style={{ width: props.spread.start }}>{scanner}</View>
+      <View style={[styles.spreadPage, { marginLeft: props.spread.end - props.spread.start }]}>
+        {fields}
+      </View>
+    </View>
+  );
 }
 
 function FieldRow(props: {
@@ -289,6 +313,8 @@ function FieldRow(props: {
 }
 
 const styles = StyleSheet.create({
+  spread: { flexDirection: "row", alignItems: "flex-start" },
+  spreadPage: { flex: 1 },
   scan: {
     height: SCAN_HEIGHT,
     borderRadius: MatterSpace.groupRadius,

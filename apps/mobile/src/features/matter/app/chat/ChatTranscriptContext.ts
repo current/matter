@@ -14,6 +14,8 @@ export interface ChatTranscriptValue {
   readonly margin: number;
   /** The readable column's width: the screen less its margins, capped on wide screens. */
   readonly columnWidth: number;
+  /** How far a reply's wide table scrolls past the column on each side: to the page's edges. */
+  readonly tableBleed: number;
   readonly markdownStyle: NativeMarkdownTextStyle;
   readonly links: Pick<
     SelectableMarkdownTextProps,

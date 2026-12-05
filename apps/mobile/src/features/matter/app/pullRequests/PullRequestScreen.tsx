@@ -48,8 +48,8 @@ import { MText } from "../ui/MText";
 import {
   MatterColors,
   useAccessibilityTextSize,
-  useLayoutMargin,
   useMatterGlyphScale,
+  usePageMargins,
   type MatterColorName,
 } from "../ui/tokens";
 import {
@@ -282,7 +282,7 @@ function PullRequestHeader(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const scale = useMatterGlyphScale();
   const { pr } = props;
   const state = pullRequestVisualState(pr);
@@ -291,7 +291,9 @@ function PullRequestHeader(props: {
   const author = pr.author?.login ?? gt`Unknown author`;
   const updated = relativeTime(pr.updatedAt, props.now, m);
   return (
-    <View style={[styles.header, { paddingHorizontal: margin + 16 }]}>
+    <View
+      style={[styles.header, { paddingLeft: margins.left + 16, paddingRight: margins.right + 16 }]}
+    >
       <View
         accessible
         accessibilityLabel={`${stateLabel}, ${pr.repository} #${pr.number}`}

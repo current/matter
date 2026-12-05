@@ -55,9 +55,12 @@ export function parentsWaitingOnChildren(items: ReadonlyArray<MatterThreadItem>)
   return parents;
 }
 
-function rowDetail(item: MatterThreadItem): string {
+/** Provider · project · branch; under its project's header, without the project. */
+export function chatRowDetail(item: MatterThreadItem, withProject = true): string {
   const branch = item.branch ? shortTimelineBranchLabel(item.branch, item.projectName) : null;
-  return [item.providerName, item.projectName, branch].filter(Boolean).join(" · ");
+  return [item.providerName, withProject ? item.projectName : null, branch]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
@@ -82,7 +85,7 @@ export function chatEntryFor(
       nowMs: options.nowMs,
     }),
     compact: options.compact,
-    detail: rowDetail(item),
+    detail: chatRowDetail(item),
     last: options.last,
   };
 }

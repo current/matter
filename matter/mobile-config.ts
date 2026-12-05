@@ -164,6 +164,13 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
       icon: MATTER_IOS_ICON,
       infoPlist: {
         ...infoPlist,
+        // Either half of an iPhone Duo can rest on the table: with the top half down the device
+        // is upside down, and the app must turn with it.
+        UISupportedInterfaceOrientations: [
+          ...((infoPlist.UISupportedInterfaceOrientations as ReadonlyArray<string> | undefined) ??
+            []),
+          "UIInterfaceOrientationPortraitUpsideDown",
+        ],
         // On-device Apple Speech is Voice Mode's fallback when the server has no Deepgram key.
         NSSpeechRecognitionUsageDescription:
           "Allow Matter to transcribe your voice on this device when your server can't.",

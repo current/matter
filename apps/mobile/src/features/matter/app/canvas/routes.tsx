@@ -2,12 +2,18 @@ import type { NativeStackNavigationOptions } from "@react-navigation/native-stac
 import { useGT } from "gt-react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
-import { pageOptions, rootPageOptions, sheetOptions } from "../navigation/matterScreenOptions";
+import {
+  pageOptions,
+  rootPageOptions,
+  sheetOptions,
+  useLargeTitle,
+} from "../navigation/matterScreenOptions";
 import { CanvasScreen } from "./CanvasScreen";
 import { CommentSheetScreen } from "./CommentSheetScreen";
 import { CommentsScreen } from "./CommentsScreen";
 import { FrameScreen } from "./FrameScreen";
 import { WorkScreen } from "./WorkScreen";
+import { pageSlideLayout } from "../navigation/PageSlideLayout";
 
 export type CanvasWorkParams = {
   readonly environmentId: string;
@@ -52,17 +58,18 @@ const CanvasStack = createV5StackNavigator<MatterCanvasStackParamList>();
 /** The Canvas section's stack: works, a work's frames, a frame, its comments. */
 export function MatterCanvasTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   return (
-    <CanvasStack.Navigator>
+    <CanvasStack.Navigator screenLayout={pageSlideLayout}>
       <CanvasStack.Screen
         name="Canvas"
         component={CanvasScreen}
-        options={rootPageOptions(gt`Canvas`)}
+        options={rootPageOptions(gt`Canvas`, large)}
       />
       <CanvasStack.Screen
         name="CanvasWork"
         component={WorkScreen}
-        options={({ route }) => rootPageOptions(route.params.title)}
+        options={({ route }) => rootPageOptions(route.params.title, large)}
       />
       <CanvasStack.Screen
         name="CanvasFrame"

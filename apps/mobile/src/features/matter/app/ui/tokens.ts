@@ -1,6 +1,8 @@
 import { PlatformColor, useWindowDimensions, type ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { layoutMarginForWidth, readableTint } from "./metrics";
 
@@ -14,6 +16,8 @@ export const MatterColors = {
   background: PlatformColor("systemBackground"),
   groupedBackground: PlatformColor("systemGroupedBackground"),
   groupedCell: PlatformColor("secondarySystemGroupedBackground"),
+  /** The sidebar's ground, as UIKit's sidebars take it. */
+  sidebar: PlatformColor("secondarySystemBackground"),
   separator: PlatformColor("separator"),
   fill: PlatformColor("tertiarySystemFill"),
   secondaryFill: PlatformColor("quaternarySystemFill"),
@@ -74,6 +78,88 @@ export const MatterSpace = {
  */
 export function emptyPageTop(windowHeight: number): number {
   return Math.max(24, Math.round(windowHeight / 2 - 160));
+}
+
+/** Onboarding and empty states keep to this measure at any width, as a form sheet's content does. */
+export const READABLE_COLUMN = 480;
+
+/**
+ * The transcript's measure, which grouped pages keep their sections to. Every page on the iPhone
+ * Duo fills it (beside the icon rail its page is 799pt), so the words start under the title, which
+ * iOS 26 sets on the bar's leading edge at regular width; iPad centres it in wider pages.
+ */
+export const PAGE_COLUMN = 780;
+
+/**
+ * A grouped page's column: `PAGE_COLUMN` wide at most, plus its margins, centred in a wider page.
+ * `inset` pads its content further in, as a section header's text sits over its rows' text.
+ */
+export function readableColumn(margins: PageMargins, inset = 0) {
+  return {
+    width: "100%",
+    maxWidth: PAGE_COLUMN + margins.left + margins.right,
+    alignSelf: "center",
+    paddingLeft: margins.left + inset,
+    paddingRight: margins.right + inset,
+  } as const;
+}
+
+export interface PageMargins {
+  readonly left: number;
+  readonly right: number;
+}
+
+/**
+ * A list's side margins: UIKit's layout margin, but none beside the iPhone Duo's vertical bar,
+ * which UIKit counts as that side's margin: the system's lists, and the search field the
+ * navigation bar stacks over ours, run up to it. A sheet, which doesn't reach the bar, keeps both.
+ */
+export function usePageMargins(): PageMargins {
+  const margin = useLayoutMargin();
+  const insets = useSafeAreaInsets();
+  const bar = useNativeLayoutMetrics()?.verticalBarEdge ?? "none";
+  return {
+    left: bar === "left" && insets.left > 0 ? 0 : margin,
+    right: bar === "right" && insets.right > 0 ? 0 : margin,
+  };
+}
+
+/**
+ * How far a reading column (the transcript, the composer) reaches into its margin beside the iPhone
+ * Duo's vertical bar: UIKit counts the bar as that margin and starts the page's title on a bar on
+ * the left, so the column's words start there, and end there beside a bar on the right, leaving
+ * the same gutter to the bar's buttons on either side.
+ */
+export function useBarReach(): { readonly left: number; readonly right: number } {
+  const margin = useLayoutMargin();
+  const insets = useSafeAreaInsets();
+  const bar = useNativeLayoutMetrics()?.verticalBarEdge ?? "none";
+  return {
+    left: bar === "left" && insets.left > 0 ? margin : 0,
+    right: bar === "right" && insets.right > 0 ? margin : 0,
+  };
+}
+
+export interface UnderBarReach {
+  /** On the scroll view, which then reaches under the bar. */
+  readonly frame: { readonly marginLeft: number; readonly marginRight: number };
+  /** On its content, which still stops at the bar. */
+  readonly content: { readonly paddingLeft: number; readonly paddingRight: number };
+}
+
+/**
+ * A scroll view beside the iPhone Duo's vertical bar reaches under it, so the bar's empty gutter
+ * still scrolls it, as UIKit's lists do; its text and controls stop at the bar.
+ */
+export function useUnderBarReach(): UnderBarReach {
+  const insets = useSafeAreaInsets();
+  const bar = useNativeLayoutMetrics()?.verticalBarEdge ?? "none";
+  const left = bar === "left" ? insets.left : 0;
+  const right = bar === "right" ? insets.right : 0;
+  return {
+    frame: { marginLeft: -left, marginRight: -right },
+    content: { paddingLeft: left, paddingRight: right },
+  };
 }
 
 /** Readable regular-width layouts start where iPad's layout margins widen. */

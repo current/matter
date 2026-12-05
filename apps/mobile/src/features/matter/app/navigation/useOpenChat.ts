@@ -1,3 +1,4 @@
+import { StackActions } from "@react-navigation/native";
 import { use } from "react";
 import { useWindowDimensions } from "react-native";
 
@@ -11,7 +12,7 @@ import { ShellChromeContext } from "./shellChrome";
 export function useOpenChat(): (chat: ChatParams) => void {
   const chrome = use(ShellChromeContext);
   const root = useMatterRootNavigation();
-  const wide = isRegularShell(useWindowDimensions().width);
+  const wide = isRegularShell(useWindowDimensions());
   const mode = useMatterNavigationMode();
   return (chat) => {
     if (chrome?.openChat) {
@@ -19,5 +20,33 @@ export function useOpenChat(): (chat: ChatParams) => void {
       return;
     }
     root.dispatch(openChatAction(chat, chatOpensInPage({ wide, tabs: mode.value === "tabs" })));
+  };
+}
+
+/**
+ * Search: on the Duo's inner display it is a section (the page half beside the sidebar, or above
+ * the tabletop deck), so it never crosses the crease; elsewhere it pushes.
+ */
+export function useOpenSearch(): () => void {
+  const chrome = use(ShellChromeContext);
+  const root = useMatterRootNavigation();
+  return () => {
+    if (chrome?.sections.includes("SearchTab")) chrome.openSection("SearchTab");
+    else root.navigate("Search");
+  };
+}
+
+/**
+ * Opens a chat a chat links to (a subagent's, a thread link). Beside the sidebar it takes the
+ * page half, as a section does, so nothing crosses the Duo's crease; elsewhere it pushes over the
+ * chat with Back.
+ */
+export function useOpenLinkedChat(): (chat: ChatParams) => void {
+  const chrome = use(ShellChromeContext);
+  const root = useMatterRootNavigation();
+  return (chat) => {
+    if (chrome?.sidebar && chrome.openChat) chrome.openChat(chat);
+    // Push, not navigate: navigating to the focused Chat route would only swap its params.
+    else root.dispatch(StackActions.push("Chat", chat));
   };
 }

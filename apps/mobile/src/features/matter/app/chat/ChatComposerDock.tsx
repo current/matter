@@ -4,18 +4,17 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useState } from "react";
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
-  StyleSheet,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
+  KeyboardStickyView,
+  useKeyboardState,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
 import Animated, {
   FadeInDown,
   FadeOut,
   ReduceMotion,
+  useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   type SharedValue,
@@ -40,9 +39,12 @@ import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
-import { composerRestPadding } from "../composer/ComposerCard";
+import { useComposerRestPadding } from "../composer/ComposerCard";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
-import { CHAT_GROUND_RGB } from "./chatColors";
+import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
+import { useTabletopPad } from "../navigation/TabletopDeck";
+import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
+import { useChatGround } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
@@ -109,7 +111,12 @@ export function ChatComposerDock(props: {
   const { thread } = props;
   const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
+  // The card keeps to the transcript's column on a page wider than it (the Duo's inner display).
+  const composerColumn = { width: "100%", maxWidth: PAGE_COLUMN + 2 * useLayoutMargin() } as const;
+  // Beside the bar the card starts or ends on it, as the transcript does.
+  const reach = useBarReach();
   const composerBottomInset = useComposerBottomInset();
+  const restPadding = useComposerRestPadding();
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const requests = useSelectedThreadRequests();
@@ -122,6 +129,18 @@ export function ChatComposerDock(props: {
   const userInputCoverage = useSharedValue(0);
   const [userInputCollapsed, setUserInputCollapsed] = useState(false);
   const [stopPending, setStopPending] = useState(false);
+  // In the Duo's tabletop pose the composer is a pad filling the deck under its bar. The software
+  // keyboard covers the whole deck as it rises, so the pad folds to the card's own height and
+  // rides it up above the crease.
+  const pad = useTabletopPad();
+  const keyboard = useReanimatedKeyboardAnimation();
+  // Always applied: Reanimated keeps the last height an animated style set after it leaves the
+  // style, so the dock would stay the pad's height once the Duo unfolds.
+  const padStyle = useAnimatedStyle(() => ({
+    minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
+  }));
+  // The deck's bar holds the jump button while the keyboard is down.
+  const keyboardShown = useKeyboardState((state) => state.isVisible);
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -159,7 +178,8 @@ export function ChatComposerDock(props: {
 
   const measureOverlay = (event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
-    dockHeights.set(scopedThreadKey(thread.environmentId, thread.threadId), height);
+    // The pad's height says nothing about the dock's in any other pose.
+    if (pad === 0) dockHeights.set(scopedThreadKey(thread.environmentId, thread.threadId), height);
     if (height === props.contentInsetEndAdjustment.get()) return;
     props.contentInsetEndAdjustment.set(height);
   };
@@ -170,10 +190,13 @@ export function ChatComposerDock(props: {
       style={StyleSheet.absoluteFill}
       offset={{ closed: 0, opened: composerBottomInset }}
     >
-      <View pointerEvents="box-none" style={styles.dock}>
-        <View onLayout={measureOverlay} style={styles.overlay}>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.dock, { left: -reach.left, right: -reach.right }, padStyle]}
+      >
+        <View onLayout={measureOverlay} style={[styles.overlay, pad > 0 ? styles.grow : null]}>
           <JumpToLatestButton
-            visible={props.jumpVisible}
+            visible={props.jumpVisible && (pad === 0 || keyboardShown)}
             onPress={props.onJumpToLatest}
             style={styles.jump}
           />
@@ -245,26 +268,30 @@ export function ChatComposerDock(props: {
             }}
           />
           <View
+            style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
-              if (!composerHidden) composerHeight = event.nativeEvent.layout.height;
+              if (!composerHidden && pad === 0) composerHeight = event.nativeEvent.layout.height;
             }}
           >
             {composerHidden ? null : <ComposerBackdrop />}
-            <MatterChatComposer
-              environmentId={thread.environmentId}
-              threadId={thread.threadId}
-              readOnly={!canOperateThread}
-              hidden={composerHidden}
-              onSent={() => props.scrollMessageToEnd({ animated: !reduced })}
-            />
+            <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
+              <MatterChatComposer
+                environmentId={thread.environmentId}
+                threadId={thread.threadId}
+                readOnly={!canOperateThread}
+                hidden={composerHidden}
+                grow={pad > 0}
+                onSent={() => props.scrollMessageToEnd({ animated: !reduced })}
+              />
+            </View>
           </View>
           {questionHasExit && !handedOff ? (
             // The question answers in the transcript, whose end keeps the composer's gap to the
             // screen's edge, clear of the home indicator.
-            <View style={{ height: composerRestPadding(composerBottomInset) }} />
+            <View style={{ height: restPadding }} />
           ) : null}
         </View>
-      </View>
+      </Animated.View>
     </KeyboardStickyView>
   );
 }
@@ -274,7 +301,7 @@ export function ChatComposerDock(props: {
  * through its margins and the strip below it. Static: it never repaints while the list scrolls.
  */
 function ComposerBackdrop() {
-  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
+  const page = useChatGround().rgb;
   return (
     <View
       pointerEvents="none"
@@ -293,6 +320,8 @@ const styles = StyleSheet.create({
   backdrop: { position: "absolute", left: 0, right: 0, top: -24, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
+  grow: { flexGrow: 1 },
+  centred: { alignSelf: "center" },
   // Centred over the composer, clear of its corners and of what folds open above it.
   jump: { position: "absolute", bottom: "100%", marginBottom: 16, alignSelf: "center" },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },

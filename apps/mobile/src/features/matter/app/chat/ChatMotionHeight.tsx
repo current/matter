@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PixelRatio, StyleSheet, View, useColorScheme, type LayoutChangeEvent } from "react-native";
+import { PixelRatio, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -29,7 +29,7 @@ import Animated, {
 
 import { withGlide } from "../ui/glide";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
-import { CHAT_GROUND_RGB } from "./chatColors";
+import { useChatGround } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
 
 const NOT_MEASURED = -1;
@@ -45,9 +45,16 @@ function pixelCeil(height: number): number {
 }
 /** How long a leaving shell's content takes to fade while its height springs shut. */
 const FADE_OUT_MS = 160;
+/** How long after a row starts leaving the content arriving in its place starts to fade in. */
+const HANDOFF_MS = 100;
 /** How far a moving shell's edge fades its content into the page, so no line is cut sharp. */
 const SOFT_EDGE = 24;
 const FADE_IN_MS = 240;
+/**
+ * The least a moving shell steps by. The list's anchor ignores moves of half a point or less, so
+ * a spring's last small steps would pile up below the end and land at once as its hold lets go.
+ */
+const SHELL_STEP = 1;
 /** The fastest the transcript moves, in points per second: a long height change glides at it. */
 const SHELL_MAX_SPEED = 1100;
 const SPRING_MAX_MS = 1200;
@@ -129,6 +136,8 @@ export interface ChatEndState {
   readonly frameGrow: SharedValue<number>;
   readonly frameShrink: SharedValue<number>;
   readonly framePending: SharedValue<number>;
+  /** Until when (`Date.now()`) the newest leaving row's content still shows. */
+  readonly leavingUntil: SharedValue<number>;
 }
 
 export function makeChatEndState(): ChatEndState {
@@ -146,6 +155,7 @@ export function makeChatEndState(): ChatEndState {
     frameGrow: makeMutable(0),
     frameShrink: makeMutable(0),
     framePending: makeMutable(0),
+    leavingUntil: makeMutable(0),
   };
 }
 
@@ -205,17 +215,23 @@ function holdForShrink(motion: ChatShellMotion, end: ChatEndState, from: number,
   end.holding.value += motion.claim.value;
 }
 
-/** Drops a hold a frame after its last step, once the anchor has moved the rows for that step. */
+/**
+ * Drops a hold a frame after its last step has drawn, once the anchor has moved the rows for that
+ * step. A step set outside a frame (a shell snapping, or Reduce Motion's one step) draws in the
+ * next one, whose frame callbacks run before it: released there, its tail would never draw.
+ */
 function releaseHold(motion: ChatShellMotion, end: ChatEndState) {
   "worklet";
   if (motion.held.value <= 0) return;
-  requestAnimationFrame(() => {
-    if (motion.held.value <= 0) return;
-    if (motion.epoch.value === end.epoch.value) {
-      end.holding.value = Math.max(0, end.holding.value - motion.claim.value);
-    }
-    motion.held.value = 0;
-  });
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (motion.held.value <= 0) return;
+      if (motion.epoch.value === end.epoch.value) {
+        end.holding.value = Math.max(0, end.holding.value - motion.claim.value);
+      }
+      motion.held.value = 0;
+    }),
+  );
 }
 
 /**
@@ -292,6 +308,7 @@ export function releaseRoom(end: ChatEndState, keep: number) {
         if (finished) releaseHold(motion, end);
       }),
       roomFollower(end, -1, 0),
+      SHELL_STEP,
     );
   });
 }
@@ -380,18 +397,27 @@ export function ChatShell(props: {
     },
   );
 
+  const fadeTo = (fade: number, wait: number) => {
+    "worklet";
+    const timing = withTiming(fade, {
+      duration: reduced ? MATTER_REDUCED_FADE_MS : fade === 1 ? FADE_IN_MS : FADE_OUT_MS,
+      easing: Easing.out(Easing.quad),
+      reduceMotion: ReduceMotion.Never,
+    });
+    shown.set(wait > 0 ? withDelay(wait, timing, ReduceMotion.Never) : timing);
+  };
+
   const settle = (natural: number, isOpen: boolean) => {
     "worklet";
     const to = isOpen ? natural : 0;
     const fade = isOpen ? 1 : 0;
-    if (shown.get() !== fade) {
-      shown.set(
-        withTiming(fade, {
-          duration: reduced ? MATTER_REDUCED_FADE_MS : isOpen ? FADE_IN_MS : FADE_OUT_MS,
-          easing: Easing.out(Easing.quad),
-          reduceMotion: ReduceMotion.Never,
-        }),
-      );
+    // Content appearing fades in as its spring starts, once this frame's leaving rows have faded
+    // most of the way: a reply its fold makes way for lands where the steps were, and the two
+    // would otherwise show stacked.
+    const handsOff = isOpen && !reduced && end !== null && shown.get() === 0;
+    if (shown.get() !== fade && !handsOff) {
+      if (!isOpen && end !== null) end.leavingUntil.set(Date.now() + HANDOFF_MS);
+      fadeTo(fade, 0);
     }
     if (goal.get() === to) return;
     goal.set(to);
@@ -438,6 +464,7 @@ export function ChatShell(props: {
     end.roomGoal.set(end.roomGoal.get() + queuedClaim.get());
     inFrame(end, to - from, (spring) => {
       if (generation.get() !== turn) return;
+      if (handsOff) fadeTo(1, Math.max(0, end.leavingUntil.get() - Date.now()));
       queued.set(0);
       queuedClaim.set(0);
       // Read as the spring starts: a spring it takes over from has moved on a frame since.
@@ -456,6 +483,7 @@ export function ChatShell(props: {
         withSteadyClock(
           glides ? withGlide(to, SHELL_GLIDE, done) : withSpring(to, spring, done),
           share > 0 ? roomFollower(end, share, to) : undefined,
+          SHELL_STEP,
         ),
       );
     });
@@ -515,7 +543,7 @@ export function ChatShell(props: {
     const hidden = height === NOT_MEASURED ? 0 : content.get() - height;
     return { opacity: Math.min(1, Math.max(0, hidden / SOFT_EDGE)) };
   });
-  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
+  const page = useChatGround().rgb;
   // Inside a clip shorter than itself the content would be laid out squashed, so once the clip
   // has a height of its own the content lays out free of it, in the same frame.
   const free = useAnimatedStyle(() =>

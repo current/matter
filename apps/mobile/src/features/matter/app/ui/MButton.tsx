@@ -1,7 +1,7 @@
 import type { SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
-import { GlassSurface } from "./GlassSurface";
+import { GlassControl } from "./GlassMaterial";
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
 import { hitSlopFor } from "./metrics";
@@ -16,6 +16,7 @@ import {
 export type MButtonVariant = "filled" | "tinted" | "plain" | "glass";
 
 const SMALL_HEIGHT = 34;
+const CAPSULE = 999;
 const SMALL_SLOP = hitSlopFor(SMALL_HEIGHT);
 
 /**
@@ -78,9 +79,9 @@ export function MButton(props: {
       style={({ pressed }) => ({ maxWidth: "100%", opacity: inactive ? 0.4 : pressed ? 0.7 : 1 })}
     >
       {variant === "glass" ? (
-        <GlassSurface interactive style={shape}>
+        <GlassControl radius={CAPSULE} style={shape}>
           {label}
-        </GlassSurface>
+        </GlassControl>
       ) : (
         <View
           style={[
@@ -101,7 +102,7 @@ export function MButton(props: {
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 999,
+    borderRadius: CAPSULE,
     borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",

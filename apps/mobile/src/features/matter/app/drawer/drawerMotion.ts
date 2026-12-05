@@ -1,4 +1,13 @@
-import { Easing, type WithSpringConfig, type WithTimingConfig } from "react-native-reanimated";
+import {
+  defineAnimation,
+  Easing,
+  ReduceMotion,
+  type Animation,
+  type AnimationCallback,
+  type AnimationObject,
+  type WithSpringConfig,
+  type WithTimingConfig,
+} from "react-native-reanimated";
 
 /** Claude's drawer takes four fifths of the screen, leaving a strip of page that is still easy to hit. */
 const OPEN_FRACTION = 0.8;
@@ -38,6 +47,72 @@ export function drawerDragOffset(raw: number, width: number): number {
 /** A tap: critically damped, 90% there in about 0.19s and settled by about 0.3s, as Sleeve's is. */
 export const DRAWER_TAP_SPRING = { duration: 400, dampingRatio: 1 } satisfies WithSpringConfig;
 
+/** The tap spring's rate: critically damped, 90% of the way in 0.19s. */
+const TAP_OMEGA = 20.5;
+
+interface TapSpring extends Animation<TapSpring> {
+  toValue: number;
+  velocity: number;
+  lastTimestamp: number;
+  from: number;
+  speed: number;
+  start: number;
+}
+
+/**
+ * The tap's spring to `toValue`, keeping the speed of the motion it takes over as UIKit's additive
+ * animations do: turned back on its way, the drawer eases out of its momentum and returns.
+ * Reanimated's springs drop a speed that points away from their target, and stop dead.
+ */
+export function withTapSpring(toValue: number, callback?: AnimationCallback): number {
+  "worklet";
+  const spring = defineAnimation<TapSpring, AnimationObject>(toValue, () => {
+    "worklet";
+    return {
+      toValue,
+      current: toValue,
+      velocity: 0,
+      lastTimestamp: 0,
+      from: 0,
+      speed: 0,
+      start: 0,
+      callback,
+      onStart: (state, value, now, previous) => {
+        const prior = previous as
+          | { velocity?: unknown; lastTimestamp?: unknown }
+          | null
+          | undefined;
+        const speed = prior?.velocity;
+        const last = prior?.lastTimestamp;
+        const at = typeof value === "number" ? value : toValue;
+        state.current = at;
+        state.from = at - toValue;
+        state.speed = typeof speed === "number" && Number.isFinite(speed) ? speed : 0;
+        state.velocity = state.speed;
+        // It goes on from the frame the motion it takes over last drew, as Reanimated's springs do.
+        state.start = typeof last === "number" && last > 0 && now - last < 64 ? last : now;
+        state.lastTimestamp = state.start;
+      },
+      onFrame: (state, now) => {
+        state.lastTimestamp = now;
+        const t = Math.max(0, now - state.start) / 1000;
+        const decay = Math.exp(-TAP_OMEGA * t);
+        const lead = state.speed + TAP_OMEGA * state.from;
+        const away = (state.from + lead * t) * decay;
+        state.velocity = (state.speed - TAP_OMEGA * lead * t) * decay;
+        if (Math.abs(away) < 0.1 && Math.abs(state.velocity) < 10) {
+          state.current = toValue;
+          state.velocity = 0;
+          return true;
+        }
+        state.current = toValue + away;
+        return false;
+      },
+    } as TapSpring;
+  });
+  return spring as unknown as number;
+}
+
 /** A release keeps the finger's speed; it may ease past open, never past closed. */
 export function drawerReleaseSpring(open: boolean, velocity: number): WithSpringConfig {
   "worklet";
@@ -46,8 +121,12 @@ export function drawerReleaseSpring(open: boolean, velocity: number): WithSpring
     : { duration: 320, dampingRatio: 1, velocity, overshootClamping: true };
 }
 
-/** Reduce Motion: a short slide with no spring, the drawer's content fading in under it. */
+/**
+ * Reduce Motion: a short slide with no spring, the drawer's content fading in under it. It plays
+ * under Reduce Motion, which Reanimated otherwise answers by skipping to the end.
+ */
 export const DRAWER_REDUCED_TIMING = {
   duration: 200,
   easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.Never,
 } satisfies WithTimingConfig;

@@ -4,7 +4,8 @@ import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
-import { emptyPageTop, useLayoutMargin } from "./tokens";
+import { useTabletopDeck } from "../navigation/useShellLayout";
+import { emptyPageTop, READABLE_COLUMN, useLayoutMargin } from "./tokens";
 
 // The title otherwise stays on one line and truncates at accessibility text sizes.
 const UNLIMITED_LINES = [lineLimit(), fixedSize({ horizontal: false, vertical: true })];
@@ -20,10 +21,14 @@ export function MEmptyState(props: {
   readonly page?: boolean;
 }) {
   const margin = useLayoutMargin();
-  const height = useWindowDimensions().height;
+  // In tabletop the state centres in the half above the crease, which faces the reader.
+  const height = useWindowDimensions().height - useTabletopDeck();
   return (
     <View
       style={{
+        width: "100%",
+        maxWidth: READABLE_COLUMN + 2 * margin,
+        alignSelf: "center",
         alignItems: "center",
         gap: 4,
         paddingTop: props.page ? emptyPageTop(height) : 0,

@@ -13,16 +13,25 @@ import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import type { DrawerMotion } from "../drawer/useDrawerMotion";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
+import { MSymbol } from "../ui/MSymbol";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
 /**
  * The page's menu button: opens and closes the drawer, its glyph bending as the page moves, and
- * VoiceOver returns to it when the drawer closes. While chats wait on the user it carries their
- * count, which shrinks away as the page leaves for the drawer (whose Needs You row shows it) and
- * grows back as the page lands.
+ * VoiceOver returns to it when the drawer closes. Beside a pinned sidebar it folds the sidebar to
+ * its icon rail and back. While chats wait on the user it carries their count, which shrinks away
+ * as the page leaves for the drawer (whose Needs You row shows it) and grows back as it lands.
  */
-export function MenuDisc(props: { readonly drawer: DrawerMotion; readonly shown: boolean }) {
+export function MenuDisc(props: {
+  readonly drawer: DrawerMotion;
+  readonly shown: boolean;
+  /**
+   * On the iPhone Duo's tabletop deck the drawer is the sidebar every other posture pins or slides
+   * over, so the disc takes the sidebar toggle's glyph and name rather than the phone's menu.
+   */
+  readonly sidebar?: boolean;
+}) {
   const gt = useGT();
   const palette = useShellPalette();
   const { drawer, shown } = props;
@@ -51,19 +60,27 @@ export function MenuDisc(props: { readonly drawer: DrawerMotion; readonly shown:
       <HeaderDisc
         ref={disc}
         label={
-          drawer.revealed
-            ? gt`Close menu`
-            : [gt`Menu`, badged ? needsYouText : null].filter(Boolean).join(", ")
+          drawer.kind === "sidebar" || props.sidebar
+            ? [drawer.revealed ? gt`Hide Sidebar` : gt`Show Sidebar`, badged ? needsYouText : null]
+                .filter(Boolean)
+                .join(", ")
+            : drawer.revealed
+              ? gt`Close menu`
+              : [gt`Menu`, badged ? needsYouText : null].filter(Boolean).join(", ")
         }
         expanded={drawer.revealed}
         onPress={drawer.toggle}
       >
-        <MenuMorphGlyph
-          offset={drawer.offset}
-          width={drawer.width}
-          reducedMotion={drawer.reducedMotion}
-          color={palette.ink}
-        />
+        {props.sidebar ? (
+          <MSymbol name="sidebar.left" size={18} weight="medium" tintColor={palette.ink} />
+        ) : (
+          <MenuMorphGlyph
+            offset={drawer.offset}
+            width={drawer.width}
+            reducedMotion={drawer.reducedMotion}
+            color={palette.ink}
+          />
+        )}
       </HeaderDisc>
       {/* A count that comes or goes later grows in or shrinks away, as a tab bar item's does. */}
       <LayoutAnimationConfig skipEntering>

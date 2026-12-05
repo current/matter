@@ -2,7 +2,8 @@ import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-f
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildDrawerChats } from "./drawerChats";
+import type { ChatPreviewShell } from "./chatPreview";
+import { buildDrawerChats, PINNED_FOLD, projectFold } from "./drawerChats";
 
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");
 const hoursAgo = (hours: number) => new Date(NOW_MS - hours * 3_600_000).toISOString();
@@ -49,10 +50,10 @@ describe("buildDrawerChats", () => {
       chat("archived", { settled: true }),
       chat("child", { parentKey: "new" }),
     ];
-    expect(keys(buildDrawerChats({ items, nowMs: NOW_MS, pinnedOpen: true }))).toEqual([
+    expect(keys(buildDrawerChats({ items, nowMs: NOW_MS, folds: {} }))).toEqual([
       "pinned",
       "pin",
-      "recents",
+      "project:env:project",
       "needs",
       "running",
       "new",
@@ -62,14 +63,13 @@ describe("buildDrawerChats", () => {
 
   it("keeps a folded Pinned header and drops it when nothing is pinned", () => {
     const pinned = [chat("a", { pinned: true }), chat("b")];
-    expect(keys(buildDrawerChats({ items: pinned, nowMs: NOW_MS, pinnedOpen: false }))).toEqual([
-      "pinned",
+    expect(
+      keys(buildDrawerChats({ items: pinned, nowMs: NOW_MS, folds: { [PINNED_FOLD]: false } })),
+    ).toEqual(["pinned", "recents", "b"]);
+    expect(keys(buildDrawerChats({ items: [chat("b")], nowMs: NOW_MS, folds: {} }))).toEqual([
       "recents",
       "b",
     ]);
-    expect(keys(buildDrawerChats({ items: [chat("b")], nowMs: NOW_MS, pinnedOpen: true }))).toEqual(
-      ["recents", "b"],
-    );
   });
 
   it("marks a chat whose subagent waits on you as needing you", () => {
@@ -78,9 +78,87 @@ describe("buildDrawerChats", () => {
       chat("child", { parentKey: "parent", attention: "needs", needsKind: "input" }),
       chat("newer"),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, pinnedOpen: true });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
     const parent = entries.find((entry) => entry.key === "parent");
     expect(parent?.type === "chat" ? parent.state.tone : null).toBe("needs");
-    expect(keys(entries)).toEqual(["recents", "parent", "newer"]);
+    expect(keys(entries)).toEqual(["project:env:project", "parent", "newer"]);
+  });
+
+  it("files Recents under their projects once two share one, each led by its most pressing chat", () => {
+    const items = [
+      chat("t3-old", { projectKey: "env:t3", projectName: "t3code", activityAt: hoursAgo(3) }),
+      chat("matter-new", { branch: "t3/fix-sidebar", activityAt: hoursAgo(2) }),
+      chat("t3-running", {
+        projectKey: "env:t3",
+        projectName: "t3code",
+        attention: "running",
+        activityAt: hoursAgo(9),
+      }),
+      chat("loose", { projectKey: null, projectName: null, activityAt: hoursAgo(1) }),
+    ];
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    expect(keys(entries)).toEqual([
+      "project:env:t3",
+      "t3-running",
+      "t3-old",
+      "project:none",
+      "loose",
+      "project:env:project",
+      "matter-new",
+    ]);
+    const header = entries[0];
+    expect(header?.type === "project" ? header.name : null).toBe("t3code");
+    const none = entries[3];
+    expect(none?.type === "project" ? none.name : "named").toBeNull();
+    const row = entries.find((entry) => entry.key === "matter-new");
+    expect(row?.type === "chat" ? row.grouped : null).toBe(true);
+  });
+
+  it("folds one project's chats away and keeps one chat per project flat, naming its project", () => {
+    const items = [
+      chat("a", { activityAt: hoursAgo(1) }),
+      chat("b", { activityAt: hoursAgo(2) }),
+      chat("c", { projectKey: "env:t3", projectName: "t3code", activityAt: hoursAgo(3) }),
+    ];
+    expect(
+      keys(
+        buildDrawerChats({ items, nowMs: NOW_MS, folds: { [projectFold("env:project")]: false } }),
+      ),
+    ).toEqual(["project:env:project", "project:env:t3", "c"]);
+    const flat = buildDrawerChats({ items: [items[0]!, items[2]!], nowMs: NOW_MS, folds: {} });
+    expect(keys(flat)).toEqual(["recents", "a", "c"]);
+    const row = flat[1];
+    expect(row?.type === "chat" ? row.grouped : null).toBe(false);
+  });
+});
+
+describe("drawer previews", () => {
+  it("shows a read reply only while it ended the latest run", () => {
+    const shell = (runId: string) =>
+      ({
+        latestRun: { runId, status: "completed" },
+        runtime: null,
+        hasActionableProposedPlan: false,
+        pendingBackgroundTasks: [],
+      }) as unknown as ChatPreviewShell;
+    const items = [chat("a", { activityAt: hoursAgo(1) }), chat("b", { activityAt: hoursAgo(30) })];
+    const entries = buildDrawerChats({
+      items,
+      nowMs: NOW_MS,
+      folds: {},
+      shells: new Map([
+        ["a", shell("run-2")],
+        ["b", shell("run-9")],
+      ]),
+      replies: new Map([
+        ["a", { runId: "run-2", text: "Added clamp next to sum." }],
+        ["b", { runId: "run-8", text: "An older answer." }],
+      ]),
+    });
+    const chats = entries.flatMap((entry) => (entry.type === "chat" ? [entry] : []));
+    expect(chats.map((entry) => entry.preview)).toEqual([
+      { kind: "reply", text: "Added clamp next to sum." },
+      { kind: "none" },
+    ]);
   });
 });

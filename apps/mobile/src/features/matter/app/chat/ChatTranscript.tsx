@@ -9,6 +9,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentPropsWithRef,
@@ -24,6 +25,7 @@ import {
 } from "react-native";
 import {
   KeyboardChatScrollView,
+  KeyboardController,
   type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
@@ -90,14 +92,12 @@ import {
   type ChatPendingMessage,
   type ChatRow,
 } from "./chatTranscriptRows";
-import { ShellChromeContext } from "../navigation/shellChrome";
+import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
-import { useLayoutMargin } from "../ui/tokens";
+import { PAGE_COLUMN, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
 
-/** The widest a message column reads well; iPad centres it. */
-const READABLE_WIDTH = 680;
 /** Following the newest text holds while the reader is within this of the end (spec §3). */
 const FOLLOW_END_PT = 24;
 /** Rows a chat opens with; Load Earlier Messages shows this many more before asking the server. */
@@ -242,12 +242,20 @@ export function ChatTranscript({
   const { thread } = props;
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const margin = useLayoutMargin();
+  const reach = useUnderBarReach();
+  // Beside the bar the column starts or ends on it, a margin wider.
+  const barReach = useBarReach();
+  const lead = barReach.left + barReach.right;
   const barInset = useBarInset();
   // The window's size until the transcript lays out: a phone's chat is as wide as its window.
   const [viewport, setViewport] = useState(() => {
     const window = Dimensions.get("window");
     return { width: Math.round(window.width), height: Math.round(window.height) };
   });
+  // Beside the Duo's sidebar the page sets its rows' width in the render that folds or unfolds it,
+  // a layout event before the transcript measures it, so they rewrap in that same commit.
+  const pageWidth = use(PageContentWidthContext)?.width ?? null;
+  const width = pageWidth ?? viewport.width;
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
   const [pinned, setPinned] = useState(true);
@@ -296,7 +304,7 @@ export function ChatTranscript({
     setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived) });
   }
 
-  const columnWidth = Math.max(0, Math.min(viewport.width - margin * 2, READABLE_WIDTH));
+  const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
   // The chat opens on the newest rows that fill its first page, set in the render that first has
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
@@ -364,6 +372,7 @@ export function ChatTranscript({
     threadId: thread.threadId,
     margin,
     columnWidth,
+    tableBleed: Math.max(0, (width + lead - columnWidth) / 2),
     markdownStyle,
     links,
     canReply: props.canReply,
@@ -485,6 +494,30 @@ export function ChatTranscript({
       if (next !== previous) runOnJS(setPinned)(next);
     },
   );
+  // A shorter list (a fold, a turn) leaves the end below the anchor, and the library caps the
+  // keyboard's inset at the first layout's height: after a new height a reader at the end goes
+  // back there, even past a hold. A new width only rewraps rows, which the anchor follows.
+  const listSize = useRef<{ width: number; height: number } | null>(null);
+  const keepEnd = () => {
+    listRef.current?.scrollToEnd({ animated: false });
+  };
+  const handleListLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    const previous = listSize.current;
+    listSize.current = { width, height };
+    const resized = previous !== null && Math.abs(previous.height - height) > 1;
+    if (!resized && !KeyboardController.isVisible()) return;
+    runOnUI(() => {
+      "worklet";
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (end.pinned.get() && !end.dragging.get() && (resized || end.holding.get() === 0)) {
+            runOnJS(keepEnd)();
+          }
+        }),
+      );
+    })();
+  };
   const far = useSharedValue(false);
   const momentum = useSharedValue(false);
   const { onFarFromEndChange } = props;
@@ -602,7 +635,7 @@ export function ChatTranscript({
         <ChatEndContext value={end}>
           <ChatTailsContext value={registerTail}>
             <View style={styles.flex} onLayout={handleLayout}>
-              <Animated.View style={[styles.flex, rowsStyle]}>
+              <Animated.View style={[styles.flex, reach.frame, rowsStyle]}>
                 <KeyboardChatScrollView
                   ref={listRef}
                   ScrollViewComponent={CHAT_SCROLL_VIEW}
@@ -612,6 +645,7 @@ export function ChatTranscript({
                   scrollIndicatorInsets={{ top: barInset, bottom: 0 }}
                   offset={props.keyboardOffset}
                   keyboardLiftBehavior="whenAtEnd"
+                  onLayout={handleListLayout}
                   keyboardDismissMode="interactive"
                   keyboardShouldPersistTaps="always"
                   // Pinned, the end marker holds still; scrolled up, the first row in view does
@@ -619,7 +653,14 @@ export function ChatTranscript({
                   maintainVisibleContentPosition={{ minIndexForVisible: pinned ? endIndex : 1 }}
                   contentContainerStyle={[
                     styles.content,
+                    reach.content,
                     { paddingTop: barInset },
+                    lead > 0
+                      ? {
+                          paddingLeft: reach.content.paddingLeft - barReach.left,
+                          paddingRight: reach.content.paddingRight - barReach.right,
+                        }
+                      : null,
                     onScreen ? null : styles.opening,
                   ]}
                   onScroll={onScroll}

@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { StackActions } from "@react-navigation/native";
 import {
   matterSubagentCounts,
   matterSubagentDetail,
@@ -14,7 +13,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ProviderIcon } from "../../../../../components/ProviderIcon";
 import { environmentThreadDetails } from "../../../../../state/threads";
 import { MatterProviderMark } from "../../../timeline/MatterProviderMark";
-import { useMatterRootNavigation } from "../../navigation/matterRoutes";
+import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { useChatThread } from "../ChatThreadContext";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
@@ -38,7 +37,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   const gt = useGT();
   const m = useMessages();
   const thread = useChatThread();
-  const root = useMatterRootNavigation();
+  const openLinked = useOpenLinkedChat();
   const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
   const { item } = props;
@@ -89,13 +88,10 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
         onPress={() => {
           if (item.childThreadId === null) return;
           selectionHaptic();
-          // Push, not navigate: navigating to the focused Chat route would only swap its params.
-          root.dispatch(
-            StackActions.push("Chat", {
-              environmentId: String(thread.environmentId),
-              threadId: String(item.childThreadId),
-            }),
-          );
+          openLinked({
+            environmentId: String(thread.environmentId),
+            threadId: String(item.childThreadId),
+          });
         }}
         style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >

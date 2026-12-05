@@ -1,4 +1,4 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -6,18 +6,23 @@ import { useColorScheme } from "react-native";
 
 import { useMatterNeedsYouChats } from "../../attention/useNextAttention";
 import { menuTint } from "../chats/chatRowActions";
+import { AccessibleMenuView } from "./AccessibleMenuView";
+import { useNeedsYouText } from "./NeedsYouBadge";
 
 const MAX_ITEMS = 12;
 
 /**
  * A long press on Needs You lists the chats it will open, in order, so the row that jumps to one
- * chat shows what waits before it is tapped.
+ * chat shows what waits before it is tapped. The menu's host is the button VoiceOver reads.
  */
 export function NeedsYouMenu(props: {
+  readonly title: string;
+  readonly count: number;
   readonly onOpen: (ref: ScopedThreadRef) => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
+  const label = [props.title, useNeedsYouText(props.count)].filter(Boolean).join(", ");
   const dark = useColorScheme() === "dark";
   const chats = useMatterNeedsYouChats();
   const failed = gt`Failed`;
@@ -30,7 +35,12 @@ export function NeedsYouMenu(props: {
     imageColor: menuTint(dark),
   }));
   return (
-    <MenuView
+    <AccessibleMenuView
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityShowsLargeContentViewer
+      accessibilityLargeContentTitle={props.title}
       title={gt`Needs You`}
       actions={actions}
       themeVariant={dark ? "dark" : "light"}
@@ -41,6 +51,6 @@ export function NeedsYouMenu(props: {
       }}
     >
       {props.children}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }

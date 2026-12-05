@@ -1,0 +1,172 @@
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+import type { SFSymbol } from "expo-symbols";
+import { part, plural, useGT, useMessages } from "gt-react-native";
+import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
+import { Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
+
+import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { machineStatus } from "../machines/machineStatus";
+import { GlassControl } from "../ui/GlassMaterial";
+import { MSymbol } from "../ui/MSymbol";
+import { MStatusDot, type MatterStatusTone } from "../ui/MStatusDot";
+import { MatterColors, MatterSpace } from "../ui/tokens";
+
+/**
+ * Where the page's bar sets its title and subtitle under iOS 26, below the bar's top (measured at
+ * 3x on the Duo): the wordmark and the machine sit on the same two baselines, so the sidebar and
+ * the page read as one bar.
+ */
+const TITLE_LINE = 18;
+const TITLE_TOP = 8;
+const SUBTITLE_LINE = 15;
+/** Nav bar titles barely grow with Dynamic Type; these two keep step with the page's. */
+const HEADER_TEXT_GROWTH = 1.2;
+
+/**
+ * The sidebar's header, one compact row like the page's bar beside it: the wordmark over the
+ * machine its chats come from (with its connection light), and its buttons sharing one glass
+ * capsule on the trailing content edge, as UIKit groups adjacent bar buttons.
+ */
+export function SidebarHeader({
+  titleRef,
+  ...props
+}: {
+  readonly top: number;
+  readonly edge: number;
+  readonly trailing: number;
+  readonly titleRef?: Ref<ComponentRef<typeof Text>>;
+  readonly children?: ReactNode;
+}) {
+  const machine = useMachineLine();
+  return (
+    <View
+      style={[
+        styles.header,
+        { marginTop: props.top, paddingLeft: props.edge, paddingRight: props.trailing },
+      ]}
+    >
+      <View style={styles.titles}>
+        <Text
+          ref={titleRef}
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={HEADER_TEXT_GROWTH}
+          style={[styles.title, { color: MatterColors.label }]}
+        >
+          Matter
+        </Text>
+        {machine ? (
+          <View
+            accessible
+            accessibilityLabel={`${machine.label}, ${machine.status}`}
+            style={styles.machine}
+          >
+            <MStatusDot tone={machine.tone} size={6} />
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={HEADER_TEXT_GROWTH}
+              style={[styles.subtitle, { color: MatterColors.secondaryLabel }]}
+            >
+              {machine.label}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {Children.toArray(props.children).length > 0 ? (
+        <GlassControl radius={MatterSpace.hit / 2} style={styles.group}>
+          {props.children}
+        </GlassControl>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A header button: its glyph in a 44pt slot of the header's capsule. The large content viewer
+ * shows its name.
+ */
+export function SidebarIconButton({
+  ref,
+  ...props
+}: {
+  readonly icon: SFSymbol;
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly tint?: ColorValue;
+  readonly expanded?: boolean;
+  readonly ref?: Ref<ComponentRef<typeof View>>;
+}) {
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
+      accessibilityShowsLargeContentViewer
+      accessibilityLargeContentTitle={props.label}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.button, { opacity: pressed ? 0.35 : 1 }]}
+    >
+      <MSymbol
+        name={props.icon}
+        size={19}
+        weight="medium"
+        tintColor={props.tint ?? MatterColors.label}
+      />
+    </Pressable>
+  );
+}
+
+/** The machine the sidebar's chats come from, or how many, with the state of the weakest link. */
+function useMachineLine(): {
+  readonly label: string;
+  readonly status: string;
+  readonly tone: MatterStatusTone;
+} | null {
+  const gt = useGT();
+  const m = useMessages();
+  const machines = useWorkspaceEnvironments().filter((environment) => environment.isEnabled);
+  const count = machines.length;
+  if (count === 0) return null;
+  const states = machines.map((machine) => machineStatus(machine, m));
+  const worst =
+    states.find((state) => state.tone === "failed") ??
+    states.find((state) => state.tone === "needs") ??
+    states.find((state) => state.tone === "offline") ??
+    states[0]!;
+  return {
+    label:
+      count === 1
+        ? shortHostLabel(machines[0]!.environmentLabel)
+        : gt`${plural({ count }, { one: part`${{ count }} machine`, other: part`${{ count }} machines` })}`,
+    status: worst.label,
+    tone: worst.tone,
+  };
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", minHeight: 48 },
+  titles: {
+    flex: 1,
+    minWidth: 0,
+    paddingTop: TITLE_TOP,
+    paddingBottom: 6,
+    alignSelf: "flex-start",
+  },
+  title: { fontSize: 15, lineHeight: TITLE_LINE, fontWeight: "600", letterSpacing: -0.2 },
+  // UIKit sets the subtitle 1pt closer under the title than a 15pt line box leaves.
+  machine: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: -1 },
+  subtitle: { flexShrink: 1, fontSize: 12, lineHeight: SUBTITLE_LINE },
+  group: {
+    height: MatterSpace.hit,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 2,
+  },
+  button: {
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
