@@ -24909,5 +24909,15 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
+  "785126c56d91c037": "Minicarte du chat",
+  "de6ec54cc23b1488": "Réinitialiser la minicarte du chat",
+  "16a8854a1503659a": "Auto",
+  "8109c455b8f73c7c": "Apparaît pendant le défilement ou quand vous pointez le bord gauche, puis s’estompe.",
+  "0370a845c6aeafbb": "Toujours",
+  "1e8ce67e9560fa58": "Toujours affichée à côté du chat quand la place le permet.",
+  "120cb0cffe034fdc": "Au survol",
+  "3c3eb8f8f04a403b": "Affichée seulement quand le pointeur est dessus.",
+  "ee55aaef8ecd62fd": "Masquée",
+  "a3d6c555af0027d5": "Jamais affichée. Les raccourcis de tours et le défilement fonctionnent toujours."
 }

@@ -1,0 +1,37 @@
+/* Matter: Settings → Appearance → Chat minimap (apps/web/src/matterChatMinimap.ts).
+   The wrapper in MatterTimelineMinimap.matter.tsx carries the mode; "always" renders
+   upstream's minimap without it. Opacity only: nothing repaints at rest.
+   Fade in 120 ms; fade out 300 ms after a 1.2 s hold, about as long as macOS overlay
+   scrollers linger, and long enough to move the pointer from the text to the strip. */
+[data-matter-minimap] > [data-testid="timeline-minimap"] {
+  opacity: 0;
+  transition: opacity 300ms ease-out 1200ms;
+}
+
+/* On hover: a short hold, so a pointer slipping off a tick does not blink it out. */
+[data-matter-minimap="hover"] > [data-testid="timeline-minimap"] {
+  transition-delay: 150ms;
+}
+
+/* Auto wakes on the reader's scroll or a pointer near the edge only beside a gutter;
+   without one the strip would sit over the text, so it falls back to hover. */
+[data-matter-minimap] > [data-testid="timeline-minimap"]:is(:hover, :focus-within),
+[data-matter-minimap="auto"]:is([data-matter-minimap-scrolling], [data-matter-minimap-near])
+  > [data-testid="timeline-minimap"][data-persistent-gutter="true"] {
+  opacity: 1;
+  transition: opacity 120ms ease-out 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-minimap] > [data-testid="timeline-minimap"] {
+    transition: opacity 0s linear 1200ms;
+  }
+  [data-matter-minimap="hover"] > [data-testid="timeline-minimap"] {
+    transition-delay: 150ms;
+  }
+  [data-matter-minimap] > [data-testid="timeline-minimap"]:is(:hover, :focus-within),
+  [data-matter-minimap="auto"]:is([data-matter-minimap-scrolling], [data-matter-minimap-near])
+    > [data-testid="timeline-minimap"][data-persistent-gutter="true"] {
+    transition: none;
+  }
+}

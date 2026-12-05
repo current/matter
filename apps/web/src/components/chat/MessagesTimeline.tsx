@@ -121,7 +121,7 @@ import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
-import { TimelineMinimap } from "./TimelineMinimap";
+import { MatterTimelineMinimap as TimelineMinimap } from "./MatterTimelineMinimap.matter";
 import {
   type TimelineRowSharedState,
   type TimelineRowActivityState,

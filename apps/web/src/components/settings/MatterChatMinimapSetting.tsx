@@ -1,0 +1,44 @@
+import { useGT, useMessages } from "gt-react";
+
+import {
+  DEFAULT_MATTER_CHAT_MINIMAP,
+  MATTER_CHAT_MINIMAP_MODES,
+  useMatterChatMinimapSetting,
+} from "../../matterChatMinimap";
+import { MatterSegmented } from "../matter/kit/MatterSegmented";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
+
+/** Settings → Appearance: when the turn ticks down the left edge of a chat show, per device. */
+export function MatterChatMinimapSetting() {
+  const gt = useGT();
+  const m = useMessages();
+  const [mode, setMode] = useMatterChatMinimapSetting();
+  const chosen = MATTER_CHAT_MINIMAP_MODES.find((option) => option.id === mode);
+  return (
+    <SettingsRow
+      id="matter-chat-minimap"
+      title={gt`Chat minimap`}
+      description={chosen ? m(chosen.caption) : null}
+      devicePreference
+      resetAction={
+        mode !== DEFAULT_MATTER_CHAT_MINIMAP ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset chat minimap to default`}
+            onClick={() => setMode(DEFAULT_MATTER_CHAT_MINIMAP)}
+          />
+        ) : null
+      }
+      control={
+        <MatterSegmented
+          label={gt`Chat minimap`}
+          value={mode}
+          options={MATTER_CHAT_MINIMAP_MODES.map((option) => ({
+            value: option.id,
+            label: m(option.name),
+          }))}
+          onChange={setMode}
+        />
+      }
+    />
+  );
+}
