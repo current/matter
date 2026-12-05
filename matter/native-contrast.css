@@ -108,7 +108,7 @@ html[data-matter-native].dark .mlf-menu-needs {
 /* Message timestamps and the reply header's excerpt showed through a fade (2.8:1 light, 4.0:1
    dark on the bubble). */
 html[data-matter-native]
-  :is([data-matter-user-row], .group\/assistant):is(:hover, :focus-within)
+  :is([data-matter-near], [data-matter-user-row]:focus-within, .group\/assistant:focus-within)
   [data-matter-message-time] {
   opacity: 1;
 }

@@ -1,7 +1,8 @@
 /* Tighter chat: messages and replies. User bubbles, the sent-reply header, assistant markdown
    and the assistant meta row sit on a 4/8px rhythm with quieter 11px meta. Message actions
-   and the time appear only on hover (and stay visible on touch). Unlayered, so these win
-   over the Tailwind utilities on the same elements. */
+   and the time appear only while the pointer is near the message's own ink (its row gets
+   `data-matter-near` from matterMessageProximity.matter.ts) or focus is inside it, and stay
+   visible on touch. Unlayered, so these win over the Tailwind utilities on the same elements. */
 
 :root {
   --matter-msg-ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -28,9 +29,17 @@
   opacity: 0;
   transition: opacity 150ms var(--matter-msg-ease);
 }
-:is([data-matter-user-row], .group\/assistant):is(:hover, :focus-within)
+:is([data-matter-near], [data-matter-user-row]:focus-within, .group\/assistant:focus-within)
   [data-matter-message-time] {
   opacity: 0.72;
+}
+
+/* Upstream fades the floating actions in on the whole row's hover; they follow the buttons. */
+[data-matter-actions-overlay] {
+  opacity: 0;
+}
+:is([data-matter-near], [data-matter-user-row]:focus-within) [data-matter-actions-overlay] {
+  opacity: 1;
 }
 
 [data-matter-message-actions] > :not([data-matter-message-time]),
@@ -58,26 +67,26 @@
   color: var(--foreground);
 }
 
-[data-matter-user-row]:is(:hover, :focus-within)
+:is([data-matter-near], [data-matter-user-row]:focus-within)
   :is(
     [data-matter-message-actions] > :not([data-matter-message-time]),
     [data-matter-message-buttons] > *
   ),
-.group\/assistant:is(:hover, :focus-within) [data-matter-assistant-meta] > button {
+:is([data-matter-near], .group\/assistant:focus-within) [data-matter-assistant-meta] > button {
   opacity: 1;
   transform: none;
 }
 
 /* Staggered 20 ms apart on the way in only, so leaving hides them together. */
-[data-matter-user-row]:hover [data-matter-message-buttons] > :nth-child(2),
-.group\/assistant:hover [data-matter-assistant-meta] > :nth-child(2 of button) {
+[data-matter-near] [data-matter-message-buttons] > :nth-child(2),
+[data-matter-near] [data-matter-assistant-meta] > :nth-child(2 of button) {
   transition-delay: 20ms;
 }
-[data-matter-user-row]:hover [data-matter-message-buttons] > :nth-child(3),
-.group\/assistant:hover [data-matter-assistant-meta] > :nth-child(3 of button) {
+[data-matter-near] [data-matter-message-buttons] > :nth-child(3),
+[data-matter-near] [data-matter-assistant-meta] > :nth-child(3 of button) {
   transition-delay: 40ms;
 }
-[data-matter-user-row]:hover [data-matter-message-buttons] > :nth-child(4) {
+[data-matter-near] [data-matter-message-buttons] > :nth-child(4) {
   transition-delay: 60ms;
 }
 
@@ -189,6 +198,7 @@
   [data-matter-message-time] {
     opacity: 0.72;
   }
+  [data-matter-actions-overlay],
   [data-matter-message-actions] > :not([data-matter-message-time]),
   [data-matter-message-buttons] > *,
   [data-matter-assistant-meta] > button,
