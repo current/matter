@@ -18,7 +18,12 @@ export function MatterChatMinimapSetting() {
     <SettingsRow
       id="matter-chat-minimap"
       title={gt`Chat minimap`}
-      description={chosen ? m(chosen.caption) : null}
+      description={
+        <>
+          {gt`The marks down the left edge of a chat, one per message you sent. Hover one to preview it.`}{" "}
+          {chosen ? m(chosen.caption) : null}
+        </>
+      }
       devicePreference
       resetAction={
         mode !== DEFAULT_MATTER_CHAT_MINIMAP ? (
