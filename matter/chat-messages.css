@@ -29,7 +29,11 @@
   opacity: 0;
   transition: opacity 150ms var(--matter-msg-ease);
 }
-:is([data-matter-near], [data-matter-user-row]:focus-within, .group\/assistant:focus-within)
+:is(
+    [data-matter-near],
+    [data-matter-user-row]:has(:focus-visible),
+    .group\/assistant:has(:focus-visible)
+  )
   [data-matter-message-time] {
   opacity: 0.72;
 }
@@ -38,7 +42,7 @@
 [data-matter-actions-overlay] {
   opacity: 0;
 }
-:is([data-matter-near], [data-matter-user-row]:focus-within) [data-matter-actions-overlay] {
+:is([data-matter-near], [data-matter-user-row]:has(:focus-visible)) [data-matter-actions-overlay] {
   opacity: 1;
 }
 
@@ -67,12 +71,14 @@
   color: var(--foreground);
 }
 
-:is([data-matter-near], [data-matter-user-row]:focus-within)
+:is([data-matter-near], [data-matter-user-row]:has(:focus-visible))
   :is(
     [data-matter-message-actions] > :not([data-matter-message-time]),
     [data-matter-message-buttons] > *
   ),
-:is([data-matter-near], .group\/assistant:focus-within) [data-matter-assistant-meta] > button {
+:is([data-matter-near], .group\/assistant:has(:focus-visible))
+  [data-matter-assistant-meta]
+  > button {
   opacity: 1;
   transform: none;
 }
