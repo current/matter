@@ -26,7 +26,7 @@ export function VoiceOrbOverlay(props: {
   const alerting = snapshot.exception !== null && snapshot.exception.tone !== "neutral";
   const head = (
     <>
-      <VoiceOrb state={snapshot.orbState} level={snapshot.level} size={44} />
+      <VoiceOrb style={snapshot.orbStyle} state={snapshot.orbState} level={snapshot.level} size={44} />
       <span className="flex min-w-0 flex-1 flex-col text-start">
         <span
           data-voice-label
