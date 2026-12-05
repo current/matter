@@ -13,10 +13,11 @@ import {
 
 // Siri Glass drop (Haplo's SiriGlass, MIT, by way of Lilt): a bead of dark glass that blooms
 // from a point, the voice riding its waterline as three prism-split strands. On a light page it
-// is clear glass holding a pale liquid, since dark ink would be a black blob there. An error turns
-// the ink red (dark: in the shader; light: by filter).
+// is clear glass holding a pale liquid, since dark ink would be a black blob there; muted takes
+// that pale glass on a dark page too, as dark glass greyed out vanished into it. An error turns
+// the ink red (dark: in the shader; light: by filter). No shadow, so it weighs the same in both.
 
-/** Room around the drop for its swell and, on a light page, its shadow. */
+/** Room around the drop for its swell. */
 const CANVAS_SHARE = 1.3;
 /** The drop's width over the slot's: a capsule a tenth wider weighs about what a round orb does. */
 const DROP_WIDTH = 1.1;
@@ -44,7 +45,7 @@ export function SiriGlassDropOrb(props: {
   const requested = dropState(props.state);
   const heard = props.state === "muted" || props.state === "error" ? 0 : props.level;
   const dark = props.state === "error";
-  const backdrop = useDarkScheme() ? 0 : 1;
+  const backdrop = useDarkScheme() && props.state !== "muted" ? 0 : 1;
 
   useVoiceShaderLoop({
     hostRef,
@@ -70,15 +71,6 @@ export function SiriGlassDropOrb(props: {
       quad.set4f("uPhases", ...f.phases);
       quad.set4f("uLight", ...f.light);
       quad.set4f("uExtra", ...f.extra);
-      const presence = f.form[1];
-      if (backdrop > 0 && presence > 0.001) {
-        const w = f.drop[2] * scale;
-        const h = f.drop[3] * scale;
-        quad.set4f("uShadow", f.drop[0], f.drop[1] + h * 1.13, w, h);
-        quad.set1f("uShadowOpacity", 0.24 * backdrop * presence);
-      } else {
-        quad.set1f("uShadowOpacity", 0);
-      }
     },
   });
 

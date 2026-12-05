@@ -9,6 +9,7 @@ export const VOICE_SESSION_SAMPLES: Record<VoiceSessionState, VoiceSessionView> 
     approval: null,
     pendingLaunch: false,
     launchTarget: null,
+    speaking: false,
     muted: false,
     mode: "handsfree" as const,
     level: 0,
@@ -32,6 +33,7 @@ export const VOICE_SESSION_SAMPLES: Record<VoiceSessionState, VoiceSessionView> 
       userCaption: "Which threads are still running in matter?",
       assistantCaption:
         "Two are running: the voice benchmark, and the iOS chat fix, which is waiting on its tests.",
+      speaking: true,
       level: 0.6,
     },
     interrupted: {

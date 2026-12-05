@@ -328,6 +328,7 @@ export function buildIslandHtml(): string {
   .v-cap.user { color: var(--muted); }
   /* A cut reply fades back; your words that cut it keep the secondary ink. */
   .v-cap.cut { color: var(--subtle); }
+  .v-note { color: var(--muted); }
   /* The wave is for sound: a request, a launch or a stop shows its own glyph instead. */
   .v-stopped .v-wave-slot { display: none; }
   .v-main.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
@@ -824,7 +825,9 @@ export function buildIslandHtml(): string {
     const userText = v.state === "interrupted" && v.userCaption ? "\u201C" + liveTail(v.userCaption) + "\u201D"
       : v.state === "user-speaking" ? liveTail(v.userCaption) : v.userCaption;
     const user = userText ? '<p class="v-cap user">' + esc(userText) + "</p>" : "";
-    const reply = v.assistantCaption ? '<p class="v-cap' + (v.state === "interrupted" ? " cut" : "") + '">' + esc(v.assistantCaption) + "</p>" : "";
+    const cut = v.state === "interrupted";
+    const reply = v.assistantCaption ? '<p class="v-cap' + (cut ? " cut" : "") + '">' +
+      (cut ? '<em class="v-note">' + esc(L.interrupted) + " </em>" : "") + esc(v.assistantCaption) + "</p>" : "";
     // A cut reply comes first, as it was said: then the words that stopped it.
     return { item: "", html: '<div class="v-caps">' + (v.state === "interrupted" ? reply + user : user + reply) + "</div>" };
   }

@@ -183,6 +183,7 @@ import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpe
 import { ComposerVoiceModeButton } from "./ComposerVoiceModeButton";
 import {
   MatterVoiceChatOrb,
+  useVoiceChatOrbPresence,
   MatterVoiceComposerControls,
 } from "../../island/voiceOrb/MatterVoiceChatOrb";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
@@ -2190,6 +2191,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? voiceModeThreadKey(environmentId, activeThreadId)
       : null;
   const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread);
+  const voiceOrbPresence = useVoiceChatOrbPresence(voiceModeHere);
   const [gooeyVoiceEnabled] = useMatterGooeyVoiceSetting();
   const handleOpenThreadVoiceModeStable = useStableCallback(() => {
     if (routeKind !== "server" || activeThreadId === null) return;
@@ -4104,8 +4106,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         />
       ) : null}
       <div className="relative">
-        {voiceModeHere ? (
+        {voiceOrbPresence !== "gone" ? (
           <MatterVoiceChatOrb
+            leaving={voiceOrbPresence === "leaving"}
             thread={
               // Only once the thread has loaded, or the session keeps a placeholder title.
               routeKind === "server" && activeThreadId !== null && activeThread
