@@ -24,6 +24,7 @@ import {
 } from "./useVoiceOverlaySnapshot";
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
+import { PAUSED_ORB } from "./VoiceOrbOverlay";
 
 const TITLE_PREFIX = /^● .*? · /;
 
@@ -134,12 +135,15 @@ function VoiceChatOrb(props: {
         onClick={orbAction.run}
         className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <VoiceOrb
-          style={orbStyle}
-          state={presence === "paused" ? "muted" : voiceOrbState(view)}
-          level={view.level}
-          size={84}
-        />
+        <span className={cn("flex", presence === "paused" && PAUSED_ORB)}>
+          <VoiceOrb
+            style={orbStyle}
+            state={voiceOrbState(view)}
+            level={view.level}
+            still={presence === "paused"}
+            size={84}
+          />
+        </span>
       </button>
       {/* A fixed room under the orb for the label or the line a state adds, so neither moves it. */}
       <div className="relative flex h-11 w-full items-center justify-center">
@@ -148,7 +152,7 @@ function VoiceChatOrb(props: {
             exception={exception}
             singleLine
             onAction={() => exception.action && runAction(exception.action.id)}
-            className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-1 ps-3 pe-1 shadow-sm"
+            className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-0.5 ps-3 pe-0.5 shadow-sm"
           />
         ) : null}
         <p

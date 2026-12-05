@@ -8,6 +8,9 @@ import type {
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
 
+/** Paused keeps the orb's own colours, faded and still, so it never reads as Muted's grey. */
+export const PAUSED_ORB = "opacity-60 saturate-[0.45]";
+
 /**
  * Voice Mode away from its chat: the orb with the state, the newest words, Mute and End.
  * A click on the orb or the words opens the chat. Plain data in, callbacks out, so the web
@@ -26,12 +29,15 @@ export function VoiceOrbOverlay(props: {
   const alerting = snapshot.exception !== null && snapshot.exception.tone !== "neutral";
   const head = (
     <>
-      <VoiceOrb
-        style={snapshot.orbStyle}
-        state={snapshot.orbState}
-        level={snapshot.level}
-        size={44}
-      />
+      <span className={cn("flex shrink-0", snapshot.paused && PAUSED_ORB)}>
+        <VoiceOrb
+          style={snapshot.orbStyle}
+          state={snapshot.orbState}
+          level={snapshot.level}
+          still={snapshot.paused}
+          size={44}
+        />
+      </span>
       <span className="flex min-w-0 flex-1 flex-col text-start">
         <span
           data-voice-label
@@ -62,6 +68,8 @@ export function VoiceOrbOverlay(props: {
       data-voice-orb-state={snapshot.orbState}
       className={cn(
         "pointer-events-auto flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2 rounded-3xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg",
+        // Fades in, so the card never shows an empty slot while its orb's first frame draws.
+        "transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none",
         props.className,
       )}
     >

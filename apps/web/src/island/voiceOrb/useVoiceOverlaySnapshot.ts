@@ -174,7 +174,8 @@ export function useVoiceOverlaySnapshot(): {
     view,
     snapshot: {
       orbStyle,
-      orbState: presence === "paused" ? "muted" : voiceOrbState(view),
+      orbState: voiceOrbState(view),
+      paused: presence === "paused",
       level: view.level,
       label,
       threadTitle: state.scopedThread?.title ?? null,
