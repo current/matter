@@ -22,9 +22,11 @@ export interface VoiceFluxClient {
   close(): void;
 }
 
-// Measured on 49 clips: eager 0.5 gives the first signal at P50 333 ms with the eager transcript
-// matching the final one every time; end of turn 0.7 holds normal turns (0/52 false endings).
-const HANDSFREE = { eot: "0.7", eager: "0.5" };
+// Measured on a real recording of mid-sentence hesitations: no pause inside a line reached 0.6,
+// and end of turn 0.6 answers ~200 ms sooner than 0.7. The hold rule covers what 0.6 lets through
+// (equal false endings on the synthetic corpus); 0.5 cut real sentences. Eager 0.4 keeps
+// speculation ahead of end of turn, which it barely is at 0.5.
+const HANDSFREE = { eot: "0.6", eager: "0.4" };
 const MAX_KEYTERMS = 60;
 
 function fluxUrl(options: Pick<VoiceFluxOptions, "mode" | "keyterms">): string {

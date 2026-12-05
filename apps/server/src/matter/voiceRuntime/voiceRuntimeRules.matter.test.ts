@@ -7,7 +7,11 @@ import {
   hasExplicitDelegationIntent,
   requestedVoiceDriver,
 } from "./voiceDelegationGuard.ts";
-import { voiceTranscriptLooksUnfinished } from "./voiceHoldRule.ts";
+import {
+  VOICE_HOLD_MS,
+  voiceHeldTurnDeadline,
+  voiceTranscriptLooksUnfinished,
+} from "./voiceHoldRule.ts";
 import { createVoicePhraseChunker } from "./voicePhraseChunker.ts";
 import { voiceThreadStatus } from "./voiceWorkspaceDigest.ts";
 
@@ -28,6 +32,35 @@ describe("voiceTranscriptLooksUnfinished", () => {
   it("lets finished sentences through", () => {
     for (const text of ["Open Safari.", "What's the capital of Australia?", "Pause the music", ""])
       assert.isFalse(voiceTranscriptLooksUnfinished(text), text);
+  });
+  it("holds where real speech trails off, never on a short command", () => {
+    for (const text of [
+      "Okay. So",
+      "Can you check the, uh",
+      "Open the composer thread and",
+      "I think the scroll thing is fine, but",
+      "Start a new thread in Matter that",
+      "What did it say about the",
+    ])
+      assert.isTrue(voiceTranscriptLooksUnfinished(text), text);
+    for (const text of ["Stop.", "Approve that.", "No. Deny it.", "Yeah. Go ahead."])
+      assert.isFalse(voiceTranscriptLooksUnfinished(text), text);
+  });
+});
+
+describe("voiceHeldTurnDeadline", () => {
+  it("answers a held turn when its hold ends if nobody spoke again", () => {
+    assert.strictEqual(voiceHeldTurnDeadline(10_000, 9_000), 10_000 + VOICE_HOLD_MS);
+  });
+  it("waits for Flux's words when the VAD heard speech again during the hold", () => {
+    const heard = 10_000 + VOICE_HOLD_MS - 30;
+    assert.isAbove(voiceHeldTurnDeadline(10_000, heard), heard + 1_000);
+  });
+  it("ignores speech that starts after the hold already ran out", () => {
+    assert.strictEqual(
+      voiceHeldTurnDeadline(10_000, 10_000 + VOICE_HOLD_MS + 50),
+      10_000 + VOICE_HOLD_MS,
+    );
   });
 });
 

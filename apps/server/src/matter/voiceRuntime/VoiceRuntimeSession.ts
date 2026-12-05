@@ -13,7 +13,11 @@ import {
 } from "./voiceCommandRules.ts";
 import { hasExplicitDelegationIntent, requestedVoiceDriver } from "./voiceDelegationGuard.ts";
 import { connectVoiceFlux, type VoiceFluxClient, type VoiceFluxTurnEvent } from "./voiceFlux.ts";
-import { voiceTranscriptLooksUnfinished } from "./voiceHoldRule.ts";
+import {
+  VOICE_HOLD_MS,
+  voiceHeldTurnDeadline,
+  voiceTranscriptLooksUnfinished,
+} from "./voiceHoldRule.ts";
 import {
   streamVoiceReply,
   type VoiceLlmKeys,
@@ -23,8 +27,6 @@ import {
 import { createVoicePhraseChunker, type VoicePhraseChunker } from "./voicePhraseChunker.ts";
 import { createVoiceTtsPool, type VoiceTtsPool, type VoiceTtsSpeaker } from "./voiceTts.ts";
 
-/** How long a turn that ends mid-thought waits for more words before it is answered anyway. */
-const VOICE_HOLD_MS = 1_200;
 const VOICE_ACTION_GATE_MS = 400;
 /** After a delegation's confirmation line has played, how long "stop" can still cancel it. */
 const VOICE_DELEGATION_CANCEL_MS = 2_000;
@@ -206,7 +208,8 @@ export class VoiceRuntimeSession {
   private speculative: Generation | null = null;
   private active: Generation | null = null;
   private history: VoiceLlmMessage[] = [];
-  private holding: { text: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  private holding: { text: string; since: number; timer: ReturnType<typeof setTimeout> } | null =
+    null;
   private mergePrefix: string | null = null;
   private pttForced = false;
   /** The current turn already cancelled a pending thread; its end is not a new request. */
@@ -382,6 +385,7 @@ export class VoiceRuntimeSession {
       this.deps.send({ type: "transcript", kind: "update", text: full, at: event.at });
       this.holding = {
         text: full,
+        since: nowMs(),
         timer: setTimeout(() => this.commitHeldTurn(event.at), VOICE_HOLD_MS),
       };
       return;
@@ -404,6 +408,11 @@ export class VoiceRuntimeSession {
 
   private commitHeldTurn(endOfTurnAt: number) {
     if (!this.holding) return;
+    const wait = voiceHeldTurnDeadline(this.holding.since, this.speechAt) - nowMs();
+    if (wait > 0) {
+      this.holding.timer = setTimeout(() => this.commitHeldTurn(endOfTurnAt), wait);
+      return;
+    }
     const text = this.holding.text;
     this.holding = null;
     this.mergePrefix = null;
