@@ -42,6 +42,21 @@ const LEAD_IN =
 const BARE_VERB =
   /^(launch|open|start|run|make|create|show|find|check|play|switch|set|turn)[.!?]?$/i;
 
+/** How long a turn that ends mid-thought waits for more words before it is answered anyway. */
+export const VOICE_HOLD_MS = 1_500;
+/** Flux's first words after a pause land up to ~1 s after the local VAD hears the speech. */
+const VOICE_HOLD_RESUMED_MS = 1_500;
+
+/**
+ * When a held turn may be answered: at the end of its hold, unless the local VAD heard speech
+ * again during it, in which case the words Flux hasn't sent yet are waited for.
+ */
+export function voiceHeldTurnDeadline(heldAt: number, speechAt: number): number {
+  const deadline = heldAt + VOICE_HOLD_MS;
+  if (speechAt <= heldAt || speechAt > deadline) return deadline;
+  return Math.max(deadline, speechAt + VOICE_HOLD_RESUMED_MS);
+}
+
 /** True when a turn-final transcript reads as cut off mid-thought. */
 export function voiceTranscriptLooksUnfinished(transcript: string): boolean {
   const trimmed = transcript.trim();
