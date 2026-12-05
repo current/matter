@@ -116,7 +116,8 @@ export function VoiceExceptionLine(props: {
           type="button"
           onClick={props.onAction}
           className={cn(
-            "h-7 shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            props.singleLine ? "h-6" : "h-7",
             exception.tone === "neutral"
               ? "bg-muted text-foreground hover:bg-accent"
               : "bg-foreground text-background hover:bg-foreground/85",

@@ -1357,7 +1357,7 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       patchNativeLatency({ hotkeyToOverlayMs: event.hotkeyToOverlayMs });
       return;
     case "error":
-      emit({ phase: "error", error: event.message });
+      emit({ phase: "error", error: event.message, liveTranscript: "" });
       return;
   }
 }
@@ -1537,7 +1537,8 @@ export function cancelVoiceLaunch(): void {
 
 /** Starts the session again after an error, in the mode it had. */
 export function retryVoiceSession(): void {
-  emit({ phase: "idle", error: null, micBlocked: false });
+  // Words heard before the session stopped belong to no turn any more.
+  emit({ phase: "idle", error: null, micBlocked: false, liveTranscript: "" });
   const native = nativeVoiceRuntime();
   if (native) {
     if (state.handsFreeActive) void native.command({ type: "stop" });

@@ -341,8 +341,8 @@ export function buildIslandHtml(): string {
   @keyframes v-grow { from { opacity: 0; } }
   .v-row.amber .btn.primary { background: var(--amber); color: #1d1d1f; }
   /* A stopped session's way back is the primary; End steps back beside it. */
-  .v-failed .v-act.end { background: var(--surface); color: var(--fg); }
-  .v-failed .v-act.end:hover { background: var(--surface-hover); }
+  .v-failed .v-circ.end { background: var(--surface); color: var(--fg); }
+  .v-failed .v-circ.end:hover { background: var(--surface-hover); }
   .v-row.amber .btn.primary:hover { background: color-mix(in srgb, var(--amber) 85%, #fff); }
   .v-row { margin-top: 8px; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; background: var(--faint); }
   .v-row.amber { background: color-mix(in srgb, var(--amber) 14%, transparent); }
@@ -359,19 +359,23 @@ export function buildIslandHtml(): string {
   .voice-light .btn.primary { background: #1d1d1f; color: #fff; }
   .voice-light .btn.primary:hover { background: #3a3a3c; }
   /* The trailing action's key cap ends on the content edge: the row gives back the buttons' padding. */
-  /* The same controls as the chat strip: capsules, with End filled in the inverse ink. */
+  /* Open in chat is a capsule with its key; Mute and End are the chat's and the card's icon circles. */
   .v-controls { margin-top: 10px; display: flex; justify-content: flex-end; gap: 6px; }
   .v-act { height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px;
     font-size: 12.5px; font-weight: 500; color: var(--fg); background: var(--surface); white-space: nowrap; }
   .v-act:hover { background: var(--surface-hover); }
-  .v-act.end { background: var(--fg); color: #000; padding-right: 5px; }
-  .voice-light .v-act.end { color: #fff; }
-  .v-act.end:hover { background: color-mix(in srgb, var(--fg) 85%, transparent); }
-  .v-act:not(.end):has(kbd) { padding-right: 5px; }
+  .v-act:has(kbd) { padding-right: 5px; }
   .v-act kbd { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--surface); color: var(--muted);
     display: inline-flex; align-items: center; justify-content: center; font: 500 11px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
-  .v-act.end kbd { background: rgba(0, 0, 0, 0.12); color: inherit; }
-  .voice-light .v-act.end kbd { background: rgba(255, 255, 255, 0.2); }
+  .v-circ { width: 28px; height: 28px; border-radius: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--fg); background: var(--surface); }
+  .v-circ:hover { background: var(--surface-hover); }
+  .v-circ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .v-circ.end svg { width: 11px; height: 11px; stroke-width: 1.8; }
+  .v-circ.muted, .v-circ.muted:hover { background: var(--red); color: #fff; }
+  .v-circ.end { background: var(--fg); color: #000; }
+  .voice-light .v-circ.end { color: #fff; }
+  .v-circ.end:hover { background: color-mix(in srgb, var(--fg) 85%, transparent); }
 </style>
 </head>
 <body>
@@ -432,6 +436,7 @@ export function buildIslandHtml(): string {
     researching: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/></svg>',
     analyzing: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5-5-5M12 18h8"/></svg>',
     writing: '<svg viewBox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/></svg>',
+    vmic: '<svg viewBox="0 0 16 16"><path d="M10.25 7.5V4a2.25 2.25 0 0 0-4.5 0v3.5a2.25 2.25 0 0 0 4.5 0zM3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.25"/></svg>',
     vmicOff: '<svg viewBox="0 0 16 16"><path d="M10.25 6.5V4a2.25 2.25 0 0 0-4.5 0v3.5M3.5 7.5a4.5 4.5 0 0 0 7.4 3.45M12.5 7.5c0 .5-.08 1-.23 1.45M8 12v2.25M2.5 2.5l11 11"/></svg>',
     vtool: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5-5-5M12 18h8"/></svg>',
     vblocked: '<svg viewBox="0 0 16 16"><path d="M10.25 6.5V4a2.25 2.25 0 0 0-4.5 0v3.5M3.5 7.5a4.5 4.5 0 0 0 7.4 3.45M8 12v2.25M2.5 2.5l11 11"/></svg>',
@@ -779,9 +784,9 @@ export function buildIslandHtml(): string {
     return key === "m" ? "M" : key === "return" ? L.keyReturn : key === "escape" ? L.keyEscape : L.keyEndGesture;
   }
 
-  function voiceAct(action, label, key, L, extra) {
+  function voiceAct(action, label, key, L) {
     const name = key ? label + ", " + keyName(key, L) : label;
-    return '<button class="v-act' + (extra || "") + '" data-action="' + action + '" aria-label="' + esc(name) + '"' +
+    return '<button class="v-act" data-action="' + action + '" aria-label="' + esc(name) + '"' +
       (key && KEY_ARIA[key] ? ' aria-keyshortcuts="' + KEY_ARIA[key] + '"' : "") +
       (key ? ' title="' + esc(name) + '"' : "") + ">" + esc(label) +
       (key ? '<kbd aria-hidden="true">' + KEY_CAPS[key] + "</kbd>" : "") + "</button>";
@@ -837,10 +842,19 @@ export function buildIslandHtml(): string {
     const stopped = v.state === "error" || v.state === "no-permission";
     const keys = M.voiceControlKeys(windowKey, stopped);
     // Nothing to mute while the mic is blocked or the session has stopped.
-    const mute = stopped ? "" : voiceAct("v-mute", v.muted ? L.unmute : L.mute, keys.mute, L);
+    const mute = stopped ? "" : voiceCircle("v-mute", v.muted ? L.unmute : L.mute, keys.mute, L,
+      v.muted ? ICONS.vmicOff : ICONS.vmic, v.muted ? " muted" : "");
     return mute +
       voiceAct("v-open-chat", L.openChat, keys.openChat, L) +
-      voiceAct("v-end", L.end, keys.end, L, " end");
+      voiceCircle("v-end", L.end, keys.end, L, ICONS.x, " end");
+  }
+
+  // Mute and End as the chat and the card draw them: icon circles; the key lives in the name.
+  function voiceCircle(action, label, key, L, icon, extra) {
+    const name = key ? label + ", " + keyName(key, L) : label;
+    return '<button class="v-circ' + extra + '" data-action="' + action + '" aria-label="' + esc(name) + '"' +
+      (key && KEY_ARIA[key] ? ' aria-keyshortcuts="' + KEY_ARIA[key] + '"' : "") +
+      ' title="' + esc(name) + '">' + icon + "</button>";
   }
 
   // The label swaps at once: a fading label reads as the wrong state, or as no state at all.
