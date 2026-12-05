@@ -73,7 +73,8 @@ export function buildIslandHtml(): string {
   #fill { fill: #000; }
   #rim { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; opacity: 0; }
   .mode-open #rim, .is-pill #rim { opacity: 1; }
-  .mode-open #frame, .mode-hud #frame { filter: drop-shadow(0 14px 36px rgba(0, 0, 0, 0.5)); }
+  /* An analytic box shadow, not drop-shadow: re-blurring the morphing outline each frame stalled the GPU. */
+  .mode-open #body, .mode-hud #body { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
   .is-hidden #frame path { opacity: 0; transition: d var(--shell-dur) var(--shell-ease), opacity 160ms ease-out var(--island-dur-collapse); }
   #body {
     position: absolute; top: 0; left: 50%; transform: translateX(-50%); overflow: hidden; pointer-events: auto;
@@ -1002,7 +1003,14 @@ export function buildIslandHtml(): string {
   }
 
   if (typeof ResizeObserver === "function") {
-    new ResizeObserver(() => { if (mode === "open") { lastGeometryKey = ""; render(); } }).observe(panel);
+    // Only height changes reshape the island; the width follows the body on every frame of a morph.
+    let panelHeight = -1;
+    new ResizeObserver(() => {
+      const height = panel.offsetHeight;
+      if (height === panelHeight) return;
+      panelHeight = height;
+      if (mode === "open") { lastGeometryKey = ""; render(); }
+    }).observe(panel);
   }
 
   // ---- Open / close ----

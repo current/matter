@@ -48,6 +48,14 @@ describe("spring easings", () => {
     }
   });
 
+  it("samples at least one point per 120 Hz frame, so ProMotion shows no velocity steps", () => {
+    for (const spring of Object.values(ISLAND_SPRINGS)) {
+      const { easing, durationMs } = sampleSpringEasing(spring);
+      const segments = easingValues(easing).length - 1;
+      expect(durationMs / segments).toBeLessThanOrEqual(1000 / 120);
+    }
+  });
+
   it("overshoots on bouncy springs and never on the overdamped collapse", () => {
     expect(
       Math.max(...easingValues(sampleSpringEasing(ISLAND_SPRINGS.expand).easing)),
