@@ -12,6 +12,8 @@ export type { SiriWaveVariant, SiriWaveVisualState };
 
 export interface SiriWaveCanvasProps {
   readonly variant?: SiriWaveVariant;
+  /** Draws this shader in place of the variant's. */
+  readonly fragment?: string | undefined;
   readonly width?: number;
   readonly height?: number;
   readonly renderScale?: number;
@@ -22,6 +24,7 @@ export interface SiriWaveCanvasProps {
 
 const SiriWaveCanvas = memo(function SiriWaveCanvas({
   variant = "wave",
+  fragment,
   width = 160,
   height = width,
   renderScale = 1,
@@ -63,7 +66,7 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
     let fs: WebGLShader | null = null;
     try {
       vs = compile(gl.VERTEX_SHADER, SIRI_WAVE_VERT);
-      fs = compile(gl.FRAGMENT_SHADER, SIRI_WAVE_SHADERS[variant]);
+      fs = compile(gl.FRAGMENT_SHADER, fragment ?? SIRI_WAVE_SHADERS[variant]);
       gl.attachShader(prog, vs);
       gl.attachShader(prog, fs);
       gl.linkProgram(prog);
@@ -120,7 +123,7 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
       if (fs) gl.deleteShader(fs);
       if (buf) gl.deleteBuffer(buf);
     };
-  }, [variant, width, height, renderScale, paused]);
+  }, [variant, fragment, width, height, renderScale, paused]);
 
   return (
     <canvas
@@ -144,6 +147,10 @@ export interface SiriWaveVisualProps {
   readonly width?: number;
   readonly height?: number;
   readonly paused?: boolean;
+  /** The wave's shader in place of Lilt's (the thinking dots keep theirs). */
+  readonly waveFragment?: string;
+  /** The vertical stretch in place of `siriWaveStretch`'s. */
+  readonly stretch?: number;
   readonly className?: string;
   readonly style?: CSSProperties;
 }
@@ -154,6 +161,8 @@ export const SiriWaveVisual = memo(function SiriWaveVisual({
   width = 80,
   height = 36,
   paused = false,
+  waveFragment,
+  stretch,
   className,
   style,
 }: SiriWaveVisualProps) {
@@ -176,13 +185,14 @@ export const SiriWaveVisual = memo(function SiriWaveVisual({
       {paused ? null : (
         <SiriWaveCanvas
           variant={variant}
+          fragment={variant === "wave" ? waveFragment : undefined}
           width={canvasSize}
           height={canvasSize}
           renderScale={0.75}
           style={{
             filter: state === "error" ? "sepia(1) saturate(6) hue-rotate(-40deg)" : undefined,
             opacity: state === "idle" ? 0.6 : state === "connecting" ? 0.75 : 1,
-            transform: `scaleY(${siriWaveStretch(state, level)})`,
+            transform: `scaleY(${stretch ?? siriWaveStretch(state, level)})`,
             transition: "opacity 300ms ease, transform 90ms linear",
           }}
         />

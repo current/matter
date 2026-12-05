@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from "react";
 
 import { observeResize } from "../../lib/observeResize";
 import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
-import { approach, clamp01, useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
+import {
+  approach,
+  clamp01,
+  useDarkScheme,
+  useVoiceShaderLoop,
+  voiceOrbToneFilter,
+} from "./voiceShaderLoop";
 
-// Edge glow, ported from Chris's Lilt (@lilt/visuals edge-glow, its "Screen edge" visual): a
-// multicolour glow running round the inside of a rounded edge, thickening with the voice. Lilt
-// stacks blurred conic-gradient rings in CSS; repainting those blurs every frame is costly, so
-// here one shader draws the same three layers (wide glow, tighter counter-turning glow, rim).
+// Edge glow, ported from Chris's Lilt (@lilt/visuals edge-glow): a multicolour glow round the
+// inside of a rounded edge, thickening with the voice, its colours deepened on a light page.
+// Lilt stacks blurred conic-gradient rings in CSS; repainting those blurs every frame is costly,
+// so here one shader draws the same three layers (wide glow, tighter counter-turning glow, rim).
 
 const FRAGMENT = `
 uniform vec2 uRes;
@@ -19,6 +25,7 @@ uniform vec2 uTurn;
 uniform float uRim;
 uniform float uErr;
 uniform float uOpacity;
+uniform float uLight;
 uniform vec3 uStop0;
 uniform vec3 uStop1;
 uniform vec3 uStop2;
@@ -64,6 +71,11 @@ float blurredBand(vec2 pos, vec2 halfSize, float radius, float band, float blur)
   return 1.0 / (1.0 + exp(-1.702 * roundBox(pos, inner, corner) / max(blur, 0.01)));
 }
 
+// On a light page the pastel stops would fade into it: deeper, more saturated stops keep it.
+vec3 ink(vec3 c) {
+  return mix(c, pow(c, vec3(1.9)), uLight);
+}
+
 vec4 over(vec4 top, vec4 under) {
   return top + (1.0 - top.a) * under;
 }
@@ -80,9 +92,10 @@ void main() {
   float angle = atan(pos.x, -pos.y) / TAU;
   float a = uTurn.x / TAU;
   float b = uTurn.y / TAU;
-  vec3 wide = mix(stops(angle - a), errorStops(angle - a), uErr);
-  vec3 tight = mix(stops(-(angle - b)), errorStops(angle - a), uErr);
-  vec3 rim = mix(mix(stops(angle - a), vec3(1.0), 0.45), errorStops(angle - a), uErr);
+  vec3 wide = ink(mix(stops(angle - a), errorStops(angle - a), uErr));
+  vec3 tight = ink(mix(stops(-(angle - b)), errorStops(angle - a), uErr));
+  vec3 rim = mix(mix(stops(angle - a), vec3(1.0), 0.45 * (1.0 - uLight)), errorStops(angle - a), uErr);
+  rim = ink(rim);
   float wideCover = blurredBand(pos, halfSize, radius, uBand * 1.3, uBlur.x);
   float tightCover = blurredBand(pos, halfSize, radius, uBand * 0.6, uBlur.y);
   float rimCover = blurredBand(pos, halfSize, radius, 1.5, 0.4) * uRim;
@@ -159,13 +172,14 @@ export function EdgeGlow(props: {
   const state = glowState(props.state);
   const { level, radius } = props;
   const voiceLevel = props.state === "muted" ? 0 : level;
+  const light = !useDarkScheme();
 
   useVoiceShaderLoop({
     hostRef,
     fragment: FRAGMENT,
     width: size.width,
     height: size.height,
-    stillKey: props.state,
+    stillKey: `${props.state}:${light}`,
     onFrame: ({ quad, dt, still }) => {
       const s = sim.current;
       const motion = still ? 0.2 : 1;
@@ -196,12 +210,14 @@ export function EdgeGlow(props: {
         w.thinking * 0.75 +
         w.speaking * (0.7 + lv * (0.9 + 0.5 * speakPulse)) +
         w.error * 0.9;
+      // A light page takes a stronger glow, or the quiet states fade into it.
       const opacity = Math.min(
         1,
-        w.listening * (0.6 + lv * 0.4) +
-          w.thinking * 0.85 +
-          w.speaking * (0.8 + lv * 0.2) +
-          w.error * 0.9,
+        (light ? 1.4 : 1) *
+          (w.listening * (0.6 + lv * 0.4) +
+            w.thinking * 0.85 +
+            w.speaking * (0.8 + lv * 0.2) +
+            w.error * 0.9),
       );
       s.band = still ? bandFactor * unit : approach(s.band, bandFactor * unit, 10, dt);
       s.opacity = still ? opacity : approach(s.opacity, opacity, 8, dt);
@@ -215,6 +231,7 @@ export function EdgeGlow(props: {
       quad.set1f("uRim", 0.6 + 0.4 * Math.min(1, lv + w.thinking * 0.5));
       quad.set1f("uErr", w.error);
       quad.set1f("uOpacity", s.opacity);
+      quad.set1f("uLight", light ? 1 : 0);
       STOPS.forEach(([r, g, b], index) => quad.set3f(`uStop${index}`, r, g, b));
     },
   });
@@ -230,7 +247,13 @@ export function EdgeGlow(props: {
         overflow: "hidden",
         borderRadius: radius,
         pointerEvents: "none",
-        filter: props.state === "muted" ? voiceOrbToneFilter("muted") : undefined,
+        // Muted on a light page keeps its gray ring at full strength, or it fades into the page.
+        filter:
+          props.state !== "muted"
+            ? undefined
+            : light
+              ? "grayscale(0.85)"
+              : voiceOrbToneFilter("muted"),
         transition: "filter 250ms ease",
       }}
     />
