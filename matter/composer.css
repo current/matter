@@ -412,10 +412,6 @@ html[data-theme-id] [data-matter-composer] {
   width: 27px;
 }
 
-[data-matter-composer] [data-chat-composer-footer] button[data-matter-composer-attach]:not(:hover) {
-  color: var(--mc-text);
-}
-
 [data-matter-composer] [data-matter-composer-attach] svg {
   width: 16px !important;
   height: 16px !important;
@@ -699,6 +695,8 @@ html[data-theme-id] [data-matter-composer] {
   order: -4;
 }
 
+/* The branch control's 6px button padding follows the slash, so the label gives 2px back and the
+   slash sits evenly between the two words. */
 [data-matter-composer-project] {
   display: inline-flex;
   min-width: 0;
@@ -708,6 +706,7 @@ html[data-theme-id] [data-matter-composer] {
   align-items: center;
   gap: 5px;
   padding-inline-start: 6px;
+  margin-inline-end: -2px;
   color: var(--mc-tray);
 }
 
@@ -1282,22 +1281,6 @@ html[data-theme-id] [data-matter-composer] {
     @starting-style {
       opacity: 0;
       translate: 0 6px;
-    }
-  }
-
-  /* Talk or send: whichever button takes the slot scales in from where the other stood. */
-  [data-matter-composer]
-    [data-chat-composer-footer][data-matter-voice-send]
-    :is(button[type="submit"], button[data-composer-dictate]) {
-    transition:
-      opacity 160ms ease-out,
-      scale 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 150ms ease-out,
-      color 150ms ease-out;
-
-    @starting-style {
-      opacity: 0;
-      scale: 0.8;
     }
   }
 }

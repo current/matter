@@ -191,7 +191,7 @@ describe("final choice composer", () => {
       const branch = document.querySelector('button[data-slot="combobox-trigger"]')!;
       const project = document.querySelector("[data-matter-composer-project]")!;
       expect(project.getBoundingClientRect().right).toBeLessThanOrEqual(
-        branch.getBoundingClientRect().left + 1,
+        branch.getBoundingClientRect().left + 3,
       );
       expect(project.textContent).toBe("Matter/");
       expect(branch.getBoundingClientRect().right).toBeLessThan(
