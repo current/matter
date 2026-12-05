@@ -24514,11 +24514,12 @@
   "785126c56d91c037": "Chat minimap",
   "de6ec54cc23b1488": "Reset chat minimap to default",
   "16a8854a1503659a": "Auto",
-  "8109c455b8f73c7c": "Shows while you scroll or point at the left edge, then fades away.",
   "0370a845c6aeafbb": "Always",
-  "1e8ce67e9560fa58": "Always shown beside the chat when there is room for it.",
   "120cb0cffe034fdc": "On hover",
-  "3c3eb8f8f04a403b": "Shows only while the pointer is over it.",
   "ee55aaef8ecd62fd": "Hidden",
-  "a3d6c555af0027d5": "Never shown. Turn shortcuts and scrolling still work."
+  "e8cfaa47f5cb4509": "Always shown when there is room beside the chat.",
+  "3b39f3d1ac69cb1f": "Shows while you scroll or point at the left edge, then fades after a moment.",
+  "441f87a16d5ce547": "Shows while the pointer is at the left edge of the chat.",
+  "7ffd33a1058ebbab": "Never shown.",
+  "7c34fdf979e491fd": "The marks down the left edge of a chat, one per message you sent. Hover one to preview it."
 }

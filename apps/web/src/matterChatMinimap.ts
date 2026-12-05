@@ -19,24 +19,24 @@ export const MATTER_CHAT_MINIMAP_MODES: ReadonlyArray<{
   readonly caption: string | Msg;
 }> = [
   {
-    id: "auto",
-    name: msg({ context: "Chat minimap visibility" })`Auto`,
-    caption: msg`Shows while you scroll or point at the left edge, then fades away.`,
-  },
-  {
     id: "always",
     name: msg({ context: "Chat minimap visibility" })`Always`,
-    caption: msg`Always shown beside the chat when there is room for it.`,
+    caption: msg`Always shown when there is room beside the chat.`,
+  },
+  {
+    id: "auto",
+    name: msg({ context: "Chat minimap visibility" })`Auto`,
+    caption: msg`Shows while you scroll or point at the left edge, then fades after a moment.`,
   },
   {
     id: "hover",
     name: msg({ context: "Chat minimap visibility" })`On hover`,
-    caption: msg`Shows only while the pointer is over it.`,
+    caption: msg`Shows while the pointer is at the left edge of the chat.`,
   },
   {
     id: "hidden",
     name: msg({ context: "Chat minimap visibility" })`Hidden`,
-    caption: msg`Never shown. Turn shortcuts and scrolling still work.`,
+    caption: msg`Never shown.`,
   },
 ];
 
