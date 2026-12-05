@@ -1,7 +1,10 @@
 import { msg } from "gt-react";
 import type { ComponentType } from "react";
 
-import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
+import type {
+  VoiceOrbState,
+  VoiceOrbStyle,
+} from "../../../../../matter/voice-assistant/voiceOrbState";
 import { CloudOrb } from "./CloudOrb";
 import { EdgeGlowOrb } from "./EdgeGlowOrb";
 import { GlassMarbleOrb } from "./GlassMarbleOrb";
@@ -16,17 +19,9 @@ export interface VoiceOrbVisualProps {
   readonly className?: string;
 }
 
-export type VoiceOrbStyleId =
-  | "cloud"
-  | "glass-marble"
-  | "siri-glass-drop"
-  | "live-orb"
-  | "edge-glow"
-  | "siri-wave";
-
-/** In picker order: each style's name (Lilt's; show it with `useMessages`) and what draws it. */
-export const VOICE_ORB_STYLES: Record<
-  VoiceOrbStyleId,
+/** Each style's name (Lilt's; show it with `useMessages`) and what draws it. */
+export const VOICE_ORB_VISUALS: Record<
+  VoiceOrbStyle,
   { readonly label: string; readonly component: ComponentType<VoiceOrbVisualProps> }
 > = {
   cloud: { label: msg("Cloud"), component: CloudOrb },

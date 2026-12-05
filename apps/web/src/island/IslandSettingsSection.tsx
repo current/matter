@@ -38,8 +38,9 @@ import type { IslandShortcutMode } from "../../../../matter/island/types";
 import type { VoiceOverlayMode } from "../../../../matter/voice-assistant/voiceOrbPanel";
 import {
   isVoiceOrbStyle,
-  type VoiceOrbStyle,
+  VOICE_ORB_STYLES,
 } from "../../../../matter/voice-assistant/voiceOrbState";
+import { VOICE_ORB_VISUALS } from "./voiceOrb/voiceOrbStyles";
 import {
   DEFAULT_ELEVENLABS_VOICE_SETTINGS,
   type ElevenLabsTtsModel,
@@ -78,16 +79,6 @@ const SHORTCUT_OPTIONS: ReadonlyArray<{
 ];
 
 /** Lilt's names for its visuals, which Chris picks them by. */
-const ORB_STYLE_OPTIONS: ReadonlyArray<{ readonly value: VoiceOrbStyle; readonly label: string }> =
-  [
-    { value: "cloud", label: msg("Cloud") },
-    { value: "glass-marble", label: msg("Glass marble") },
-    { value: "siri-glass-drop", label: msg("Siri Glass drop") },
-    { value: "live-orb", label: msg("Live Orb") },
-    { value: "edge-glow", label: msg("Edge glow") },
-    { value: "siri-wave", label: msg("Siri wave") },
-  ];
-
 const VOICE_OVERLAY_OPTIONS: ReadonlyArray<{
   readonly value: VoiceOverlayMode;
   readonly label: string;
@@ -647,18 +638,13 @@ export function VoiceAssistantSettingsSections() {
             >
               <SelectTrigger size="sm" aria-label={gt`Voice Mode visual`}>
                 <SelectValue>
-                  {messages(
-                    (
-                      ORB_STYLE_OPTIONS.find((option) => option.value === settings.voiceOrbStyle) ??
-                      ORB_STYLE_OPTIONS[0]!
-                    ).label,
-                  )}
+                  {messages(VOICE_ORB_VISUALS[settings.voiceOrbStyle].label)}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                {ORB_STYLE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {messages(option.label)}
+                {VOICE_ORB_STYLES.map((style) => (
+                  <SelectItem key={style} value={style}>
+                    {messages(VOICE_ORB_VISUALS[style].label)}
                   </SelectItem>
                 ))}
               </SelectPopup>

@@ -13,6 +13,7 @@ import {
   useVoiceAssistantState,
   type VoiceAssistantThreadScope,
 } from "../voiceAssistantStore";
+import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 import { useRunVoiceExceptionAction, useVoiceException } from "./useVoiceOverlaySnapshot";
@@ -61,6 +62,7 @@ function VoiceChatOrb(props: {
   const state = useVoiceAssistantState();
   const view = useVoiceSessionView();
   const stateLabel = useVoiceSessionLabel(view);
+  const orbStyle = useIslandSettings().voiceOrbStyle;
   const { thread } = props;
   const hostThreadKey = thread ? voiceModeThreadKey(thread.environmentId, thread.threadId) : null;
   const exception = useVoiceException(view, hostThreadKey);
@@ -102,7 +104,12 @@ function VoiceChatOrb(props: {
         onClick={() => (speaking ? bargeInVoiceAssistant() : toggleVoiceAssistantHandsFree())}
         className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <VoiceOrb state={voiceOrbState(view)} level={view.level} size={84} />
+        <VoiceOrb
+          style={orbStyle}
+          state={voiceOrbState(view)}
+          level={view.level}
+          size={84}
+        />
       </button>
       <p
         data-voice-label
