@@ -366,6 +366,7 @@ import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
 import { MatterComposerLimitBand } from "./chat/MatterComposerLimitBand.matter";
+import { useMatterSendToTopEnabled } from "./chat/matterSendToTop.matter";
 import {
   readMatterLineagePopover,
   toggleMatterLineagePopover,
@@ -1252,9 +1253,11 @@ export default function ChatView(props: ChatViewProps) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
   const timelineAnchorMessageId = timelineAnchor.messageId;
+  // Matter: send-to-top keeps the reserved room after the turn ends, so nothing settles.
+  const matterSendToTop = useMatterSendToTopEnabled();
   // LegendList never recomputes anchored end-space geometry, leaving phantom scroll range after content fits.
   const anchorRunSettled = (() => {
-    if (timelineAnchorMessageId === null) return false;
+    if (timelineAnchorMessageId === null || matterSendToTop) return false;
     const anchorRun = serverProjection?.runs.find(
       (run) => run.userMessageId === timelineAnchorMessageId,
     );

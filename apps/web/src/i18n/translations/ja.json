@@ -17988,6 +17988,9 @@
     "-second countdown. Click the countdown to cancel it."
   ],
   "5598d02c668b8a2b": "Reset auto-approve plans to default",
+  "d9c65bd06362c65a": "新しいメッセージを上部へスクロール",
+  "cf6a0f6158053a3d": "送信したメッセージがチャットの上部へ移動し、返信はその下に表示されます。返信が伸びてもチャットはスクロールしません。",
+  "1a01ee3bbbc4087b": "「新しいメッセージを上部へスクロール」をデフォルトに戻す",
   "20103d55d8334f3d": "Solid",
   "b4fd7ebe7a41dd24": "Transparent",
   "8af1252a833ee241": "Blur",

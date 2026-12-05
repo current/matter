@@ -104,6 +104,13 @@ import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { MatterScrollEdgeBlur } from "../MatterScrollEdgeBlur";
+import {
+  SEND_TO_TOP_ANCHOR_OFFSET,
+  resolveSentMessageEndSpace,
+  useMatterSentMessagePin,
+  useMatterPinnedMessageMaxHeight,
+  useMatterSendToTopEnabled,
+} from "./matterSendToTop.matter";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -807,6 +814,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
   );
+  // Matter: a tall sent message keeps only its end in view once pinned (matter/send-to-top).
+  const matterSendToTop = useMatterSendToTopEnabled();
+  const pinnedMessageMaxHeight = useMatterPinnedMessageMaxHeight(
+    timelineViewportElement,
+    contentInsetEndAdjustment,
+    matterSendToTop,
+  );
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -884,15 +898,37 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onAnchorSizeChanged(anchorMessageId, size);
     }
   };
-  const anchoredEndSpaceConfig = resolveChatListAnchoredEndSpace(
-    rows,
-    anchorMessageId,
-    (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
-    { anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET },
+  const sentMessageEndSpace = matterSendToTop
+    ? resolveSentMessageEndSpace(
+        rows,
+        anchorMessageId,
+        (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
+        SEND_TO_TOP_ANCHOR_OFFSET,
+      )
+    : undefined;
+  const readTimelineViewport = useStableCallback(() => viewportRef.current);
+  const sentMessagePin = useMatterSentMessagePin(
+    timelineViewportElement,
+    sentMessageEndSpace ? (rows[sentMessageEndSpace.anchorIndex]?.id ?? null) : null,
+    readTimelineViewport,
   );
+  const anchoredEndSpaceConfig = matterSendToTop
+    ? sentMessageEndSpace && {
+        anchorIndex: sentMessageEndSpace.anchorIndex,
+        anchorOffset: sentMessageEndSpace.anchorOffset - sentMessagePin.room,
+      }
+    : resolveChatListAnchoredEndSpace(
+        rows,
+        anchorMessageId,
+        (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
+        { anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET },
+      );
   const anchoredEndSpace = anchoredEndSpaceConfig
     ? {
         ...anchoredEndSpaceConfig,
+        ...(pinnedMessageMaxHeight === undefined
+          ? {}
+          : { anchorMaxSize: pinnedMessageMaxHeight + sentMessagePin.lead }),
         onReady: handleAnchorReady,
         onSizeChanged: handleAnchorSizeChanged,
       }
@@ -1027,7 +1063,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   const handleScroll = () => {
     if (restoringThreadPosition || listRef.current?.getState?.().data !== rows) return;
-    const isAtEnd = rememberPosition(liveFollowEnabled && !anchoredEndSpace);
+    const isAtEnd = rememberPosition(liveFollowEnabled && (!anchoredEndSpace || matterSendToTop));
     if (isAtEnd !== undefined && !citationPositioning) {
       onIsAtEndChange(isAtEnd);
     }
