@@ -2,12 +2,18 @@ import { useRef } from "react";
 
 import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import { useVoiceOrbEntrance } from "./useVoiceOrbEntrance";
-import { approach, clamp01, useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
+import {
+  approach,
+  clamp01,
+  useVoiceShaderLoop,
+  voiceOrbHoldsStill,
+  voiceOrbToneFilter,
+} from "./voiceShaderLoop";
 
 // Cloud: "a soft blue cloud of light", the orb of Chris's Lilt app (its @lilt/orb cloud theme),
-// adapted from orb-ui (MIT, Alexander Chen). The look is Lilt's; the states are Matter's, so
-// each reads at a glance: waiting rests, hearing you swells with your voice, thinking shrinks
-// to a slow, turning breath, and speaking pulses a halo with the reply.
+// adapted from orb-ui (MIT, Alexander Chen). The look is Lilt's; the states are Matter's: waiting
+// rests, hearing you swells with your voice, thinking shrinks to a slow, turning breath, and
+// speaking wears a halo that stays between words.
 
 const FRAGMENT = `
 uniform vec2 u_resolution;
@@ -139,8 +145,8 @@ const POSES: Record<VoiceOrbState, CloudPose> = {
     speedRange: 1.4,
     activity: 0.66,
     activityRange: 0.34,
-    halo: 0.5,
-    haloRange: 0.5,
+    halo: 0.9,
+    haloRange: 0.1,
   }),
   muted: pose({ scale: 0.9, speed: 0.2, activity: 0.1 }),
   error: pose({ speed: 0.2, activity: 0.1 }),
@@ -167,6 +173,9 @@ const STILL_LEVEL = 0.45;
 const BREATH = { rate: (Math.PI * 2) / 2.4, depth: 0.045 };
 const TURN_RATE = (Math.PI * 2) / 11;
 const TWIST = 1.5;
+/** The halo's scale between words, and how far the reply's level pushes it out. */
+const HALO_REST = 1.3;
+const HALO_SWELL = 0.18;
 const HALO_GRADIENT =
   "radial-gradient(circle, rgba(140, 156, 255, 0.7) 50%, rgba(140, 156, 255, 0.28) 60%, rgba(140, 156, 255, 0) 71%)";
 
@@ -178,6 +187,7 @@ export function CloudOrb(props: {
   readonly state: VoiceOrbState;
   readonly level: number;
   readonly size: number;
+  readonly still?: boolean;
   readonly className?: string;
 }) {
   const boxRef = useRef<HTMLSpanElement>(null);
@@ -205,6 +215,7 @@ export function CloudOrb(props: {
     width: props.size,
     height: props.size,
     stillKey: state,
+    still: voiceOrbHoldsStill(state, props.still),
     onFrame: ({ quad, dt, still }) => {
       const s = sim.current;
       const p = POSES[state];
@@ -245,7 +256,7 @@ export function CloudOrb(props: {
       const halo = haloRef.current;
       if (halo) {
         halo.style.opacity = String(s.halo);
-        halo.style.transform = `scale(${s.scale * (1.16 + 0.24 * s.volume)})`;
+        halo.style.transform = `scale(${s.scale * (HALO_REST + HALO_SWELL * s.volume)})`;
       }
     },
   });

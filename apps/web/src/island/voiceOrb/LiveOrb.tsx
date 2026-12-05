@@ -2,12 +2,19 @@ import { useRef } from "react";
 
 import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import { useVoiceOrbEntrance } from "./useVoiceOrbEntrance";
-import { approach, clamp01, useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
+import { VoiceSpeakingHalo } from "./VoiceSpeakingHalo";
+import {
+  approach,
+  clamp01,
+  useVoiceShaderLoop,
+  voiceOrbHoldsStill,
+  voiceOrbToneFilter,
+} from "./voiceShaderLoop";
 
-// Live Orb: a marbled violet, teal and rose sphere with two little capsule eyes, the look of
-// the Live Orb Chris picked in Lilt. That component has no licence, so this is Matter's own
-// shader drawing the same thing. While thinking the marble calms toward violet, slows, and the
-// eyes, now white, look up.
+// Live Orb: a marbled violet, teal and rose sphere with two capsule eyes, the look of the Live
+// Orb Chris picked in Lilt. That component has no licence, so this is Matter's own shader. While
+// thinking the marble calms toward violet and the eyes, now white, look up; speaking or held
+// still, the eyes look ahead.
 
 const FRAGMENT = `
 uniform vec2 uRes;
@@ -111,12 +118,14 @@ void main() {
 /** Gaze limits in radians: yaw, pitch. */
 const WANDER = { yaw: 0.6, pitch: 0.42 };
 const THINKING_LOOK = { yaw: -0.28, pitch: 0.5 };
+const AHEAD = { yaw: 0, pitch: 0 };
 
 /** `size` is the sphere's diameter; it swells with the voice past the box. */
 export function LiveOrb(props: {
   readonly state: VoiceOrbState;
   readonly level: number;
   readonly size: number;
+  readonly still?: boolean;
   readonly className?: string;
 }) {
   const boxRef = useRef<HTMLSpanElement>(null);
@@ -143,6 +152,7 @@ export function LiveOrb(props: {
     width: canvasSize,
     height: canvasSize,
     stillKey: state,
+    still: voiceOrbHoldsStill(state, props.still),
     onFrame: ({ quad, dt, time, still }) => {
       const s = sim.current;
       const thinking = state === "thinking";
@@ -160,11 +170,7 @@ export function LiveOrb(props: {
         s.target = { yaw: (a * 2 - 1) * WANDER.yaw, pitch: (Math.abs(b) * 2 - 1) * WANDER.pitch };
         s.nextGlance = time + 1.6 + a * 2.6;
       }
-      const goal = thinking
-        ? THINKING_LOOK
-        : state === "speaking"
-          ? { yaw: 0, pitch: 0 }
-          : s.target;
+      const goal = thinking ? THINKING_LOOK : state === "speaking" || still ? AHEAD : s.target;
       const rate = still ? 1000 : 7;
       s.look.yaw = approach(s.look.yaw, goal.yaw, rate, dt);
       s.look.pitch = approach(s.look.pitch, goal.pitch, rate, dt);
@@ -205,6 +211,7 @@ export function LiveOrb(props: {
         transition: "filter 250ms ease",
       }}
     >
+      <VoiceSpeakingHalo speaking={state === "speaking"} level={level} rgb="146, 132, 255" />
       <span
         ref={hostRef}
         style={{
