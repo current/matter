@@ -1,5 +1,5 @@
 import { msg, T, useGT } from "gt-react";
-import { FileIcon, FolderIcon, PlusIcon } from "lucide-react";
+import { FileIcon, FolderIcon } from "lucide-react";
 import {
   type CSSProperties,
   type FocusEvent as ReactFocusEvent,
@@ -47,7 +47,7 @@ export function MatterComposerAttachButton({
             />
           }
         >
-          <PlusIcon />
+          <MatterPlusIcon />
         </TooltipTrigger>
         <TooltipPopup>
           <T>Attach files</T>
@@ -73,7 +73,7 @@ export function MatterComposerAttachButton({
             />
           }
         >
-          <PlusIcon />
+          <MatterPlusIcon />
         </TooltipTrigger>
         <TooltipPopup>
           <T>Attach files or a folder</T>
@@ -93,10 +93,7 @@ export function MatterComposerAttachButton({
   );
 }
 
-/**
- * The project leading the under-tray, then a faint slash; the branch control after it carries its
- * own branch glyph, so a branch name with a slash never reads as a second path segment.
- */
+/** The project leading the words-only under-tray, then a faint slash before the branch. */
 export function MatterComposerProjectLabel({ title }: { readonly title: string }) {
   return (
     <span data-matter-composer-project="">
@@ -164,6 +161,15 @@ export function MatterComposerTriggerButtons({
       <TooltipPopup>{button.label}</TooltipPopup>
     </Tooltip>
   ));
+}
+
+/** The bar's three left glyphs share one outline weight, whatever the icon pack. */
+function MatterPlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+      <path d="M12 5v14m-7-7h14" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function MatterMentionIcon() {
