@@ -66,11 +66,18 @@ function VoiceChatOrb(props: {
   const { thread } = props;
   const hostThreadKey = thread ? voiceModeThreadKey(thread.environmentId, thread.threadId) : null;
   const exception = useVoiceException(view, hostThreadKey);
-  const unscoped = state.scopedThread === null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a session opened outside any chat (or before its route loaded) takes the chat it shows in, so its turns land in that timeline
+  const scoped = state.scopedThread;
+  // A session opened outside any chat takes the chat it shows in; one opened before the thread
+  // list loaded carries a placeholder title until its chat knows the real one.
+  const adopt =
+    thread !== null &&
+    (scoped === null ||
+      (voiceModeThreadKey(scoped.environmentId, scoped.threadId) === hostThreadKey &&
+        scoped.title !== thread.title));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the session's scope lives in the voice store, outside React
   useLayoutEffect(() => {
-    if (unscoped && thread) setVoiceAssistantScopedThread(thread);
-  }, [unscoped, thread]);
+    if (adopt && thread) setVoiceAssistantScopedThread(thread);
+  }, [adopt, thread]);
   const runAction = useRunVoiceExceptionAction(view);
   // The native runtime mutes by stopping capture, so a muted session is not a paused one.
   const paused =

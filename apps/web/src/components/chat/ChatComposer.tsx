@@ -4107,11 +4107,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         {voiceModeHere ? (
           <MatterVoiceChatOrb
             thread={
-              routeKind === "server" && activeThreadId !== null
+              // Only once the thread has loaded, or the session keeps a placeholder title.
+              routeKind === "server" && activeThreadId !== null && activeThread
                 ? {
                     environmentId,
                     threadId: activeThreadId,
-                    title: activeThread?.title || gt`Untitled thread`,
+                    title: activeThread.title || gt`Untitled thread`,
                   }
                 : null
             }
