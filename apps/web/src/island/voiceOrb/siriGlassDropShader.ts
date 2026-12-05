@@ -1,7 +1,7 @@
 /*
  * SiriGlass.metal (https://github.com/haplollc/SiriGlass), Copyright (c) 2026 Haplo LLC, MIT
- * licence, as Chris's Lilt translated it to GLSL ES 1.00. Unchanged but for the island capsule,
- * which Matter never draws.
+ * licence, as Chris's Lilt translated it to GLSL ES 1.00. Unchanged on a dark page but for the
+ * island capsule, which Matter never draws; a light page gets its own glass (sgLightDrop).
  */
 export const SIRI_GLASS_DROP_FRAGMENT = `
 //
@@ -42,7 +42,7 @@ export const SIRI_GLASS_DROP_FRAGMENT = `
 //    extra   - x: how grown the bead is (0 a seed in the island, 1 out),
 //              y: debug (1 paints nothing, leaving only the glass),
 //              z: scale the drop is shown at (1 under the island, ~2 as an orb),
-//              w: how light the backdrop is (0...1): the rim shades in on white
+//              w: 1 on a light page, which draws sgLightDrop instead
 //
 
 uniform vec4 uIsland;
@@ -186,6 +186,113 @@ void sgGlow(inout SGLayer l, vec3 c) {
     l.rgb += c;
 }
 
+// -- The voice (Matter: shared by the dark drop and the light one) --
+
+/// The strands' light at (x, y): the soft halo round the lobes and the prism-split lobes
+/// themselves, both already tapered to the drop.
+void sgVoice(float x, float y, float depth, vec4 amps, vec4 phases,
+             float level, float ignite, float think, float time,
+             out float halo, out vec3 beam) {
+    halo = 0.0;
+    beam = vec3(0.0);
+    // The line grows out from the middle as the drop wakes, and its tails
+    // run all the way to the rim.
+    float reach = ignite * 1.15;
+    float grow = 1.0 - smoothstep(reach - 0.3, reach, abs(x));
+    float gather = mix(1.0, 1.8, think);          // thinking draws the light in
+    float taper = pow(sgEnvelope(x * gather), 0.6) * grow * ignite * smoothstep(0.0, 5.0, depth);
+    float reachY = amps.x + amps.y + amps.z + 30.0;
+    if (taper <= 0.001 || abs(y) >= reachY) return;
+    SGStrands s = sgStrands(x * gather, amps, phases);
+    vec3 a = abs(s.f);
+
+    // A soft halo lights the ink around the lobes, cooler above them.
+    vec3 outside = max(abs(y - s.c) - a, 0.0);
+    float haloWidth = 6.0 + 4.0 * level;
+    vec3 h3 = exp(-outside / haloWidth);
+    halo = (h3.x + h3.y + h3.z) / 3.0 * (0.08 + 0.20 * level) * taper;
+
+    // Lobes through a prism: a white core, edges spread into a spectrum.
+    float edgeWidth = 1.1 + 0.35 * level;
+    float fill = 0.85 + 0.15 * level;
+    float spread = (2.0 + 1.6 * level) * sin(1.35 * x + phases.w);
+    spread *= mix(1.0, 1.4 + 0.5 * sin(time * 3.1), think);
+    vec3 weights = vec3(0.0);
+    for (int k = 0; k < 7; k++) {
+        float sk = float(k) / 3.0 - 1.0;
+        vec3 lobes = sgLobes(y + sk * spread, s, edgeWidth, fill);
+        vec3 rgb = lobes.x * kTint(0) + lobes.y * kTint(1) + lobes.z * kTint(2);
+        beam += rgb * kSpectrum(k);
+        weights += kSpectrum(k);
+    }
+    beam /= weights;
+    // Thinking: the gathered light breathes.
+    beam *= mix(1.0, 1.08 + 0.22 * sin(time * 4.2), think);
+    beam = (1.0 - exp(-beam * 1.2)) * taper;
+}
+
+// -- Matter: the drop on a light page -------------------------
+//
+// Dark ink and added light vanish into white or read as a black blob, so on a light page the
+// bead is clear glass holding a pale indigo liquid down to the waterline: a darker refracted
+// rim and hairline draw its edge, the glint is painted white, and the voice is inked in
+// indigo with the prism's colours at its edges.
+
+vec4 sgLightDrop(vec2 q, vec4 drop, vec2 nrm, float depth, float under, float inside,
+                 vec4 form, vec4 amps, vec4 phases, vec4 light, vec4 extra) {
+    float presence = form.y;
+    float time = form.w;
+    float level = amps.w;
+    float ignite = light.x;
+    float think = light.y;
+    float x = (q.x - drop.x) / (drop.z * 1.02);
+    float y = q.y - (drop.y + light.z);
+
+    SGLayer l = SGLayer(vec3(0.0), 0.0);
+    // Clear, cool glass.
+    sgPaint(l, vec3(0.955, 0.965, 0.99), 0.6 * presence);
+    // The liquid: solid toward the top, half at the waterline, thinning below it; the very
+    // edge stays clear so the glass reads as a shell.
+    float liquid = y < 0.0
+        ? mix(0.5, 1.0, 1.0 - smoothstep(-26.0, 0.0, y))
+        : 0.5 * (1.0 - smoothstep(3.0, 40.0, y));
+    float rise = smoothstep(-38.0, 0.0, y);
+    liquid *= mix(0.1, 1.0, smoothstep(0.0, mix(3.5, 18.0, rise * rise), depth));
+    liquid = mix(1.0, liquid, smoothstep(0.7, 1.0, extra.x));
+    sgPaint(l, mix(vec3(0.70, 0.74, 0.94), vec3(0.82, 0.85, 0.97), rise), liquid * 0.9 * presence);
+    // Light gathers in the foot of the drop.
+    float footT = saturate((y - 4.0) / max(drop.w * 0.92 - 4.0, 1.0));
+    float foot = smoothstep(0.0, 1.0, footT) * exp(-sgSq(x / 0.62));
+    sgPaint(l, vec3(1.0), foot * 0.55 * ignite * presence);
+
+    // The voice, inked: white light becomes indigo, the prism's fringes keep their colour.
+    float halo;
+    vec3 beam;
+    sgVoice(x, y, depth, amps, phases, level, ignite, think, time, halo, beam);
+    sgPaint(l, vec3(0.56, 0.60, 0.96), saturate(halo * 1.6) * presence);
+    float peak = max(beam.r, max(beam.g, beam.b));
+    vec3 hue = beam / max(peak, 1e-4);
+    float sat = (peak - min(beam.r, min(beam.g, beam.b))) / max(peak, 1e-4);
+    vec3 ink = mix(vec3(0.27, 0.30, 0.78), hue * 0.82, saturate(sat * 1.6));
+    sgPaint(l, ink, saturate(peak * 1.25) * presence);
+
+    // The rim: refraction darkens the edge, brightest along the foot; a hairline closes it.
+    sgPaint(l, vec3(0.42, 0.45, 0.58), exp(-depth / 2.4) * (0.5 - 0.2 * under) * presence);
+    sgPaint(l, vec3(0.30, 0.33, 0.44), exp(-sgSq(depth / 0.6)) * 0.45 * presence);
+    float band = exp(-max(depth - 2.0, 0.0) / 2.6) * smoothstep(0.5, 2.0, depth) * 0.6 * under;
+    sgPaint(l, vec3(1.0), band * presence);
+
+    // The glint, painted, so it shows on glass this light.
+    vec2 key = normalize(kKeyLight);
+    float facing = pow(saturate(dot(nrm, key)), 2.0) + 0.45 * pow(saturate(dot(nrm, -key)), 3.0);
+    float glint = exp(-sgSq((depth - 1.8) / 1.5)) * facing;
+    sgPaint(l, vec3(1.0), saturate(glint) * presence);
+
+    l.rgb = clamp(l.rgb, 0.0, 1.0);
+    float cover = inside * smoothstep(0.0, 0.08, presence);
+    return vec4(l.rgb * cover, saturate(l.a) * cover);
+}
+
 // -- The effect ----------------------------------------------
 
 vec4 siriGlassDrop(vec2 position,
@@ -221,12 +328,11 @@ vec4 siriGlassDrop(vec2 position,
     float under = smoothstep(-0.15, 0.85, nrm.y);   // 1 along the bottom
 
     if (extra.y > 0.5) return vec4(0.0);           // debug: the glass alone
+    if (extra.w > 0.5) return sgLightDrop(q, drop, nrm, depth, under, inside, form, amps, phases, light, extra);
 
     // -- Glass: thick, a touch darker than what it shows, a little milky.
-    // On a light backdrop it is darker still, so the glass shows.
-    float onWhite = extra.w;
     SGLayer l = SGLayer(vec3(0.0), 0.0);
-    sgDim(l, mix(kGlass, 0.84, onWhite));
+    sgDim(l, kGlass);
     sgGlow(l, vec3(kVeil));
 
     // -- Where the voice lives ------------------------------
@@ -269,46 +375,11 @@ vec4 siriGlassDrop(vec2 position,
     sgGlow(l, vec3(footGlow * (0.20 + 0.06 * level) * ignite * presence));
 
     // -- The voice ------------------------------------------
-    // The line grows out from the middle as the drop wakes, and its tails
-    // run all the way to the rim.
-    float reach = ignite * 1.15;
-    float grow = 1.0 - smoothstep(reach - 0.3, reach, abs(x));
-    float gather = mix(1.0, 1.8, think);          // thinking draws the light in
-    float taper = pow(sgEnvelope(x * gather), 0.6) * grow * ignite * smoothstep(0.0, 5.0, depth);
-    float reachY = amps.x + amps.y + amps.z + 30.0;
-    if (taper > 0.001 && abs(y) < reachY) {
-        SGStrands s = sgStrands(x * gather, amps, phases);
-        vec3 a = abs(s.f);
-
-        // A soft halo lights the ink around the lobes, cooler above them.
-        vec3 outside = max(abs(y - s.c) - a, 0.0);
-        float haloWidth = 6.0 + 4.0 * level;
-        vec3 h3 = exp(-outside / haloWidth);
-        float halo = (h3.x + h3.y + h3.z) / 3.0 * (0.08 + 0.20 * level) * taper;
-        sgGlow(l, halo * (y < 0.0 ? vec3(0.42, 0.48, 0.60) : vec3(0.95, 0.93, 0.92)));
-
-        // Lobes through a prism: a white core, edges spread into a spectrum.
-        float edgeWidth = 1.1 + 0.35 * level;
-        float fill = 0.85 + 0.15 * level;
-        float spread = (2.0 + 1.6 * level) * sin(1.35 * x + phases.w);
-        spread *= mix(1.0, 1.4 + 0.5 * sin(time * 3.1), think);
-        vec3 beam = vec3(0.0), weights = vec3(0.0);
-        for (int k = 0; k < 7; k++) {
-            float sk = float(k) / 3.0 - 1.0;
-            vec3 lobes = sgLobes(y + sk * spread, s, edgeWidth, fill);
-            vec3 rgb = lobes.x * kTint(0) + lobes.y * kTint(1) + lobes.z * kTint(2);
-            beam += rgb * kSpectrum(k);
-            weights += kSpectrum(k);
-        }
-        beam /= weights;
-        // Thinking: the gathered light breathes.
-        beam *= mix(1.0, 1.08 + 0.22 * sin(time * 4.2), think);
-        beam = 1.0 - exp(-beam * 1.2);
-        sgGlow(l, beam * taper);
-    }
-
-    // On a light backdrop, the rim shades inward so the silhouette reads.
-    sgDim(l, 1.0 - onWhite * 0.22 * exp(-depth / 5.5) * (0.35 + 0.65 * under));
+    float halo;
+    vec3 beam;
+    sgVoice(x, y, depth, amps, phases, level, ignite, think, time, halo, beam);
+    sgGlow(l, halo * (y < 0.0 ? vec3(0.42, 0.48, 0.60) : vec3(0.95, 0.93, 0.92)));
+    sgGlow(l, beam);
 
     // -- Rim: a band of light inside the foot, and a hairline -
     float band = exp(-depth / 3.4) * 0.75 * under;

@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 
-// The loop every Voice Mode visual shares (Cloud keeps its own copy): one WebGL context per
-// mount, drawn only while on screen in a visible window, one still frame under Reduce Motion.
+// The loop every Voice Mode visual shares: one WebGL context per mount, drawn only while on screen in a visible window, one still frame under Reduce Motion.
 
 const VERTEX_SHADER = `
 attribute vec2 aPos;
@@ -234,4 +233,19 @@ export function voiceOrbToneFilter(state: string, toRed = 128): string | undefin
   if (state === "error") return `hue-rotate(${toRed}deg) saturate(1.5)`;
   if (state === "muted") return "grayscale(0.85) opacity(0.7)";
   return undefined;
+}
+
+function subscribeToScheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
+/** Whether the page draws dark (`html.dark`), following theme changes. */
+export function useDarkScheme() {
+  return useSyncExternalStore(
+    subscribeToScheme,
+    () => document.documentElement.classList.contains("dark"),
+    () => true,
+  );
 }

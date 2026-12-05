@@ -3,11 +3,11 @@ import { useRef, useState } from "react";
 import type { VoiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import { DROP_HALF_WIDTH, DropEngine, type SiriGlassState } from "./siriGlassDropEngine";
 import { SIRI_GLASS_DROP_FRAGMENT } from "./siriGlassDropShader";
-import { useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
+import { useDarkScheme, useVoiceShaderLoop, voiceOrbToneFilter } from "./voiceShaderLoop";
 
 // Siri Glass drop (Haplo's SiriGlass, MIT, by way of Lilt): a bead of dark glass that blooms
-// from a point, with the voice riding its waterline as three prism-split strands. There is no
-// glass to bend what is behind it here, so on a light page its rim shades inward instead.
+// from a point, with the voice riding its waterline as three prism-split strands. Dark ink
+// would be a black blob on a light page, so there it is clear glass holding a pale liquid.
 
 /** Room around the drop for its swell and, on a light page, its shadow. */
 const CANVAS_SHARE = 1.3;
@@ -31,17 +31,17 @@ export function SiriGlassDropOrb(props: {
   const requested = dropState(props.state);
   const heard = props.state === "muted" || props.state === "error" ? 0 : props.level;
   const dark = props.state === "error";
+  const backdrop = useDarkScheme() ? 0 : 1;
 
   useVoiceShaderLoop({
     hostRef,
     fragment: SIRI_GLASS_DROP_FRAGMENT,
     width: canvasSize,
     height: canvasSize,
-    stillKey: props.state,
+    stillKey: `${props.state}:${backdrop}`,
     onFrame: ({ quad, time, still }) => {
       const pointPx = quad.width / canvasSize;
       const scale = props.size / (DROP_HALF_WIDTH * 2);
-      const backdrop = document.documentElement.classList.contains("dark") ? 0 : 1;
       const centre = { x: canvasSize / 2, y: canvasSize / 2 };
       const options = { dark, motion: still ? 0.35 : 1 };
       // Reduce Motion shows the drop already out: summon it, then look 3 s on, settled.

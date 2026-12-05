@@ -6,7 +6,7 @@ import { approach, clamp01, useVoiceShaderLoop, voiceOrbToneFilter } from "./voi
 
 // Live Orb: a marbled violet, teal and rose sphere with two little capsule eyes, the look of
 // the Live Orb Chris picked in Lilt. That component has no licence, so this is Matter's own
-// shader drawing the same thing. While thinking the wash settles into a solid violet and the
+// shader drawing the same thing. While thinking the marble calms toward violet, slows, and the
 // eyes, now white, look up.
 
 const FRAGMENT = `
@@ -14,7 +14,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec2 uLook;
 uniform float uOpen;
-uniform float uSolid;
+uniform float uThink;
 
 const vec3 VIOLET = vec3(0.486, 0.416, 0.969);
 const vec3 TEAL = vec3(0.490, 0.827, 0.780);
@@ -94,7 +94,7 @@ void main() {
   wash = mix(wash, ROSE, fleck * 0.7);
   wash = mix(wash, VIOLET * 0.9, smoothstep(0.36, 0.16, body) * 0.3);
 
-  vec3 col = mix(wash, VIOLET, uSolid);
+  vec3 col = mix(wash, VIOLET, 0.45 * uThink);
   col *= mix(0.84, 1.0, pow(n.z, 0.6));
 
   vec3 across = gaze(vec3(1.0, 0.0, 0.0), uLook);
@@ -102,7 +102,7 @@ void main() {
   vec3 left = gaze(normalize(vec3(-0.25, 0.04, 1.0)), uLook);
   vec3 right = gaze(normalize(vec3(0.25, 0.04, 1.0)), uLook);
   float eyes = max(eye(n, left, across, upward, px), eye(n, right, across, upward, px));
-  col = mix(col, mix(INK, SNOW, uSolid), eyes);
+  col = mix(col, mix(INK, SNOW, uThink), eyes);
 
   gl_FragColor = vec4(col * cover, cover);
 }
@@ -125,7 +125,7 @@ export function LiveOrb(props: {
     flow: 0,
     level: 0,
     scale: 1,
-    solid: props.state === "thinking" ? 1 : 0,
+    think: props.state === "thinking" ? 1 : 0,
     look: { yaw: 0.25, pitch: -0.2 },
     target: { yaw: 0.25, pitch: -0.2 },
     nextGlance: 1.5,
@@ -148,7 +148,7 @@ export function LiveOrb(props: {
       const thinking = state === "thinking";
       const voiced = state === "listening" || state === "hearing" || state === "speaking";
       s.level = approach(s.level, voiced ? clamp01(level) : 0, 14, dt);
-      s.solid = still ? (thinking ? 1 : 0) : approach(s.solid, thinking ? 1 : 0, 5, dt);
+      s.think = still ? (thinking ? 1 : 0) : approach(s.think, thinking ? 1 : 0, 5, dt);
       const speed = state === "speaking" ? 0.75 : voiced ? 0.45 : thinking ? 0.2 : 0.12;
       if (!still) s.flow += dt * (speed + s.level * 1.1);
 
@@ -184,7 +184,7 @@ export function LiveOrb(props: {
       quad.set1f("uTime", s.flow);
       quad.set2f("uLook", s.look.yaw, s.look.pitch);
       quad.set1f("uOpen", Math.max(open, 0.12));
-      quad.set1f("uSolid", s.solid);
+      quad.set1f("uThink", s.think);
       const host = hostRef.current;
       if (host) host.style.transform = `scale(${fit})`;
     },
