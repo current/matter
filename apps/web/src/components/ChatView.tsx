@@ -4157,6 +4157,7 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
+                  <div data-matter-voice-orb-slot="" />
                   <div
                     ref={draftHeroComposerAnchorRef}
                     className="relative z-10"
