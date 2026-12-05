@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "~/lib/utils";
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
@@ -36,6 +37,26 @@ function useVoiceTabTitle(label: string) {
  * under it only when a state needs you. Both sides of the talk land in the timeline as messages.
  */
 export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThreadScope | null }) {
+  const [marker, setMarker] = useState<HTMLElement | null>(null);
+  // ChatView's slot above the composer shelf: there the orb is in the overlay's flow, so the
+  // timeline's bottom inset makes room for it instead of scrolling turns under it.
+  const slot =
+    marker
+      ?.closest("[data-chat-composer-stack]")
+      ?.querySelector<HTMLElement>("[data-matter-voice-orb-slot]") ?? null;
+  return (
+    <>
+      <span ref={setMarker} hidden />
+      {slot ? createPortal(<VoiceChatOrb thread={props.thread} inFlow />, slot) : null}
+      {marker && !slot ? <VoiceChatOrb thread={props.thread} inFlow={false} /> : null}
+    </>
+  );
+}
+
+function VoiceChatOrb(props: {
+  readonly thread: VoiceAssistantThreadScope | null;
+  readonly inFlow: boolean;
+}) {
   const gt = useGT();
   const state = useVoiceAssistantState();
   const view = useVoiceSessionView();
@@ -64,7 +85,10 @@ export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThrea
     <div
       data-voice-chat-orb
       data-voice-state={view.state}
-      className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex flex-col items-center gap-2 pb-3"
+      className={cn(
+        "pointer-events-none flex flex-col items-center gap-2 pb-7",
+        props.inFlow ? "relative" : "absolute inset-x-0 bottom-full z-10",
+      )}
     >
       <button
         type="button"
@@ -84,7 +108,11 @@ export function MatterVoiceChatOrb(props: { readonly thread: VoiceAssistantThrea
         data-voice-label
         role={exception && exception.tone !== "neutral" ? undefined : "status"}
         aria-live="polite"
-        className={cn("text-xs text-muted-foreground", !showLabel && "sr-only")}
+        // Sits in the room under the orb, so a label coming and going never moves it.
+        className={cn(
+          "absolute inset-x-0 bottom-2 text-center text-xs text-muted-foreground",
+          !showLabel && "sr-only",
+        )}
       >
         {label}
       </p>
