@@ -17,18 +17,33 @@ export interface SteadyFollower {
   readonly cut: (current: number) => void;
 }
 
+/**
+ * Where a value moving in steps goes this frame, from `shown` toward the animation's `next`: it
+ * holds (null) until it has moved a whole step, and lands on its end `to` once within a step of it.
+ */
+export function steadyStep(
+  shown: number,
+  next: number,
+  to: number | undefined,
+  step: number,
+): { readonly value: number; readonly ends: boolean } | null {
+  "worklet";
+  if (to !== undefined && Math.abs(to - next) < step) return { value: to, ends: true };
+  if (Math.abs(next - shown) < step) return null;
+  return { value: next, ends: false };
+}
+
 function isSteadyClock(animation: unknown): animation is SteadyClock {
   "worklet";
   return typeof animation === "object" && animation !== null && "steadyInner" in animation;
 }
 
 /**
- * `animation` on a clock that moves at most one frame per frame. A view that mounts as it starts
- * can block the UI thread for a few frames; on real time the animation would leap that far ahead,
- * on this clock it waits. One taking over from another keeps that one's clock, so the velocity it
- * inherits stays in step. A follower moves by its steps in the same frame.
+ * `animation` on a clock that moves at most one frame per frame, so a mount stall makes it wait
+ * rather than leap. A takeover keeps the clock, so its inherited velocity stays in step. A follower
+ * moves with each step; with `step`, it holds until it has moved that far and lands on its end.
  */
-export function withSteadyClock(animation: number, follower?: SteadyFollower): number {
+export function withSteadyClock(animation: number, follower?: SteadyFollower, step = 0): number {
   "worklet";
   const steady = defineAnimation<SteadyClock, AnimationObject>(
     animation as unknown as AnimationObject,
@@ -62,9 +77,23 @@ export function withSteadyClock(animation: number, follower?: SteadyFollower): n
           state.clock += Math.min(Math.max(now - state.last, 0), STEADY_FRAME_MS);
           state.last = now;
           const finished = inner.onFrame(inner, state.clock);
-          follower?.step((inner.current as number) - (state.current as number));
-          state.current = inner.current;
-          return finished;
+          let next = inner.current as number;
+          let ends = finished;
+          if (!finished && step > 0) {
+            const to = (inner as { toValue?: unknown }).toValue;
+            const moved = steadyStep(
+              state.current as number,
+              next,
+              typeof to === "number" ? to : undefined,
+              step,
+            );
+            if (moved === null) return false;
+            next = moved.value;
+            ends = moved.ends;
+          }
+          follower?.step(next - (state.current as number));
+          state.current = next;
+          return ends;
         },
       } as SteadyClock;
       return self;

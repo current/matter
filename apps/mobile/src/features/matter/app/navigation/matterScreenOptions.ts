@@ -3,7 +3,8 @@ import { Platform } from "react-native";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { nativeHeaderScrollEdgeEffects } from "../../../../native/scrollEdgeEffects";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
+import { usePageWidth } from "./useShellLayout";
 
 const GLASS_BAR = {
   headerShown: true,
@@ -17,12 +18,28 @@ const GLASS_BAR = {
     : undefined,
 } satisfies NativeStackNavigationOptions;
 
-/** A tab's root: the system large title, collapsing into the bar as the content scrolls. */
-export function rootPageOptions(title: string, grouped = true): NativeStackNavigationOptions {
+/**
+ * Whether pages here take the system large title. A page wider than its column centres it
+ * (`readableColumn`), and the title then sits inline over it, as an iPad detail pane's does: a
+ * large title would hang off the column's leading edge.
+ */
+export function useLargeTitle(): boolean {
+  return usePageWidth() <= PAGE_COLUMN + 2 * useLayoutMargin();
+}
+
+/**
+ * A tab's root: the system large title (`useLargeTitle`), collapsing into the bar as the content
+ * scrolls.
+ */
+export function rootPageOptions(
+  title: string,
+  large: boolean,
+  grouped = true,
+): NativeStackNavigationOptions {
   return {
     ...GLASS_BAR,
     title,
-    headerLargeTitle: true,
+    headerLargeTitle: large,
     contentStyle: {
       backgroundColor: grouped ? MatterColors.groupedBackground : MatterColors.background,
     },

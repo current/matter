@@ -4,7 +4,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { LegendList } from "@legendapp/list/react-native";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { use, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 
@@ -23,6 +23,7 @@ import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatEntryFor, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenChat } from "../navigation/useOpenChat";
 import {
   useMatterNavigation,
@@ -37,9 +38,11 @@ import {
   MatterColors,
   MatterSpace,
   useAccessibilityTextSize,
-  useLayoutMargin,
   useMatterGlyphScale,
   useMatterTint,
+  usePageMargins,
+  useUnderBarReach,
+  type PageMargins,
 } from "../ui/tokens";
 import {
   addRecentSearch,
@@ -66,10 +69,14 @@ const RECENT_CHATS = 8;
  */
 export function SearchScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const navigation = useMatterNavigation<SearchStackParamList>();
   const openChat = useOpenChat();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const searchBar = useRef<SearchBarCommands>(null);
+  // As a section opened from the drawer it mounts again once the page is home; only then the field
+  // takes the keyboard, so it doesn't rise and drop during the slide.
+  const focusOnOpen = use(ShellChromeContext)?.pageHome ?? true;
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const recentSearches = useRecentSearches();
@@ -101,7 +108,7 @@ export function SearchScreen() {
         placeholder: gt`Chats and Messages`,
         placement: "stacked",
         hideWhenScrolling: false,
-        autoFocus: true,
+        autoFocus: focusOnOpen,
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onSearchButtonPress: (event) => addRecentSearch(event.nativeEvent.text),
         // iOS clears the field without a text change when the search ends, by Cancel or its ×.
@@ -109,7 +116,7 @@ export function SearchScreen() {
         onClose: () => setQuery(""),
       },
     });
-  }, [navigation, gt]);
+  }, [navigation, gt, focusOnOpen]);
 
   const itemByKey = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
   const messages = useMemo(
@@ -175,9 +182,10 @@ export function SearchScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={closeOpenChatRow}
-        style={styles.fill}
+        style={[styles.fill, reach.frame]}
+        contentContainerStyle={reach.content}
         ListHeaderComponent={
-          trimmed ? <ScopePicker scope={scope} onChange={setScope} margin={margin} /> : undefined
+          trimmed ? <ScopePicker scope={scope} onChange={setScope} margins={margins} /> : undefined
         }
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -199,23 +207,23 @@ export function SearchScreen() {
         renderItem={({ item: entry }: { readonly item: SearchEntry }) => {
           switch (entry.type) {
             case "header":
-              return <SearchHeader kind={entry.kind} margin={margin} />;
+              return <SearchHeader kind={entry.kind} margins={margins} />;
             case "recent":
               return (
                 <RecentSearchRow
                   query={entry.query}
-                  margin={margin}
+                  margins={margins}
                   onPress={() => searchAgain(entry.query)}
                   onRemove={() => removeRecentSearch(entry.query)}
                 />
               );
             case "status":
-              return <SearchStatusRow kind={entry.kind} margin={margin} />;
+              return <SearchStatusRow kind={entry.kind} margins={margins} />;
             case "chat":
               return (
                 <ChatRow
                   entry={entryFor(entry.item, entry.last)}
-                  margin={margin}
+                  margins={margins}
                   ground={MatterColors.groupedBackground}
                   project={projectFor(entry.item)}
                   selected={false}
@@ -229,7 +237,7 @@ export function SearchScreen() {
               return (
                 <ChatRow
                   entry={entryFor(entry.hit.item, entry.last)}
-                  margin={margin}
+                  margins={margins}
                   ground={MatterColors.groupedBackground}
                   project={projectFor(entry.hit.item)}
                   selected={false}
@@ -262,7 +270,7 @@ export function SearchScreen() {
 function ScopePicker(props: {
   readonly scope: SearchScope;
   readonly onChange: (scope: SearchScope) => void;
-  readonly margin: number;
+  readonly margins: PageMargins;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
@@ -272,7 +280,9 @@ function ScopePicker(props: {
     { value: "messages", label: gt({ context: "search scope: message text" })`Messages` },
   ];
   return (
-    <View style={[styles.scope, { paddingHorizontal: props.margin }]}>
+    <View
+      style={[styles.scope, { paddingLeft: props.margins.left, paddingRight: props.margins.right }]}
+    >
       <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
         <Picker
           label={gt`Search in`}
@@ -295,7 +305,7 @@ function ScopePicker(props: {
   );
 }
 
-function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin: number }) {
+function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margins: PageMargins }) {
   const gt = useGT();
   const tint = useMatterTint();
   const title =
@@ -307,7 +317,12 @@ function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin:
           ? gt({ context: "search results section: chats by title" })`Chats`
           : gt({ context: "search results section: messages" })`Messages`;
   return (
-    <View style={[styles.header, { paddingHorizontal: props.margin }]}>
+    <View
+      style={[
+        styles.header,
+        { paddingLeft: props.margins.left, paddingRight: props.margins.right },
+      ]}
+    >
       <MText variant="headline" accessibilityRole="header" style={styles.fill}>
         {title}
       </MText>
@@ -332,7 +347,7 @@ function SearchHeader(props: { readonly kind: SearchHeaderKind; readonly margin:
 
 function RecentSearchRow(props: {
   readonly query: string;
-  readonly margin: number;
+  readonly margins: PageMargins;
   readonly onPress: () => void;
   readonly onRemove: () => void;
 }) {
@@ -340,7 +355,7 @@ function RecentSearchRow(props: {
   const glyph = 17 * useMatterGlyphScale();
   const tint = useMatterTint();
   return (
-    <View style={[styles.recent, { paddingLeft: props.margin }]}>
+    <View style={[styles.recent, { paddingLeft: props.margins.left }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.query}
@@ -357,7 +372,7 @@ function RecentSearchRow(props: {
         accessibilityRole="button"
         accessibilityLabel={gt`Remove “${{ query: props.query }}”`}
         onPress={props.onRemove}
-        style={[styles.remove, { marginRight: props.margin - 13 }]}
+        style={[styles.remove, { marginRight: props.margins.right - 13 }]}
       >
         <MSymbol name="xmark" size={13} weight="semibold" color="tertiaryLabel" />
       </Pressable>
@@ -367,11 +382,16 @@ function RecentSearchRow(props: {
 
 function SearchStatusRow(props: {
   readonly kind: "searching" | "failed";
-  readonly margin: number;
+  readonly margins: PageMargins;
 }) {
   const gt = useGT();
   return (
-    <View style={[styles.status, { paddingHorizontal: props.margin }]}>
+    <View
+      style={[
+        styles.status,
+        { paddingLeft: props.margins.left, paddingRight: props.margins.right },
+      ]}
+    >
       {props.kind === "searching" ? <ActivityIndicator /> : null}
       <MText variant="subheadline" color="secondaryLabel" style={styles.fill}>
         {props.kind === "searching"

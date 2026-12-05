@@ -2,10 +2,11 @@ import type { NativeStackNavigationOptions } from "@react-navigation/native-stac
 import { useGT } from "gt-react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
-import { rootPageOptions, sheetOptions } from "../navigation/matterScreenOptions";
+import { rootPageOptions, sheetOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useAccessibilityTextSize } from "../ui/tokens";
 import { TaskSheetScreen } from "./TaskSheetScreen";
 import { TasksScreen } from "./TasksScreen";
+import { pageSlideLayout } from "../navigation/PageSlideLayout";
 
 export type TaskSheetParams =
   | { readonly kind: "new" }
@@ -37,13 +38,14 @@ function taskSheetOptions(
 /** The Tasks section's stack: the list, and its form sheet over it. */
 export function MatterTasksTab() {
   const gt = useGT();
+  const large = useLargeTitle();
   const largeText = useAccessibilityTextSize();
   return (
-    <TasksStack.Navigator>
+    <TasksStack.Navigator screenLayout={pageSlideLayout}>
       <TasksStack.Screen
         name="Tasks"
         component={TasksScreen}
-        options={rootPageOptions(gt`Tasks`)}
+        options={rootPageOptions(gt`Tasks`, large)}
       />
       <TasksStack.Screen
         name="TaskSheet"

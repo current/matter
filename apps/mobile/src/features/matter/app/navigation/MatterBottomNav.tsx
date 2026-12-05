@@ -12,6 +12,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
+import { GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { tapHaptic } from "../ui/haptics";
@@ -31,10 +32,10 @@ export interface BottomNavItem {
 const PILL_SPRING = { duration: 300, dampingRatio: 0.78 } as const;
 
 /**
- * Dockside's floating nav: icons on a near-white capsule, the selected one on a grey pill that
- * slides to it. It sinks under the keyboard, and a pushed chat covers it. Icons only; each item
- * still reads its title to VoiceOver and shows it in the large content viewer (long press at
- * accessibility text sizes).
+ * Dockside's floating nav in the composer's glass: the selected icon sits on the glass's selection
+ * platter, which slides to it. It sinks under the keyboard, and a pushed chat covers it. Icons
+ * only; each item still reads its title to VoiceOver and shows it in the large content viewer
+ * (long press at accessibility text sizes).
  */
 export function MatterBottomNav(props: {
   readonly items: ReadonlyArray<BottomNavItem>;
@@ -43,7 +44,7 @@ export function MatterBottomNav(props: {
   readonly metrics: BottomNavMetrics;
 }) {
   const gt = useGT();
-  const palette = useShellPalette();
+  const platter = useGlassPlatter();
   const { metrics } = props;
   const reducedMotion = useReducedMotion();
   const keyboard = useReanimatedKeyboardAnimation();
@@ -86,50 +87,42 @@ export function MatterBottomNav(props: {
       <Animated.View
         accessibilityRole="tabbar"
         accessibilityLabel={gt`Tab Bar`}
-        style={[
-          styles.capsule,
-          {
-            width: metrics.width,
-            height: metrics.height,
-            borderRadius: metrics.height / 2,
-            backgroundColor: palette.navFill,
-            experimental_backgroundImage: palette.navGradient,
-            boxShadow: palette.navShadow,
-          },
-          capsuleStyle,
-        ]}
+        style={capsuleStyle}
       >
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.pill,
-            {
-              top: metrics.inset,
-              width: metrics.pillWidth,
-              height: metrics.pillHeight,
-              borderRadius: metrics.pillHeight / 2,
-              backgroundColor: palette.pill,
-              experimental_backgroundImage: palette.pillGradient,
-              boxShadow: palette.pillShadow,
-            },
-            pillStyle,
-          ]}
-        />
-        <View style={[styles.row, { paddingHorizontal: bottomNavSlotStart(metrics) }]}>
-          {props.items.map((item, index) => (
-            <NavItem
-              key={item.key}
-              item={item}
-              selected={index === props.selectedIndex}
-              width={metrics.spacing}
-              iconSize={metrics.iconSize}
-              onPress={() => {
-                if (index !== props.selectedIndex) tapHaptic();
-                props.onSelect(index);
-              }}
-            />
-          ))}
-        </View>
+        <GlassControl
+          radius={metrics.height / 2}
+          style={{ width: metrics.width, height: metrics.height }}
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.pill,
+              {
+                top: metrics.inset,
+                width: metrics.pillWidth,
+                height: metrics.pillHeight,
+                borderRadius: metrics.pillHeight / 2,
+                backgroundColor: platter,
+              },
+              pillStyle,
+            ]}
+          />
+          <View style={[styles.row, { paddingHorizontal: bottomNavSlotStart(metrics) }]}>
+            {props.items.map((item, index) => (
+              <NavItem
+                key={item.key}
+                item={item}
+                selected={index === props.selectedIndex}
+                width={metrics.spacing}
+                iconSize={metrics.iconSize}
+                onPress={() => {
+                  if (index !== props.selectedIndex) tapHaptic();
+                  props.onSelect(index);
+                }}
+              />
+            ))}
+          </View>
+        </GlassControl>
       </Animated.View>
     </View>
   );
@@ -177,7 +170,6 @@ function NavItem(props: {
 const styles = StyleSheet.create({
   badge: { position: "absolute", top: -8 },
   dock: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  capsule: { borderCurve: "continuous" },
   pill: { position: "absolute", left: 0, borderCurve: "continuous" },
   row: { flex: 1, flexDirection: "row" },
   slot: { alignItems: "center", justifyContent: "center" },

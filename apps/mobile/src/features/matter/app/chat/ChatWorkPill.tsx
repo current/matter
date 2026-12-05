@@ -40,7 +40,7 @@ import { ComposerFold } from "../composer/ComposerFold";
 import { COMPOSER_SPRING } from "../composer/composerMotion";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useComposerQuietInk } from "../composer/ComposerRow";
-import { GlassSurface } from "../ui/GlassSurface";
+import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -265,8 +265,8 @@ function PillCapsule(
   };
 
   return (
-    <Animated.View layout={RESIZE} style={styles.shadow}>
-      <GlassSurface interactive style={styles.capsule}>
+    <Animated.View layout={RESIZE}>
+      <GlassControl radius={PILL_HEIGHT / 2}>
         <View style={styles.row}>
           {summary.segments.map(segment)}
           {canStop && props.stop.enabled ? (
@@ -291,7 +291,7 @@ function PillCapsule(
             </Animated.View>
           ) : null}
         </View>
-      </GlassSurface>
+      </GlassControl>
     </Animated.View>
   );
 }
@@ -391,8 +391,6 @@ function AgentStack(props: {
 
 const styles = StyleSheet.create({
   lane: { flexDirection: "row", paddingBottom: 8 },
-  shadow: { borderRadius: PILL_HEIGHT / 2, boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.06)" },
-  capsule: { borderRadius: PILL_HEIGHT / 2, borderCurve: "continuous" },
   row: { flexDirection: "row", alignItems: "center", minHeight: PILL_HEIGHT, paddingHorizontal: 4 },
   segmentSlot: { flexDirection: "row", alignItems: "center" },
   segment: {

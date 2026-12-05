@@ -47,7 +47,8 @@ import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_STEP_GLYPHS } from "./cards/WorkStepRow";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
-import { BUBBLE_COLOR, BUBBLE_HEX } from "./chatColors";
+import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
+import { hasMarkdownTable } from "./chatMarkdown";
 import {
   ChatMessageMenu,
   chatMessageAccessibility,
@@ -450,7 +451,7 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
               streaming={item.streaming}
               imageWidth={transcript.columnWidth}
             >
-              <ChatAssistantMarkdown markdown={text} />
+              <ChatAssistantMarkdown markdown={text} tableBleed={transcript.tableBleed} />
             </MatterStreamingMessageScope>
           </View>
         </ChatMessageMenu>
@@ -480,7 +481,29 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
           style={styles.voiceOverActions}
         />
       ) : null}
+      {hasText && transcript.tableBleed > 0 && hasMarkdownTable(text) ? (
+        <TableEdgeFades bleed={transcript.tableBleed} />
+      ) : null}
     </View>
+  );
+}
+
+/**
+ * A wide table scrolls past the column into the margins, where nothing else reaches: fading them
+ * toward the page's edges shows which way there is more.
+ */
+function TableEdgeFades(props: { readonly bleed: number }) {
+  const page = useChatGround().rgb;
+  const fade = (side: "left" | "right") => ({
+    [side]: -props.bleed,
+    width: props.bleed,
+    experimental_backgroundImage: `linear-gradient(to ${side === "left" ? "right" : "left"}, rgb(${page}), rgba(${page}, 0))`,
+  });
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.tableFade, fade("left")]} />
+      <View pointerEvents="none" style={[styles.tableFade, fade("right")]} />
+    </>
   );
 }
 
@@ -535,8 +558,15 @@ const TALL_FRACTION = 0.5;
 /** A bubble's padding beside its text. */
 const BUBBLE_INSET_X = 14;
 
-export function ChatAssistantMarkdown(props: { readonly markdown: string }) {
+export function ChatAssistantMarkdown(props: {
+  readonly markdown: string;
+  /** How far a table may scroll past the text on each side; none on the select-text sheet. */
+  readonly tableBleed?: number;
+}) {
   const transcript = useChatTranscript();
+  const textStyle = props.tableBleed
+    ? { ...transcript.markdownStyle, tableBleed: props.tableBleed }
+    : transcript.markdownStyle;
   const m = useMessages();
   const { environmentId } = transcript;
   const markdown = useLiveThreadLinkLabels(
@@ -574,7 +604,7 @@ export function ChatAssistantMarkdown(props: { readonly markdown: string }) {
       <SelectableMarkdownText
         key={`markdown:${block.sourceOffset}`}
         markdown={renderCodexInlineDirectivesAsMarkdown(block.markdown)}
-        textStyle={transcript.markdownStyle}
+        textStyle={textStyle}
         models={models}
         {...links}
       />
@@ -790,7 +820,7 @@ const styles = StyleSheet.create({
   assistantFrame: { paddingTop: 6, paddingBottom: 10 },
   cardFrame: { paddingVertical: 6 },
   workLast: { paddingBottom: 6 },
-  userRow: { alignItems: "flex-end", gap: 6, transformOrigin: "right bottom" },
+  userRow: { alignItems: "flex-end", gap: 6 },
   bubble: {
     backgroundColor: BUBBLE_COLOR,
     borderRadius: 20,
@@ -813,6 +843,7 @@ const styles = StyleSheet.create({
   // Invisible: VoiceOver finds it after the reply's own text and links.
   voiceOverActions: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1 },
   details: { paddingVertical: 4 },
+  tableFade: { position: "absolute", top: 0, bottom: 0 },
   detailsSummary: {
     flexDirection: "row",
     alignItems: "center",

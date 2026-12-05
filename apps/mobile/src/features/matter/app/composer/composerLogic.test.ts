@@ -278,7 +278,6 @@ describe("composerRowChips", () => {
   const base = {
     freeWidth: 260,
     textScale: 1,
-    accessibilitySize: false,
     hasModePill: true,
     hasModelChip: true,
   };
@@ -298,9 +297,14 @@ describe("composerRowChips", () => {
     });
   });
 
-  it("folds both into the + menu at accessibility sizes", () => {
-    expect(composerRowChips({ ...base, freeWidth: 900, accessibilitySize: true })).toEqual({
-      modePill: false,
+  it("keeps them at accessibility sizes, where their text stops growing", () => {
+    const largest = { ...base, textScale: 3.571 };
+    expect(composerRowChips({ ...largest, freeWidth: 900 })).toEqual({
+      modePill: true,
+      modelChip: true,
+    });
+    expect(composerRowChips({ ...largest, freeWidth: 250 })).toEqual({
+      modePill: true,
       modelChip: false,
     });
   });

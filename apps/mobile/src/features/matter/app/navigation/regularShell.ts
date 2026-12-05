@@ -1,18 +1,37 @@
 import { Dimensions, Platform } from "react-native";
 
-import { MATTER_REGULAR_WIDTH } from "../ui/tokens";
+import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { chatOpensInPage } from "./chatPlacement";
 import { readMatterNavigationMode } from "./matterNavigationStore";
+import { isSplitShell, windowFold } from "./shellLayout";
 
-/** The iPad's regular width shows the sidebar; an iPhone keeps its navigation in landscape too. */
-export function isRegularShell(width: number) {
-  return Platform.OS === "ios" && Platform.isPad && width >= MATTER_REGULAR_WIDTH;
+/**
+ * The sidebar stays beside the page at the iPad's regular width and on the iPhone Duo's inner
+ * display; any other iPhone keeps its navigation in landscape too.
+ */
+export function isRegularShell(window: { readonly width: number; readonly height: number }) {
+  return (
+    Platform.OS === "ios" &&
+    isSplitShell({ width: window.width, height: window.height, isPad: Platform.isPad })
+  );
+}
+
+/**
+ * Whether the shell pins its sidebar beside the page now (`ShellLayout.split`), for code outside
+ * React. The window alone can't tell tabletop, where the Duo's inner display keeps its drawer.
+ */
+export function isSplitShellNow() {
+  const window = Dimensions.get("window");
+  return (
+    isRegularShell(window) &&
+    windowFold(currentNativeLayoutMetrics(), window)?.axis !== "horizontal"
+  );
 }
 
 /** Where a chat opens right now, for code outside React (links, notifications). */
 export function chatOpensInPageNow() {
   return chatOpensInPage({
-    wide: isRegularShell(Dimensions.get("window").width),
+    wide: isRegularShell(Dimensions.get("window")),
     tabs: readMatterNavigationMode() === "tabs",
   });
 }

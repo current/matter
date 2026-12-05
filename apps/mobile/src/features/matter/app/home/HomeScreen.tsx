@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   KeyboardController,
   KeyboardStickyView,
@@ -25,38 +25,41 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
+import { useComposerRestPadding } from "../composer/ComposerCard";
 import { afterComposerFocusHandoff, handOffComposerFocus } from "../composer/composerFocusHandoff";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
+import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome } from "../navigation/shellChrome";
-import { useShellPalette } from "../navigation/shellPalette";
+import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
+import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
+import { useTabletopDeck } from "../navigation/useShellLayout";
 import { withSteadyClock } from "../ui/steadyClock";
-import { MatterSpace, useLayoutMargin } from "../ui/tokens";
+import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { MenuDisc } from "./MenuDisc";
+import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayout";
 
-const COMPOSER_MAX_WIDTH = 640;
 /** The greeting keeps this much room from the header and the composer, or fades away. */
 const GREETING_CLEARANCE = 16;
-// ComposerCard's gap under the card without the keyboard: its HOME_INDICATOR_TUCK on an iPhone.
-const CARD_TUCK = Platform.OS === "ios" && !Platform.isPad ? 9 : 0;
 /** How long Home waits for a connected machine to create a chat it started before opening it. */
 const CREATE_WAIT_MS = 1000;
 /** The composer's height when Home last laid out, so Home coming back centres its greeting at once. */
@@ -67,6 +70,8 @@ let lastComposerHeight = 0;
  */
 const HOME_LEAVE_LIMIT_MS = 1500;
 const HOME_FADE_MS = 220;
+/** The greeting goes as Home starts leaving, before the chat's rows show through it. */
+const GREETING_LEAVE_MS = 150;
 /** The chat's bar changes as the fade starts, so the page starts changing at once too. */
 const HOME_FADE_EASING = Easing.out(Easing.quad);
 
@@ -78,8 +83,8 @@ function useHomeEnvironmentId(): EnvironmentId | null {
   return id === undefined ? null : EnvironmentId.make(id);
 }
 
-const HomeStack = createV5StackNavigator<{ Home: undefined }>();
-/** The window's top inset. Inside Home's screen the inset also counts the bar the greeting sits under. */
+const HomeStack = createCardStackNavigator<{ Home: undefined }>();
+/** Where the bar starts (the shell's `barTop`): inside Home's screen the inset also counts the bar. */
 const WindowTopInset = createContext(0);
 
 /**
@@ -91,6 +96,8 @@ interface HomeLeave {
   readonly key: string;
   readonly fading: boolean;
 }
+/** The greeting's share of Home's opacity while Home leaves for a chat. */
+const HomeGreetingShown = createContext<SharedValue<number> | null>(null);
 const HomeLeaveContext = createContext<{
   readonly leave: HomeLeave | null;
   readonly fade: () => void;
@@ -142,13 +149,18 @@ export function HomeScreen() {
     setLastShown(shown);
     setLeave(lastShown === null && shown !== null ? { key: shown, fading: false } : null);
   }
-  const opening = useOpeningChatBar(chrome.chat, chrome.drawer !== null);
+  // The vertical bar carries the toggle as a bar item, and a pinned sidebar its own toggle. In
+  // tabletop the page's deck carries it, under the crease.
+  const disc = useTabletopDeck() > 0 ? null : chrome.menuDisc;
+  const opening = useOpeningChatBar(chrome.chat, disc !== null);
+  // The screen reaches under the Duo's vertical bar, where only its own ground shows.
+  const ground = useChatGround().hex;
   const bar =
     shown === null || opening === null || (leave !== null && !leave.fading)
-      ? HOME_BAR
+      ? { ...HOME_BAR, contentStyle: { backgroundColor: ground } }
       : chatBar?.key === shown
         ? chatBar.options
-        : (chatBars.get(shown) ?? opening);
+        : (chatBars.get(shown) ?? { ...opening, contentStyle: { backgroundColor: ground } });
   const setPageBar = (chat: ChatParams, options: NativeStackNavigationOptions) => {
     const key = chatKey(chat);
     if (key === null) return;
@@ -157,7 +169,7 @@ export function HomeScreen() {
   };
   return (
     <View style={styles.fill}>
-      <WindowTopInset value={insets.top}>
+      <WindowTopInset value={chrome.barTop}>
         <PageChatBarContext value={setPageBar}>
           <HomeLeaveContext
             value={{
@@ -166,17 +178,17 @@ export function HomeScreen() {
               left: () => setLeave(null),
             }}
           >
-            <HomeStack.Navigator>
+            <HomeStack.Navigator screenLayout={pageSlideLayout}>
               <HomeStack.Screen name="Home" component={HomeContent} options={bar} />
             </HomeStack.Navigator>
           </HomeLeaveContext>
         </PageChatBarContext>
       </WindowTopInset>
-      {chrome.drawer ? (
+      {disc ? (
         // Over the bar, as a section's disc is: an RN view inside the bar doesn't keep a tap from
         // it. A chat's bar keeps room for it (`useChatHeader`).
-        <View style={[styles.menu, { top: insets.top, left: insets.left + margin }]}>
-          <MenuDisc drawer={chrome.drawer} shown={chrome.section === "HomeTab"} />
+        <View style={[styles.menu, { top: chrome.barTop, left: insets.left + margin }]}>
+          <MenuDisc drawer={disc} shown={chrome.section === "HomeTab"} />
         </View>
       ) : null}
     </View>
@@ -224,8 +236,19 @@ function HomeLayer(props: {
 }) {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
+  const greeting = useSharedValue(1);
   const drawerOffset = useShellChrome().drawer?.offset ?? null;
   const { leaving } = props;
+  const leavingNow = leaving !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the greeting on the UI thread as Home starts leaving, on the steady clock so the chat mounting under it can't make it jump
+  useLayoutEffect(() => {
+    if (!leavingNow) greeting.set(1);
+    else if (!reduced) {
+      greeting.set(
+        withSteadyClock(withTiming(0, { duration: GREETING_LEAVE_MS, easing: HOME_FADE_EASING })),
+      );
+    }
+  }, [leavingNow, reduced, greeting]);
   const environmentId = leaving?.environmentId ?? null;
   const threadId = leaving?.threadId ?? null;
   const fade = useEffectEvent(() => props.onFade());
@@ -301,50 +324,69 @@ function HomeLayer(props: {
         pointerEvents={props.fading ? "none" : "auto"}
         style={[StyleSheet.absoluteFill, style]}
       >
-        {props.children}
+        <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
       </Animated.View>
     </LayoutAnimationConfig>
   );
 }
 
 function HomePage() {
-  const palette = useShellPalette();
+  const ground = useChatGround().hex;
   const chrome = useShellChrome();
-  const insets = useSafeAreaInsets();
   const openChat = useOpenChat();
   const [starting, setStarting] = useState<ComposerThreadRef | null>(null);
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
   const composerInset = useComposerBottomInset();
-  const restPadding = Math.max(12, composerInset - CARD_TUCK);
+  const restPadding = useComposerRestPadding();
   const tabsLift = chrome.tabs ? homeComposerTabsLift(chrome.nav.reserved, restPadding) : 0;
   const headerBottom = use(WindowTopInset) + MatterSpace.hit;
   // The composer grows with text size and with what's typed; the greeting keeps above it.
   const [composerHeight, setComposerHeight] = useState(() => lastComposerHeight);
+  // In the Duo's tabletop pose the greeting keeps above the crease, and the composer rises on the
+  // lower half without moving it.
+  const deck = useTabletopDeck();
+  const slack = Math.max(0, deck - composerHeight - tabsLift);
+  // The composer fills the deck under its bar as a pad, folding to its own height as the keyboard
+  // (which covers the whole deck) rises.
+  const pad = useTabletopPad();
+  // Always applied, as the chat's dock does: a removed animated style keeps its last height.
+  const padStyle = useAnimatedStyle(() => ({
+    minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
+  }));
   const region = useSharedValue(0);
   const block = useSharedValue(0);
+  const leaveShown = use(HomeGreetingShown);
 
+  // The chat's own column and reach to the Duo's bar, so the card holds still as a chat takes
+  // Home's place.
+  const column = PAGE_COLUMN + 2 * useLayoutMargin();
+  const reach = useBarReach();
+  const greetingShift = usePageSlideShift(0);
+  const composerShift = usePageSlideShift(column);
   // On the nav with the keyboard down, then on the keyboard as the nav sinks under it.
   const tabsStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -tabsLift * (1 - keyboard.progress.get()) }],
+    transform: [
+      { translateX: composerShift.get() },
+      { translateY: -tabsLift * (1 - keyboard.progress.get()) },
+    ],
   }));
   // The greeting stays centred in the room the keyboard leaves, and fades if it no longer fits.
   const greetingStyle = useAnimatedStyle(() => {
-    const rise = homeComposerRise(
-      -keyboard.height.get(),
-      keyboard.progress.get(),
-      restPadding,
-      tabsLift,
+    const rise = Math.max(
+      0,
+      homeComposerRise(-keyboard.height.get(), keyboard.progress.get(), restPadding, tabsLift) -
+        slack,
     );
     const fits = block.get() + GREETING_CLEARANCE * 2 <= region.get() - rise;
     return {
-      opacity: fits ? 1 : interpolate(rise, [0, 80], [1, 0], "clamp"),
-      transform: [{ translateY: -rise / 2 }],
+      opacity: (fits ? 1 : interpolate(rise, [0, 80], [1, 0], "clamp")) * (leaveShown?.get() ?? 1),
+      transform: [{ translateX: greetingShift.get() }, { translateY: -rise / 2 }],
     };
   });
 
   return (
-    <View style={[styles.fill, { backgroundColor: palette.ground }]}>
+    <View style={[styles.fill, { backgroundColor: ground }]}>
       {/* KeyboardController's dismiss reaches the composer's native editor; RN's doesn't. */}
       <Pressable
         accessible={false}
@@ -355,7 +397,7 @@ function HomePage() {
         pointerEvents="none"
         style={[
           styles.greeting,
-          { top: headerBottom, bottom: composerHeight + tabsLift },
+          { top: headerBottom, bottom: Math.max(composerHeight + tabsLift, deck) },
           greetingStyle,
         ]}
         onLayout={(event) => {
@@ -368,6 +410,17 @@ function HomePage() {
           }}
         />
       </Animated.View>
+      {pad > 0 ? (
+        <TabletopDeck
+          ground={ground}
+          column={column}
+          leading={
+            chrome.menuDisc ? (
+              <MenuDisc drawer={chrome.menuDisc} shown={chrome.section === "HomeTab"} sidebar />
+            ) : null
+          }
+        />
+      ) : null}
       <KeyboardStickyView
         pointerEvents="box-none"
         style={StyleSheet.absoluteFill}
@@ -375,15 +428,13 @@ function HomePage() {
       >
         <Animated.View
           pointerEvents="box-none"
-          style={[
-            styles.composerDock,
-            { paddingLeft: insets.left, paddingRight: insets.right },
-            tabsStyle,
-          ]}
+          style={[styles.composerDock, { left: -reach.left, right: -reach.right }, tabsStyle]}
         >
-          <View
-            style={styles.composer}
+          <Animated.View
+            style={[styles.composer, { maxWidth: column }, padStyle]}
             onLayout={(event) => {
+              // The pad's height says nothing about the composer's in any other pose.
+              if (pad > 0) return;
               primeComposerHeight(event.nativeEvent.layout.height);
               lastComposerHeight = Math.round(event.nativeEvent.layout.height);
               setComposerHeight(lastComposerHeight);
@@ -393,9 +444,10 @@ function HomePage() {
               environmentId={environmentId}
               readOnly={false}
               hidden={false}
+              grow={pad > 0}
               onSent={setStarting}
             />
-          </View>
+          </Animated.View>
         </Animated.View>
       </KeyboardStickyView>
       {starting === null ? null : (
@@ -448,5 +500,5 @@ const styles = StyleSheet.create({
   menu: { position: "absolute" },
   greeting: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   composerDock: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
-  composer: { width: "100%", maxWidth: COMPOSER_MAX_WIDTH },
+  composer: { width: "100%" },
 });

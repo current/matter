@@ -1,11 +1,35 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native-reanimated", () => ({
+  defineAnimation: (_starting: unknown, factory: () => unknown) => factory(),
   Easing: { out: (easing: (t: number) => number) => easing, cubic: (t: number) => t },
+  ReduceMotion: { Never: "never" },
 }));
 
-const { drawerDragOffset, drawerReleaseSpring, drawerSettlesOpen, drawerWidthFor } =
+const { drawerDragOffset, drawerReleaseSpring, drawerSettlesOpen, drawerWidthFor, withTapSpring } =
   await import("./drawerMotion");
+
+interface TapSpringFrames {
+  current: number;
+  velocity: number;
+  onStart: (state: unknown, value: number, now: number, previous: unknown) => void;
+  onFrame: (state: unknown, now: number) => boolean;
+}
+
+function tapSpring(toValue: number) {
+  return withTapSpring(toValue) as unknown as TapSpringFrames;
+}
+
+/** Runs a tap spring at 60 Hz until it ends, returning where it drew each frame. */
+function framesOf(spring: TapSpringFrames, start: number): number[] {
+  const drawn: number[] = [];
+  for (let frame = 1; frame < 120; frame += 1) {
+    const ended = spring.onFrame(spring, start + frame * (1000 / 60));
+    drawn.push(spring.current);
+    if (ended) break;
+  }
+  return drawn;
+}
 
 describe("drawerWidthFor", () => {
   it("takes four fifths of a phone's width, as Claude's drawer does", () => {
@@ -59,5 +83,36 @@ describe("drawerReleaseSpring", () => {
     });
     expect(drawerReleaseSpring(true, 800)).toMatchObject({ velocity: 800 });
     expect(drawerReleaseSpring(true, 800).overshootClamping).toBeUndefined();
+  });
+});
+
+describe("withTapSpring", () => {
+  it("gets 90% of the way in about 0.19s from rest", () => {
+    const spring = tapSpring(306);
+    spring.onStart(spring, 0, 1000, undefined);
+    spring.onFrame(spring, 1190);
+    expect(spring.current / 306).toBeCloseTo(0.9, 1);
+  });
+
+  it("turned back on its way, eases out of its speed before it returns, with no jump", () => {
+    const opening = { velocity: 2000, lastTimestamp: 1000 };
+    const spring = tapSpring(0);
+    spring.onStart(spring, 200, 1004, opening);
+    const drawn = framesOf(spring, 1000);
+    const steps = drawn.map((at, index) => at - (index === 0 ? 200 : drawn[index - 1]!));
+    expect(drawn[0]).toBeGreaterThan(200);
+    expect(Math.max(...steps.map(Math.abs))).toBeLessThan(40);
+    expect(drawn.at(-1)).toBe(0);
+  });
+
+  it("goes on from the frame the motion it takes over last drew", () => {
+    const spring = tapSpring(0);
+    spring.onStart(spring, 100, 1010, { velocity: 0, lastTimestamp: 1000 });
+    spring.onFrame(spring, 1000 + 1000 / 60);
+    const fromLastFrame = spring.current;
+    const fresh = tapSpring(0);
+    fresh.onStart(fresh, 100, 1000, undefined);
+    fresh.onFrame(fresh, 1000 + 1000 / 60);
+    expect(fromLastFrame).toBeCloseTo(fresh.current, 5);
   });
 });

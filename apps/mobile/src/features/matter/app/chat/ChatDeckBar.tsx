@@ -1,0 +1,87 @@
+import { useGT } from "gt-react-native";
+import { use } from "react";
+import { useKeyboardState } from "react-native-keyboard-controller";
+
+import { HeaderDisc } from "../home/HeaderDisc";
+import { MenuDisc } from "../home/MenuDisc";
+import { useMatterNavigation, type ChatParams } from "../navigation/matterRoutes";
+import { ShellChromeContext } from "../navigation/shellChrome";
+import {
+  TabletopButton,
+  TabletopCapsule,
+  TabletopDeck,
+  TabletopMenu,
+} from "../navigation/TabletopDeck";
+import { MSymbol } from "../ui/MSymbol";
+import { PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
+import { useChatGround } from "./chatColors";
+import { GIT_SYMBOL, useChatBarModel } from "./chatHeader";
+import { JumpToLatestButton } from "./JumpToLatestButton";
+
+/**
+ * The chat's controls in the Duo's tabletop pose, on the deck under the crease, while the bar
+ * above keeps the title: the drawer's menu (Back for a pushed chat), the jump to the newest
+ * message, and the git menu, pull request and More in one capsule, as the bar groups them.
+ */
+export function ChatDeckBar(props: {
+  readonly chat: ChatParams;
+  readonly placement: "pushed" | "page";
+  readonly jumpVisible: boolean;
+  readonly onJumpToLatest: () => void;
+}) {
+  const gt = useGT();
+  const chrome = use(ShellChromeContext);
+  const navigation = useMatterNavigation();
+  const margin = useLayoutMargin();
+  // The keyboard covers the deck, so its own jump button above the composer takes over.
+  const keyboardShown = useKeyboardState((keyboard) => keyboard.isVisible);
+  const { git, pullRequest, more } = useChatBarModel(props.chat, props.placement);
+  const disc = props.placement === "page" ? (chrome?.menuDisc ?? null) : null;
+  const ground = useChatGround();
+  return (
+    <TabletopDeck
+      ground={ground.hex}
+      fade={`linear-gradient(180deg, rgba(${ground.rgb}, 0) 0%, rgb(${ground.rgb}) 100%)`}
+      column={PAGE_COLUMN + 2 * margin}
+      leading={
+        disc !== null ? (
+          <MenuDisc drawer={disc} shown={chrome?.section === "HomeTab"} sidebar />
+        ) : props.placement === "pushed" ? (
+          <HeaderDisc label={gt`Back`} onPress={() => navigation.goBack()}>
+            <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
+          </HeaderDisc>
+        ) : null
+      }
+      center={
+        <JumpToLatestButton
+          visible={props.jumpVisible && !keyboardShown}
+          onPress={props.onJumpToLatest}
+        />
+      }
+      trailing={
+        git !== null || pullRequest !== null || more.length > 0 ? (
+          <TabletopCapsule>
+            {git !== null ? (
+              <TabletopMenu
+                icon={GIT_SYMBOL}
+                label={git.title}
+                {...(git.status ? { title: git.status } : {})}
+                items={git.items}
+              />
+            ) : null}
+            {pullRequest !== null ? (
+              <TabletopButton
+                icon={pullRequest.glyph}
+                label={pullRequest.label}
+                onPress={pullRequest.open}
+              />
+            ) : null}
+            {more.length > 0 ? (
+              <TabletopMenu icon="ellipsis" label={gt`More`} items={more} />
+            ) : null}
+          </TabletopCapsule>
+        ) : null
+      }
+    />
+  );
+}

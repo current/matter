@@ -1,29 +1,106 @@
 import { useAuth } from "@clerk/expo";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
+import type { ReactNode } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { useMatterNavigation } from "../navigation/matterRoutes";
+import { useDuoSpread } from "../navigation/useShellLayout";
 import { MButton } from "../ui/MButton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useLayoutMargin, useMatterTint } from "../ui/tokens";
+import { MatterColors, READABLE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 
 const APP_ICON = require("../../../../../../../assets/nightly/nightly-web-apple-touch-180.png");
 
 const ENTER = FadeInDown.duration(420).reduceMotion(ReduceMotion.System);
 
-/** First launch: what Matter does, then one way in. It goes away once a machine is saved. */
+/**
+ * First launch: what Matter does, then one way in. It goes away once a machine is saved. On the
+ * iPhone Duo's inner display it lies across the two halves, the welcome on one and the features and
+ * the way in on the other, split at the crease whether or not the display is folded.
+ */
 export function WelcomeScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
+  const spread = useDuoSpread();
+  const hero = (
+    <Animated.View entering={ENTER} style={styles.hero}>
+      <Image
+        source={APP_ICON}
+        accessibilityIgnoresInvertColors
+        style={styles.icon}
+        accessibilityElementsHidden
+      />
+      <MText variant="largeTitle" align="center" accessibilityRole="header">
+        {gt`Welcome to Matter`}
+      </MText>
+      <MText color="secondaryLabel" align="center">
+        {gt`Run and steer your coding agents from your phone.`}
+      </MText>
+    </Animated.View>
+  );
+  const features = (
+    <Animated.View entering={ENTER.delay(120)} style={styles.features}>
+      <Feature
+        symbol="desktopcomputer"
+        title={gt`Your machines, anywhere`}
+        body={gt`Pair with Matter on your Mac over your network, tailnet or Matter Connect.`}
+      />
+      <Feature
+        symbol="bubble.left.and.text.bubble.right"
+        title={gt`Every chat in sync`}
+        body={gt`Pick up any thread, answer questions and approve work as it happens.`}
+      />
+      <Feature
+        symbol="lock.shield"
+        title={gt`Your code stays home`}
+        body={gt`Agents run on your machines, with their own keys. This phone only steers.`}
+      />
+    </Animated.View>
+  );
+  const actions = (
+    <View style={styles.actions}>
+      <MButton title={gt`Connect a Machine`} onPress={() => navigation.navigate("Pair")} />
+      {hasCloudPublicConfig() ? <ConnectSignIn /> : null}
+    </View>
+  );
+
+  if (spread) {
+    const vertical = spread.axis === "vertical";
+    // Each half keeps the window's safe area only on the sides that meet the window's edges.
+    const half = (first: boolean) => ({
+      paddingTop: (vertical || first ? insets.top : 0) + 24,
+      paddingBottom: (vertical || !first ? insets.bottom : 0) + 24,
+      paddingHorizontal: margin + 8,
+    });
+    return (
+      <View style={[styles.fill, styles.ground, { flexDirection: vertical ? "row" : "column" }]}>
+        <WelcomeHalf length={spread.start} vertical={vertical} style={half(true)}>
+          {hero}
+        </WelcomeHalf>
+        <View
+          style={
+            vertical ? { width: spread.end - spread.start } : { height: spread.end - spread.start }
+          }
+        />
+        <WelcomeHalf length={spread.length - spread.end} vertical={vertical} style={half(false)}>
+          <View style={styles.pageGap}>
+            {features}
+            {actions}
+          </View>
+        </WelcomeHalf>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: MatterColors.background }}>
+    <View style={[styles.fill, styles.ground]}>
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[
@@ -31,48 +108,33 @@ export function WelcomeScreen() {
           { paddingTop: insets.top + 56, paddingHorizontal: margin + 16 },
         ]}
       >
-        <Animated.View entering={ENTER} style={styles.hero}>
-          <Image
-            source={APP_ICON}
-            accessibilityIgnoresInvertColors
-            style={styles.icon}
-            accessibilityElementsHidden
-          />
-          <MText variant="largeTitle" align="center" accessibilityRole="header">
-            {gt`Welcome to Matter`}
-          </MText>
-          <MText color="secondaryLabel" align="center">
-            {gt`Run and steer your coding agents from your phone.`}
-          </MText>
-        </Animated.View>
-        <Animated.View entering={ENTER.delay(120)} style={styles.features}>
-          <Feature
-            symbol="desktopcomputer"
-            title={gt`Your machines, anywhere`}
-            body={gt`Pair with Matter on your Mac over your network, tailnet or Matter Connect.`}
-          />
-          <Feature
-            symbol="bubble.left.and.text.bubble.right"
-            title={gt`Every chat in sync`}
-            body={gt`Pick up any thread, answer questions and approve work as it happens.`}
-          />
-          <Feature
-            symbol="lock.shield"
-            title={gt`Your code stays home`}
-            body={gt`Agents run on your machines, with their own keys. This phone only steers.`}
-          />
-        </Animated.View>
+        <View style={[styles.column, styles.columnGap]}>
+          {hero}
+          {features}
+        </View>
       </ScrollView>
-      <View
-        style={[
-          styles.actions,
-          { paddingBottom: insets.bottom + 12, paddingHorizontal: margin + 8 },
-        ]}
-      >
-        <MButton title={gt`Connect a Machine`} onPress={() => navigation.navigate("Pair")} />
-        {hasCloudPublicConfig() ? <ConnectSignIn /> : null}
+      <View style={{ paddingBottom: insets.bottom + 12, paddingHorizontal: margin + 8 }}>
+        <View style={[styles.column, styles.actionsTop]}>{actions}</View>
       </View>
     </View>
+  );
+}
+
+/** One half of the spread: its content centred in it, scrolling only when it can't fit. */
+function WelcomeHalf(props: {
+  readonly length: number;
+  readonly vertical: boolean;
+  readonly style: object;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="never"
+      style={props.vertical ? { width: props.length } : { height: props.length }}
+      contentContainerStyle={[styles.half, props.style]}
+    >
+      <View style={styles.column}>{props.children}</View>
+    </ScrollView>
   );
 }
 
@@ -112,11 +174,18 @@ function Feature(props: {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 44, paddingBottom: 32 },
+  fill: { flex: 1 },
+  ground: { backgroundColor: MatterColors.background },
+  content: { paddingBottom: 32 },
+  column: { width: "100%", maxWidth: READABLE_COLUMN, alignSelf: "center" },
+  columnGap: { gap: 44 },
+  half: { flexGrow: 1, justifyContent: "center" },
+  pageGap: { gap: 36 },
   hero: { alignItems: "center", gap: 10 },
   icon: { width: 96, height: 96, borderRadius: 22, borderCurve: "continuous", marginBottom: 14 },
   features: { gap: 26 },
   feature: { flexDirection: "row", alignItems: "center", gap: 18 },
   featureIcon: { width: 44, alignItems: "center" },
-  actions: { gap: 6, paddingTop: 12 },
+  actions: { gap: 6 },
+  actionsTop: { paddingTop: 12 },
 });

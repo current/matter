@@ -22,9 +22,9 @@ final class T3LayoutMetricsView: ExpoView {
       addInteraction(UIHingeInteraction { [weak self] _, update in
         guard let self, self.window != nil else { return }
         // Capability survives temporary detachment and does not follow the hinge angle.
-        let hasHinge = self.hasHinge == true || update.hinge != nil
-        guard self.hasHinge != hasHinge else { return }
-        self.hasHinge = hasHinge
+        self.hasHinge = self.hasHinge == true || update.hinge != nil
+        // Folding activates the crease's reserved region without a layout pass when the window
+        // keeps its size (flat to half-open), so every hinge update reads the regions again.
         self.publishMetrics()
       })
       registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (view: T3LayoutMetricsView, _: UITraitCollection) in

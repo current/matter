@@ -14,7 +14,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, usePageMargins, useUnderBarReach, type PageMargins } from "../ui/tokens";
 import { archivedPageEntries } from "./archivedChats";
 import type { ArchivePagesParamList } from "./routes";
 
@@ -28,7 +28,8 @@ export function ArchivedScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<ArchivePagesParamList>();
   const openChat = useOpenChat();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
+  const reach = useUnderBarReach();
   const timeline = useChatsTimeline(undefined, { archivedOpen: true });
   const { entries, archived, shellByKey, projectByKey } = timeline;
   const { rows } = archivedPageEntries(entries);
@@ -53,11 +54,12 @@ export function ArchivedScreen() {
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
         onScrollBeginDrag={closeOpenChatRow}
-        style={styles.fill}
+        style={[styles.fill, reach.frame]}
+        contentContainerStyle={reach.content}
         ListHeaderComponent={
           <HiddenChatsRow
             title={gt`Archived Chats`}
-            margin={margin}
+            margins={margins}
             onPress={() => navigation.navigate("Hidden")}
           />
         }
@@ -78,13 +80,13 @@ export function ArchivedScreen() {
               hidden={entry.hidden}
               loading={archived.loading}
               failed={archived.failed}
-              margin={margin}
+              margins={margins}
               onPress={archived.showMore}
             />
           ) : (
             <ChatRow
               entry={entry}
-              margin={margin}
+              margins={margins}
               ground={MatterColors.groupedBackground}
               project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
               selected={false}
@@ -103,14 +105,17 @@ export function ArchivedScreen() {
 /** Hidden chats are put away further still: a row on the list's own edges, above the chats. */
 function HiddenChatsRow(props: {
   readonly title: string;
-  readonly margin: number;
+  readonly margins: PageMargins;
   readonly onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      style={[styles.hiddenRow, { paddingLeft: props.margin, paddingRight: props.margin }]}
+      style={[
+        styles.hiddenRow,
+        { paddingLeft: props.margins.left, paddingRight: props.margins.right },
+      ]}
     >
       {({ pressed }) => (
         <>

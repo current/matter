@@ -12,6 +12,7 @@ import { useSettingsEnvironmentFilter } from "../../../settings/settings-environ
 import { filterSettingsSections } from "../../../settings/settings-search";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
+import { useLargeTitle } from "../navigation/matterScreenOptions";
 import { useShellChrome } from "../navigation/shellChrome";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
@@ -43,6 +44,7 @@ interface SettingsEntry {
 export function SettingsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<SettingsStackParamList>();
+  const large = useLargeTitle();
   const { connectedEnvironments } = useRemoteConnectionStatus();
   const { availableTargets } = useSettingsEnvironmentFilter();
   const [query, setQuery] = useState("");
@@ -68,8 +70,11 @@ export function SettingsScreen() {
       title: searching ? "" : gt`Settings`,
       headerSearchBarOptions: {
         placeholder: gt`Search`,
-        // Under the title, not iOS 26's bottom placement, which would float over the nav.
-        placement: "stacked",
+        // Under the title, not iOS 26's bottom placement, which would float over the nav. A page
+        // wider than its column takes it on the bar's trailing edge, as iPad's do, rather than
+        // stretch a field past the column.
+        placement: large ? "stacked" : "integrated",
+        allowToolbarIntegration: false,
         hideWhenScrolling: true,
         onFocus: () => search(true),
         onBlur: () => search(false),
@@ -80,7 +85,7 @@ export function SettingsScreen() {
         },
       },
     });
-  }, [navigation, gt, searching, search]);
+  }, [navigation, gt, searching, search, large]);
 
   const sections: { readonly title?: string; readonly rows: readonly SettingsEntry[] }[] = [
     {
@@ -297,9 +302,11 @@ export function SettingsScreen() {
     );
   }
 
-  // Its own scroll view, so leaving a search returns to the top with the large title.
+  // Its own scroll view, so leaving a search returns to the top with the large title. It never
+  // shows with the keyboard up, and React Native's keyboard insets would put back a stale offset on
+  // the keyboard frame change a fold or turn sends, leaving the list under the bar.
   return (
-    <MGroupedScreen key="list" keyboard>
+    <MGroupedScreen key="list">
       {cloud ? (
         <MSection>
           <AccountRow onPress={() => navigation.navigate("MatterConnect")} />

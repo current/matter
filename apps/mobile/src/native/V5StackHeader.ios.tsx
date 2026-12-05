@@ -4,13 +4,14 @@ import type {
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { isValidElement, useEffect, useRef } from "react";
+import { isValidElement, use, useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { HeaderItemsWidthContext } from "./header-items-width";
+import { ShellBarItemsContext } from "./header-shell-items";
 import {
   SearchBar,
   Stack,
@@ -168,7 +169,16 @@ export function V5StackHeader(props: {
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
   const searchRef = useRef<SearchBarCommands>(null);
   const itemProps = { tintColor: options.headerTintColor, canGoBack: props.canGoBack };
-  const leading = convertItems(options.unstable_headerLeftItems?.(itemProps) ?? [], "leading");
+  const card = (options.presentation ?? "card") === "card";
+  const shell = card ? use(ShellBarItemsContext) : null;
+  const backHidden = options.headerBackVisible === false || shell?.backOnDeck === true;
+  const leading = convertItems(
+    [
+      ...(props.canGoBack ? [] : (shell?.leading ?? [])),
+      ...(options.unstable_headerLeftItems?.(itemProps) ?? []),
+    ],
+    "leading",
+  );
   const trailing = convertItems(
     [
       ...(options.unstable_headerCenterItems?.() ?? []),
@@ -176,7 +186,7 @@ export function V5StackHeader(props: {
     ],
     "trailing",
   );
-  const toolbar = options.unstable_headerToolbarItems?.() ?? [];
+  const toolbar = [...(options.unstable_headerToolbarItems?.() ?? []), ...(shell?.toolbar ?? [])];
   const mailSearch = toolbar.find(
     (item): item is HeaderBarButtonMailSearchToolbarItem => item.type === "mailSearchToolbar",
   );
@@ -302,7 +312,7 @@ export function V5StackHeader(props: {
   const searchButton = !bottomSearch && searchOptions?.placement === "integratedButton";
   const itemsWidth =
     BAR_MARGINS +
-    (props.canGoBack && options.headerBackVisible !== false ? BAR_BUTTON_WIDTH : 0) +
+    (props.canGoBack && !backHidden ? BAR_BUTTON_WIDTH : 0) +
     (searchButton ? BAR_BUTTON_WIDTH : 0) +
     [...leading, ...trailing].reduce(
       (width, item) =>
@@ -339,7 +349,7 @@ export function V5StackHeader(props: {
         transparent={options.headerTransparent}
         title={title}
         subtitle={options.unstable_headerSubtitle ?? options.headerSubtitle}
-        backButtonHidden={options.headerBackVisible === false}
+        backButtonHidden={backHidden}
         ios={{
           navigationItemStyle: options.unstable_navigationItemStyle,
           // Opt-ins apply only where the Duo is short: folded, or held landscape. The Duo

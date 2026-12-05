@@ -13,7 +13,7 @@ import { useMatterNavigation } from "../navigation/matterRoutes";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, useUnderBarReach } from "../ui/tokens";
 import {
   CanvasCard,
   CanvasGridHeader,
@@ -42,6 +42,7 @@ type Item =
 /** Every design machine's works as a grid, newest first, one section per machine. */
 export function CanvasScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const navigation = useMatterNavigation<MatterCanvasStackParamList>();
   const [reloadKey, setReloadKey] = useState(0);
   const [pulled, setPulled] = useState(false);
@@ -167,8 +168,8 @@ export function CanvasScreen() {
         />
       }
       ListEmptyComponent={empty}
-      style={styles.list}
-      contentContainerStyle={styles.content}
+      style={[styles.list, reach.frame]}
+      contentContainerStyle={[styles.content, reach.content]}
     />
   );
 }

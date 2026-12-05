@@ -18,13 +18,12 @@ import {
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
 import { isRegularShell } from "../navigation/regularShell";
-import { useShellPalette } from "../navigation/shellPalette";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
 import {
   ChatsFilterLine,
@@ -51,7 +50,7 @@ export function ChatsScreen(props: {
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
   const route = useMatterRoute<ChatsStackParamList, "Chats">();
-  const windowWidth = useWindowDimensions().width;
+  const window = useWindowDimensions();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
@@ -107,10 +106,9 @@ export function ChatsScreen(props: {
     else openChat(chat);
   };
 
-  // The drawer and the iPad sidebar lie on the shell's drawer grey; the Chats page is grouped.
+  // The drawer and the iPad sidebar lie on the sidebar's ground; the Chats page is grouped.
   const inDrawer = route.name !== "Chats";
-  const palette = useShellPalette();
-  const ground = inDrawer ? palette.drawer : MatterColors.groupedBackground;
+  const ground = inDrawer ? MatterColors.sidebar : MatterColors.groupedBackground;
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
   // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
@@ -122,7 +120,7 @@ export function ChatsScreen(props: {
         selected={props.onOpen ? (props.selected ?? null) : null}
         onOpen={open}
         header={props.header}
-        sidebar={props.onOpen != null && isRegularShell(windowWidth)}
+        sidebar={props.onOpen != null && isRegularShell(window)}
         ground={ground}
         footer={inDrawer ? insets.bottom : 0}
       />
@@ -141,7 +139,8 @@ function ChatsList(props: {
   readonly footer: number;
 }) {
   const gt = useGT();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
+  const reach = useUnderBarReach();
   const filter = useChatsFilter();
   const timeline = useChatsTimeline(filter.scope);
   const { entries, nowMs, projectByKey, empty, shellByKey, archived } = timeline;
@@ -163,14 +162,14 @@ function ChatsList(props: {
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: props.footer }}
+        contentContainerStyle={[{ paddingBottom: props.footer }, reach.content]}
         onScrollBeginDrag={closeOpenChatRow}
-        style={styles.fill}
+        style={[styles.fill, reach.frame]}
         ListHeaderComponent={
           <>
             {props.header}
             {offline ? <OfflineNotice /> : null}
-            {empty ? null : <ChatsFilterLine filter={filter} margin={margin} />}
+            {empty ? null : <ChatsFilterLine filter={filter} margins={margins} />}
           </>
         }
         ListEmptyComponent={
@@ -201,7 +200,7 @@ function ChatsList(props: {
         }
         renderItem={({ item: entry }) => {
           if (entry.type === "section") {
-            return <ChatsSectionHeader entry={entry} margin={margin} nowMs={nowMs} />;
+            return <ChatsSectionHeader entry={entry} margins={margins} nowMs={nowMs} />;
           }
           if (entry.type === "more") {
             return (
@@ -209,7 +208,7 @@ function ChatsList(props: {
                 hidden={entry.hidden}
                 loading={archived.loading}
                 failed={archived.failed}
-                margin={margin}
+                margins={margins}
                 onPress={archived.showMore}
               />
             );
@@ -218,7 +217,7 @@ function ChatsList(props: {
           return (
             <ChatRow
               entry={entry}
-              margin={margin}
+              margins={margins}
               ground={props.ground}
               inset={props.sidebar}
               project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
@@ -248,7 +247,7 @@ function ChatsList(props: {
 export function OfflineNotice() {
   const gt = useGT();
   const root = useMatterRootNavigation();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   return (
     <Pressable
       accessibilityRole="button"
@@ -260,7 +259,7 @@ export function OfflineNotice() {
       }
       style={({ pressed }) => [
         styles.notice,
-        { marginHorizontal: margin, opacity: pressed ? 0.7 : 1 },
+        { marginLeft: margins.left, marginRight: margins.right, opacity: pressed ? 0.7 : 1 },
       ]}
     >
       <MSymbol name="wifi.exclamationmark" size={20} color="orange" />

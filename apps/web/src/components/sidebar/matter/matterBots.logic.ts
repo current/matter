@@ -39,11 +39,7 @@ export function rankCrew(bots: ReadonlyArray<BotIdentity>): ReadonlyArray<BotIde
     .map(({ bot }) => bot);
 }
 
-/** Drops a possessive owner prefix ("Christopher’s MacBook Pro" → "MacBook Pro"). */
-export function shortHostLabel(label: string): string {
-  const match = /^\S+?['’]s\s+(.+)$/u.exec(label.trim());
-  return match?.[1]?.trim() || label.trim();
-}
+export { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 
 export type HostDotTone = "error" | "connecting" | "update" | null;
 

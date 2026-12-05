@@ -1,5 +1,5 @@
 import { useAtomMount } from "@effect/atom-react";
-import { NavigationRouteContext, StackActions } from "@react-navigation/native";
+import { NavigationRouteContext } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
@@ -9,7 +9,7 @@ import {
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
-import { runOnJS, runOnUI, useSharedValue } from "react-native-reanimated";
+import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -27,14 +27,17 @@ import {
   type ThreadInspectorTarget,
 } from "../../../threads/thread-inspector-navigation";
 import {
-  useMatterRootNavigation,
   useMatterRoute,
   type ChatParams,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
-import { CHAT_GROUND } from "./chatColors";
-import { composerRestPadding } from "../composer/ComposerCard";
+import { useOpenLinkedChat } from "../navigation/useOpenChat";
+import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
+import { useTabletopDeck } from "../navigation/useShellLayout";
+import { useChatGround } from "./chatColors";
+import { useComposerRestPadding } from "../composer/ComposerCard";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
+import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { makeChatEndState } from "./ChatMotionHeight";
@@ -48,7 +51,7 @@ export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
   useChatHeader(route.params, "pushed");
-  return <ChatBody chat={route.params} />;
+  return <ChatBody chat={route.params} placement="pushed" />;
 }
 
 /**
@@ -66,7 +69,7 @@ export function PageChat(props: { readonly chat: ChatParams }) {
       }}
     >
       <PageChatHeader chat={props.chat} />
-      <ChatBody chat={props.chat} />
+      <ChatBody chat={props.chat} placement="page" />
     </NavigationRouteContext.Provider>
   );
 }
@@ -76,7 +79,7 @@ function PageChatHeader(props: { readonly chat: ChatParams }) {
   return null;
 }
 
-function ChatBody(props: { readonly chat: ChatParams }) {
+function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushed" | "page" }) {
   const thread = {
     environmentId: EnvironmentId.make(props.chat.environmentId),
     threadId: ThreadId.make(props.chat.threadId),
@@ -108,47 +111,69 @@ function ChatBody(props: { readonly chat: ChatParams }) {
   const scrollMessageToEnd = (options: { readonly animated: boolean }) =>
     scrollToEnd(options.animated, false);
   const composerBottomInset = useComposerBottomInset();
+  const restPadding = useComposerRestPadding();
   // The dock measures itself on its first layout; until then the height it had before, or what
   // the question it opens on leaves of it.
   const [openingComposerHeight] = useState(() =>
     openingDockHeight(
       scopedThreadKey(thread.environmentId, thread.threadId),
       COMPOSER_COLLAPSED_CHROME + composerBottomInset,
-      shellAwaitsQuestion(shell) ? composerRestPadding(composerBottomInset) : null,
+      shellAwaitsQuestion(shell) ? restPadding : null,
     ),
   );
-  const contentInsetEndAdjustment = useSharedValue(openingComposerHeight);
+  const dockHeight = useSharedValue(openingComposerHeight);
+  // In the Duo's tabletop pose the transcript's end rests above the crease, clear of its soft
+  // edge, and the dock and the keyboard share the lower half, so the keyboard lifts the
+  // transcript only past it.
+  const deck = useTabletopDeck();
+  const deckRoom = deck > 0 ? deck + TABLETOP_EDGE_FADE : 0;
+  const contentInsetEndAdjustment = useSharedValue(Math.max(openingComposerHeight, deckRoom));
+  useAnimatedReaction(
+    () => Math.max(dockHeight.get(), deckRoom),
+    (room) => contentInsetEndAdjustment.set(room),
+  );
+  const keyboardOffset = deck > 0 ? deck - COMPOSER_COLLAPSED_CHROME : composerBottomInset;
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  const root = useMatterRootNavigation();
+  const openLinked = useOpenLinkedChat();
+  const ground = useChatGround().hex;
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
     if (target.type !== "thread") return;
-    root.dispatch(
-      StackActions.push("Chat", { environmentId: target.environmentId, threadId: target.threadId }),
-    );
+    openLinked({ environmentId: target.environmentId, threadId: target.threadId });
   };
 
   return (
     <ThreadInspectorNavigationContext value={openLinkedThread}>
       <KeepThreadLoaded thread={thread} />
+      {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
+          level above a message counts against the 64 XCTest reads. */}
       <View style={styles.screen}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: ground }]} />
         <ChatTranscript
           thread={thread}
           workspaceRoot={workspaceRoot}
           canReply={canReply}
           listRef={listRef}
           contentInsetEndAdjustment={contentInsetEndAdjustment}
-          openingComposerHeight={openingComposerHeight}
-          keyboardOffset={composerBottomInset}
+          openingComposerHeight={Math.max(openingComposerHeight, deckRoom)}
+          keyboardOffset={keyboardOffset}
           end={end}
           onPreview={setPreview}
           onFarFromEndChange={setFarFromEnd}
         />
         <ChatHeaderEdge />
+        {deck > 0 ? (
+          <ChatDeckBar
+            chat={props.chat}
+            placement={props.placement}
+            jumpVisible={farFromEnd}
+            onJumpToLatest={() => scrollToEnd(true, true)}
+          />
+        ) : null}
         <ChatComposerDock
           thread={thread}
-          contentInsetEndAdjustment={contentInsetEndAdjustment}
+          contentInsetEndAdjustment={dockHeight}
           scrollMessageToEnd={scrollMessageToEnd}
           jumpVisible={farFromEnd}
           onJumpToLatest={() => scrollToEnd(true, true)}
@@ -170,5 +195,5 @@ function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: CHAT_GROUND },
+  screen: { flex: 1 },
 });

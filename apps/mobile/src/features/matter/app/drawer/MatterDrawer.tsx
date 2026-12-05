@@ -1,16 +1,39 @@
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { MenuView } from "@react-native-menu/menu";
-import type { SFSymbol, SymbolWeight } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
+import {
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type Ref,
+} from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { isDuoDevice } from "../../../../lib/device-type";
+import { useDeviceType, useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { readMatterNextAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
@@ -19,93 +42,181 @@ import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/C
 import { OfflineNotice } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
-import { HeaderDisc } from "../home/HeaderDisc";
 import { chatKey } from "../navigation/chatPlacement";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
-import { useOpenChat } from "../navigation/useOpenChat";
-import { useShellChrome, type MatterSection } from "../navigation/shellChrome";
+import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
+import {
+  SidebarOverlayContext,
+  useShellChrome,
+  type MatterSection,
+} from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
+import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
+import { useTabletopDeck } from "../navigation/useShellLayout";
+import { GlassControl } from "../ui/GlassMaterial";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
+import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { NeedsYouMenu } from "../ui/NeedsYouMenu";
+import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { usePublishChatOrder } from "../keyboard/chatOrderStore";
+import { buildDrawerChats, PINNED_FOLD, type DrawerChatsEntry } from "./drawerChats";
 import {
-  MatterColors,
-  MatterSpace,
-  useLayoutMargin,
-  useMatterGlyphScale,
-  useMatterTint,
-} from "../ui/tokens";
-import { buildDrawerChats, type DrawerChatsEntry } from "./drawerChats";
-import {
-  DRAWER_HEADER_INSET,
+  chatContentInset,
+  chatPillMargin,
   DrawerChatRow,
-  DrawerDestinationRow,
-  DrawerSectionHeader,
+  SidebarNavRow,
+  SidebarSectionHeader,
+  type DrawerChat,
 } from "./DrawerRows";
+import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
+import { SidebarDestinations } from "./SidebarDestinations";
+import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
+import { SidebarRail, type SidebarNav } from "./SidebarRail";
 
-const PINNED_SECTION = "pinned";
-/** Room the list keeps above the New chat capsule's top edge, so its last row clears it. */
-const CAPSULE_CLEARANCE = 20;
-/** The list fades out from this far above the capsule's top, solid only at its middle. */
-const FADE_START = 40;
+/** A pinned column this narrow keeps a 16pt content edge, as UIKit's margins do; else 20. */
+const NARROW_COLUMN = 320;
+/** The New chat capsule, floating over the list's end where no vertical bar holds New chat. */
+const CAPSULE_HEIGHT = 44;
+/** The destinations the Duo's vertical bar holds as its tab bar, beside Home. */
+const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
+const NO_ENTRIES: ReadonlyArray<DrawerChatsEntry> = [];
 
 /**
- * Claude's drawer with Matter's content: the wordmark with Filter and Search, the sections as
- * plain rows, Pinned, then Recents as one-line chats, and a floating New chat capsule at the
- * foot. At regular width the shell shows it as the sidebar.
+ * The sidebar, after Apple's own (Files, Mail, Notes): a compact header like the page's bar, the
+ * destinations as one row of glyphs, then Pinned and Recents running to the bottom edge. A drawer
+ * on a phone, a column beside the page on the Duo and iPad (folded on the Duo to its icon rail),
+ * or sliding over the page where the page must stay put.
  */
 export function MatterDrawer() {
   const gt = useGT();
   const chrome = useShellChrome();
-  const root = useMatterRootNavigation();
+  const overlay = use(SidebarOverlayContext);
   const openChat = useOpenChat();
   const insets = useSafeAreaInsets();
+  const railFoot = useRailFoot(insets.bottom);
+  const deck = useTabletopDeck();
+  const deckBar = useTabletopBarBottom();
   const palette = useShellPalette();
-  const margin = useLayoutMargin();
   const dark = useColorScheme() === "dark";
   const tint = useMatterTint();
   const glyphScale = useMatterGlyphScale();
   const title = useRef<ComponentRef<typeof Text>>(null);
-  const revealed = chrome.drawer?.revealed ?? false;
+  const mode = overlay ? "overlay" : chrome.sidebarMode;
+  // A foldable pinned sidebar keeps its column and rail mounted, never showing both: unfolding, the
+  // column rides the page's edge in over the rail; folding, the reverse. Under Reduce Motion the
+  // page's edge moves at once, and the column comes and goes with it.
+  const fold =
+    chrome.menu?.kind === "sidebar" && (mode === "rail" || mode === "column") ? chrome.menu : null;
+  const foldable = fold !== null;
+  const foldReduced = fold?.reducedMotion ?? false;
+  const flat = useSharedValue(0);
+  const foldOffset = fold?.offset ?? flat;
+  const foldWidth = fold?.width ?? 1;
+  const showColumn = mode !== "rail" || foldable;
+  const showRail = mode === "rail" || foldable;
+  const folding = mode === "rail";
+  // The column covers the rail, which never fades, so its glass stays whole. Folding, the column's
+  // rows fade out while its ground still covers the rail, then the bare ground fades over the
+  // rail's glyphs as the spring settles, so the two never show at once; unfolding, the reverse.
+  const columnFade = useAnimatedStyle(() => {
+    if (!foldable) return { opacity: 1, transform: [{ translateX: 0 }] };
+    if (foldReduced) return { opacity: folding ? 0 : 1, transform: [{ translateX: 0 }] };
+    const at = foldOffset.get();
+    return {
+      opacity: Math.min(1, at / FOLD_FADE),
+      transform: [{ translateX: at - foldWidth }],
+    };
+  });
+  const rowsFade = useAnimatedStyle(() => {
+    if (!foldable || foldReduced) return { opacity: 1 };
+    return { opacity: Math.min(1, Math.max(0, (foldOffset.get() - FOLD_FADE) / (2 * FOLD_FADE))) };
+  });
+  // Glass that appears under a fade never draws, and glass that leaves during one draws outside
+  // it, so the column's glass comes once its rows are whole and goes only once it has folded.
+  const parentWhole = use(GlassOpaqueContext);
+  const [columnWhole, setColumnWhole] = useState(!foldable || !folding);
+  useAnimatedReaction(
+    () =>
+      !foldable ||
+      (foldReduced ? !folding : folding ? foldOffset.get() > 0 : foldOffset.get() >= 3 * FOLD_FADE),
+    (now, before) => {
+      if (now !== before) runOnJS(setColumnWhole)(now);
+    },
+  );
+  // Touches follow whichever of the two shows, so the toggle still showing mid-fold turns it back.
+  const [railTouched, setRailTouched] = useState(mode === "rail");
+  useAnimatedReaction(
+    () => (foldable ? foldOffset.get() < foldWidth / 2 : mode === "rail"),
+    (now, before) => {
+      if (now !== before) runOnJS(setRailTouched)(now);
+    },
+  );
+  const slidesIn = mode === "drawer" || mode === "overlay";
+  const revealed = slidesIn && (chrome.drawer?.revealed ?? false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, which lives outside React, into the drawer as it opens
   useEffect(() => {
     if (revealed && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");
   }, [revealed]);
 
+  const edge = mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN ? 16 : 20;
+  // Half-open as a book the sidebar reaches across the crease, whose band stands in for its
+  // trailing margin: a selected row's pill ends where the band starts.
+  const crease = Math.max(0, insets.right - chatPillMargin(edge));
+  const trailing = edge + crease;
+
   const filter = useChatsFilter();
   const filterMenu = useChatsFilterMenu(filter);
   const timeline = useChatsTimeline(filter.scope, { pageArchived: false });
   const { folds } = useMatterTimelineFolds();
-  const pinnedOpen = folds[PINNED_SECTION] ?? true;
   const { items, nowMs, shellByKey, projectByKey } = timeline;
+  const scoped = useMemo(
+    () => items.filter((item) => inChatsScope(item, filter.scope)),
+    [items, filter.scope],
+  );
+  const replies = useLatestReplies();
+  // The column honours each fold; folded to its rail, the keyboard walks every chat.
   const entries = useMemo(
     () =>
-      buildDrawerChats({
-        items: items.filter((item) => inChatsScope(item, filter.scope)),
-        nowMs,
-        pinnedOpen,
-      }),
-    [items, filter.scope, nowMs, pinnedOpen],
+      showColumn
+        ? buildDrawerChats({ items: scoped, nowMs, folds, shells: shellByKey, replies })
+        : NO_ENTRIES,
+    [showColumn, scoped, nowMs, folds, shellByKey, replies],
   );
+  const unfolded = useMemo(
+    () =>
+      showRail
+        ? buildDrawerChats({ items: scoped, nowMs, folds: {}, shells: shellByKey, replies })
+        : NO_ENTRIES,
+    [showRail, scoped, nowMs, shellByKey, replies],
+  );
+  // Folded to the Duo's rail no list shows, so the keyboard walks them all; over a phone's page
+  // this is the only list.
+  usePublishChatOrder(overlay && chrome.sidebar ? null : mode === "rail" ? unfolded : entries);
   const recentsEmpty = entries.at(-1)?.type === "recents";
+  // Nothing at all to list: the list gives way to the system's empty state.
+  const noChats = recentsEmpty && entries.length === 1;
+  const firstGroup = entries.find((entry) => entry.type === "project" || entry.type === "recents");
   const rowActions = useChatRowActions();
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
   // The open chat is the selected row only while it is the page, not under another section.
   const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
-
-  // Measured, since the capsule grows with Dynamic Type.
-  const [capsuleHeight, setCapsuleHeight] = useState(MatterSpace.hit + 6);
-  const capsuleBottom = Math.max(12, insets.bottom - 4);
-  const capsuleTop = capsuleBottom + capsuleHeight;
-  const capsuleZone = capsuleTop + 8;
-  const fadeHeight = capsuleTop + FADE_START;
-  const percent = (fromTop: number) => `${Math.round((fromTop / fadeHeight) * 100)}%`;
-  const bottomFade = `linear-gradient(180deg, rgba(${palette.drawerRgb},0) 0%, rgba(${palette.drawerRgb},0.85) ${percent(FADE_START)}, rgba(${palette.drawerRgb},1) ${percent(FADE_START + capsuleHeight / 2)}, rgba(${palette.drawerRgb},1) 100%)`;
+  // The open chat's latest reply becomes its row's preview; never while a run streams into it.
+  const selectedItem = items.find((item) => item.key === selectedKey);
+  const replyCapture =
+    selectedItem !== undefined && selectedItem.attention !== "running" ? (
+      <LatestReplyCapture key={selectedItem.key} threadRef={selectedItem.ref} />
+    ) : null;
 
   // The chats waiting on the user, in the attention queue's order: each tap opens the next.
   const needsYou = useMatterNeedsYouCount();
+  const openWaiting = (ref: ScopedThreadRef) => {
+    startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
+    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
+  };
   const openNextNeedsYou = () => {
     const open = chrome.chat;
     const { next } = readMatterNextAttention(
@@ -119,33 +230,135 @@ export function MatterDrawer() {
     if (next === null) return chrome.drawer?.close();
     openWaiting(next);
   };
-  const openWaiting = (ref: ScopedThreadRef) => {
-    startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
-    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
-  };
-
-  const open = (entry: Extract<DrawerChatsEntry, { type: "chat" }>) => {
+  const open = (entry: DrawerChat) => {
     const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
     openChat(chat);
   };
-  const destination = (
-    name: MatterSection,
-    label: string,
-    icon: SFSymbol,
-    weight?: SymbolWeight,
-  ) => (
-    <DrawerDestinationRow
-      key={name}
-      icon={icon}
-      weight={weight}
-      title={label}
-      selected={chrome.section === name}
-      margin={margin}
-      onPress={() => chrome.openSection(name)}
-    />
-  );
 
+  const section = (name: MatterSection, label: string, icon: SidebarNav["icon"]): SidebarNav => ({
+    key: name,
+    icon,
+    title: label,
+    selected: chrome.section === name,
+    onPress: () => chrome.openSection(name),
+  });
+  const navs: ReadonlyArray<SidebarNav> = [
+    ...(needsYou > 0
+      ? [
+          {
+            key: "needs-you",
+            icon: "exclamationmark.bubble" as const,
+            title: gt`Needs You`,
+            selected: false,
+            badge: needsYou,
+            onPress: openNextNeedsYou,
+          },
+        ]
+      : []),
+    section("TasksTab", gt`Tasks`, "list.bullet.clipboard"),
+    section("PullRequestsTab", gt`Pull Requests`, PullRequestGlyph.pullRequest),
+    ...(chrome.sections.includes("CanvasTab")
+      ? [section("CanvasTab", gt`Canvas`, "square.on.square.dashed")]
+      : []),
+    section("UsageTab", gt`Usage`, "gauge.with.dots.needle.33percent"),
+    ...(chrome.sections.includes("ArchivedTab")
+      ? [
+          section(
+            "ArchivedTab",
+            gt({ context: "page title, settled chats" })`Settled`,
+            "archivebox",
+          ),
+        ]
+      : []),
+    section("SettingsTab", gt`Settings`, "gearshape"),
+  ];
+  const wrapNeedsYou = (nav: SidebarNav, button: ReactElement) => (
+    <NeedsYouMenu title={nav.title} count={nav.badge ?? 0} onOpen={openWaiting}>
+      {button}
+    </NeedsYouMenu>
+  );
+  // Beside the Duo's tab bar the sidebar lists only what the bar doesn't hold, as rows.
+  const rows = chrome.barTabs ? navs.filter((nav) => !BAR_TABS.has(nav.key)) : null;
+  const newChat = () => chrome.openSection("HomeTab");
+  const search = useOpenSearch();
+  // The Duo's vertical bar beside the page holds New chat in every pose that has one, and Search
+  // too unless its tab bar takes the room; elsewhere the sidebar does.
+  const barHoldsSearch = chrome.verticalBar && !chrome.barTabs;
+  const barHoldsNewChat = chrome.verticalBar;
+  const searching = chrome.section === "SearchTab";
+  // A pinned sidebar carries its own toggle at its top, as Files' and Reminders' do; a drawer's is
+  // the page's menu disc, or a bar item on the Duo's vertical bar.
+  const toggle =
+    mode === "column" && chrome.menu !== null
+      ? { label: gt`Hide Sidebar`, onPress: chrome.toggleSidebar }
+      : mode === "rail" && chrome.menu !== null
+        ? { label: gt`Show Sidebar`, onPress: chrome.toggleSidebar }
+        : mode === "overlay" && !chrome.verticalBar
+          ? { label: gt`Hide Sidebar`, onPress: chrome.toggleSidebar }
+          : null;
+
+  const snoozeSheet = rowActions.customSnooze ? (
+    <CustomSnoozeSheet
+      onClose={rowActions.closeCustomSnooze}
+      onSnooze={(until) => {
+        const thread = rowActions.customSnooze;
+        rowActions.closeCustomSnooze();
+        if (thread) rowActions.snooze(thread, until);
+      }}
+    />
+  ) : null;
+  const rail = showRail ? (
+    <Animated.View
+      key="rail"
+      pointerEvents={railTouched ? "auto" : "none"}
+      // The column covers the rail without fading it, so VoiceOver must be told it is gone.
+      accessibilityElementsHidden={mode !== "rail"}
+      importantForAccessibility={mode === "rail" ? "auto" : "no-hide-descendants"}
+      style={[StyleSheet.absoluteFill, { backgroundColor: MatterColors.sidebar }]}
+    >
+      <SidebarRail
+        barTop={chrome.barTop}
+        bottom={railFoot}
+        toggle={toggle}
+        navs={rows ?? navs}
+        onSearch={barHoldsSearch ? null : search}
+        searching={searching}
+        onNewChat={barHoldsNewChat ? null : newChat}
+        wrap={wrapNeedsYou}
+      />
+    </Animated.View>
+  ) : null;
+  if (!showColumn) {
+    return (
+      <>
+        {replyCapture}
+        {rail}
+        {snoozeSheet}
+      </>
+    );
+  }
+
+  const filterButton = (
+    <AccessibleMenuView
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={gt`Filter chats`}
+      actions={filterMenu.actions}
+      title={gt`Show Chats From`}
+      themeVariant={dark ? "dark" : "light"}
+      onPressAction={({ nativeEvent }) => filterMenu.onPick(nativeEvent.event)}
+    >
+      {/* The menu's own button takes the tap; the button only draws it. Not decreasing lines:
+          beside the menu disc's lines they read as a second menu. */}
+      <SidebarIconButton
+        icon="slider.horizontal.3"
+        label={gt`Filter chats`}
+        tint={filter.active ? tint : undefined}
+        onPress={() => undefined}
+      />
+    </AccessibleMenuView>
+  );
   const filterTrailing = filter.active ? (
     <Pressable
       accessibilityRole="button"
@@ -155,225 +368,299 @@ export function MatterDrawer() {
         selectionHaptic();
         filter.clear();
       }}
-      hitSlop={{ left: 8, right: 12 }}
+      hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
       style={({ pressed }) => [styles.filterChip, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <MText variant="subheadline" numberOfLines={1} style={[styles.shrink, { color: tint }]}>
+      <MText
+        variant="footnote"
+        weight="600"
+        numberOfLines={1}
+        style={[styles.shrink, { color: tint }]}
+      >
         {chatsFilterName(filter)}
       </MText>
-      <MSymbol name="xmark.circle.fill" size={16 * glyphScale} tintColor={tint} />
+      <MSymbol name="xmark.circle.fill" size={13 * glyphScale} tintColor={tint} />
     </Pressable>
   ) : null;
+  const capsule = !barHoldsNewChat;
+  // The list runs to the bottom edge, keeping only the inset the system reports there, and room
+  // for the New chat capsule where it floats. In the Duo's tabletop pose it ends at the crease,
+  // and New chat joins the page's bar under it.
+  const listBottom = deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
+  const floor = Math.max(12, insets.bottom);
 
   return (
-    <View style={[styles.fill, { backgroundColor: palette.drawer }]}>
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top, paddingLeft: margin + 2, paddingRight: margin },
-        ]}
+    <>
+      {replyCapture}
+      {rail}
+      <Animated.View
+        key="column"
+        pointerEvents={railTouched ? "none" : "auto"}
+        accessibilityElementsHidden={mode === "rail"}
+        importantForAccessibility={mode === "rail" ? "no-hide-descendants" : "auto"}
+        style={[styles.fill, { backgroundColor: MatterColors.sidebar }, columnFade]}
       >
-        <Text
-          ref={title}
-          accessibilityRole="header"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          style={[styles.wordmark, { color: palette.ink }]}
-        >
-          Matter
-        </Text>
-        <MenuView
-          actions={filterMenu.actions}
-          title={gt`Show Chats From`}
-          themeVariant={dark ? "dark" : "light"}
-          onPressAction={({ nativeEvent }) => filterMenu.onPick(nativeEvent.event)}
-        >
-          {/* The menu's own button takes the tap; the disc only draws it. */}
-          <HeaderDisc label={gt`Filter chats`} onPress={() => undefined}>
-            {/* Not decreasing lines: beside the menu disc's lines they read as a second menu. */}
-            <MSymbol
-              name="slider.horizontal.3"
-              size={18}
-              tintColor={filter.active ? tint : palette.ink}
-            />
-          </HeaderDisc>
-        </MenuView>
-        <HeaderDisc label={gt`Search`} onPress={() => root.navigate("Search")}>
-          <MSymbol name="magnifyingglass" size={19} tintColor={palette.ink} />
-        </HeaderDisc>
-      </View>
-      <View style={styles.fill}>
-        <LegendList
-          renderScrollComponent={NativeScrollView}
-          data={entries}
-          estimatedItemSize={60}
-          extraData={selectedKey}
-          recycleItems={false}
-          keyExtractor={(entry) => entry.key}
-          contentContainerStyle={{ paddingTop: 8, paddingBottom: capsuleZone + CAPSULE_CLEARANCE }}
-          style={styles.fill}
-          ListHeaderComponent={
-            <View style={styles.destinations}>
-              {needsYou > 0 ? (
-                <NeedsYouMenu onOpen={openWaiting}>
-                  <DrawerDestinationRow
-                    icon="exclamationmark.bubble"
-                    title={gt`Needs You`}
-                    selected={false}
-                    margin={margin}
-                    badge={needsYou}
-                    onPress={openNextNeedsYou}
-                  />
-                </NeedsYouMenu>
-              ) : null}
-              {destination("TasksTab", gt`Tasks`, "list.bullet.clipboard")}
-              {chrome.sections.includes("CanvasTab")
-                ? destination("CanvasTab", gt`Canvas`, "square.on.square.dashed")
-                : null}
-              {destination(
-                "PullRequestsTab",
-                gt`Pull Requests`,
-                PullRequestGlyph.pullRequest,
-                "regular",
+        <GlassOpaqueContext value={parentWhole && columnWhole}>
+          {/* Paints nothing itself, so only `collapsable` keeps the view its fade lands on. */}
+          <Animated.View collapsable={false} style={[styles.fill, rowsFade]}>
+            <SidebarHeader top={chrome.barTop} edge={edge} trailing={trailing} titleRef={title}>
+              {barHoldsSearch ? null : (
+                <SidebarIconButton
+                  icon="magnifyingglass"
+                  label={gt`Search`}
+                  tint={searching ? tint : undefined}
+                  onPress={search}
+                />
               )}
-              {destination("UsageTab", gt`Usage`, "gauge.with.dots.needle.33percent")}
-              {chrome.sections.includes("ArchivedTab")
-                ? destination(
-                    "ArchivedTab",
-                    gt({ context: "page title, settled chats" })`Settled`,
-                    "archivebox",
-                  )
-                : null}
-              {destination("SettingsTab", gt`Settings`, "gearshape")}
-              {offline ? <OfflineNotice /> : null}
-            </View>
-          }
-          ListFooterComponent={
-            recentsEmpty ? (
-              <MText
-                variant="subheadline"
-                color="tertiaryLabel"
-                style={{ paddingHorizontal: margin + DRAWER_HEADER_INSET, paddingVertical: 8 }}
-              >
-                {filter.active
-                  ? gt`No chats in ${{ name: chatsFilterName(filter) }}`
-                  : gt`Chats you start show up here.`}
-              </MText>
-            ) : null
-          }
-          renderItem={({ item: entry }) => {
-            if (entry.type === "pinned") {
-              return (
-                <DrawerSectionHeader
-                  title={gt`Pinned`}
-                  margin={margin}
-                  open={entry.open}
-                  onToggle={() => {
-                    selectionHaptic();
-                    setMatterTimelineFold(PINNED_SECTION, !entry.open);
-                  }}
+              {filterButton}
+              {toggle ? (
+                <SidebarIconButton
+                  icon="sidebar.left"
+                  label={toggle.label}
+                  onPress={toggle.onPress}
                 />
-              );
-            }
-            if (entry.type === "recents") {
-              return (
-                <DrawerSectionHeader
-                  title={gt`Recents`}
-                  margin={margin}
-                  trailing={filterTrailing}
-                />
-              );
-            }
-            return (
-              <DrawerChatRow
-                entry={entry}
-                selected={entry.key === selectedKey}
-                margin={margin}
-                project={
-                  entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
-                }
-                shell={shellByKey.get(entry.key)}
-                actionsFor={rowActions.actionsFor}
-                onAction={rowActions.run}
-                onOpen={open}
+              ) : null}
+            </SidebarHeader>
+            {rows === null ? (
+              <SidebarDestinations
+                items={navs}
+                edge={edge}
+                trailing={trailing}
+                wrap={wrapNeedsYou}
               />
-            );
-          }}
+            ) : null}
+            <LegendList
+              renderScrollComponent={NativeScrollView}
+              data={noChats ? [] : entries}
+              estimatedItemSize={56}
+              extraData={`${selectedKey}:${edge}:${filter.active}`}
+              recycleItems={false}
+              keyExtractor={(entry) => entry.key}
+              contentContainerStyle={{ paddingBottom: listBottom }}
+              style={[styles.fill, { marginRight: crease, marginBottom: deck }]}
+              ListHeaderComponent={
+                <>
+                  {rows?.map((nav) => {
+                    const row = (
+                      <SidebarNavRow
+                        key={nav.key}
+                        icon={nav.icon}
+                        title={nav.title}
+                        selected={nav.selected}
+                        badge={nav.badge}
+                        edge={edge}
+                        onPress={() => {
+                          selectionHaptic();
+                          nav.onPress();
+                        }}
+                      />
+                    );
+                    return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
+                  })}
+                  {offline && !noChats ? <OfflineNotice /> : null}
+                </>
+              }
+              ListEmptyComponent={
+                <DrawerEmptyState
+                  state={
+                    offline
+                      ? "offline"
+                      : connectionState === "connecting"
+                        ? "loading"
+                        : filter.active
+                          ? "filtered"
+                          : "empty"
+                  }
+                  filterName={chatsFilterName(filter)}
+                  onShowAll={filter.clear}
+                />
+              }
+              ListFooterComponent={
+                recentsEmpty && !noChats ? (
+                  <MText
+                    variant="footnote"
+                    color="tertiaryLabel"
+                    style={{
+                      paddingLeft: chatContentInset(edge),
+                      paddingRight: edge,
+                      paddingTop: 2,
+                    }}
+                  >
+                    {filter.active
+                      ? gt`No chats in ${{ name: chatsFilterName(filter) }}`
+                      : gt`Chats you start show up here.`}
+                  </MText>
+                ) : null
+              }
+              renderItem={({ item: entry }: { item: DrawerChatsEntry }) => {
+                if (entry.type === "pinned") {
+                  return (
+                    <SidebarSectionHeader
+                      title={gt`Pinned`}
+                      edge={edge}
+                      open={entry.open}
+                      onToggle={() => {
+                        selectionHaptic();
+                        setMatterTimelineFold(PINNED_FOLD, !entry.open);
+                      }}
+                    />
+                  );
+                }
+                if (entry.type === "recents") {
+                  return (
+                    <SidebarSectionHeader
+                      title={gt`Recents`}
+                      edge={edge}
+                      trailing={filterTrailing}
+                    />
+                  );
+                }
+                if (entry.type === "project") {
+                  return (
+                    <SidebarSectionHeader
+                      title={entry.name ?? gt`No Project`}
+                      edge={edge}
+                      open={entry.open}
+                      onToggle={() => {
+                        selectionHaptic();
+                        setMatterTimelineFold(entry.key, !entry.open);
+                      }}
+                      trailing={entry.key === firstGroup?.key ? filterTrailing : null}
+                    />
+                  );
+                }
+                return (
+                  <DrawerChatRow
+                    entry={entry}
+                    selected={entry.key === selectedKey}
+                    edge={edge}
+                    project={
+                      entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
+                    }
+                    shell={shellByKey.get(entry.key)}
+                    actionsFor={rowActions.actionsFor}
+                    onAction={rowActions.run}
+                    onOpen={open}
+                  />
+                );
+              }}
+            />
+            {deck > 0 ? (
+              // Rows scrolling down to the crease fade out there instead of being cut.
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.edgeFade,
+                  {
+                    bottom: deck,
+                    right: insets.right,
+                    experimental_backgroundImage: palette.sidebarFade,
+                  },
+                ]}
+              />
+            ) : null}
+            {capsule ? (
+              <NewChatCapsule bottom={deckBar ?? floor} trailing={trailing} onPress={newChat} />
+            ) : null}
+            <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { right: crease }]}>
+              <ChatsUndoNotice
+                bottom={deckBar !== null || !capsule ? floor : floor + CAPSULE_HEIGHT + 12}
+                margin={edge}
+              />
+            </View>
+          </Animated.View>
+        </GlassOpaqueContext>
+      </Animated.View>
+      {snoozeSheet}
+    </>
+  );
+}
+
+/**
+ * What the sidebar shows with no chats to list, as the system's ContentUnavailableView: still
+ * loading, not connected, filtered to nothing (with the way back), or simply none yet.
+ */
+function DrawerEmptyState(props: {
+  readonly state: "loading" | "offline" | "filtered" | "empty";
+  readonly filterName: string;
+  readonly onShowAll: () => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  return (
+    <View style={styles.empty}>
+      {props.state === "loading" ? (
+        <View style={styles.loading}>
+          <ActivityIndicator color={MatterColors.secondaryLabel} />
+          <MText variant="headline" color="secondaryLabel" align="center">
+            {gt`Loading Chats`}
+          </MText>
+        </View>
+      ) : props.state === "offline" ? (
+        <MEmptyState
+          symbol="wifi.exclamationmark"
+          title={gt`Not Connected`}
+          description={gt`Your chats show up once a machine connects.`}
         />
-        {/* The list scrolls on under the header and fades out beneath it. */}
-        <View
-          pointerEvents="none"
-          style={[styles.topFade, { experimental_backgroundImage: palette.drawerTopFade }]}
+      ) : props.state === "filtered" ? (
+        <MEmptyState
+          symbol="line.3.horizontal.decrease.circle"
+          title={gt`No Chats`}
+          description={gt`Nothing in ${{ name: props.filterName }}.`}
+        >
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              selectionHaptic();
+              props.onShowAll();
+            }}
+            hitSlop={8}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingVertical: 6 })}
+          >
+            <MText variant="subheadline" weight="600" style={{ color: tint }}>
+              {gt`Show All Chats`}
+            </MText>
+          </Pressable>
+        </MEmptyState>
+      ) : (
+        <MEmptyState
+          symbol="bubble.left.and.bubble.right"
+          title={gt`No Chats`}
+          description={gt`Chats you start show up here.`}
         />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.bottomFade,
-            { height: fadeHeight, experimental_backgroundImage: bottomFade },
-          ]}
-        />
-        <NewChatCapsule
-          bottom={capsuleBottom}
-          onHeight={setCapsuleHeight}
-          margin={margin}
-          onPress={() => chrome.openSection("HomeTab")}
-        />
-      </View>
-      <ChatsUndoNotice bottom={capsuleZone + 8} margin={margin} />
-      {rowActions.customSnooze ? (
-        <CustomSnoozeSheet
-          onClose={rowActions.closeCustomSnooze}
-          onSnooze={(until) => {
-            const thread = rowActions.customSnooze;
-            rowActions.closeCustomSnooze();
-            if (thread) rowActions.snooze(thread, until);
-          }}
-        />
-      ) : null}
+      )}
     </View>
   );
 }
 
-/** Claude's New chat: an ink capsule floating over the list's end, inverted in dark mode. */
+/**
+ * New chat where no vertical bar holds it: a glass capsule floating over the list's end, in thumb
+ * reach, as Claude's drawer keeps it.
+ */
 function NewChatCapsule(props: {
   readonly bottom: number;
-  readonly margin: number;
-  readonly onHeight: (height: number) => void;
+  readonly trailing: number;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
-  const palette = useShellPalette();
-  const glyph = 17 * Math.min(1.6, useMatterGlyphScale());
+  const glyph = 17 * Math.min(1.4, useMatterGlyphScale());
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.capsuleSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
+      style={[styles.capsuleSlot, { bottom: props.bottom, right: props.trailing }]}
     >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`New chat`}
         onPress={props.onPress}
-        onLayout={(event) => props.onHeight(Math.round(event.nativeEvent.layout.height))}
-        style={({ pressed }) => [
-          styles.capsule,
-          {
-            backgroundColor: MatterColors.label,
-            boxShadow: palette.capsuleShadow,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}
+        style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
       >
-        <MSymbol name="plus" size={glyph} weight="medium" color="background" />
-        <MText
-          weight="500"
-          color="background"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.6}
-          style={styles.shrink}
-        >
-          {gt`New chat`}
-        </MText>
+        <GlassControl radius={CAPSULE_HEIGHT / 2} style={styles.capsule}>
+          <MSymbol name="square.and.pencil" size={glyph} weight="medium" color="label" />
+          <MText variant="subheadline" weight="600" numberOfLines={1}>
+            {gt`New Chat`}
+          </MText>
+        </GlassControl>
       </Pressable>
     </View>
   );
@@ -382,7 +669,7 @@ function NewChatCapsule(props: {
 /** Sleeve's search capsule over the Chats tab's list; it opens Search. */
 export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<typeof View>> }) {
   const gt = useGT();
-  const root = useMatterRootNavigation();
+  const openSearch = useOpenSearch();
   const palette = useShellPalette();
   const glyph = 17 * useMatterGlyphScale();
   return (
@@ -390,7 +677,7 @@ export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<ty
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={gt`Search chats`}
-      onPress={() => root.navigate("Search")}
+      onPress={openSearch}
       style={({ pressed }) => [
         styles.searchCapsule,
         {
@@ -410,39 +697,34 @@ export function ChatsSearchCapsule({ ref }: { readonly ref?: Ref<ComponentRef<ty
   );
 }
 
+/**
+ * The rail's foot: on the Duo its New chat rests where UIKit floats a bottom bar, level with the
+ * composer card beside it, which rests there too.
+ */
+function useRailFoot(safeBottom: number): number {
+  const deviceType = useDeviceType();
+  const inset = useNativeLayoutMetrics()?.bottomBarInset;
+  return isDuoDevice(deviceType) && inset !== undefined && inset > 0
+    ? inset
+    : Math.max(8, safeBottom);
+}
+
+/** How far the folding column slides while its bare ground fades; its rows fade over twice that. */
+const FOLD_FADE = 32;
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
-  // Above the list's top fade, which would otherwise cut the discs' glass shadows off flat.
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 6, zIndex: 1 },
-  wordmark: {
-    flex: 1,
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: "700",
-    letterSpacing: -0.6,
-  },
-  destinations: { paddingBottom: 6 },
-  filterChip: {
-    flexShrink: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: MatterSpace.hit,
-  },
-  topFade: { position: "absolute", top: 0, left: 0, right: 0, height: 22 },
-  bottomFade: { position: "absolute", bottom: 0, left: 0, right: 0 },
-  capsuleSlot: { position: "absolute", left: 0, right: 0, alignItems: "flex-end" },
+  filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
+  capsuleSlot: { position: "absolute" },
+  edgeFade: { position: "absolute", left: 0, height: TABLETOP_EDGE_FADE },
   capsule: {
-    minHeight: MatterSpace.hit + 6,
+    minHeight: CAPSULE_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingLeft: 20,
-    paddingRight: 24,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderCurve: "continuous",
+    paddingLeft: 14,
+    paddingRight: 18,
   },
   searchCapsule: {
     minHeight: 48,
@@ -456,4 +738,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   searchIcon: { alignItems: "center" },
+  empty: { paddingTop: 72 },
+  loading: { alignItems: "center", gap: 10 },
 });

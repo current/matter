@@ -39,9 +39,11 @@ import { MText } from "../ui/MText";
 import {
   MatterColors,
   MatterSpace,
-  useLayoutMargin,
+  readableColumn,
   useMatterGlyphScale,
   useMatterTint,
+  usePageMargins,
+  useUnderBarReach,
 } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
@@ -60,6 +62,7 @@ const FLOATING_NAV_CLEARANCE = 72;
  */
 export function TasksScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
   const root = useMatterRootNavigation();
@@ -314,8 +317,8 @@ export function TasksScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenTaskRow}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      style={styles.screen}
-      contentContainerStyle={styles.content}
+      style={[styles.screen, reach.frame]}
+      contentContainerStyle={[styles.content, reach.content]}
     >
       {empty ?? (
         <>
@@ -377,10 +380,10 @@ function SectionHeader(props: {
 }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const scale = useMatterGlyphScale();
   return (
-    <View style={[styles.header, { marginHorizontal: margin }]}>
+    <View style={[styles.header, readableColumn(margins, 16)]}>
       {props.id === "awaiting" ? (
         <MSymbol name="exclamationmark.circle.fill" size={15 * scale} color="orange" />
       ) : null}

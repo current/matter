@@ -1,4 +1,5 @@
 import { createContext, use } from "react";
+import type { SharedValue } from "react-native-reanimated";
 
 import type { DrawerMotion } from "../drawer/useDrawerMotion";
 import type { BottomNavMetrics } from "./bottomNavLayout";
@@ -11,6 +12,40 @@ export interface ShellChrome {
   /** The drawer under the page on a phone. At regular width it is the sidebar, always open. */
   readonly drawer: DrawerMotion | null;
   readonly sidebar: boolean;
+  /**
+   * What the page's menu disc drives: the drawer, or the pinned sidebar's fold to its icon rail.
+   * Pages keep room for the disc while it is set.
+   */
+  readonly menu: DrawerMotion | null;
+  /**
+   * The drawer the page's own menu disc opens: a phone's, without the Duo's vertical bar (which
+   * carries the toggle as a bar item). A pinned sidebar or rail carries its toggle itself.
+   */
+  readonly menuDisc: DrawerMotion | null;
+  /** How the sidebar shows: under the page, pinned beside it, or folded to its icon rail. */
+  readonly sidebarMode: "drawer" | "column" | "rail";
+  /** The sidebar's full width as a column, or the drawer's. */
+  readonly sidebarWidth: number;
+  /** Opens or closes the drawer, or folds the pinned sidebar to its rail and back. */
+  readonly toggleSidebar: () => void;
+  /**
+   * The page's bar items sit in the system's vertical bar beside it (the iPhone Duo), with the
+   * sidebar toggle in place of the menu disc and the shell's Search and New chat low, in thumb
+   * reach. The drawer slides over the page, which stays put, so the bar keeps them while it shows.
+   */
+  readonly verticalBar: boolean;
+  /**
+   * The vertical bar holds Home, Tasks, Pull Requests and Settings as its tab bar with New chat
+   * apart, and the sidebar lists the rest as rows under its Search. Closed and held sideways the
+   * bar is too short for them, so there the drawer keeps every destination.
+   */
+  readonly barTabs: boolean;
+  /**
+   * Where the navigation bar's row starts: under the status bar, or 24pt down on the iPhone Duo
+   * whatever its top inset. Views drawn over the bar (the menu disc, the drawer's header) start
+   * here.
+   */
+  readonly barTop: number;
   /** Dockside's nav floats over every scene, Home included (the phone's Tab Bar navigation). */
   readonly tabs: boolean;
   /** The sections the shell has now (Canvas only while Matter Design is on somewhere). */
@@ -23,6 +58,11 @@ export interface ShellChrome {
   /** The chat open beside the sidebar, if any. */
   readonly chat: ChatParams | null;
   /**
+   * The page rests in place, with no drawer over it. A section shown under the open drawer mounts
+   * again once it does, so what it starts on mount (a focused field) waits for this.
+   */
+  readonly pageHome: boolean;
+  /**
    * A section's first page reports while its search field holds the bar: the menu disc over the
    * bar steps aside, as the bar's own items do.
    */
@@ -30,6 +70,35 @@ export interface ShellChrome {
 }
 
 export const ShellChromeContext = createContext<ShellChrome | null>(null);
+
+/**
+ * The width the pinned sidebar leaves the page's content (less the crease and the bar beside it),
+ * in the render that folds or unfolds it: a page that sizes rows from its own layout hears of a
+ * fold a frame late. Null without a pinned sidebar, and after a turn or a fold of the device until
+ * the sidebar next folds in place: the page then goes by its own layout.
+ */
+export interface PageContentWidth {
+  /** The width the page has once its edge settles, from the render that starts the slide. */
+  readonly width: number;
+  readonly sliding: boolean;
+  /** The width left of the bar, frame by frame, which centred content stays centred in. */
+  readonly visible: SharedValue<number>;
+}
+
+export const PageContentWidthContext = createContext<PageContentWidth | null>(null);
+
+/**
+ * What the shell keeps clear on each side: the Duo's vertical bar, a landscape notch. The shell
+ * keeps them itself rather than through its screen's native inset (see `ShellSafeArea`).
+ */
+export const ShellSideInsetsContext = createContext({ left: 0, right: 0 });
+
+/**
+ * The full sidebar sliding over the page instead of the page sliding off it: on the Duo's inner
+ * display upright, over its icon rail, and folded beside the vertical bar, which keeps the page's
+ * bar items only while the page stays put.
+ */
+export const SidebarOverlayContext = createContext(false);
 
 export function useShellChrome(): ShellChrome {
   const chrome = use(ShellChromeContext);

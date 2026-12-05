@@ -39,14 +39,15 @@ import {
 } from "../navigation/matterRoutes";
 import { openChatAction } from "../navigation/chatPlacement";
 import { pageOptions } from "../navigation/matterScreenOptions";
+import { useCompactPageBar, useTabletopDeck } from "../navigation/useShellLayout";
 import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
-import { CHAT_GROUND } from "./chatColors";
+import { useChatGround } from "./chatColors";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
 type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>["icon"]>;
 
-const GIT_SYMBOL = "point.topleft.down.curvedto.point.bottomright.up";
+export const GIT_SYMBOL = "arrow.triangle.branch";
 
 function sf(name: string): NativeIcon {
   return { type: "sfSymbol", name: name as never };
@@ -89,18 +90,29 @@ function withPullRequestOpener(
   );
 }
 
+/** What the chat's bar shows, wherever it draws: the top bar, or the deck in tabletop. */
+export interface ChatBarModel {
+  readonly title: string;
+  readonly subtitle: string;
+  /** The git menu, its pull request row opening the PR here; null outside a repository. */
+  readonly git: AppBarMenu | null;
+  readonly pullRequest: {
+    readonly label: string;
+    readonly glyph: string;
+    readonly open: () => void;
+  } | null;
+  readonly more: ReadonlyArray<AppBarMenuItem>;
+}
+
 /**
- * The chat's bar: the thread's title over "project · branch", and a glass toolbar with the git
- * menu (diff totals, agents and git actions, as on the phone's classic header), the branch's pull
- * request while it has one, and More. Sheets the root stack doesn't mount are left out. A pushed
- * chat leads with Back; one in Home's place (`page`) with the drawer's menu button, if any.
+ * The chat's bar: the thread's title over its project, the git menu (diff totals, agents
+ * and git actions, as on the phone's classic header), the branch's pull request while it has one,
+ * and More. Sheets the root stack doesn't mount are left out.
  */
-export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
+export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"): ChatBarModel {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
-  const chrome = use(ShellChromeContext);
-  const hasDrawer = (chrome?.drawer ?? null) !== null;
   // The chat's sheets keep their classic route names and params.
   const classic = useNavigation();
   const target = {
@@ -140,8 +152,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   // Subagent and delegated threads have no shell; their loaded thread still carries the title.
   const detail = useEnvironmentThread(target.environmentId, target.threadId).data;
   const title = shell?.title ?? Option.getOrUndefined(detail)?.thread.title ?? "";
-  const branch = gitStatus?.refName ?? shell?.branch ?? null;
-  const subtitle = [project?.title, branch].filter(Boolean).join(" · ");
+  // The branch lives in the git menu: a slug under the title reads as a terminal's prompt.
+  const subtitle = project?.title ?? "";
   const pr = gitStatus?.pr ?? null;
   // The chat's sheets live on the root stack, whichever stack holds the chat.
   const mountedRoutes: ReadonlyArray<string> = root.getState()?.routeNames ?? [];
@@ -238,54 +250,125 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     ]),
   ];
 
+  const shownPr = pr !== null && (pr.state === "open" || pr.state === "merged") ? pr : null;
+  const gitItems =
+    showGit && gitMenu !== null
+      ? pr === null
+        ? gitMenu.items
+        : withPullRequestOpener(gitMenu.items, () => openPullRequest(pr.url))
+      : null;
+  return {
+    title,
+    subtitle,
+    git: gitMenu !== null && gitItems !== null ? { ...gitMenu, items: gitItems } : null,
+    pullRequest:
+      shownPr === null
+        ? null
+        : {
+            label: gt`Pull Request #${{ number: shownPr.number }}`,
+            glyph:
+              shownPr.state === "merged" ? PullRequestGlyph.merged : PullRequestGlyph.pullRequest,
+            open: () => openPullRequest(shownPr.url),
+          },
+    more,
+  };
+}
+
+/**
+ * The chat's native bar. A pushed chat leads with Back; one in Home's place (`page`) with the
+ * drawer's menu button, if any. In the Duo's tabletop pose the bar keeps only the title: its
+ * controls are on the deck below the crease (`ChatDeckBar`).
+ */
+export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const chrome = use(ShellChromeContext);
+  const tabletop = useTabletopDeck() > 0;
+  const ground = useChatGround().hex;
+  // The vertical bar carries the toggle itself, so the bar keeps no room for the disc.
+  const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
+  const { title, subtitle, git, pullRequest, more } = useChatBarModel(chat, placement);
+  // Beside the status block a narrow page keeps its title by folding git and the pull request into
+  // More, as a compact toolbar does.
+  const compact = useCompactPageBar();
+  const moreItems: ReadonlyArray<AppBarMenuItem> = compact
+    ? [
+        ...(git === null
+          ? []
+          : [{ id: "git", title: gt`Git`, icon: GIT_SYMBOL, items: git.items }]),
+        ...(pullRequest === null
+          ? []
+          : [
+              {
+                id: "pull-request",
+                title: pullRequest.label,
+                icon: pullRequest.glyph,
+                onPress: pullRequest.open,
+              },
+            ]),
+        ...more,
+      ]
+    : more;
+
   // UIKit lays right items out from the trailing edge, so More comes first to sit last.
-  const items: NativeStackHeaderItem[] = [
-    ...(more.length > 0
-      ? [
-          withNativeGlassHeaderItem({
-            type: "menu" as const,
-            label: "",
-            accessibilityLabel: gt`More`,
-            icon: sf("ellipsis"),
-            menu: { items: nativeMenuItems(more) },
-          }),
-        ]
-      : []),
-    ...(pr !== null && (pr.state === "open" || pr.state === "merged")
-      ? [
-          withNativeGlassHeaderItem({
-            type: "button" as const,
-            label: "",
-            accessibilityLabel: gt`Pull Request #${{ number: pr.number }}`,
-            icon: sf(
-              pr.state === "merged" ? PullRequestGlyph.merged : PullRequestGlyph.pullRequest,
-            ),
-            onPress: () => openPullRequest(pr.url),
-          }),
-        ]
-      : []),
-    ...(showGit && gitMenu !== null
-      ? [gitHeaderMenu(gitMenu, pr === null ? null : () => openPullRequest(pr.url))]
-      : []),
-  ];
+  const items: NativeStackHeaderItem[] = tabletop
+    ? []
+    : [
+        ...(moreItems.length > 0
+          ? [
+              withNativeGlassHeaderItem({
+                type: "menu" as const,
+                label: "",
+                accessibilityLabel: gt`More`,
+                icon: sf("ellipsis"),
+                menu: { items: nativeMenuItems(moreItems) },
+              }),
+            ]
+          : []),
+        ...(pullRequest !== null && !compact
+          ? [
+              withNativeGlassHeaderItem({
+                type: "button" as const,
+                label: "",
+                accessibilityLabel: pullRequest.label,
+                icon: sf(pullRequest.glyph),
+                onPress: pullRequest.open,
+              }),
+            ]
+          : []),
+        ...(git !== null && !compact ? [gitHeaderMenu(git)] : []),
+      ];
 
   const setPageBar = use(PageChatBarContext);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options, or by Home for a chat in its place
   useLayoutEffect(() => {
     const options = {
       ...(placement === "page"
-        ? pageChatBar(title, subtitle, hasDrawer)
+        ? pageChatBar(title, subtitle, hasDrawer, ground)
         : {
             title,
             unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
-            // The grey ground under the bar's glass from the push on, not white until the view mounts.
-            contentStyle: { backgroundColor: CHAT_GROUND },
+            // Back is on the deck in tabletop; the edge swipe still goes back.
+            headerBackVisible: !tabletop,
+            // The chat's ground under the bar's glass from the push on, not white until the view mounts.
+            contentStyle: { backgroundColor: ground },
           }),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
     if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
     else navigation.setOptions(options);
-  }, [navigation, setPageBar, chat, title, subtitle, items, placement, hasDrawer]);
+  }, [
+    navigation,
+    setPageBar,
+    chat,
+    title,
+    subtitle,
+    items,
+    placement,
+    hasDrawer,
+    tabletop,
+    ground,
+  ]);
 }
 
 /**
@@ -298,7 +381,7 @@ export const PageChatBarContext = createContext<
 >(null);
 
 /** A chat's bar in Home's place, but for its right items. */
-function pageChatBar(title: string, subtitle: string, hasDrawer: boolean) {
+function pageChatBar(title: string, subtitle: string, hasDrawer: boolean, ground: string) {
   return {
     ...pageOptions("", false),
     headerBackVisible: false,
@@ -321,7 +404,7 @@ function pageChatBar(title: string, subtitle: string, hasDrawer: boolean) {
         : [],
     title,
     unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
-    contentStyle: { backgroundColor: CHAT_GROUND },
+    contentStyle: { backgroundColor: ground },
   };
 }
 
@@ -348,6 +431,9 @@ export function useOpeningChatBar(
       ? null
       : { environmentId: ref.environmentId, projectId: shell.projectId },
   );
+  const compact = useCompactPageBar();
+  const tabletop = useTabletopDeck() > 0;
+  const ground = useChatGround().hex;
   if (chat === null) return null;
   const placeholder = (label: string, symbol: string) =>
     withNativeGlassHeaderItem({
@@ -358,15 +444,13 @@ export function useOpeningChatBar(
       menu: { items: [] },
     });
   return {
-    ...pageChatBar(
-      shell?.title ?? "",
-      [project?.title, shell?.branch].filter(Boolean).join(" · "),
-      hasDrawer,
-    ),
-    unstable_headerRightItems: () => [
-      placeholder(gt`More`, "ellipsis"),
-      placeholder(gt`Git controls`, GIT_SYMBOL),
-    ],
+    ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground),
+    unstable_headerRightItems: () =>
+      tabletop
+        ? []
+        : compact
+          ? [placeholder(gt`More`, "ellipsis")]
+          : [placeholder(gt`More`, "ellipsis"), placeholder(gt`Git controls`, GIT_SYMBOL)],
   } as NativeStackNavigationOptions;
 }
 
@@ -375,9 +459,7 @@ function shareGroup(items: ReadonlyArray<AppBarMenuItem>): ReadonlyArray<AppBarM
   return items.length === 0 ? [] : [{ id: "share", inline: true, items }];
 }
 
-function gitHeaderMenu(menu: AppBarMenu, openPullRequest: (() => void) | null) {
-  const items =
-    openPullRequest === null ? menu.items : withPullRequestOpener(menu.items, openPullRequest);
+function gitHeaderMenu(menu: AppBarMenu) {
   return withNativeGlassHeaderItem({
     type: "menu" as const,
     label: "",
@@ -386,7 +468,7 @@ function gitHeaderMenu(menu: AppBarMenu, openPullRequest: (() => void) | null) {
     icon: sf(GIT_SYMBOL),
     menu: {
       title: menu.status,
-      items: nativeMenuItems(items),
+      items: nativeMenuItems(menu.items),
     },
   });
 }

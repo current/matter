@@ -363,23 +363,25 @@ export function composerCircleLook(input: {
   return { fill: CIRCLE_INK[scheme], ink: CIRCLE_ON_INK[scheme], glyph };
 }
 
+/** The row's chips grow with the text to this scale, so at accessibility sizes they still fit. */
+export const COMPOSER_CHIP_TEXT_MAX_SCALE = 1.6;
+
 /**
  * Which quiet chips fit in the control row between + and the mic. The mode pill outranks the
- * model chip, since it is the only place that shows the mode; both fold into the + menu at
- * accessibility text sizes or when the row is too narrow.
+ * model chip, since it is the only place that shows the mode; what doesn't fit is still in the
+ * + menu.
  */
 export function composerRowChips(input: {
   /** The row's free width between the + target and the trailing targets. */
   readonly freeWidth: number;
   readonly textScale: number;
-  readonly accessibilitySize: boolean;
   readonly hasModePill: boolean;
   readonly hasModelChip: boolean;
 }): { readonly modePill: boolean; readonly modelChip: boolean } {
-  if (input.accessibilitySize) return { modePill: false, modelChip: false };
   const gap = 4;
-  const modeWidth = Math.ceil(96 * input.textScale);
-  const modelWidth = Math.ceil(104 * input.textScale);
+  const scale = Math.min(input.textScale, COMPOSER_CHIP_TEXT_MAX_SCALE);
+  const modeWidth = Math.ceil(96 * scale);
+  const modelWidth = Math.ceil(104 * scale);
   const modePill = input.hasModePill && input.freeWidth >= modeWidth;
   const left = input.freeWidth - (modePill ? modeWidth + gap : 0);
   return { modePill, modelChip: input.hasModelChip && left >= modelWidth };

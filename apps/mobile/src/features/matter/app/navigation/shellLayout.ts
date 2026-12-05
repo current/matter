@@ -1,0 +1,256 @@
+import type { NativeLayoutMetrics } from "../../../../lib/reserved-regions";
+
+/** iPad's regular width, where the sidebar stays open beside the page. */
+const PAD_SPLIT_WIDTH = 700;
+const PAD_SIDEBAR_WIDTH = 320;
+/** No iPhone window is this wide on both sides except the iPhone Duo's inner display, whole. */
+const DUO_INNER_SIDE = 600;
+/** The vertical bar UIKit gives the iPhone Duo's status and bar buttons when it has no top bar. */
+const DUO_RAIL_WIDTH = 84;
+/**
+ * UIKit starts the iPhone Duo's navigation bars 24pt down in every pose (iOS 27.2): beside the rail,
+ * where the top safe area is 0, and upright on the inner display, where the bar shares the top
+ * band with the status block and content starts below both. Overlays on the bar start there too.
+ */
+const DUO_BAR_TOP = 24;
+/**
+ * The outer display's corners on its hinge side (the simulator's display mask); its far corners
+ * are rounder. A page that slides aside keeps the tighter ones, so it never shows a wedge of
+ * drawer at rest.
+ */
+const DUO_PAGE_RADIUS = 6.5;
+/** The pinned sidebar, as Mail's and Notes' are: held as a book, and narrower upright. */
+const SIDEBAR_WIDTH = 320;
+const SIDEBAR_WIDTH_UPRIGHT = 300;
+/** How much wider it gets at the largest text sizes. */
+const SIDEBAR_TEXT_GROWTH = 40;
+/** The collapsed sidebar: its glyphs and chat tiles in a strip, as Messages' avatars are. */
+export const SIDEBAR_RAIL_WIDTH = 68;
+/** Closed and held sideways, the drawer stops short so the page keeps a strip worth reading. */
+const DUO_LANDSCAPE_DRAWER = 320;
+
+interface Box {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A fold across the shell, in the shell's coordinates. Its band includes UIKit's margins. */
+export interface ShellHinge {
+  readonly axis: "vertical" | "horizontal";
+  readonly start: number;
+  readonly end: number;
+  /** Partly open: UIKit reports the crease only then; flat, its place is the display's middle. */
+  readonly active: boolean;
+}
+
+export interface ShellLayout {
+  /**
+   * The sidebar stays open beside the page: iPad at regular width, the Duo's inner display held
+   * as a book or upright. Half-open upright (tabletop) the fold would cut its rows, so the drawer
+   * comes back.
+   */
+  readonly split: boolean;
+  /** The sidebar's width from the leading edge while split and expanded. */
+  readonly sidebarWidth: number;
+  /**
+   * The Duo's sidebar may fold to its icon rail. Half-open as a book it fills the left page
+   * instead; iPad keeps it open.
+   */
+  readonly collapsible: boolean;
+  /**
+   * Half-open as a book the sidebar ends on the crease's middle, where the two halves meet: the
+   * room its content keeps from its trailing edge, and the page's from its leading edge, each off
+   * its own half of the crease.
+   */
+  readonly fold: number;
+  /** How far the page slides to show the drawer on a phone. */
+  readonly drawerTravel: number;
+  /** Where the navigation bar's row starts, for views drawn over it (the menu disc). */
+  readonly barTop: number;
+  /** The status bar and bar buttons sit in a vertical bar on one side (the iPhone Duo). */
+  readonly rail: "left" | "right" | null;
+  /**
+   * The bars' row also holds the status block at its trailing end: the Duo's inner display,
+   * upright. A narrow page's bar then has room for its title or its buttons, not both.
+   */
+  readonly statusBand: boolean;
+  /** That bar's width beside the shell; 0 without one. */
+  readonly railWidth: number;
+  /** The sliding page's corner radius, matched to the display's. */
+  readonly pageRadius: number;
+  readonly hinge: ShellHinge | null;
+}
+
+export interface ShellLayoutInput {
+  /** The display's window, which native metrics measure. */
+  readonly window: Box & { readonly fontScale: number };
+  /** The shell's own box in the window: its column keeps it beside the Duo's rail. */
+  readonly frame: Box & { readonly x: number; readonly y: number };
+  /** The shell's own safe area, measured against its frame. */
+  readonly insets: {
+    readonly top: number;
+    readonly bottom: number;
+    readonly left: number;
+    readonly right: number;
+  };
+  readonly isPad: boolean;
+  readonly metrics: NativeLayoutMetrics | null;
+  /** The phone drawer's width for a given usable width (`drawerWidthFor`). */
+  readonly drawerWidth: (usableWidth: number, fontScale: number) => number;
+  /** The display's corner radius on an ordinary iPhone or iPad (`displayCornerRadius`). */
+  readonly cornerRadius: (topInset: number, isPad: boolean) => number;
+}
+
+/** Whether the window is wide enough for the sidebar beside the page, from the window alone. */
+export function isSplitShell(input: Box & { readonly isPad: boolean }): boolean {
+  if (input.isPad) return input.width >= PAD_SPLIT_WIDTH;
+  return Math.min(input.width, input.height) >= DUO_INNER_SIDE;
+}
+
+function railOf(input: ShellLayoutInput): "left" | "right" | null {
+  const edge = input.metrics?.verticalBarEdge;
+  if (edge === "left" || edge === "right") return edge;
+  if (input.metrics || input.isPad || input.insets.top > 0) return null;
+  // Before the first native metrics: only the Duo's rail takes this much from a side.
+  if (input.window.width - input.frame.width >= DUO_RAIL_WIDTH - 4) {
+    return input.frame.x > 0 ? "left" : "right";
+  }
+  return null;
+}
+
+/** The Duo's crease while it is half-open, in window points; UIKit reports none while flat. */
+export function windowFold(
+  metrics: NativeLayoutMetrics | null,
+  window: Box,
+): { readonly axis: ShellHinge["axis"]; readonly start: number; readonly end: number } | null {
+  for (const region of metrics?.reservedRegions ?? []) {
+    if (region.kind !== "division") continue;
+    if (region.height >= window.height / 2) {
+      return { axis: "vertical", start: region.x, end: region.x + region.width };
+    }
+    if (region.width >= window.width / 2) {
+      return { axis: "horizontal", start: region.y, end: region.y + region.height };
+    }
+  }
+  return null;
+}
+
+/** The Duo's crease as UIKit reports it half-open: 40pt across the inner display's middle. */
+const DUO_CREASE = 40;
+
+/**
+ * Where a page laid out as two halves splits on the Duo's inner display: the crease half-open,
+ * and the same band at the middle while flat, so nothing moves as it folds. Null elsewhere.
+ */
+export function duoSpread(
+  metrics: NativeLayoutMetrics | null,
+  window: Box,
+  isPad: boolean,
+): { readonly axis: ShellHinge["axis"]; readonly start: number; readonly end: number } | null {
+  const fold = windowFold(metrics, window);
+  if (fold) return fold;
+  if (isPad || Math.min(window.width, window.height) < DUO_INNER_SIDE) return null;
+  const vertical = window.width > window.height;
+  const middle = (vertical ? window.width : window.height) / 2;
+  return {
+    axis: vertical ? "vertical" : "horizontal",
+    start: middle - DUO_CREASE / 2,
+    end: middle + DUO_CREASE / 2,
+  };
+}
+
+/** The fold, where it splits the shell; flat, its place is the inner display's middle. */
+function shellHinge(input: ShellLayoutInput, duo: boolean): ShellHinge | null {
+  const { window, frame } = input;
+  const fold = windowFold(input.metrics, window);
+  if (fold) {
+    const offset = fold.axis === "vertical" ? frame.x : frame.y;
+    return { axis: fold.axis, start: fold.start - offset, end: fold.end - offset, active: true };
+  }
+  if (!duo) return null;
+  if (window.width > window.height) {
+    const middle = window.width / 2 - frame.x;
+    return { axis: "vertical", start: middle, end: middle, active: false };
+  }
+  const middle = window.height / 2 - frame.y;
+  return { axis: "horizontal", start: middle, end: middle, active: false };
+}
+
+/**
+ * How much of the window's height the Duo's lower half takes in tabletop, from the bottom edge to
+ * the crease's top (the crease included); 0 in any other pose. UIKit reports the crease only
+ * while the display is partly open.
+ */
+export function tabletopDeck(metrics: NativeLayoutMetrics | null, window: Box): number {
+  const fold = windowFold(metrics, window);
+  return fold?.axis === "horizontal" ? Math.max(0, window.height - fold.start) : 0;
+}
+
+/** The crease's height at the top of the tabletop deck; 0 in any other pose. */
+export function tabletopCrease(metrics: NativeLayoutMetrics | null, window: Box): number {
+  const fold = windowFold(metrics, window);
+  return fold?.axis === "horizontal" ? fold.end - fold.start : 0;
+}
+
+/**
+ * The tabletop pad's height over a keyboard `keyboard` points tall. The software keyboard fills the
+ * lower half, so the pad folds away as the keys rise into it; a hardware keyboard's short bar takes
+ * only its own height off the pad's bottom.
+ */
+export function tabletopPadOverKeyboard(pad: number, keyboard: number): number {
+  "worklet";
+  return Math.max(0, pad - keyboard);
+}
+
+/**
+ * The deck bar's opacity over a keyboard `keyboard` points tall: it steps back over the last half
+ * of the pad as the software keyboard rises to it, and stays for a hardware keyboard's short bar.
+ */
+export function tabletopBarOpacity(pad: number, keyboard: number): number {
+  "worklet";
+  if (pad <= 0) return 1;
+  return 1 - Math.min(1, Math.max(0, (keyboard - pad / 2) / (pad / 2)));
+}
+
+export function matterShellLayout(input: ShellLayoutInput): ShellLayout {
+  const { window, frame, insets } = input;
+  const rail = railOf(input);
+  const wide = isSplitShell({ ...window, isPad: input.isPad });
+  const duo = !input.isPad && (input.metrics?.hasHinge === true || rail !== null || wide);
+  const hinge = shellHinge(input, duo);
+  const book = hinge?.axis === "vertical" && hinge.active;
+  const tabletop = hinge?.axis === "horizontal" && hinge.active;
+  const split = wide && !tabletop;
+  const sidebarWidth = !split
+    ? 0
+    : book
+      ? (hinge.start + hinge.end) / 2
+      : input.isPad
+        ? PAD_SIDEBAR_WIDTH
+        : sidebarColumn(window);
+  const usable = frame.width - insets.left - insets.right;
+  const drawer = input.drawerWidth(usable, window.fontScale);
+  return {
+    split,
+    sidebarWidth,
+    collapsible: split && !book && duo,
+    fold: split && book ? (hinge.end - hinge.start) / 2 : 0,
+    drawerTravel:
+      rail !== null && window.width > window.height
+        ? Math.min(drawer, DUO_LANDSCAPE_DRAWER)
+        : drawer,
+    barTop: duo ? DUO_BAR_TOP : insets.top,
+    rail,
+    statusBand: duo && wide && rail === null && window.height > window.width,
+    railWidth: rail === null ? 0 : Math.max(0, window.width - frame.width),
+    pageRadius: duo ? DUO_PAGE_RADIUS : input.cornerRadius(insets.top, input.isPad),
+    hinge,
+  };
+}
+
+/** The Duo's pinned sidebar, wider as text grows, up to 40pt at accessibility sizes. */
+function sidebarColumn(window: Box & { readonly fontScale: number }): number {
+  const base = window.height > window.width ? SIDEBAR_WIDTH_UPRIGHT : SIDEBAR_WIDTH;
+  const growth = Math.min(1, Math.max(0, (window.fontScale - 1) / 0.6));
+  return Math.round(base + growth * SIDEBAR_TEXT_GROWTH);
+}

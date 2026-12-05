@@ -1,15 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, type NavigationAction } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
+import type { AppScreenOptions } from "../../../native/glass-header-options";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
 import { SettingsAuthRouteScreen } from "../../settings/SettingsAuthRouteScreen";
-import { CHAT_GROUND } from "./chat/chatColors";
+import { useChatGround } from "./chat/chatColors";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
@@ -24,12 +25,15 @@ import {
   matterNavigationRef,
   matterPathnameFromState,
 } from "./navigation/matterLinking";
+import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
-import { pageOptions, sheetOptions } from "./navigation/matterScreenOptions";
+import { isSplitShellNow } from "./navigation/regularShell";
+import { pageOptions, sheetOptions, useLargeTitle } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
 import { pullRequestPages } from "./pullRequests/routes";
 import { SearchScreen } from "./search/SearchScreen";
+import { GlassSizeSettle } from "./ui/GlassSurface";
 import { UsageScreen } from "./usage/UsageScreen";
 
 const Root = createV5StackNavigator<MatterRootParamList>();
@@ -38,6 +42,13 @@ function handleReady() {
   settleLaunchSplashHomeRows();
   setAgentNotificationPathname(matterPathnameFromState(matterNavigationRef.getRootState()));
   flushMatterLinks();
+}
+
+function handleUnhandledAction(action: NavigationAction) {
+  const root = matterNavigationRef.getRootState();
+  const redirect = root ? classicThreadRedirect(action, root, isSplitShellNow()) : null;
+  if (redirect !== null) matterNavigationRef.dispatch(redirect);
+  else if (__DEV__) console.error(`The action '${action.type}' was not handled by any navigator.`);
 }
 
 /**
@@ -49,6 +60,8 @@ export function MatterApp() {
   const gt = useGT();
   const theme = useMobileNavigationTheme();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const large = useLargeTitle();
+  const ground = useChatGround().hex;
   // The launch splash stays up while the saved machines load.
   if (!catalog.isReady) return null;
   const hasMachines = catalog.entries.size > 0;
@@ -59,17 +72,30 @@ export function MatterApp() {
       theme={theme}
       onReady={handleReady}
       onStateChange={(state) => setAgentNotificationPathname(matterPathnameFromState(state))}
+      onUnhandledAction={handleUnhandledAction}
     >
       <Root.Navigator>
         {hasMachines ? (
           <>
-            <Root.Screen name="Main" component={MatterShell} options={{ headerShown: false }} />
+            <Root.Screen
+              name="Main"
+              component={MatterShell}
+              // Its column also paints the iPhone Duo's rail beside the page. The shell keeps its
+              // sides clear itself (`ShellSafeArea`).
+              options={
+                {
+                  headerShown: false,
+                  contentStyle: { backgroundColor: ground },
+                  nativeContentInsetHorizontally: false,
+                } as AppScreenOptions
+              }
+            />
             <Root.Screen
               name="Chat"
               component={ChatScreen}
               options={{
                 ...pageOptions("", false),
-                contentStyle: { backgroundColor: CHAT_GROUND },
+                contentStyle: { backgroundColor: ground },
               }}
             />
             {CHAT_ROUTES.map((route) => (
@@ -85,11 +111,11 @@ export function MatterApp() {
               component={SearchScreen}
               options={pageOptions(gt`Search`, false)}
             />
-            {pullRequestPages(Root, gt)}
+            {pullRequestPages(Root, gt, large)}
             <Root.Screen
               name="Usage"
               component={UsageScreen}
-              options={{ ...pageOptions(gt`Usage`), headerLargeTitle: true }}
+              options={{ ...pageOptions(gt`Usage`), headerLargeTitle: large }}
             />
             <Root.Screen
               name="PairMachine"
@@ -129,7 +155,13 @@ export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
   const { loaded, value } = useMatterInterface();
   if (!MATTER_INTERFACE_AVAILABLE) return props.children;
   if (!loaded) return null;
-  return value === "matter" ? <MatterApp /> : props.children;
+  return value === "matter" ? (
+    <GlassSizeSettle>
+      <MatterApp />
+    </GlassSizeSettle>
+  ) : (
+    props.children
+  );
 }
 
 /** In-app links (notification taps, quick actions) go to whichever interface is showing. */

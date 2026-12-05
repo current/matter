@@ -4,6 +4,7 @@ import {
   StackActions,
   TabActions,
   TabRouter,
+  useNavigation,
   useNavigationBuilder,
   type DefaultNavigatorOptions,
   type NavigationProp,
@@ -16,31 +17,51 @@ import {
 } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
   runOnJS,
   useAnimatedReaction,
   useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
+import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Screen, ScreenContainer } from "react-native-screens";
+import { Screen, ScreenContainer, Tabs } from "react-native-screens";
 
+import { ShellBarItemsContext } from "../../../../native/header-shell-items";
+import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
+import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
+import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
-import { drawerWidthFor } from "../drawer/drawerMotion";
+import { DRAWER_REDUCED_TIMING } from "../drawer/drawerMotion";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
-import { useDrawerMotion } from "../drawer/useDrawerMotion";
+import { useDrawerMotion, type DrawerMotion } from "../drawer/useDrawerMotion";
+import { HeaderDisc } from "../home/HeaderDisc";
 import { MenuDisc } from "../home/MenuDisc";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
+import { MSymbol } from "../ui/MSymbol";
+import { useNeedsYouText } from "../ui/NeedsYouBadge";
+import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
-import { isRegularShell } from "./regularShell";
-import type { ChatParams } from "./matterRoutes";
-import { ShellChromeContext, type MatterSection } from "./shellChrome";
+import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
+import { ShellChromeContext, SidebarOverlayContext, type MatterSection } from "./shellChrome";
+import { SIDEBAR_RAIL_WIDTH } from "./shellLayout";
+import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
+import { useRestoreLastChat } from "./useRestoreLastChat";
+import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 
 export interface MatterShellOptions {
   readonly title: string;
@@ -66,9 +87,27 @@ type MatterShellEvents = {
   tabPress: { data: undefined; canPreventDefault: true };
 };
 
-/** The drawer's width when it stays open as a sidebar at regular width. */
-const SIDEBAR_WIDTH = 320;
 const SCENE_FADE = 24;
+/**
+ * The sections that have no tab in the Duo's capsule, by the tab that holds them: each is a page
+ * of that tab, attached only while it shows, as a tab group's sidebar items are. Every navigation
+ * keeps them there, so a fold or a switch moves nothing.
+ */
+const HELD_BY: Readonly<Record<string, string>> = {
+  ArchivedTab: "HomeTab",
+  CanvasTab: "HomeTab",
+  SearchTab: "HomeTab",
+  UsageTab: "SettingsTab",
+};
+/** How long a bar tab waits for an idle moment to mount before it mounts anyway. */
+const PRELOAD_TIMEOUT_MS = 3_000;
+/** The tab bar's New chat, which selects no section. */
+const NEW_CHAT_TAB = "new-chat";
+const HOLDERS: ReadonlySet<string> = new Set(Object.values(HELD_BY));
+
+function badgeText(count: number | undefined): string | undefined {
+  return count ? String(count) : undefined;
+}
 /** The longest the drawer waits on a chat's first page before it slides back regardless. */
 const CHAT_DRAW_LIMIT_MS = 700;
 
@@ -81,7 +120,7 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
   unknown
 > &
   TabRouterOptions & {
-    /** Under the page on a phone, beside the scenes at regular width (iPad), always open there. */
+    /** Under the page on a phone, beside the scenes when split (iPad, the Duo's inner display). */
     readonly sidebar: ReactNode;
     /** On a phone, Dockside's nav over every scene instead of the drawer. */
     readonly tabs: boolean;
@@ -110,12 +149,74 @@ function MatterShellNavigator({
     MatterShellEvents
   >(TabRouter, { id, initialRouteName, backBehavior, children, screenOptions, screenListeners });
   const gt = useGT();
+  const needsYou = useMatterNeedsYouCount();
+  const needsYouText = useNeedsYouText(needsYou);
+  const root = useMatterRootNavigation();
   const palette = useShellPalette();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
+  const tint = useMatterTint();
+  const layout = useShellLayout();
+  const deck = useTabletopDeck();
+  const wide = layout.split;
+  const navShows = tabs && !wide;
+  // Wherever the Duo puts its vertical bar beside a page (folded on its left, else on the right),
+  // the bar takes each page's bar items (the page reaches under it), and the shell's Search and
+  // New chat join them, low. A sidebar pinned on the left would sit under a left bar, and the Duo
+  // has none there.
+  const verticalBar = !navShows && (layout.rail === "right" || (layout.rail === "left" && !wide));
+  // The bar holds Home, Tasks, Pull Requests and Settings as its tab bar, as Slack's holds its
+  // capsule, with New chat apart at its foot; the sidebar lists the rest under Search. Closed and
+  // sideways the bar is too short for them (UIKit folds the last behind a "…"), so there it holds
+  // Search and New chat, and the drawer every destination.
+  const barTabs = verticalBar && (wide || window.height > window.width);
   const pageOffset = useSharedValue(0);
-  const drawer = useDrawerMotion(pageOffset, drawerWidthFor(window.width, window.fontScale));
+  // Upright on the Duo's inner display the sidebar rests as its icon rail, as a split view hides
+  // its sidebar in portrait, and the full sidebar slides over the page: beside it the page kept
+  // too little width for a chat's title. Folded beside the vertical bar it slides over the page
+  // too, which must stay put for the bar to keep its items.
+  const upright = layout.split && layout.collapsible && layout.hinge?.axis === "horizontal";
+  const pageDrawer = !wide && !tabs;
+  const overlayDrawer = upright || (pageDrawer && verticalBar);
+  // Under a left bar the page starts at the window's edge, so it slides the bar's width further.
+  const drawer = useDrawerMotion(
+    pageOffset,
+    upright
+      ? layout.sidebarWidth
+      : layout.drawerTravel +
+          (verticalBar && layout.rail === "left" && !overlayDrawer ? layout.railWidth : 0),
+  );
+  // Held as a book the Duo's sidebar folds to its icon rail and back from its own toggle.
+  // Half-open as a book it fills the left page regardless.
+  const [bookFolded, setBookFolded] = useState(false);
+  const railed = layout.split && layout.collapsible && (upright || bookFolded);
+  const sidebarWidth = railed ? SIDEBAR_RAIL_WIDTH : layout.sidebarWidth;
+  const sidebarEdge = useSharedValue(0);
+  // The disc's glyph bends with the fold as it does with the drawer: open beside the full sidebar.
+  // Under Reduce Motion the page's edge moves at once, and the sidebar and its rail cross-fade on
+  // their own clock.
+  const foldOffset = useSharedValue(0);
+  const foldReduced = drawer.reducedMotion;
+  useAnimatedReaction(
+    () => sidebarEdge.get(),
+    (at) => {
+      const to = Math.max(0, at - SIDEBAR_RAIL_WIDTH);
+      foldOffset.set(foldReduced ? withTiming(to, DRAWER_REDUCED_TIMING) : to);
+    },
+    [foldReduced],
+  );
+  const sidebarFold: DrawerMotion = {
+    kind: "sidebar",
+    offset: foldOffset,
+    width: Math.max(1, layout.sidebarWidth - SIDEBAR_RAIL_WIDTH),
+    reducedMotion: drawer.reducedMotion,
+    revealed: !railed,
+    open: () => setBookFolded(false),
+    close: () => setBookFolded(true),
+    closeAfterMount: () => undefined,
+    toggle: () => setBookFolded((folded) => !folded),
+  };
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
   // UIKit infers a page's margins when it joins the window, at edges that touch it. A section shown
@@ -131,11 +232,12 @@ function MatterShellNavigator({
   const [unsettled, setUnsettled] = useState<ReadonlySet<string>>(() => new Set());
   const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [searchingIn, setSearchingIn] = useState<string | null>(null);
+  const [provenance, setProvenance] = useState(0);
   const [shown, setShown] = useState(focused.key);
   if (shown !== focused.key) {
     setShown(focused.key);
     if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
-    if (!pageHome && descriptors[focused.key]!.options.home !== true)
+    if (!pageHome && !overlayDrawer && descriptors[focused.key]!.options.home !== true)
       setUnsettled(new Set(unsettled).add(focused.key));
   }
   if (pageHome && unsettled.size > 0) {
@@ -144,11 +246,48 @@ function MatterShellNavigator({
     setMounts(next);
     setUnsettled(new Set());
   }
+  // The bar's tabs mount one at a time while the app is idle, then join the window out of sight,
+  // as UIKit's tab bar controller keeps its pages loaded: a tab whose page has yet to mount keeps
+  // the last page on screen while it renders, which a first switch would wait on.
+  const [preloaded, setPreloaded] = useState<ReadonlySet<string>>(() => new Set());
+  const [prewarmed, setPrewarmed] = useState<ReadonlySet<string>>(() => new Set());
+  const mountNext = barTabs
+    ? (state.routes.find((route) => !(route.name in HELD_BY) && !visited.has(route.key))?.key ??
+      null)
+    : null;
+  const prewarmNext = [...preloaded].find((key) => !prewarmed.has(key)) ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an idle callback: mounts the bar's next tab, or prewarms the last one mounted
+  useEffect(() => {
+    if (mountNext === null && prewarmNext === null) return;
+    const handle = requestIdleCallback(
+      () => {
+        if (prewarmNext !== null) {
+          setPrewarmed((now) => new Set(now).add(prewarmNext));
+        } else if (mountNext !== null) {
+          setVisited((now) => new Set(now).add(mountNext));
+          setPreloaded((now) => new Set(now).add(mountNext));
+        }
+      },
+      { timeout: PRELOAD_TIMEOUT_MS },
+    );
+    return () => cancelIdleCallback(handle);
+  }, [mountNext, prewarmNext]);
 
-  const wide = isRegularShell(window.width);
-  const navShows = tabs && !wide;
-  const pageDrawer = !wide && !tabs;
+  const menuMotion =
+    pageDrawer || upright ? drawer : wide && layout.collapsible ? sidebarFold : null;
+  // The page's own menu disc opens a phone's drawer; the Duo's vertical bar carries it as a bar
+  // item, and a pinned sidebar or rail carries its toggle itself.
+  const menuDisc = menuMotion?.kind === "drawer" && !verticalBar && !upright ? menuMotion : null;
   const onHome = descriptors[focused.key]!.options.home === true;
+  const screen = useNavigation();
+  const chatGround = useChatGround().hex;
+  const pageGround = onHome ? chatGround : MatterColors.groupedBackground;
+  const light = useColorScheme() !== "dark";
+  const railGround = layout.rail === null ? null : pageGround;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the iPhone Duo's rail is drawn by the screen around the shell, which can't see the page: it takes the ground of the section showing, as content under a status bar does
+  useLayoutEffect(() => {
+    if (railGround !== null) screen.setOptions({ contentStyle: { backgroundColor: railGround } });
+  }, [screen, railGround]);
   const inPage = chatOpensInPage({ wide, tabs });
   const homeRoute = state.routes.find((route) => route.name === "HomeTab");
   const selected = homeChat(state.routes);
@@ -165,7 +304,9 @@ function MatterShellNavigator({
     const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
     if (index !== state.index) {
-      navigation.dispatch({ ...TabActions.jumpTo(route.name), target: state.key });
+      // jumpTo replaces the tab's params, so it takes its own along: Home comes back with the chat
+      // in its place, as a tab bar brings a tab back on the page it was left on.
+      navigation.dispatch({ ...TabActions.jumpTo(route.name, route.params), target: state.key });
       return;
     }
     // Reselecting an item goes back to its first page, as UIKit's tab bar does.
@@ -209,6 +350,19 @@ function MatterShellNavigator({
   useEffect(() => {
     if (!inPage && selected) movePageChat(selected);
   }, [inPage, selected]);
+  // Folding the Duo collapses the split as UIKit collapses a split view: a chat in Home's place
+  // stays in view, and Home without one keeps the list, in the drawer, open where the sidebar was.
+  const collapseToDrawer = useEffectEvent(() => {
+    if (!pageDrawer || deck > 0 || !onHome || selected !== undefined) return;
+    void KeyboardController.dismiss();
+    pageOffset.set(drawer.width);
+  });
+  const wasWide = useRef(wide);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the fold is the window's, and the drawer's offset lives on the UI thread
+  useLayoutEffect(() => {
+    if (wasWide.current && !wide) collapseToDrawer();
+    wasWide.current = wide;
+  }, [wide]);
   // The section shown when it's called, not at this render: a page's search handlers outlive renders.
   const setSearching = (searching: boolean) => {
     const now = navigation.getState();
@@ -216,8 +370,16 @@ function MatterShellNavigator({
   };
   const chrome = {
     nav,
-    drawer: pageDrawer ? drawer : null,
+    drawer: pageDrawer || upright ? drawer : null,
     sidebar: wide,
+    menu: menuMotion,
+    menuDisc,
+    sidebarMode: wide ? (railed ? ("rail" as const) : ("column" as const)) : ("drawer" as const),
+    sidebarWidth: wide ? layout.sidebarWidth : layout.drawerTravel,
+    toggleSidebar: () => menuMotion?.toggle(),
+    verticalBar,
+    barTabs,
+    barTop: layout.barTop,
     tabs: navShows,
     sections: state.routeNames as ReadonlyArray<MatterSection>,
     section: focused.name as MatterSection,
@@ -238,83 +400,255 @@ function MatterShellNavigator({
         }
       : null,
     chat,
+    pageHome,
     setSearching,
   };
+  useRestoreLastChat(chrome);
+  const openSearch = () => {
+    if (state.routeNames.includes("SearchTab")) chrome.openSection("SearchTab");
+    else root.navigate("Search");
+  };
+  // UIKit draws the vertical bar's tab bar over its toolbar, so beside the tab bar New chat is the
+  // tab bar's detached item, else Search and New chat sit low as toolbar items. Without the tab
+  // bar's badge the drawer's toggle takes the tint while chats wait, as an unread mark does:
+  // react-native-screens can't pass UIKit's bar-item badge.
+  const barMenu = menuMotion?.kind === "drawer" ? menuMotion : null;
+  const badged = !barTabs && needsYou > 0 && barMenu !== null && !barMenu.revealed;
+  const shellBar = verticalBar
+    ? {
+        leading:
+          barMenu === null
+            ? []
+            : [
+                withNativeGlassHeaderItem({
+                  type: "button" as const,
+                  label: "",
+                  // Named for its sidebar glyph, as the pinned sidebar's toggle is.
+                  accessibilityLabel: barMenu.revealed
+                    ? gt`Hide Sidebar`
+                    : [gt`Show Sidebar`, badged ? needsYouText : null].filter(Boolean).join(", "),
+                  icon: { type: "sfSymbol" as const, name: "sidebar.left" as const },
+                  // Each tint is its own native item: a reused one kept its old tint through a turn.
+                  tintColor: badged ? tint : MatterColors.label,
+                  identifier: badged ? "shell-menu-badged" : "shell-menu",
+                  onPress: () => barMenu.toggle(),
+                }),
+              ],
+        toolbar: barTabs
+          ? []
+          : [
+              withNativeGlassHeaderItem({
+                type: "button" as const,
+                label: "",
+                accessibilityLabel: gt`Search`,
+                icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
+                onPress: openSearch,
+              }),
+              withNativeGlassHeaderItem({
+                type: "button" as const,
+                label: "",
+                accessibilityLabel: gt`New chat`,
+                icon: { type: "sfSymbol" as const, name: "square.and.pencil" as const },
+                onPress: () => chrome.openSection("HomeTab"),
+              }),
+            ],
+        backOnDeck: false,
+      }
+    : deck > 0
+      ? { leading: [], toolbar: [], backOnDeck: true }
+      : null;
 
-  const scenes = (
-    <ScreenContainer style={styles.fill}>
-      {state.routes.map((route, index) => {
-        if (!visited.has(route.key)) return null;
-        const { options, render } = descriptors[route.key]!;
-        const active = index === state.index;
-        const reserved = options.home || !navShows ? 0 : nav.reserved;
-        // A section's own first page has the menu button; a page pushed on it has Back there.
-        const menu =
-          pageDrawer &&
-          !options.home &&
-          active &&
-          (route.state?.index ?? 0) === 0 &&
-          searchingIn !== route.key;
-        return (
-          <Screen
-            key={`${route.key}:${mounts.get(route.key) ?? 0}`}
-            enabled
-            activityState={active ? 2 : 0}
-            style={StyleSheet.absoluteFill}
-            accessibilityElementsHidden={!active}
-            importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+  // A section's page: its scene, with the menu disc on its first page and the tabletop deck.
+  const page = (route: (typeof state.routes)[number], index: number) => {
+    const { options, render } = descriptors[route.key]!;
+    if (!visited.has(route.key)) return null;
+    if (options.home) {
+      return (
+        <View key={mounts.get(route.key) ?? 0} style={styles.fill}>
+          {render()}
+        </View>
+      );
+    }
+    const active = index === state.index;
+    // In the Duo's tabletop pose a section ends at the crease, over the deck's bar.
+    const reserved = navShows ? nav.reserved : deck;
+    // A section's own first page has the menu button; a page pushed on it has Back there.
+    const firstPage = (route.state?.index ?? 0) === 0;
+    const menu =
+      menuDisc !== null && active && firstPage && searchingIn !== route.key && deck === 0;
+    return (
+      <View
+        key={mounts.get(route.key) ?? 0}
+        style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}
+      >
+        {render()}
+        {navShows ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.sceneFade,
+              {
+                bottom: reserved,
+                // Taller with the text, so a large row fades out instead of looking cut.
+                height: Math.round(SCENE_FADE * Math.min(2, Math.max(1, window.fontScale))),
+                experimental_backgroundImage: palette.sceneFade,
+              },
+            ]}
+          />
+        ) : null}
+        {menu ? (
+          <Animated.View
+            entering={drawer.reducedMotion ? undefined : FadeIn.duration(150)}
+            exiting={drawer.reducedMotion ? undefined : FadeOut.duration(120)}
+            style={[styles.menu, { top: layout.barTop, left: insets.left + margin }]}
           >
-            {options.home ? (
-              render()
+            <MenuDisc drawer={menuDisc ?? drawer} shown />
+          </Animated.View>
+        ) : null}
+        <TabletopDeck
+          ground={MatterColors.groupedBackground}
+          fade={palette.sceneFade}
+          column={PAGE_COLUMN + 2 * margin}
+          leading={
+            !firstPage && route.state?.key ? (
+              <HeaderDisc
+                label={gt`Back`}
+                onPress={() =>
+                  navigation.dispatch({ ...StackActions.pop(), target: route.state?.key })
+                }
+              >
+                <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
+              </HeaderDisc>
+            ) : menuDisc !== null ? (
+              <MenuDisc drawer={menuDisc} shown={active} sidebar />
+            ) : null
+          }
+        />
+      </View>
+    );
+  };
+  const holder = (route: (typeof state.routes)[number]) =>
+    state.routes.find((tab) => tab.name === HELD_BY[route.name]) ?? route;
+  const tabKey = holder(focused).key;
+
+  // Each tab of the capsule is a tab of one UIKit tab bar controller. Its bar shows only beside
+  // the Duo's vertical bar, which takes it as it takes the page's bar items, since the page
+  // reaches it. A tab holding other destinations shows one page at a time, the rest detached.
+  const scenes = (
+    <Tabs.Host
+      navStateRequest={{ selectedScreenKey: tabKey, baseProvenance: provenance }}
+      tabBarHidden={!barTabs}
+      ios={{
+        tabBarControllerMode: "tabBar",
+        tabBarMinimizeBehavior: "never",
+        prominentScreenKey: NEW_CHAT_TAB,
+        // The sidebar's accent, not UIKit's default blue: one tint across the shell.
+        tabBarTintColor: tint,
+      }}
+      onTabSelectionPrevented={({ nativeEvent }) => {
+        setProvenance(nativeEvent.provenance);
+        if (nativeEvent.preventedScreenKey === NEW_CHAT_TAB) chrome.openSection("HomeTab");
+      }}
+      onTabSelectionRejected={({ nativeEvent }) => setProvenance(nativeEvent.provenance)}
+      onTabSelected={({ nativeEvent }) => {
+        setProvenance(nativeEvent.provenance);
+        if (nativeEvent.actionOrigin === "programmaticJs") return;
+        const index = state.routes.findIndex(
+          (route) => route.key === nativeEvent.selectedScreenKey,
+        );
+        if (index >= 0) select(index);
+      }}
+    >
+      {state.routes.map((route, index) => {
+        if (route.name in HELD_BY) return null;
+        const { options } = descriptors[route.key]!;
+        const pages = HOLDERS.has(route.name)
+          ? [route, ...state.routes.filter((held) => HELD_BY[held.name] === route.name)]
+          : null;
+        return (
+          <Tabs.Screen
+            key={route.key}
+            screenKey={route.key}
+            title=""
+            tabBarItemAccessibilityLabel={options.title}
+            badgeValue={badgeText(options.home ? needsYou : options.badge)}
+            ios={{
+              icon: { type: "sfSymbol", name: options.icon },
+              selectedIcon: options.selectedIcon
+                ? { type: "sfSymbol", name: options.selectedIcon }
+                : undefined,
+              contentReady: (pages ?? [route]).some((shown) => visited.has(shown.key)),
+              prewarmRequest: prewarmed.has(route.key) ? 1 : 0,
+              overrideScrollViewContentInsetAdjustmentBehavior: false,
+            }}
+          >
+            {pages === null ? (
+              page(route, index)
             ) : (
-              <View style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}>
-                {render()}
-                {reserved > 0 ? (
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.sceneFade,
-                      {
-                        bottom: reserved,
-                        // Taller with the text, so a large row fades out instead of looking cut.
-                        height: Math.round(SCENE_FADE * Math.min(2, Math.max(1, window.fontScale))),
-                        experimental_backgroundImage: palette.sceneFade,
-                      },
-                    ]}
-                  />
-                ) : null}
-                {menu ? (
-                  <Animated.View
-                    entering={drawer.reducedMotion ? undefined : FadeIn.duration(150)}
-                    exiting={drawer.reducedMotion ? undefined : FadeOut.duration(120)}
-                    style={[styles.menu, { top: insets.top, left: insets.left + margin }]}
+              <ScreenContainer style={styles.fill}>
+                {pages.map((shown) => (
+                  <Screen
+                    key={shown.key}
+                    activityState={
+                      shown.key === focused.key || (shown.key === route.key && tabKey !== route.key)
+                        ? 2
+                        : 0
+                    }
+                    freezeOnBlur={false}
+                    style={StyleSheet.absoluteFill}
                   >
-                    <MenuDisc drawer={drawer} shown />
-                  </Animated.View>
-                ) : null}
-              </View>
+                    {page(shown, state.routes.indexOf(shown))}
+                  </Screen>
+                ))}
+              </ScreenContainer>
             )}
-          </Screen>
+          </Tabs.Screen>
         );
       })}
-    </ScreenContainer>
+      {/* Not a section: a tap starts a chat, as the drawer's New chat does. */}
+      <Tabs.Screen
+        screenKey={NEW_CHAT_TAB}
+        title=""
+        tabBarItemAccessibilityLabel={gt`New chat`}
+        preventNativeSelection
+        ios={{ icon: { type: "sfSymbol", name: "square.and.pencil" } }}
+      />
+    </Tabs.Host>
   );
 
   return (
     <NavigationContent>
       <ShellChromeContext value={chrome}>
-        {wide ? (
-          <View style={[styles.fill, styles.row, { backgroundColor: palette.drawer }]}>
-            <View style={styles.sidebar}>{sidebar}</View>
-            <View style={styles.fill}>{scenes}</View>
-          </View>
-        ) : (
-          // One tree for both phone navigations, so switching between them keeps every section's
-          // place: under the Tab Bar the drawer stays shut and empty, and the nav rides the page.
+        {/* One tree for every navigation, split or not, so folding the Duo, turning it or
+            switching navigations keeps every section's place: under the Tab Bar the drawer stays
+            shut and empty, and the nav rides the page. */}
+        <MatterKeyCommands>
           <PushRevealDrawer
             motion={drawer}
-            drawer={pageDrawer ? sidebar : null}
-            closeLabel={gt`Close menu`}
+            drawer={wide || (pageDrawer && !overlayDrawer) ? sidebar : null}
+            overlay={
+              overlayDrawer ? <SidebarOverlayContext value>{sidebar}</SidebarOverlayContext> : null
+            }
+            split={
+              wide
+                ? {
+                    sidebar: sidebarWidth,
+                    fold: layout.fold,
+                    ground: pageGround,
+                    // In light mode every page is nearly the sidebar's grey, as Settings' two panes.
+                    line: light,
+                  }
+                : null
+            }
+            edge={sidebarEdge}
+            radius={layout.pageRadius}
+            rail={
+              verticalBar && layout.rail !== null && railGround !== null
+                ? { side: layout.rail, width: layout.railWidth, color: railGround }
+                : null
+            }
+            // Named as the bar's toggle it covers, where the Duo's vertical bar holds one.
+            closeLabel={verticalBar ? gt`Hide Sidebar` : gt`Close menu`}
             dragOpens={
               !pageDrawer
                 ? "none"
@@ -328,7 +662,7 @@ function MatterShellNavigator({
                     : "none"
             }
           >
-            {scenes}
+            <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>
             {navShows ? (
               <MatterBottomNav
                 items={state.routes.map((route) => {
@@ -347,7 +681,7 @@ function MatterShellNavigator({
               />
             ) : null}
           </PushRevealDrawer>
-        )}
+        </MatterKeyCommands>
       </ShellChromeContext>
     </NavigationContent>
   );
@@ -355,15 +689,9 @@ function MatterShellNavigator({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  row: { flexDirection: "row" },
   grouped: { backgroundColor: MatterColors.groupedBackground },
   sceneFade: { position: "absolute", left: 0, right: 0 },
   menu: { position: "absolute" },
-  sidebar: {
-    width: SIDEBAR_WIDTH,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: MatterColors.separator,
-  },
 });
 
 type MatterShellTypeBag<ParamList extends ParamListBase> = NavigatorTypeBag<

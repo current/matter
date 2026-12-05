@@ -170,6 +170,7 @@ function enrichedStyle(
       rowOddBackgroundColor: "transparent",
       cellPaddingHorizontal: 10,
       cellPaddingVertical: 7,
+      horizontalOverflow: style.tableBleed ?? 0,
     },
     taskList: enrichedTaskListStyle(style),
   };

@@ -1,7 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { useColorScheme } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import { resolveNativeMarkdownTypography } from "../../../../lib/appearancePreferences";
@@ -19,20 +18,31 @@ import { enrichedThreadLinkCustomization } from "../../../../native/useEnrichedL
 import { useMarkdownImageSource } from "../../../../native/useMarkdownImageSource";
 import { fileRoutePathSegments, resolveFileLinkPath } from "../../../files/filePath";
 import { useAppearancePreferences } from "../../../settings/appearance/AppearancePreferencesProvider";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { selectionHaptic } from "../ui/haptics";
-import { CHAT_GROUND_HEX } from "./chatColors";
+import { useChatGround } from "./chatColors";
 
 /**
  * Message text in the theme's markdown colors, at the reader's chosen size. The theme tunes them
  * for its canvas; on the chat's ground links keep their contrast and rules keep their weight.
  */
+/** Whether a reply holds a GFM table: a delimiter row such as `| --- | :-: |`. */
+export function hasMarkdownTable(markdown: string): boolean {
+  return (
+    markdown.includes("|") &&
+    /^[ \t>]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/m.test(markdown)
+  );
+}
+
 export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
   const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
-  const ground = CHAT_GROUND_HEX[useColorScheme() === "dark" ? "dark" : "light"];
+  const { hex: ground, card } = useChatGround();
   const canvas = theme["--color-thread-canvas"];
+  // A theme whose code is drawn in the ground's own colour (white on a white page) gets the cards'.
+  const code = theme["--color-md-code-bg"];
+  const codeFill = code.toUpperCase() === ground ? card : code;
   const onGround = (color: string) =>
     themeColorWithContrast(color, ground, themeColorContrastRatio(color, canvas));
   return {
@@ -42,8 +52,8 @@ export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
     linkColor: themeColorWithContrast(theme["--color-md-link"], [ground, canvas]),
     inlineCodeColor: theme["--color-foreground-secondary"],
     codeColor: theme["--color-md-code-text"],
-    codeBackgroundColor: theme["--color-md-code-bg"],
-    codeBlockBackgroundColor: theme["--color-md-code-bg"],
+    codeBackgroundColor: codeFill,
+    codeBlockBackgroundColor: codeFill,
     fileTextColor: theme["--color-md-code-text"],
     quoteMarkerColor: onGround(theme["--color-md-blockquote-border"]),
     dividerColor: onGround(theme["--color-md-hr"]),
@@ -71,7 +81,7 @@ export function useChatLinkHandlers(input: {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
 }): ChatLinkHandlers {
-  const root = useMatterRootNavigation();
+  const openLinked = useOpenLinkedChat();
   const navigation = useNavigation();
   const { thread, workspaceRoot, onPreview } = input;
   const mediaInput = {
@@ -89,7 +99,7 @@ export function useChatLinkHandlers(input: {
     const linked = parseThreadLinkHref(href);
     if (linked) {
       selectionHaptic();
-      root.navigate("Chat", {
+      openLinked({
         environmentId: String(linked.environmentId ?? thread.environmentId),
         threadId: String(linked.threadId),
       });

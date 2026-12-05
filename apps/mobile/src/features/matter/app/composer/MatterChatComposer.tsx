@@ -24,6 +24,8 @@ export interface MatterChatComposerProps {
   readonly readOnly: boolean;
   /** A question or a handoff takes the composer's place; it stays mounted, keeping its draft. */
   readonly hidden: boolean;
+  /** The card fills its parent's height, a pad the field sits at the top of (the tabletop deck). */
+  readonly grow?: boolean;
   /** The message is on its way: the thread it went to, which on Home is the new one. */
   readonly onSent: (thread: ComposerThreadRef) => void;
 }
@@ -127,6 +129,7 @@ function ThreadComposerBody(
       prediction={prediction}
       replyKey={thread.threadKey}
       autoFocus={autoFocus}
+      grow={props.grow === true}
     />
   );
 }
@@ -150,6 +153,7 @@ function DraftComposerHost(props: MatterChatComposerProps) {
       prediction={null}
       replyKey={null}
       autoFocus={false}
+      grow={props.grow === true}
     />
   );
 }

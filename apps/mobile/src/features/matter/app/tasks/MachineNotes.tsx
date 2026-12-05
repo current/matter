@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { useLayoutMargin, useMatterGlyphScale } from "../ui/tokens";
+import { useMatterGlyphScale, usePageMargins } from "../ui/tokens";
 
 export interface MachineNote {
   readonly key: string;
@@ -16,11 +16,11 @@ export interface MachineNote {
  */
 export function MachineNotes(props: { readonly notes: ReadonlyArray<MachineNote> }) {
   const gt = useGT();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const scale = useMatterGlyphScale();
   if (props.notes.length === 0) return null;
   return (
-    <View style={[styles.notes, { marginHorizontal: margin }]}>
+    <View style={[styles.notes, { marginLeft: margins.left, marginRight: margins.right }]}>
       {props.notes.map((note) => (
         <View
           key={note.key}

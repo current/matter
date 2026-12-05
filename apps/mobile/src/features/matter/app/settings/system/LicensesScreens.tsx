@@ -22,7 +22,7 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, useLayoutMargin } from "../../ui/tokens";
+import { MatterColors, MatterSpace, usePageMargins, useUnderBarReach } from "../../ui/tokens";
 
 function readManifest() {
   try {
@@ -40,9 +40,10 @@ export function licenseTitle(entryKey: string) {
 
 export function LicensesScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const messages = useMessages();
   const navigation = useMatterNavigation<SettingsStackParamList>();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const [query, setQuery] = useState("");
   const [manifest] = useState(readManifest);
 
@@ -82,8 +83,8 @@ export function LicensesScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
-      style={styles.list}
-      contentContainerStyle={styles.content}
+      style={[styles.list, reach.frame]}
+      contentContainerStyle={[styles.content, reach.content]}
       ListEmptyComponent={
         <MEmptyState
           symbol="magnifyingglass"
@@ -95,7 +96,7 @@ export function LicensesScreen() {
         <View
           style={[
             styles.cell,
-            { marginHorizontal: margin },
+            { marginLeft: margins.left, marginRight: margins.right },
             index === 0 ? styles.first : null,
             index === last ? styles.last : null,
           ]}

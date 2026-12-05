@@ -20,6 +20,8 @@ export interface NativeMarkdownTextStyle {
   readonly boldFontFamily: string;
   readonly monoFontFamily: string;
   readonly headingFontSizes?: ReadonlyArray<number>;
+  /** How far a table wider than the text may scroll past it on each side, into the margins. */
+  readonly tableBleed?: number;
 }
 
 export interface SelectableMarkdownSkill {

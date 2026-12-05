@@ -20,10 +20,11 @@ import { MText } from "../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  readableColumn,
   useAccessibilityTextSize,
-  useLayoutMargin,
   useMatterGlyphScale,
   useMatterTint,
+  usePageMargins,
 } from "../ui/tokens";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { UsageGauge } from "./UsageGauge";
@@ -192,12 +193,12 @@ function UsageSection(props: { readonly section: UsageSectionModel; readonly now
 
 /** MSection's header, with the provider's mark in the header's ink before the name. */
 function UsageSectionHeader(props: { readonly title: string; readonly driver: string | null }) {
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const size = 15 * useMatterGlyphScale();
   // The mark centres on the first line, so a name that wraps hangs from it.
   const [firstLine, setFirstLine] = useState(size);
   return (
-    <View style={[styles.header, { marginHorizontal: margin }]}>
+    <View style={[styles.header, readableColumn(margins, ROW_PADDING)]}>
       {props.driver ? (
         <View
           accessibilityElementsHidden

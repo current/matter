@@ -13,7 +13,7 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { MatterColors, useMatterTintFill, useUnderBarReach } from "../ui/tokens";
 import {
   CanvasCard,
   CanvasGridHeader,
@@ -40,6 +40,7 @@ type Item =
 /** A work's pages, each a grid of its frames. */
 export function WorkScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const navigation = useMatterNavigation<MatterCanvasStackParamList>();
   const { params } = useMatterRoute<MatterCanvasStackParamList, "CanvasWork">();
   const [reloadKey, setReloadKey] = useState(0);
@@ -207,8 +208,8 @@ export function WorkScreen() {
           description={gt`Frames an agent or you draw on this design show up here.`}
         />
       }
-      style={styles.list}
-      contentContainerStyle={styles.content}
+      style={[styles.list, reach.frame]}
+      contentContainerStyle={[styles.content, reach.content]}
     />
   );
 }

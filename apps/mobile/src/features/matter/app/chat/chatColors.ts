@@ -1,12 +1,24 @@
-import { DynamicColorIOS } from "react-native";
+import { DynamicColorIOS, useColorScheme } from "react-native";
 
-/** The chat's ground: Sleeve's flat light grey, and black in dark mode, with cards a step lighter. */
-export const CHAT_GROUND_RGB = { light: "244, 244, 244", dark: "0, 0, 0" } as const;
-export const CHAT_GROUND_HEX = { light: "#F4F4F4", dark: "#000000" } as const;
-export const CHAT_GROUND = DynamicColorIOS({
-  light: `rgb(${CHAT_GROUND_RGB.light})`,
-  dark: `rgb(${CHAT_GROUND_RGB.dark})`,
-});
+/** The page's ground, as the chat and Home draw it, and the cards that sit on it. */
+export interface ChatGround {
+  /** The ground as an `r, g, b` triple, for fades into it. */
+  readonly rgb: string;
+  readonly hex: string;
+  /** Cards, work wells and code blocks: a step off the ground, as literal as the ground. */
+  readonly card: string;
+}
+
+const DARK: ChatGround = { rgb: "0, 0, 0", hex: "#000000", card: "#1C1C1E" };
+/**
+ * Sleeve's flat light grey, with cards a step lighter. One ground in every posture, so a chat keeps
+ * its tones as the iPhone Duo folds; beside a sidebar a hairline parts the two greys.
+ */
+const LIGHT: ChatGround = { rgb: "244, 244, 244", hex: "#F4F4F4", card: "#FFFFFF" };
+
+export function useChatGround(): ChatGround {
+  return useColorScheme() === "dark" ? DARK : LIGHT;
+}
 
 /** A sent message: a step darker than the grey ground in light mode, a lifted grey in dark. */
 export const BUBBLE_HEX = { light: "#E4E4E4", dark: "#262628" } as const;

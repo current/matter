@@ -15,6 +15,7 @@ import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { FilePreviewModal } from "../../../../components/ui/FilePreviewModal";
 import { VideoPreviewModal } from "../../../../components/ui/VideoPreviewModal";
 import type { DraftComposerFileAttachment } from "../../../../lib/composerImages";
+import { useDuoBottomBarInset } from "../../../../native/native-layout-metrics";
 import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matterReplies";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
@@ -22,8 +23,14 @@ import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
+import { ComposerPad } from "./ComposerPad";
 import { ComposerFold } from "./ComposerFold";
-import { COMPOSER_MODE_COPY, composerEditorMetrics, composerRowChips } from "./composerLogic";
+import {
+  COMPOSER_CHIP_TEXT_MAX_SCALE,
+  COMPOSER_MODE_COPY,
+  composerEditorMetrics,
+  composerRowChips,
+} from "./composerLogic";
 import { ComposerNotices } from "./ComposerNotices";
 import { ComposerReplyBar } from "./ComposerReplyBar";
 import {
@@ -77,6 +84,8 @@ export function ComposerCard(props: {
   readonly replyKey: string | null;
   /** The field takes the keyboard as it joins the window. */
   readonly autoFocus: boolean;
+  /** The card fills its parent's height, its empty part focusing the field (the tabletop deck). */
+  readonly grow?: boolean;
 }) {
   const metrics = useComposerMetrics();
   const bottom = useCardBottomPadding();
@@ -97,7 +106,12 @@ export function ComposerCard(props: {
     (menu.items.length > 0 || menu.trigger.kind === "pull-request");
   return (
     <Animated.View
-      style={[{ paddingHorizontal: margin }, bottom, props.hidden ? styles.hidden : null]}
+      style={[
+        { paddingHorizontal: margin },
+        bottom,
+        props.grow ? styles.grow : null,
+        props.hidden ? styles.hidden : null,
+      ]}
     >
       {/* Opening a chat shows the card as it is; only later changes animate. */}
       <LayoutAnimationConfig skipEntering>
@@ -120,7 +134,7 @@ export function ComposerCard(props: {
           </View>
         ) : null}
         <ComposerNotices controller={controller} />
-        <ComposerSurface radius={metrics.radius}>
+        <ComposerSurface radius={metrics.radius} style={props.grow ? styles.grow : undefined}>
           {props.replyKey === null ? null : (
             <ReplyBar replyKey={props.replyKey} metrics={metrics} editorRef={props.editorRef} />
           )}
@@ -133,7 +147,10 @@ export function ComposerCard(props: {
             prediction={props.prediction}
             autoFocus={props.autoFocus}
           />
-          <ControlRow controller={controller} metrics={metrics} />
+          {props.grow ? (
+            <ComposerPad controller={controller} onType={() => props.editorRef.current?.focus()} />
+          ) : null}
+          <ControlRow controller={controller} metrics={metrics} padMic={props.grow === true} />
         </ComposerSurface>
         <Previews controller={controller} />
       </LayoutAnimationConfig>
@@ -149,6 +166,15 @@ export function composerRestPadding(inset: number): number {
 }
 
 /**
+ * The card's gap to the screen's bottom edge without the keyboard. On the Duo it rests where UIKit
+ * floats a bottom bar, level with the last button of the vertical bar beside it.
+ */
+export function useComposerRestPadding(): number {
+  const inset = useComposerBottomInset();
+  return useDuoBottomBarInset() ?? composerRestPadding(inset);
+}
+
+/**
  * The card's gap to the screen's bottom edge. The dock moves with the keyboard and lands it the
  * bottom inset over the keyboard, so the padding grows by that inset with the keyboard's progress
  * and the card ends a few points above the keys.
@@ -156,7 +182,7 @@ export function composerRestPadding(inset: number): number {
 function useCardBottomPadding() {
   const inset = useComposerBottomInset();
   const keyboard = useReanimatedKeyboardAnimation();
-  const closed = composerRestPadding(inset);
+  const closed = useComposerRestPadding();
   const opened = inset + KEYBOARD_GAP;
   return useAnimatedStyle(() => ({
     paddingBottom: closed + (opened - closed) * keyboard.progress.value,
@@ -376,11 +402,13 @@ function EditorRow(props: {
 
 /**
  * Row 2: + on the leading edge; the mode and model as quiet chips while they fit; the mic and the
- * blue circle on the trailing edge. Dictation takes the row over until it ends.
+ * blue circle on the trailing edge. Dictation takes the row over until it ends. Over the tabletop
+ * pad, whose own mic dictates, the row leaves its mic out.
  */
 function ControlRow(props: {
   readonly controller: ComposerController;
   readonly metrics: ComposerMetrics;
+  readonly padMic: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -388,6 +416,7 @@ function ControlRow(props: {
   const { controller, metrics } = props;
   const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
   const { voice, circle, chips } = controller;
+  const rowMic = voice.showsMic && !props.padMic;
   const dictationShown =
     voice.dictating ||
     voice.controller.state.phase === "transcribing" ||
@@ -396,12 +425,13 @@ function ControlRow(props: {
   const freeWidth =
     rowWidth -
     metrics.edgeInset * 2 -
-    metrics.target * (voice.showsMic ? 3 : 2) -
-    (chips.compact ? Math.ceil(COMPACT_CHIP_WIDTH * metrics.textScale) : 0);
+    metrics.target * (rowMic ? 3 : 2) -
+    (chips.compact
+      ? Math.ceil(COMPACT_CHIP_WIDTH * Math.min(metrics.textScale, COMPOSER_CHIP_TEXT_MAX_SCALE))
+      : 0);
   const fitted = composerRowChips({
     freeWidth,
     textScale: metrics.textScale,
-    accessibilitySize: metrics.accessibilitySize,
     hasModePill: chips.mode !== null,
     hasModelChip: chips.model !== null,
   });
@@ -488,7 +518,7 @@ function ControlRow(props: {
               />
             ) : null}
           </View>
-          {voice.showsMic ? (
+          {rowMic ? (
             <ComposerMic
               metrics={metrics}
               disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
@@ -564,6 +594,7 @@ function Previews(props: { readonly controller: ComposerController }) {
 const styles = StyleSheet.create({
   hidden: { display: "none" },
   suggestions: { position: "absolute", bottom: "100%", paddingBottom: 8 },
+  grow: { flexGrow: 1 },
   editorRow: { paddingTop: CARD_PAD },
   editorClip: { overflow: "hidden" },
   editor: { position: "absolute", left: 0, right: 0 },

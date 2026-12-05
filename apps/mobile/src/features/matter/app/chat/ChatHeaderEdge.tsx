@@ -1,12 +1,14 @@
-import { StyleSheet, useColorScheme, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { useBarInset } from "../../../../components/ui/useBarInset";
-import { CHAT_GROUND_RGB } from "./chatColors";
+import { useChatGround } from "./chatColors";
 
 /** How far past the bar's bottom edge the transcript takes to fade back in. */
-const FADE_BELOW_BAR = 22;
+const FADE_BELOW_BAR = 40;
 /** The ground stays solid until this far above the bar's bottom edge, under the subtitle. */
 const SOLID_ABOVE_BAR = 6;
+/** Stops along the fade, eased at both ends so a card or image comes back gradually, not at a line. */
+const FADE_STEPS = 8;
 
 /**
  * The chat's top scroll edge. The bar's glass alone lets blurred text show through under the
@@ -16,9 +18,14 @@ const SOLID_ABOVE_BAR = 6;
  */
 export function ChatHeaderEdge() {
   const bar = useBarInset();
-  const page = useColorScheme() === "dark" ? CHAT_GROUND_RGB.dark : CHAT_GROUND_RGB.light;
+  const page = useChatGround().rgb;
   const height = bar + FADE_BELOW_BAR;
   const solid = Math.max(0, (bar - SOLID_ABOVE_BAR) / height) * 100;
+  const fade = Array.from({ length: FADE_STEPS + 1 }, (_, step) => {
+    const t = step / FADE_STEPS;
+    const alpha = 1 - t * t * (3 - 2 * t);
+    return `rgba(${page}, ${alpha.toFixed(3)}) ${(solid + (100 - solid) * t).toFixed(1)}%`;
+  });
   return (
     <View
       pointerEvents="none"
@@ -28,7 +35,7 @@ export function ChatHeaderEdge() {
         styles.edge,
         {
           height,
-          experimental_backgroundImage: `linear-gradient(to bottom, rgb(${page}) 0%, rgb(${page}) ${solid.toFixed(1)}%, rgba(${page}, 0.85) ${(solid + (100 - solid) * 0.35).toFixed(1)}%, rgba(${page}, 0) 100%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, rgb(${page}) 0%, ${fade.join(", ")})`,
         },
       ]}
     />

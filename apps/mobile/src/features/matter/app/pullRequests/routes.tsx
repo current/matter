@@ -23,6 +23,7 @@ type StackWithPullRequests<ParamList extends ParamListBase & PullRequestPagesPar
 export function pullRequestPages<ParamList extends ParamListBase & PullRequestPagesParamList>(
   Stack: StackWithPullRequests<ParamList>,
   gt: ReturnType<typeof useGT>,
+  large: boolean,
 ) {
   return [
     <Stack.Screen
@@ -30,7 +31,7 @@ export function pullRequestPages<ParamList extends ParamListBase & PullRequestPa
       name="PullRequests"
       component={PullRequestsScreen}
       // A list page keeps its large title, as Mail's mailboxes do; the detail stays inline.
-      options={{ ...pageOptions(gt`Pull Requests`), headerLargeTitle: true }}
+      options={{ ...pageOptions(gt`Pull Requests`), headerLargeTitle: large }}
     />,
     <Stack.Screen
       key="PullRequest"

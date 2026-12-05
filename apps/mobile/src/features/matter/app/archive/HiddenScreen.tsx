@@ -12,7 +12,7 @@ import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { useHiddenChatActions, useHiddenChats } from "./useHiddenChats";
 
 /**
@@ -22,8 +22,9 @@ import { useHiddenChatActions, useHiddenChats } from "./useHiddenChats";
  */
 export function HiddenScreen() {
   const gt = useGT();
+  const reach = useUnderBarReach();
   const openChat = useOpenChat();
-  const margin = useLayoutMargin();
+  const margins = usePageMargins();
   const hidden = useHiddenChats();
   const actions = useHiddenChatActions();
   const { refresh } = hidden;
@@ -69,15 +70,15 @@ export function HiddenScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenChatRow}
       refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
-      style={styles.fill}
-      contentContainerStyle={styles.content}
+      style={[styles.fill, reach.frame]}
+      contentContainerStyle={[styles.content, reach.content]}
       ListEmptyComponent={empty}
       renderItem={({ item: entry }) => {
         const shell = hidden.shellByKey.get(entry.key);
         return (
           <ChatRow
             entry={entry}
-            margin={margin}
+            margins={margins}
             ground={MatterColors.groupedBackground}
             project={
               entry.item.projectKey ? hidden.projectByKey.get(entry.item.projectKey) : undefined

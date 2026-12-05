@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { useChatGround } from "../chatColors";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import {
@@ -28,8 +29,12 @@ export function CardSurface(props: {
   readonly style?: ViewStyle;
   readonly accessibilityLabel?: string;
 }) {
+  const card = useChatGround().card;
   return (
-    <View accessibilityLabel={props.accessibilityLabel} style={[styles.surface, props.style]}>
+    <View
+      accessibilityLabel={props.accessibilityLabel}
+      style={[styles.surface, { backgroundColor: card }, props.style]}
+    >
       {props.children}
     </View>
   );
@@ -142,7 +147,6 @@ export function CardSeparator(props: { readonly inset: number }) {
 
 const styles = StyleSheet.create({
   surface: {
-    backgroundColor: MatterColors.groupedCell,
     borderRadius: CARD_RADIUS,
     borderCurve: "continuous",
     padding: CARD_PADDING,

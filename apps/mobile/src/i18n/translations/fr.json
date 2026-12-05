@@ -13775,6 +13775,7 @@
   "28c764d192d6f933": "New Comment",
   "22ee2f212031762d": "Comment",
   "ba05a3976fb5cc66": "Save Image",
+  "cbc8c349c33c0b8b": "More",
   "f747c8b786a53648": "Automation",
   "4faff3377cba96cf": "Agent",
   "1476035356a7df84": "Queued",
@@ -13829,8 +13830,8 @@
   "e69a20cfb12babbf": "Background Work",
   "eb346502abd53ce2": "Share with a Guest",
   "9c1e0c6186a09eba": "Continue on Another Machine",
-  "cbc8c349c33c0b8b": "More",
   "0d765f52cb8612ee": ["Pull Request #", ["number"]],
+  "c367eebfba5f8a58": "Git",
   "b549063c5ec364d3": "Step",
   "0a00af34f16c12bb": "Unread chats inside",
   "d70be6c583b0c8c9": "Couldn’t Load Older Chats. Try Again.",
@@ -13879,6 +13880,7 @@
   "00080621ce71e9ba": "This model can't run right now. Choose another from the + menu.",
   "d362a48be09505f5": "Model Settings",
   "63fb55da2b0d1aa9": "Editing queued message",
+  "a1f7a78e42e70fae": "Touchez pour écrire · maintenez pour parler",
   "800b2c4ff37131b5": "Replying to yourself",
   "d988f15f95243a89": "Replying to Assistant",
   "a273098b7483ee8c": [["heading"], ": ", ["excerpt"]],
@@ -13902,13 +13904,72 @@
   "1f6035d71e9b6325": "Workspace",
   "8a630a7b74af33d2": "Voice Mode",
   "0f1909a227fab25a": "Talk with the agent hands-free",
+  "df86d0973b334280": "Needs your approval",
+  "cc1757e88a8e6d3a": "Has a question for you",
+  "dcac02b6c7eeaddd": "A guest is waiting for you",
+  "8f216c50a9505992": "A subagent needs you",
+  "bad20193c0b89c70": "Paused at its usage limit",
+  "6d9cc5dc17ec1e4c": "Plan ready for review",
+  "a69eb07b7056a217": "Couldn’t finish",
+  "35a2e5d9e760a1ec": ["Couldn’t finish: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Waiting on a subagent",
+        "other": ["Waiting on ", ["count"], " subagents"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Waiting on a command",
+        "other": ["Waiting on ", ["count"], " commands"]
+      }
+    ]
+  ],
+  "de5632f3f00ebeeb": "Waiting on background work",
+  "82c896231b8b85aa": "Queued",
+  "97ff97c0065ac4b0": "Wrapping up…",
+  "b527ec6eaaa39e38": "Responding…",
+  "1dfcbc07ff3fc952": [["provider"], " is responding…"],
+  "407b69add624f3c6": "Yesterday",
+  "8633e68150659596": "Needs you",
+  "a08721bc64102360": "Failed",
+  "8df4b9291943ee15": "In progress",
+  "8b8743073ad2d7dc": "Waiting",
+  "ecafcf3dce2ee7cc": "Unread",
   "5d951bbad16901a1": "Pinned",
   "385273b4f0f6e0ff": "Needs You",
   "923f23c203c37117": "Tasks",
+  "5988ef3694891356": "Masquer la barre latérale",
+  "42884144951b2a46": "Afficher la barre latérale",
   "eff12b7f4321bfb6": ["No chats in ", ["name"]],
   "b55d5143b6bcb77c": "Chats you start show up here.",
   "ffb59caa11c05df9": "Recents",
+  "729d809166cc796c": "Aucun projet",
+  "c758aff052095e12": "Loading Chats",
+  "acbb8843f4c3e6e7": "Not Connected",
+  "cd45752e932dccc5": "Your chats show up once a machine connects.",
+  "d429f423d759d6e4": "No Chats",
+  "f8919367fba3e7b4": ["Nothing in ", ["name"], "."],
+  "ca7992a9097a028a": "Nouvelle discussion",
   "30c41e21bd8c338b": "Search chats",
+  "7de5e681d2cb7dc4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " machine"],
+        "other": [["count"], " machines"]
+      }
+    ]
+  ],
+  "f4edc68cc02d9f3c": "Plus de discussions",
   "0c302dc2fe6fada0": ["Hey ", ["name"], ","],
   "439a52cb83ba20aa": "Hey there,",
   "cb8bd50d21b13260": "how can I help you today?",

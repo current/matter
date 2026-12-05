@@ -15,6 +15,7 @@ import { useServerConfigs } from "../../../../../state/entities";
 import { orchestrationEnvironment } from "../../../../../state/orchestration";
 import { useTurnItemDetail } from "../../../../../state/queries";
 import { useEnvironmentQuery } from "../../../../../state/query";
+import { useChatGround } from "../chatColors";
 import { ChatFoldBody } from "../ChatMotionHeight";
 import { chatWorkLabel } from "../chatWorkLabel";
 import { useChatTranscript } from "../ChatTranscriptContext";
@@ -404,7 +405,8 @@ function ToolDetail(props: {
 }
 
 function Well(props: { readonly children: ReactNode }) {
-  return <View style={styles.well}>{props.children}</View>;
+  const card = useChatGround().card;
+  return <View style={[styles.well, { backgroundColor: card }]}>{props.children}</View>;
 }
 
 function OutputText(props: { readonly text: string; readonly tone?: "red" }) {
@@ -441,7 +443,6 @@ const styles = StyleSheet.create({
   detail: { gap: 6 },
   files: { gap: 2 },
   well: {
-    backgroundColor: MatterColors.groupedCell,
     borderRadius: 12,
     borderCurve: "continuous",
     paddingHorizontal: 12,
