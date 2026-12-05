@@ -1,0 +1,586 @@
+/* Native Mac: secondary pages B (Bots, Claude Cloud, onboarding, standalone pages, account,
+   device panel, desktop dialogs), scoped under html[data-matter-native]. Builds on
+   native-pages.css (toolbar chips, content-unavailable) and native-panel.css (segmented track). */
+
+/* ======================================================================================
+   Bots: conversation tabs are one segmented control
+   ====================================================================================== */
+
+/* The right panel's tab track (native-panel.css): recessed, hugging its tabs, the open one raised. */
+html[data-matter-native] [data-bot-conversation-tabs] {
+  align-self: center;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--workspace-gutter-start, 16px));
+  margin-top: 10px;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--mnp-track);
+}
+/* The other tabs share the width and truncate their titles before the track scrolls, like Safari's
+   tab bar; the open one keeps its name. The track only scrolls once each is down to a few letters.
+   The metrics are the right panel's track (the kit has no tab-strip segmented control). */
+html[data-matter-native] [data-bot-conversation-tabs] > [role="tab"] {
+  flex-shrink: 1;
+  min-width: 5em;
+  height: 24px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  color: var(--mnp-ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: -0.003em;
+}
+html[data-matter-native] [data-bot-conversation-tabs] > [role="tab"][aria-selected="false"]:hover {
+  background: var(--mnp-hover);
+  color: var(--mnp-ink);
+}
+html[data-matter-native] [data-bot-conversation-tabs] > [role="tab"][aria-selected="true"] {
+  flex-shrink: 0;
+  background: var(--mnp-raised);
+  box-shadow: var(--mnp-raised-edge);
+  color: var(--mnp-ink);
+  font-weight: 500;
+}
+html[data-matter-native]
+  [data-bot-conversation-tabs]
+  > [role="tab"][aria-selected="true"]:focus-visible {
+  box-shadow:
+    var(--mnp-raised-edge),
+    inset 0 0 0 2px var(--mla-focus);
+}
+
+/* The badge and the Reconnect button beside the Bot's name keep their size, and the activity line
+   truncates within its share, so the name always keeps the larger part of the row. */
+html[data-matter-native] [data-bot-header-status] {
+  flex-shrink: 0;
+  max-width: 60%;
+}
+
+/* ======================================================================================
+   Grouped inset lists: device picker, permission checklist, MCP access levels
+   ====================================================================================== */
+
+html[data-matter-native] {
+  /* A row leads with a glyph tile; its text, and the hairline above it, start on the rail. */
+  --mnpa-tile: 32px;
+  --mnpa-gap: 12px;
+  --mnpa-row-x: 14px;
+  --mnpa-rail: calc(var(--mnpa-row-x) + var(--mnpa-tile) + var(--mnpa-gap));
+  /* Settings' icon tile (native-settings.css scopes its own to the Settings page). */
+  --mnpa-tile-fill: color-mix(in srgb, var(--foreground) 6%, transparent);
+  /* A group's fill: the composer card on a page. */
+  --mnpa-group: var(--mla-card);
+  --mnpa-group-radius: 13px;
+}
+html.dark[data-matter-native] {
+  --mnpa-tile-fill: rgb(255 255 255 / 8%);
+}
+/* In a dark dialog, alert or sheet the card would sit below its raised surface, so a group there
+   is a lighter tint of it instead, like the right panel's raised tab. */
+html.dark[data-matter-native]
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"]) {
+  --mnpa-group: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+/* ---------- Device panel: Settings' section headers over composer-card groups ---------- */
+
+html[data-matter-native] [data-matter-device-group-label] {
+  margin-block-end: 7px;
+  padding-inline: 2px;
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-device-group-label] > svg {
+  display: none;
+}
+
+html[data-matter-native] [data-matter-device-list] [data-slot="discovery-list"] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-device-row] {
+  gap: var(--mnpa-gap);
+  padding-inline: var(--mnpa-row-x);
+  border: 0;
+}
+/* Rows divide with inset hairlines on the text rail. */
+html[data-matter-native] [data-matter-device-row] + [data-matter-device-row] {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: var(--mnpa-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnpa-rail) - var(--mnpa-row-x)) 1px;
+}
+
+/* A narrow panel keeps the host name whole up to half the line (it is what tells devices on
+   different machines apart) and truncates the version and state after it, so the line never runs
+   under the row's buttons and the host never shrinks to a one-letter stub. */
+html[data-matter-native] [data-matter-device-host] {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+html[data-matter-native] [data-matter-device-state] {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The glyph sits on a tile, like a saved machine's row in Settings; a running device's tile
+   carries a green status dot. */
+html[data-matter-native] [data-matter-device-glyph] {
+  position: relative;
+  width: var(--mnpa-tile);
+  height: var(--mnpa-tile);
+  border: 0;
+  border-radius: 8px;
+  background: var(--mnpa-tile-fill);
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-matter-device-row="running"] [data-matter-device-glyph]::after {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--mnpa-group);
+  border-radius: 50%;
+  background: var(--success);
+  content: "";
+}
+
+html[data-matter-native] [data-matter-device-list] [data-variant="outline"] svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Stop is the media stop glyph, filled, so it never reads as a checkbox; the spinner that replaces
+   it while stopping keeps its own size and stroke. */
+html[data-matter-native] [data-matter-device-row] [data-size^="icon"] svg:not([role="status"]) {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+
+/* ---------- Permission checklist: one inset group, like Privacy & Security ---------- */
+
+html[data-matter-native] [data-matter-permission-checklist] {
+  overflow: hidden;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+/* Callers size the leading icon to the tile (size-8). */
+html[data-matter-native] [data-matter-permission-checklist] > * {
+  gap: var(--mnpa-gap);
+  margin: 0;
+  padding: 10px var(--mnpa-row-x);
+  border: 0;
+  border-radius: 0;
+}
+html[data-matter-native] [data-matter-permission-checklist] > * + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: var(--mnpa-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnpa-rail) - var(--mnpa-row-x)) 1px;
+}
+
+/* ---------- MCP access levels: a radio list, the picked row checked ---------- */
+
+html[data-matter-native] [data-slot="radio-group"]:has(> [data-matter-access-option]) {
+  --mnpa-access-x: 10px;
+  --mnpa-access-glyph: 16px;
+  /* The trailing check: its size and its inset from the row's end. */
+  --mnpa-check: 14px;
+  --mnpa-check-x: 12px;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+/* Selection is immediate, like a source list: upstream's fade would leave rows half tinted. */
+html[data-matter-native] [data-matter-access-option] {
+  position: relative;
+  align-items: center;
+  gap: var(--mnpa-gap);
+  min-height: 36px;
+  padding: 7px calc(var(--mnpa-check-x) + var(--mnpa-check) + var(--mnpa-gap)) 7px
+    var(--mnpa-access-x);
+  border: 0;
+  border-radius: 9px;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  transition: none;
+}
+/* Hairlines start on the text, past the glyph and its gap. */
+html[data-matter-native] [data-matter-access-option] ~ [data-matter-access-option]::before {
+  position: absolute;
+  top: 0;
+  right: var(--mnpa-access-x);
+  left: calc(var(--mnpa-access-x) + var(--mnpa-access-glyph) + var(--mnpa-gap));
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+/* A hovered or picked row hides the hairlines at its edges. Base UI renders each radio's hidden
+   <input> right after it, so the next row is two siblings on. */
+html[data-matter-native]
+  [data-matter-access-option]:is(:hover, [data-checked])
+  + input
+  + [data-matter-access-option]::before,
+html[data-matter-native] [data-matter-access-option]:is(:hover, [data-checked])::before {
+  opacity: 0;
+}
+/* In a dark sheet the kit fills upstream's bg-background rows (kit-overlays.css); a row here is
+   bare until hovered or picked. */
+html[data-matter-native]
+  [data-slot="radio-group"]
+  > [data-matter-access-option]:not([data-checked]) {
+  background: none;
+}
+html[data-matter-native] [data-matter-access-option]:hover:not([data-disabled], [data-checked]) {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-access-option][data-checked] {
+  background: color-mix(in srgb, var(--mk-accent) 11%, transparent);
+}
+html.dark[data-matter-native] [data-matter-access-option][data-checked] {
+  background: color-mix(in srgb, var(--mk-accent) 18%, transparent);
+}
+html[data-matter-native]
+  [data-matter-access-option][data-checked]
+  > svg:not([data-matter-access-check]) {
+  color: var(--mk-accent);
+}
+/* The picked row's trailing check, hidden outside Native Mac. */
+html[data-matter-native] [data-matter-access-check] {
+  position: absolute;
+  top: 50%;
+  right: var(--mnpa-check-x);
+  display: block;
+  width: var(--mnpa-check);
+  height: var(--mnpa-check);
+  translate: 0 -50%;
+  color: var(--mk-accent);
+}
+html[data-matter-native] [data-matter-access-option] > svg:not([data-matter-access-check]) {
+  width: var(--mnpa-access-glyph);
+  height: var(--mnpa-access-glyph);
+  margin-top: 0;
+}
+/* An option above an organisation's ceiling is unavailable: its reason stays, in tertiary ink. */
+html[data-matter-native] [data-matter-access-option][data-disabled] {
+  color: var(--mla-ink-3);
+  cursor: default;
+}
+html[data-matter-native] [data-matter-access-option][data-disabled] :is(svg, span) {
+  color: inherit;
+}
+html[data-matter-native] [data-matter-access-option]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+
+/* ---------- MCP app picker: Finder's icon selection ---------- */
+
+/* The picked app's icon sits on a soft backdrop and its name on an accent capsule. */
+html[data-matter-native] [data-matter-app-tile] {
+  gap: 6px;
+  border: 0;
+  background: none;
+}
+html[data-matter-native] [data-matter-app-tile]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-app-tile] > span {
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] {
+  background: none;
+}
+html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > img {
+  box-shadow:
+    0 0 0 1px var(--mk-line),
+    0 0 0 5px var(--mk-fill-hover);
+}
+/* "Something else…" picks like an access row: the accent's tint, no outline. */
+html[data-matter-native] [data-matter-app-other][aria-pressed="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mk-accent) 11%, transparent);
+  color: var(--mk-accent);
+}
+html.dark[data-matter-native] [data-matter-app-other][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mk-accent) 18%, transparent);
+}
+/* White on the accent, as the approvals' Allow button (native-mac.css). */
+html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
+  background: var(--mk-accent);
+  color: #fff;
+}
+
+/* ======================================================================================
+   Claude Cloud launch sheet: what blocks or shapes the launch is one inset group
+   ====================================================================================== */
+
+html[data-matter-native] [data-claude-cloud-eligibility] {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 12px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+html[data-matter-native] [data-claude-cloud-eligibility]:empty {
+  display: none;
+}
+html[data-matter-native] [data-matter-eligibility] {
+  --mnpa-eligibility-x: 12px;
+  /* A blocker's glyph is size-3.5 (ClaudeCloudModal.tsx); its text starts past it and the gap. */
+  --mnpa-eligibility-rail: calc(var(--mnpa-eligibility-x) + var(--spacing) * 3.5 + 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--mnpa-eligibility-x);
+}
+/* Rows divide on their leading edge, inset by the row padding at both ends. */
+html[data-matter-native] [data-matter-eligibility] + [data-matter-eligibility] {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: var(--mnpa-eligibility-x) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--mnpa-eligibility-x)) 1px;
+}
+/* Under a glyph-led row the divider starts on its text, as a list's does past its icons. */
+html[data-matter-native] [data-matter-eligibility] + [data-matter-eligibility="blocker"] {
+  background-position: var(--mnpa-eligibility-rail) 0;
+  background-size: calc(100% - var(--mnpa-eligibility-rail) - var(--mnpa-eligibility-x)) 1px;
+}
+/* A blocker keeps its red, on a tinted row; its glyph tops a wrapped line. */
+html[data-matter-native] [data-matter-eligibility="blocker"] {
+  align-items: flex-start;
+  background-color: color-mix(in srgb, var(--destructive) 7%, transparent);
+}
+
+/* ======================================================================================
+   Matter Connect onboarding: the devices to connect are one inset group
+   ====================================================================================== */
+
+/* Each row leads with its machine on a tile carrying the status dot, as a device row does, so the
+   name and its status line share the text rail and rows divide on it. */
+html[data-matter-native] [data-matter-onboarding-devices] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: var(--mnpa-group-radius);
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-row] {
+  padding: 10px var(--mnpa-row-x);
+  border-radius: 0;
+}
+html[data-matter-native]
+  [data-matter-onboarding-devices]
+  [data-matter-env-connect-row]
+  + [data-matter-env-connect-row] {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: var(--mnpa-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnpa-rail) - var(--mnpa-row-x)) 1px;
+}
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-text] {
+  display: grid;
+  grid-template-columns: var(--mnpa-tile) minmax(0, 1fr);
+  column-gap: var(--mnpa-gap);
+  align-items: center;
+}
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-title] {
+  display: contents;
+}
+/* The machine glyph (size-4) becomes the tile itself, drawn like a profile row's tile. */
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-icon] {
+  grid-area: 1 / 1 / 3 / 2;
+  padding: calc((var(--mnpa-tile) - var(--spacing) * 4) / 2);
+}
+/* The dot rides the tile's corner on a ring of the group's fill: its size-3 box
+   (ConnectionStatusDot.tsx) is centred on the tile, then moved out until its edge is 2px past the tile's. */
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-status-dot] {
+  z-index: 1;
+  grid-area: 1 / 1 / 3 / 2;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--mnpa-group);
+  --mnpa-dot-shift: calc(var(--mnpa-tile) / 2 - var(--spacing) * 3 / 2 + 2px);
+  translate: var(--mnpa-dot-shift) var(--mnpa-dot-shift);
+}
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-name] {
+  grid-area: 1 / 2;
+  align-self: end;
+}
+html[data-matter-native] [data-matter-onboarding-devices] [data-matter-env-connect-status] {
+  grid-area: 2 / 2;
+  align-self: start;
+}
+
+/* ======================================================================================
+   Guest link: the composer spans the timeline's column
+   ====================================================================================== */
+
+/* Upstream insets the composer 16px inside the content lane, narrower than the replies and cards
+   above it; it now shares their edges. The timeline's lane is the same max width inside the scroller's scrollbar gutters
+   (scrollbar-gutter on both edges), so the composer gives back exactly what those gutters take
+   from the lane at this width: all of a gutter once the window is narrower than the lane, none once
+   the lane is clamped with room for both gutters. */
+html[data-matter-native] [data-matter-guest-composer] {
+  --mnpa-guest-gutter: var(--app-scrollbar-width, 0px);
+  /* Assistant rows and their cards sit px-1 inside the lane (TimelineAssistantRows.tsx). */
+  --mnpa-guest-row-x: calc(var(--spacing) * 1);
+  padding-inline: calc(
+    var(--mnpa-guest-row-x) +
+      clamp(
+        0px,
+        var(--mnpa-guest-gutter) - (100% - var(--chat-content-max-width)) / 2,
+        var(--mnpa-guest-gutter)
+      )
+  );
+}
+
+/* ======================================================================================
+   Account pages (Matter Connect, mobile clients, T3 Chat): rows are one inset group
+   ====================================================================================== */
+
+html[data-matter-native] [data-matter-profile-list] {
+  --mnpa-profile-rail: 0px;
+  padding-inline: var(--mnpa-row-x);
+  border: 1px solid var(--mla-card-line);
+  border-radius: var(--mnpa-group-radius);
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-profile-list] > * {
+  border-block: 0;
+}
+/* Rows divide on the text rail (past the tile and its gap); a footer item such as the tunnel
+   meter, which has no tile, divides across the group. */
+html[data-matter-native] [data-matter-profile-list] > * + * {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: var(--mnpa-profile-rail) 0;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--mnpa-profile-rail)) 1px;
+}
+html[data-matter-native] [data-matter-profile-list="loading"],
+html[data-matter-native] [data-matter-profile-row] + [data-matter-profile-row] {
+  --mnpa-profile-rail: calc(var(--mnpa-tile) + var(--mnpa-gap));
+}
+html[data-matter-native] [data-matter-profile-list] :has(> [data-matter-profile-tile]) {
+  gap: var(--mnpa-gap);
+}
+html[data-matter-native]
+  :is([data-matter-profile-tile], [data-matter-onboarding-devices] [data-matter-env-connect-icon]) {
+  width: var(--mnpa-tile);
+  height: var(--mnpa-tile);
+  border: 0;
+  border-radius: 8px;
+  background: var(--mnpa-tile-fill);
+  color: var(--mla-ink-2);
+}
+/* Deregister's confirmation is recessed into its row rather than a card inside the card. Its text
+   stays on the row's text rail: the well bleeds back to the tile's edge and, at the end, to a
+   concentric inset from the group's edge, with its buttons on the row's own button edge. */
+html[data-matter-native] [data-matter-profile-confirm] {
+  --mnpa-confirm-end: 10px;
+  margin-inline: calc(-1 * var(--mnpa-gap)) calc(-1 * var(--mnpa-confirm-end));
+  padding: var(--mnpa-gap) var(--mnpa-confirm-end) var(--mnpa-gap) var(--mnpa-gap);
+  border: 0;
+  border-radius: calc(
+    var(--mnpa-group-radius) - 1px - (var(--mnpa-row-x) - var(--mnpa-confirm-end))
+  );
+  background: var(--mnp-well);
+  box-shadow: none;
+}
+
+/* ======================================================================================
+   Text on the content edge
+   ====================================================================================== */
+
+html[data-matter-native] {
+  /* A borderless text action's own padding (its Button keeps a 1px clear border). */
+  --mnpa-text-action-x: 10px;
+}
+/* A row of link or ghost actions under a page's content (agent sign-in's other ways in, the MCP
+   dialog's Manage access) takes back its padding and border, so its first label sits on the content
+   edge like the text above it; the hover fill reaches out past it. */
+html[data-matter-native] [data-matter-text-actions] {
+  margin-inline-start: calc(-1 * (var(--mnpa-text-action-x) + 1px));
+}
+html[data-matter-native]
+  :is(
+    [data-matter-text-actions] > [data-slot="button"],
+    [data-slot="button"][data-matter-text-actions]
+  ) {
+  padding-inline: var(--mnpa-text-action-x);
+}
+/* The MCP dialog's steps number on the content edge, like the paragraphs around them, and a long
+   step wraps under its own text rather than under its number. */
+html[data-matter-native] [data-matter-mcp-steps] {
+  padding-inline-start: 0;
+  list-style: none;
+  counter-reset: mnpa-step;
+}
+html[data-matter-native] [data-matter-mcp-step] {
+  display: grid;
+  grid-template-columns: 1.25em minmax(0, 1fr);
+  counter-increment: mnpa-step;
+}
+html[data-matter-native] [data-matter-mcp-step]::before {
+  content: counter(mnpa-step) ".";
+  font-variant-numeric: tabular-nums;
+}
+
+/* The pairing page's notes (supported methods, the host to add) are recessed wells whose text stays
+   on the page's text edge: the well bleeds out by its own padding. */
+html[data-matter-native] [data-matter-pair-note] {
+  --mnpa-note-x: 12px;
+  margin-inline: calc(-1 * var(--mnpa-note-x));
+  padding: var(--mnpa-note-x);
+  border: 0;
+  border-radius: 10px;
+  background: var(--mnp-well);
+  box-shadow: var(--mla-well-shadow);
+}
+/* Under the pairing form the note lines up with the fields above it instead, box on box. */
+html[data-matter-native] [data-matter-pair-note="field"] {
+  margin-inline: 0;
+}
+
+/* Out of tunnels: the warning glyph tops the title's line, as a banner's does, rather than centring
+   on a wrapped block. */
+html[data-matter-native] [data-matter-tunnel-limit] [data-slot="alert-icon"] {
+  align-self: flex-start;
+  height: 1lh;
+}
+
+/* ======================================================================================
+   Push buttons: a row's action in these lists is native-mac.css's push button
+   ====================================================================================== */
+
+html[data-matter-native]
+  :is(
+    [data-matter-device-list] [data-variant="outline"],
+    [data-matter-permission-checklist] [data-slot="button"]
+  ) {
+  gap: 5px;
+  padding-inline: 11px;
+}
+html[data-matter-native] [data-matter-device-list] [data-variant="outline"][data-size^="icon"] {
+  width: 24px;
+  padding-inline: 0;
+}

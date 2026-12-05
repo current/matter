@@ -225,16 +225,16 @@ export function MatterQuestionsCard({
     ...activeQuestion.options.map((option) => option.preview?.split("\n").length ?? 0),
   );
   const continueLabel = isResponding
-    ? gt("Sending…")
+    ? gt`Sending…`
     : isLast
-      ? gt("Submit", { $context: "button that sends the answers to the agent's questions" })
-      : gt("Continue", { $context: "button that goes to the next question" });
+      ? gt({ context: "button that sends the answers to the agent's questions" })`Submit`
+      : gt({ context: "button that goes to the next question" })`Continue`;
 
   return (
     <section
       data-matter-questions=""
       dir={promptDirection}
-      aria-label={asker ? gt("Questions from {title}", { title: asker.title }) : gt("Questions")}
+      aria-label={asker ? gt`Questions from ${{ title: asker.title }}` : gt`Questions`}
       aria-busy={isResponding || undefined}
     >
       <header data-matter-qp-header="">
@@ -251,19 +251,15 @@ export function MatterQuestionsCard({
           <span data-matter-qp-heading="" data-matter-qp-asker="">
             <span data-matter-qp-asker-kind="">
               {asker.sideChat
-                ? gt("Side chat asks", {
-                    $context: "heading of a side chat's questions shown in its parent chat",
-                  })
-                : gt("Subagent asks", {
-                    $context: "heading of a subagent's questions shown in its parent chat",
-                  })}
+                ? gt({ context: "heading of a side chat's questions shown in its parent chat" })`Side chat asks`
+                : gt({ context: "heading of a subagent's questions shown in its parent chat" })`Subagent asks`}
             </span>
             <span data-matter-qp-asker-title="" dir={textDirection(asker.title)}>
               {asker.title}
             </span>
           </span>
         ) : (
-          <span data-matter-qp-heading="">{gt("Questions")}</span>
+          <span data-matter-qp-heading="">{gt`Questions`}</span>
         )}
         {activeQuestion.header.trim().toLowerCase() !== "questions" ? (
           <span data-matter-qp-pill="" dir={textDirection(activeQuestion.header)}>
@@ -288,7 +284,7 @@ export function MatterQuestionsCard({
               />
             </div>
             {activeQuestion.multiSelect ? (
-              <p data-matter-qp-hint="">{gt("Select all that apply")}</p>
+              <p data-matter-qp-hint="">{gt`Select all that apply`}</p>
             ) : null}
             <div
               data-matter-qp-options=""
@@ -357,10 +353,10 @@ export function MatterQuestionsCard({
                     disabled={responseDisabled}
                     placeholder={
                       activeQuestion.options.length === 0
-                        ? gt("Type your answer…")
-                        : gt("Something else…")
+                        ? gt`Type your answer…`
+                        : gt`Something else…`
                     }
-                    aria-label={gt("Your own answer")}
+                    aria-label={gt`Your own answer`}
                     dir={textDirection(progress.customAnswer)}
                     autoComplete="off"
                     spellCheck
@@ -391,7 +387,7 @@ export function MatterQuestionsCard({
           <div data-matter-qp-stepper="">
             <button
               type="button"
-              aria-label={gt("Previous question")}
+              aria-label={gt`Previous question`}
               disabled={progress.questionIndex === 0 || isResponding}
               onClick={() => {
                 clearAutoAdvance(autoAdvanceTimerRef);
@@ -405,7 +401,7 @@ export function MatterQuestionsCard({
             </span>
             <button
               type="button"
-              aria-label={gt("Next question")}
+              aria-label={gt`Next question`}
               disabled={isLast || !progress.canAdvance || responseDisabled}
               onClick={handleAdvance}
             >
@@ -426,7 +422,7 @@ export function MatterQuestionsCard({
                 onDismiss(prompt.requestId);
               }}
             >
-              {gt("Skip", { $context: "button that dismisses the agent's questions" })}
+              {gt({ context: "button that dismisses the agent's questions" })`Skip`}
             </button>
           ) : null}
           <button

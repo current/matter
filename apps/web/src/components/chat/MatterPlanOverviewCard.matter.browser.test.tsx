@@ -1,7 +1,7 @@
 import "~/index.css";
 import "../../../../../matter/questions-plan.css";
 
-import { EnvironmentId, PlanId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, PlanId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -126,6 +126,45 @@ describe("MatterPlanOverviewCard", () => {
     await expect.element(screen.getByRole("button", { name: "Hide Plan" })).toBeVisible();
     await screen.getByRole("button", { name: "Download as markdown" }).click();
     expect(onDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a cited plan inside a citation source so the jump can land", async () => {
+    const messageId = MessageId.make("plan-row");
+    const request = {
+      key: "jump-1",
+      citation: {
+        version: 1 as const,
+        environmentId,
+        threadId: threadRef.threadId,
+        messageId,
+        text: "Wire auth middleware",
+        start: 0,
+        end: 20,
+        prefix: "",
+        suffix: "",
+      },
+      activationRef: { current: { scrolled: false, dismissed: false } },
+      onComplete: vi.fn(),
+    };
+    await using screen = await render(
+      card({
+        citationSource: {
+          messageId,
+          threadRef,
+          itemKey: "plan-row",
+          request,
+          listRef: { current: null },
+        },
+      }),
+    );
+    await expect
+      .element(screen.container.querySelector<HTMLElement>("[data-matter-plan-full]"))
+      .toHaveAttribute("data-open", "");
+    expect(
+      screen.container.querySelector(
+        '[data-matter-plan-full] [data-assistant-citation-source="plan-row"]',
+      ),
+    ).not.toBeNull();
   });
 
   it("opens the full plan dialog from the expand button", async () => {

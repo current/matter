@@ -54,16 +54,14 @@ export function TokenPicker({
             <SearchInput
               size="sm"
               value={query}
-              placeholder={gt("Search tokens")}
-              aria-label={gt("Search tokens")}
+              placeholder={gt`Search tokens`}
+              aria-label={gt`Search tokens`}
               onChange={(event) => setQuery(event.target.value)}
             />
           ) : null}
           {shown.length === 0 ? (
             <p className="py-2 text-center text-xs text-muted-foreground">
-              {tokens.length === 0
-                ? gt("This work has no color tokens yet.")
-                : gt("No tokens match.")}
+              {tokens.length === 0 ? gt`This work has no color tokens yet.` : gt`No tokens match.`}
             </p>
           ) : (
             <ul className="-mx-1 flex max-h-64 flex-col overflow-y-auto">

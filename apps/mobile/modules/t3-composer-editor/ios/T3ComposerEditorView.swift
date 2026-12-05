@@ -71,6 +71,41 @@ private final class ComposerContextAccessibilityElement: UIAccessibilityElement 
   }
 }
 
+/// While the editor has focus, a drag that starts in it selects text, so the stack's back gestures
+/// (iOS 26's full-screen one included) wait for this recognizer to fail instead of moving the page.
+private final class ComposerBackGestureBlocker: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
+  private weak var textView: UITextView?
+
+  init(textView: UITextView) {
+    self.textView = textView
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesEnded = false
+    delegate = self
+  }
+
+  override func shouldBeRequiredToFail(by otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+    var responder = textView?.next
+    while let current = responder {
+      if let navigation = current as? UINavigationController {
+        if otherGestureRecognizer === navigation.interactivePopGestureRecognizer { return true }
+        if #available(iOS 26.0, *),
+           otherGestureRecognizer === navigation.interactiveContentPopGestureRecognizer { return true }
+      }
+      responder = current.next
+    }
+    return false
+  }
+
+  func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    textView?.isFirstResponder == true
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+    true
+  }
+}
+
 private final class ComposerTextView: UITextView {
   private static let pastedImageDirectoryName = "t3-composer-paste"
   private static let stalePastedImageAge: TimeInterval = 60 * 60
@@ -508,6 +543,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private var fontSize: CGFloat = 14
   private var lineHeight: CGFloat = 20
   private var contentInsetVertical: CGFloat = 0
+  private var maxLines: CGFloat = 4
+  private var caretColor: UIColor?
   private var shouldAutoFocus = false
   private var didAutoFocus = false
   private var isReadOnly = false
@@ -549,7 +586,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     textView.backgroundColor = .clear
     textView.textContainerInset = .zero
     textView.textContainer.lineFragmentPadding = 0
-    textView.keyboardDismissMode = .interactive
+    // Scrolling a long draft must not drag the keyboard away; the feed above owns that gesture.
+    textView.keyboardDismissMode = .none
     textView.alwaysBounceVertical = false
     textView.showsVerticalScrollIndicator = true
     textView.adjustsFontForContentSizeCategory = true
@@ -599,6 +637,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     contextTap.cancelsTouchesInView = false
     contextTap.delegate = self
     textView.addGestureRecognizer(contextTap)
+    textView.addGestureRecognizer(ComposerBackGestureBlocker(textView: textView))
     addSubview(textView)
 
     placeholderLabel.numberOfLines = 0
@@ -694,14 +733,18 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       textView.layoutIfNeeded()
       if let offset = pendingContentOffset {
         let minY = -textView.adjustedContentInset.top
-        let maxY = max(minY, textView.contentSize.height - bounds.height + textView.adjustedContentInset.bottom)
+        let maxY = max(minY, textView.contentSize.height - textView.bounds.height + textView.adjustedContentInset.bottom)
         textView.setContentOffset(CGPoint(x: offset.x, y: min(maxY, max(minY, offset.y))), animated: false)
         pendingContentOffset = nil
       }
-      if needsSelectionReveal || (previousSize != bounds.size && textView.isFirstResponder) {
+      if needsSelectionReveal || (previousSize != textView.bounds.size && textView.isFirstResponder) {
         needsSelectionReveal = false
         if let selection = textView.selectedTextRange {
-          textView.scrollRectToVisible(textView.caretRect(for: selection.end), animated: false)
+          // Keep the caret's line inside the vertical inset, where a line rests when not scrolled.
+          let inset = textView.textContainerInset
+          let caret = textView.caretRect(for: selection.end)
+            .inset(by: UIEdgeInsets(top: -inset.top, left: 0, bottom: -inset.bottom, right: 0))
+          textView.scrollRectToVisible(caret, animated: false)
         }
       }
     }
@@ -812,9 +855,27 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     applyControlledDocument(force: true)
   }
 
+  func setMaxLines(_ maxLines: CGFloat) {
+    self.maxLines = max(1, maxLines)
+    lastContentSize = .zero
+    emitContentSizeIfNeeded()
+  }
+
+  func setCaretColor(_ hex: String) {
+    caretColor = UIColor(composerHex: hex)
+    applyTheme()
+  }
+
   func setContentInsetVertical(_ contentInsetVertical: CGFloat) {
     self.contentInsetVertical = contentInsetVertical
+    // Inside the text view, so scrolled text runs out to the field's edge.
     textView.textContainerInset = UIEdgeInsets(
+      top: contentInsetVertical,
+      left: 0,
+      bottom: contentInsetVertical,
+      right: 0
+    )
+    textView.verticalScrollIndicatorInsets = UIEdgeInsets(
       top: contentInsetVertical,
       left: 0,
       bottom: contentInsetVertical,
@@ -1201,6 +1262,9 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       .font: font,
       .foregroundColor: UIColor(composerHex: theme.text) ?? .label,
       .paragraphStyle: paragraph,
+      // A fixed line height puts its extra leading above the glyphs; centre them in the line as
+      // the placeholder label does, so typing doesn't drop the text.
+      .baselineOffset: max(0, (lineHeight - font.lineHeight) / 2),
     ]
   }
 
@@ -1223,7 +1287,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private func applyTheme() {
     textView.textColor = UIColor(composerHex: theme.text) ?? .label
     placeholderLabel.textColor = UIColor(composerHex: theme.placeholder) ?? .placeholderText
-    tintColor = UIColor.systemBlue
+    tintColor = caretColor ?? UIColor.systemBlue
   }
 
   private func emitTextChange() {
@@ -1349,7 +1413,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     // its current height can clip TextKit's laid-out line fragments.
     let fittedHeight = textView.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
       - textView.textContainerInset.top - textView.textContainerInset.bottom
-    let measuredHeight = min(lineHeight * 4, fittedHeight)
+    let measuredHeight = min(lineHeight * maxLines, fittedHeight)
     let width = fittedHeight <= lineHeight + 0.5
       ? textView.layoutManager.usedRect(for: textView.textContainer).width
       : 0

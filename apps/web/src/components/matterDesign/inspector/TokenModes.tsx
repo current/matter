@@ -6,7 +6,7 @@ import {
   type CanvasWork,
 } from "@t3tools/contracts";
 import { designTokenModes } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { MoonIcon, Settings2Icon, StarIcon, SunIcon, Trash2Icon } from "lucide-react";
 
 import { ensureLocalApi } from "~/localApi";
@@ -64,10 +64,13 @@ function TokenModesPopover({
     if (
       used > 0 &&
       !(await ensureLocalApi().dialogs.confirm(
-        gt(
-          "{count, plural, one {Delete “{name}” and its value in {count} token?} other {Delete “{name}” and its values in {count} tokens?}}",
-          { count: used, name: mode.name },
-        ),
+        gt`${plural(
+          { count: used },
+          {
+            one: part`Delete “${{ name: mode.name }}” and its value in ${{ count: used }} token?`,
+            other: part`Delete “${{ name: mode.name }}” and its values in ${{ count: used }} tokens?`,
+          },
+        )}`,
         { variant: "destructive" },
       ))
     )
@@ -79,7 +82,7 @@ function TokenModesPopover({
       <PopoverTrigger
         ref={popoverAnchorRef}
         render={
-          <IconButton label={gt("Edit modes")} tooltip={gt("Edit modes")} className="-me-1">
+          <IconButton label={gt`Edit modes`} tooltip={gt`Edit modes`} className="-me-1">
             <Settings2Icon />
           </IconButton>
         }
@@ -92,13 +95,13 @@ function TokenModesPopover({
         variant="solid"
       >
         <div className="flex w-64 flex-col gap-1.5">
-          <PopoverTitle className="mb-0.5">{gt("Modes")}</PopoverTitle>
+          <PopoverTitle className="mb-0.5">{gt`Modes`}</PopoverTitle>
           <ul className="flex flex-col gap-1.5">
             {modes.map((mode, index) => (
               <li key={mode.id} className="flex min-w-0 list-none items-center gap-1">
                 <div className="min-w-0 flex-1">
                   <TokenTextField
-                    ariaLabel={gt("Name of mode {name}", { name: mode.name })}
+                    ariaLabel={gt`Name of mode ${{ name: mode.name }}`}
                     value={mode.name}
                     onCommit={(text) => {
                       const label = text.trim();
@@ -108,20 +111,20 @@ function TokenModesPopover({
                 </div>
                 {index === 0 ? (
                   <span className="w-13 shrink-0 text-center text-2xs text-muted-foreground">
-                    {gt("Default", { $context: "the default design token mode" })}
+                    {gt({ context: "the default design token mode" })`Default`}
                   </span>
                 ) : (
                   <div className="flex w-13 shrink-0 justify-center gap-1">
                     <IconButton
-                      label={gt("Make {name} the default", { name: mode.name })}
-                      tooltip={gt("Make default")}
+                      label={gt`Make ${{ name: mode.name }} the default`}
+                      tooltip={gt`Make default`}
                       onClick={() => void apply([{ type: "default_mode", mode: mode.id }])}
                     >
                       <StarIcon />
                     </IconButton>
                     <IconButton
-                      label={gt("Delete mode {name}", { name: mode.name })}
-                      tooltip={gt("Delete mode")}
+                      label={gt`Delete mode ${{ name: mode.name }}`}
+                      tooltip={gt`Delete mode`}
                       onClick={() => void remove(mode)}
                     >
                       <Trash2Icon />
@@ -132,8 +135,8 @@ function TokenModesPopover({
             ))}
           </ul>
           <TokenTextField
-            ariaLabel={gt("New mode")}
-            placeholder={full ? gt("No more modes") : gt("New mode")}
+            ariaLabel={gt`New mode`}
+            placeholder={full ? gt`No more modes` : gt`New mode`}
             value=""
             disabled={full}
             onCommit={(text) => {
@@ -177,7 +180,7 @@ export function TokenModeSwitcher({
     >
       {fitsSegments(modes) ? (
         <SegmentedPicker<string>
-          ariaLabel={gt("Token mode")}
+          ariaLabel={gt`Token mode`}
           value={active}
           disabled={readOnly}
           options={modes.map((mode) => {
@@ -192,7 +195,7 @@ export function TokenModeSwitcher({
         />
       ) : (
         <InspectorSelect<string>
-          ariaLabel={gt("Token mode")}
+          ariaLabel={gt`Token mode`}
           value={active}
           disabled={readOnly}
           options={modes.map((mode) => ({ value: mode.id, label: mode.name }))}
@@ -228,7 +231,7 @@ export function TokenModeSelect({
   const modes = designTokenModes(work);
   return (
     <InspectorRow
-      label={gt("Mode", { $context: "the design token mode a page or frame uses" })}
+      label={gt({ context: "the design token mode a page or frame uses" })`Mode`}
       columns={1}
     >
       <InspectorSelect<string>

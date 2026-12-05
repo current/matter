@@ -20,7 +20,7 @@ export function PermissionChecklist({
   busy?: boolean;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-matter-permission-checklist="">
       {permissions.map((permission) => (
         <div key={permission.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
           {permission.icon}
@@ -53,7 +53,7 @@ export function PermissionContinueButton({
   const gt = useGT();
   return (
     <Button {...props} disabled={!ready || busy}>
-      {children ?? gt("Continue")}
+      {children ?? gt`Continue`}
     </Button>
   );
 }

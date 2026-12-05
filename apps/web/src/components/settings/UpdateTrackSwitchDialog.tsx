@@ -57,7 +57,7 @@ export function UpdateTrackSwitchDialog({
   const label = channelSwitchLabel(channel, m);
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogPopup>
+      <AlertDialogPopup data-matter-alert="">
         <AlertDialogHeader>
           <AlertDialogTitle>
             <T>
@@ -68,17 +68,12 @@ export function UpdateTrackSwitchDialog({
             {AsyncResult.isFailure(release)
               ? npmReleaseFailureMessage(release.cause, m)
               : AsyncResult.isSuccess(release)
-                ? gt(
-                    "Could not find the latest {label} release in this environment's npm registry.",
-                    {
-                      label,
-                    },
-                  )
-                : gt("Checking releases…")}
+                ? gt`Could not find the latest ${{ label }} release in this environment's npm registry.`
+                : gt`Checking releases…`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
+          <AlertDialogClose render={<Button variant="outline" data-mns-cancel="" />}>
             <T>Cancel</T>
           </AlertDialogClose>
         </AlertDialogFooter>
@@ -139,7 +134,7 @@ function SwitchPlan({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not switch to {label}", { label }),
+          title: gt`Could not switch to ${{ label }}`,
           description,
         }),
       );
@@ -173,15 +168,10 @@ function SwitchPlan({
                   !acceptsTrackSwitchRelease(downloadedVersion, release.channel, release.version)
                 ) {
                   reportError(
-                    gt("Could not install update"),
+                    gt`Could not install update`,
                     downloadedVersion === null
-                      ? gt("This app downloaded nothing, not {version} or newer.", {
-                          version: release.version,
-                        })
-                      : gt("This app downloaded {downloaded}, not {version} or newer.", {
-                          downloaded: downloadedVersion,
-                          version: release.version,
-                        }),
+                      ? gt`This app downloaded nothing, not ${{ version: release.version }} or newer.`
+                      : gt`This app downloaded ${{ downloaded: downloadedVersion }}, not ${{ version: release.version }} or newer.`,
                   );
                   return false;
                 }
@@ -195,7 +185,7 @@ function SwitchPlan({
       fail(
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt("An unexpected error occurred."),
+          : gt`An unexpected error occurred.`,
       );
     }
   };
@@ -204,21 +194,21 @@ function SwitchPlan({
     <UpdateEverythingDialog
       open
       onOpenChange={(open) => !open && !checking && onClose()}
-      title={gt("Switch to {label}?", { label })}
+      title={gt`Switch to ${{ label }}?`}
       version={release.version}
       providerCount={0}
       rows={everything.rows}
       notes={[
         ...(idle.note === null ? [] : [idle.note]),
         ...(crossesLocal && updatesOff
-          ? [gt("This app's updates are off here, so reinstall it yourself to switch.")]
+          ? [gt`This app's updates are off here, so reinstall it yourself to switch.`]
           : []),
         ...(switchesLocal && isMacPlatform(navigator.platform)
-          ? [gt("If T3 Code does not reopen after it restarts, open it again.")]
+          ? [gt`If T3 Code does not reopen after it restarts, open it again.`]
           : []),
       ]}
       restarts={everything.restarts}
-      confirmLabel={checking ? gt("Checking…") : gt("Switch to {label}", { label })}
+      confirmLabel={checking ? gt`Checking…` : gt`Switch to ${{ label }}`}
       busy={checking}
       disabledReason={switchesLocal && localBlocked !== null ? localBlocked : idle.disabledReason}
       onConfirm={() => void run()}

@@ -1,0 +1,147 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { LegendList } from "@legendapp/list/react-native";
+import { useGT } from "gt-react-native";
+import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
+
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { ShowMoreRow } from "../chats/ChatsListParts";
+import { useChatRowActions } from "../chats/chatRowActions";
+import { useChatsTimeline } from "../chats/useChatsTimeline";
+import { useMatterNavigation } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { archivedPageEntries } from "./archivedChats";
+import type { ArchivePagesParamList } from "./routes";
+
+/**
+ * Archived chats, newest first, as the Timeline's Archived section lists them: older ones page in
+ * from each machine with Show more. A swipe or long press unarchives one; Hidden chats are a row
+ * above, since a hidden chat is put away further still. Copy uses upstream's words: the rebrand
+ * reads "Settle" as Archive and "Archive" as Hide.
+ */
+export function ArchivedScreen() {
+  const gt = useGT();
+  const navigation = useMatterNavigation<ArchivePagesParamList>();
+  const openChat = useOpenChat();
+  const margin = useLayoutMargin();
+  const timeline = useChatsTimeline(undefined, { archivedOpen: true });
+  const { entries, archived, shellByKey, projectByKey } = timeline;
+  const { rows } = archivedPageEntries(entries);
+  const rowActions = useChatRowActions();
+  // Rows draw at full strength here (`archivedPageEntries`), but every one is archived.
+  const actionsFor: typeof rowActions.actionsFor = (thread, state) =>
+    rowActions.actionsFor(thread, { ...state, settled: true });
+  const open = (chat: ChatEntry) => {
+    const { environmentId, threadId } = chat.item.ref;
+    startOpeningEnvironmentThread(environmentId as EnvironmentId, threadId as ThreadId);
+    openChat({ environmentId, threadId });
+  };
+
+  return (
+    <View style={styles.fill}>
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={rows}
+        estimatedItemSize={66}
+        extraData={`${archived.loading}:${archived.failed}`}
+        recycleItems={false}
+        keyExtractor={(entry) => entry.key}
+        contentInsetAdjustmentBehavior="automatic"
+        onScrollBeginDrag={closeOpenChatRow}
+        style={styles.fill}
+        ListHeaderComponent={
+          <HiddenChatsRow
+            title={gt`Archived Chats`}
+            margin={margin}
+            onPress={() => navigation.navigate("Hidden")}
+          />
+        }
+        ListEmptyComponent={
+          timeline.loaded ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="archivebox"
+                title={gt`No Settled Chats`}
+                description={gt`Chats you settle wait here until you unsettle them.`}
+              />
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item: entry }) =>
+          entry.type === "more" ? (
+            <ShowMoreRow
+              hidden={entry.hidden}
+              loading={archived.loading}
+              failed={archived.failed}
+              margin={margin}
+              onPress={archived.showMore}
+            />
+          ) : (
+            <ChatRow
+              entry={entry}
+              margin={margin}
+              ground={MatterColors.groupedBackground}
+              project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+              selected={false}
+              onOpen={open}
+              shell={shellByKey.get(entry.key)}
+              actionsFor={actionsFor}
+              onAction={rowActions.run}
+            />
+          )
+        }
+      />
+    </View>
+  );
+}
+
+/** Hidden chats are put away further still: a row on the list's own edges, above the chats. */
+function HiddenChatsRow(props: {
+  readonly title: string;
+  readonly margin: number;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onPress}
+      style={[styles.hiddenRow, { paddingLeft: props.margin, paddingRight: props.margin }]}
+    >
+      {({ pressed }) => (
+        <>
+          {pressed ? (
+            <View
+              style={[StyleSheet.absoluteFill, { backgroundColor: PlatformColor("systemGray5") }]}
+            />
+          ) : null}
+          <View style={styles.hiddenGlyph}>
+            <MSymbol name="eye.slash" size={18} color="secondaryLabel" />
+          </View>
+          <MText style={styles.fill} numberOfLines={1}>
+            {props.title}
+          </MText>
+          <MSymbol name="chevron.right" size={13} weight="semibold" color="tertiaryLabel" />
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  hiddenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 44,
+    marginBottom: 16,
+  },
+  // The chat rows' icon column, so the title starts on their text edge.
+  hiddenGlyph: { width: 30, alignItems: "center" },
+  empty: { paddingTop: 80 },
+});

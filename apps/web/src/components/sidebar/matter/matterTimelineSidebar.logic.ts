@@ -1,3 +1,6 @@
+import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
+
 import type { MatterChildItem } from "./matterFinalSidebar.logic";
 import type { MatterThreadItem } from "./matterSidebar.logic";
 
@@ -39,20 +42,23 @@ export function activeSubagentsByParent(
 }
 
 /**
- * How many subagents, delegated tasks and cloud runs work or wait on you under each thread, at
- * any depth, for the row's count while they aren't nested under it.
+ * How many of each thread's own subagents, delegated tasks and cloud runs work or wait on you, for
+ * the row's count while they aren't nested under it: the same set its Whisper Pill lists, so a
+ * grandchild counts for its own parent, not every ancestor.
  */
 export function activeSubagentCounts(
   children: ReadonlyArray<MatterChildItem>,
-  cloudRuns: ReadonlyMap<string, ReadonlyArray<unknown>>,
+  cloudRuns: ReadonlyMap<string, ReadonlyArray<Pick<MatterCloudRun, "sourceThreadId">>>,
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const child of children) {
-    if (child.ancestorKey === child.key || !isActiveSubagent(child)) continue;
-    counts.set(child.ancestorKey, (counts.get(child.ancestorKey) ?? 0) + 1);
+    if (child.parentKey === null || !isActiveSubagent(child)) continue;
+    counts.set(child.parentKey, (counts.get(child.parentKey) ?? 0) + 1);
   }
   for (const [key, runs] of cloudRuns) {
-    if (runs.length > 0) counts.set(key, (counts.get(key) ?? 0) + runs.length);
+    const threadId = parseScopedThreadKey(key)?.threadId;
+    const own = runs.filter((run) => run.sourceThreadId === threadId).length;
+    if (own > 0) counts.set(key, (counts.get(key) ?? 0) + own);
   }
   return counts;
 }

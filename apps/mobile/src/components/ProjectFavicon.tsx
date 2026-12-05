@@ -248,12 +248,18 @@ function ProjectFaviconImage(props: {
           }
           cachePolicy={inlineFaviconUrl !== null ? "memory" : "memory-disk"}
           recyclingKey={faviconRequest.cacheKey}
-          accessibilityLabel={gt("{projectTitle} favicon", { projectTitle: props.projectTitle })}
+          accessibilityLabel={gt`${{ projectTitle: props.projectTitle }} favicon`}
           style={{
             width: props.size,
             height: props.size,
             borderRadius: props.size * 0.16,
-            ...(showImage ? {} : { position: "absolute" as const, opacity: 0 }),
+            // A favicon is drawn for a light page; dimmed a little in dark, a white one stops
+            // outshining the text beside it.
+            ...(showImage
+              ? themeAppearance === "dark"
+                ? { opacity: 0.82 }
+                : {}
+              : { position: "absolute" as const, opacity: 0 }),
           }}
           contentFit="contain"
           onLoad={() => {

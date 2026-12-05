@@ -65,12 +65,12 @@ function localStatusLabel(
   resolve: MessageResolver,
 ) {
   const seconds = restartSecondsLeft(run, now);
-  if (seconds !== null) return resolve(msg("restarts in {seconds}s", { seconds }));
+  if (seconds !== null) return resolve(msg`restarts in ${{ seconds }}s`);
   if (run.phase === "installing") return resolve(msg("restarting"));
   if (local?.status === "downloading") {
     return local.percent === null
       ? resolve(msg("downloading"))
-      : resolve(msg("downloading {percent}%", { percent: Math.floor(local.percent) }));
+      : resolve(msg`downloading ${{ percent: Math.floor(local.percent) }}%`);
   }
   return resolve(msg("restarts after the servers"));
 }
@@ -107,7 +107,7 @@ export function SidebarUpdateCapsule({
       : "@min-[12rem]/sidebar-update:block";
 
   const actionLabel =
-    view.action === "later" ? gt("Later") : view.action === "retry" ? gt("Retry") : gt("Dismiss");
+    view.action === "later" ? gt`Later` : view.action === "retry" ? gt`Retry` : gt`Dismiss`;
   const runAction = () => {
     if (view.action === "later") postponeUpdateRestart();
     else if (view.action === "retry") {
@@ -125,6 +125,7 @@ export function SidebarUpdateCapsule({
   return (
     <Popover>
       <div
+        data-matter-update-capsule-body={view.tone}
         className={cn(
           "relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-sidebar-control-surface text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
           restartSeconds === null
@@ -146,19 +147,29 @@ export function SidebarUpdateCapsule({
           }
         />
         <span
+          data-matter-update-capsule-label
           className={cn(
             "pointer-events-none relative hidden min-w-0 flex-1 truncate pl-3 text-xs transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
             expandedControlClassName,
           )}
         >
-          <span className={cn(view.tone === "failed" && "text-destructive")}>{view.label}</span>
+          <span
+            className={cn(view.tone === "failed" && "text-destructive")}
+            data-matter-update-capsule-name
+          >
+            {view.label}
+          </span>
           {view.slow ? (
-            <span className="text-warning tabular-nums"> {view.slow.elapsed}</span>
+            <span className="text-warning tabular-nums" data-matter-update-capsule-elapsed>
+              {" "}
+              {view.slow.elapsed}
+            </span>
           ) : null}
         </span>
         {view.action !== null ? (
           <button
             type="button"
+            data-matter-update-capsule-action
             className={cn(
               "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
               expandedControlClassName,
@@ -169,6 +180,7 @@ export function SidebarUpdateCapsule({
           </button>
         ) : null}
         <span
+          data-matter-update-capsule-icon
           className={cn(
             "pointer-events-none relative grid size-8 shrink-0 place-items-center",
             view.action !== null &&
@@ -179,13 +191,13 @@ export function SidebarUpdateCapsule({
               "rounded-full text-xs font-medium tabular-nums ring-1 ring-current/22 ring-inset",
           )}
         >
-          {restartSeconds !== null ? m(msg("{seconds}s", { seconds: restartSeconds })) : icon}
+          {restartSeconds !== null ? m(msg`${{ seconds: restartSeconds }}s`) : icon}
         </span>
       </div>
       <PopoverPopup side="top" align="end" padding="compact" width="sm">
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-xs" data-matter-update-run>
           {run.localVersion !== null ? (
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3" data-matter-update-run-row>
               <span>
                 <T>This app</T>
               </span>
@@ -194,7 +206,7 @@ export function SidebarUpdateCapsule({
               </span>
             </div>
           ) : onRestart ? (
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3" data-matter-update-run-row>
               <span>
                 <T>This app</T>
               </span>
@@ -204,7 +216,11 @@ export function SidebarUpdateCapsule({
             </div>
           ) : null}
           {machines.map(({ machine, status }) => (
-            <div key={machine.environmentId} className="flex min-w-0 flex-col">
+            <div
+              key={machine.environmentId}
+              className="flex min-w-0 flex-col"
+              data-matter-update-run-row
+            >
               <div className="flex items-center justify-between gap-3">
                 <span className="truncate">{machine.label}</span>
                 <span
@@ -225,7 +241,7 @@ export function SidebarUpdateCapsule({
             </div>
           ))}
           {view.action !== null ? (
-            <div className="mt-1 flex justify-end gap-1">
+            <div className="mt-1 flex justify-end gap-1" data-matter-update-run-actions>
               <Button size="xs" variant="outline" onClick={runAction}>
                 {actionLabel}
               </Button>

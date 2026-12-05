@@ -1,0 +1,97 @@
+import type { ScheduledTask, ScheduledTaskThreadMode } from "@t3tools/contracts";
+import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
+import { msg } from "gt-react-native";
+
+import type { MessageResolver } from "../../../../../i18n/messages";
+import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
+
+export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+export const WEEKDAYS = [1, 2, 3, 4, 5] as const;
+
+export const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
+  new_thread: msg("New Thread Each Run"),
+  fresh_session: msg("One Thread, Fresh Session"),
+  continue: msg("One Thread, Same Conversation"),
+};
+
+export const THREAD_MODES = ["new_thread", "fresh_session", "continue"] as const;
+
+// 2024-01-07 was a Sunday, so day index 0 to 6 maps onto Sunday to Saturday.
+export function weekdayLabel(index: number, locale: string, width: "short" | "long" = "short") {
+  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(
+    Date.UTC(2024, 0, 7 + index),
+  );
+}
+
+export function isWeekdays(weekdays: ReadonlyArray<number>): boolean {
+  const days = new Set(weekdays);
+  return days.size === 5 && WEEKDAYS.every((day) => days.has(day));
+}
+
+export function repeatLabel(
+  weekdays: ReadonlyArray<number>,
+  resolve: MessageResolver,
+  locale: string,
+): string {
+  const days = new Set(weekdays);
+  if (days.size === 7) return resolve(msg("Every Day"));
+  if (isWeekdays(weekdays)) return resolve(msg("Weekdays"));
+  return (
+    WEEK_DAYS.filter((day) => days.has(day))
+      .map((day) => weekdayLabel(day, locale))
+      .join(", ") || resolve(msg("Choose Days"))
+  );
+}
+
+// A stored wall time names no date or zone, so format it in UTC where nothing can shift it.
+export function formatTimeOfDay(value: string): string {
+  const [hours, minutes] = value.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
+  return new Date(Date.UTC(2000, 0, 1, hours ?? 9, minutes ?? 0)).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+// Native pickers read local hours, and 2000-01-01 has no DST change in any zone, unlike today.
+export function timeOfDayDate(value: string): Date {
+  const [hours, minutes] = value.split(":").map(Number);
+  const time = new Date(2000, 0, 1);
+  time.setHours(
+    Number.isInteger(hours) ? (hours ?? 9) : 9,
+    Number.isInteger(minutes) ? (minutes ?? 0) : 0,
+    0,
+    0,
+  );
+  return time;
+}
+
+export function timeOfDayFromDate(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+export function describeSchedule(
+  task: ScheduledTask,
+  timeZone: string | undefined,
+  resolve: MessageResolver,
+  locale: string,
+): string {
+  if (task.schedule.type === "webhook") return resolve(msg("On webhook"));
+  if (task.schedule.type === "once") {
+    const runAt = new Date(task.schedule.runAt);
+    return resolve(
+      msg`Once, ${{ date: runAt.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) }} at ${{ time: runAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}`,
+    );
+  }
+  if (task.schedule.type === "interval")
+    return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
+  const days = task.schedule.weekdays?.length
+    ? repeatLabel(task.schedule.weekdays, resolve, locale)
+    : resolve(msg("Every Day"));
+  const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
+  const time = formatTimeOfDay(task.schedule.timeOfDay);
+  return zone === undefined
+    ? resolve(msg`${{ days }} at ${{ time }}`)
+    : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
+}

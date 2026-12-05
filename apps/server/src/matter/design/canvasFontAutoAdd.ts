@@ -1,3 +1,4 @@
+import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
@@ -9,17 +10,26 @@ const MAX_FAMILIES_PER_WRITE = 4;
 
 /** Styles of these layers (and the frame's own, when asked), for a write's font check. */
 export function frameStyles(
-  frame: Pick<DesignFrame, "layers" | "style">,
+  frame: Pick<DesignFrame, "layers" | "style" | "breakpoints">,
   layerIds: Iterable<string> | "all",
   withFrame: boolean,
 ): string[] {
   const wanted = layerIds === "all" ? null : new Set(layerIds);
+  // Breakpoint overrides name fonts too.
   const styles = frame.layers.nodes.flatMap((node) =>
     node.type === "element" && (wanted === null || wanted.has(node.id))
-      ? [node.attributes.style ?? ""]
+      ? Object.entries(node.attributes).flatMap(([name, value]) =>
+          name === "style" || designBreakpointWidthOfAttribute(name) !== null ? [value] : [],
+        )
       : [],
   );
-  return withFrame ? [frame.style ?? "", ...styles] : styles;
+  return withFrame
+    ? [
+        frame.style ?? "",
+        ...(frame.breakpoints ?? []).flatMap((breakpoint) => breakpoint.style ?? []),
+        ...styles,
+      ]
+    : styles;
 }
 
 export type FontAutoAddResult = {

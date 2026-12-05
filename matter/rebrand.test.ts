@@ -2,7 +2,14 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rebrandCopy, rebrandSource, rebrandTerminologyText } from "./rebrand";
+import {
+  matterDesktopCopyPlugin,
+  matterRebrandPlugin,
+  rebrandCopy,
+  rebrandSource,
+  rebrandTerminologyText,
+  rewriteMessageTemplates,
+} from "./rebrand";
 import { rebrandTimelineServerText } from "../apps/web/src/components/chat/matterRebrandTimelineText";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
@@ -23,7 +30,24 @@ function walkSourceFiles(dir: string): string[] {
   return results;
 }
 
+function messageTemplateText(code: string, file: string, word: RegExp): string[] {
+  const texts: string[] = [];
+  if (!word.test(code)) return texts;
+  rewriteMessageTemplates(code, file, (text) => {
+    if (word.test(text)) texts.push(text);
+    return text;
+  });
+  return texts;
+}
+
 describe("matter/rebrand", () => {
+  it("rewrites before GT's compiler, whose transform is ordered pre and hashes message templates", () => {
+    const plugin = matterRebrandPlugin();
+    // Vite runs every order: "pre" transform before unordered ones, whatever `enforce` says.
+    expect(plugin.enforce).toBe("pre");
+    expect(plugin.transform).toMatchObject({ order: "pre" });
+  });
+
   it("rebrands product and project file names without breaking ids or GitHub App name", () => {
     expect(rebrandCopy("Open T3 Code and T3 Connect")).toBe("Open Matter and Matter Connect");
     expect(rebrandCopy("Install T3 Code for GitHub")).toBe("Install T3 Code for GitHub");
@@ -116,36 +140,121 @@ describe("matter/rebrand", () => {
     expect(archivedPanel).toContain("Hidden <RelativeTime timestamp={thread.archivedAt");
 
     const projectSettings = rebrandSource(
-      `gt("Archive", { $context: "verb, archives a project" }); gt("Unarchive");`,
+      `gt({ context: "verb, archives a project" })\`Archive\`; gt\`Unarchive\`;`,
       "/repo/apps/web/src/components/settings/ProjectSettingsPanel.tsx",
     );
     expect(projectSettings).toBe(
-      `gt("Archive", { $context: "verb, archives a project" }); gt("Unarchive");`,
+      `gt({ context: "verb, archives a project" })\`Archive\`; gt\`Unarchive\`;`,
     );
 
     const projectState = rebrandSource(
-      `gt("Archived", { $context: "project state" })`,
+      `gt({ context: "project state" })\`Archived\``,
       "/repo/apps/web/src/components/settings/SettingsScopeNotice.tsx",
     );
-    expect(projectState).toBe(`gt("Archived", { $context: "project state" })`);
+    expect(projectState).toBe(`gt({ context: "project state" })\`Archived\``);
 
     const zipViewer = rebrandSource(
-      `gt("Archive contents"); gt("Back to archive");`,
+      `gt\`Archive contents\`; gt\`Back to archive\`; msg("Archive");`,
       "/repo/apps/web/src/components/files/BinaryViewer.tsx",
     );
-    expect(zipViewer).toBe(`gt("Archive contents"); gt("Back to archive");`);
+    expect(zipViewer).toBe(`gt\`Archive contents\`; gt\`Back to archive\`; msg("Archive");`);
 
-    const designCopy = `gt("Archive", { $context: "section of archived design canvases" }); gt("Canvas archived"); <T>Restore this design from Archive to chat about it.</T>`;
+    const designCopy = `gt({ context: "section of archived design canvases" })\`Archive\`; gt\`Canvas archived\`; <T>Restore this design from Archive to chat about it.</T>`;
     expect(
       rebrandSource(designCopy, "/repo/apps/web/src/components/matterDesign/CanvasLibraryView.tsx"),
     ).toBe(designCopy);
 
     const streamAnimations = rebrandSource(
-      `name: msg("Rise & Settle", { $context: "streaming text animation" }),\ndescription: msg("New words settle in from a soft blur, with a caret", { $context: "streaming text animation" }),`,
+      `name: msg({ context: "streaming text animation" })\`Rise & Settle\`,\ndescription: msg({ context: "streaming text animation" })\`New words settle in from a soft blur, with a caret\`,`,
       "/repo/apps/web/src/matterStreamAnimation.ts",
     );
-    expect(streamAnimations).toContain('msg("Rise & Settle"');
-    expect(streamAnimations).toContain('msg("New words settle in from a soft blur, with a caret"');
+    expect(streamAnimations).toContain("`Rise & Settle`");
+    expect(streamAnimations).toContain("`New words settle in from a soft blur, with a caret`");
+  });
+
+  it("rewrites every GT v12 message form, never code in holes or keys", () => {
+    const path = "/repo/apps/web/src/hooks/showThreadUndoNotice.ts";
+    expect(rebrandSource("gt`Settle thread`; msg`Archive thread`;", path)).toBe(
+      "gt`Archive thread`; msg`Hide thread`;",
+    );
+    expect(
+      rebrandSource(
+        'gt({ context: "thread action" })`Archive`; msg({\n  context: "settle a thread",\n})`Settle`;',
+        path,
+      ),
+    ).toBe(
+      'gt({ context: "thread action" })`Hide`; msg({\n  context: "settle a thread",\n})`Archive`;',
+    );
+
+    const summary = `const SUMMARY = {
+  Settled: ({ count }: { count: number }) =>
+    msg\`Settled \${plural(
+      { count },
+      {
+        one: part\`\${{ count }} thread\`,
+        other: part\`\${{ count }} threads\`,
+      },
+    )}\`,
+  Archived: ({ count }: { count: number }) =>
+    msg\`Undid archive of \${plural({ count }, { one: "one thread", other: part\`\${{ count }} threads\` })}\`,
+};`;
+    const rewritten = rebrandSource(summary, path);
+    expect(rewritten).toContain("Settled: ({ count }");
+    expect(rewritten).toContain("msg`Archived ${plural(");
+    expect(rewritten).toContain("Archived: ({ count }");
+    expect(rewritten).toContain("msg`Undid hide of ${plural(");
+
+    expect(
+      rebrandSource(
+        'gt`${plural({ settled }, { "=0": "Nothing settled", one: part`${{ settled }} settled agent`, other: `Settled agents` })}`',
+        path,
+      ),
+    ).toBe(
+      'gt`${plural({ settled }, { "=0": "Nothing archived", one: part`${{ settled }} archived agent`, other: `Archived agents` })}`',
+    );
+    expect(
+      rebrandSource(
+        'gt`State: ${select({ state }, { settled: "Settled", archived: "Archived", other: "Unarchive" })}`',
+        path,
+      ),
+    ).toBe(
+      'gt`State: ${select({ state }, { settled: "Archived", archived: "Hidden", other: "Unhide" })}`',
+    );
+    expect(
+      rebrandSource(
+        'gt`Archived ${{ archivedAt: thread.archivedAt ?? "archived" }} by ${{ settled: settle("settled") }}`',
+        path,
+      ),
+    ).toBe(
+      'gt`Hidden ${{ archivedAt: thread.archivedAt ?? "archived" }} by ${{ settled: settle("settled") }}`',
+    );
+    expect(
+      rebrandSource(
+        'gt({ context: "project list" })`${plural({ count }, { one: "Archived project", other: part`${{ count }} archived` })}`',
+        path,
+      ),
+    ).toBe(
+      'gt({ context: "project list" })`${plural({ count }, { one: "Archived project", other: part`${{ count }} archived` })}`',
+    );
+    expect(rebrandSource("gt`Archived ${{ count }} projects`", path)).toBe(
+      "gt`Archived ${{ count }} projects`",
+    );
+
+    const code = [
+      "// A `gt` tag in a comment is not a message: `archive` stays.",
+      "const route = `/settings/archived`;",
+      "const label = css`archived`;",
+      'const status = settled ? "settled" : "archived";',
+    ].join("\n");
+    expect(rebrandSource(code, path)).toBe(code);
+  });
+
+  it("names the settings nav entry Hidden in both msg forms", () => {
+    const path = "/repo/apps/web/src/components/settings/settingsSearch.ts";
+    expect(
+      rebrandSource('const LABELS = {\n  "/settings/archived": msg`Archive`,\n};', path),
+    ).toContain('"/settings/archived": msg`Hidden`');
+    expect(rebrandSource("const LABELS = { other: msg`Archive` };", path)).toContain("msg`Hide`");
   });
 
   it("rebrands server-emitted timeline summaries, notices, and errors at display time", () => {
@@ -209,6 +318,9 @@ describe("matter/rebrand", () => {
             remaining.push(`${NodePath.relative(REPO_ROOT, file)}: ${text}`);
           }
         }
+        for (const text of messageTemplateText(transformed, file, /\bsettl/i)) {
+          remaining.push(`${NodePath.relative(REPO_ROOT, file)}: ${text}`);
+        }
         if (file.endsWith(".tsx")) {
           for (const match of transformed.matchAll(jsxT)) {
             const plain = match[1]!.replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, " ");
@@ -251,6 +363,11 @@ describe("matter/rebrand", () => {
             remaining.push(`${NodePath.relative(REPO_ROOT, file)}: ${match[1]!.slice(1, -1)}`);
           }
         }
+        for (const text of messageTemplateText(transformed, file, /\bT3\b/)) {
+          if (/\bT3\b/.test(stripAllowedExternalNames(text))) {
+            remaining.push(`${NodePath.relative(REPO_ROOT, file)}: ${text}`);
+          }
+        }
         if (file.endsWith(".tsx")) {
           for (const match of transformed.matchAll(jsxT)) {
             const plain = match[1]!.replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, " ");
@@ -263,5 +380,51 @@ describe("matter/rebrand", () => {
     }
 
     expect(remaining).toEqual([]);
+  });
+});
+
+describe("matter/rebrand desktop copy", () => {
+  const transformDesktop = (code: string, path: string) => {
+    const vitest = process.env.VITEST;
+    delete process.env.VITEST;
+    try {
+      return matterDesktopCopyPlugin().transform(code, path)?.code ?? code;
+    } finally {
+      process.env.VITEST = vitest;
+    }
+  };
+
+  it("rewrites msg templates, not the code around them", () => {
+    const path = "/repo/apps/desktop/src/window/DesktopApplicationMenu.ts";
+    expect(
+      transformDesktop(
+        'const dir = `T3 Code`; m(msg`T3 Code ${{ version: "T3 Code" }} is available.`); m(msg({ context: "quits T3 Code" })`Quit T3 Code`); m(msg("T3 Code could not start"));',
+        path,
+      ),
+    ).toBe(
+      'const dir = `T3 Code`; m(msg`Matter ${{ version: "T3 Code" }} is available.`); m(msg({ context: "quits T3 Code" })`Quit Matter`); m(msg("Matter could not start"));',
+    );
+
+    for (const file of ["window/DesktopApplicationMenu.ts", "backend/DesktopHomeOwner.ts"]) {
+      const source = NodePath.join(REPO_ROOT, "apps/desktop/src", file);
+      const transformed = transformDesktop(NodeFS.readFileSync(source, "utf8"), source);
+      expect(messageTemplateText(transformed, source, /\bT3 Code\b/)).toEqual([]);
+    }
+  });
+
+  it("names the desktop's own session Matter Desktop in Authorized clients", () => {
+    const path = NodePath.join(
+      REPO_ROOT,
+      "apps/desktop/src/backend/DesktopLocalEnvironmentAuth.ts",
+    );
+    const vitest = process.env.VITEST;
+    delete process.env.VITEST;
+    try {
+      const result = matterDesktopCopyPlugin().transform(NodeFS.readFileSync(path, "utf8"), path);
+      expect(result?.code).toContain('label: "Matter Desktop"');
+      expect(result?.code).not.toContain('"T3 Code Desktop"');
+    } finally {
+      process.env.VITEST = vitest;
+    }
   });
 });

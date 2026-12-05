@@ -67,10 +67,10 @@ export function PageSection() {
     void actions.setColor(page.id, color).finally(() => preview(null));
   };
   return (
-    <InspectorSection title={gt("Page")}>
+    <InspectorSection title={gt`Page`}>
       <ColorField
         value={page.color ?? themeColor}
-        ariaLabel={gt("Page color")}
+        ariaLabel={gt`Page color`}
         tokens={false}
         disabled={disabled}
         onPreview={(color) => preview(color)}
@@ -78,17 +78,15 @@ export function PageSection() {
           const next = pageColorOf(color);
           if (next && next !== page.color) save(next);
         }}
-        removeLabel={page.color ? gt("Use the theme's canvas color") : undefined}
+        removeLabel={page.color ? gt`Use the theme's canvas color` : undefined}
         onRemove={page.color ? () => save(null) : undefined}
       />
       {designWorkTokens(work).length > 0 || page.tokenMode !== undefined ? (
         <TokenModeSelect
           work={work}
           value={page.tokenMode ?? null}
-          inheritLabel={gt("Work mode ({mode})", {
-            mode: tokenModeName(designTokenModes(work), activeTokenMode(work)),
-          })}
-          ariaLabel={gt("Page token mode")}
+          inheritLabel={gt`Work mode (${{ mode: tokenModeName(designTokenModes(work), activeTokenMode(work)) }})`}
+          ariaLabel={gt`Page token mode`}
           disabled={disabled}
           onChange={(mode) => void actions.setTokenMode(page.id, mode)}
         />

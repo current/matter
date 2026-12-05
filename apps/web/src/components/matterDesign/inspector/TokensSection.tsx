@@ -72,8 +72,8 @@ function useNameProblem() {
   const gt = useGT();
   return (name: string, names: readonly string[], current: string | null = null): string | null => {
     if (!isTokenName(name))
-      return gt("Use letters, digits, - and _, starting with a letter: --brand.");
-    if (name !== current && names.includes(name)) return gt("A token with this name exists.");
+      return gt`Use letters, digits, - and _, starting with a letter: --brand.`;
+    if (name !== current && names.includes(name)) return gt`A token with this name exists.`;
     return null;
   };
 }
@@ -131,7 +131,7 @@ function AddTokenPopover({
       <PopoverTrigger
         ref={popoverAnchorRef}
         render={
-          <IconButton label={gt("Add token")} tooltip={gt("Add token")} className="-me-1">
+          <IconButton label={gt`Add token`} tooltip={gt`Add token`} className="-me-1">
             <PlusIcon />
           </IconButton>
         }
@@ -150,10 +150,10 @@ function AddTokenPopover({
             if (ready) void submit();
           }}
         >
-          <PopoverTitle className="mb-0.5">{gt("New token")}</PopoverTitle>
-          <FormRow label={gt("Name")}>
+          <PopoverTitle className="mb-0.5">{gt`New token`}</PopoverTitle>
+          <FormRow label={gt`Name`}>
             <TokenTextField
-              ariaLabel={gt("Token name")}
+              ariaLabel={gt`Token name`}
               placeholder="--brand"
               value={name}
               autoFocus
@@ -163,22 +163,22 @@ function AddTokenPopover({
               }}
             />
           </FormRow>
-          <FormRow label={gt("Value")}>
+          <FormRow label={gt`Value`}>
             <TokenTextField
-              ariaLabel={gt("Token value")}
+              ariaLabel={gt`Token value`}
               placeholder="#4f46e5"
               value={value}
               onDraft={setValue}
             />
           </FormRow>
-          <FormRow label={gt("Kind")}>
+          <FormRow label={gt`Kind`}>
             <InspectorSelect<CanvasTokenKind | "auto">
-              ariaLabel={gt("Token kind")}
+              ariaLabel={gt`Token kind`}
               value={kind}
               options={[
                 {
                   value: "auto",
-                  label: gt("Automatic · {kind}", { kind: m(KIND_LABELS[inferred]) }),
+                  label: gt`Automatic · ${{ kind: m(KIND_LABELS[inferred]) }}`,
                 },
                 ...CANVAS_TOKEN_KINDS.map((item) => ({ value: item, label: m(KIND_LABELS[item]) })),
               ]}
@@ -192,7 +192,7 @@ function AddTokenPopover({
           ) : null}
           <div className="flex justify-end pt-1.5">
             <Button type="submit" size="xs" disabled={!ready}>
-              {gt("Add token")}
+              {gt`Add token`}
             </Button>
           </div>
         </form>
@@ -246,8 +246,8 @@ function TokenRow({
     .map((item) => item.name);
   const variesLabel =
     ownModes.length > 0
-      ? gt("Has its own value in {modes}", { modes: ownModes.join(", ") })
-      : gt("Has its own value in other modes");
+      ? gt`Has its own value in ${{ modes: ownModes.join(", ") }}`
+      : gt`Has its own value in other modes`;
   return (
     <li className="list-none">
       <Popover
@@ -260,7 +260,7 @@ function TokenRow({
         <PopoverTrigger
           ref={popoverAnchorRef}
           disabled={disabled}
-          aria-label={gt("Edit {name}", { name: token.name })}
+          aria-label={gt`Edit ${{ name: token.name }}`}
           render={
             <button
               type="button"
@@ -309,12 +309,12 @@ function TokenRow({
         >
           <div className="flex w-64 flex-col gap-1.5">
             <PopoverTitle className="mb-0.5">
-              {gt("{kind} token", { kind: m(KIND_LABELS[token.kind]) })}
+              {gt`${{ kind: m(KIND_LABELS[token.kind]) }} token`}
               <span className="sr-only"> {token.name}</span>
             </PopoverTitle>
-            <FormRow label={gt("Name")}>
+            <FormRow label={gt`Name`}>
               <TokenTextField
-                ariaLabel={gt("Token name")}
+                ariaLabel={gt`Token name`}
                 value={token.name}
                 onCommit={(text) => {
                   const to = tokenNameOf(text);
@@ -328,9 +328,9 @@ function TokenRow({
                 }}
               />
             </FormRow>
-            <FormRow label={gt("Kind")}>
+            <FormRow label={gt`Kind`}>
               <InspectorSelect<CanvasTokenKind>
-                ariaLabel={gt("Token kind")}
+                ariaLabel={gt`Token kind`}
                 value={token.kind}
                 options={CANVAS_TOKEN_KINDS.map((item) => ({
                   value: item,
@@ -343,7 +343,7 @@ function TokenRow({
               index === 0 ? (
                 <FormRow key={item.id} label={item.name}>
                   <TokenTextField
-                    ariaLabel={gt("Token value")}
+                    ariaLabel={gt`Token value`}
                     leading={color ? swatch(item.id) : undefined}
                     value={color ? hexFieldText(token.value) : token.value}
                     onCommit={(text) => {
@@ -361,7 +361,7 @@ function TokenRow({
               ) : (
                 <FormRow key={item.id} label={item.name}>
                   <TokenTextField
-                    ariaLabel={gt("Token value in {mode}", { mode: item.name })}
+                    ariaLabel={gt`Token value in ${{ mode: item.name }}`}
                     leading={color ? swatch(item.id) : undefined}
                     placeholder={color ? hexFieldText(token.value) : token.value}
                     value={
@@ -399,7 +399,7 @@ function TokenRow({
                 }}
               >
                 <Trash2Icon aria-hidden />
-                {gt("Delete token")}
+                {gt`Delete token`}
               </Button>
             </div>
           </div>
@@ -444,8 +444,8 @@ export function TokensSection() {
   const importButton =
     work.projectId !== null && !readOnly ? (
       <IconButton
-        label={gt("Import tokens from the project")}
-        tooltip={gt("Import tokens from the project")}
+        label={gt`Import tokens from the project`}
+        tooltip={gt`Import tokens from the project`}
         disabled={importing}
         onClick={() => {
           setImporting(true);
@@ -458,7 +458,7 @@ export function TokensSection() {
   const libraryTokenCount = libraries.reduce((total, library) => total + library.tokens.length, 0);
   return (
     <InspectorSection
-      title={gt("Tokens")}
+      title={gt`Tokens`}
       empty={tokens.length === 0 && libraries.length === 0}
       disabled={readOnly}
       headerMenu={
@@ -494,13 +494,13 @@ export function TokensSection() {
         <SearchInput
           size="sm"
           value={query}
-          placeholder={gt("Search tokens")}
-          aria-label={gt("Search tokens")}
+          placeholder={gt`Search tokens`}
+          aria-label={gt`Search tokens`}
           onChange={(event) => setQuery(event.target.value)}
         />
       ) : null}
       {groups.length === 0 && tokens.length > 0 ? (
-        <p className="py-1 text-xs text-muted-foreground">{gt("No tokens match.")}</p>
+        <p className="py-1 text-xs text-muted-foreground">{gt`No tokens match.`}</p>
       ) : null}
       {groups.map((group) => {
         const open = searching || !collapsed.has(group.kind);

@@ -57,6 +57,7 @@ public final class T3KeyboardCommandsView: ExpoView {
       ),
       enabledCommand("toggleSidebar", input: "\\", modifiers: .command, action: #selector(handleToggleSidebar), title: "Toggle Sidebar"),
       enabledCommand("cycleHost", input: "h", modifiers: [.command, .shift], action: #selector(cycleHost), title: "Next Machine"),
+      enabledCommand("nextAttention", input: "u", modifiers: [.command, .shift], action: #selector(nextAttention), title: "Next Thread That Needs You"),
     ].compactMap { $0 }
     if isPad {
       commands += (1...9).compactMap { index in
@@ -158,6 +159,7 @@ public final class T3KeyboardCommandsView: ExpoView {
   @objc private func copyThreadReference() { emit("copyThreadReference") }
   @objc private func handleToggleSidebar() { emit("toggleSidebar") }
   @objc private func cycleHost() { emit("cycleHost") }
+  @objc private func nextAttention() { emit("nextAttention") }
 
   private func emit(_ command: String) {
     onCommand(["command": command])

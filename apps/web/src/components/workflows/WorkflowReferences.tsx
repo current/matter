@@ -64,7 +64,7 @@ export function WorkflowReferenceChip({
   readonly open: boolean;
   /** On a step, where the label is enough. */
   readonly small?: boolean;
-  readonly onOpen: () => void;
+  readonly onOpen: (opener: HTMLButtonElement) => void;
 }) {
   const label = workflowReferenceLabel(reference);
   const title = reference.title === label ? "" : reference.title;
@@ -74,12 +74,13 @@ export function WorkflowReferenceChip({
       type="button"
       aria-pressed={open}
       aria-label={name}
+      data-matter-ref-chip=""
       className={cn(
         "inline-flex min-w-0 max-w-72 cursor-pointer items-center gap-1.5 rounded-full border bg-card text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
         small ? "py-px ps-1.5 pe-2 text-2xs" : "py-0.5 ps-2 pe-2.5 text-xs",
         open ? "border-primary ring-1 ring-primary" : "border-border",
       )}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.currentTarget)}
     >
       <WorkflowReferenceMark reference={reference} />
       <span className="shrink-0 text-muted-foreground">{label}</span>

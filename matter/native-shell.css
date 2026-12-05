@@ -1,0 +1,24 @@
+/* Native Mac shell. Scrollbars: upstream's global ::-webkit-scrollbar rule (index.css) makes
+   Chromium draw classic bars that never hide and take 6px of layout. Any non-auto scrollbar-width
+   overrides those pseudo-elements, so on macOS every scroller gets the system's own overlay
+   scrollbar: hidden at rest, a thin thumb while scrolling, no width, and classic when System
+   Settings says "Show scroll bars: Always". It sits in the base layer so scrollers that set
+   their own scrollbar-width (none, thin) keep it, and skips iframes like upstream's rule (WebKit
+   resize loop). data-matter-mac comes from matter/shell.ts. */
+@layer base {
+  html[data-matter-native][data-matter-mac],
+  html[data-matter-native][data-matter-mac] :where(:not(iframe)) {
+    scrollbar-width: thin;
+  }
+}
+
+/* Overlay bars take no width, so nothing that reserves or masks a scrollbar lane (scroll fades,
+   Settings' header, the bot transcript's composer lane) should add 6px for one. The terminal
+   draws its own bar at upstream's width. */
+html[data-matter-native][data-matter-mac] {
+  --app-scrollbar-width: 0px;
+}
+
+html[data-matter-native][data-matter-mac] [role="scrollbar"] {
+  --app-scrollbar-width: 6px;
+}

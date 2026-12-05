@@ -13,7 +13,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { videoMimeType } from "@t3tools/shared/video";
 import { MessageCircleIcon, MousePointerClickIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { ComposerContextActionsContext } from "./composerContextActions";
 
@@ -232,7 +232,7 @@ function useUploadStatusSuffix(
 ): string | null {
   const gt = useGT();
   const progress = useAttachmentUploadProgress(key, upload);
-  if (upload?.status === "failed") return gt("upload failed");
+  if (upload?.status === "failed") return gt`upload failed`;
   return progress;
 }
 
@@ -280,7 +280,7 @@ function FileContextChip(props: {
   const { resolvedTheme } = useTheme();
   const needsReattach = composerFileNeedsReattach(props.record);
   const uploadSuffix = useUploadStatusSuffix(props.record.id, props.upload);
-  const suffix = needsReattach ? gt("attach again") : uploadSuffix;
+  const suffix = needsReattach ? gt`attach again` : uploadSuffix;
   const size = formatAttachmentSize(props.record.sizeBytes, messages);
   const isVideo = videoMimeType(props.record) !== null;
   return (
@@ -303,8 +303,8 @@ function FileContextChip(props: {
       suffix={suffix}
       accessibleLabel={
         isVideo && !needsReattach
-          ? gt("Preview video attachment, {name}, {size}", { name: props.record.name, size })
-          : gt("File attachment, {name}, {size}", { name: props.record.name, size })
+          ? gt`Preview video attachment, ${{ name: props.record.name }}, ${{ size }}`
+          : gt`File attachment, ${{ name: props.record.name }}, ${{ size }}`
       }
       onOpen={
         !needsReattach
@@ -314,9 +314,7 @@ function FileContextChip(props: {
       }
       tooltip={
         needsReattach
-          ? gt("{name} was not saved with this draft. Attach it again to send it.", {
-              name: props.record.name,
-            })
+          ? gt`${{ name: props.record.name }} was not saved with this draft. Attach it again to send it.`
           : attachmentTooltip(props.record, props.upload, messages)
       }
     />
@@ -374,36 +372,52 @@ function previewAnnotationTooltip(
   if (elements.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} element} other {{count} elements}}", {
-          count: elements.length,
-        }),
+        msg`${plural(
+          { count: elements.length },
+          {
+            one: part`${{ count: elements.length }} element`,
+            other: part`${{ count: elements.length }} elements`,
+          },
+        )}`,
       ),
     );
   }
   if (regions.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} region} other {{count} regions}}", {
-          count: regions.length,
-        }),
+        msg`${plural(
+          { count: regions.length },
+          {
+            one: part`${{ count: regions.length }} region`,
+            other: part`${{ count: regions.length }} regions`,
+          },
+        )}`,
       ),
     );
   }
   if (strokes.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} drawing} other {{count} drawings}}", {
-          count: strokes.length,
-        }),
+        msg`${plural(
+          { count: strokes.length },
+          {
+            one: part`${{ count: strokes.length }} drawing`,
+            other: part`${{ count: strokes.length }} drawings`,
+          },
+        )}`,
       ),
     );
   }
   if (styleChanges.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} style change} other {{count} style changes}}", {
-          count: styleChanges.length,
-        }),
+        msg`${plural(
+          { count: styleChanges.length },
+          {
+            one: part`${{ count: styleChanges.length }} style change`,
+            other: part`${{ count: styleChanges.length }} style changes`,
+          },
+        )}`,
       ),
     );
   }
@@ -414,7 +428,10 @@ function previewAnnotationTooltip(
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
   return (
-    <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
+    <div
+      className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3"
+      data-matter-context-card=""
+    >
       <div className="space-y-1">
         <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
         <div className="text-secondary-label text-2xs">
@@ -424,7 +441,10 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       </div>
       {comment.text.trim() ? <ChatMarkdown text={comment.text.trim()} cwd={undefined} /> : null}
       {comment.diff.trim() ? (
-        <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
+        <div
+          className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border"
+          data-matter-code-well=""
+        >
           <ReadOnlySourcePreview name="review.diff" text={comment.diff} />
         </div>
       ) : null}
@@ -467,15 +487,21 @@ function ComposerPreviewAnnotationDetails({
   const summary = previewAnnotationTooltip(annotation, m);
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div
+      className="overflow-hidden rounded-lg border border-border/70 bg-background/70"
+      data-matter-context-card=""
+    >
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
-          alt={gt("Annotated preview crop")}
+          alt={gt`Annotated preview crop`}
           className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
         />
       ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div
+          className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs"
+          data-matter-context-head=""
+        >
           <T>Screenshot unavailable</T>
         </div>
       )}
@@ -506,7 +532,7 @@ function UnresolvedContextChip(props: { label: string }) {
   return (
     <UnresolvedChip
       label={props.label}
-      tooltip={gt("This context is no longer available. Remove it or attach it again.")}
+      tooltip={gt`This context is no longer available. Remove it or attach it again.`}
     />
   );
 }

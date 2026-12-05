@@ -114,14 +114,14 @@ export function ColorPicker({
           disabled={disabled}
           label={
             space === "okhsv"
-              ? gt("Saturation and brightness, perceptual hue (right-click for classic)")
-              : gt("Saturation and brightness, classic hue (right-click for perceptual)")
+              ? gt`Saturation and brightness, perceptual hue (right-click for classic)`
+              : gt`Saturation and brightness, classic hue (right-click for perceptual)`
           }
           onChange={(s, v) => emit({ ...hsv, s, v })}
           onToggleSpace={switchSpace}
         />
         <VerticalSlider
-          label={gt("Alpha")}
+          label={gt`Alpha`}
           value={Math.round(color.a * 100)}
           max={100}
           disabled={disabled}
@@ -133,7 +133,7 @@ export function ColorPicker({
           onChange={(value) => emit(hsv, value / 100)}
         />
         <VerticalSlider
-          label={gt("Hue")}
+          label={gt`Hue`}
           value={Math.round(hsv.h)}
           max={360}
           disabled={disabled}
@@ -334,13 +334,11 @@ function CopyColorButton({ format, text }: { format: string; text: string }) {
     onError: (cause) =>
       toastManager.add({
         type: "error",
-        title: gt("Copy failed"),
+        title: gt`Copy failed`,
         description: cause.message,
       }),
   });
-  const label = isCopied
-    ? gt("Copied {value0}", { value0: format })
-    : gt("Copy as {format}", { format });
+  const label = isCopied ? gt`Copied ${{ value0: format }}` : gt`Copy as ${{ format }}`;
   return (
     <IconButton
       label={label}
@@ -388,7 +386,7 @@ function ColorDetails({
             render={
               <button
                 type="button"
-                aria-label={gt("Previous color, click to restore")}
+                aria-label={gt`Previous color, click to restore`}
                 disabled={disabled || !previous}
                 className="h-full flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 style={{ background: previous ? cssRgba(previous) : "transparent" }}
@@ -396,10 +394,10 @@ function ColorDetails({
               />
             }
           />
-          <TooltipPopup>{gt("Previous color, click to restore")}</TooltipPopup>
+          <TooltipPopup>{gt`Previous color, click to restore`}</TooltipPopup>
         </Tooltip>
         <span
-          aria-label={gt("New color")}
+          aria-label={gt`New color`}
           role="img"
           className="h-full flex-1"
           style={{ background: cssRgba(color) }}
@@ -418,10 +416,10 @@ function ColorDetails({
               />
             }
           >
-            {gt("Out of gamut")}
+            {gt`Out of gamut`}
           </TooltipTrigger>
           <TooltipPopup>
-            {gt("This color is outside sRGB and shows clipped. Click to keep the sRGB color.")}
+            {gt`This color is outside sRGB and shows clipped. Click to keep the sRGB color.`}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -475,7 +473,7 @@ function ColorTextField({
   return (
     <div className={cn(INSPECTOR_FIELD_CLASS_NAME, "pe-0.5")}>
       <input
-        aria-label={gt("Color value")}
+        aria-label={gt`Color value`}
         className={INSPECTOR_INPUT_CLASS_NAME}
         spellCheck={false}
         disabled={disabled}
@@ -507,8 +505,8 @@ function ColorTextField({
         <MenuTrigger
           render={
             <IconButton
-              label={gt("Color format")}
-              tooltip={gt("Color format")}
+              label={gt`Color format`}
+              tooltip={gt`Color format`}
               size="icon-micro"
               className="shrink-0"
               disabled={disabled}
@@ -529,7 +527,7 @@ function ColorTextField({
           >
             {COLOR_FORMATS.map((option) => (
               <MenuRadioItem closeOnClick key={option} value={option}>
-                {option === "hex" ? gt("Hex") : FORMAT_LABELS[option]}
+                {option === "hex" ? gt`Hex` : FORMAT_LABELS[option]}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>

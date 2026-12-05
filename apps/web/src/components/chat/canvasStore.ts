@@ -30,6 +30,7 @@ export interface ChatCanvasMeasurements {
   readonly maxChatWidth: number;
   readonly maxHtmlPreviewWidth: number;
   readonly minChatWidth: number;
+  readonly detailsCardWidth: number;
   readonly composerHeight: number;
   readonly timelineGutter: number;
   /** The find bar's box in canvas coordinates while it is shown. */
@@ -59,6 +60,7 @@ const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
+  detailsCardWidth: 280,
   composerHeight: 0,
   timelineGutter: 0,
   findBar: null,
@@ -84,6 +86,7 @@ const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) 
   a.maxChatWidth === b.maxChatWidth &&
   a.maxHtmlPreviewWidth === b.maxHtmlPreviewWidth &&
   a.minChatWidth === b.minChatWidth &&
+  a.detailsCardWidth === b.detailsCardWidth &&
   a.composerHeight === b.composerHeight &&
   a.timelineGutter === b.timelineGutter &&
   sameEdges(a.findBar, b.findBar);
@@ -150,6 +153,8 @@ export function resolveChatCanvasModel({
   const steadyPreferredDetailsCard = resolveThreadDetailsCardLayout({
     container,
     narrowestWidth,
+    width: measurements.detailsCardWidth,
+
     lane,
     frame: null,
     topInset: detailsCardTopInset,
@@ -163,6 +168,8 @@ export function resolveChatCanvasModel({
       ? resolveThreadDetailsCardLayout({
           container: { width: transition.endWidth, height: container.height },
           narrowestWidth: transition.endWidth,
+          width: measurements.detailsCardWidth,
+
           lane,
           frame: null,
           topInset: detailsCardTopInset,
@@ -177,6 +184,8 @@ export function resolveChatCanvasModel({
       ? resolveThreadDetailsCardLayout({
           container: { width: transition.startWidth, height: container.height },
           narrowestWidth: transition.startWidth,
+          width: measurements.detailsCardWidth,
+
           lane,
           frame: null,
           topInset: detailsCardTopInset,
@@ -222,6 +231,8 @@ export function resolveChatCanvasModel({
       ? resolveThreadDetailsCardLayout({
           container: { width: transition.endWidth, height: container.height },
           narrowestWidth: transition.endWidth,
+          width: measurements.detailsCardWidth,
+
           lane,
           frame: layout.frame,
           overlapsDetailsCard: layout.overlapsDetailsCard,
@@ -230,6 +241,8 @@ export function resolveChatCanvasModel({
       : resolveThreadDetailsCardLayout({
           container,
           narrowestWidth,
+          width: measurements.detailsCardWidth,
+
           lane,
           frame: layout.frame,
           overlapsDetailsCard: layout.overlapsDetailsCard,

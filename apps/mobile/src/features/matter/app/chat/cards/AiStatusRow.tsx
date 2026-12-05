@@ -1,0 +1,262 @@
+import { useAtomValue } from "@effect/atom-react";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import {
+  MATTER_AI_STATUS_PHASE_HOLD_MS,
+  type MatterAiStatusPhase,
+} from "@t3tools/client-runtime/matter/ai-status";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { SymbolView, type SFSymbol } from "expo-symbols";
+import { useGT, useMessages } from "gt-react-native";
+import { useEffect, useState } from "react";
+import { StyleSheet, View, type ColorValue } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  ReduceMotion,
+  withDelay,
+  withTiming,
+  type EntryExitAnimationFunction,
+} from "react-native-reanimated";
+
+import { useQuietThreadShell } from "../../../../../state/entities";
+import { environmentThreadDetails } from "../../../../../state/threads";
+import { useVisibleSecondClock } from "../../../../threads/use-visible-second-clock";
+import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
+import { MText } from "../../ui/MText";
+import { MatterColors } from "../../ui/tokens";
+import { ChatShell } from "../ChatMotionHeight";
+import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
+import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
+import { useWorkLane } from "./workLane";
+
+// A short push: the old phase lifts away, then the new one rises in under it, so the two words
+// never draw over each other.
+const PUSH = 5;
+const SWAP_OUT_MS = 130;
+const SWAP_IN_DELAY_MS = SWAP_OUT_MS;
+const SWAP_IN: EntryExitAnimationFunction = () => {
+  "worklet";
+  const timing = {
+    duration: 200,
+    easing: Easing.out(Easing.cubic),
+    reduceMotion: ReduceMotion.Never,
+  };
+  return {
+    initialValues: { opacity: 0, transform: [{ translateY: PUSH }] },
+    animations: {
+      opacity: withDelay(SWAP_IN_DELAY_MS, withTiming(1, timing)),
+      transform: [{ translateY: withDelay(SWAP_IN_DELAY_MS, withTiming(0, timing)) }],
+    },
+  };
+};
+const SWAP_OUT: EntryExitAnimationFunction = () => {
+  "worklet";
+  const timing = {
+    duration: SWAP_OUT_MS,
+    easing: Easing.out(Easing.quad),
+    reduceMotion: ReduceMotion.Never,
+  };
+  return {
+    initialValues: { opacity: 1, transform: [{ translateY: 0 }] },
+    animations: {
+      opacity: withTiming(0, timing),
+      transform: [{ translateY: withTiming(-PUSH, timing) }],
+    },
+  };
+};
+const REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
+// Each phase's glyph pulses once as it arrives; nothing loops for the length of a turn.
+const PULSE = { effect: { type: "pulse" }, repeating: false } as const;
+
+const PHASE_SYMBOLS: Record<Exclude<MatterAiStatusPhase, "input">, SFSymbol> = {
+  thinking: "brain",
+  searching: "magnifyingglass",
+  reading: "doc.text",
+  browsing: "globe",
+  editing: "pencil.line",
+  running: "terminal",
+  delegating: "person.2",
+  working: "gearshape",
+  writing: "text.cursor",
+  compacting: "arrow.down.right.and.arrow.up.left",
+  setup: "folder.badge.gearshape",
+};
+
+/**
+ * `value`, changing at most once per `holdMs`; a value that reverts within the hold never shows.
+ * A change `immediate` names shows at once (a request arriving, or the user answering it).
+ */
+function useHeldValue<T>(value: T, holdMs: number, immediate: (from: T, to: T) => boolean): T {
+  const [held, setHeld] = useState({ value, at: Number.NEGATIVE_INFINITY });
+  if (!Object.is(value, held.value) && immediate(held.value, value)) {
+    // oxlint-disable-next-line react/purity -- reads the clock only in the render-phase adjustment that shows a request change.
+    setHeld({ value, at: Date.now() });
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces against wall-clock time; the timer ends with the change.
+  useEffect(() => {
+    if (Object.is(value, held.value)) return;
+    const timer = setTimeout(
+      () => setHeld({ value, at: Date.now() }),
+      Math.max(0, held.at + holdMs - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [value, held, holdMs]);
+  return held.value;
+}
+
+/**
+ * The live turn's last line: what the agent is doing now and for how long, or "Needs your input"
+ * while a question or approval waits. It shows only while the chat works or waits on the user,
+ * unfolding as a turn starts and folding away, on the phase it last showed, once it ends.
+ */
+export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
+  const shell = useQuietThreadShell(props.thread);
+  // The request list the cards answer from, not the shell's flags, which lag an answer by a beat.
+  const requests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(props.thread));
+  const awaitingUser =
+    requests === null
+      ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
+      : requests.approvals.length > 0 || requests.userInputs.length > 0;
+  const working = threadRuntimeIsActive(shell?.runtime ?? null);
+  const live = shell !== null && (working || awaitingUser);
+  // From the send, not the run's start: a run that first prepares its workspace would count up,
+  // then start again from 0 once it began.
+  const startedAt = shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null;
+  // Kept while the row folds away, so it never redraws empty on its way out.
+  const [shown, setShown] = useState<{
+    readonly awaitingUser: boolean;
+    readonly startedAt: string | null;
+  } | null>(live ? { awaitingUser, startedAt } : null);
+  if (
+    live &&
+    (shown === null || shown.awaitingUser !== awaitingUser || shown.startedAt !== startedAt)
+  ) {
+    setShown({ awaitingUser, startedAt });
+  }
+  // The line a chat opens with is part of its first paint; one a later turn starts unfolds.
+  const [atRest, setAtRest] = useState(live);
+  if (shown === null) return null;
+  return (
+    // Folding away, it leaves its room to the rows above, so they don't settle as the turn ends.
+    <ChatShell
+      appear={!atRest}
+      open={live}
+      leavesRoom
+      onClosed={() => {
+        setShown(null);
+        setAtRest(false);
+      }}
+    >
+      <LiveStatus
+        thread={props.thread}
+        awaitingUser={shown.awaitingUser}
+        startedAt={shown.startedAt}
+        settling={!live}
+      />
+    </ChatShell>
+  );
+}
+
+function LiveStatus(props: {
+  readonly thread: ScopedThreadRef;
+  readonly awaitingUser: boolean;
+  readonly startedAt: string | null;
+  /** The turn ended: the row holds its last phase and time while it folds. */
+  readonly settling: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { reduced } = useMatterMotion();
+  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread));
+  const ticking = !props.awaitingUser && !props.settling && props.startedAt !== null;
+  const nowMs = toServerClock(props.thread.environmentId, useVisibleSecondClock(ticking));
+  const derived = chatAiStatusPhase(entries, { awaitingUser: props.awaitingUser, nowMs });
+  const held = useHeldValue(derived, MATTER_AI_STATUS_PHASE_HOLD_MS, chatAiStatusChangesAtOnce);
+  const [last, setLast] = useState(held);
+  if (!props.settling && last !== held) setLast(held);
+  const phase = props.settling ? last : held;
+  const label = m(MATTER_AI_STATUS_LABELS[phase]);
+  const seconds =
+    props.startedAt === null
+      ? null
+      : Math.max(0, Math.floor((nowMs - Date.parse(props.startedAt)) / 1000));
+  const elapsed =
+    seconds === null || phase === "input"
+      ? null
+      : seconds > 0
+        ? formatDuration(seconds * 1000, m)
+        : gt`${{ seconds: 0 }}s`;
+  const { glyph, lane, gap } = useWorkLane();
+  const swapIn = reduced ? REDUCED_IN : SWAP_IN;
+  const swapOut = reduced ? REDUCED_OUT : SWAP_OUT;
+  return (
+    // The row's own shell fades the first phase in; only later phases swap.
+    <LayoutAnimationConfig skipEntering>
+      <View
+        accessible
+        accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
+        style={[styles.row, { gap }]}
+      >
+        <View style={[styles.glyphLane, { width: lane, height: lane }]}>
+          <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
+            {phase === "input" ? (
+              <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
+            ) : (
+              <SymbolView
+                name={PHASE_SYMBOLS[phase]}
+                size={glyph}
+                tintColor={GLYPH_TINT as string}
+                // A native symbol effect, run once in Core Animation.
+                {...(reduced || props.settling ? {} : { animationSpec: PULSE })}
+                style={{ width: glyph, height: glyph }}
+              />
+            )}
+          </Animated.View>
+        </View>
+        <View style={styles.labelLane}>
+          {/* Sizes the lane at every text size; the visible labels swap over it. */}
+          <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.sizer}>
+            {label}
+          </MText>
+          <Animated.View
+            key={`label:${phase}`}
+            entering={swapIn}
+            exiting={swapOut}
+            style={styles.layer}
+          >
+            <MText
+              variant="subheadline"
+              weight="500"
+              numberOfLines={1}
+              color={phase === "input" ? "label" : "secondaryLabel"}
+            >
+              {label}
+            </MText>
+          </Animated.View>
+        </View>
+        {elapsed ? (
+          <Animated.View entering={swapIn} exiting={swapOut}>
+            <MText variant="footnote" color="secondaryLabel" tabular>
+              {elapsed}
+            </MText>
+          </Animated.View>
+        ) : null}
+      </View>
+    </LayoutAnimationConfig>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
+  glyphLane: { alignItems: "center", justifyContent: "center" },
+  layer: { ...StyleSheet.absoluteFill, justifyContent: "center" },
+  labelLane: { flex: 1, justifyContent: "center" },
+  sizer: { opacity: 0 },
+  dot: { alignSelf: "center", borderRadius: 99, backgroundColor: MatterColors.orange },
+});

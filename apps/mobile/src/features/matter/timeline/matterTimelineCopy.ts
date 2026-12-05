@@ -2,23 +2,23 @@ import type {
   MatterTimelineNeedsKind,
   MatterTimelineSectionKind,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
 import type { MatterTimelineRowInfo } from "./matterTimelineList";
 
-const SECTION_LABEL: Record<Exclude<MatterTimelineSectionKind, "month">, string> = {
-  needs: msg("Needs you", { $context: "thread list section, threads waiting on the user" }),
-  pinned: msg("Pinned", { $context: "thread list section" }),
-  working: msg("Active", {
-    $context: "thread list section, threads whose agents are working or waiting on background work",
-  }),
-  today: msg("Today", { $context: "thread list section" }),
-  yesterday: msg("Yesterday", { $context: "thread list section" }),
-  week: msg("Previous 7 days", { $context: "thread list section" }),
-  days30: msg("Previous 30 days", { $context: "thread list section" }),
-  snoozed: msg("Snoozed", { $context: "thread list section" }),
-  settled: msg("Settled", { $context: "thread list section, threads put away" }),
+const SECTION_LABEL: Record<Exclude<MatterTimelineSectionKind, "month">, string | Msg> = {
+  needs: msg({ context: "thread list section, threads waiting on the user" })`Needs you`,
+  pinned: msg({ context: "thread list section" })`Pinned`,
+  working: msg({
+    context: "thread list section, threads whose agents are working or waiting on background work",
+  })`Active`,
+  today: msg({ context: "thread list section" })`Today`,
+  yesterday: msg({ context: "thread list section" })`Yesterday`,
+  week: msg({ context: "thread list section" })`Previous 7 days`,
+  days30: msg({ context: "thread list section" })`Previous 30 days`,
+  snoozed: msg({ context: "thread list section" })`Snoozed`,
+  settled: msg({ context: "thread list section, threads put away" })`Settled`,
 };
 
 export function matterTimelineSectionLabel(
@@ -39,42 +39,44 @@ export function matterTimelineSectionLabel(
   ).format(new Date(section.monthStartMs));
 }
 
-const NEEDS_LABEL: Record<MatterTimelineNeedsKind, string> = {
-  approval: msg("Approval", { $context: "a thread is waiting for the user to approve an action" }),
-  input: msg("Question", { $context: "a thread is waiting for the user to answer a question" }),
-  limited: msg("Usage limit", { $context: "a thread stopped at its provider's usage limit" }),
-  subagent: msg("Subagent", { $context: "one of a thread's subagents is waiting for the user" }),
-  request: msg("Guest", { $context: "a guest of a thread is waiting for its owner" }),
+const NEEDS_LABEL: Record<MatterTimelineNeedsKind, string | Msg> = {
+  approval: msg({ context: "a thread is waiting for the user to approve an action" })`Approval`,
+  input: msg({ context: "a thread is waiting for the user to answer a question" })`Question`,
+  limited: msg({ context: "a thread stopped at its provider's usage limit" })`Usage limit`,
+  subagent: msg({ context: "one of a thread's subagents is waiting for the user" })`Subagent`,
+  request: msg({ context: "a guest of a thread is waiting for its owner" })`Guest`,
 };
 
 const STATE_LABEL = {
-  failed: msg("Failed", { $context: "thread status" }),
-  running: msg("Working", { $context: "a thread's agent is running now" }),
-  background: msg("Waiting", {
-    $context: "a thread's agent resumes by itself once its background work ends",
-  }),
+  failed: msg({ context: "thread status" })`Failed`,
+  running: msg({ context: "a thread's agent is running now" })`Working`,
+  background: msg({
+    context: "a thread's agent resumes by itself once its background work ends",
+  })`Waiting`,
+  quiet: msg({ context: "thread status, the agent has sent nothing" })`No activity`,
 } as const;
 
-/** The state named at a row's right edge; idle rows name none. */
+/**
+ * The state named at a row's right edge; idle rows name none. A working run whose agent has gone
+ * quiet says No activity, as desktop's Timeline does.
+ */
 export function matterTimelineStateLabel(
   info: Pick<MatterTimelineRowInfo, "tone" | "needsKind">,
   resolve: MessageResolver,
+  quietFor: string | null = null,
 ): string | null {
   switch (info.tone) {
     case "needs":
       return resolve(NEEDS_LABEL[info.needsKind ?? "request"]);
-    case "failed":
     case "running":
+      return resolve(STATE_LABEL[quietFor === null ? "running" : "quiet"]);
+    case "failed":
     case "background":
       return resolve(STATE_LABEL[info.tone]);
     case "idle":
       return null;
   }
 }
-
-const NEEDS_YOU_REASON = msg("Needs you: {reason}");
-const BRANCH = msg("Branch {branch}");
-const PULL_REQUEST = msg("Pull request #{number}");
 
 /** What a screen reader hears for a row: everything its two lines show. */
 export function matterTimelineRowAccessibilityLabel(
@@ -85,25 +87,26 @@ export function matterTimelineRowAccessibilityLabel(
     readonly providerName: string | null;
     readonly pinned: boolean;
     readonly hasQueuedMessages: boolean;
+    /** How long a working run has been quiet, which then stands for its elapsed time. */
+    readonly quietFor?: string | null;
   },
   resolve: MessageResolver,
 ): string {
   const { info } = input;
-  const state = matterTimelineStateLabel(info, resolve);
+  const quietFor = input.quietFor ?? null;
+  const state = matterTimelineStateLabel(info, resolve, quietFor);
   return [
     input.title,
-    info.tone === "needs" && state !== null ? resolve(NEEDS_YOU_REASON, { reason: state }) : state,
-    info.tone === "idle" && info.unread
-      ? resolve(msg("Unread", { $context: "thread status" }))
-      : null,
-    input.timeText || null,
-    input.pinned ? resolve(msg("Pinned", { $context: "thread is pinned" })) : null,
+    info.tone === "needs" && state !== null ? resolve(msg`Needs you: ${{ reason: state }}`) : state,
+    info.tone === "idle" && info.unread ? resolve(msg({ context: "thread status" })`Unread`) : null,
+    (quietFor ?? input.timeText) || null,
+    input.pinned ? resolve(msg({ context: "thread is pinned" })`Pinned`) : null,
     info.projectName,
     input.providerName,
-    info.branchLabel === null ? null : resolve(BRANCH, { branch: info.branchLabel }),
+    info.branchLabel === null ? null : resolve(msg`Branch ${{ branch: info.branchLabel }}`),
     info.pullRequestNumber === null
       ? null
-      : resolve(PULL_REQUEST, { number: info.pullRequestNumber }),
+      : resolve(msg`Pull request #${{ number: info.pullRequestNumber }}`),
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
   ]
     .filter((part) => part !== null && part !== "")

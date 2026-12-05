@@ -20,8 +20,8 @@ export const WORKSPACE_TAB_LABELS = {
   ...NAVIGATION_TAB_LABELS,
   ...(Platform.OS === "ios"
     ? {
-        threads: msg("Chats", { $context: "navigation tab, list of chat threads" }),
-        pullRequests: msg("PRs", { $context: "navigation tab, pull requests" }),
+        threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
+        pullRequests: msg({ context: "navigation tab, pull requests" })`PRs`,
       }
     : {}),
 };
@@ -32,6 +32,7 @@ export const NAVIGATION_TAB_ICONS = {
   issues: "git.issue",
   workflows: "point.3.connected.trianglepath.dotted",
   usage: "chart.bar.xaxis",
+  tasks: "checklist",
 } as const satisfies Readonly<Record<NavigationTab, AppSymbolName>>;
 
 export function useNavigationTabOrder() {
@@ -51,6 +52,8 @@ export function useHiddenNavigationTabs() {
       ? resolveHiddenNavigationTabs(saved?.hiddenNavigationTabs)
       : []),
     sharedSlotAbsentee(selected, saved?.sharedSlotTab),
+    // Android's native tab bar has no Tasks glyph yet.
+    ...(Platform.OS === "android" ? (["tasks"] as const) : []),
   ];
 }
 

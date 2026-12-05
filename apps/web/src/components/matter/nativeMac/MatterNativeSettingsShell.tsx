@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mla-*` classes come from matter/native-mac.css, which loads outside Tailwind. */
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, SearchIcon, XIcon } from "lucide-react";
@@ -32,7 +32,11 @@ import { useSettingsSectionPrefetch } from "../../settings/useSettingsSectionPre
 import { useCloseAppModal } from "../../sidebar/mainAppLocation";
 import { SidebarInset } from "../../ui/sidebar";
 import type { ReactNode } from "react";
-import { NATIVE_SECTION_ICONS, NATIVE_SECTION_SUBTITLES } from "./nativeSettingsCopy";
+import {
+  NATIVE_DETAIL_PAGE_COPY,
+  NATIVE_SECTION_ICONS,
+  NATIVE_SECTION_SUBTITLES,
+} from "./nativeSettingsCopy";
 
 // Same layers MatterInsetPage leaves Escape to.
 const ESCAPE_LAYER_SELECTOR =
@@ -79,6 +83,18 @@ export function MatterNativeSettingsShell({
   const closeAppModal = useCloseAppModal();
   const router = useRouter();
   const pageRef = useRef<HTMLElement>(null);
+  // Marks the sidebar wrapper for native-mac.css rather than `:has(> [data-mla-settings])`, which
+  // made the wrapper a :has() anchor: a sidebar toggle or panel slide restyled the whole page.
+  const attachPage = (page: HTMLElement | null) => {
+    pageRef.current = page;
+    const host = page?.parentElement;
+    if (!host) return;
+    host.dataset.matterSettingsHost = "";
+    return () => {
+      pageRef.current = null;
+      delete host.dataset.matterSettingsHost;
+    };
+  };
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [openerArea] = useState(() =>
     document.activeElement instanceof HTMLElement
@@ -146,10 +162,16 @@ export function MatterNativeSettingsShell({
   }, []);
 
   const titlePath = isSettingsPath(pathname) ? pathname : null;
+  const detailCopy = NATIVE_DETAIL_PAGE_COPY[pathname];
+  const subtitle = titlePath ? NATIVE_SECTION_SUBTITLES[titlePath] : detailCopy?.subtitle;
+  const parentPath = DETAIL_PAGE_PARENTS[pathname];
+  const backLabel = parentPath
+    ? gt`Back to ${{ section: m(SETTINGS_SECTION_LABELS[parentPath]) }}`
+    : undefined;
 
   return (
     <SidebarInset
-      ref={pageRef}
+      ref={attachPage}
       data-matter-inset-page=""
       data-mla-settings=""
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
@@ -159,19 +181,31 @@ export function MatterNativeSettingsShell({
         <div
           ref={surfaceRef}
           role="region"
-          aria-label={gt("Settings")}
+          aria-label={gt`Settings`}
           data-app-modal=""
           tabIndex={-1}
           className="mla-pane"
         >
           <header className="mla-pane-head">
+            {parentPath ? (
+              <Link
+                to={parentPath}
+                className="mla-pane-back"
+                aria-label={backLabel}
+                title={backLabel}
+              >
+                <ChevronLeftIcon aria-hidden />
+              </Link>
+            ) : null}
             <div className="mla-pane-titles">
               <h1 className="mla-pane-title">
-                {titlePath ? m(SETTINGS_SECTION_LABELS[titlePath]) : breadcrumb}
+                {titlePath
+                  ? m(SETTINGS_SECTION_LABELS[titlePath])
+                  : detailCopy
+                    ? m(detailCopy.title)
+                    : breadcrumb}
               </h1>
-              {titlePath ? (
-                <p className="mla-pane-subtitle">{m(NATIVE_SECTION_SUBTITLES[titlePath])}</p>
-              ) : null}
+              {subtitle ? <p className="mla-pane-subtitle">{m(subtitle)}</p> : null}
             </div>
             {actions ? <div className="mla-pane-actions">{actions}</div> : null}
           </header>
@@ -186,7 +220,7 @@ export function MatterNativeSettingsShell({
 function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBack: () => void }) {
   const gt = useGT();
   const m = useMessages();
-  const navArea = workspaceAreaProps("settings-nav", 0, gt("Settings sections"));
+  const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
@@ -302,8 +336,8 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
               setActiveIndex(0);
             }}
             onKeyDown={onSearchKeyDown}
-            placeholder={gt("Search settings")}
-            aria-label={gt("Search settings")}
+            placeholder={gt`Search settings`}
+            aria-label={gt`Search settings`}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={isSearching && results.length > 0}
@@ -318,7 +352,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
             <button
               type="button"
               className="mla-nav-search-clear"
-              aria-label={gt("Clear settings search")}
+              aria-label={gt`Clear settings search`}
               onClick={() => {
                 clear();
                 searchRef.current?.focus();
@@ -341,7 +375,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
             <div
               id="mla-search-results"
               role="listbox"
-              aria-label={gt("Settings search results")}
+              aria-label={gt`Settings search results`}
               className="mla-nav-list"
             >
               {results.map((item, index) => {

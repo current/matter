@@ -55,9 +55,9 @@ function ChatTabStatus({ threadRef, active }: { threadRef: ScopedThreadRef; acti
   const shell = useQuietThreadShell(threadRef);
   const waiting =
     shell?.hasPendingApprovals || shell?.pendingSubagentRequest === "approval"
-      ? gt("Needs approval")
+      ? gt`Needs approval`
       : shell?.hasPendingUserInput || shell?.pendingSubagentRequest === "user_input"
-        ? gt("Needs input")
+        ? gt`Needs input`
         : null;
   const running = shell !== null && threadRuntimeIsActive(shell.runtime);
   const [wasRunning, setWasRunning] = useState(running);
@@ -77,11 +77,11 @@ function ChatTabStatus({ threadRef, active }: { threadRef: ScopedThreadRef; acti
       />
     );
   if (running)
-    return <Spinner size="xs" tone="muted" aria-label={gt("Working")} data-canvas-chat-status="" />;
+    return <Spinner size="xs" tone="muted" aria-label={gt`Working`} data-canvas-chat-status="" />;
   return unread ? (
     <span
       role="img"
-      aria-label={gt("Unread reply")}
+      aria-label={gt`Unread reply`}
       className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
       data-canvas-chat-status="unread"
     />
@@ -174,10 +174,10 @@ export function CanvasSidePanel({
 
   const layersShortcut = canvasShortcutLabelFor({ id: "show-layers" });
   const tabs: ReadonlyArray<readonly [CanvasSideTab, string, string | null]> = [
-    ["chat", gt("Chat", { $context: "design panel tab" }), null],
-    ["layers", gt("Layers"), layersShortcut],
-    ["components", gt("Components"), null],
-    ["comments", gt("Comments"), null],
+    ["chat", gt({ context: "design panel tab" })`Chat`, null],
+    ["layers", gt`Layers`, layersShortcut],
+    ["components", gt`Components`, null],
+    ["comments", gt`Comments`, null],
   ];
   return (
     <aside
@@ -188,7 +188,7 @@ export function CanvasSidePanel({
     >
       <div
         role="tablist"
-        aria-label={gt("Design panels")}
+        aria-label={gt`Design panels`}
         className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2"
       >
         {tabs.map(([value, label, shortcut]) => {
@@ -248,7 +248,7 @@ export function CanvasSidePanel({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label={gt("Resize the panel")}
+        aria-label={gt`Resize the panel`}
         aria-valuenow={width}
         aria-valuemin={MIN_WIDTH}
         aria-valuemax={MAX_WIDTH}

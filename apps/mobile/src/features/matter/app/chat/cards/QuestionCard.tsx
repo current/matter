@@ -1,0 +1,592 @@
+import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
+import { part, plural, useGT } from "gt-react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from "react-native";
+
+import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
+import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
+import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
+import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
+import {
+  deriveMatterQuestionProgress,
+  matterOptionKeyLabel,
+  shouldShowQuestionTopicPill,
+} from "../../../cards/matterQuestions";
+import { ChatSwap } from "../ChatMotionHeight";
+import { useChatThread } from "../ChatThreadContext";
+import { useChatTranscript } from "../ChatTranscriptContext";
+import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import {
+  MatterColors,
+  MatterSpace,
+  useAccessibilityTextSize,
+  useMatterGlyphScale,
+  useMatterTint,
+  useMatterTintFill,
+  useMatterTintOnFill,
+} from "../../ui/tokens";
+import { CardHeader, CardNote, CardRow, CardSeparator, CardSurface } from "./cardSurface";
+import type { MatterChatCardProps } from "./index";
+import { useOperateAccess } from "./operateAccess";
+import { SettledRow } from "./SettledRow";
+
+type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
+
+const SINGLE_SELECT_ADVANCE_MS = 200;
+
+/** An agent's questions: answerable while they wait, then one line with what was picked. */
+export function QuestionCard(props: MatterChatCardProps) {
+  const item = props.entry.item;
+  if (item.type !== "user_input_request") return null;
+  return <QuestionTurnItem item={item} />;
+}
+
+function QuestionTurnItem(props: { readonly item: QuestionItem }) {
+  // The light pending list decides; only the waiting set mounts the answering hooks.
+  const active = useSelectedThreadPendingRequests()?.userInputs[0];
+  const pending = active?.requestId === props.item.requestId;
+  return (
+    <ChatSwap swapKey={pending ? "pending" : "settled"}>
+      {pending ? <PendingQuestions /> : <SettledQuestions item={props.item} />}
+    </ChatSwap>
+  );
+}
+
+/** The chat's first waiting question set; the footer draws it when no turn item carries it. */
+export function PendingQuestions() {
+  const gt = useGT();
+  const scale = useMatterGlyphScale();
+  // At accessibility sizes the letter sits above its answer, so long words keep the full width.
+  const stacked = useAccessibilityTextSize();
+  const tint = useMatterTint();
+  const thread = useChatThread();
+  const transcript = useChatTranscript();
+  const requests = useSelectedThreadRequests();
+  const access = useOperateAccess(transcript.environmentId);
+  const input = requests.activePendingUserInput;
+  const requestId = input?.requestId ?? null;
+  const [step, setStep] = useState({ requestId, index: 0 });
+  const [failedRequestId, setFailedRequestId] = useState<string | null>(null);
+  // The hook clears the drafts once an answer goes out; the card keeps showing what was picked
+  // until it folds into its settled line.
+  const [submitted, setSubmitted] = useState<{
+    readonly requestId: string;
+    readonly drafts: typeof requests.activePendingUserInputDrafts;
+  } | null>(null);
+  // Answered or skipped stays locked until the request leaves the pending list: the hook clears
+  // the drafts on success, which would otherwise bring Submit back for a second send.
+  const sent = useRequestAnswer(thread, requestId) !== null;
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearAdvance = () => {
+    if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
+    advanceTimer.current = null;
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pending auto-advance timer must not outlive the card
+  useEffect(
+    () => () => {
+      if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
+    },
+    [],
+  );
+  if (input === null || requestId === null) return null;
+
+  const progress = deriveMatterQuestionProgress(
+    input.questions,
+    submitted?.requestId === requestId ? submitted.drafts : requests.activePendingUserInputDrafts,
+    step.requestId === requestId ? step.index : 0,
+  );
+  const question = progress.activeQuestion;
+  const responding = requests.respondingUserInputId === requestId;
+  const live = input.responseCapability !== "not_resumable";
+  const disabled = !live || access !== "granted" || responding || sent;
+  const goTo = (index: number) => {
+    clearAdvance();
+    selectionHaptic();
+    setStep({ requestId, index });
+  };
+  const canContinue =
+    !disabled &&
+    (progress.isLastQuestion
+      ? requests.activePendingUserInputAnswers !== null
+      : progress.canAdvance);
+
+  const submit = async () => {
+    clearAdvance();
+    if (!canContinue) return;
+    if (!progress.isLastQuestion) {
+      goTo(progress.questionIndex + 1);
+      return;
+    }
+    setFailedRequestId(null);
+    setSubmitted({ requestId, drafts: requests.activePendingUserInputDrafts });
+    const result = await requests.onSubmitUserInput();
+    if (result?._tag === "Failure") {
+      errorHaptic();
+      setSubmitted(null);
+      setFailedRequestId(requestId);
+    } else if (result) {
+      markRequestAnswered(thread, requestId, "answered");
+      successHaptic();
+    } else setSubmitted(null);
+  };
+
+  const select = (value: string) => {
+    if (!question || disabled) return;
+    selectionHaptic();
+    requests.onSelectUserInputOption(requestId, question, value);
+    if (question.multiSelect || progress.isLastQuestion) return;
+    clearAdvance();
+    const next = progress.questionIndex + 1;
+    advanceTimer.current = setTimeout(() => {
+      advanceTimer.current = null;
+      setStep((current) =>
+        current.requestId === requestId ? { requestId, index: next } : current,
+      );
+    }, SINGLE_SELECT_ADVANCE_MS);
+  };
+
+  const title =
+    progress.total > 1
+      ? gt`${{ count: progress.total }} Questions`
+      : gt({ context: "card title, the agent asks the user" })`Question`;
+  const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
+  const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
+
+  return (
+    <CardSurface>
+      <CardHeader
+        symbol="questionmark"
+        tint={tint}
+        title={title}
+        caption={topic}
+        trailing={
+          progress.total > 1 ? (
+            <QuestionStepper
+              index={progress.questionIndex}
+              total={progress.total}
+              onPrevious={progress.isFirstQuestion ? null : () => goTo(progress.questionIndex - 1)}
+              onNext={
+                progress.isLastQuestion || !progress.canAdvance
+                  ? null
+                  : () => goTo(progress.questionIndex + 1)
+              }
+            />
+          ) : null
+        }
+      />
+      {question ? (
+        <>
+          <SelectableMarkdownText
+            markdown={question.question}
+            textStyle={transcript.markdownStyle}
+            {...transcript.links}
+          />
+          {question.multiSelect ? (
+            <MText variant="footnote" color="secondaryLabel">
+              {gt`Select all that apply.`}
+            </MText>
+          ) : null}
+          <View>
+            {question.options.map((option, index) => {
+              const value = option.value ?? option.label.trim();
+              const selected = isPendingUserInputOptionSelected(
+                question,
+                progress.activeDraft,
+                value,
+              );
+              const description =
+                option.description && option.description !== option.label
+                  ? option.description
+                  : null;
+              return (
+                <View key={`${question.id}:${value}`}>
+                  {index > 0 ? <CardSeparator inset={letterInset} /> : null}
+                  <CardRow
+                    accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
+                    accessibilityLabel={
+                      description ? `${option.label}, ${description}` : option.label
+                    }
+                    selected={selected}
+                    disabled={disabled}
+                    onPress={() => select(value)}
+                    style={stacked ? styles.stackedRow : undefined}
+                  >
+                    {stacked ? (
+                      // The trailing column is gone at these sizes, so the check joins the key.
+                      <View style={styles.keyLine}>
+                        <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                        {selected ? (
+                          <MSymbol
+                            name="checkmark"
+                            size={15 * scale}
+                            weight="semibold"
+                            tintColor={tint}
+                          />
+                        ) : null}
+                      </View>
+                    ) : (
+                      <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                    )}
+                    <View style={stacked ? styles.stackedText : styles.optionText}>
+                      <MText variant="body">{option.label}</MText>
+                      {description ? (
+                        <MText variant="footnote" color="secondaryLabel">
+                          {description}
+                        </MText>
+                      ) : null}
+                    </View>
+                    {selected && !stacked ? (
+                      <MSymbol
+                        name="checkmark"
+                        size={15 * scale}
+                        weight="semibold"
+                        tintColor={tint}
+                      />
+                    ) : null}
+                  </CardRow>
+                </View>
+              );
+            })}
+            {question.allowCustomAnswer !== false ? (
+              <>
+                {question.options.length > 0 ? <CardSeparator inset={letterInset} /> : null}
+                <CustomAnswerRow
+                  key={`${requestId}:${question.id}`}
+                  letter={matterOptionKeyLabel(question.options.length)}
+                  value={progress.customAnswer}
+                  active={progress.usingCustomAnswer}
+                  stacked={stacked}
+                  disabled={disabled}
+                  onChange={(text) =>
+                    requests.onChangeUserInputCustomAnswer(requestId, question.id, text)
+                  }
+                />
+              </>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+      {!live ? (
+        <CardNote>
+          {gt`The agent that asked has stopped. Stop or restart the chat to continue.`}
+        </CardNote>
+      ) : access === "denied" ? (
+        <CardNote>{gt`This connection can't answer questions.`}</CardNote>
+      ) : access === "connecting" ? (
+        <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
+      ) : null}
+      <View style={styles.actions}>
+        {input.dismissible ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={gt`Tells the agent you won't answer`}
+            disabled={disabled}
+            hitSlop={8}
+            onPress={() => {
+              clearAdvance();
+              selectionHaptic();
+              setFailedRequestId(null);
+              void requests.onDismissUserInput().then((result) => {
+                if (result?._tag === "Success") markRequestAnswered(thread, requestId, "answered");
+                else if (result?._tag === "Failure") {
+                  errorHaptic();
+                  setFailedRequestId(requestId);
+                }
+              });
+            }}
+            style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
+          >
+            <MText variant="body" style={{ color: tint }}>
+              {gt({ context: "button, declines to answer the agent's questions" })`Skip`}
+            </MText>
+          </Pressable>
+        ) : null}
+        <View style={styles.flex} />
+        <SubmitButton
+          title={
+            sent
+              ? gt({ context: "an answer that reached the agent" })`Sent`
+              : responding
+                ? gt`Sending…`
+                : progress.isLastQuestion
+                  ? gt({ context: "button that sends the answers to the agent" })`Submit`
+                  : gt({ context: "button that goes to the next question" })`Continue`
+          }
+          loading={responding}
+          sent={sent}
+          disabled={!canContinue}
+          onPress={() => void submit()}
+        />
+      </View>
+      {failedRequestId === requestId ? (
+        <MText
+          variant="footnote"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ color: MatterColors.red }}
+        >
+          {gt`Couldn't send your answer. Try again.`}
+        </MText>
+      ) : null}
+    </CardSurface>
+  );
+}
+
+/** "‹ 2/3 ›": two 44pt chevrons around the count. */
+function QuestionStepper(props: {
+  readonly index: number;
+  readonly total: number;
+  readonly onPrevious: (() => void) | null;
+  readonly onNext: (() => void) | null;
+}) {
+  const gt = useGT();
+  const scale = useMatterGlyphScale();
+  const tint = useMatterTint();
+  const chevron = (
+    name: "chevron.left" | "chevron.right",
+    onPress: (() => void) | null,
+    label: string,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: onPress === null }}
+      disabled={onPress === null}
+      onPress={onPress ?? undefined}
+      style={({ pressed }) => [
+        styles.chevron,
+        { opacity: onPress === null ? 0.3 : pressed ? 0.5 : 1 },
+      ]}
+    >
+      <MSymbol name={name} size={15 * Math.min(scale, 1.5)} weight="semibold" tintColor={tint} />
+    </Pressable>
+  );
+  return (
+    <View style={styles.stepper}>
+      {chevron("chevron.left", props.onPrevious, gt`Previous question`)}
+      <MText
+        variant="footnote"
+        color="secondaryLabel"
+        tabular
+        accessibilityLabel={gt`Question ${{ index: props.index + 1 }} of ${{ total: props.total }}`}
+      >
+        {props.index + 1}/{props.total}
+      </MText>
+      {chevron("chevron.right", props.onNext, gt`Next question`)}
+    </View>
+  );
+}
+
+function OptionKey(props: {
+  readonly label: string;
+  readonly selected: boolean;
+  /** Hidden from VoiceOver where the row isn't one element, so the letter isn't read alone. */
+  readonly hidden?: boolean;
+}) {
+  const scale = Math.min(useMatterGlyphScale(), 1.6);
+  const fill = useMatterTintFill();
+  const size = 26 * scale;
+  return (
+    <View
+      accessibilityElementsHidden={props.hidden}
+      importantForAccessibility={props.hidden ? "no-hide-descendants" : undefined}
+      style={[
+        styles.key,
+        {
+          width: size,
+          height: size,
+          borderRadius: size * 0.3,
+          backgroundColor: props.selected ? fill : MatterColors.fill,
+        },
+      ]}
+    >
+      <MText
+        variant="footnote"
+        weight="600"
+        tabular
+        maxFontSizeMultiplier={1.6}
+        style={{ color: props.selected ? MatterColors.white : MatterColors.secondaryLabel }}
+      >
+        {props.label}
+      </MText>
+    </View>
+  );
+}
+
+/**
+ * "Something else": the user's own answer, typed in the row after the options. Uncontrolled, so
+ * iOS keeps its autocorrection; it clears itself when an option replaces the answer.
+ */
+function CustomAnswerRow(props: {
+  readonly letter: string;
+  readonly value: string;
+  readonly active: boolean;
+  readonly stacked: boolean;
+  readonly disabled: boolean;
+  readonly onChange: (text: string) => void;
+}) {
+  const gt = useGT();
+  const ref = useRef<TextInputInstance>(null);
+  const [initial] = useState(props.value);
+  const native = useRef(props.value);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the uncontrolled native input when picking an option clears the custom answer
+  useEffect(() => {
+    if (props.value !== "" || native.current === "") return;
+    native.current = "";
+    ref.current?.clear();
+  }, [props.value]);
+  return (
+    <CardRow
+      accessible={false}
+      selected={props.active}
+      disabled={props.disabled}
+      onPress={() => ref.current?.focus()}
+      style={props.stacked ? styles.stackedRow : undefined}
+    >
+      <OptionKey label={props.letter} selected={props.active} hidden />
+      <TextInput
+        ref={ref}
+        defaultValue={initial}
+        editable={!props.disabled}
+        multiline
+        submitBehavior="newline"
+        placeholder={gt`Something else…`}
+        placeholderTextColor={MatterColors.placeholder}
+        accessibilityLabel={gt`Your own answer`}
+        onChangeText={(text) => {
+          native.current = text;
+          props.onChange(text);
+        }}
+        style={[styles.input, props.stacked && styles.stackedText, { color: MatterColors.label }]}
+      />
+    </CardRow>
+  );
+}
+
+function SubmitButton(props: {
+  readonly title: string;
+  readonly loading: boolean;
+  readonly sent: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const scale = useMatterGlyphScale();
+  const fill = useMatterTintFill();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.title}
+      accessibilityState={{ disabled: props.disabled, busy: props.loading }}
+      disabled={props.disabled || props.loading}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.submit,
+        {
+          backgroundColor: fill,
+          opacity: props.disabled && !props.loading && !props.sent ? 0.4 : pressed ? 0.75 : 1,
+        },
+      ]}
+    >
+      {props.loading ? <ActivityIndicator color={MatterColors.white} /> : null}
+      {props.sent ? (
+        <MSymbol
+          name="checkmark"
+          size={15 * Math.min(scale, 1.6)}
+          weight="semibold"
+          tintColor={MatterColors.white}
+        />
+      ) : null}
+      <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
+        {props.title}
+      </MText>
+    </Pressable>
+  );
+}
+
+function SettledQuestions(props: { readonly item: QuestionItem }) {
+  const gt = useGT();
+  const tintOnFill = useMatterTintOnFill();
+  const answer = props.item.questionAnswer;
+  const questions = props.item.questions;
+  if (!answer) {
+    const ended = !["idle", "pending", "running", "waiting"].includes(props.item.status);
+    return (
+      <SettledRow
+        symbol="questionmark.bubble"
+        tone="secondary"
+        label={ended ? gt`Question skipped` : gt`Question waiting`}
+        detail={questions.map((question) => question.question).join(" · ")}
+      />
+    );
+  }
+  const pairs = questions.map((question) => ({
+    id: question.id,
+    question: answer.questionTextById?.[question.id] ?? question.question,
+    answer: getQuestionAnswerText(answer.answers[question.id]),
+  }));
+  const summary = pairs
+    .map((pair) => pair.answer)
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <SettledRow
+      symbol="checkmark.bubble"
+      tone="green"
+      label={gt`${plural(
+        { count: pairs.length },
+        { one: part`Answered`, other: part`Answered ${{ count: pairs.length }} questions` },
+      )}`}
+      detail={summary}
+    >
+      {pairs.map((pair) => (
+        <View key={pair.id} style={styles.answerPair}>
+          <MText variant="footnote" color="secondaryLabel">
+            {pair.question}
+          </MText>
+          <MText variant="subheadline" style={{ color: tintOnFill }}>
+            {pair.answer || gt`No answer`}
+          </MText>
+        </View>
+      ))}
+    </SettledRow>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  optionText: { flex: 1, minWidth: 0, gap: 2 },
+  keyLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stackedRow: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
+  stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
+  key: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
+  input: { flex: 1, fontSize: 17, lineHeight: 22, paddingTop: 0, paddingBottom: 0, minHeight: 24 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  skip: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
+  submit: {
+    minHeight: MatterSpace.hit,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  stepper: { flexDirection: "row", alignItems: "center" },
+  chevron: {
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  answerPair: { gap: 2 },
+});

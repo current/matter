@@ -41,13 +41,13 @@ export function MatterPredictionGhost(props: {
       <View className="justify-center" style={{ height: props.textStyle.lineHeight }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Use suggested prompt: {prompt}", { prompt: props.text })}
+          accessibilityLabel={gt`Use suggested prompt: ${{ prompt: props.text }}`}
           hitSlop={8}
           onPress={props.onAccept}
           className="h-6 items-center justify-center rounded-full border border-border bg-grouped-card px-2.5 active:opacity-70"
         >
           <Text className="font-t3-medium text-xs text-foreground-secondary">
-            {gt("Use", { $context: "button, fills the suggested message into the composer" })}
+            {gt({ context: "button, fills the suggested message into the composer" })`Use`}
           </Text>
         </Pressable>
       </View>

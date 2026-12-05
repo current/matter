@@ -57,10 +57,10 @@ export function UsageProviderSettings({
         }
       >
         {entries.length === 0 ? (
-          <SettingsRow title={gt("No usage sources configured.")} />
+          <SettingsRow title={gt`No usage sources configured.`} />
         ) : (
           entries.map(([id, source]) => {
-            const kindLabel = source.kind === "http" ? gt("HTTP quota source") : CLI_PROXY_NAME;
+            const kindLabel = source.kind === "http" ? gt`HTTP quota source` : CLI_PROXY_NAME;
             const label = source.label?.trim() || source.url;
             return (
               <SettingsRow
@@ -68,7 +68,7 @@ export function UsageProviderSettings({
                 title={label}
                 description={
                   <span className="break-all">
-                    {source.enabled ? kindLabel : gt("{name} · Disabled", { name: kindLabel })}
+                    {source.enabled ? kindLabel : gt`${{ name: kindLabel }} · Disabled`}
                     {label !== source.url ? ` · ${source.url}` : ""}
                   </span>
                 }
@@ -111,7 +111,7 @@ function RemoveUsageProviderButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
+      <Button size="xs" variant="destructive-outline" onClick={() => setOpen(true)}>
         <T>Remove</T>
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -127,7 +127,7 @@ function RemoveUsageProviderButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

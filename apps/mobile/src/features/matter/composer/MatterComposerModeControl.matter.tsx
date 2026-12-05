@@ -49,7 +49,7 @@ export function MatterComposerModeControl(props: {
 
   const trigger = (
     <Pressable
-      accessibilityLabel={gt("Interaction mode: {label}", { label })}
+      accessibilityLabel={gt`Interaction mode: ${{ label }}`}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected: active }}
       disabled={disabled}
@@ -77,7 +77,7 @@ export function MatterComposerModeControl(props: {
     trigger
   ) : (
     <Menu
-      title={gt("Mode")}
+      title={gt`Mode`}
       actions={MATTER_INTERACTION_MODES.map((option) => ({
         id: option,
         title: messages(MATTER_INTERACTION_MODE_COPY[option].label),
@@ -106,7 +106,7 @@ export function MatterComposerModeControl(props: {
       {menuTrigger}
       {active ? (
         <Pressable
-          accessibilityLabel={gt("Leave {label} mode", { label })}
+          accessibilityLabel={gt`Leave ${{ label }} mode`}
           accessibilityRole="button"
           accessibilityState={{ disabled }}
           disabled={disabled}

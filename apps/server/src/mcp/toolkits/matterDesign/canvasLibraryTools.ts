@@ -63,6 +63,11 @@ import {
 } from "../../../matter/design/canvasRenderRequests.ts";
 import type { CanvasTurnCaller } from "../../../matter/design/canvasTurnHistory.ts";
 import {
+  describeDesignBreakpoints,
+  requireDesignBreakpoint,
+} from "../../../matter/design/canvasBreakpoints.ts";
+import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
+import {
   findDesignLayers,
   formatDesignLayerTree,
   planDesignLayerTree,
@@ -156,7 +161,33 @@ const frameSummary = (frame: DesignFrame) => ({
   layers: frame.layers.nodes.length,
   rootNodeIds: frame.layers.roots,
   ...(frame.liveUrl ? { liveUrl: frame.liveUrl } : {}),
+  ...(frame.breakpoints?.length ? { breakpoints: frame.breakpoints } : {}),
 });
+
+/**
+ * Overrides these layers hold at widths that are not breakpoints of the frame: they render by
+ * width all the same, but the editor and screenshots only reach a frame's breakpoints.
+ */
+function strayBreakpointNotice(frame: DesignFrame, ids: Iterable<string> | "all"): string | null {
+  const wanted = ids === "all" ? null : new Set(ids);
+  const known = new Set((frame.breakpoints ?? []).map((breakpoint) => breakpoint.width));
+  const stray = new Set<number>();
+  for (const node of frame.layers.nodes)
+    if (node.type === "element" && (wanted === null || wanted.has(node.id)))
+      for (const name of Object.keys(node.attributes)) {
+        const width = designBreakpointWidthOfAttribute(name);
+        if (width !== null && !known.has(width)) stray.add(width);
+      }
+  if (stray.size === 0) return null;
+  const widths = [...stray].toSorted((a, b) => b - a).map((width) => `${width}px`);
+  return `Overrides at ${widths.join(", ")} are not breakpoints of this frame (${describeDesignBreakpoints(frame.breakpoints)}): add ${stray.size === 1 ? "it" : "them"} with design_update_layout breakpoints so they can be screenshotted and edited, or write @media (max-width) for an existing breakpoint.`;
+}
+
+/** The review notice and any breakpoint notice, as the one notice a write result leads with. */
+const joinNotices = (...notices: ReadonlyArray<string | null | undefined>) => {
+  const text = notices.filter(Boolean).join(" ");
+  return text ? { notice: text } : {};
+};
 
 /** What a write result says about the frame's height: hugging frames report the measured one. */
 const frameSize = (frame: DesignFrame) => ({
@@ -495,7 +526,9 @@ export function makeDesignToolOperations(input: {
     fitted: ReadonlyMap<string, number>,
     written?: DesignFrame,
   ) =>
-    written && (!fitted.has(frameId) || written.height === fitted.get(frameId))
+    written &&
+    !(fitted.has(frameId) && written.breakpoints?.length) &&
+    (!fitted.has(frameId) || written.height === fitted.get(frameId))
       ? written
       : frameOf(await store.get(workId), pageId, frameId);
 
@@ -719,7 +752,7 @@ export function makeDesignToolOperations(input: {
       const { notice, next } = reviewOf(call, verdict, [args.frame.html]);
       // The notice leads and the next step closes: the two places an agent reads most closely.
       return {
-        ...(notice === undefined ? {} : { notice }),
+        ...joinNotices(notice, strayBreakpointNotice(result.frame, "all")),
         workId: result.work.id,
         pageId: args.pageId,
         frameId: result.frame.id,
@@ -873,7 +906,7 @@ export function makeDesignToolOperations(input: {
         args.edit.operations.flatMap((operation) => ("html" in operation ? [operation.html] : [])),
       );
       return {
-        ...(notice === undefined ? {} : { notice }),
+        ...joinNotices(notice, strayBreakpointNotice(result.frame, result.createdNodeIds)),
         workId: result.work.id,
         pageId: args.pageId,
         frameId: result.frame.id,
@@ -918,7 +951,11 @@ export function makeDesignToolOperations(input: {
       const laidOut = await store.layout(args, call.authorize, caller(call));
       const patches = args.frames ?? [];
       const reflowed = patches.filter(
-        (patch) => !patch.remove && (patch.width !== undefined || patch.heightMode === "hug"),
+        (patch) =>
+          !patch.remove &&
+          (patch.width !== undefined ||
+            patch.heightMode === "hug" ||
+            patch.breakpoints !== undefined),
       );
       const fitted =
         reflowed.length === 0
@@ -949,6 +986,7 @@ export function makeDesignToolOperations(input: {
         scale?: 1 | 2 | undefined;
         maxSide?: number | undefined;
         time?: number | undefined;
+        breakpoint?: number | undefined;
       },
       call: DesignCall,
     ) {
@@ -956,11 +994,15 @@ export function makeDesignToolOperations(input: {
       const page = pageOf(work, args.pageId);
       if (args.layerId !== undefined && args.frameId === undefined)
         throw new Error("layerId needs the frameId of the frame that holds it.");
+      if (args.breakpoint !== undefined && args.frameId === undefined)
+        throw new Error("breakpoint needs the frameId of the frame to show at that width.");
       if (args.time !== undefined && args.frameId === undefined)
         throw new Error("time needs the frameId of the frame whose motion to show.");
       const frame =
         args.frameId === undefined ? undefined : frameOf(work, args.pageId, args.frameId);
       if (page.frames.length === 0) throw new Error("This page has no frames yet.");
+      if (frame && args.breakpoint !== undefined)
+        requireDesignBreakpoint(frame.breakpoints, args.breakpoint);
       if (frame && args.layerId !== undefined) {
         const layer = requireLayer(frame, args.layerId);
         if (layer.type !== "element")
@@ -986,6 +1028,7 @@ export function makeDesignToolOperations(input: {
           ...(args.layerId !== undefined ? { layerId: args.layerId } : {}),
           ...(args.scale !== undefined ? { scale: args.scale } : {}),
           ...(args.time !== undefined ? { time: args.time } : {}),
+          ...(args.breakpoint !== undefined ? { width: args.breakpoint } : {}),
           format: "jpeg",
         },
         call.signal,
@@ -995,6 +1038,7 @@ export function makeDesignToolOperations(input: {
         frameId: args.frameId ?? null,
         layerId: args.layerId ?? null,
         ...(args.time !== undefined ? { time: args.time } : {}),
+        ...(args.breakpoint !== undefined ? { breakpoint: args.breakpoint } : {}),
         review: CANVAS_SCREENSHOT_REVIEW,
         screenshot: {
           mimeType: image.mimeType,
@@ -1024,11 +1068,12 @@ export function makeDesignToolOperations(input: {
         selection: {
           workId: selection.workId,
           pageId: selection.pageId,
-          items: items.map((item) =>
-            item.layerId === null
+          items: items.map(({ breakpoint, ...item }) => ({
+            ...(item.layerId === null
               ? { kind: "frame", frameId: item.frameId }
-              : { kind: "layer", frameId: item.frameId, layerId: item.layerId, tag: item.tag },
-          ),
+              : { kind: "layer", frameId: item.frameId, layerId: item.layerId, tag: item.tag }),
+            ...(breakpoint === null ? {} : { breakpoint }),
+          })),
         },
       };
     },
@@ -1064,11 +1109,17 @@ export function makeDesignToolOperations(input: {
     },
 
     async readStyles(
-      args: CanvasPageInput & { frameId: string; layerIds: readonly string[] },
+      args: CanvasPageInput & {
+        frameId: string;
+        layerIds: readonly string[];
+        breakpoint?: number | undefined;
+      },
       call: DesignCall,
     ) {
       const work = await store.get(args.workId);
       const frame = frameOf(work, args.pageId, args.frameId);
+      if (args.breakpoint !== undefined)
+        requireDesignBreakpoint(frame.breakpoints, args.breakpoint);
       for (const id of args.layerIds)
         if (requireLayer(frame, id).type !== "element")
           throw new Error(`Layer ${id} is a text layer; ask for the element that holds it.`);
@@ -1081,6 +1132,7 @@ export function makeDesignToolOperations(input: {
           frameId: frame.id,
           layerIds: args.layerIds,
           styles: true,
+          ...(args.breakpoint === undefined ? {} : { width: args.breakpoint }),
         },
         call.signal,
       );
@@ -1088,6 +1140,7 @@ export function makeDesignToolOperations(input: {
         workId: args.workId,
         pageId: args.pageId,
         frameId: frame.id,
+        ...(args.breakpoint === undefined ? {} : { breakpoint: args.breakpoint }),
         layers: args.layerIds.map(
           (id) => measured.get(id) ?? { id, notRendered: "hidden, or inside a hidden layer" },
         ),
@@ -1181,10 +1234,18 @@ export function makeDesignToolOperations(input: {
         overwrite?: boolean | undefined;
         durationMs?: number | undefined;
         fps?: 24 | 30 | 60 | undefined;
+        breakpoint?: number | undefined;
       },
       call: DesignCall,
     ) {
       if (!call.workspaceRoot) throw new Error("This chat has no workspace to export into.");
+      const { breakpoint } = args;
+      if (breakpoint !== undefined && args.format === "code")
+        throw new Error(
+          "breakpoint applies to images, svg, pdf and video; code exports the frame.",
+        );
+      if (breakpoint !== undefined && args.format === "pdf" && args.targets.length > 1)
+        throw new Error("A pdf at a breakpoint takes one target; export the others separately.");
       const extension = EXPORT_EXTENSIONS[args.format];
       const singleFile = args.format === "pdf" || args.targets.length === 1;
       if (args.fileName !== undefined) {
@@ -1202,8 +1263,11 @@ export function makeDesignToolOperations(input: {
         if (layer && layer.type !== "element")
           throw new Error(`Layer ${layer.id} is a text layer; export the element that holds it.`);
         const name = layer?.type === "element" ? layer.attributes["data-name"]?.trim() : undefined;
-        return { frame, layerId, label: name || frame.title };
+        if (breakpoint === undefined) return { frame, layerId, label: name || frame.title };
+        requireDesignBreakpoint(frame.breakpoints, breakpoint);
+        return { frame, layerId, label: `${name || frame.title} ${breakpoint}` };
       });
+      const atWidth = breakpoint === undefined ? {} : { width: breakpoint };
       readActivity(
         call,
         args.workId,
@@ -1260,6 +1324,7 @@ export function makeDesignToolOperations(input: {
             {
               workId: args.workId,
               pageId: args.pageId,
+              ...atWidth,
               format,
               scale,
               targets: group.map((target) => ({
@@ -1286,6 +1351,7 @@ export function makeDesignToolOperations(input: {
                 pageId: args.pageId,
                 frameId: target.frame.id,
                 ...(target.layerId === undefined ? {} : { layerId: target.layerId }),
+                ...atWidth,
                 maxSide: 3840,
                 scale: scale === 1 ? 1 : 2,
                 video: {

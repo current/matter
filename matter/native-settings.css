@@ -1,0 +1,817 @@
+/* Native Mac: the pages inside Settings (Providers, Appearance, Add-ons, Keybindings), scoped
+   under html[data-matter-native] [data-mla-settings].
+
+   The shell (matter/native-mac.css) gives Settings the window, the source list and grouped
+   inset lists. This file changes page structure only: Providers stacks its accounts list over the
+   selected provider's settings, long lists split into groups, themes become thumbnails, and
+   Keybindings gets a toolbar and shortcut fields. */
+
+html[data-matter-native] [data-mla-settings] {
+  --mns-tile: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mns-field: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --mns-field-line: inset 0 0 0 0.5px rgb(0 0 0 / 10%);
+}
+html.dark[data-matter-native] [data-mla-settings] {
+  --mns-tile: rgb(255 255 255 / 8%);
+  --mns-field: rgb(255 255 255 / 6%);
+  --mns-field-line: inset 0 0 0 0.5px rgb(255 255 255 / 8%);
+}
+
+/* ======================================================================================
+   Providers: the accounts list, then the selected provider's settings, like Internet Accounts
+   ====================================================================================== */
+
+/* Upstream draws list and detail in one fixed-height card. Here the list is its own inset group
+   at page width and the selected provider's groups follow at page level under its name. */
+html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-providers][data-slot="settings-group"] > * {
+  border: 0;
+  background-image: none;
+}
+
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] {
+  padding: 5px;
+  border: 1px solid var(--mla-card-line) !important;
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] > * {
+  border: 0;
+}
+
+/* Rows: the Timeline sidebar's selectable rows. */
+html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="settings-row"] {
+  min-height: 48px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-list]
+  [data-slot="settings-row"]:has([aria-pressed="true"]) {
+  background: var(--mts-active, color-mix(in srgb, var(--foreground) 7.5%, transparent));
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-add] {
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--mla-ink-2);
+  font-size: 13px;
+}
+html[data-matter-native] [data-mla-settings] [data-mns-provider-add]:hover {
+  background: var(--mla-hover);
+}
+
+/* The selected provider's name and version head its settings. */
+html[data-matter-native] [data-mla-settings] [data-mns-provider-body] {
+  padding-block: 0;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-head]
+  > [data-settings-scroll-target] {
+  justify-content: flex-start;
+  align-items: baseline;
+  column-gap: 8px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-mns-provider-head]
+  > [data-settings-scroll-target]
+  h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* ======================================================================================
+   Appearance
+   ====================================================================================== */
+
+/* A section with a hidden title hands its group the heading's scroll target, and with it the
+   heading's 2px inset: the group keeps the page edge. Color scheme and Themes are headings in the
+   group labels' lane, so the library's wrapper adds no inset either. */
+html[data-matter-native]
+  [data-mla-settings]
+  section
+  > [data-slot="settings-group"][data-settings-scroll-target],
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-page-scroll]
+  div:has(> h3.text-base.font-semibold):has(> [data-theme-mode-tiles]),
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-page-scroll]
+  [data-theme-mode-tiles]
+  + div
+  > h3.text-base.font-semibold {
+  padding-inline: 0;
+}
+
+/* ---------- Themes: thumbnails under a label, like the color scheme tiles ---------- */
+
+html[data-matter-native] [data-mla-settings] div:has(> [data-theme-library-card]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 18px 20px;
+  padding: 4px 2px 6px;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-library-card] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 7px;
+  overflow: visible;
+  border: 0;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-card-preview] {
+  grid-area: 1 / 1;
+  display: flex;
+  height: 96px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--mla-card);
+  box-shadow:
+    0 0 0 1px var(--mla-line),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+  transition: box-shadow 160ms ease;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:has([data-theme-card-preview] [aria-pressed="true"])
+  [data-theme-card-preview] {
+  box-shadow:
+    0 0 0 2px var(--matter-canvas, var(--background)),
+    0 0 0 5px var(--mk-accent),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:hover
+  [data-theme-card-preview] {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+/* Name centered under the thumbnail; its actions sit in the thumbnail's corner on hover. The label
+   row dissolves so both share the card's grid. */
+html[data-matter-native] [data-mla-settings] [data-theme-card-label] {
+  display: contents;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-card-name] {
+  grid-area: 2 / 1;
+  justify-self: center;
+  max-width: 100%;
+  padding: 0 2px;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-card-name] button {
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:has([data-theme-card-preview] [aria-pressed="true"])
+  [data-theme-card-name]
+  button {
+  color: var(--mla-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-mla-settings] [data-theme-card-actions] {
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
+  margin: 6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-theme-library-card]:is(:hover, :focus-within)
+  [data-theme-card-actions] {
+  opacity: 1;
+}
+
+/* ---------- Interface: one long list, split into untitled groups like System Settings ---------- */
+
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"][data-slot="settings-group"]:has(> #setting-appearance-contrast) {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > * {
+  background-color: var(--mla-card);
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(:first-child, #matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  border-radius: 13px 13px 0 0;
+  background-image: none;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 1px var(--mla-card-line);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  margin-top: 20px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(
+    :last-child,
+    :has(+ #matter-ui-font),
+    :has(+ #matter-ai-status),
+    :has(+ #matter-scroll-fade),
+    :has(+ #chat-width)
+  ) {
+  border-radius: 0 0 13px 13px;
+  box-shadow:
+    inset 1px 0 var(--mla-card-line),
+    inset -1px 0 var(--mla-card-line),
+    inset 0 -1px var(--mla-card-line),
+    var(--mla-card-shadow);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
+  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width):is(
+    :last-child,
+    :has(+ #matter-ui-font),
+    :has(+ #matter-ai-status),
+    :has(+ #matter-scroll-fade),
+    :has(+ #chat-width)
+  ) {
+  border-radius: 13px;
+  box-shadow:
+    inset 0 0 0 1px var(--mla-card-line),
+    var(--mla-card-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-mla-settings] [data-theme-card-preview],
+  html[data-matter-native] [data-mla-settings] [data-theme-card-actions] {
+    transition: none;
+  }
+}
+
+/* ======================================================================================
+   Add-ons: one grouped list per kind, each add-on an icon row with a switch
+   ====================================================================================== */
+
+/* The icon hangs left of the title and description, on a tile like an app's. */
+html[data-matter-native] [data-mla-settings] [data-addon] [data-settings-row-text] {
+  position: relative;
+  min-height: 34px;
+  padding-inline-start: 44px;
+}
+html[data-matter-native] [data-mla-settings] [data-addon-icon] {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--mns-tile);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-icon] svg {
+  width: 17px;
+  height: 17px;
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-tag] {
+  color: var(--mla-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-mla-settings] [data-addon-tag]::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+
+/* Status: a dot and a word beside the switch, only while the add-on is on. */
+html[data-matter-native] [data-mla-settings] [data-addon-status] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mla-ink-2);
+  font-size: 12px;
+}
+html[data-matter-native] [data-mla-settings] [data-addon-status]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-status="connected"]::before {
+  background: var(--success);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-status="connecting"]::before {
+  background: var(--info);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-status="error"]::before {
+  background: var(--destructive);
+}
+
+/* An add-on's own settings open under its row, on the text rail, in a recessed well with the
+   same corners as the work log's wells. */
+html[data-matter-native] [data-mla-settings] [data-addon-settings] {
+  margin: 4px 0 12px 44px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+html[data-matter-native] [data-mla-settings] [data-addon-settings] > [data-grok-bot-settings] {
+  padding-bottom: 0;
+}
+
+/* ── Keybindings ──────────────────────────────────────────────────────────
+ * The search and its buttons are a toolbar, not a one-row card, and each shortcut sits in a
+ * recessed shortcut field with plain glyphs (⌘K), as System Settings → Keyboard Shortcuts draws it.
+ * Clicking the field still records; the recording input is the same field with a focus ring. */
+html[data-matter-native] [data-mla-settings] section#keybindings > [data-slot="settings-group"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-matter-native] [data-mla-settings] [data-keybindings-toolbar] {
+  padding: 0;
+}
+/* Search, Add keybinding and the file button share one 28px height (the file button renders as
+   its tooltip's trigger). */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-keybindings-toolbar]
+  > :is([data-slot="input-group"], [data-slot="button"], [data-slot="tooltip-trigger"]) {
+  height: 28px;
+  min-height: 28px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-keybindings-toolbar]
+  > :is([data-slot="button"], [data-slot="tooltip-trigger"]) {
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-keybindings-toolbar]
+  > :is([data-slot="button"], [data-slot="tooltip-trigger"])[data-size] {
+  width: 28px;
+}
+/* The browser's shortcut notice sits at the toolbar's trailing end instead of on a row above it. */
+html[data-matter-native] [data-mla-settings] section#keybindings:has([data-keybindings-notice]) {
+  position: relative;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings:has([data-keybindings-notice])
+  > [data-settings-scroll-target] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  height: 28px;
+  align-items: center;
+  padding: 0;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings:has([data-keybindings-notice])
+  [data-keybindings-toolbar] {
+  padding-inline-end: 30px;
+}
+/* The page title already names the page, so the search section's own heading only stays for
+   screen readers (and its header keeps the browser notice when there is one). */
+html[data-matter-native] [data-mla-settings] section#keybindings > [data-settings-scroll-target],
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings
+  > [data-settings-scroll-target]
+  > * {
+  min-height: 0;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section#keybindings
+  > [data-settings-scroll-target]
+  h2 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-matter-native] [data-mla-settings] [data-keybinding-pill] {
+  height: 24px;
+  min-width: 56px;
+  justify-content: center;
+  margin-inline-end: 0;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mns-field);
+  box-shadow: var(--mns-field-line);
+}
+html[data-matter-native] [data-mla-settings] [data-keybinding-pill]:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+html[data-matter-native] [data-mla-settings] [data-keybinding-pill]:focus-visible {
+  box-shadow:
+    var(--mns-field-line),
+    0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native] [data-mla-settings] [data-keybinding-pill] [data-slot="kbd-group"] {
+  gap: 1px;
+}
+html[data-matter-native] [data-mla-settings] [data-keybinding-pill] [data-slot="kbd"] {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mla-ink-2);
+  font-size: 12.5px;
+}
+html[data-matter-native] [data-mla-settings] section[id^="keybindings-"] [data-keybinding-capture] {
+  width: 9rem;
+}
+
+/* The page title sits above the scroller, so it adds the scroller's both-edge gutter to line up with the groups. */
+html[data-matter-native] [data-mla-settings] .mla-pane-head {
+  max-width: calc(var(--mla-col) + 48px + 2 * var(--app-scrollbar-width));
+  padding-inline: calc(24px + var(--app-scrollbar-width));
+}
+
+/* A destructive action in a settings row (Remove, Revoke others) takes the rows' push button size
+   (native-mac.css), so a Remove sits level with Add folder; item rows keep their buttons' size. */
+html[data-matter-native]
+  [data-mla-settings]
+  :is([data-slot="settings-row"], [data-settings-scroll-target])
+  [data-slot="button"][data-variant="destructive-outline"]:not([data-size]) {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+/* ======================================================================================
+   Environments, Sharing & access
+   ====================================================================================== */
+
+/* Every environment row (saved machines, load balancing, PR sharing, scheduled tasks, the map's
+   details) puts its icon on a tile like an add-on's; a saved machine's status line leads with a dot. */
+html[data-matter-native] [data-mla-settings] [data-environment-row] {
+  column-gap: 12px;
+  padding: 8px 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-row] > svg:first-child {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--mns-tile);
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--foreground) 28%, transparent);
+  vertical-align: 0.5px;
+  flex-shrink: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="connected"]::before {
+  background: var(--success);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-status]:is(
+    [data-environment-status="connecting"],
+    [data-environment-status="reconnecting"]
+  )::before {
+  background: var(--info);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="error"]::before {
+  background: var(--destructive);
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status="unsupported"]::before {
+  background: var(--warning);
+}
+
+/* Saved machines divide on their text rail (the tile's 32px and its 12px gap past the row's 14px),
+   and the row's trailing menu gives back its padding so its glyph closes on the tile's inset. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > [data-environment-row]
+  + [data-environment-row] {
+  background-position: 58px 0;
+  background-size: calc(100% - 72px) 1px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-row]
+  [data-slot="menu-trigger"][data-size^="icon"]:last-child {
+  margin-inline-end: -8px;
+}
+
+/* Phones: the icon menu is 28px there (upstream's touch size), so it gives back 2px more to keep
+   its glyph on the same 14px inset. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]
+    [data-slot="menu-trigger"][data-size^="icon"]:last-child {
+    margin-inline-end: -10px;
+  }
+}
+
+/* Phones leave a saved machine's text ~130px beside its switch and menu, too little for the
+   address, status, Routes and Permissions on one line: the controls sit on the title's line and
+   the subtitle runs under them in two lines, the status line truncating the address first. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status]) {
+    align-items: start;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > svg:first-child {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2) {
+    display: contents;
+  }
+  /* display: contents drops the text column's own dimming, so its lines take it. */
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div.opacity-60:nth-child(2)
+    > * {
+    opacity: 0.6;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2)
+    > p {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(2)
+    > :not(p) {
+    grid-column: 2 / 4;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]:has([data-environment-status])
+    > div:nth-child(3) {
+    grid-area: 1 / 3;
+    align-self: center;
+    margin-block: -4px;
+  }
+  html[data-matter-native] [data-mla-settings] [data-environment-status] {
+    flex: 1 0 100%;
+  }
+  html[data-matter-native] [data-mla-settings] [data-environment-status] + [aria-hidden] {
+    display: none;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    [data-environment-row]
+    span:has(> [data-environment-status]) {
+    flex-wrap: wrap;
+  }
+}
+
+/* The status never shrinks while address is left; a status wider than its room truncates on its
+   own past the address's first few characters (and the dot's 13px), so its " · " never leads. */
+html[data-matter-native] [data-mla-settings] [data-environment-status] > :first-child {
+  min-width: 4em;
+}
+html[data-matter-native] [data-mla-settings] [data-environment-status] > :nth-child(2) {
+  max-width: calc(100% - 13px - 4em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A section header's trailing text button (Add environment) gives back its padding and edge, so
+   its words end on the headings' lane as the title's begin on it. */
+html[data-matter-native]
+  [data-mla-settings]
+  section
+  > [data-settings-scroll-target]
+  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not(
+    [data-size],
+    [data-mns-push]
+  ):last-child {
+  margin-inline-end: -8px;
+}
+
+/* Rows whose title leads with a status dot (linked environments, authorized clients): the lines
+   under the title start on its text, past the dot's 12px box and 6px gap, and rows divide there. */
+html[data-matter-native]
+  [data-mla-settings]
+  :has(> [data-matter-status-dot]:first-child + h3)
+  ~ :is(p, div) {
+  padding-inline-start: 18px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > :has([data-matter-status-dot]:first-child + h3) {
+  padding-inline: 14px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-group"]
+  > :has([data-matter-status-dot]:first-child + h3)
+  + :has([data-matter-status-dot]:first-child + h3) {
+  background-position: 32px 0;
+  background-size: calc(100% - 46px) 1px;
+}
+/* On phones the actions stack under the text, so they start on its rail too. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-mla-settings]
+    :has(> div > [data-matter-status-dot]:first-child + h3)
+    + div {
+    padding-inline-start: 18px;
+  }
+}
+
+/* "Showing access for" is a page-level line in the section headings' lane. */
+html[data-matter-native] [data-mla-settings] [data-access-scope] {
+  padding-inline: 2px;
+}
+
+/* ======================================================================================
+   Projects
+   ====================================================================================== */
+
+/* Importing sits in the page column as its own inset group, not a full-width band. It sits above
+   the scroller, so it adds the scroller's both-edge gutter to line up with the groups below. */
+html[data-matter-native] [data-mla-settings] [data-project-import] {
+  width: 100%;
+  max-width: calc(var(--mla-col) + 48px + 2 * var(--app-scrollbar-width));
+  margin-inline: auto;
+  padding: 16px calc(24px + var(--app-scrollbar-width)) 12px;
+  border: 0;
+}
+html[data-matter-native] [data-mla-settings] [data-project-import] > [data-slot="settings-row"] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* ======================================================================================
+   Source control & issues
+   ====================================================================================== */
+
+/* A host's or tracker's own settings open under its row, on the text rail, in a recessed well
+   like an add-on's. The rail is the row's padding plus the 20px mark and its 8px gap. */
+html[data-matter-native] [data-mla-settings] [data-source-control-details] {
+  margin: 0 16px 14px 44px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: inset 0 0 0 1px var(--mla-well-line);
+}
+
+/* Sharing & access ends in a Permissions disclosure: its title is a row title on the rows' edge. */
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"] > details {
+  padding-inline: 14px;
+}
+html[data-matter-native] [data-mla-settings] [data-slot="settings-group"] > details > summary {
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+/* The well's own padding is the inset: a tracker's settings rows inside it add none. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-source-control-details]
+  [data-slot="settings-row"] {
+  padding-inline: 0;
+}
+
+/* ======================================================================================
+   Row buttons that open a menu or a dialog
+   ====================================================================================== */
+
+/* A Button rendered as a Menu or Dialog trigger carries the trigger's data-slot, so the settings
+   rows' button rules (native-mac.css) miss it. It takes the same 13px button; a menu trigger reads
+   as the row's other pop-ups (Thread details' count), with their regular weight and small chevron. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"] {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding-inline: 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--mla-button);
+  font-size: 13px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"]:not(
+    :focus-visible
+  ) {
+  box-shadow: var(--mla-button-ring);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"] {
+  padding-inline: 9px 6px;
+  font-weight: 400;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-slot="menu-trigger"][data-variant="outline"]
+  > svg {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: -4px;
+  opacity: 0.7;
+}
+
+/* A borderless text button in a row's control column (Usage providers' Remove) gives back its
+   padding and edge, so its words end where the row's switches and pop-ups do. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-row-text]
+  + *
+  > [data-slot="button"][data-variant="ghost"]:not([data-size]):last-child {
+  margin-inline-end: -8px;
+  font-size: 13px;
+}

@@ -59,6 +59,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
+import { MatterContentUnavailableGlyph } from "../matter/nativeMac/MatterContentUnavailableGlyph";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "./botActivity";
@@ -101,9 +102,9 @@ function workingStatusCopy(bot: BotIdentity, gt: ReturnType<typeof useGT>): stri
   const detail = botActivityDetail(bot);
   if (detail) return detail;
   const grokActivity = bot.metadata.grokActivity;
-  if (grokActivity === "thinking") return gt("Thinking…");
-  if (grokActivity === "searching") return gt("Searching…");
-  return gt("Working…");
+  if (grokActivity === "thinking") return gt`Thinking…`;
+  if (grokActivity === "searching") return gt`Searching…`;
+  return gt`Working…`;
 }
 
 type ProviderReconnect = ReturnType<typeof useProviderReconnect>;
@@ -151,7 +152,7 @@ export function BotConversationView({ providerId, botId }: { providerId: string;
     (request) => request.providerId === providerId && request.botId === botId,
   );
 
-  const providerLabel = provider?.displayName ?? gt("Bots");
+  const providerLabel = provider?.displayName ?? gt`Bots`;
   const botLabel = bot?.name ?? botId;
   // A provider with one Bot of the same name ("Grok Bot / Grok Bot") reads as a single crumb.
   const singleCrumb = botLabel.trim().toLowerCase() === providerLabel.trim().toLowerCase();
@@ -160,7 +161,7 @@ export function BotConversationView({ providerId, botId }: { providerId: string;
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
-        <WorkspaceBreadcrumb ariaLabel={gt("Bot breadcrumb")} className="flex-1">
+        <WorkspaceBreadcrumb ariaLabel={gt`Bot breadcrumb`} className="flex-1">
           {singleCrumb ? null : (
             <>
               <WorkspaceBreadcrumbItem className="shrink">
@@ -203,7 +204,7 @@ export function BotConversationView({ providerId, botId }: { providerId: string;
             {conversations.length > 1 ? (
               <div
                 role="tablist"
-                aria-label={gt("Conversations")}
+                aria-label={gt`Conversations`}
                 data-bot-conversation-tabs=""
                 className="relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-border/50 bg-background px-(--workspace-gutter-start) py-1.5 [scrollbar-width:none]"
               >
@@ -228,8 +229,8 @@ export function BotConversationView({ providerId, botId }: { providerId: string;
                         {title
                           ? title
                           : index === 0
-                            ? gt("Main chat")
-                            : gt("Chat {number}", { number: index + 1 })}
+                            ? gt`Main chat`
+                            : gt`Chat ${{ number: index + 1 }}`}
                       </span>
                     </button>
                   );
@@ -287,7 +288,7 @@ function BotPresenceStatus({
       : presence.kind === "connecting"
         ? m(ADDON_STATUS_LABELS.connecting)
         : presence.kind === "needs-you"
-          ? gt("Needs you")
+          ? gt`Needs you`
           : presence.kind === "working"
             ? m(BOT_ACTIVITY_LABELS.working)
             : presence.kind === "error"
@@ -375,9 +376,7 @@ function OfficialAppLink({ url, appName }: { url: string | null; appName: string
         render={<a href={url} target="_blank" rel="noreferrer noopener" />}
       >
         <ExternalLinkIcon aria-hidden="true" />
-        <span>
-          {appName ? gt("Open in {name}", { name: appName }) : gt("Open in official app")}
-        </span>
+        <span>{appName ? gt`Open in ${{ name: appName }}` : gt`Open in official app`}</span>
       </Button>
     </div>
   );
@@ -393,18 +392,19 @@ function BotUnavailable({
   const gt = useGT();
   const disconnected = provider !== undefined && provider.status.kind !== "connected";
   return (
-    <Empty className="flex-1">
+    <Empty className="flex-1" data-matter-content-unavailable={disconnected ? "warning" : ""}>
       <EmptyHeader>
+        <MatterContentUnavailableGlyph kind="warning" />
         <EmptyTitle>
           {disconnected
-            ? gt("{name} isn't connected", { name: provider.displayName })
-            : gt("This Bot isn't available")}
+            ? gt`${{ name: provider.displayName }} isn't connected`
+            : gt`This Bot isn't available`}
         </EmptyTitle>
         <EmptyDescription>
           {reconnect.unreachable
-            ? gt("Couldn't reach the server. Try again.")
+            ? gt`Couldn't reach the server. Try again.`
             : (provider?.status.detail ??
-              gt("It may have been removed, or its connection is not ready yet."))}
+              gt`It may have been removed, or its connection is not ready yet.`)}
         </EmptyDescription>
       </EmptyHeader>
       <div className="flex flex-wrap items-center justify-center gap-2">
@@ -466,9 +466,9 @@ function BotConversationBody({
       id: "provider",
       variant: "warning",
       icon: <UnplugIcon />,
-      title: gt("{name} isn't connected", { name: provider.displayName }),
+      title: gt`${{ name: provider.displayName }} isn't connected`,
       description: reconnect.unreachable
-        ? gt("Couldn't reach the server. Try again.")
+        ? gt`Couldn't reach the server. Try again.`
         : provider.status.detail,
       actions: <ReconnectButton reconnect={reconnect} size="xs" variant="ghost" />,
     });
@@ -484,14 +484,14 @@ function BotConversationBody({
           <T>Retry</T>
         </Button>
       ) : undefined,
-      dismissLabel: gt("Dismiss error"),
+      dismissLabel: gt`Dismiss error`,
       onDismiss: conversation.dismissError,
     });
   }
 
   const disabledReason = connected
     ? null
-    : gt("{name} isn't connected. Reconnect to send messages.", { name: provider.displayName });
+    : gt`${{ name: provider.displayName }} isn't connected. Reconnect to send messages.`;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -639,7 +639,7 @@ function BotConversationBody({
                 onStop={() => void conversation.stop()}
               />
             ) : (
-              <ComposerSurface.Shell>
+              <ComposerSurface.Shell data-matter-composer="">
                 <ComposerSurface.Host>
                   <ComposerBanner.Dock>
                     <ComposerBanner.Column>
@@ -648,10 +648,7 @@ function BotConversationBody({
                   </ComposerBanner.Dock>
                   <ComposerSurface.Main>
                     <p className="px-4 py-3 text-center text-xs text-muted-foreground">
-                      {gt(
-                        "Sending messages to {name} isn't supported here yet. Use the official app to reply.",
-                        { name: bot.name },
-                      )}
+                      {gt`Sending messages to ${{ name: bot.name }} isn't supported here yet. Use the official app to reply.`}
                     </p>
                   </ComposerSurface.Main>
                 </ComposerSurface.Host>
@@ -687,10 +684,7 @@ function BotEmptyConversation({
         <h2 className="text-lg font-medium tracking-tight text-foreground">{bot.name}</h2>
         <p className="line-clamp-3 max-w-sm text-sm text-muted-foreground">
           {description ??
-            gt("Send a message to start chatting with {name} via {provider}.", {
-              name: bot.name,
-              provider: provider.displayName,
-            })}
+            gt`Send a message to start chatting with ${{ name: bot.name }} via ${{ provider: provider.displayName }}.`}
         </p>
       </div>
     </div>
@@ -922,8 +916,8 @@ function BotAttachmentChips({
             theme={theme}
             accessibleLabel={
               size
-                ? gt("File attachment, {label}, {size}", { label: attachment.name, size })
-                : gt("File attachment, {label}", { label: attachment.name })
+                ? gt`File attachment, ${{ label: attachment.name }}, ${{ size }}`
+                : gt`File attachment, ${{ label: attachment.name }}`
             }
             tooltip={size ? `${attachment.name}\n${size}` : attachment.name}
             onOpen={url ? () => window.open(url, "_blank", "noopener,noreferrer") : undefined}
@@ -1022,7 +1016,7 @@ function BotMessageRow({
             <BotAvatar bot={bot} size={20} activity="idle" />
           )}
           <span className="text-xs font-medium text-muted-foreground">
-            {otherBot ? (author?.name ?? otherBot.name ?? gt("Another Bot")) : bot.name}
+            {otherBot ? (author?.name ?? otherBot.name ?? gt`Another Bot`) : bot.name}
           </span>
         </div>
       ) : null}
@@ -1090,9 +1084,7 @@ function BotSendFailure({
         role="alert"
       >
         <CircleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="min-w-0">
-          {reason ? gt("Not sent: {reason}", { reason }) : gt("Not sent")}
-        </span>
+        <span className="min-w-0">{reason ? gt`Not sent: ${{ reason }}` : gt`Not sent`}</span>
       </span>
       <Button size="xs" variant="ghost" onClick={onRetry}>
         <T>Retry</T>
@@ -1122,7 +1114,7 @@ function BotScheduledTriggerRow({ message, detail }: { message: BotMessage; deta
       >
         <ClockIcon aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">
-          {detail.length > 0 ? gt("Scheduled check · {detail}", { detail }) : gt("Scheduled check")}
+          {detail.length > 0 ? gt`Scheduled check · ${{ detail }}` : gt`Scheduled check`}
         </span>
         <ChevronRightIcon
           aria-hidden="true"
@@ -1185,7 +1177,7 @@ function BotPendingRequestCard({
               disabled={busy}
               onClick={() => void respond({ kind: "decision", decision: "approve" })}
             >
-              {gt("Approve")}
+              {gt`Approve`}
             </Button>
             <Button
               size="xs"
@@ -1193,7 +1185,7 @@ function BotPendingRequestCard({
               disabled={busy}
               onClick={() => void respond({ kind: "decision", decision: "decline" })}
             >
-              {gt("Decline")}
+              {gt`Decline`}
             </Button>
           </>
         ) : (
@@ -1266,7 +1258,7 @@ function BotComposer({
   };
 
   return (
-    <ComposerSurface.Shell>
+    <ComposerSurface.Shell data-matter-composer="">
       <ComposerSurface.Host>
         <form
           onSubmit={submit}
@@ -1288,8 +1280,8 @@ function BotComposer({
                   onKeyDown={onKeyDown}
                   rows={1}
                   disabled={disabled}
-                  placeholder={disabledReason ?? gt("Message {name}", { name: bot.name })}
-                  aria-label={gt("Message {name}", { name: bot.name })}
+                  placeholder={disabledReason ?? gt`Message ${{ name: bot.name }}`}
+                  aria-label={gt`Message ${{ name: bot.name }}`}
                   className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed sm:text-sm"
                 />
               </div>
@@ -1303,11 +1295,11 @@ function BotComposer({
                     data-bot-composer-chip=""
                     className="min-w-0 truncate px-1.5 text-xs text-muted-foreground/70"
                   >
-                    {gt("via {provider}", { provider: providerName })}
+                    {gt`via ${{ provider: providerName }}`}
                   </span>
                   {creditSpendWarning ? (
                     <span className="hidden truncate text-muted-foreground/75 sm:inline">
-                      · {gt("Counts against plan usage")}
+                      · {gt`Counts against plan usage`}
                     </span>
                   ) : null}
                 </div>
@@ -1325,7 +1317,7 @@ function BotComposer({
                               type="submit"
                               data-bot-composer-send=""
                               disabled={disabled || !hasContent}
-                              aria-label={gt("Send")}
+                              aria-label={gt`Send`}
                               className="relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none"
                             />
                           }
@@ -1346,7 +1338,7 @@ function BotComposer({
                             />
                           </svg>
                         </TooltipTrigger>
-                        <TooltipPopup>{gt("Submit message")}</TooltipPopup>
+                        <TooltipPopup>{gt`Submit message`}</TooltipPopup>
                       </Tooltip>
                     </>
                   )}
@@ -1371,7 +1363,7 @@ function BotStopButton({ stopping, onStop }: { stopping: boolean; onStop: () => 
             data-bot-composer-stop=""
             disabled={stopping}
             onClick={onStop}
-            aria-label={stopping ? gt("Stopping") : gt("Stop generation")}
+            aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
             className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none"
           />
         }
@@ -1381,9 +1373,7 @@ function BotStopButton({ stopping, onStop }: { stopping: boolean; onStop: () => 
         </svg>
       </TooltipTrigger>
       <TooltipPopup>
-        {stopping
-          ? gt("Stopping…")
-          : gt("Interrupt", { $context: "verb, stops the running agent" })}
+        {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
       </TooltipPopup>
     </Tooltip>
   );

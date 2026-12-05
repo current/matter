@@ -104,7 +104,11 @@ function RevokeConnectDeviceDialogPopup({
         </label>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogClose disabled={busy} render={<Button variant="outline" disabled={busy} />}>
+        <AlertDialogClose
+          data-mns-cancel=""
+          disabled={busy}
+          render={<Button variant="outline" disabled={busy} />}
+        >
           <T>Cancel</T>
         </AlertDialogClose>
         <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>

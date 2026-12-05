@@ -42,7 +42,7 @@ export function MatterComposerAttachButton({
               data-matter-composer-attach=""
               onPointerDown={(event) => event.preventDefault()}
               onClick={onOpenPicker}
-              aria-label={gt("Attach files")}
+              aria-label={gt`Attach files`}
             />
           }
         >
@@ -66,7 +66,7 @@ export function MatterComposerAttachButton({
                   variant="ghost"
                   size="icon-sm"
                   data-matter-composer-attach=""
-                  aria-label={gt("Attach files or a folder")}
+                  aria-label={gt`Attach files or a folder`}
                 />
               }
             />
@@ -438,7 +438,7 @@ export function MatterGooeyAnchor({
             </svg>
           ) : null}
 
-          <div role="group" aria-label={gt("Voice actions")} data-matter-gooey-actions="">
+          <div role="group" aria-label={gt`Voice actions`} data-matter-gooey-actions="">
             {actions.map((action, index) => (
               <button
                 key={action.id}

@@ -54,9 +54,9 @@ export function useClaudeCloudPaletteItem(enabled: boolean): CommandPaletteSubme
     kind: "submenu",
     value: "action:claude-cloud-sessions",
     searchTerms: ["claude", "cloud", "sessions", "remote", "open"],
-    title: gt("Claude Cloud sessions…"),
+    title: gt`Claude Cloud sessions…`,
     icon: <CloudIcon className={ITEM_ICON_CLASS} />,
     addonIcon: <CloudIcon className={ADDON_ICON_CLASS} />,
-    groups: [{ value: "claude-cloud-sessions", label: gt("Claude Cloud"), items }],
+    groups: [{ value: "claude-cloud-sessions", label: gt`Claude Cloud`, items }],
   };
 }

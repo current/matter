@@ -126,8 +126,8 @@ export function InspectorSection({
         {headerMenu}
         {canAdd ? (
           <IconButton
-            label={gt("Add {name}", { name: title })}
-            tooltip={gt("Add {name}", { name: title })}
+            label={gt`Add ${{ name: title }}`}
+            tooltip={gt`Add ${{ name: title }}`}
             className="-me-1"
             onClick={onAdd}
           >

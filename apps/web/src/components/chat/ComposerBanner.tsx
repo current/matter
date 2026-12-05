@@ -96,6 +96,7 @@ function Dock({ className, ...props }: ComponentProps<"div">) {
         "flex items-end gap-1 not-has-data-[composer-banner-surface=attached]:hidden",
         className,
       )}
+      data-composer-banner-dock=""
       {...props}
     />
   );
@@ -265,6 +266,7 @@ function Scroll({ className, children, ...props }: ComponentProps<typeof ScrollA
 function Count({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
+      data-slot="composer-banner-count"
       className={cn(
         "inline-flex min-w-(--composer-banner-icon-column,1em) flex-none justify-center font-medium text-muted-foreground tabular-nums",
         className,

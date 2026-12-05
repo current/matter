@@ -86,6 +86,7 @@ export default function WorkflowPane({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
+        data-matter-pane-bar=""
         className={cn(
           "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b ps-2 pe-2",
           electron && "drag-region wco:pr-(--workspace-native-controls-inset)",
@@ -93,7 +94,8 @@ export default function WorkflowPane({
       >
         <div
           role="tablist"
-          aria-label={gt("Open beside the run")}
+          data-matter-pane-tabs=""
+          aria-label={gt`Open beside the run`}
           className={cn(
             "me-auto flex min-w-0 gap-0.5 overflow-x-auto",
             electron && "[-webkit-app-region:no-drag]",
@@ -104,6 +106,8 @@ export default function WorkflowPane({
               key={
                 "thread" in tab ? `thread:${tab.env ?? ""}:${tab.thread}` : `${tab.kind}:${tab.key}`
               }
+              ref={index === activeIndex ? revealActiveTab : undefined}
+              data-matter-pane-tab={index === activeIndex ? "active" : ""}
               className={cn(
                 "flex max-w-56 min-w-0 shrink-0 items-center rounded-md text-xs",
                 index === activeIndex
@@ -132,7 +136,7 @@ export default function WorkflowPane({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Close tab")}
+                aria-label={gt`Close tab`}
                 onClick={() => onChange(closeWorkflowPaneTab(state, index))}
               >
                 <XIcon />
@@ -146,8 +150,8 @@ export default function WorkflowPane({
             size="icon-xs"
             aria-label={
               active !== undefined && "thread" in active
-                ? gt("Open as a full thread")
-                : gt("Open on its own page")
+                ? gt`Open as a full thread`
+                : gt`Open on its own page`
             }
             onClick={openFull}
           >
@@ -157,7 +161,7 @@ export default function WorkflowPane({
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Close the pane")}
+          aria-label={gt`Close the pane`}
           onClick={() => onChange({})}
         >
           <XIcon />
@@ -178,13 +182,20 @@ export default function WorkflowPane({
           />
         ) : (
           <p className="p-3 text-xs text-muted-foreground" role="status">
-            {detail.error ??
-              (detail.data === null ? gt("Loading…") : gt("This run no longer lists it."))}
+            {runId === null
+              ? gt`This link does not say which run this is from.`
+              : (detail.error ??
+                (detail.data === null ? gt`Loading…` : gt`This run no longer lists it.`))}
           </p>
         )}
       </div>
     </div>
   );
+}
+
+// Module-level so React calls it only when a tab becomes the open one, never on a manual scroll.
+function revealActiveTab(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function ReferenceTabLabel({

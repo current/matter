@@ -1,16 +1,24 @@
 import { View } from "react-native";
 import type { ReactNode } from "react";
 
+import { MatterContentUnavailable } from "../../features/matter/kit/MatterContentUnavailable.matter";
+import type { AppSymbolName } from "./AppSymbol";
 import { AppText as Text } from "./AppText";
 import { Button } from "./Button";
 
-export function EmptyState(props: {
+export function EmptyState(props: Parameters<typeof UpstreamEmptyState>[0]) {
+  return <MatterContentUnavailable {...props} />;
+}
+
+function UpstreamEmptyState(props: {
   readonly title: string;
   readonly detail: string;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
   readonly action?: ReactNode;
   readonly variant?: "card" | "plain";
+  /** The SF Symbol over the title, as in a ContentUnavailableView. */
+  readonly symbol?: AppSymbolName;
 }) {
   if (props.variant === "plain") {
     return (

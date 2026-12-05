@@ -176,9 +176,9 @@ function CanvasHandoffForm({
   const radioId = useId();
 
   const newReason = !project
-    ? gt("This design is not linked to a project.")
+    ? gt`This design is not linked to a project.`
     : !choice
-      ? gt("No agent is ready. Sign in to a provider first.")
+      ? gt`No agent is ready. Sign in to a provider first.`
       : null;
   const canStart = !busy && (destination === "new" ? newReason === null : chat !== null);
 
@@ -205,7 +205,7 @@ function CanvasHandoffForm({
         workspaceMode: "worktree",
         attachments,
       });
-    if (!chat) throw new Error(gt("Pick a linked chat."));
+    if (!chat) throw new Error(gt`Pick a linked chat.`);
     const result = await startThreadTurn({
       environmentId,
       input: {
@@ -233,7 +233,7 @@ function CanvasHandoffForm({
     if (outcome.ref === null) {
       toastManager.add({
         type: "error",
-        title: gt("Could not hand off the design"),
+        title: gt`Could not hand off the design`,
         description: outcome.error instanceof Error ? outcome.error.message : undefined,
       });
       return;
@@ -245,12 +245,9 @@ function CanvasHandoffForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{gt("Build in code")}</DialogTitle>
+        <DialogTitle>{gt`Build in code`}</DialogTitle>
         <DialogDescription>
-          {gt(
-            "A coding agent gets {name} with its code, design tokens and a screenshot, and builds it with the project's own components.",
-            { name },
-          )}
+          {gt`A coding agent gets ${{ name }} with its code, design tokens and a screenshot, and builds it with the project's own components.`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -260,7 +257,7 @@ function CanvasHandoffForm({
         <RadioGroup
           value={destination}
           onValueChange={(value) => setDestination(value as Destination)}
-          aria-label={gt("Where to build it")}
+          aria-label={gt`Where to build it`}
         >
           <label className={cn(OPTION_CLASS_NAME, "has-data-disabled:opacity-64")}>
             <Radio
@@ -272,14 +269,11 @@ function CanvasHandoffForm({
             />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span id={`${radioId}-new`} className="text-sm font-medium text-foreground">
-                {gt("New worktree thread")}
+                {gt`New worktree thread`}
               </span>
               <span id={`${radioId}-new-detail`} className="text-xs text-muted-foreground">
                 {newReason ??
-                  gt("In {project}, with {model}.", {
-                    project: project?.title ?? "",
-                    model: choice ? modelLabel(choice.model) : "",
-                  })}
+                  gt`In ${{ project: project?.title ?? "" }}, with ${{ model: choice ? modelLabel(choice.model) : "" }}.`}
               </span>
             </span>
           </label>
@@ -293,7 +287,7 @@ function CanvasHandoffForm({
                 )}
               >
                 <span id={`${radioId}-linked`} className="text-sm font-medium text-foreground">
-                  {gt("Linked chat")}
+                  {gt`Linked chat`}
                 </span>
                 {chats.length === 1 ? (
                   <span className="truncate text-xs text-muted-foreground">{chats[0]!.title}</span>
@@ -306,7 +300,7 @@ function CanvasHandoffForm({
                     }}
                     items={chats.map((shell) => ({ value: shell.id, label: shell.title }))}
                   >
-                    <SelectTrigger size="sm" aria-label={gt("Linked chat")}>
+                    <SelectTrigger size="sm" aria-label={gt`Linked chat`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectPopup alignItemWithTrigger={false}>
@@ -325,11 +319,11 @@ function CanvasHandoffForm({
       </DialogPanel>
       <DialogFooter>
         <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
         <Button size="sm" disabled={!canStart} onClick={() => void start()}>
           {busy ? <Spinner className="size-3.5" /> : null}
-          {gt("Start", { $context: "verb, starts the coding agent" })}
+          {gt({ context: "verb, starts the coding agent" })`Start`}
         </Button>
       </DialogFooter>
     </>
@@ -342,7 +336,7 @@ export function CanvasHandoffSection({ model }: { model: InspectorModel }) {
   const target = canvasHandoffTarget(model.editor);
   if (!target) return null;
   return (
-    <InspectorSection title={gt("Build in code")}>
+    <InspectorSection title={gt`Build in code`}>
       <Button
         size="xs"
         variant="secondary"
@@ -350,7 +344,7 @@ export function CanvasHandoffSection({ model }: { model: InspectorModel }) {
         onClick={() => openCanvasHandoff(target)}
       >
         <CodeIcon aria-hidden />
-        <span className="truncate">{gt("Hand to a coding agent…")}</span>
+        <span className="truncate">{gt`Hand to a coding agent…`}</span>
       </Button>
     </InspectorSection>
   );

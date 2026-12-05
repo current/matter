@@ -1,3 +1,4 @@
+import * as NodeModule from "node:module";
 import type { Plugin } from "vite-plus";
 
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
@@ -217,8 +218,164 @@ function rewriteJsxTextSegments(body: string, transform: (segment: string) => st
 
 const I18N_STRING_CALL = /\b(msg|gt)\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g;
 const JSX_T_ELEMENT = /(<T(?:\s[^>]*)?>)([\s\S]*?)(<\/T>)/g;
-const PROJECT_CONTEXT = /^\s*,\s*\{[^}]*\$context\s*:\s*["'][^"']*project[^"']*["']/;
 const SETTINGS_ARCHIVED_KEY = /"\/settings\/archived"\s*:\s*$/;
+
+interface AstNode {
+  readonly type: string;
+  readonly start: number;
+  readonly end: number;
+  readonly [key: string]: unknown;
+}
+
+export interface MessageCopy {
+  /** The message's context names a project (`gt({ context: "…project…" })`). */
+  readonly projectContext: boolean;
+  /** Every literal segment of the message, joined, for phrases a hole splits. */
+  readonly text: string;
+  /** Offset of the message's tag in the source. */
+  readonly start: number;
+}
+
+type ParseSync = typeof import("vite-plus").parseSync;
+let parseSync: ParseSync | undefined;
+// Loaded on first use: the mobile Babel plugin imports this module for its word lists only.
+const parseSource = (filePath: string, code: string) => {
+  parseSync ??= (
+    NodeModule.createRequire(import.meta.url)("vite-plus") as typeof import("vite-plus")
+  ).parseSync;
+  return parseSync(filePath, code).program as unknown as AstNode;
+};
+
+const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
+const OPTIONS_TAGS = new Set(["msg", "gt"]);
+const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
+
+const isNode = (value: unknown): value is AstNode =>
+  typeof value === "object" && value !== null && typeof (value as AstNode).type === "string";
+const unwrap = (node: AstNode): AstNode =>
+  node.type === "ParenthesizedExpression" ? unwrap(node.expression as AstNode) : node;
+const identifierName = (node: unknown) =>
+  isNode(node) && node.type === "Identifier" ? (node.name as string) : undefined;
+const isStringLiteral = (node: AstNode) =>
+  node.type === "Literal" && typeof node.value === "string";
+
+/** `gt`, `msg`, `part` or `gt({ … })` / `msg({ … })`: the options, or null for a bare tag. */
+function messageTagOptions(tag: AstNode): AstNode | null | undefined {
+  const node = unwrap(tag);
+  if (MESSAGE_TAGS.has(identifierName(node) ?? "")) return null;
+  if (node.type !== "CallExpression" || !OPTIONS_TAGS.has(identifierName(node.callee) ?? "")) {
+    return undefined;
+  }
+  const [options] = node.arguments as AstNode[];
+  return options?.type === "ObjectExpression" ? options : undefined;
+}
+
+function hasProjectContext(options: AstNode | null): boolean {
+  return (
+    (options?.properties as AstNode[] | undefined)?.some((property) => {
+      const key = property.key as AstNode | undefined;
+      const value = property.value as AstNode | undefined;
+      return (
+        property.type === "Property" &&
+        (identifierName(key) ?? key?.value) === "context" &&
+        value !== undefined &&
+        isStringLiteral(value) &&
+        /project/i.test(value.value as string)
+      );
+    }) ?? false
+  );
+}
+
+/**
+ * Rewrites the literal text of every GT message template (`` gt`…` ``, `` msg({ context })`…` ``,
+ * `` part`…` ``) and the string branches of `plural`/`select`/`ordinal` inside one. Code in `${…}`
+ * holes (variable names, branch keys, values) is never handed to `rewrite`.
+ */
+export function rewriteMessageTemplates(
+  code: string,
+  filePath: string,
+  rewrite: (text: string, message: MessageCopy) => string,
+): string {
+  const edits: Array<readonly [number, number, string]> = [];
+  const replaceText = (start: number, end: number, message: MessageCopy) => {
+    const text = code.slice(start, end);
+    const next = rewrite(text, message);
+    if (next !== text) edits.push([start, end, next]);
+  };
+  const rewriteQuasis = (template: AstNode, message: MessageCopy) => {
+    for (const quasi of template.quasis as AstNode[]) {
+      const start = quasi.start + 1;
+      replaceText(start, start + (quasi.value as { raw: string }).raw.length, message);
+    }
+  };
+  const visitBranches = (call: AstNode, message: MessageCopy) => {
+    const [variable, branches] = call.arguments as AstNode[];
+    walk(variable);
+    if (branches?.type !== "ObjectExpression") return walk(branches);
+    for (const property of branches.properties as AstNode[]) {
+      const value = property.value as AstNode | undefined;
+      if (!value) {
+        walk(property);
+      } else if (isStringLiteral(value)) {
+        replaceText(value.start + 1, value.end - 1, message);
+      } else if (value.type === "TemplateLiteral") {
+        rewriteQuasis(value, message);
+        (value.expressions as AstNode[]).forEach(walk);
+      } else if (
+        value.type === "TaggedTemplateExpression" &&
+        identifierName(value.tag) === "part"
+      ) {
+        visitMessage(value, message.projectContext);
+      } else {
+        walk(value);
+      }
+    }
+  };
+  const visitMessage = (node: AstNode, projectContext: boolean) => {
+    const quasi = node.quasi as AstNode;
+    const text = (quasi.quasis as AstNode[])
+      .map((element) => (element.value as { raw: string }).raw)
+      .join(" ");
+    const message = { projectContext, text, start: node.start };
+    rewriteQuasis(quasi, message);
+    for (const hole of quasi.expressions as AstNode[]) {
+      const expression = unwrap(hole);
+      if (
+        expression.type === "CallExpression" &&
+        BRANCH_HELPERS.has(identifierName(expression.callee) ?? "")
+      ) {
+        visitBranches(expression, message);
+      } else {
+        walk(hole);
+      }
+    }
+  };
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!isNode(value)) return;
+    if (value.type === "TaggedTemplateExpression") {
+      const options = messageTagOptions(value.tag as AstNode);
+      if (options !== undefined) return visitMessage(value, hasProjectContext(options));
+    }
+    for (const key in value) {
+      const child = value[key];
+      if (typeof child === "object" && child !== null) walk(child);
+    }
+  };
+
+  walk(parseSource(filePath, code));
+  if (edits.length === 0) return code;
+  edits.sort((a, b) => a[0] - b[0]);
+  let output = "";
+  let cursor = 0;
+  for (const [start, end, text] of edits) {
+    output += code.slice(cursor, start) + text;
+    cursor = end;
+  }
+  return output + code.slice(cursor);
+}
+
+const TERMINOLOGY_WORD = /archiv|settl/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 function __matterRebrandServerError(text: string): string {
@@ -250,19 +407,32 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
   const isStreamAnimationFile = STREAM_ANIMATION_FILE.test(filePath);
   const isSettingsSearch = /\/settingsSearch\.ts$/.test(filePath);
 
-  let next = code.replace(
+  const isSettingsNavTitle = (source: string, offset: number) =>
+    isSettingsSearch && SETTINGS_ARCHIVED_KEY.test(source.slice(Math.max(0, offset - 40), offset));
+
+  let next =
+    code.includes("`") && TERMINOLOGY_WORD.test(code)
+      ? rewriteMessageTemplates(code, filePath, (text, message) =>
+          rebrandTerminologyText(text, {
+            skipArchiveToHide:
+              isZipOrProjectFile ||
+              message.projectContext ||
+              PROJECT_ARCHIVE_PHRASE.test(message.text),
+            skipSettleToArchive: isStreamAnimationFile,
+            isSettingsNavTitle: isSettingsNavTitle(code, message.start),
+          }),
+        )
+      : code;
+
+  next = next.replace(
     I18N_STRING_CALL,
-    (full, _fn: string, literal: string, offset: number) => {
-      const after = code.slice(offset + full.length, offset + full.length + 180);
-      const isProjectContext = PROJECT_CONTEXT.test(after);
-      const before = isSettingsSearch ? code.slice(Math.max(0, offset - 40), offset) : "";
-      const isSettingsNavTitle = isSettingsSearch && SETTINGS_ARCHIVED_KEY.test(before);
+    (full, _fn: string, literal: string, offset: number, source: string) => {
       const quote = literal[0]!;
       const inner = literal.slice(1, -1);
       const replaced = rebrandTerminologyText(inner, {
-        skipArchiveToHide: isZipOrProjectFile || isProjectContext,
+        skipArchiveToHide: isZipOrProjectFile,
         skipSettleToArchive: isStreamAnimationFile,
-        isSettingsNavTitle,
+        isSettingsNavTitle: isSettingsNavTitle(source, offset),
       });
       if (replaced === inner) return full;
       return `${full.slice(0, full.length - literal.length)}${quote}${replaced}${quote}`;
@@ -325,14 +495,19 @@ export function matterRebrandPlugin(): Plugin {
   return {
     name: "matter:rebrand",
     enforce: "pre",
-    transform(code, id) {
-      // Tests assert upstream's English copy.
-      if (process.env.VITEST) return null;
-      const path = id.split("?")[0] ?? id;
-      if (path.includes("/node_modules/") || !CLIENT_SOURCE.test(path)) return null;
-      if (!/\.(ts|tsx|json)$/.test(path)) return null;
-      const next = rebrandSource(code, path);
-      return next === code ? null : { code: next, map: null };
+    // GT's compiler hashes message templates in an order: "pre" transform, which runs before
+    // every unordered one; ordered and enforced pre, this runs first.
+    transform: {
+      order: "pre",
+      handler(code, id) {
+        // Tests assert upstream's English copy.
+        if (process.env.VITEST) return null;
+        const path = id.split("?")[0] ?? id;
+        if (path.includes("/node_modules/") || !CLIENT_SOURCE.test(path)) return null;
+        if (!/\.(ts|tsx|json)$/.test(path)) return null;
+        const next = rebrandSource(code, path);
+        return next === code ? null : { code: next, map: null };
+      },
     },
     transformIndexHtml: {
       order: "post",
@@ -342,7 +517,8 @@ export function matterRebrandPlugin(): Plugin {
 }
 
 // The desktop main process also builds data paths and IDs from "T3 Code", so only its
-// translatable dialog copy (msg("…")) and desktop i18n catalogs are rewritten.
+// translatable dialog copy (msg("…"), msg`…`, msg({ context })`…`) and desktop i18n catalogs
+// are rewritten.
 export function matterDesktopCopyPlugin() {
   return {
     name: "matter:rebrand-desktop-copy",
@@ -354,9 +530,19 @@ export function matterDesktopCopyPlugin() {
         return next === code ? null : { code: next, map: null };
       }
       if (!/\/apps\/desktop\/src\/.*\.ts$/.test(path)) return null;
-      const next = code.replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) =>
-        rebrandSource(match, path),
-      );
+      const templated =
+        code.includes("`") && /\bmsg\b/.test(code)
+          ? rewriteMessageTemplates(code, path, (text, message) =>
+              rebrandTerminologyText(rebrandCopy(text), {
+                skipArchiveToHide:
+                  message.projectContext || PROJECT_ARCHIVE_PHRASE.test(message.text),
+              }),
+            )
+          : code;
+      const next = templated
+        .replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) => rebrandSource(match, path))
+        // Authorized clients shows this session label to the user.
+        .replace(/\blabel: "T3 Code Desktop"/g, 'label: "Matter Desktop"');
       return next === code ? null : { code: next, map: null };
     },
   };

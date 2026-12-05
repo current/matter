@@ -1,0 +1,314 @@
+/* Native Mac: global overlays. Toasts take the Notification Center banner's anatomy, the confirm
+   host is a macOS alert, the quit hint is a HUD and the thread link picker is the palette's
+   Spotlight field. Surfaces and rings stay the kit's (kit.css, kit-overlays.css). */
+
+html[data-matter-native] {
+  /* Notification banner: status well, its inset and the text rail beside it. */
+  --mno-well: 28px;
+  --mno-inset: 14px;
+  --mno-rail: calc(var(--mno-inset) + var(--mno-well) + 11px);
+  --mno-app-icon: url("/apple-touch-icon.png");
+}
+
+/* ======================================================================================
+   Toasts: notification banners
+   ====================================================================================== */
+
+/* Scoped to the corner viewport, so anchored toasts keep the kit's radius; the banner anatomy
+   below reaches them too, through the same toast-content and toast-dismiss slots. */
+html[data-matter-native] [data-slot="toast-viewport"] {
+  --mk-radius-toast: var(--mk-radius-dialog);
+  max-width: 380px;
+}
+
+html[data-matter-native] [data-slot="toast-content"] {
+  padding-block: 12px 13px;
+  padding-inline: var(--mno-inset) 16px;
+}
+
+html[data-matter-native] [data-slot="toast-content"]:has([data-slot="toast-icon"]) {
+  padding-inline-start: var(--mno-rail);
+}
+
+/* Upstream pads the text clear of a close button on the trailing corner; it now sits on the
+   leading one. */
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
+html[data-matter-native]
+  [data-slot="toast-content"]
+  > :where([data-slot="toast-content"] > *):has([data-slot="toast-title"]),
+html[data-matter-native]
+  [data-slot="toast-content"]
+  :where([data-slot="toast-content"] *):has(> [data-slot="toast-title"]) {
+  padding-inline-end: 0;
+}
+
+/* The status glyph moves into a tinted well that heads the banner, like an app icon. */
+html[data-matter-native] [data-slot="toast-content"] [data-slot="toast-icon"] {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: var(--mno-inset);
+  display: flex;
+  width: var(--mno-well);
+  height: var(--mno-well);
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--mk-fill);
+}
+
+html[data-matter-native] [data-slot="toast-content"] [data-slot="toast-icon"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+html[data-matter-native] [data-type="error"] [data-slot="toast-content"] [data-slot="toast-icon"] {
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native]
+  [data-type="warning"]
+  [data-slot="toast-content"]
+  [data-slot="toast-icon"] {
+  background: color-mix(in srgb, var(--warning) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native]
+  [data-type="success"]
+  [data-slot="toast-content"]
+  [data-slot="toast-icon"] {
+  background: color-mix(in srgb, var(--success) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native] [data-type="info"] [data-slot="toast-content"] [data-slot="toast-icon"] {
+  background: color-mix(in srgb, var(--info) var(--mla-tone-tint), transparent);
+}
+html.dark[data-matter-native]
+  [data-type="loading"]
+  [data-slot="toast-content"]
+  [data-slot="toast-icon"] {
+  background: var(--mk-fill-hover);
+}
+
+/* Body copy reads at the title's size, a step down in ink, as in a banner. */
+html[data-matter-native] [data-slot="toast-content"] [data-slot="toast-title"] {
+  line-height: 18px;
+}
+
+html[data-matter-native] [data-slot="toast-content"] [data-slot="toast-description"] {
+  color: var(--mla-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The close button sits on the leading corner and appears while the banner is hovered or
+   focused, like Notification Center's. Touch screens keep it showing. */
+html[data-matter-native] [data-slot="toast-dismiss"] {
+  inset-inline: -7px auto;
+  top: -7px;
+  opacity: 0;
+  transition: opacity 150ms var(--mk-ease);
+}
+
+html[data-matter-native]
+  :is([data-position], [data-slot="toast-popup"]):is(:hover, :focus-within)
+  > [data-slot="toast-dismiss"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  html[data-matter-native] [data-slot="toast-dismiss"] {
+    opacity: 1;
+  }
+}
+
+/* ======================================================================================
+   Confirm dialog: a macOS alert
+   ====================================================================================== */
+
+/* The confirm host is an AlertDialog; the git default-branch confirm (native-git.css) and the usage
+   access prompt (native-threaddetails.css) are plain Dialogs that read the same way, so the hosts
+   and slots are lists. Each host keeps its own differences beside its other rules. */
+@media (min-width: 640px) {
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission]) {
+    width: 320px;
+    max-width: 320px;
+  }
+
+  /* An alert has no close box: Esc or its cancel button answers. */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    > :is([data-slot="dialog-close"], [data-slot="button"]) {
+    display: none;
+  }
+
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-header"], [data-slot="dialog-header"]) {
+    align-items: center;
+    gap: 4px;
+    padding: 22px 20px 0;
+    text-align: center;
+  }
+
+  /* The app's icon heads the alert. */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-header"], [data-slot="dialog-header"])::before {
+    content: "";
+    width: 56px;
+    height: 56px;
+    margin-bottom: 10px;
+    background: var(--mno-app-icon) center / contain no-repeat;
+  }
+
+  /* With no close box, the title needs no room kept for one (kit-overlays.css). */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-title"], [data-slot="dialog-title"]) {
+    padding-inline: 0;
+    font-size: 14px;
+    line-height: 19px;
+    text-wrap: balance;
+  }
+
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-description"], [data-slot="dialog-description"]) {
+    color: var(--mla-ink-2);
+    font-size: 12px;
+    line-height: 16px;
+    text-wrap: pretty;
+  }
+
+  /* Buttons share the width, the default on the right, with no rule above them. */
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"]) {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+    padding: 18px 16px 16px;
+    border-top-width: 0;
+  }
+
+  html[data-matter-native]
+    :is([data-matter-alert], [data-matter-git-alert], [data-matter-permission])
+    :is([data-slot="alert-dialog-footer"], [data-slot="dialog-footer"])
+    > * {
+    width: 100%;
+  }
+}
+
+/* ======================================================================================
+   Quit hint: a HUD
+   ====================================================================================== */
+
+html[data-matter-native] [data-slot="quit-hint"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Even ends: the icon and the text's last glyph sit 17px in. */
+  padding: 14px 16px;
+  border: 1px solid var(--mk-pop-ring);
+  border-radius: var(--mk-radius-dialog);
+  background: var(--mk-dialog-surface);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  backdrop-filter: blur(32px) saturate(1.2);
+  box-shadow: var(--mk-dialog-shadow);
+  color: var(--mk-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+html[data-matter-native][data-matter-shell-material="solid"] [data-slot="quit-hint"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Says which app is about to quit, as the system's own HUDs do. */
+html[data-matter-native] [data-slot="quit-hint"]::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background: var(--mno-app-icon) center / contain no-repeat;
+}
+
+/* ======================================================================================
+   Thread link picker: the palette's Spotlight field
+   ====================================================================================== */
+
+html[data-matter-native] [data-slot="dialog-popup"]:has([data-matter-link-picker]) {
+  overflow: hidden;
+}
+
+html[data-matter-native]
+  [data-slot="dialog-popup"]:has([data-matter-link-picker])
+  [data-slot="autocomplete-input"] {
+  height: 44px;
+  font-size: 17px;
+  letter-spacing: -0.005em;
+}
+
+/* The glyph leads on the rows' icon edge (upstream nudges it 2px in). */
+html[data-matter-native]
+  [data-slot="dialog-popup"]:has([data-matter-link-picker])
+  [data-slot="autocomplete-start-addon"]
+  svg {
+  width: 17px;
+  height: 17px;
+  color: var(--mla-ink-3);
+  translate: none;
+}
+
+html[data-matter-native]
+  [data-slot="dialog-popup"]:has([data-matter-link-picker])
+  [data-slot="input-control"] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none !important;
+}
+
+/* The divider rides the field's row: the list sits in a scroll area whose edge fade would mask it. */
+html[data-matter-native]
+  [data-slot="dialog-popup"]:has([data-matter-link-picker])
+  > :where([data-slot="dialog-popup"] > *):has([data-slot="input-control"]) {
+  border-bottom: 1px solid var(--mla-line);
+}
+
+html[data-matter-native] [data-matter-link-picker] {
+  padding: 6px;
+}
+
+html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"] {
+  min-height: 44px;
+  gap: 10px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+/* The row's PickerRowContent: its icon cell, then the title column. */
+html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"] > :first-child {
+  column-gap: 10px;
+}
+
+html[data-matter-native]
+  [data-matter-link-picker]
+  [data-slot="command-item"]
+  > :first-child
+  > :first-child
+  > svg {
+  color: var(--mla-ink-3);
+}
+
+html[data-matter-native] [data-matter-link-picker] [data-slot="command-item"][data-highlighted] {
+  background-color: var(--mk-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-matter-native] [data-slot="toast-dismiss"] {
+    transition: none;
+  }
+}

@@ -120,13 +120,13 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
   return (
     <div
       role="region"
-      aria-label={gt("Comments")}
+      aria-label={gt`Comments`}
       data-canvas-comments-list=""
       className={cn("flex min-h-0 flex-col", className)}
     >
       {all.length === 0 ? (
         <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-          {gt("No comments yet. Press C to pin one on the canvas.")}
+          {gt`No comments yet. Press C to pin one on the canvas.`}
         </p>
       ) : (
         <>
@@ -135,15 +135,15 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
               <SearchInput
                 size="sm"
                 value={query}
-                placeholder={gt("Search comments")}
-                aria-label={gt("Search comments")}
+                placeholder={gt`Search comments`}
+                aria-label={gt`Search comments`}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </div>
             <Menu>
               <MenuTrigger
                 render={
-                  <IconButton label={gt("Sort and filter")} tooltip={gt("Sort and filter")}>
+                  <IconButton label={gt`Sort and filter`} tooltip={gt`Sort and filter`}>
                     <FunnelIcon className="size-3.5" />
                   </IconButton>
                 }
@@ -152,39 +152,39 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
               </MenuTrigger>
               <MenuPopup align="end" className="w-52">
                 <MenuGroup>
-                  <MenuGroupLabel>{gt("Sort")}</MenuGroupLabel>
+                  <MenuGroupLabel>{gt`Sort`}</MenuGroupLabel>
                   <MenuRadioGroup value={sort} onValueChange={(value) => setSort(value as Sort)}>
-                    <MenuRadioItem value="newest">{gt("Newest first")}</MenuRadioItem>
-                    <MenuRadioItem value="oldest">{gt("Oldest first")}</MenuRadioItem>
-                    <MenuRadioItem value="page">{gt("By page")}</MenuRadioItem>
+                    <MenuRadioItem value="newest">{gt`Newest first`}</MenuRadioItem>
+                    <MenuRadioItem value="oldest">{gt`Oldest first`}</MenuRadioItem>
+                    <MenuRadioItem value="page">{gt`By page`}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
                 <MenuSeparator />
                 <MenuGroup>
-                  <MenuGroupLabel>{gt("Author")}</MenuGroupLabel>
+                  <MenuGroupLabel>{gt`Author`}</MenuGroupLabel>
                   <MenuRadioGroup
                     value={author}
                     onValueChange={(value) => setAuthor(value as Author)}
                   >
-                    <MenuRadioItem value="anyone">{gt("Anyone")}</MenuRadioItem>
-                    <MenuRadioItem value="user">{gt("You")}</MenuRadioItem>
-                    <MenuRadioItem value="agent">{gt("Agent")}</MenuRadioItem>
+                    <MenuRadioItem value="anyone">{gt`Anyone`}</MenuRadioItem>
+                    <MenuRadioItem value="user">{gt`You`}</MenuRadioItem>
+                    <MenuRadioItem value="agent">{gt`Agent`}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
                 <MenuSeparator />
                 <MenuGroup>
-                  <MenuGroupLabel>{gt("Page")}</MenuGroupLabel>
+                  <MenuGroupLabel>{gt`Page`}</MenuGroupLabel>
                   <MenuRadioGroup
                     value={pageFilter}
                     onValueChange={(value) => setPageFilter(value as PageFilter)}
                   >
-                    <MenuRadioItem value="any">{gt("Any page")}</MenuRadioItem>
-                    <MenuRadioItem value="current">{gt("This page")}</MenuRadioItem>
+                    <MenuRadioItem value="any">{gt`Any page`}</MenuRadioItem>
+                    <MenuRadioItem value="current">{gt`This page`}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
                 <MenuSeparator />
                 <MenuCheckboxItem checked={showResolved} onCheckedChange={toggleResolved}>
-                  {gt("Show resolved")}
+                  {gt`Show resolved`}
                 </MenuCheckboxItem>
               </MenuPopup>
             </Menu>
@@ -192,18 +192,18 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
           <div className="min-h-0 flex-1 overflow-y-auto pb-2">
             {shown.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                {gt("No comments match your filters")}
+                {gt`No comments match your filters`}
               </p>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2 px-3.5 pt-1 pb-1 text-2xs text-muted-foreground">
-                  <span className="shrink-0">{gt("Open · {count}", { count: open.length })}</span>
+                  <span className="shrink-0">{gt`Open · ${{ count: open.length }}`}</span>
                 </div>
                 <ul className="flex flex-col gap-px px-1.5">{open.map(row)}</ul>
                 {resolved.length > 0 && (
                   <div className="flex flex-col gap-px px-1.5 pt-2.5">
                     <span className="px-2 py-1 text-2xs text-muted-foreground">
-                      {gt("Resolved · {count}", { count: resolved.length })}
+                      {gt`Resolved · ${{ count: resolved.length }}`}
                     </span>
                     <ul className="flex flex-col gap-px">{resolved.map(row)}</ul>
                   </div>
@@ -274,7 +274,7 @@ function CommentRow({
                 {unread && (
                   <span
                     role="img"
-                    aria-label={gt("Unread")}
+                    aria-label={gt`Unread`}
                     data-comment-unread=""
                     className="size-1.5 rounded-full bg-primary"
                   />
@@ -294,7 +294,7 @@ function CommentRow({
           {lastReply && !resolved && (
             <span className="flex items-center gap-1 pt-0.5 text-2xs text-muted-foreground">
               <CommentAgentGlyph author={lastReply.author} className="size-2.5" />
-              {gt("Agent replied · {count}", { count: replies.length })}
+              {gt`Agent replied · ${{ count: replies.length }}`}
             </span>
           )}
         </div>
@@ -306,7 +306,7 @@ function CommentRow({
           className="absolute end-2 top-1/2 -translate-y-1/2"
           onClick={onReopen}
         >
-          {gt("Reopen")}
+          {gt`Reopen`}
         </Button>
       )}
     </li>

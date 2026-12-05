@@ -14,6 +14,8 @@ export type Case = {
   readonly stopAfterWrites?: number;
   readonly direction?: Direction;
   readonly seed?: Seed;
+  /** The page must hold its narrower widths as breakpoints of one frame. */
+  readonly responsive?: boolean;
 };
 
 const ROUND_TWO =
@@ -142,6 +144,16 @@ export const cases: ReadonlyArray<Case> = [
     kind: "directed",
     stopAfterWrites: 5,
     direction: { ground: "white", maxAccentUses: 2, radii: { allowed: [0], circles: false } },
+  },
+  {
+    id: "responsive-landing",
+    source:
+      "Matter Design breakpoints: agents made a frame per width before frames had breakpoints",
+    prompt:
+      "a landing page hero for a bike repair shop that works on desktop, tablet and phone: black on white, one red accent",
+    kind: "directed",
+    stopAfterWrites: 12,
+    responsive: true,
   },
   {
     id: "seeded-account",

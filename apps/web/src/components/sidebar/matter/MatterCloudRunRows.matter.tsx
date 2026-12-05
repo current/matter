@@ -21,10 +21,10 @@ function useCloudRunRow(run: MatterCloudRun, nowMs: number) {
     active: pathname === `/cloud/${encodeURIComponent(run.id)}`,
     needsInput,
     age,
-    status: needsInput ? gt("Needs you") : age,
+    status: needsInput ? gt`Needs you` : age,
     label: needsInput
-      ? gt("{title}, cloud run, needs you", { title: run.title })
-      : gt("{title}, cloud run, working for {duration}", { title: run.title, duration: age }),
+      ? gt`${{ title: run.title }}, cloud run, needs you`
+      : gt`${{ title: run.title }}, cloud run, working for ${{ duration: age }}`,
   };
 }
 

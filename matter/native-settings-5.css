@@ -1,0 +1,100 @@
+/* Native Mac: settings leftovers. Every rule is scoped under html[data-matter-native]. */
+
+/* ======================================================================================
+   Environments: an error replaces the address
+   ====================================================================================== */
+
+/* An error status ("Connection failed: …", "Reconnecting: …") left the address its 4em floor
+   ("https:/…"), and on phones truncated itself as well. The error is the news: it takes the line
+   from the dot, and the address stays in Routes, the tooltip and for screen readers. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-status-error]
+  [data-environment-address] {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-status-error]
+  [data-environment-status-separator] {
+  display: none;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  [data-environment-status-error]
+  > :has(> [data-environment-status-separator]) {
+  min-width: 0;
+  max-width: none;
+  flex-shrink: 1;
+}
+
+/* ======================================================================================
+   Section headers: one push button, centred on the title
+   ====================================================================================== */
+
+/* Header actions drawn as ghost words (Add environment, New task) and a row's ghost beside its
+   push button (Sign out, Disconnect) are the settings push button by data-mns-push (joined in
+   native-mac.css); this keeps their words in ink, as the outlined ones have them. */
+html[data-matter-native] [data-mla-settings] [data-mns-push] {
+  --control-icon-color: var(--contrast-muted-foreground);
+  color: var(--mla-ink);
+}
+
+/* The 28px action centres on the 20px title row and gives the 8px back, so a section's title sits
+   as far from its group with an action as without; a wrapped action keeps 4px under the title. */
+html[data-matter-native]
+  [data-mla-settings]
+  section:not([data-mns-provider-head])
+  > div[data-settings-scroll-target] {
+  align-items: center;
+  row-gap: 8px;
+}
+html[data-matter-native]
+  [data-mla-settings]
+  section:not([data-mns-provider-head])
+  > div[data-settings-scroll-target]
+  > [data-settings-header-action] {
+  margin-block: -4px;
+}
+
+/* Providers' refresh wraps its ghost button in a wrapper that already pulls its words to the edge
+   (-me-2), and native-settings.css pulls the ghost too, so the words ran past the group. The
+   wrapper gives its pull back; a ghost placed directly in the action keeps that rule's pull. */
+html[data-matter-native] [data-mla-settings] [data-settings-header-action] > * {
+  margin-inline-end: 0;
+}
+
+/* Focus: the push button's ring outside the button (native-mac.css), which the settings push
+   button's unconditional ring would otherwise hide. The primary keeps its own. */
+html[data-matter-native]
+  [data-mla-settings]
+  [data-settings-header-action]
+  [data-variant="outline"]:not([data-size]):focus-visible,
+html[data-matter-native]
+  [data-mla-settings]
+  [data-slot="settings-row"]
+  [data-variant="outline"]:not([data-size]):focus-visible,
+html[data-matter-native] [data-mla-settings] [data-mns-push]:focus-visible {
+  outline: 3px solid var(--mla-focus);
+  outline-offset: 1px;
+}
+
+/* ======================================================================================
+   Dialog footers: a destructive secondary action
+   ====================================================================================== */
+
+/* Remove key…, Remove connection: the footer's push button (data-mns-cancel) with red words, as a
+   destructive row action has them, parked at the leading edge away from the primary. */
+html[data-matter-native] [data-slot="dialog-footer"] [data-mns-cancel="destructive"] {
+  color: var(--destructive-foreground);
+}
+@media (min-width: 640px) {
+  html[data-matter-native] [data-slot="dialog-footer"] > [data-mns-cancel="destructive"] {
+    margin-inline-end: auto;
+  }
+}

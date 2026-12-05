@@ -35,6 +35,7 @@ import {
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
+import { MatterNextAttentionCommand } from "../matter/attention/useNextAttention";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
   phase: "idle",
@@ -192,11 +193,15 @@ export function HardwareKeyboardCommandProvider({
   );
 
   const palette = useMemo(
-    () =>
-      paletteOpen ? (
-        <CommandPalette pathname={pathname} onClose={closePalette} onCommand={onCommand} />
-      ) : null,
-    [closePalette, onCommand, paletteOpen, pathname],
+    () => (
+      <>
+        <MatterNextAttentionCommand activeRef={activeThreadRef} showFeedback={showCopyFeedback} />
+        {paletteOpen ? (
+          <CommandPalette pathname={pathname} onClose={closePalette} onCommand={onCommand} />
+        ) : null}
+      </>
+    ),
+    [activeThreadRef, closePalette, onCommand, paletteOpen, pathname, showCopyFeedback],
   );
 
   return (

@@ -12,11 +12,3 @@ export const BOT_ACTIVITY_LABELS: Readonly<Record<BotActivityState, string>> = {
   offline: msg("Offline"),
   unknown: msg("Unknown"),
 };
-
-/** States worth a dot in the sidebar; the rest stay quiet. */
-export const BOT_ACTIVITY_DOT: Readonly<Partial<Record<BotActivityState, string>>> = {
-  working: "bg-info",
-  waiting_for_user: "bg-warning",
-  waiting_for_approval: "bg-warning",
-  error: "bg-destructive",
-};

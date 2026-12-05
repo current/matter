@@ -39,10 +39,10 @@ export function MatterComposerReplyBar(props: {
     ? replyTo.subagents.map((subagent) => subagent.title).join(", ")
     : null;
   const heading = subagentTitles
-    ? gt("Replying to {titles}", { titles: subagentTitles })
+    ? gt`Replying to ${{ titles: subagentTitles }}`
     : role === "user"
-      ? gt("Replying to you")
-      : gt("Replying to assistant");
+      ? gt`Replying to you`
+      : gt`Replying to assistant`;
   const excerpt = extractReplyExcerpt(replyTo.citation.text) || replyTo.label;
 
   return (
@@ -60,7 +60,7 @@ export function MatterComposerReplyBar(props: {
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Jump to replied message: {excerpt}", { excerpt })}
+        accessibilityLabel={gt`Jump to replied message: ${{ excerpt }}`}
         className="min-w-0 flex-1 flex-row items-center gap-1.5 py-1"
         onPress={() => jumpToMatterReplyTarget(replyTo)}
       >
@@ -84,7 +84,7 @@ export function MatterComposerReplyBar(props: {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Cancel reply")}
+        accessibilityLabel={gt`Cancel reply`}
         hitSlop={8}
         className="size-7 items-center justify-center"
         onPress={() => clearMatterReply(props.draftKey)}

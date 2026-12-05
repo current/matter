@@ -1,0 +1,293 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { LegendList } from "@legendapp/list/react-native";
+import { useGT } from "gt-react-native";
+import { useLayoutEffect, type ReactElement } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
+import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import {
+  useMatterNavigation,
+  useMatterRootNavigation,
+  useMatterRoute,
+  type ChatParams,
+  type ChatsStackParamList,
+} from "../navigation/matterRoutes";
+import { isRegularShell } from "../navigation/regularShell";
+import { useShellPalette } from "../navigation/shellPalette";
+import { useOpenChat } from "../navigation/useOpenChat";
+import { MButton } from "../ui/MButton";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import {
+  ChatsFilterLine,
+  chatsFilterName,
+  ChatsSectionHeader,
+  ChatsUndoNotice,
+  ShowMoreRow,
+} from "./ChatsListParts";
+import { useChatRowActions } from "./chatRowActions";
+import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
+
+/**
+ * Chats, newest state first; a chat pushes over the page. `header` scrolls with the list above
+ * it (the drawer's search and sections). A host that shows chats itself (the iPad sidebar)
+ * passes `onOpen` and the chat it shows as `selected`.
+ */
+export function ChatsScreen(props: {
+  readonly header?: ReactElement;
+  readonly onOpen?: ((chat: ChatParams) => void) | null;
+  readonly selected?: ChatParams | null;
+}) {
+  const gt = useGT();
+  const navigation = useMatterNavigation<ChatsStackParamList>();
+  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
+  const route = useMatterRoute<ChatsStackParamList, "Chats">();
+  const windowWidth = useWindowDimensions().width;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
+  useLayoutEffect(() => {
+    // Hosted in the drawer, the list is under another page's bar; only the Chats page sets it.
+    if (route.name !== "Chats") return;
+    navigation.setOptions({
+      unstable_headerRightItems: () => [
+        {
+          type: "menu",
+          label: gt`More`,
+          icon: { type: "sfSymbol", name: "ellipsis" },
+          menu: {
+            items: [
+              {
+                type: "action",
+                label: gt`Pull Requests`,
+                icon: { type: "sfSymbol", name: PullRequestGlyph.pullRequest },
+                onPress: () => navigation.navigate("PullRequests"),
+              },
+              {
+                type: "action",
+                label: gt`Usage`,
+                icon: { type: "sfSymbol", name: "gauge.with.dots.needle.33percent" },
+                onPress: () => navigation.navigate("Usage"),
+              },
+              {
+                type: "action",
+                // Upstream's word: the rebrand reads "Settled" as Archived.
+                label: gt({ context: "page title, settled chats" })`Settled`,
+                icon: { type: "sfSymbol", name: "archivebox" },
+                onPress: () => navigation.navigate("Archived"),
+              },
+              {
+                type: "action",
+                label: gt`Machines`,
+                icon: { type: "sfSymbol", name: "desktopcomputer" },
+                onPress: () =>
+                  root.navigate("Main", {
+                    screen: "SettingsTab",
+                    params: { screen: "Machines", initial: false },
+                  }),
+              },
+            ],
+          },
+        },
+      ],
+    });
+  }, [navigation, root, gt, route.name]);
+
+  const open = (chat: ChatParams) => {
+    startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
+    if (props.onOpen) props.onOpen(chat);
+    else openChat(chat);
+  };
+
+  // The drawer and the iPad sidebar lie on the shell's drawer grey; the Chats page is grouped.
+  const inDrawer = route.name !== "Chats";
+  const palette = useShellPalette();
+  const ground = inDrawer ? palette.drawer : MatterColors.groupedBackground;
+  const insets = useSafeAreaInsets();
+  const margin = useLayoutMargin();
+  // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
+  const noticeBottom = inDrawer ? insets.bottom + 8 : 32;
+
+  return (
+    <View style={styles.fill}>
+      <ChatsList
+        selected={props.onOpen ? (props.selected ?? null) : null}
+        onOpen={open}
+        header={props.header}
+        sidebar={props.onOpen != null && isRegularShell(windowWidth)}
+        ground={ground}
+        footer={inDrawer ? insets.bottom : 0}
+      />
+      <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
+    </View>
+  );
+}
+
+function ChatsList(props: {
+  readonly selected: ChatParams | null;
+  readonly onOpen: (chat: ChatParams) => void;
+  readonly header?: ReactElement | undefined;
+  /** In the iPad sidebar, rows highlight like a sidebar's. */
+  readonly sidebar: boolean;
+  readonly ground: ColorValue;
+  readonly footer: number;
+}) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
+  const filter = useChatsFilter();
+  const timeline = useChatsTimeline(filter.scope);
+  const { entries, nowMs, projectByKey, empty, shellByKey, archived } = timeline;
+  const { connectionState } = useWorkspaceConnectionState();
+  const rowActions = useChatRowActions();
+  const selectedKey = props.selected
+    ? `${props.selected.environmentId}:${props.selected.threadId}`
+    : null;
+  const openEntry = (chat: ChatEntry) =>
+    props.onOpen({ environmentId: chat.item.ref.environmentId, threadId: chat.item.ref.threadId });
+  const offline = connectionState !== "connected" && connectionState !== "connecting";
+  return (
+    <>
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={entries}
+        estimatedItemSize={66}
+        extraData={`${selectedKey}:${archived.loading}:${archived.failed}`}
+        recycleItems={false}
+        keyExtractor={(entry) => entry.key}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: props.footer }}
+        onScrollBeginDrag={closeOpenChatRow}
+        style={styles.fill}
+        ListHeaderComponent={
+          <>
+            {props.header}
+            {offline ? <OfflineNotice /> : null}
+            {empty ? null : <ChatsFilterLine filter={filter} margin={margin} />}
+          </>
+        }
+        ListEmptyComponent={
+          empty ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="bubble.left.and.bubble.right"
+                title={gt`No Chats Yet`}
+                description={gt`Chats you start in Matter on your Mac show up here.`}
+              />
+            </View>
+          ) : filter.active ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="line.3.horizontal.decrease.circle"
+                title={gt`No Chats in ${{ name: chatsFilterName(filter) }}`}
+                description={gt`Chats from other projects and machines are filtered out.`}
+              >
+                <MButton
+                  title={gt`Show All Chats`}
+                  variant="tinted"
+                  size="small"
+                  onPress={filter.clear}
+                />
+              </MEmptyState>
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item: entry }) => {
+          if (entry.type === "section") {
+            return <ChatsSectionHeader entry={entry} margin={margin} nowMs={nowMs} />;
+          }
+          if (entry.type === "more") {
+            return (
+              <ShowMoreRow
+                hidden={entry.hidden}
+                loading={archived.loading}
+                failed={archived.failed}
+                margin={margin}
+                onPress={archived.showMore}
+              />
+            );
+          }
+          const shell = shellByKey.get(entry.key);
+          return (
+            <ChatRow
+              entry={entry}
+              margin={margin}
+              ground={props.ground}
+              inset={props.sidebar}
+              project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+              selected={entry.key === selectedKey}
+              onOpen={openEntry}
+              shell={shell}
+              actionsFor={rowActions.actionsFor}
+              onAction={rowActions.run}
+            />
+          );
+        }}
+      />
+      {rowActions.customSnooze ? (
+        <CustomSnoozeSheet
+          onClose={rowActions.closeCustomSnooze}
+          onSnooze={(until) => {
+            const thread = rowActions.customSnooze;
+            rowActions.closeCustomSnooze();
+            if (thread) rowActions.snooze(thread, until);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function OfflineNotice() {
+  const gt = useGT();
+  const root = useMatterRootNavigation();
+  const margin = useLayoutMargin();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        root.navigate("Main", {
+          screen: "SettingsTab",
+          params: { screen: "Machines", initial: false },
+        })
+      }
+      style={({ pressed }) => [
+        styles.notice,
+        { marginHorizontal: margin, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <MSymbol name="wifi.exclamationmark" size={20} color="orange" />
+      <View style={styles.fill}>
+        <MText variant="subheadline" weight="600">
+          {gt`Not connected`}
+        </MText>
+        <MText variant="footnote" color="secondaryLabel">
+          {gt`Showing saved chats. Check your machines.`}
+        </MText>
+      </View>
+      <MSymbol name="chevron.forward" size={13} weight="semibold" color="tertiaryLabel" />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  empty: { paddingTop: 120 },
+  notice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    marginTop: 8,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    backgroundColor: MatterColors.groupedCell,
+  },
+});

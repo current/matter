@@ -57,6 +57,12 @@ export interface ComposerEditorProps {
   readonly spellCheck?: boolean;
   readonly multiline?: boolean;
   readonly contentInsetVertical?: number;
+  /** iOS: the reported content height stops at this many lines (default 4). */
+  readonly maxLines?: number;
+  /** iOS: caret and selection colour as hex (default system blue). */
+  readonly caretColor?: string;
+  /** iOS: placeholder colour as hex, over the theme's. */
+  readonly placeholderColor?: string;
   /** Android: center a single line vertically (collapsed pill); no-op on iOS. */
   readonly singleLineCentered?: boolean;
   readonly style?: StyleProp<ViewStyle>;

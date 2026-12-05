@@ -94,7 +94,10 @@ export function NativeChildWorkTimeline(props: {
     return (
       <div className="messages-timeline-row-frame">
         <div className="chat-content-lane overflow-x-clip pb-3">
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-destructive-foreground">
+          <div
+            className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-destructive-foreground"
+            data-matter-child-work-error
+          >
             <span className="min-w-0 truncate">{query.error}</span>
             <Button
               size="xs"
@@ -121,8 +124,14 @@ export function NativeChildWorkTimeline(props: {
     <div className="messages-timeline-row-frame" data-native-child-work-timeline="true">
       <div className="chat-content-lane overflow-x-clip pb-3">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5">
-            <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <div
+            className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5"
+            data-matter-child-work-header
+          >
+            <div
+              className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              data-matter-child-work-title
+            >
               {isLive ? (
                 <Spinner className="size-3 shrink-0" />
               ) : (
@@ -163,14 +172,14 @@ function NativeChildInlineSection(props: {
 }) {
   const { child, showHeader, workspaceRoot } = props;
   const gt = useGT();
-  const role = child.role || gt("Subagent");
+  const role = child.role || gt`Subagent`;
   const items =
     child.steps === null ? null : buildNativeChildActivityItems(child.steps, { workspaceRoot });
 
   return (
     <section aria-label={role} className="flex min-w-0 flex-col gap-2">
       {showHeader ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1" data-matter-child-work-heading>
           <h3 className="text-xs font-medium text-foreground">{role}</h3>
           {child.prompt.trim().length > 0 ? (
             <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
@@ -180,16 +189,16 @@ function NativeChildInlineSection(props: {
         </div>
       ) : null}
       {child.truncated ? (
-        <p className="px-1 text-xs text-muted-foreground">
+        <p className="px-1 text-xs text-muted-foreground" data-matter-child-work-inline-note>
           <T>Earlier steps are not shown.</T>
         </p>
       ) : null}
       {items === null ? (
-        <p className="px-1 text-xs text-muted-foreground">
+        <p className="px-1 text-xs text-muted-foreground" data-matter-child-work-inline-note>
           <T>No transcript yet.</T>
         </p>
       ) : items.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground">
+        <p className="px-1 text-xs text-muted-foreground" data-matter-child-work-inline-note>
           <T>No transcript yet.</T>
         </p>
       ) : (
@@ -205,11 +214,14 @@ function NativeChildInlineSection(props: {
   );
 }
 
-function NativeChildActivityRow(props: { readonly item: NativeChildActivityItem }) {
+export function NativeChildActivityRow(props: { readonly item: NativeChildActivityItem }) {
   const { item } = props;
   if (item.kind === "message") {
     return (
-      <div className="my-1.5 rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground select-text">
+      <div
+        className="my-1.5 rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground select-text"
+        data-matter-child-work-message
+      >
         {item.text}
       </div>
     );
@@ -249,19 +261,19 @@ function NativeChildToolRow(props: {
   const verbLabel = (() => {
     switch (item.verb) {
       case "read":
-        return gt("Read");
+        return gt`Read`;
       case "edit":
         return <T>Edit</T>;
       case "write":
-        return gt("Write");
+        return gt`Write`;
       case "command":
-        return gt("Command");
+        return gt`Command`;
       case "search":
-        return gt("Search");
+        return gt`Search`;
       case "message":
-        return gt("Send message");
+        return gt`Send message`;
       case "subagent":
-        return gt("Subagent");
+        return gt`Subagent`;
       case "tool":
         return item.toolName;
     }
@@ -295,10 +307,10 @@ function NativeChildToolRow(props: {
       trailing={
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
           {item.running ? (
-            <span>{gt("Running", { $context: "status of background work" })}</span>
+            <span>{gt({ context: "status of background work" })`Running`}</span>
           ) : item.failed ? (
             <span className="text-destructive-foreground">
-              {gt("Failed", { $context: "thread status" })}
+              {gt({ context: "thread status" })`Failed`}
             </span>
           ) : null}
           {hasDetails ? (
@@ -331,16 +343,22 @@ function NativeChildToolRow(props: {
         <WorkLogDetails>
           {item.inputText.trim().length > 0 ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{gt("Input")}</span>
-              <pre className="max-h-48 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-all text-foreground">
+              <span className="text-xs font-medium text-muted-foreground">{gt`Input`}</span>
+              <pre
+                data-matter-child-work-well
+                className="max-h-48 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-all text-foreground"
+              >
                 {item.inputText}
               </pre>
             </div>
           ) : null}
           {item.outputText !== null && item.outputText.length > 0 ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{gt("Activity")}</span>
-              <pre className="max-h-64 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground">
+              <span className="text-xs font-medium text-muted-foreground">{gt`Activity`}</span>
+              <pre
+                data-matter-child-work-well
+                className="max-h-64 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground"
+              >
                 {item.outputText}
               </pre>
             </div>
@@ -381,10 +399,10 @@ function NativeChildOutputRow(props: {
       trailing={
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
           {item.running ? (
-            <span>{gt("Running", { $context: "status of background work" })}</span>
+            <span>{gt({ context: "status of background work" })`Running`}</span>
           ) : item.failed ? (
             <span className="text-destructive-foreground">
-              {gt("Failed", { $context: "thread status" })}
+              {gt({ context: "thread status" })`Failed`}
             </span>
           ) : null}
           {expanded ? (
@@ -409,7 +427,10 @@ function NativeChildOutputRow(props: {
     >
       {disclosure.present ? (
         <WorkLogDetails>
-          <pre className="max-h-64 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground">
+          <pre
+            data-matter-child-work-well
+            className="max-h-64 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground"
+          >
             {item.text}
           </pre>
         </WorkLogDetails>

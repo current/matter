@@ -4,7 +4,7 @@ import {
   type CanvasExportEntry,
   type CanvasExportFormat,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { ChevronDownIcon, CopyIcon, EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -115,27 +115,27 @@ export function ExportSection({ model }: { model: InspectorModel }) {
     <Menu>
       <MenuTrigger
         render={
-          <IconButton label={gt("Copy to clipboard")} tooltip={gt("Copy to clipboard")}>
+          <IconButton label={gt`Copy to clipboard`} tooltip={gt`Copy to clipboard`}>
             <CopyIcon />
           </IconButton>
         }
       />
       <MenuPopup align="end">
         <MenuItem onClick={() => void actions.copyPng(items)}>
-          {gt("Copy as PNG")}
+          {gt`Copy as PNG`}
           <MenuShortcut>{canvasShortcutLabelFor({ id: "copy-png" })}</MenuShortcut>
         </MenuItem>
         {single ? (
           <>
             <MenuSeparator />
             <MenuItem onClick={() => void actions.copyCode(single, "tailwind")}>
-              {gt("Copy as Tailwind")}
+              {gt`Copy as Tailwind`}
               <MenuShortcut>
                 {canvasShortcutLabelFor({ id: "copy-code", format: "tailwind" })}
               </MenuShortcut>
             </MenuItem>
             <MenuItem onClick={() => void actions.copyCode(single, "css")}>
-              {gt("Copy as React CSS")}
+              {gt`Copy as React CSS`}
               <MenuShortcut>
                 {canvasShortcutLabelFor({ id: "copy-code", format: "css" })}
               </MenuShortcut>
@@ -149,15 +149,15 @@ export function ExportSection({ model }: { model: InspectorModel }) {
 
   return (
     <InspectorSection
-      title={gt("Export")}
+      title={gt`Export`}
       empty={state.kind === "empty"}
       disabled={readOnly}
       onAdd={add}
       headerMenu={copyMenu}
       headerAction={
         <IconButton
-          label={gt("Add export size")}
-          tooltip={gt("Add export size")}
+          label={gt`Add export size`}
+          tooltip={gt`Add export size`}
           className="-me-1"
           onClick={add}
         >
@@ -168,7 +168,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
       <div className="-mt-1 flex flex-col gap-1">
         {state.kind === "mixed" ? (
           <InspectorMixedRow
-            label={gt("Click to replace mixed export settings")}
+            label={gt`Click to replace mixed export settings`}
             disabled={readOnly}
             onReplace={add}
           />
@@ -183,7 +183,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
                 onCommit={(scale) => replaceRow(index, withExportScale(entry, scale))}
               />
               <InspectorSelect
-                ariaLabel={gt("Export format")}
+                ariaLabel={gt`Export format`}
                 className="w-16 shrink-0"
                 value={entry.format}
                 options={formats}
@@ -200,8 +200,8 @@ export function ExportSection({ model }: { model: InspectorModel }) {
                 onChange={(next) => replaceRow(index, next)}
               />
               <IconButton
-                label={gt("Remove export size")}
-                tooltip={gt("Remove export size")}
+                label={gt`Remove export size`}
+                tooltip={gt`Remove export size`}
                 disabled={readOnly}
                 onClick={() => save(() => shared.filter((_, at) => at !== index))}
               >
@@ -230,11 +230,14 @@ export function ExportSection({ model }: { model: InspectorModel }) {
             {pending === "files" ? <Spinner className="size-3.5" /> : null}
             <span className="truncate">
               {name !== null
-                ? gt("Export {name}", { name })
-                : gt(
-                    "{count, plural, one {Export {count} element} other {Export {count} elements}}",
+                ? gt`Export ${{ name }}`
+                : gt`${plural(
                     { count: items.length },
-                  )}
+                    {
+                      one: part`Export ${{ count: items.length }} element`,
+                      other: part`Export ${{ count: items.length }} elements`,
+                    },
+                  )}`}
             </span>
             {name !== null && canvasShortcutLabelFor({ id: "export-files" }) ? (
               <Kbd className="shrink-0">{canvasShortcutLabelFor({ id: "export-files" })}</Kbd>
@@ -250,7 +253,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
             onClick={() => void run("pdf", () => actions.exportCombinedPdf(items))}
           >
             {pending === "pdf" ? <Spinner className="size-3.5" /> : null}
-            <span className="truncate">{gt("Export combined PDF")}</span>
+            <span className="truncate">{gt`Export combined PDF`}</span>
           </Button>
         ) : null}
       </div>
@@ -262,7 +265,7 @@ export function ExportSection({ model }: { model: InspectorModel }) {
 function VideoExportProgress({ done, total, cancel }: CanvasVideoExportProgress) {
   const gt = useGT();
   const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
-  const label = gt("Exporting video… {percent}%", { percent });
+  const label = gt`Exporting video… ${{ percent }}%`;
   return (
     <div className="mt-1 flex flex-col gap-1">
       <div className="flex h-6 min-w-0 items-center gap-2">
@@ -270,7 +273,7 @@ function VideoExportProgress({ done, total, cancel }: CanvasVideoExportProgress)
           {label}
         </span>
         <Button size="xs" variant="ghost-muted" className="-me-1.5 shrink-0" onClick={cancel}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
       </div>
       <div
@@ -330,7 +333,7 @@ function ExportSizeField({
     const parsed = parseExportScale(text);
     if ("error" in parsed) {
       if (parsed.error === "zero")
-        toastManager.add({ type: "error", title: gt("Scale cannot be 0") });
+        toastManager.add({ type: "error", title: gt`Scale cannot be 0` });
       return;
     }
     if (parsed.scale !== scale) onCommit(parsed.scale);
@@ -341,7 +344,7 @@ function ExportSizeField({
       data-disabled={disabled ? "" : undefined}
     >
       <input
-        aria-label={gt("Export size")}
+        aria-label={gt`Export size`}
         className={INSPECTOR_INPUT_CLASS_NAME}
         disabled={disabled}
         value={draft ?? scale}
@@ -367,8 +370,8 @@ function ExportSizeField({
           disabled={disabled}
           render={
             <IconButton
-              label={gt("Size presets")}
-              tooltip={gt("Size presets")}
+              label={gt`Size presets`}
+              tooltip={gt`Size presets`}
               size="icon-micro"
               className="shrink-0"
             >
@@ -433,9 +436,9 @@ function ExportRowSettings({
     if (next !== entry.suffix) onChange({ ...entry, suffix: next });
   };
   const qualityLabels: Record<CanvasExportQuality, string> = {
-    high: gt("High"),
-    medium: gt("Medium"),
-    low: gt("Low"),
+    high: gt`High`,
+    medium: gt`Medium`,
+    low: gt`Low`,
   };
   return (
     <Popover>
@@ -443,7 +446,7 @@ function ExportRowSettings({
         ref={triggerRef}
         disabled={disabled}
         render={
-          <IconButton label={gt("Export settings")} tooltip={gt("Export settings")}>
+          <IconButton label={gt`Export settings`} tooltip={gt`Export settings`}>
             <EllipsisIcon />
           </IconButton>
         }
@@ -463,14 +466,14 @@ function ExportRowSettings({
       >
         <div className="flex w-60 flex-col gap-1.5">
           <PopoverPrimitive.Title className="pb-0.5 text-xs font-medium">
-            {gt("Export settings")}
+            {gt`Export settings`}
           </PopoverPrimitive.Title>
-          <SettingRow label={gt("File suffix")}>
+          <SettingRow label={gt`File suffix`}>
             <span className={INSPECTOR_FIELD_CLASS_NAME}>
               <input
-                aria-label={gt("File suffix")}
+                aria-label={gt`File suffix`}
                 className={INSPECTOR_INPUT_CLASS_NAME}
-                placeholder={gt("No suffix")}
+                placeholder={gt`No suffix`}
                 value={suffix ?? entry.suffix}
                 maxLength={60}
                 onChange={(event) => setSuffix(event.target.value)}
@@ -484,16 +487,16 @@ function ExportRowSettings({
             </span>
           </SettingRow>
           {/* Fixed by the format, so it reads as a fact, set in line with the fields' text. */}
-          <SettingRow label={gt("Color space")}>
+          <SettingRow label={gt`Color space`}>
             <span className="flex h-6 min-w-0 items-center truncate px-1.75 text-xs text-foreground">
               {/* oxlint-disable-next-line t3code/no-untranslated-copy -- color space names are standard identifiers */}
               {entry.format === "pdf" || isVideo ? "sRGB" : "Display P3"}
             </span>
           </SettingRow>
           {entry.format === "pdf" ? (
-            <SettingRow label={gt("Quality")}>
+            <SettingRow label={gt`Quality`}>
               <InspectorSelect
-                ariaLabel={gt("Quality")}
+                ariaLabel={gt`Quality`}
                 value={entry.quality ?? "high"}
                 options={QUALITIES.map((value) => ({ value, label: qualityLabels[value] }))}
                 onChange={(quality) => onChange({ ...entry, quality })}
@@ -502,13 +505,13 @@ function ExportRowSettings({
           ) : null}
           {isVideo ? (
             <>
-              <SettingRow label={gt("Duration")}>
+              <SettingRow label={gt`Duration`}>
                 <span className={INSPECTOR_FIELD_CLASS_NAME}>
                   <input
-                    aria-label={gt("Duration (seconds)")}
+                    aria-label={gt`Duration (seconds)`}
                     className={INSPECTOR_INPUT_CLASS_NAME}
                     inputMode="decimal"
-                    placeholder={gt("Auto", { $context: "video length: the motion's own length" })}
+                    placeholder={gt({ context: "video length: the motion's own length" })`Auto`}
                     value={
                       seconds ??
                       (entry.durationMs === undefined ? "" : String(entry.durationMs / 1000))
@@ -522,17 +525,17 @@ function ExportRowSettings({
                     }}
                   />
                   <span className="shrink-0 select-none text-muted-foreground">
-                    {gt("s", { $context: "unit: seconds" })}
+                    {gt({ context: "unit: seconds" })`s`}
                   </span>
                 </span>
               </SettingRow>
-              <SettingRow label={gt("Frame rate")}>
+              <SettingRow label={gt`Frame rate`}>
                 <InspectorSelect
-                  ariaLabel={gt("Frame rate")}
+                  ariaLabel={gt`Frame rate`}
                   value={String(entry.fps ?? 30)}
                   options={CANVAS_VIDEO_FPS.map((fps) => ({
                     value: String(fps),
-                    label: gt("{fps} fps", { fps }),
+                    label: gt`${{ fps }} fps`,
                   }))}
                   onChange={(value) => {
                     const fps = CANVAS_VIDEO_FPS.find((option) => String(option) === value);

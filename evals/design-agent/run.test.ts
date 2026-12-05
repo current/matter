@@ -732,3 +732,47 @@ it("accepts a two-colour brief when the user named a black-on-white direction", 
     pass: false,
   });
 });
+
+describe("responsive: one frame with breakpoints, never a frame per width", () => {
+  const responsive = caseNamed("responsive-landing");
+  const brief =
+    "Source: your words. Palette: #FFFFFF ground, #111111 ink, #6B6B6B muted, #E10600 accent. Type: Archivo 800 at 72/16.";
+  const row = `<div style="display:flex;gap:16px;padding:24px"><h1 style="margin:0">Fixed by Friday</h1></div>`;
+  const run = directedRun({ brief, frameStyle: "background:#FFFFFF;color:#111111", row });
+  const addBreakpoints: Step = {
+    kind: "call",
+    tool: "design_update_layout",
+    input: {
+      ...ids,
+      frames: [
+        {
+          id: "frame_1",
+          breakpoints: [
+            { name: "Tablet", width: 768 },
+            { name: "Phone", width: 390 },
+          ],
+        },
+      ],
+    },
+  };
+  const copy: Step = {
+    kind: "call",
+    tool: "design_put_frame",
+    input: {
+      ...ids,
+      fromFrameId: "frame_1",
+      frame: { id: "frame_2", title: "Screen - Phone", expectedRevision: 0 },
+    },
+  };
+
+  it("passes a frame with breakpoints", () => {
+    expect(directedCheck([...run, addBreakpoints], responsive, "breakpoints")?.pass).toBe(true);
+  });
+
+  it("fails a copy per width, and a page with no breakpoints", () => {
+    expect(directedCheck([...run, copy, addBreakpoints], responsive, "breakpoints")?.pass).toBe(
+      false,
+    );
+    expect(directedCheck(run, responsive, "breakpoints")?.pass).toBe(false);
+  });
+});

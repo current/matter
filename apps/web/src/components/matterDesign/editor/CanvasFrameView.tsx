@@ -1,22 +1,19 @@
-import type { DesignFrame, DesignLayerTree, ThreadId } from "@t3tools/contracts";
+import type { DesignFrame, ThreadId } from "@t3tools/contracts";
 import { memo, useLayoutEffect, useRef } from "react";
 import { useGT } from "gt-react";
-import {
-  attachDesignFrameRenderer,
-  type DesignFrameRenderer,
-  type DesignRenderContext,
-} from "~/components/matterDesign/lib/designCanvas";
-import { useStableCallback } from "~/hooks/useStableCallback";
+import type { DesignRenderContext } from "~/components/matterDesign/lib/designCanvas";
 import { ImageIcon, LockIcon } from "../icons";
 import { cn } from "~/lib/utils";
 import { TreeRowRenameInput } from "../ui/TreeRow";
-import { rememberRemovedLayers, useFadePresence } from "./CanvasAgentActivity";
+import { useFadePresence } from "./CanvasAgentActivity";
 import { CanvasAgentLiveRain } from "./CanvasAgentLiveRain";
+import { canvasBreakpointViewRects, type CanvasBreakpointViewRect } from "./canvasBreakpointViews";
 import type { FrameDom } from "./CanvasEditorContext";
 import type { CanvasFrameCuller } from "./canvasFrameCulling";
+import { BreakpointDeviceIcon } from "../inspector/BreakpointsSection";
 import { FRAME_HOST_ATTRIBUTE } from "./canvasSelection";
 import { useCanvasAgentProvider } from "./useCanvasAgentProvider";
-import { watchCanvasFrameMotion } from "./canvasMotion";
+import { useCanvasFrameRendering } from "./useCanvasFrameRendering";
 
 /** Screen pixels the label row reaches past the frame's sides, so its title lines up with the edge. */
 const LABEL_INSET = 6;
@@ -26,17 +23,14 @@ export const CANVAS_FRAME_LABEL_HEIGHT = 25;
 const LABEL_SIZE_MIN_WIDTH = 160;
 
 const UNZOOMED = () => 1;
-/** What an unbuilt frame renders: its root alone, in the frame's fill. */
-const NO_LAYERS: DesignLayerTree = { roots: [], nodes: [] };
 
 /** Whether a frame's label has room for its size at this zoom. */
 export const frameLabelShowsSize = (frame: Pick<DesignFrame, "width">, zoom: number) =>
   frame.width * zoom >= LABEL_SIZE_MIN_WIDTH;
 
 /**
- * One design frame. Its content lives in an open shadow root built from the layer model; there
- * is no iframe, so the editor can hit-test, measure and edit layers directly. Updates patch
- * that DOM by layer ID, so one changed layer changes one element.
+ * One design frame (see `useCanvasFrameRendering`), with a rendering of each of its breakpoints
+ * in a row to its right.
  */
 export const CanvasFrameView = memo(function CanvasFrameView({
   workId,
@@ -55,6 +49,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
   renaming = false,
   culler = null,
   pinned = false,
+  activeBreakpoint = null,
   onRename,
   onRenameDone,
   onRegister,
@@ -86,145 +81,26 @@ export const CanvasFrameView = memo(function CanvasFrameView({
   culler?: CanvasFrameCuller | null;
   /** Built and shown wherever the camera is: selected, edited or written by an agent. */
   pinned?: boolean;
+  /** The breakpoint view of this frame the user works in (its width), or null. */
+  activeBreakpoint?: number | null;
   /** The renamed title, or null when renaming was cancelled. */
   onRename?: (frameId: string, title: string | null) => void;
   /** After Enter or Escape ended a rename: the canvas takes the keyboard back. */
   onRenameDone?: () => void;
-  onRegister: (frameId: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
+  onRegister: (key: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
 }) {
   const gt = useGT();
-  const host = useRef<HTMLDivElement>(null);
-  const renderer = useRef<{ shadow: ShadowRoot; frame: DesignFrameRenderer } | null>(null);
-  const registered = useRef<string | null>(null);
-  /**
-   * The frame's layers are in its DOM. Until the frame first comes near the camera (or is
-   * pinned), only its root is, in the frame's own fill; without a culler every frame is built.
-   */
-  const built = useRef(culler === null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches the frame renderer to the host's shadow root, a DOM tree React does not own
-  useLayoutEffect(() => {
-    const element = host.current!;
-    const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
-    if (renderer.current?.shadow !== shadow)
-      renderer.current = { shadow, frame: attachDesignFrameRenderer(shadow, { shaders: "live" }) };
-    return () => {
-      registered.current = null;
-      onRegister(frame.id, null);
-    };
-  }, [frame.id, onRegister]);
-  const motion = useRef<ReturnType<typeof watchCanvasFrameMotion> | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the work's motion playback (a store outside React) to the frame root, which React does not own
-  useLayoutEffect(() => {
-    const watch = watchCanvasFrameMotion(workId, frame.id, renderer.current!.frame.root);
-    motion.current = watch;
-    return () => {
-      motion.current = null;
-      watch.stop();
-    };
-  }, [workId, frame.id]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- frees the WebGL contexts and still frames the frame's shader layers hold
-  useLayoutEffect(() => () => renderer.current?.frame.dispose(), []);
-  const previousLayers = useRef(frame.layers);
-  /** What the registered `build` does (FrameDom), set once the callbacks below exist. */
-  const buildNow = useRef<() => void>(() => {});
-  /**
-   * Brings the DOM to the frame as last rendered: its root only, or every layer once built.
-   * `quiet`: a build of the culler's, which re-renders the editor only if it was waited for.
-   */
-  const sync = useStableCallback((quiet: boolean) => {
-    const current = renderer.current;
-    if (!current) return;
-    // Where removed layers were, for the agent's delete flash, before they leave the DOM.
-    if (built.current && previousLayers.current !== frame.layers) {
-      const kept = new Set(frame.layers.nodes.map((node) => node.id));
-      const gone = previousLayers.current.nodes.flatMap((node) => {
-        if (node.type !== "element" || kept.has(node.id)) return [];
-        const element = current.frame.element(node.id);
-        return element ? [[node.id, element] as const] : [];
-      });
-      if (gone.length) rememberRemovedLayers(frame, current.frame.root, gone);
-    }
-    previousLayers.current = frame.layers;
-    const content = built.current ? frame : { ...frame, layers: NO_LAYERS };
-    const changed = current.frame.update(content, context, { skipLayerId: editingLayerId });
-    // A render rewrites layer styles and may recreate animations: they take the playback again.
-    if (changed) motion.current?.reapply();
-    // Registering bumps the editor's DOM version, so measurements follow real changes only.
-    if (!changed && registered.current === frame.id) return;
-    registered.current = frame.id;
-    onRegister(
-      frame.id,
-      {
-        host: host.current!,
-        shadow: current.shadow,
-        root: current.frame.root,
-        layer: current.frame.element,
-        restore: current.frame.restore,
-        build: () => buildNow.current(),
-        built: built.current,
-      },
-      { quiet },
-    );
+  const host = useCanvasFrameRendering({
+    viewKey: frame.id,
+    workId,
+    frame,
+    context,
+    editingLayerId: activeBreakpoint === null ? editingLayerId : null,
+    culler,
+    pinned,
+    primary: true,
+    onRegister,
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- patches the shadow DOM by layer ID when the frame's content changes
-  useLayoutEffect(
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- sync renders the content (layers, style, keyframes); the wrapper applies position and size
-    () => sync(false),
-    [frame.layers, frame.style, frame.keyframes, frame.id, context, editingLayerId, onRegister],
-  );
-  // Culling: the frame's layers come into the DOM when it nears the camera (pinned frames at
-  // once); a built frame out of reach skips rendering and keeps its DOM for when it returns.
-  const near = useRef(culler === null);
-  const pinnedNow = useRef(pinned);
-  const pendingBuild = useRef<(() => void) | null>(null);
-  /** Puts the layers in the DOM now (the culler's turn, a pin, or a caller measuring them). */
-  const materialize = useStableCallback((quiet: boolean) => {
-    pendingBuild.current?.();
-    pendingBuild.current = null;
-    if (built.current) return;
-    built.current = true;
-    sync(quiet);
-  });
-  const reconcile = useStableCallback(() => {
-    const wanted = near.current || pinnedNow.current;
-    if (!wanted) {
-      pendingBuild.current?.();
-      pendingBuild.current = null;
-    } else if (!built.current) {
-      if (pinnedNow.current || !culler) materialize(false);
-      else if (!pendingBuild.current)
-        pendingBuild.current = culler.build(frame.id, () => materialize(true));
-    }
-    host.current?.style.setProperty(
-      "content-visibility",
-      built.current && !wanted ? "hidden" : null,
-    );
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the registered DOM handle its build, which measuring callers run outside React
-  useLayoutEffect(() => {
-    buildNow.current = () => {
-      materialize(false);
-      reconcile();
-    };
-  }, [materialize, reconcile]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the culler, which tracks the live camera outside React
-  useLayoutEffect(() => {
-    if (!culler) return;
-    const unwatch = culler.watch(frame.id, (value) => {
-      near.current = value;
-      reconcile();
-    });
-    return () => {
-      unwatch();
-      pendingBuild.current?.();
-      pendingBuild.current = null;
-    };
-  }, [culler, frame.id, reconcile]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a frame pinned by the selection, an edit or an agent builds and shows at once
-  useLayoutEffect(() => {
-    pinnedNow.current = pinned;
-    reconcile();
-  }, [pinned, reconcile]);
   // The label is drawn at screen size: scaled back by the zoom, offsets converted to world units.
   // Its `--canvas-zoom` is the live camera's, set here and by the viewport as the camera moves
   // (the world keeps the variable from the frames themselves), and `100%` follows the frame's
@@ -277,7 +153,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
             {cover && (
               <span
                 role="img"
-                aria-label={gt("Cover")}
+                aria-label={gt`Cover`}
                 data-canvas-cover-marker=""
                 className="flex shrink-0"
               >
@@ -288,7 +164,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
               <span data-canvas-ui="" className="flex w-40 min-w-0">
                 <TreeRowRenameInput
                   defaultValue={frame.title}
-                  label={gt("Rename frame")}
+                  label={gt`Rename frame`}
                   maxLength={120}
                   onCancel={() => onRename(frame.id, null)}
                   onCommit={(value) => onRename(frame.id, value)}
@@ -302,7 +178,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
             {locked && (
               <span
                 role="img"
-                aria-label={gt("Locked")}
+                aria-label={gt`Locked`}
                 data-canvas-frame-locked=""
                 className="flex shrink-0"
               >
@@ -315,7 +191,7 @@ export const CanvasFrameView = memo(function CanvasFrameView({
               data-canvas-frame-rename-hint=""
               className="ms-2 hidden h-[22px] shrink-0 items-center text-2xs text-muted-foreground/72 group-hover/frame-label:flex"
             >
-              {gt("Double-click to rename")}
+              {gt`Double-click to rename`}
             </span>
           )}
         </div>
@@ -344,6 +220,121 @@ export const CanvasFrameView = memo(function CanvasFrameView({
       </div>
       {/* Frames sit edge to edge on the canvas: no shadow or outline of their own. */}
       <div ref={host} {...{ [FRAME_HOST_ATTRIBUTE]: frame.id }} className="size-full" />
+      {frame.breakpoints?.length
+        ? canvasBreakpointViewRects(frame).map((view) => (
+            <CanvasBreakpointView
+              key={view.key}
+              view={view}
+              workId={workId}
+              frame={frame}
+              context={context}
+              liveZoom={liveZoom}
+              active={activeBreakpoint === view.breakpoint.width}
+              editingLayerId={activeBreakpoint === view.breakpoint.width ? editingLayerId : null}
+              culler={culler}
+              pinned={pinned && activeBreakpoint === view.breakpoint.width}
+              onRegister={onRegister}
+            />
+          ))
+        : null}
+    </div>
+  );
+});
+
+/**
+ * One breakpoint of a frame, rendered at its width beside the frame (`canvasBreakpointViewRects`):
+ * the frame's own content, laid out where its breakpoint rules apply. It moves with the frame
+ * (it sits in the frame's wrapper) and is selected into, not dragged on its own.
+ */
+const CanvasBreakpointView = memo(function CanvasBreakpointView({
+  view,
+  workId,
+  frame,
+  context,
+  liveZoom,
+  active,
+  editingLayerId,
+  culler,
+  pinned,
+  onRegister,
+}: {
+  view: CanvasBreakpointViewRect;
+  workId: string;
+  frame: DesignFrame;
+  context: DesignRenderContext;
+  liveZoom: () => number;
+  /** The view the user works in: its label shows in the accent. */
+  active: boolean;
+  editingLayerId: string | null;
+  culler: CanvasFrameCuller | null;
+  pinned: boolean;
+  onRegister: (key: string, dom: FrameDom | null, options?: { quiet?: boolean }) => void;
+}) {
+  const host = useCanvasFrameRendering({
+    viewKey: view.key,
+    workId,
+    frame,
+    context,
+    editingLayerId,
+    culler,
+    pinned,
+    primary: false,
+    onRegister,
+  });
+  const label = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- gives a new label the live camera's zoom, which changes outside React
+  useLayoutEffect(() => {
+    label.current?.style.setProperty("--canvas-zoom", String(liveZoom()));
+  }, [liveZoom]);
+  const zoom = "var(--canvas-zoom, 1)";
+  const { width, name } = view.breakpoint;
+  return (
+    <div
+      className="absolute top-0"
+      style={{ left: `calc(100% + ${view.offset}px)`, width, height: view.height }}
+    >
+      <div
+        ref={label}
+        data-canvas-breakpoint-label={frame.id}
+        data-canvas-breakpoint-width={width}
+        className="@container absolute bottom-full flex origin-bottom-left cursor-default items-center pb-0.75 whitespace-nowrap select-none"
+        style={{
+          left: `calc(${-LABEL_INSET}px / ${zoom})`,
+          width: `calc(100% * ${zoom} + ${LABEL_INSET * 2}px)`,
+          transform: `scale(calc(1 / ${zoom}))`,
+        }}
+      >
+        <div
+          className={cn(
+            "flex h-[22px] min-w-0 items-center overflow-hidden rounded-md px-1.5 text-xs",
+            active ? "text-(--canvas-accent)" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="flex shrink-0 [&_svg]:size-3">
+              <BreakpointDeviceIcon width={width} />
+            </span>
+            <span className="truncate">{name}</span>
+          </span>
+        </div>
+        {/* Its size, from the on-screen width the frame label shows its own at (160px + insets). */}
+        <span className="ms-auto hidden shrink-0 pe-1.5 text-2xs text-muted-foreground/72 tabular-nums @min-[172px]:inline">
+          {width} × {Math.round(view.height)}
+        </span>
+        {/* The view being edited: a 1px screen-space outline, drawn in the label's unscaled space. */}
+        {active && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute top-full border border-(--canvas-accent)"
+            style={{
+              left: LABEL_INSET,
+              right: LABEL_INSET,
+              height: `calc(${view.height}px * ${zoom})`,
+            }}
+          />
+        )}
+      </div>
+      <div ref={host} data-canvas-breakpoint-view={view.key} className="size-full" />
     </div>
   );
 });
@@ -357,7 +348,7 @@ function CanvasAgentName({ threadId }: { threadId: ThreadId | null }) {
       data-canvas-agent-name=""
       className="min-w-0 shrink truncate text-2xs font-medium text-(--canvas-agent)"
     >
-      {name ?? gt("Working", { $context: "an agent is editing this design frame" })}
+      {name ?? gt({ context: "an agent is editing this design frame" })`Working`}
     </span>
   );
 }

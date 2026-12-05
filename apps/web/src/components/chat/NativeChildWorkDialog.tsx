@@ -11,6 +11,10 @@ import { useState } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
+import {
+  MATTER_NATIVE_CHILD_WORK,
+  MatterNativeChildWorkList,
+} from "../matter/nativeMac/MatterNativeChildWorkList";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -71,15 +75,19 @@ function NativeChildWorkContent(props: {
     <>
       <DialogPanel>
         {query.error !== null ? (
-          <p className="text-sm text-destructive-foreground">{query.error}</p>
+          <p className="text-sm text-destructive-foreground" data-matter-child-work-state="error">
+            {query.error}
+          </p>
         ) : children === undefined ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground" data-matter-child-work-state="loading">
             <T>Loading…</T>
           </p>
         ) : children.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground" data-matter-child-work-state="empty">
             <T>The provider has no record of which subagents this call started.</T>
           </p>
+        ) : MATTER_NATIVE_CHILD_WORK ? (
+          <MatterNativeChildWorkList items={children} />
         ) : (
           children.map((child) => <NativeChild key={child.conversationId} child={child} />)
         )}
@@ -96,7 +104,7 @@ function NativeChildWorkContent(props: {
 function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) {
   const { child } = props;
   const gt = useGT();
-  const role = child.role || gt("Subagent");
+  const role = child.role || gt`Subagent`;
   return (
     <section aria-label={role} className="flex min-w-0 flex-col gap-2">
       <h3 className="text-sm font-medium text-foreground">{role}</h3>

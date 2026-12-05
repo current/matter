@@ -34,11 +34,11 @@ type RibbonPr = NonNullable<VcsStatusResult["pr"]>;
 
 function prStateLabel(pr: RibbonPr, resolve: MessageResolver): string {
   if (pr.state === "open" && pr.isDraft === true) {
-    return resolve(msg("Draft", { $context: "pull request state" }));
+    return resolve(msg({ context: "pull request state" })`Draft`);
   }
-  if (pr.state === "open") return resolve(msg("Open", { $context: "pull request state" }));
-  if (pr.state === "merged") return resolve(msg("Merged", { $context: "pull request state" }));
-  return resolve(msg("Closed", { $context: "pull request state" }));
+  if (pr.state === "open") return resolve(msg({ context: "pull request state" })`Open`);
+  if (pr.state === "merged") return resolve(msg({ context: "pull request state" })`Merged`);
+  return resolve(msg({ context: "pull request state" })`Closed`);
 }
 
 /** The git button wears the PR's glyph while the branch has one open or merged. */
@@ -78,7 +78,7 @@ export function buildMatterRibbonItems(
       subtitle:
         changes.baseRef === null
           ? resolve(msg("Uncommitted changes"))
-          : resolve(msg("Changes against {base}", { base: changes.baseRef })),
+          : resolve(msg`Changes against ${{ base: changes.baseRef }}`),
       onPress: input.onOpenChanges,
     });
   }
@@ -102,14 +102,11 @@ export function buildMatterRibbonItems(
       subtitle:
         agents.live > 0 && agents.finished > 0
           ? resolve(
-              msg("{live} running · {finished} finished", {
-                live: agents.live,
-                finished: agents.finished,
-              }),
+              msg`${{ live: agents.live }} running · ${{ finished: agents.finished }} finished`,
             )
           : agents.live > 0
-            ? resolve(msg("{count} running", { count: agents.live }))
-            : resolve(msg("{count} finished", { count: agents.finished })),
+            ? resolve(msg`${{ count: agents.live }} running`)
+            : resolve(msg`${{ count: agents.finished }} finished`),
       onPress: input.onOpenAgents,
     });
   }

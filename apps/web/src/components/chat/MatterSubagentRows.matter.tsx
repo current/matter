@@ -96,9 +96,7 @@ export function MatterSubagentRowContent(props: {
   const gt = useGT();
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
-  const meta = props.remote
-    ? gt("on {environment}", { environment: props.remote.label })
-    : provider.account;
+  const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
   return (
     <>
       <MatterSubagentMark driver={provider.driver} live={tone === "running"} />
@@ -136,10 +134,10 @@ export function MatterSubagentRowContent(props: {
           <>
             <span>
               {tone === "failed"
-                ? gt("Failed", { $context: "subagent status" })
+                ? gt({ context: "subagent status" })`Failed`
                 : tone === "stopped"
-                  ? gt("Stopped", { $context: "subagent status" })
-                  : gt("Idle", { $context: "subagent status" })}
+                  ? gt({ context: "subagent status" })`Stopped`
+                  : gt({ context: "subagent status" })`Idle`}
             </span>
             {tone === "idle" ? null : <span data-matter-subagent-time>{props.elapsed}</span>}
           </>
@@ -165,6 +163,32 @@ function HeaderMark(props: {
   return <MatterSubagentMark driver={provider.driver} live={props.live} />;
 }
 
+/** A batch's counts after its label: "· 2 running · 1 done", none once every agent is done. */
+export function MatterSubagentTally(props: { readonly statuses: ReadonlyArray<Status> }) {
+  const gt = useGT();
+  const counts = matterSubagentCounts(props.statuses);
+  const parts = [
+    counts.running > 0 ? { tone: "running", text: gt`${{ count: counts.running }} running` } : null,
+    counts.failed > 0 ? { tone: "failed", text: gt`${{ count: counts.failed }} failed` } : null,
+    counts.done > 0 ? { tone: "done", text: gt`${{ count: counts.done }} done` } : null,
+    counts.stopped > 0 ? { tone: "stopped", text: gt`${{ count: counts.stopped }} stopped` } : null,
+    counts.idle > 0 ? { tone: "idle", text: gt`${{ count: counts.idle }} idle` } : null,
+  ].filter((part) => part !== null);
+  // "2 subagents · 2 done" says the count twice; a settled batch needs no tally.
+  const tally = parts.length === 1 && parts[0]?.tone === "done" ? [] : parts;
+  return tally.map((part) => (
+    <span
+      key={part.tone}
+      ref={part.tone === "running" ? observeVisibleAnimation : undefined}
+      data-matter-subagent-count
+      data-tone={part.tone}
+      data-matter-pulse={part.tone === "running" || undefined}
+    >
+      {part.text}
+    </span>
+  ));
+}
+
 export function MatterSubagentGroupHeader(props: {
   readonly environmentId: EnvironmentId;
   readonly agents: ReadonlyArray<{
@@ -174,9 +198,8 @@ export function MatterSubagentGroupHeader(props: {
   readonly label: string;
   readonly elapsed: ReactNode;
 }) {
-  const gt = useGT();
-  const counts = matterSubagentCounts(props.agents.map(({ status }) => status));
-  const live = counts.running > 0;
+  const statuses = props.agents.map(({ status }) => status);
+  const live = statuses.some((status) => matterSubagentTone(status) === "running");
   // One mark per provider: three identical glyphs say less than one.
   const marks = props.agents.filter(
     (agent, index) =>
@@ -184,21 +207,6 @@ export function MatterSubagentGroupHeader(props: {
         (other) => other.item.providerInstanceId === agent.item.providerInstanceId,
       ) === index,
   );
-  const parts = [
-    counts.running > 0
-      ? { tone: "running", text: gt("{count} running", { count: counts.running }) }
-      : null,
-    counts.failed > 0
-      ? { tone: "failed", text: gt("{count} failed", { count: counts.failed }) }
-      : null,
-    counts.done > 0 ? { tone: "done", text: gt("{count} done", { count: counts.done }) } : null,
-    counts.stopped > 0
-      ? { tone: "stopped", text: gt("{count} stopped", { count: counts.stopped }) }
-      : null,
-    counts.idle > 0 ? { tone: "idle", text: gt("{count} idle", { count: counts.idle }) } : null,
-  ].filter((part) => part !== null);
-  // "2 subagents · 2 done" says the count twice; a settled batch needs no tally.
-  const tally = parts.length === 1 && parts[0]?.tone === "done" ? [] : parts;
   return (
     <>
       <span data-matter-subagent-marks>
@@ -215,17 +223,7 @@ export function MatterSubagentGroupHeader(props: {
       </span>
       <span data-matter-subagent-heading>
         <span data-matter-wl-verb>{props.label}</span>
-        {tally.map((part) => (
-          <span
-            key={part.tone}
-            ref={part.tone === "running" ? observeVisibleAnimation : undefined}
-            data-matter-subagent-count
-            data-tone={part.tone}
-            data-matter-pulse={part.tone === "running" || undefined}
-          >
-            {part.text}
-          </span>
-        ))}
+        <MatterSubagentTally statuses={statuses} />
         <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
       </span>
       <span data-matter-wl-duration>{props.elapsed}</span>

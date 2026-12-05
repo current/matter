@@ -1,6 +1,6 @@
 import type { RunId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { useGT, useLocale } from "gt-react";
+import { useGT, useLocale, plural, part } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -89,31 +89,40 @@ export function CanvasTurnCard({
   const updated = activity?.updatedFrameIds.length ?? 0;
   const change =
     created && updated
-      ? gt("Created {created}, updated {updated} frames", { created, updated })
+      ? gt`Created ${{ created }}, updated ${{ updated }} frames`
       : created
-        ? gt("{count, plural, one {Created {count} frame} other {Created {count} frames}}", {
-            count: created,
-          })
+        ? gt`${plural(
+            { count: created },
+            {
+              one: part`Created ${{ count: created }} frame`,
+              other: part`Created ${{ count: created }} frames`,
+            },
+          )}`
         : updated
-          ? gt("{count, plural, one {Updated {count} frame} other {Updated {count} frames}}", {
-              count: updated,
-            })
+          ? gt`${plural(
+              { count: updated },
+              {
+                one: part`Updated ${{ count: updated }} frame`,
+                other: part`Updated ${{ count: updated }} frames`,
+              },
+            )}`
           : null;
   const summary = activity?.restoredAt
-    ? gt("Restored to the previous version")
+    ? gt`Restored to the previous version`
     : [change, page?.title ?? activity?.pageTitle].filter(Boolean).join(" · ");
   const namedFrames = new Intl.ListFormat(locale, { type: "conjunction" }).format(
     changedFrames.map((item) => item.title),
   );
   const restoreDetail =
     changedFrames.length > 0 && changedFrames.length <= MAX_NAMED_FRAMES
-      ? gt(
-          "{count, plural, one {{frames} goes back to before this turn. Later edits to it are replaced.} other {{frames} go back to before this turn. Later edits to them are replaced.}}",
-          { count: changedFrames.length, frames: namedFrames },
-        )
-      : gt(
-          "Put the frames this turn changed back to how they were before it? Later edits to those frames are replaced too.",
-        );
+      ? gt`${plural(
+          { count: changedFrames.length },
+          {
+            one: part`${{ frames: namedFrames }} goes back to before this turn. Later edits to it are replaced.`,
+            other: part`${{ frames: namedFrames }} go back to before this turn. Later edits to them are replaced.`,
+          },
+        )}`
+      : gt`Put the frames this turn changed back to how they were before it? Later edits to those frames are replaced too.`;
   const open = () => openCanvasPane(threadRef, workId, activity?.pageId ?? pageId);
   const restore = async () => {
     setConfirmOpen(false);
@@ -124,20 +133,20 @@ export function CanvasTurnCard({
       .catch((cause: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt("Could not save the change. Retry before leaving."),
+          title: gt`Could not save the change. Retry before leaving.`,
           ...(cause instanceof Error ? { description: cause.message } : {}),
         });
       });
     setRestoring(false);
   };
-  const restoreLabel = gt("Restore previous version");
+  const restoreLabel = gt`Restore previous version`;
   return (
     <div className="group/turn-card" data-canvas-turn-card={workId} data-matter-design-turn-card="">
       <CanvasFrameStrip
         frames={frames}
         context={previewContext}
         onOpenFrame={open}
-        frameLabel={(frame) => gt("Open {title}", { title: frame.title })}
+        frameLabel={(frame) => gt`Open ${{ title: frame.title }}`}
       />
       <div data-matter-design-turn-card-footer="">
         <span data-matter-design-turn-card-title="" className="flex min-w-0 items-center gap-1.5">
@@ -169,15 +178,15 @@ export function CanvasTurnCard({
               <PopoverPopup side="top" align="end" className="w-60">
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-col gap-1">
-                    <PopoverTitle>{gt("Restore previous version?")}</PopoverTitle>
+                    <PopoverTitle>{gt`Restore previous version?`}</PopoverTitle>
                     <p className="text-xs leading-snug text-muted-foreground">{restoreDetail}</p>
                   </div>
                   <div className="flex justify-end gap-1">
                     <Button size="xs" variant="ghost" onClick={() => setConfirmOpen(false)}>
-                      {gt("Cancel")}
+                      {gt`Cancel`}
                     </Button>
                     <Button size="xs" disabled={restoring} onClick={() => void restore()}>
-                      {gt("Restore", { $context: "button, puts the frames back" })}
+                      {gt({ context: "button, puts the frames back" })`Restore`}
                     </Button>
                   </div>
                 </div>
@@ -185,7 +194,7 @@ export function CanvasTurnCard({
             </Popover>
           )}
           <Button size="xs" variant="outline" onClick={open}>
-            {gt("Open", { $context: "button, opens the design beside the chat" })}
+            {gt({ context: "button, opens the design beside the chat" })`Open`}
           </Button>
         </div>
       </div>

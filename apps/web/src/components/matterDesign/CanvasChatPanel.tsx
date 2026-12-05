@@ -64,7 +64,7 @@ export function CanvasChatPanel({
   const error =
     failure?.attempt === attempt
       ? (failure.message ??
-        gt("Could not open a chat for this design. Retry when the computer is connected."))
+        gt`Could not open a chat for this design. Retry when the computer is connected.`)
       : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the layout which chat the tab shows, for its status and the composer chip.
   useEffect(() => onActiveThreadChange?.(active), [active, onActiveThreadChange]);
@@ -104,19 +104,19 @@ export function CanvasChatPanel({
   const panel: SideChatParentPanel | null = threadRef
     ? { hostRef: threadRef, openToolDiff: openFull, runShellCommand: openFull }
     : null;
-  const newChatLabel = gt("New chat");
+  const newChatLabel = gt`New chat`;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border ps-1.5 pe-1">
         <Menu>
           <MenuTrigger render={<Button variant="ghost" size="xs" className="min-w-0" />}>
             <span className="truncate">
-              {active ? (titles.get(active) ?? newChatLabel) : gt("Chats")}
+              {active ? (titles.get(active) ?? newChatLabel) : gt`Chats`}
             </span>
             <ChevronDownIcon />
           </MenuTrigger>
           <MenuPopup align="start">
-            {linked.length === 0 && <MenuItem disabled>{gt("No linked chats yet")}</MenuItem>}
+            {linked.length === 0 && <MenuItem disabled>{gt`No linked chats yet`}</MenuItem>}
             {linked.map((chat) => (
               <MenuItem key={chat.threadId} onClick={() => setPicked(chat.threadId)}>
                 {titles.get(chat.threadId)}
@@ -144,7 +144,7 @@ export function CanvasChatPanel({
         <div className="space-y-3 p-4 text-xs text-destructive" role="alert">
           <p>{error}</p>
           <Button variant="outline" size="xs" onClick={() => setRetry((value) => value + 1)}>
-            {gt("Retry")}
+            {gt`Retry`}
           </Button>
         </div>
       ) : threadRef && panel ? (

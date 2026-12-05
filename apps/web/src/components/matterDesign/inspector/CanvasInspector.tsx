@@ -1,4 +1,4 @@
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { DropletsIcon, FrameIcon, ImageIcon, TypeIcon } from "lucide-react";
 import type { PointerEvent } from "react";
 
@@ -14,6 +14,7 @@ import { FiltersSection, InnerShadowSection, ShadowSection } from "./EffectSecti
 import { ExportSection } from "./ExportSection";
 import { CanvasHandoffSection } from "../handoff/CanvasHandoffDialog";
 import { FillSection } from "./FillSection";
+import { BreakpointOverridesSection, BreakpointsSection } from "./BreakpointsSection";
 import { LayoutGridSection } from "./LayoutGridSection";
 import { FrameTokensSection } from "./FrameTokensSection";
 import { LayoutSection } from "./LayoutSection";
@@ -92,9 +93,13 @@ function InspectorBody({
     model.targets.length === 0
       ? null
       : (selectionName(model) ??
-        gt("{count, plural, one {{count} selected} other {{count} selected}}", {
-          count: model.targets.length,
-        }));
+        gt`${plural(
+          { count: model.targets.length },
+          {
+            one: part`${{ count: model.targets.length }} selected`,
+            other: part`${{ count: model.targets.length }} selected`,
+          },
+        )}`);
   const named = selectionRow && name !== null;
   const topRow =
     !named && !model.readOnly ? null : (
@@ -116,7 +121,7 @@ function InspectorBody({
           ) : null}
         </div>
         {model.readOnly ? (
-          <span className="shrink-0 text-xs text-muted-foreground">{gt("Read only")}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{gt`Read only`}</span>
         ) : null}
       </div>
     );
@@ -125,7 +130,7 @@ function InspectorBody({
       <div
         {...inspectorRoot}
         role="region"
-        aria-label={gt("Inspector")}
+        aria-label={gt`Inspector`}
         className={cn("flex min-h-0 flex-col text-foreground", className)}
       >
         <CanvasInspectorTabs />
@@ -140,7 +145,7 @@ function InspectorBody({
       <div
         {...inspectorRoot}
         role="region"
-        aria-label={gt("Inspector")}
+        aria-label={gt`Inspector`}
         className={cn("flex min-h-0 flex-col text-foreground", className)}
       >
         <CanvasInspectorTabs />
@@ -159,15 +164,17 @@ function InspectorBody({
     <div
       {...inspectorRoot}
       role="region"
-      aria-label={gt("Inspector")}
+      aria-label={gt`Inspector`}
       className={cn("flex min-h-0 flex-col text-foreground", className)}
     >
       <CanvasInspectorTabs />
       {topRow}
       <ScrollArea className="min-h-0 flex-1" scrollFade>
         <div key={selection} className="flex flex-col pb-3">
+          <BreakpointOverridesSection model={model} />
           <CanvasComponentSection model={model} />
           <LayoutSection model={model} />
+          <BreakpointsSection model={model} />
           <LayoutGridSection model={model} />
           <FrameTokensSection model={model} />
           <RadiusSection model={model} />

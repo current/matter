@@ -1,5 +1,5 @@
 import type { ClaudeCloudOffloadPolicy, ClaudeCloudSessionState } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 export const CLAUDE_CLOUD_STATE_LABELS: Readonly<Record<ClaudeCloudSessionState, string>> = {
   running: msg("Working"),
@@ -28,13 +28,13 @@ export const CLAUDE_CLOUD_OFFLOAD_POLICY_ORDER: ReadonlyArray<ClaudeCloudOffload
 ];
 
 export const CLAUDE_CLOUD_OFFLOAD_POLICY_LABELS: Readonly<
-  Record<ClaudeCloudOffloadPolicy, string>
+  Record<ClaudeCloudOffloadPolicy, string | Msg>
 > = {
-  balanced: msg("Balanced", { $context: "Claude Cloud offload policy" }),
-  battery_saver: msg("Battery saver", { $context: "Claude Cloud offload policy" }),
-  cloud_first: msg("Cloud first", { $context: "Claude Cloud offload policy" }),
-  ask: msg("Ask first", { $context: "agents ask before offloading to Claude Cloud" }),
-  off: msg("Manual only", { $context: "only the user launches Claude Cloud sessions" }),
+  balanced: msg({ context: "Claude Cloud offload policy" })`Balanced`,
+  battery_saver: msg({ context: "Claude Cloud offload policy" })`Battery saver`,
+  cloud_first: msg({ context: "Claude Cloud offload policy" })`Cloud first`,
+  ask: msg({ context: "agents ask before offloading to Claude Cloud" })`Ask first`,
+  off: msg({ context: "only the user launches Claude Cloud sessions" })`Manual only`,
 };
 
 export const CLAUDE_CLOUD_OFFLOAD_POLICY_HINTS: Readonly<Record<ClaudeCloudOffloadPolicy, string>> =

@@ -97,10 +97,10 @@ function RenameDialogForm({
       </DialogPanel>
       <DialogFooter>
         <Button variant="outline" size="sm" disabled={saving} onClick={() => onOpenChange(false)}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
         <Button size="sm" disabled={!canSave} onClick={() => void submit()}>
-          {saving ? gt("Saving…") : gt("Save")}
+          {saving ? gt`Saving…` : gt`Save`}
         </Button>
       </DialogFooter>
     </>

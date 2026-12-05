@@ -1,0 +1,350 @@
+import {
+  MessageId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  arrivedRowKeys,
+  buildChatRows,
+  lowRowHeight,
+  openingFirstIndex,
+  reuseChatRows,
+  type ChatPendingMessage,
+  type ChatRowOptions,
+} from "./chatTranscriptRows";
+
+const threadId = ThreadId.make("thread");
+const runId = RunId.make("run");
+
+function base(id: string, second: number) {
+  const at = DateTime.makeUnsafe(`2026-12-02T10:00:${String(second).padStart(2, "0")}.000Z`);
+  return {
+    id: TurnItemId.make(id),
+    threadId,
+    runId,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: second,
+    status: "completed" as const,
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+  };
+}
+
+const user = (id: string, second: number): OrchestrationV2TurnItem => ({
+  ...base(id, second),
+  type: "user_message",
+  messageId: MessageId.make(`m-${id}`),
+  createdBy: "user",
+  creationSource: "mobile",
+  inputIntent: "turn_start",
+  text: `Prompt ${id}`,
+  attachments: [],
+});
+
+const assistant = (
+  id: string,
+  second: number,
+  streaming = false,
+  text = `Answer ${id}`,
+): OrchestrationV2TurnItem => ({
+  ...base(id, second),
+  type: "assistant_message",
+  messageId: MessageId.make(`m-${id}`),
+  text,
+  streaming,
+});
+
+const reasoning = (id: string, second: number, running = false): OrchestrationV2TurnItem => ({
+  ...base(id, second),
+  status: running ? "running" : "completed",
+  type: "reasoning",
+  text: "Thinking",
+  streaming: false,
+});
+
+const command = (id: string, second: number): OrchestrationV2TurnItem => ({
+  ...base(id, second),
+  type: "command_execution",
+  input: "vp check",
+  output: "ok",
+  exitCode: 0,
+});
+
+const entries = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+  items.map((item, position): OrchestrationV2ProjectedTurnItem => ({
+    position,
+    visibility: "local",
+    sourceThreadId: threadId,
+    sourceItemId: item.id,
+    item,
+  }));
+
+const idle: ChatRowOptions = {
+  hasCard: () => false,
+  folds: new Map(),
+  working: false,
+};
+const running: ChatRowOptions = { ...idle, working: true };
+
+describe("buildChatRows", () => {
+  it("folds a run of work into one group that spans its steps", () => {
+    const rows = buildChatRows(
+      entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),
+      [],
+      idle,
+    );
+    expect(rows.map((row) => row.kind)).toEqual(["user", "work-group", "assistant"]);
+    const group = rows[1]!;
+    if (group.kind !== "work-group") throw new Error("expected a group");
+    expect(group.group).toMatchObject({ key: "work:r", count: 2, live: false, open: false });
+    expect(group.group.endedAtMs - group.group.startedAtMs).toBe(8_000);
+  });
+
+  it("opens the trailing group while the thread works, and keeps a reader's fold", () => {
+    const items = entries([user("u", 0), reasoning("r", 1, true), command("c", 2)]);
+    const working = buildChatRows(items, [], running);
+    expect(working.map((row) => row.kind)).toEqual(["user", "work-group", "work", "work"]);
+    expect(working.at(-1)).toMatchObject({ kind: "work", last: true, groupKey: "work:r" });
+
+    const folded = buildChatRows(items, [], {
+      ...running,
+      folds: new Map([["work:r", false]]),
+    });
+    expect(folded.map((row) => row.kind)).toEqual(["user", "work-group"]);
+  });
+
+  it("folds a group once a reply follows it, and every group as the turn ends", () => {
+    const steps = [user("u", 0), reasoning("r1", 1), assistant("a1", 2), command("c2", 3)];
+    const groups = (items: ReadonlyArray<OrchestrationV2TurnItem>, options: ChatRowOptions) =>
+      buildChatRows(entries(items), [], options).flatMap((row) =>
+        row.kind === "work-group" ? [[row.key, row.group.open] as const] : [],
+      );
+    expect(groups(steps, running)).toEqual([
+      ["work:r1", false],
+      ["work:c2", true],
+    ]);
+    expect(groups([...steps, assistant("a2", 4, true)], running)).toEqual([
+      ["work:r1", false],
+      ["work:c2", false],
+    ]);
+    expect(groups(steps, idle)).toEqual([
+      ["work:r1", false],
+      ["work:c2", false],
+    ]);
+  });
+
+  it("keeps the trailing group live between steps while the thread works", () => {
+    const items = entries([user("u", 0), reasoning("r", 1), command("c", 2)]);
+    const [, between] = buildChatRows(items, [], running);
+    expect(between).toMatchObject({ kind: "work-group", group: { live: true } });
+    const [, done] = buildChatRows(items, [], idle);
+    expect(done).toMatchObject({ kind: "work-group", group: { live: false } });
+  });
+
+  it("marks only each finished turn's last reply final", () => {
+    const rows = buildChatRows(
+      entries([
+        user("u1", 0),
+        assistant("a1", 1),
+        command("c1", 2),
+        assistant("a2", 3),
+        user("u2", 4),
+        assistant("a3", 5, true),
+      ]),
+      [],
+      running,
+    );
+    const finals = rows.flatMap((row) =>
+      row.kind === "assistant" ? [[row.item.id, row.final] as const] : [],
+    );
+    expect(finals).toEqual([
+      ["a1", false],
+      ["a2", true],
+      ["a3", false],
+    ]);
+  });
+
+  it("draws an outbox message once, under the key its delivered row keeps", () => {
+    const pending: ChatPendingMessage[] = [
+      {
+        messageId: "m-u",
+        text: "Prompt u",
+        context: undefined,
+        attachmentCount: 0,
+        createdAtMs: 0,
+        acknowledged: false,
+        queued: false,
+      },
+      {
+        messageId: "m-next",
+        text: "Next",
+        context: undefined,
+        attachmentCount: 1,
+        createdAtMs: 1,
+        acknowledged: false,
+        queued: false,
+      },
+    ];
+    const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), pending, idle);
+    expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a", "msg:m-next"]);
+    expect(rows.at(-1)?.kind).toBe("pending");
+  });
+
+  it("draws a registered card in place of the message row", () => {
+    const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), [], {
+      ...idle,
+      hasCard: (type) => type === "assistant_message",
+    });
+    expect(rows.map((row) => row.kind)).toEqual(["user", "card"]);
+  });
+});
+
+describe("reuseChatRows", () => {
+  const items = entries([user("u", 0), reasoning("r", 1), command("c", 2), assistant("a", 3)]);
+  const waiting: ChatPendingMessage = {
+    messageId: "m-next",
+    text: "Next",
+    context: undefined,
+    attachmentCount: 0,
+    createdAtMs: 0,
+    acknowledged: false,
+    queued: false,
+  };
+
+  it("hands back the same array when a render changes no row", () => {
+    const first = buildChatRows(items, [waiting], idle);
+    const again = buildChatRows(items, [{ ...waiting }], idle);
+    expect(again).not.toBe(first);
+    expect(reuseChatRows(first, again)).toBe(first);
+  });
+
+  it("keeps the rows that held still when one changes", () => {
+    const first = buildChatRows(items, [], idle);
+    const opened = reuseChatRows(
+      first,
+      buildChatRows(items, [], { ...idle, folds: new Map([["work:r", true]]) }),
+    );
+    expect(opened).not.toBe(first);
+    expect(opened[0]).toBe(first[0]);
+    expect(opened[1]).not.toBe(first[1]);
+    expect(opened.at(-1)).toBe(first.at(-1));
+  });
+});
+
+describe("arrivedRowKeys", () => {
+  const first = buildChatRows(entries([user("u", 0), assistant("a", 1)]), [], idle);
+  const later = buildChatRows(
+    entries([user("u", 0), assistant("a", 1), user("u2", 2), assistant("a2", 3)]),
+    [],
+    idle,
+  );
+
+  it("counts nothing from the first load", () => {
+    expect(arrivedRowKeys([], first, new Set()).size).toBe(0);
+  });
+
+  it("marks rows that come in at the end, and keeps them marked", () => {
+    const arrived = arrivedRowKeys(first, later, new Set());
+    expect([...arrived]).toEqual(["msg:m-u2", "item:a2"]);
+    expect(arrivedRowKeys(later, later, arrived)).toBe(arrived);
+  });
+
+  it("marks a row that comes in between rows already shown", () => {
+    const between = buildChatRows(
+      entries([user("u", 0), user("u1", 1), assistant("a", 2)]),
+      [],
+      idle,
+    );
+    expect([...arrivedRowKeys(first, between, new Set())]).toEqual(["msg:m-u1"]);
+  });
+
+  it("forgets what arrived when another chat's rows replace them", () => {
+    const other = buildChatRows(entries([user("o", 0), assistant("oa", 1)]), [], idle);
+    const arrived = arrivedRowKeys(first, later, new Set());
+    expect(arrivedRowKeys(later, other, arrived).size).toBe(0);
+  });
+
+  it("marks a message sent into an empty chat, but not one the chat opened with", () => {
+    const sent = buildChatRows(
+      [],
+      [
+        {
+          messageId: "m-first",
+          text: "First",
+          context: undefined,
+          attachmentCount: 0,
+          createdAtMs: 0,
+          acknowledged: false,
+          queued: false,
+        },
+      ],
+      idle,
+    );
+    expect([...arrivedRowKeys([], sent, new Set())]).toEqual(["msg:m-first"]);
+    expect(arrivedRowKeys(sent, sent, new Set()).size).toBe(0);
+  });
+
+  it("leaves history paged in above at rest", () => {
+    const paged = buildChatRows(
+      entries([user("u0", 0), assistant("a0", 0), user("u", 1), assistant("a", 2)]),
+      [],
+      idle,
+    );
+    expect(arrivedRowKeys(first, paged, new Set()).size).toBe(0);
+  });
+});
+
+describe("openingFirstIndex", () => {
+  const talk = (turns: number) =>
+    buildChatRows(
+      entries(
+        Array.from({ length: turns }, (_, turn) => [
+          user(`u${turn}`, turn * 2),
+          assistant(`a${turn}`, turn * 2 + 1),
+        ]).flat(),
+      ),
+      [],
+      idle,
+    );
+
+  it("opens on the newest rows that fill the page", () => {
+    const rows = talk(25);
+    const first = openingFirstIndex(rows, 300, 370, 40);
+    expect(first).toBeGreaterThan(0);
+    const guessed = (from: number) =>
+      rows.slice(from).reduce((sum, row) => sum + lowRowHeight(row, 370), 0);
+    expect(guessed(first)).toBeGreaterThanOrEqual(300);
+    expect(guessed(first + 1)).toBeLessThan(300);
+  });
+
+  it("takes every row of a chat shorter than the page", () => {
+    expect(openingFirstIndex(talk(2), 874, 370, 40)).toBe(0);
+  });
+
+  it("stops at the limit however short the rows are", () => {
+    const rows = talk(25);
+    expect(openingFirstIndex(rows, 100_000, 370, 40)).toBe(rows.length - 40);
+  });
+
+  it("guesses a long message taller in a narrow column", () => {
+    const long = buildChatRows(
+      entries([user("u", 0), assistant("a", 1, false, "word ".repeat(400))]),
+      [],
+      idle,
+    );
+    expect(openingFirstIndex(long, 874, 160, 40)).toBe(1);
+    expect(openingFirstIndex(long, 874, 2000, 40)).toBe(0);
+  });
+});

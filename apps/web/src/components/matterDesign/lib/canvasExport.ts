@@ -37,6 +37,7 @@ import {
   rewriteDesignFontFamily,
   type LoadedCanvasAsset,
 } from "./designCanvas";
+import { designFrameAtWidth } from "./designBreakpoints";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 /** The canvas colour behind frames when a page sets none. */
@@ -272,7 +273,7 @@ export async function exportCanvasWorkPdf(
 
 /** A frame, or one of its layers at its rectangle in frame pixels. */
 export type CanvasExportTarget = {
-  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">;
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints" | "width" | "height">;
   layerId: string | null;
   rect: { x: number; y: number; width: number; height: number };
 };
@@ -777,9 +778,20 @@ async function answerCanvasExport(
  */
 export async function answerCanvasRenderRequest(
   event: RenderRequest,
-  page: CanvasPage,
+  saved: CanvasPage,
   assets: readonly LoadedCanvasAsset[],
 ): Promise<CanvasSubmitRenderInput["result"]> {
+  // At a breakpoint's width the frame host is that wide, so its breakpoint rules apply.
+  const { width } = event;
+  const page =
+    width !== undefined && event.frameId
+      ? {
+          ...saved,
+          frames: saved.frames.map((item) =>
+            item.id === event.frameId ? designFrameAtWidth(item, width) : item,
+          ),
+        }
+      : saved;
   const frame = event.frameId ? page.frames.find((item) => item.id === event.frameId) : null;
   if (event.export) return answerCanvasExport(event.export, page, assets);
   if (event.frameId && !frame) throw new Error("frame not found");

@@ -16,6 +16,7 @@ import { useT3ConnectAuthPrompt } from "./clerk/useT3ConnectAuthPrompt";
 import { CloudEnvironmentConnectRows } from "./cloud/CloudEnvironmentConnectList";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
+import { MatterContentUnavailableGlyph } from "./matter/nativeMac/MatterContentUnavailableGlyph";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
@@ -35,8 +36,9 @@ export function HostedEmptyState() {
           </div>
         </WorkspacePageHeader>
 
-        <Empty className="flex-1">
+        <Empty className="flex-1" data-matter-content-unavailable="">
           <EmptyHeader>
+            <MatterContentUnavailableGlyph kind="computer" />
             <EmptyTitle>
               {localEnvironmentOff ? <T>This computer is off</T> : <T>No computer connected</T>}
             </EmptyTitle>
@@ -151,7 +153,7 @@ function SetupStep({
   readonly children: ReactNode;
 }) {
   return (
-    <li className="flex gap-3">
+    <li data-matter-setup-step="" className="flex gap-3">
       <span className="w-2 shrink-0 pt-1 text-muted-foreground">{number}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </li>

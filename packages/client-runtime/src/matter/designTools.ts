@@ -1,241 +1,411 @@
-import { msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { msg, part, plural, select, type M, type Msg, n } from "gt-i18n";
 
 interface DesignToolCopy {
-  /** Resolve with `{ status }`: inProgress, failed or other. */
-  readonly row: string;
-  /** Resolve with `{ count }` for a work group's summary. */
-  readonly summary: string;
+  readonly row: (status: "inProgress" | "failed" | "other") => string | Msg;
+  /** A work group's summary. */
+  readonly summary: (count: number) => string | Msg;
 }
 
 const DESIGN_TOOLS: ReadonlyMap<string, DesignToolCopy> = new Map<string, DesignToolCopy>([
   [
     "design_guide",
     {
-      row: msg(
-        "{status, select, inProgress {Reading the design guide} failed {Failed to read the design guide} other {Read the design guide}}",
-      ),
-      summary: msg(
-        "{count, plural, one {Read the design guide} other {Read the design guide # times}}",
-      ),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading the design guide",
+            failed: "Failed to read the design guide",
+            other: "Read the design guide",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Read the design guide", other: part`Read the design guide ${n} times` },
+        )}`,
     },
   ],
   [
     "design_list",
     {
-      row: msg(
-        "{status, select, inProgress {Listing canvases} failed {Failed to list canvases} other {Listed canvases}}",
-      ),
-      summary: msg("{count, plural, one {Listed canvases} other {Listed canvases # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Listing canvases",
+            failed: "Failed to list canvases",
+            other: "Listed canvases",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Listed canvases", other: part`Listed canvases ${n} times` },
+        )}`,
     },
   ],
   [
     "design_create_canvas",
     {
-      row: msg(
-        "{status, select, inProgress {Creating a canvas} failed {Failed to create a canvas} other {Created a canvas}}",
-      ),
-      summary: msg("{count, plural, one {Created a canvas} other {Created # canvases}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Creating a canvas",
+            failed: "Failed to create a canvas",
+            other: "Created a canvas",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Created a canvas", other: part`Created ${n} canvases` })}`,
     },
   ],
   [
     "design_open_canvas",
     {
-      row: msg(
-        "{status, select, inProgress {Opening a canvas} failed {Failed to open a canvas} other {Opened a canvas}}",
-      ),
-      summary: msg("{count, plural, one {Opened a canvas} other {Opened # canvases}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Opening a canvas",
+            failed: "Failed to open a canvas",
+            other: "Opened a canvas",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Opened a canvas", other: part`Opened ${n} canvases` })}`,
     },
   ],
   [
     "design_read_canvas",
     {
-      row: msg(
-        "{status, select, inProgress {Reading a canvas} failed {Failed to read a canvas} other {Read a canvas}}",
-      ),
-      summary: msg("{count, plural, one {Read a canvas} other {Read # canvases}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading a canvas",
+            failed: "Failed to read a canvas",
+            other: "Read a canvas",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Read a canvas", other: part`Read ${n} canvases` })}`,
     },
   ],
   [
     "design_create_folder",
     {
-      row: msg(
-        "{status, select, inProgress {Creating a folder} failed {Failed to create a folder} other {Created a folder}}",
-      ),
-      summary: msg("{count, plural, one {Created a folder} other {Created # folders}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Creating a folder",
+            failed: "Failed to create a folder",
+            other: "Created a folder",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Created a folder", other: part`Created ${n} folders` })}`,
     },
   ],
   [
     "design_update_canvas",
     {
-      row: msg(
-        "{status, select, inProgress {Updating a canvas} failed {Failed to update a canvas} other {Updated a canvas}}",
-      ),
-      summary: msg("{count, plural, one {Updated a canvas} other {Updated # canvases}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Updating a canvas",
+            failed: "Failed to update a canvas",
+            other: "Updated a canvas",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Updated a canvas", other: part`Updated ${n} canvases` })}`,
     },
   ],
   [
     "design_duplicate_canvas",
     {
-      row: msg(
-        "{status, select, inProgress {Duplicating a canvas} failed {Failed to duplicate a canvas} other {Duplicated a canvas}}",
-      ),
-      summary: msg("{count, plural, one {Duplicated a canvas} other {Duplicated # canvases}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Duplicating a canvas",
+            failed: "Failed to duplicate a canvas",
+            other: "Duplicated a canvas",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Duplicated a canvas", other: part`Duplicated ${n} canvases` },
+        )}`,
     },
   ],
   [
     "design_update_pages",
     {
-      row: msg(
-        "{status, select, inProgress {Updating pages} failed {Failed to update pages} other {Updated pages}}",
-      ),
-      summary: msg("{count, plural, one {Updated pages} other {Updated pages # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Updating pages",
+            failed: "Failed to update pages",
+            other: "Updated pages",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Updated pages", other: part`Updated pages ${n} times` })}`,
     },
   ],
   [
     "design_put_frame",
     {
-      row: msg(
-        "{status, select, inProgress {Adding a frame} failed {Failed to add a frame} other {Added a frame}}",
-      ),
-      summary: msg("{count, plural, one {Added a frame} other {Added # frames}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Adding a frame", failed: "Failed to add a frame", other: "Added a frame" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Added a frame", other: part`Added ${n} frames` })}`,
     },
   ],
   [
     "design_read_layers",
     {
-      row: msg(
-        "{status, select, inProgress {Reading layers} failed {Failed to read layers} other {Read layers}}",
-      ),
-      summary: msg("{count, plural, one {Read layers} other {Read layers # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Reading layers", failed: "Failed to read layers", other: "Read layers" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Read layers", other: part`Read layers ${n} times` })}`,
     },
   ],
   [
     "design_find_layers",
     {
-      row: msg(
-        "{status, select, inProgress {Finding layers} failed {Failed to find layers} other {Found layers}}",
-      ),
-      summary: msg("{count, plural, one {Searched layers} other {Searched layers # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Finding layers", failed: "Failed to find layers", other: "Found layers" },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Searched layers", other: part`Searched layers ${n} times` },
+        )}`,
     },
   ],
   [
     "design_read_code",
     {
-      row: msg(
-        "{status, select, inProgress {Reading frame code} failed {Failed to read frame code} other {Read frame code}}",
-      ),
-      summary: msg("{count, plural, one {Read frame code} other {Read frame code # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading frame code",
+            failed: "Failed to read frame code",
+            other: "Read frame code",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Read frame code", other: part`Read frame code ${n} times` },
+        )}`,
     },
   ],
   [
     "design_read_styles",
     {
-      row: msg(
-        "{status, select, inProgress {Reading styles} failed {Failed to read styles} other {Read styles}}",
-      ),
-      summary: msg("{count, plural, one {Read styles} other {Read styles # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Reading styles", failed: "Failed to read styles", other: "Read styles" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Read styles", other: part`Read styles ${n} times` })}`,
     },
   ],
   [
     "design_read_selection",
     {
-      row: msg(
-        "{status, select, inProgress {Reading the selection} failed {Failed to read the selection} other {Read the selection}}",
-      ),
-      summary: msg("{count, plural, one {Read the selection} other {Read the selection # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading the selection",
+            failed: "Failed to read the selection",
+            other: "Read the selection",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Read the selection", other: part`Read the selection ${n} times` },
+        )}`,
     },
   ],
   [
     "design_edit_layers",
     {
-      row: msg(
-        "{status, select, inProgress {Editing layers} failed {Failed to edit layers} other {Edited layers}}",
-      ),
-      summary: msg("{count, plural, one {Edited layers} other {Edited layers # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Editing layers", failed: "Failed to edit layers", other: "Edited layers" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Edited layers", other: part`Edited layers ${n} times` })}`,
     },
   ],
   [
     "design_update_layout",
     {
-      row: msg(
-        "{status, select, inProgress {Updating the layout} failed {Failed to update the layout} other {Updated the layout}}",
-      ),
-      summary: msg("{count, plural, one {Updated the layout} other {Updated the layout # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Updating the layout",
+            failed: "Failed to update the layout",
+            other: "Updated the layout",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Updated the layout", other: part`Updated the layout ${n} times` },
+        )}`,
     },
   ],
   [
     "design_add_font",
     {
-      row: msg(
-        "{status, select, inProgress {Adding a font} failed {Failed to add a font} other {Added a font}}",
-      ),
-      summary: msg("{count, plural, one {Added a font} other {Added # fonts}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Adding a font", failed: "Failed to add a font", other: "Added a font" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Added a font", other: part`Added ${n} fonts` })}`,
     },
   ],
   [
     "design_import_asset",
     {
-      row: msg(
-        "{status, select, inProgress {Importing an asset} failed {Failed to import an asset} other {Imported an asset}}",
-      ),
-      summary: msg("{count, plural, one {Imported an asset} other {Imported # assets}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Importing an asset",
+            failed: "Failed to import an asset",
+            other: "Imported an asset",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Imported an asset", other: part`Imported ${n} assets` })}`,
     },
   ],
   [
     "design_icons",
     {
-      row: msg(
-        "{status, select, inProgress {Finding icons} failed {Failed to find icons} other {Found icons}}",
-      ),
-      summary: msg("{count, plural, one {Found icons} other {Found icons # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          { inProgress: "Finding icons", failed: "Failed to find icons", other: "Found icons" },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Found icons", other: part`Found icons ${n} times` })}`,
     },
   ],
   [
     "design_list_comments",
     {
-      row: msg(
-        "{status, select, inProgress {Reading comments} failed {Failed to read comments} other {Read comments}}",
-      ),
-      summary: msg("{count, plural, one {Read comments} other {Read comments # times}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading comments",
+            failed: "Failed to read comments",
+            other: "Read comments",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Read comments", other: part`Read comments ${n} times` })}`,
     },
   ],
   [
     "design_reply_comment",
     {
-      row: msg(
-        "{status, select, inProgress {Replying to a comment} failed {Failed to reply to a comment} other {Replied to a comment}}",
-      ),
-      summary: msg("{count, plural, one {Replied to a comment} other {Replied to # comments}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Replying to a comment",
+            failed: "Failed to reply to a comment",
+            other: "Replied to a comment",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          { one: "Replied to a comment", other: part`Replied to ${n} comments` },
+        )}`,
     },
   ],
   [
     "design_screenshot",
     {
-      row: msg(
-        "{status, select, inProgress {Taking a screenshot} failed {Failed to take a screenshot} other {Took a screenshot}}",
-      ),
-      summary: msg("{count, plural, one {Took a screenshot} other {Took # screenshots}}"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Taking a screenshot",
+            failed: "Failed to take a screenshot",
+            other: "Took a screenshot",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural({ count }, { one: "Took a screenshot", other: part`Took ${n} screenshots` })}`,
     },
   ],
   [
     "design_compare",
     {
-      row: msg(
-        "{status, select, inProgress {Comparing the design with the build} failed {Failed to compare the design with the build} other {Compared the design with the build}}",
-      ),
-      summary: msg(
-        "{count, plural, one {Compared the design with the build} other {Compared the design with the build # times}}",
-      ),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Comparing the design with the build",
+            failed: "Failed to compare the design with the build",
+            other: "Compared the design with the build",
+          },
+        )}`,
+      summary: (count) =>
+        msg`${plural(
+          { count },
+          {
+            one: "Compared the design with the build",
+            other: part`Compared the design with the build ${n} times`,
+          },
+        )}`,
     },
   ],
   [
     "design_finish",
     {
-      row: msg(
-        "{status, select, inProgress {Finishing the design} failed {Failed to finish the design} other {Finished the design}}",
-      ),
-      summary: msg("Finished the design"),
+      row: (status) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Finishing the design",
+            failed: "Failed to finish the design",
+            other: "Finished the design",
+          },
+        )}`,
+      summary: () => msg("Finished the design"),
     },
   ],
 ]);
@@ -261,21 +431,21 @@ export function resolveMatterDesignToolId(value: string | null | undefined): str
 export function matterDesignToolRowLabel(
   toolId: string,
   status: string | undefined,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | undefined {
   const copy = DESIGN_TOOLS.get(toolId);
   if (!copy) return undefined;
   const statusKey = status === "inProgress" || status === "failed" ? status : "other";
-  return resolve(copy.row, { status: statusKey });
+  return resolve(copy.row(statusKey));
 }
 
 export function matterDesignToolSummaryLabel(
   toolId: string,
   count: number,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | undefined {
   const copy = DESIGN_TOOLS.get(toolId);
-  return copy ? resolve(copy.summary, { count }) : undefined;
+  return copy ? resolve(copy.summary(count)) : undefined;
 }
 
 /**
@@ -284,14 +454,14 @@ export function matterDesignToolSummaryLabel(
  */
 export function matterDesignToolGroupSummary(
   counts: ReadonlyMap<string, number>,
-  resolve: MFunctionType,
+  resolve: M,
 ): string {
   const ranked = [...counts].sort((a, b) => b[1] - a[1]);
   const shown = ranked.slice(0, 2).map(([toolId, count]) => {
     const label = matterDesignToolSummaryLabel(toolId, 1, resolve) ?? toolId;
-    return count > 1 ? resolve(msg("{label} ×{count}", { label, count })) : label;
+    return count > 1 ? resolve(msg`${{ label }} ×${{ count }}`) : label;
   });
   const rest = ranked.slice(2).reduce((total, [, count]) => total + count, 0);
-  if (rest > 0) shown.push(resolve(msg("+{count} more", { count: rest })));
+  if (rest > 0) shown.push(resolve(msg`+${{ count: rest }} more`));
   return shown.join(" · ");
 }

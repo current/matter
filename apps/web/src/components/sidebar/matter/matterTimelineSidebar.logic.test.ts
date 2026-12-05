@@ -123,16 +123,42 @@ describe("activeSubagentCounts", () => {
     expect(activeSubagentCounts(children(done), new Map()).size).toBe(0);
   });
 
-  it("adds the thread's cloud runs and leaves idle threads out", () => {
+  it("adds the thread's own cloud runs and leaves idle threads out", () => {
+    const run = (source: string) => ({ sourceThreadId: ThreadId.make(source) });
     const counts = activeSubagentCounts(
       children(running, done),
       new Map([
-        ["local:parent", [{}, {}]],
+        ["local:parent", [run("parent"), run("parent"), run("running child")]],
         ["local:quiet", []],
       ]),
     );
     expect(counts.get("local:parent")).toBe(3);
     expect(counts.has("local:quiet")).toBe(false);
+  });
+
+  it("counts a grandchild for its own parent only, as the Whisper Pill does", () => {
+    const child = item("child", { ...subagentOf("parent"), ...runtime("running") });
+    const grandchild = item("grandchild", { ...subagentOf("child"), ...runtime("running") });
+    const nested = attachListedAncestors(
+      [child, grandchild],
+      [
+        makeThreadFixture({ environmentId: env, id: ThreadId.make("parent") }),
+        makeThreadFixture({
+          environmentId: env,
+          id: ThreadId.make("child"),
+          ...subagentOf("parent"),
+        }),
+        makeThreadFixture({
+          environmentId: env,
+          id: ThreadId.make("grandchild"),
+          ...subagentOf("child"),
+        }),
+      ],
+    );
+    expect(nested.map((entry) => entry.ancestorKey)).toEqual(["local:parent", "local:parent"]);
+    const counts = activeSubagentCounts(nested, new Map());
+    expect(counts.get("local:parent")).toBe(1);
+    expect(counts.get("local:child")).toBe(1);
   });
 });
 

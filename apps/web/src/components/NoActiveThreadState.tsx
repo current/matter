@@ -1,5 +1,6 @@
 import { T } from "gt-react";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
+import { MatterContentUnavailableGlyph } from "./matter/nativeMac/MatterContentUnavailableGlyph";
 import { SidebarInset } from "./ui/sidebar";
 import { isElectron } from "../env";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
@@ -22,9 +23,10 @@ export function NoActiveThreadState() {
           )}
         </WorkspacePageHeader>
 
-        <Empty className="flex-1">
+        <Empty className="flex-1" data-matter-content-unavailable="">
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
+              <MatterContentUnavailableGlyph kind="threads" />
               <EmptyTitle>
                 <T>Pick a thread to continue</T>
               </EmptyTitle>

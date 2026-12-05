@@ -4,6 +4,7 @@ import {
   DESIGN_CANVAS_MIN_ZOOM,
   type CanvasAsset,
   type DesignFrame,
+  type DesignFrameBreakpoint,
   type DesignKeyframes,
   type DesignLayer,
   type DesignLayerTree,
@@ -19,6 +20,12 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
 import { withDesignTokenStyle } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
+import {
+  DESIGN_BREAKPOINT_TARGET_ATTRIBUTE,
+  designBreakpointCss,
+  designBreakpointKey,
+} from "./designBreakpoints";
 import {
   DESIGN_MOTION_BASE_CSS,
   designLayerHasHover,
@@ -328,7 +335,10 @@ function writeElementLayer(
   for (const [name, value] of Object.entries(node.attributes)) {
     if (!isDesignAttributeAllowed(node.tag, name, value)) continue;
     if (name === "style") style = value;
-    else if (svg !== null) attributes.set(name, scopeDesignSvgAttribute(scoped, name, value));
+    // Overrides render through the frame's breakpoint sheet, which selects the layer by this.
+    else if (designBreakpointWidthOfAttribute(name) !== null) {
+      if (value.trim()) attributes.set(DESIGN_BREAKPOINT_TARGET_ATTRIBUTE, node.id);
+    } else if (svg !== null) attributes.set(name, scopeDesignSvgAttribute(scoped, name, value));
     // Scoped SVG IDs are the SVG's own; an HTML layer can never take (and shadow) one.
     else if (name === "id" && value.startsWith(DESIGN_SVG_ID_PREFIX)) continue;
     else if (name === "src") {
@@ -417,11 +427,16 @@ export type DesignFrameContent = {
   layers: DesignLayerTree;
   style?: string | undefined;
   keyframes?: readonly DesignKeyframes[] | undefined;
+  /** Narrower widths with their own styles: they apply wherever the host is that wide or less. */
+  breakpoints?: readonly DesignFrameBreakpoint[] | undefined;
 };
 
 export type DesignFrameRenderer = {
   readonly root: HTMLElement;
-  /** The frame's motion stylesheet (scoped keyframes, hover rules) as of the last update. */
+  /**
+   * The frame's own stylesheet (scoped keyframes, hover rules, breakpoint rules) as of the last
+   * update.
+   */
   readonly motionCss: () => string;
   /**
    * Brings the DOM to `frame`, keyed by layer ID: unchanged layers keep their nodes (and any
@@ -473,6 +488,7 @@ export function createDesignFrameRenderer(
   const motionScope = newDesignMotionScope();
   let keyframeNames: ReadonlyMap<string, string> = NO_KEYFRAMES;
   let lastKeyframes: readonly DesignKeyframes[] | undefined;
+  let lastBreakpoints: readonly DesignFrameBreakpoint[] | undefined;
   let motionKey = "";
   let motionCss = "";
   /**
@@ -621,12 +637,19 @@ export function createDesignFrameRenderer(
     for (const [id, entry] of entries)
       if (next.get(id)?.dom !== entry.dom) releaseShader(entry.dom);
     entries = next;
-    if (frame.keyframes !== lastKeyframes || changed) {
+    if (frame.keyframes !== lastKeyframes || frame.breakpoints !== lastBreakpoints || changed) {
       // Hover rules need layer IDs to select by; exports and previews have none.
       const hover = layerIds && frame.layers.nodes.some(designLayerHasHover) ? frame.layers : null;
-      const key = JSON.stringify([frame.keyframes ?? [], hover ? hoverKey(hover) : null]);
+      const breakpoints = designBreakpointKey(frame.layers, frame.breakpoints);
+      root.toggleAttribute(DESIGN_BREAKPOINT_TARGET_ATTRIBUTE, breakpoints !== null);
+      const key = JSON.stringify([
+        frame.keyframes ?? [],
+        hover ? hoverKey(hover) : null,
+        breakpoints,
+      ]);
       if (key !== motionKey || contextChanged) {
         motionKey = key;
+        const sanitize = (style: string) => sanitizeDesignStyle(style, context, keyframeNames);
         motionCss = designMotionCss(
           {
             keyframes: frame.keyframes ?? [],
@@ -634,13 +657,16 @@ export function createDesignFrameRenderer(
             layers: hover,
             layerAttribute: DESIGN_LAYER_ATTRIBUTE,
           },
-          (style) => sanitizeDesignStyle(style, context, keyframeNames),
+          sanitize,
         );
+        if (breakpoints !== null)
+          motionCss += `\n${designBreakpointCss({ layers: frame.layers, frameBreakpoints: frame.breakpoints }, sanitize)}`;
         if (motionSheet) motionSheet.textContent = motionCss;
         changed = true;
       }
     }
     lastKeyframes = frame.keyframes;
+    lastBreakpoints = frame.breakpoints;
     lastStyle = frame.style;
     lastContext = context;
     lastSkip = skipLayerId;
@@ -910,7 +936,7 @@ export function exportRenderContext(assets: readonly LoadedCanvasAsset[]): {
 
 /** One frame as a standalone XHTML subtree for SVG foreignObject rasterization. */
 export function buildDesignFrameExport(
-  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "width" | "height">,
+  frame: Pick<DesignFrame, "layers" | "style" | "keyframes" | "breakpoints" | "width" | "height">,
   assets: readonly LoadedCanvasAsset[],
   {
     isolateLayerId,

@@ -25,7 +25,6 @@ import { MatterLivePulse } from "./MatterLivePulse.matter";
 
 export const MatterAiStatusContext = createContext<MatterAiStatusFeedState>(IDLE_MATTER_AI_STATUS);
 
-const SWAP_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 const WORKING_ROW_MIN_HEIGHT = 42 - 3.5;
 
 /** `value`, changing at most once per `holdMs`; a value that reverts within the hold never shows. */
@@ -90,18 +89,19 @@ function MatterAiStatusRow(props: {
   const label = messages(MATTER_AI_STATUS_LABELS[phase]);
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
   const seconds = Math.max(0, Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000));
-  const elapsed =
-    seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt("{seconds}s", { seconds: 0 });
+  const elapsed = seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`;
+  // Built here, not at import: upstream tests that reach ThreadFeed mock Reanimated without it.
+  const swapIn = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
   return (
     <View
       accessible
-      accessibilityLabel={gt("{status}, {elapsed}", { status: label, elapsed })}
+      accessibilityLabel={gt`${{ status: label }}, ${{ elapsed }}`}
       className="min-w-0 flex-1 flex-row items-center gap-1.5"
       style={{ minHeight: Math.max(WORKING_ROW_MIN_HEIGHT, props.rowSizing.estimatedRowHeight) }}
     >
       <Animated.View
         key={visual.icon}
-        entering={SWAP_IN}
+        entering={swapIn}
         className="h-6 w-6 shrink-0 items-center justify-center"
       >
         {visual.icon === "input" ? (
@@ -117,7 +117,7 @@ function MatterAiStatusRow(props: {
         )}
       </Animated.View>
       <MatterLivePulse active={visual.active} style={{ flexShrink: 1, minWidth: 0 }}>
-        <Animated.View key={phase} entering={SWAP_IN}>
+        <Animated.View key={phase} entering={swapIn}>
           <Text
             key={props.rowSizing.textSizeKey}
             numberOfLines={1}

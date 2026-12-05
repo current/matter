@@ -120,12 +120,12 @@ export async function snapshotPreviewToCanvas(input: {
     const more = result.dropped.length - shown.length;
     toastManager.add({
       type: "success",
-      title: m(msg("Snapshot added to {work}", { work: result.work.title })),
+      title: m(msg`Snapshot added to ${{ work: result.work.title }}`),
       ...(shown.length > 0
         ? {
             description: [
               ...shown,
-              ...(more > 0 ? [m(msg("and {count} more", { count: more }))] : []),
+              ...(more > 0 ? [m(msg`and ${{ count: more }} more`)] : []),
             ].join(" · "),
           }
         : {}),

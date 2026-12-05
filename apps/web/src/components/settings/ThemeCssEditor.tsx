@@ -78,9 +78,12 @@ export function ThemeCssEditor({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden rounded-lg border border-input bg-code text-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-inset focus-within:ring-ring/24">
+      <div
+        data-theme-code-well=""
+        className="overflow-hidden rounded-lg border border-input bg-code text-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-inset focus-within:ring-ring/24"
+      >
         <textarea
-          aria-label={gt("Custom CSS")}
+          aria-label={gt`Custom CSS`}
           aria-describedby={hintId}
           autoCapitalize="off"
           autoComplete="off"
@@ -97,7 +100,10 @@ export function ThemeCssEditor({
           onSelect={(event) => updatePosition(event.currentTarget)}
           onKeyDown={handleKeyDown}
         />
-        <div className="flex items-center justify-between border-t border-input px-3 py-1 font-mono text-xs">
+        <div
+          className="flex items-center justify-between border-t border-input px-3 py-1 font-mono text-xs"
+          data-theme-code-status=""
+        >
           <span>CSS</span>
           <span>
             <T>
@@ -109,8 +115,8 @@ export function ThemeCssEditor({
       <div className="flex items-start justify-between gap-2">
         <p id={hintId} className="text-xs text-muted-foreground">
           {tabIndents
-            ? gt("Tab indents. Shift+Tab unindents. Press Escape, then Tab to leave.")
-            : gt("Tab moves to the next control.")}
+            ? gt`Tab indents. Shift+Tab unindents. Press Escape, then Tab to leave.`
+            : gt`Tab moves to the next control.`}
         </p>
         <Button
           size="xs"

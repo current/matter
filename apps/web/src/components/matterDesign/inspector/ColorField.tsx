@@ -261,7 +261,7 @@ export function ColorField({
 
   const alphaPercent = shown ? Math.round(shown.a * 100) : null;
   const opacityProps = {
-    ariaLabel: gt("{name} opacity", { name: ariaLabel }),
+    ariaLabel: gt`${{ name: ariaLabel }} opacity`,
     suffix: "%",
     unit: "%",
     min: 0,
@@ -300,7 +300,7 @@ export function ColorField({
         <PopoverTrigger
           ref={popoverAnchorRef}
           disabled={disabled}
-          aria-label={gt("Open the color picker for {name}", { name: ariaLabel })}
+          aria-label={gt`Open the color picker for ${{ name: ariaLabel }}`}
           render={
             <button
               type="button"
@@ -343,16 +343,16 @@ export function ColorField({
               </PopoverPrimitive.Title>
               {hasEyedropper ? (
                 <IconButton
-                  label={gt("Pick a color from the screen")}
-                  tooltip={gt("Pick a color from the screen")}
+                  label={gt`Pick a color from the screen`}
+                  tooltip={gt`Pick a color from the screen`}
                   onClick={() => void pickFromScreen()}
                 >
                   <PipetteIcon />
                 </IconButton>
               ) : null}
               <IconButton
-                label={gt("Close the color picker")}
-                tooltip={gt("Close the color picker")}
+                label={gt`Close the color picker`}
+                tooltip={gt`Close the color picker`}
                 className="-me-1"
                 onClick={() => handleOpenChange(false)}
               >
@@ -375,7 +375,7 @@ export function ColorField({
                   <HexInput
                     color={shown}
                     mixed={mixed && !draft}
-                    ariaLabel={gt("{name} hex", { name: ariaLabel })}
+                    ariaLabel={gt`${{ name: ariaLabel }} hex`}
                     disabled={disabled}
                     onSubmit={submitHex}
                   />
@@ -392,7 +392,7 @@ export function ColorField({
             {frameColors.length > 0 ? (
               <div className="flex flex-col gap-1.5 border-t border-border pt-3">
                 <span className="text-2xs font-medium text-muted-foreground">
-                  {gt("Colors in this frame")}
+                  {gt`Colors in this frame`}
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {frameColors.map((swatch) => {
@@ -433,7 +433,7 @@ export function ColorField({
             trigger={
               <button
                 type="button"
-                aria-label={gt("{name} token, change it", { name: ariaLabel })}
+                aria-label={gt`${{ name: ariaLabel }} token, change it`}
                 className="h-full min-w-0 flex-1 cursor-default truncate text-start outline-none focus-visible:underline"
               >
                 <span className={boundValue ? undefined : "text-destructive-foreground"}>
@@ -444,8 +444,8 @@ export function ColorField({
           />
           {/* Detaching keeps the colour the token gives now, as a literal. */}
           <IconButton
-            label={gt("Detach {name} from its token", { name: ariaLabel })}
-            tooltip={gt("Detach token")}
+            label={gt`Detach ${{ name: ariaLabel }} from its token`}
+            tooltip={gt`Detach token`}
             size="icon-micro"
             variant="ghost-muted"
             disabled={disabled || !boundValue}
@@ -488,8 +488,8 @@ export function ColorField({
               onPick={pickToken}
               trigger={
                 <IconButton
-                  label={gt("Use a token for {name}", { name: ariaLabel })}
-                  tooltip={gt("Use a token")}
+                  label={gt`Use a token for ${{ name: ariaLabel }}`}
+                  tooltip={gt`Use a token`}
                   size="icon-micro"
                   variant="ghost-muted"
                 >

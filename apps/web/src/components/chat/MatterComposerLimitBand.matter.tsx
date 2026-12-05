@@ -99,15 +99,12 @@ export function MatterComposerLimitBand(props: {
       <span data-matter-limit-band-text="">
         <span data-matter-limit-band-title="">
           {band.blocked
-            ? gt("{account} {limit} limit reached", { account, limit })
-            : gt("{account} {limit} limit {percent}% used", { account, limit, percent })}
+            ? gt`${{ account }} ${{ limit }} limit reached`
+            : gt`${{ account }} ${{ limit }} limit ${{ percent }}% used`}
         </span>
         {resets ? (
           <span data-matter-limit-band-reset="">
-            {gt("resets {time}", {
-              time: resets,
-              $context: "a usage limit resets at a time, after a separator dot",
-            })}
+            {gt({ context: "a usage limit resets at a time, after a separator dot" })`resets ${{ time: resets }}`}
           </span>
         ) : null}
       </span>
@@ -125,9 +122,7 @@ export function MatterComposerLimitBand(props: {
             acpRegistryIconUrl={targetEntry?.acpRegistryIconUrl}
             iconClassName="size-3.5"
           />
-          {gt("Send on {account}", {
-            account: accountName(props.entries, targetProvider),
-          })}
+          {gt`Send on ${{ account: accountName(props.entries, targetProvider) }}`}
         </button>
       ) : null}
     </div>

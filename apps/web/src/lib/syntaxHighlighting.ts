@@ -1,18 +1,13 @@
-import "@t3tools/client-runtime/assembly-highlighting";
+import "@t3tools/client-runtime/highlighting-extensions";
 import {
   getSharedHighlighter,
-  setCustomExtension,
   type DiffsHighlighter,
   type HighlighterTypes,
   type SupportedLanguages,
 } from "@pierre/diffs";
 
 import { DIFF_THEME_NAMES } from "./diffRendering";
-
-// Highlights has no lexer for these dialects, so they use their base language's.
-setCustomExtension("luau", "lua");
-setCustomExtension("xsl", "xml");
-setCustomExtension("xslt", "xml");
+import { matterDiffThemeName } from "./matterDiffContrast.matter";
 
 /**
  * Highlights' hand-written WASM lexers tokenize large files 10-40x faster than
@@ -29,7 +24,7 @@ export function getSyntaxHighlighterPromise(language: string): Promise<DiffsHigh
 
   const promise = getSharedHighlighter({
     // Both palettes, so switching appearance never needs a new highlighter.
-    themes: Object.values(DIFF_THEME_NAMES),
+    themes: Object.values(DIFF_THEME_NAMES).map(matterDiffThemeName),
     langs: [language as SupportedLanguages],
     preferredHighlighter: PREFERRED_HIGHLIGHTER,
   }).catch((error) => {

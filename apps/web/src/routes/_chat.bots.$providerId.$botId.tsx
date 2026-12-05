@@ -20,7 +20,7 @@ function BotsDisabled() {
     <SidebarInset className="h-dvh min-h-0">
       <Empty className="flex-1">
         <EmptyHeader>
-          <EmptyTitle>{gt("Bots are turned off")}</EmptyTitle>
+          <EmptyTitle>{gt`Bots are turned off`}</EmptyTitle>
           <EmptyDescription>
             <T>Turn on a Bots add-on in Settings to chat with your Bots here.</T>
           </EmptyDescription>

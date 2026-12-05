@@ -2,34 +2,84 @@
 // new upstream string without editing (and conflicting with) upstream files.
 const CLIENT_SOURCE = /\/(apps\/mobile\/src|packages\/[^/]+\/src)\//;
 // Thread lifecycle words follow the web build: upstream's "Archive" reads "Hide", "Settle" reads
-// "Archive". Only translated copy (msg/gt arguments and <T> text) changes, never keys or values.
+// "Archive". Only translated copy (msg/gt arguments, message templates and their plural/select
+// branches, <T> text) changes, never keys, values or code in `${…}`.
 // A non-literal path keeps the mobile typecheck from following it into the web build's Vite types.
 const REBRAND_MODULE = "./rebrand.ts";
 const { rebrandTerminologyText } = require(REBRAND_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
+const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
+const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
 const PROJECT_CONTEXT = /project/i;
 
-const isProjectContext = (call) => {
-  const options = call.arguments[1];
-  if (options?.type !== "ObjectExpression") return false;
-  return options.properties.some(
+const isProjectContext = (options) =>
+  options?.type === "ObjectExpression" &&
+  options.properties.some(
     (property) =>
       property.type === "ObjectProperty" &&
-      (property.key.name ?? property.key.value) === "$context" &&
+      (property.key.name ?? property.key.value) === "context" &&
       property.value.type === "StringLiteral" &&
       PROJECT_CONTEXT.test(property.value.value),
   );
+
+// `gt`, `msg`, `part`, or `gt({ … })` / `msg({ … })`: the message's terminology options.
+const messageTerminology = (tagged) => {
+  const { tag } = tagged.node;
+  if (tag.type === "Identifier" && MESSAGE_TAGS.has(tag.name)) {
+    if (tag.name !== "part") return {};
+    const message = tagged.parentPath.findParent(
+      (path) => path.isTaggedTemplateExpression() && messageTerminology(path) !== null,
+    );
+    return message ? messageTerminology(message) : {};
+  }
+  if (
+    tag.type === "CallExpression" &&
+    tag.callee.type === "Identifier" &&
+    I18N_CALLS.has(tag.callee.name)
+  ) {
+    return { skipArchiveToHide: isProjectContext(tag.arguments[0]) };
+  }
+  return null;
+};
+
+// A string or untagged template that is a branch of `plural`/`select` inside a message.
+const branchTerminology = (path) => {
+  const property = path.parentPath;
+  if (!property?.isObjectProperty() || property.node.value !== path.node) return null;
+  const branches = property.parentPath;
+  const call = branches.parentPath;
+  if (
+    !call?.isCallExpression() ||
+    call.node.arguments[1] !== branches.node ||
+    call.node.callee.type !== "Identifier" ||
+    !BRANCH_HELPERS.has(call.node.callee.name)
+  ) {
+    return null;
+  }
+  const template = call.parentPath;
+  const tagged = template?.parentPath;
+  if (!template?.isTemplateLiteral() || !tagged?.isTaggedTemplateExpression()) return null;
+  return messageTerminology(tagged);
 };
 
 const terminologyFor = (path) => {
   const call = path.parent;
   if (
+    path.node.type === "StringLiteral" &&
     call.type === "CallExpression" &&
     call.arguments[0] === path.node &&
     call.callee.type === "Identifier" &&
     I18N_CALLS.has(call.callee.name)
   ) {
-    return { skipArchiveToHide: isProjectContext(call) };
+    return {};
+  }
+  if (path.node.type === "StringLiteral") return branchTerminology(path);
+  if (path.node.type === "TemplateElement") {
+    const template = path.parentPath;
+    const tagged = template.parentPath;
+    return tagged.isTaggedTemplateExpression() && tagged.node.quasi === template.node
+      ? messageTerminology(tagged)
+      : branchTerminology(template);
   }
   const element = path.parentPath?.node;
   if (
@@ -50,43 +100,50 @@ const rebrand = (text) =>
     .replace(/\bT3%20Code\b/g, "Matter")
     .replace(/\bT3(\s+)(threads?\b|home\b|desktop\b)/g, "Matter$1$2");
 
+const rewrite = (path, text) => {
+  const terminology = terminologyFor(path);
+  const branded = rebrand(text);
+  return terminology ? rebrandTerminologyText(branded, terminology) : branded;
+};
+
+const update = (path) => {
+  const node = path.node;
+  const next = rewrite(path, node.value);
+  if (next === node.value) return;
+  node.value = next;
+  delete node.extra;
+};
+
+// GT's precomputeMessages and lowerTaggedTemplates hash and lower message templates from their
+// own `Program` enter, before any node visitor runs, so this rewrites from `Program` enter too and
+// must be listed before them: the hash then belongs to the text shown.
+const visitor = {
+  StringLiteral(path) {
+    if (path.parent.type === "ImportDeclaration" || path.parent.type === "ExportAllDeclaration")
+      return;
+    update(path);
+  },
+  JSXText: update,
+  TemplateElement(path) {
+    const { value } = path.node;
+    const raw = rewrite(path, value.raw);
+    if (raw === value.raw) return;
+    value.raw = raw;
+    if (value.cooked != null) value.cooked = rewrite(path, value.cooked);
+  },
+};
+
 module.exports = function matterMobileRebrand() {
   // Tests assert upstream's English copy.
   if (process.env.VITEST) return { name: "matter-mobile-rebrand", visitor: {} };
 
-  const applies = (state) => {
-    const filename = state.filename?.split("\\").join("/") ?? "";
-    return CLIENT_SOURCE.test(filename) && !filename.includes("/node_modules/");
-  };
-  const update = (path, key, extra) => {
-    const node = path.node;
-    const terminology = terminologyFor(path);
-    const branded = rebrand(node[key]);
-    const next = terminology ? rebrandTerminologyText(branded, terminology) : branded;
-    if (next === node[key]) return;
-    node[key] = next;
-    if (extra) delete node.extra;
-  };
-
   return {
     name: "matter-mobile-rebrand",
     visitor: {
-      StringLiteral(path, state) {
-        if (!applies(state)) return;
-        if (path.parent.type === "ImportDeclaration" || path.parent.type === "ExportAllDeclaration")
-          return;
-        update(path, "value", true);
-      },
-      JSXText(path, state) {
-        if (applies(state)) update(path, "value", true);
-      },
-      TemplateElement(path, state) {
-        if (!applies(state)) return;
-        const { value } = path.node;
-        const raw = rebrand(value.raw);
-        if (raw === value.raw) return;
-        value.raw = raw;
-        if (value.cooked != null) value.cooked = rebrand(value.cooked);
+      Program(program, state) {
+        const filename = state.filename?.split("\\").join("/") ?? "";
+        if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
+        program.traverse(visitor);
       },
     },
   };

@@ -59,26 +59,26 @@ export function MatterCloudCrew({
         <button
           type="button"
           className="mfs-hit"
-          aria-label={gt("New cloud session")}
+          aria-label={gt`New cloud session`}
           onClick={() => openClaudeCloudDialog({ mode: "launch" })}
         />
         <span className="mfs-av" data-cloud="">
           <ClaudeAI aria-hidden />
         </span>
-        <span className="mfs-t">{gt("Claude Cloud")}</span>
+        <span className="mfs-t">{gt`Claude Cloud`}</span>
         {waiting > 0 ? (
           <span className="mfs-a" data-tone="needs">
-            {gt("{count} need you", { count: waiting })}
+            {gt`${{ count: waiting }} need you`}
           </span>
         ) : live > 0 ? (
           <span className="mfs-a" data-tone="running">
-            {gt("{count} live", { count: live })}
+            {gt`${{ count: live }} live`}
           </span>
         ) : null}
         <PlusIcon aria-hidden className="size-3.5 text-(--mfs-muted)" />
       </div>
       {ranked.length > 0 ? (
-        <ul className="mfs-tree" aria-label={gt("Claude Cloud sessions")}>
+        <ul className="mfs-tree" aria-label={gt`Claude Cloud sessions`}>
           {visible.map((session) => (
             <CloudSessionRow key={session.id} session={session} nowMs={nowMs} />
           ))}
@@ -88,10 +88,10 @@ export function MatterCloudCrew({
                 <button
                   type="button"
                   className="mfs-hit"
-                  aria-label={gt("Show {count} more cloud sessions", { count: hidden })}
+                  aria-label={gt`Show ${{ count: hidden }} more cloud sessions`}
                   onClick={() => setShowAll(true)}
                 />
-                <span className="mfs-t mfs-more">{gt("{count} more", { count: hidden })}</span>
+                <span className="mfs-t mfs-more">{gt`${{ count: hidden }} more`}</span>
               </div>
             </li>
           ) : null}
@@ -110,7 +110,7 @@ function CloudSessionRow({ session, nowMs }: { session: ClaudeCloudRemoteSession
   const label = m(CLAUDE_CLOUD_STATE_LABELS[session.state]);
   const trailing = needsYou ? (
     <span className="mfs-st" data-tone="needs">
-      {gt("Needs you")}
+      {gt`Needs you`}
     </span>
   ) : session.state === "failed" ? (
     <span className="mfs-st" data-tone="failed">

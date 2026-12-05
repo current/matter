@@ -42,7 +42,7 @@ export function environmentTransportLabel(
           );
     return active === undefined
       ? connectionRouteLabelText(routes[0]!, resolve)
-      : resolve(msg("via {route}", { route: connectionRouteLabelText(active, resolve) }));
+      : resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
   }
   if (environment.relayManaged) return T3_CONNECT_NAME;
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
@@ -95,6 +95,7 @@ export function EnvironmentRow({
 }) {
   return (
     <div
+      data-environment-row=""
       className={cn(
         "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5 sm:px-4",
         className,

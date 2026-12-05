@@ -23,7 +23,7 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   BotIcon,
   CalendarClockIcon,
@@ -108,7 +108,7 @@ export function useMatterLineageModel(props: LineageThreadProps) {
   const rows = deriveMatterWhisperRows({
     subagents,
     backgroundTasks: props.backgroundWork.tasks,
-    fallbackTitle: gt("Subagent"),
+    fallbackTitle: gt`Subagent`,
   });
   const sideChatCount = relationshipShells.filter(
     (thread) =>
@@ -261,7 +261,7 @@ function LineageRow(props: {
               <button
                 type="button"
                 data-matter-lineage-row-stop
-                aria-label={gt("Stop {title}", { title: row.title })}
+                aria-label={gt`Stop ${{ title: row.title }}`}
                 disabled={props.stopDisabled}
                 data-stopping={props.stopping || undefined}
                 onClick={() => props.onStop(row)}
@@ -292,8 +292,8 @@ function CloudRunLineageRow({ run }: { readonly run: MatterCloudRun }) {
         data-matter-lineage-row-open
         aria-label={
           needsInput
-            ? gt("{title}, cloud run, needs you", { title: run.title })
-            : gt("{title}, cloud run", { title: run.title })
+            ? gt`${{ title: run.title }}, cloud run, needs you`
+            : gt`${{ title: run.title }}, cloud run`
         }
         onClick={() => closeMatterLineagePopover()}
       >
@@ -355,7 +355,7 @@ function useMatterLineageStops(
       return next;
     });
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt("Could not stop subagent") });
+      toastManager.add({ type: "error", title: gt`Could not stop subagent` });
     }
   };
   const stoppableRows = props.rows.filter((row) => row.stopTarget !== null);
@@ -379,12 +379,12 @@ function useMatterLineageStops(
 function useMatterLineageViewTitle(view: Exclude<MatterLineageView, "main">): string {
   const gt = useGT();
   return view === "previous"
-    ? gt("Previous agents")
+    ? gt`Previous agents`
     : view === "sideChats"
-      ? gt("Side chats")
+      ? gt`Side chats`
       : view === "servers"
-        ? gt("Servers")
-        : gt("Automations");
+        ? gt`Servers`
+        : gt`Automations`;
 }
 
 /** Previous agents, side chats, servers or automations, reusing the details card's own panels. */
@@ -442,7 +442,7 @@ export function MatterLineagePopoverContent(
           <button
             type="button"
             data-matter-lineage-back
-            aria-label={gt("Back to lineage")}
+            aria-label={gt`Back to lineage`}
             onClick={() => setMatterLineageView("main")}
           >
             <ChevronLeftIcon aria-hidden />
@@ -493,7 +493,7 @@ export function MatterLineagePopoverContent(
         ) : null}
       </div>
       {runningCount > 0 ? (
-        <ul data-matter-lineage-rows aria-label={gt("Running agents")}>
+        <ul data-matter-lineage-rows aria-label={gt`Running agents`}>
           {cloudRuns.map((run) => (
             <CloudRunLineageRow key={run.id} run={run} />
           ))}
@@ -554,13 +554,13 @@ function useApprovalVerb(kind: ChildThreadApproval["approval"]["requestKind"]): 
   const gt = useGT();
   switch (kind) {
     case "command":
-      return gt("wants to run", { $context: "a subagent asks to run a command, shown before it" });
+      return gt({ context: "a subagent asks to run a command, shown before it" })`wants to run`;
     case "file-read":
-      return gt("wants to read", { $context: "a subagent asks to read a file, shown before it" });
+      return gt({ context: "a subagent asks to read a file, shown before it" })`wants to read`;
     case "file-change":
-      return gt("wants to edit", { $context: "a subagent asks to edit a file, shown before it" });
+      return gt({ context: "a subagent asks to edit a file, shown before it" })`wants to edit`;
     default:
-      return gt("asks", { $context: "a subagent asks the user something, shown before it" });
+      return gt({ context: "a subagent asks the user something, shown before it" })`asks`;
   }
 }
 
@@ -615,7 +615,7 @@ function LiveApprovalLine(props: {
       : undefined,
   ].filter((note): note is string => note !== undefined && note.length > 0);
   return (
-    <li data-matter-live-line data-needs="" aria-label={gt("Approval from {title}", { title })}>
+    <li data-matter-live-line data-needs="" aria-label={gt`Approval from ${{ title }}`}>
       <div data-matter-live-line-main>
         <LiveAgentGlyph
           row={props.row}
@@ -659,7 +659,7 @@ function LiveApprovalLine(props: {
                 setError(
                   failure instanceof Error
                     ? failure.message
-                    : gt("Failed to submit approval decision."),
+                    : gt`Failed to submit approval decision.`,
                 );
               }
               setResponding(false);
@@ -709,7 +709,7 @@ function LiveQuestionLine(props: {
   const title = props.row?.title ?? props.entry.title;
   const question = props.entry.userInput.questions[0]?.question.replace(/\s+/gu, " ").trim();
   return (
-    <li data-matter-live-line data-needs="" aria-label={gt("Question from {title}", { title })}>
+    <li data-matter-live-line data-needs="" aria-label={gt`Question from ${{ title }}`}>
       <div data-matter-live-line-main>
         <LiveAgentGlyph
           row={props.row}
@@ -718,7 +718,7 @@ function LiveQuestionLine(props: {
         />
         <span data-matter-live-line-title>{title}</span>
         <span data-matter-live-line-ask>
-          {gt("asks", { $context: "a subagent asks the user something, shown before it" })}
+          {gt({ context: "a subagent asks the user something, shown before it" })`asks`}
         </span>
         {question ? <span data-matter-live-line-step>{question}</span> : null}
         <span data-matter-live-line-actions data-tone="needs">
@@ -782,7 +782,7 @@ function LiveLine(props: {
                 <button
                   type="button"
                   data-matter-live-line-stop
-                  aria-label={gt("Stop {title}", { title: row.title })}
+                  aria-label={gt`Stop ${{ title: row.title }}`}
                   disabled={props.stopDisabled}
                   data-stopping={props.stopping || undefined}
                   onClick={() => props.onStop(row)}
@@ -816,8 +816,8 @@ function LiveCloudLine({ run }: { readonly run: MatterCloudRun }) {
           data-matter-live-line-open
           aria-label={
             needsInput
-              ? gt("{title}, cloud run, needs you", { title: run.title })
-              : gt("{title}, cloud run", { title: run.title })
+              ? gt`${{ title: run.title }}, cloud run, needs you`
+              : gt`${{ title: run.title }}, cloud run`
           }
           onClick={() => closeMatterLineagePopover()}
         >
@@ -945,32 +945,35 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const othersRunning = Math.max(0, runningCount - needsYouCount);
   const serverLabel =
     servers.length > 0
-      ? gt("Servers on ports {ports}", {
-          ports: servers.map((server) => server.port).join(", "),
-        })
+      ? gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`
       : "";
   const label =
     needsYouCount > 0
       ? othersRunning > 0
-        ? gt("{needs} needs you · {running} running", {
-            needs: needsYouCount,
-            running: othersRunning,
-          })
-        : gt("{count} needs you", { count: needsYouCount })
+        ? gt`${{ needs: needsYouCount }} needs you · ${{ running: othersRunning }} running`
+        : gt`${{ count: needsYouCount }} needs you`
       : runningCount > 0
-        ? gt("{count} running", { count: runningCount })
+        ? gt`${{ count: runningCount }} running`
         : servers.length > 0
-          ? gt("{count, plural, one {{count} server} other {{count} servers}}", {
-              count: servers.length,
-            })
-          : gt("{count, plural, one {{count} automation} other {{count} automations}} running", {
-              count: automations.running,
-            });
+          ? gt`${plural(
+              { count: servers.length },
+              {
+                one: part`${{ count: servers.length }} server`,
+                other: part`${{ count: servers.length }} servers`,
+              },
+            )}`
+          : gt`${plural(
+              { count: automations.running },
+              {
+                one: part`${{ count: automations.running }} automation`,
+                other: part`${{ count: automations.running }} automations`,
+              },
+            )} running`;
   const labelView =
     needsYouCount > 0 ? (
       <>
-        <span data-tone="needs">{gt("{count} needs you", { count: needsYouCount })}</span>
-        {othersRunning > 0 ? ` · ${gt("{count} running", { count: othersRunning })}` : null}
+        <span data-tone="needs">{gt`${{ count: needsYouCount }} needs you`}</span>
+        {othersRunning > 0 ? ` · ${gt`${{ count: othersRunning }} running`}` : null}
       </>
     ) : (
       label
@@ -1011,7 +1014,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           type="button"
           data-matter-live-toggle
           aria-expanded={false}
-          aria-label={gt("Lineage: {label}", { label })}
+          aria-label={gt`Lineage: ${{ label }}`}
           onClick={() => openMatterLineagePopover(model.threadKey, "pill")}
         >
           {avatars.length > 0 || cloudRuns.length > 0 ? (
@@ -1122,7 +1125,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           data-matter-live-toggle
           data-matter-live-head
           aria-expanded
-          aria-label={gt("Lineage: {label}", { label })}
+          aria-label={gt`Lineage: ${{ label }}`}
           onClick={() => closeMatterLineagePopover()}
         >
           {headContent}
@@ -1130,7 +1133,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         </button>
       )}
       {approvals.length > 0 || questions.length > 0 || runningCount > 0 ? (
-        <ul data-matter-live-lines aria-label={gt("Running agents")}>
+        <ul data-matter-live-lines aria-label={gt`Running agents`}>
           {approvals.map((entry) => (
             <LiveApprovalLine
               key={JSON.stringify([
@@ -1189,7 +1192,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           threadId={props.threadId}
           threadKey={model.threadKey}
           view="previous"
-          label={gt("Previous agents {count}", { count: previousCount })}
+          label={gt`Previous agents ${{ count: previousCount }}`}
         >
           <T>Previous agents</T>
           {previousCount > 0 ? <span data-matter-live-footer-count>{previousCount}</span> : null}
@@ -1199,7 +1202,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           threadId={props.threadId}
           threadKey={model.threadKey}
           view="sideChats"
-          label={gt("Side chats {count}", { count: sideChatCount })}
+          label={gt`Side chats ${{ count: sideChatCount }}`}
         >
           <T>Side chats</T>
           {sideChatCount > 0 ? <span data-matter-live-footer-count>{sideChatCount}</span> : null}
@@ -1210,7 +1213,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             threadId={props.threadId}
             threadKey={model.threadKey}
             view="automations"
-            label={gt("Automations {count}", { count: automations.bound })}
+            label={gt`Automations ${{ count: automations.bound }}`}
           >
             <CalendarClockIcon aria-hidden />
             <T>Automations</T>

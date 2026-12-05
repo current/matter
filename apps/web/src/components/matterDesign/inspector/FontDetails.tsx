@@ -266,8 +266,8 @@ function FeaturesGroup({
     );
   return (
     <DetailsGroup
-      title={gt("OpenType features")}
-      detail={changed > 0 ? gt("{count} changed", { count: changed }) : undefined}
+      title={gt`OpenType features`}
+      detail={changed > 0 ? gt`${{ count: changed }} changed` : undefined}
       defaultOpen={false}
     >
       {named.length > 0 ? (
@@ -279,16 +279,16 @@ function FeaturesGroup({
         </div>
       ) : null}
       {numberedChecks(
-        gt("Stylistic sets"),
+        gt`Stylistic sets`,
         sets,
-        (n) => gt("Set {n}", { n }),
-        (n) => gt("Stylistic set {n}", { n }),
+        (n) => gt`Set ${{ n }}`,
+        (n) => gt`Stylistic set ${{ n }}`,
       )}
       {numberedChecks(
-        gt("Character variants"),
+        gt`Character variants`,
         variants,
-        (n) => gt("Variant {n}", { n }),
-        (n) => gt("Character variant {n}", { n }),
+        (n) => gt`Variant ${{ n }}`,
+        (n) => gt`Character variant ${{ n }}`,
       )}
     </DetailsGroup>
   );
@@ -321,7 +321,7 @@ function AxesGroup({
     return settingsPatch(target, "font-variation-settings", formatVariationSettings(settings));
   };
   return (
-    <DetailsGroup title={gt("Variable axes")} defaultOpen>
+    <DetailsGroup title={gt`Variable axes`} defaultOpen>
       {axes.map((axis) => {
         const key = AXIS_KEYS[axis.tag];
         const name = key ? m(key) : (axis.name ?? axis.tag);
@@ -330,7 +330,7 @@ function AxesGroup({
             key={axis.tag}
             axis={axis}
             label={name}
-            ariaLabel={gt("{axis} axis", { axis: name })}
+            ariaLabel={gt`${{ axis: name }} axis`}
             value={mergeValues(targets.map((target) => settingsOf(target).get(axis.tag) ?? null))}
             disabled={model.readOnly}
             onPreview={(value) => model.preview(patchFor(axis, value), targets)}
@@ -374,7 +374,7 @@ function AxisRow({
         ariaLabel={ariaLabel}
         suffix={<span className="block max-w-20 truncate text-muted-foreground">{label}</span>}
         value={dragging ?? stored ?? (auto ? null : axis.default)}
-        text={auto && dragging === null ? gt("Auto") : undefined}
+        text={auto && dragging === null ? gt`Auto` : undefined}
         mixed={mixed}
         unit=""
         min={axis.min}

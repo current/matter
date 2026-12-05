@@ -91,37 +91,40 @@ export function GrokBotAddonSettings({
   };
 
   const statusText = busy
-    ? gt("Testing the connection…")
+    ? gt`Testing the connection…`
     : connected
-      ? (status.detail ?? gt("Grok Bot is ready."))
+      ? // The row's status already says Connected; only a detail adds anything.
+        (status.detail ?? null)
       : status.kind === "connecting"
-        ? gt("Connecting to Grok Bot…")
+        ? gt`Connecting to Grok Bot…`
         : status.kind === "app_unavailable"
-          ? gt("Install Grok Bot on this Mac, then test the connection.")
+          ? gt`Install Grok Bot on this Mac, then test the connection.`
           : status.kind === "enabled_unconfigured"
-            ? gt("Grok Bot is installed but its debug port isn't open.")
+            ? gt`Grok Bot is installed but its debug port isn't open.`
             : (status.detail ?? m(ADDON_STATUS_LABELS[status.kind]));
 
   return (
     <div className="flex flex-col gap-3 pb-3 text-sm" data-grok-bot-settings="">
-      <p
-        role="status"
-        data-grok-bot-status={status.kind}
-        className={cn("flex min-w-0 items-center gap-2", "text-muted-foreground")}
-      >
-        {busy ? (
-          <Spinner size="xs" aria-hidden="true" />
-        ) : connected ? null : (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              STATUS_DOT[status.kind] ?? "bg-warning",
-            )}
-          />
-        )}
-        <span className="min-w-0">{statusText}</span>
-      </p>
+      {statusText === null ? null : (
+        <p
+          role="status"
+          data-grok-bot-status={status.kind}
+          className={cn("flex min-w-0 items-center gap-2", "text-muted-foreground")}
+        >
+          {busy ? (
+            <Spinner size="xs" aria-hidden="true" />
+          ) : connected ? null : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                STATUS_DOT[status.kind] ?? "bg-warning",
+              )}
+            />
+          )}
+          <span className="min-w-0">{statusText}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">
@@ -201,7 +204,7 @@ export function GrokBotAddonSettings({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={isCopied ? gt("Copied") : gt("Copy command")}
+              aria-label={isCopied ? gt`Copied` : gt`Copy command`}
               onClick={() => copyToClipboard(command, undefined)}
             >
               {isCopied ? <CheckIcon /> : <CopyIcon />}

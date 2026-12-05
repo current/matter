@@ -28,6 +28,7 @@ import {
   enrichedThreadLinkPresentation,
 } from "../lib/enrichedLinkPresentation";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+import { ENRICHED_LINK_PILL } from "./enrichedMarkdownStyle";
 
 function chipCustomization(
   chip: ReturnType<typeof enrichedContextLinkPresentation>,
@@ -179,15 +180,7 @@ export function useEnrichedLinkVariants(
             {
               ...(inlineIconUri
                 ? { inlineIcon: { iconUri: inlineIconUri, iconTintColor: icon.iconTintColor } }
-                : {
-                    pill: {
-                      borderColor: "transparent",
-                      borderWidth: 0,
-                      borderRadius: 6,
-                      paddingHorizontal: 5,
-                      paddingVertical: 2,
-                    },
-                  }),
+                : { pill: ENRICHED_LINK_PILL }),
               fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
               underline: false,

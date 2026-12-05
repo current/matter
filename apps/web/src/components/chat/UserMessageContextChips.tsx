@@ -19,11 +19,7 @@ import {
   isImageAttachment,
   isVideoAttachment,
 } from "../../types";
-import {
-  getRenderablePatch,
-  resolveDiffThemeName,
-  resolveFileDiffPath,
-} from "../../lib/diffRendering";
+import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import ChatMarkdown from "../ChatMarkdown";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
@@ -35,6 +31,7 @@ import type { ComposerContextId, KnownComposerContextRecord } from "@t3tools/con
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
+import { MATTER_DIFF_HEADER_INLINE_CSS } from "./matterDiffHeaderInset.matter";
 import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
@@ -87,7 +84,7 @@ function UserMessageMentionChip(props: {
           {...nativeDrag}
           kind={documentChipKindForFileName(props.record.path) ?? "mention"}
           render={<button type="button" />}
-          aria-label={gt("Preview {name}", { name: props.record.path })}
+          aria-label={gt`Preview ${{ name: props.record.path }}`}
           data-markdown-copy={props.copyMarkdown}
           onClick={() => {
             if (ctx.threadRef)
@@ -165,12 +162,15 @@ function UserMessagePreviewAnnotationDetails(props: {
   const visibleElements = props.record.elements ?? [];
   const targetText = previewAnnotationTargetText(props.record, messages);
   return (
-    <div className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div
+      className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70"
+      data-matter-context-card=""
+    >
       {props.image?.previewUrl ? (
         <button
           type="button"
           className="block max-h-64 w-full cursor-zoom-in overflow-hidden border-b border-border/70 bg-muted"
-          aria-label={gt("Preview {name}", { name: props.image.name })}
+          aria-label={gt`Preview ${{ name: props.image.name }}`}
           onClick={() => {
             if (!props.image) return;
             const preview = buildExpandedImagePreview([props.image], props.image.id);
@@ -179,18 +179,21 @@ function UserMessagePreviewAnnotationDetails(props: {
         >
           <img
             src={props.image.previewUrl}
-            alt={gt("Annotated preview crop")}
+            alt={gt`Annotated preview crop`}
             className="max-h-64 w-full object-contain"
           />
         </button>
       ) : (
-        <div className="border-b border-border/70 bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div
+          className="border-b border-border/70 bg-muted/40 px-3 py-2 text-secondary-label text-xs"
+          data-matter-context-head=""
+        >
           <T>Screenshot unavailable</T>
         </div>
       )}
       <div className="min-w-0 px-3 py-2.5">
         <div className="text-message-foreground text-xs font-medium">
-          {props.record.pageTitle?.trim() || props.record.pageUrl || gt("Preview annotation")}
+          {props.record.pageTitle?.trim() || props.record.pageUrl || gt`Preview annotation`}
         </div>
         {props.record.comment ? (
           <div className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">
@@ -250,8 +253,11 @@ function UserMessageElementDetails({
     ? `${record.source.fileName}${record.source.lineNumber === null ? "" : `:${record.source.lineNumber}`}`
     : null;
   return (
-    <div className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70">
-      <div className="border-b border-border/70 px-3 py-2.5">
+    <div
+      className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70"
+      data-matter-context-card=""
+    >
+      <div className="border-b border-border/70 px-3 py-2.5" data-matter-context-head="">
         <div className="truncate text-message-foreground text-xs font-medium">
           {record.pageTitle?.trim() || record.pageUrl}
         </div>
@@ -267,12 +273,18 @@ function UserMessageElementDetails({
           ) : null}
         </div>
         {record.htmlPreview?.trim() ? (
-          <div className="flex h-40 flex-col overflow-hidden rounded border border-border">
+          <div
+            className="flex h-40 flex-col overflow-hidden rounded border border-border"
+            data-matter-code-well=""
+          >
             <ReadOnlySourcePreview name="element.html" text={record.htmlPreview} />
           </div>
         ) : null}
         {record.styles?.trim() ? (
-          <div className="flex h-32 flex-col overflow-hidden rounded border border-border">
+          <div
+            className="flex h-32 flex-col overflow-hidden rounded border border-border"
+            data-matter-code-well=""
+          >
             <ReadOnlySourcePreview name="styles.css" text={record.styles} />
           </div>
         ) : null}
@@ -436,8 +448,8 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             disabled={disabled}
             accessibleLabel={
               isVideo
-                ? context.m(msg("Video attachment, {label}, {size}", { label, size }))
-                : context.m(msg("File attachment, {label}, {size}", { label, size }))
+                ? context.m(msg`Video attachment, ${{ label }}, ${{ size }}`)
+                : context.m(msg`File attachment, ${{ label }}, ${{ size }}`)
             }
             copyMarkdown={context.copyMarkdown}
             onOpen={() =>
@@ -473,7 +485,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         record.kind === "element" ? (
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
-            accessibleLabel={context.m(msg("Browser element, {label}", { label: record.label }))}
+            accessibleLabel={context.m(msg`Browser element, ${{ label: record.label }}`)}
             kind="element"
             icon={<MousePointerClickIcon />}
             label={record.label}
@@ -512,13 +524,9 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             accessibleLabel={
               record.pullRequest
                 ? context.m(
-                    msg("{kind}, {label}, {title}", {
-                      kind: kindLabel,
-                      label,
-                      title: record.pullRequest.title,
-                    }),
+                    msg`${{ kind: kindLabel }}, ${{ label }}, ${{ title: record.pullRequest.title }}`,
                   )
-                : context.m(msg("{kind}, {label}", { kind: kindLabel, label }))
+                : context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)
             }
             kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
             icon={isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
@@ -552,7 +560,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         record.kind === "preview-annotation" ? (
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
-            accessibleLabel={context.m(msg("Preview annotation, {label}", { label: record.label }))}
+            accessibleLabel={context.m(msg`Preview annotation, ${{ label: record.label }}`)}
             kind="preview-annotation"
             icon={<MousePointerClickIcon />}
             label={record.label}
@@ -600,6 +608,7 @@ export function UserMessageContextReferenceChip(props: {
 function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentContext }) {
   const m = useMessages();
   const renderedAppearance = useRenderedAppearance();
+  const diffThemeName = useDiffThemeName(renderedAppearance);
   const ctx = use(TimelineRowCtx);
   const fenceLanguage = comment.fenceLanguage ?? "diff";
   const renderablePatch = getRenderablePatch(
@@ -610,7 +619,10 @@ function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentConte
   );
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3">
+    <div
+      className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3"
+      data-matter-context-card=""
+    >
       <div className="space-y-1">
         <div className="text-xs font-medium text-foreground">
           {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
@@ -650,8 +662,9 @@ function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentConte
               options={{
                 collapsed: false,
                 diffStyle: "unified",
-                theme: resolveDiffThemeName(renderedAppearance),
+                theme: diffThemeName,
                 preferredHighlighter: PREFERRED_HIGHLIGHTER,
+                unsafeCSS: MATTER_DIFF_HEADER_INLINE_CSS,
               }}
             />
           ))}

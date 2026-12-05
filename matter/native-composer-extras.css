@@ -1,0 +1,45 @@
+/* Native Mac: the composer's smaller popups and floating controls, beside the composer's own
+   look (composer.css and native-chatchrome.css stay as they are). */
+
+/* The permissions modes are the kit's segmented control: a filled track with the chosen mode
+   raised, instead of upstream's darker input fill. */
+html[data-matter-native] [data-composer-permissions-modes] {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--mk-fill);
+}
+html[data-matter-native] [data-composer-permissions-modes] > [role="menuitemradio"] {
+  height: 22px;
+  border-radius: var(--mk-radius-item);
+}
+html[data-matter-native] [data-composer-permissions-modes] > [role="menuitemradio"][data-checked] {
+  background: var(--mk-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+html[data-matter-native]
+  [data-composer-permissions-modes]
+  > [role="menuitemradio"]:not([data-checked])[data-highlighted] {
+  background: transparent;
+}
+html[data-matter-native]
+  [data-composer-permissions-modes]
+  > [role="menuitemradio"][data-checked]:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--ring),
+    0 1px 2px rgb(0 0 0 / 8%);
+}
+
+/* The voice indicator floats over the chat like a popup, so it takes the kit's popup material and
+   shadow; on a white page the plain popover fill had no edge. No ring: the pill inside has one. */
+html[data-matter-native] [data-matter-voice-indicator] {
+  background: color-mix(in srgb, var(--popover) var(--mk-glass), transparent);
+  box-shadow: var(--mk-pop-shadow);
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--mk-glass-blur)) saturate(1.3);
+}
+html[data-matter-shell-material="solid"][data-matter-native] [data-matter-voice-indicator] {
+  background: var(--popover);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -128,10 +128,10 @@ export function ClaudeCloudSessionView({
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
-        <WorkspaceBreadcrumb ariaLabel={gt("Claude Cloud breadcrumb")} className="flex-1">
+        <WorkspaceBreadcrumb ariaLabel={gt`Claude Cloud breadcrumb`} className="flex-1">
           <WorkspaceBreadcrumbItem className="shrink-0 gap-1.5">
             <MatterProviderMark driver={CLAUDE_DRIVER} />
-            <WorkspaceBreadcrumbText>{gt("Claude Cloud")}</WorkspaceBreadcrumbText>
+            <WorkspaceBreadcrumbText>{gt`Claude Cloud`}</WorkspaceBreadcrumbText>
           </WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator>
             <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
@@ -154,10 +154,10 @@ export function ClaudeCloudSessionView({
         ) : transcript.missing ? (
           <Empty className="flex-1">
             <EmptyHeader>
-              <EmptyTitle>{gt("This cloud session isn't available")}</EmptyTitle>
+              <EmptyTitle>{gt`This cloud session isn't available`}</EmptyTitle>
               <EmptyDescription>
                 {transcript.error ??
-                  gt("It may have been deleted, or none of your Claude accounts can read it.")}
+                  gt`It may have been deleted, or none of your Claude accounts can read it.`}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -246,7 +246,7 @@ function CloudSessionActions({
   const url = session?.url ?? claudeCloudSessionUrl(sessionId);
   const tracked = session?.tracked ?? null;
   const { copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toastManager.add({ type: "success", title: gt("Link copied") }),
+    onCopy: () => toastManager.add({ type: "success", title: gt`Link copied` }),
   });
 
   return (
@@ -255,7 +255,7 @@ function CloudSessionActions({
         size="xs"
         variant="outline"
         data-claude-cloud-teleport=""
-        title={gt("Pull this session's branch into a local worktree and continue it here")}
+        title={gt`Pull this session's branch into a local worktree and continue it here`}
         onClick={() =>
           openClaudeCloudDialog({
             mode: "teleport",
@@ -266,7 +266,7 @@ function CloudSessionActions({
         }
       >
         <CloudDownloadIcon aria-hidden="true" />
-        <span>{gt("Bring it back")}</span>
+        <span>{gt`Bring it back`}</span>
       </Button>
       <Button
         size="xs"
@@ -274,18 +274,18 @@ function CloudSessionActions({
         render={<a href={url} target="_blank" rel="noreferrer noopener" />}
       >
         <ExternalLinkIcon aria-hidden="true" />
-        <span className="hidden md:inline">{gt("Open in claude.ai")}</span>
+        <span className="hidden md:inline">{gt`Open in claude.ai`}</span>
       </Button>
       <Menu>
         <MenuTrigger
-          render={<Button size="icon-xs" variant="outline" aria-label={gt("More actions")} />}
+          render={<Button size="icon-xs" variant="outline" aria-label={gt`More actions`} />}
         >
           <EllipsisIcon aria-hidden="true" />
         </MenuTrigger>
         <MenuPopup align="end">
           <MenuItem onClick={() => copyToClipboard(url, undefined)}>
             <LinkIcon aria-hidden="true" />
-            {gt("Copy link")}
+            {gt`Copy link`}
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -375,11 +375,10 @@ function CloudSessionBody({
   // A turn that ended on a question needs only a reply; only open prompts block the session.
   if (request !== null) {
     notices.push(
-      pendingNotice({
+      pendingNotice(gt, {
         request,
         needsAction: session?.needsAction ?? null,
         url: session?.url ?? claudeCloudSessionUrl(sessionId),
-        gt,
       }),
     );
   }
@@ -388,7 +387,7 @@ function CloudSessionBody({
       id: "failed",
       variant: "error",
       icon: <CircleAlertIcon />,
-      title: gt("This cloud session failed"),
+      title: gt`This cloud session failed`,
       description: session?.summary ?? undefined,
     });
   }
@@ -397,7 +396,7 @@ function CloudSessionBody({
       id: "read-error",
       variant: "warning",
       icon: <CircleAlertIcon />,
-      title: gt("Couldn't read the latest messages"),
+      title: gt`Couldn't read the latest messages`,
       description: transcript.error,
     });
   }
@@ -407,10 +406,9 @@ function CloudSessionBody({
       id: "send-error",
       variant: "error",
       icon: <CircleAlertIcon />,
-      title:
-        sendError !== null ? gt("Couldn't send your message") : gt("Couldn't stop the session"),
+      title: sendError !== null ? gt`Couldn't send your message` : gt`Couldn't stop the session`,
       description: actionError,
-      dismissLabel: gt("Dismiss error"),
+      dismissLabel: gt`Dismiss error`,
       onDismiss: () => {
         setSendError(null);
         setStopError(null);
@@ -440,9 +438,7 @@ function CloudSessionBody({
               onDraftChange={setDraft}
               textareaRef={textareaRef}
               disabledReason={
-                archived
-                  ? gt("This session is archived. Open it on claude.ai to restore it.")
-                  : null
+                archived ? gt`This session is archived. Open it on claude.ai to restore it.` : null
               }
               showStop={isWorking}
               stopOpensClaude={!transcript.canInterrupt}
@@ -472,24 +468,25 @@ function CloudSessionBody({
   );
 }
 
-function pendingNotice({
-  request,
-  needsAction,
-  url,
-  gt,
-}: {
-  request: ClaudeCloudPendingRequest;
-  needsAction: string | null;
-  url: string;
-  gt: ReturnType<typeof useGT>;
-}): ComposerBannerStackItem {
+function pendingNotice(
+  gt: ReturnType<typeof useGT>,
+  {
+    request,
+    needsAction,
+    url,
+  }: {
+    request: ClaudeCloudPendingRequest;
+    needsAction: string | null;
+    url: string;
+  },
+): ComposerBannerStackItem {
   const title =
     request.title ||
     (request.kind === "permission"
-      ? gt("Claude is waiting for your permission")
+      ? gt`Claude is waiting for your permission`
       : request.kind === "plan"
-        ? gt("Claude is waiting for you to review its plan")
-        : gt("Claude is waiting for your answer"));
+        ? gt`Claude is waiting for you to review its plan`
+        : gt`Claude is waiting for your answer`);
   const detail = [request.detail, needsAction].filter(
     (part, index, parts): part is string =>
       typeof part === "string" && part.trim() !== "" && parts.indexOf(part) === index,
@@ -499,7 +496,7 @@ function pendingNotice({
     variant: "warning",
     icon: <MessageCircleQuestionIcon />,
     title,
-    description: request.title ? gt("Claude is waiting for you") : undefined,
+    description: request.title ? gt`Claude is waiting for you` : undefined,
     children: (
       <ComposerBanner.Body
         className="flex flex-col gap-1 pt-0.5 pb-1.5 pe-2 text-xs whitespace-pre-wrap text-muted-foreground"
@@ -510,7 +507,7 @@ function pendingNotice({
             {part}
           </span>
         ))}
-        <span>{gt("Answering from Matter isn't supported yet.")}</span>
+        <span>{gt`Answering from Matter isn't supported yet.`}</span>
       </ComposerBanner.Body>
     ),
     actions: (
@@ -520,7 +517,7 @@ function pendingNotice({
         render={<a href={url} target="_blank" rel="noreferrer noopener" />}
       >
         <ExternalLinkIcon aria-hidden="true" />
-        {gt("Answer on claude.ai")}
+        {gt`Answer on claude.ai`}
       </Button>
     ),
   };
@@ -600,8 +597,8 @@ function CloudComposer({
                       onKeyDown={onKeyDown}
                       rows={1}
                       disabled={disabled}
-                      placeholder={disabledReason ?? gt("Reply to Claude Cloud")}
-                      aria-label={gt("Reply to Claude Cloud")}
+                      placeholder={disabledReason ?? gt`Reply to Claude Cloud`}
+                      aria-label={gt`Reply to Claude Cloud`}
                       className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed sm:text-sm"
                     />
                   </div>
@@ -634,7 +631,7 @@ function CloudComposer({
                                 type="submit"
                                 data-claude-cloud-send=""
                                 disabled={disabled || !hasContent}
-                                aria-label={gt("Send")}
+                                aria-label={gt`Send`}
                                 className="relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer hover:bg-message-action-hover disabled:pointer-events-none disabled:opacity-64 sm:h-8 sm:w-8 [&_svg]:pointer-events-none"
                               />
                             }
@@ -655,7 +652,7 @@ function CloudComposer({
                               />
                             </svg>
                           </TooltipTrigger>
-                          <TooltipPopup>{gt("Submit message")}</TooltipPopup>
+                          <TooltipPopup>{gt`Submit message`}</TooltipPopup>
                         </Tooltip>
                       )}
                     </div>
@@ -673,7 +670,7 @@ function CloudComposer({
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-info-foreground">
                   <CloudIcon aria-hidden="true" className="size-3.5" />
-                  {gt("Cloud")}
+                  {gt`Cloud`}
                 </span>
               </span>
               {session?.branch ? (
@@ -712,7 +709,7 @@ function CloudStopButton({
             data-claude-cloud-stop=""
             disabled={stopping}
             onClick={onStop}
-            aria-label={stopping ? gt("Stopping") : gt("Stop generation")}
+            aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
             className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs transition-colors duration-150 hover:bg-destructive disabled:cursor-default disabled:opacity-64 [&_svg]:pointer-events-none"
           />
         }
@@ -723,10 +720,10 @@ function CloudStopButton({
       </TooltipTrigger>
       <TooltipPopup>
         {stopping
-          ? gt("Stopping…")
+          ? gt`Stopping…`
           : opensClaude
-            ? gt("Stop on claude.ai")
-            : gt("Interrupt", { $context: "verb, stops the running agent" })}
+            ? gt`Stop on claude.ai`
+            : gt({ context: "verb, stops the running agent" })`Interrupt`}
       </TooltipPopup>
     </Tooltip>
   );

@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { displayCornerRadius, homeComposerRise, homeComposerTabsLift } from "./homeLayout";
+
+describe("homeComposerTabsLift", () => {
+  it("rests the card clear of the nav's top edge", () => {
+    expect(homeComposerTabsLift(89, 25)).toBe(70);
+    expect(homeComposerTabsLift(0, 25)).toBe(0);
+  });
+});
+
+describe("homeComposerRise", () => {
+  it("is nothing with the keyboard down", () => {
+    expect(homeComposerRise(0, 0, 25, 64)).toBe(0);
+  });
+
+  it("rides the keyboard, less what the card and the nav already gave", () => {
+    expect(homeComposerRise(336, 1, 25, 0)).toBe(336 + 8 - 25);
+    expect(homeComposerRise(336, 1, 25, 64)).toBe(336 + 8 - 25 - 64);
+  });
+});
+
+describe("displayCornerRadius", () => {
+  it("matches the hardware family from its safe area", () => {
+    expect(displayCornerRadius(62, false)).toBe(62);
+    expect(displayCornerRadius(59, false)).toBe(55);
+    expect(displayCornerRadius(47, false)).toBe(47);
+    expect(displayCornerRadius(20, false)).toBe(0);
+    expect(displayCornerRadius(24, true)).toBe(18);
+  });
+});

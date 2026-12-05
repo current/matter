@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 import * as Option from "effect/Option";
 import type { SshDeviceHostConfig } from "@t3tools/contracts";
@@ -92,12 +92,12 @@ function DeviceHostEditorForm({
     targets.length === 1 ||
     (expandedChecks?.key === connectionKey ? expandedChecks.open : failed > 0);
   const checkSummary = checking
-    ? gt("Checking environments…")
+    ? gt`Checking environments…`
     : results
       ? failed
-        ? gt("{failed} of {total} failed", { failed, total: targets.length })
-        : gt("Connection checks passed")
-      : gt("Check access before saving");
+        ? gt`${{ failed }} of ${{ total: targets.length }} failed`
+        : gt`Connection checks passed`
+      : gt`Check access before saving`;
   return (
     <form
       className="flex min-h-0 flex-col"
@@ -107,17 +107,20 @@ function DeviceHostEditorForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{isNew ? gt("Add device host") : gt("Edit device host")}</DialogTitle>
+        <DialogTitle>{isNew ? gt`Add device host` : gt`Edit device host`}</DialogTitle>
         <DialogDescription>
           {targets.length === 1
-            ? gt("Connect from {environment}.", { environment: targets[0]?.label })
-            : gt("{count, plural, other {Connect from {count} selected environments.}}", {
-                count: targets.length,
-              })}{" "}
+            ? gt`Connect from ${{ environment: targets[0]?.label }}.`
+            : gt`${plural(
+                { count: targets.length },
+                {
+                  other: part`Connect from ${{ count: targets.length }} selected environments.`,
+                },
+              )}`}{" "}
           <T>Hosts on the same machine are skipped.</T>
         </DialogDescription>
       </DialogHeader>
-      <DialogPanel>
+      <DialogPanel data-mns-form="">
         <label className="block space-y-1.5 text-sm">
           <span>
             <T>Name</T>
@@ -146,17 +149,19 @@ function DeviceHostEditorForm({
               const target = event.target.value;
               setDraft((current) => ({ ...current, target }));
             }}
-            placeholder={gt("user@host or SSH alias")}
+            placeholder={gt`user@host or SSH alias`}
           />
         </label>
         <details
+          data-mns-form-block=""
+          data-mns-host-options=""
           open={host.port !== undefined || host.identityFile !== undefined || undefined}
           className="text-sm"
         >
           <summary className="cursor-pointer text-muted-foreground">
             <T>SSH options</T>
           </summary>
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <div data-mns-form="" className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
             <label className="block space-y-1.5">
               <span>
                 <T>Identity file</T>
@@ -171,7 +176,7 @@ function DeviceHostEditorForm({
                     return identityFile ? { ...rest, identityFile } : rest;
                   });
                 }}
-                placeholder={gt("SSH config default")}
+                placeholder={gt`SSH config default`}
               />
             </label>
             <label className="block space-y-1.5">
@@ -191,18 +196,24 @@ function DeviceHostEditorForm({
                     return port ? { ...rest, port: Number(port) } : rest;
                   });
                 }}
-                placeholder={gt("Default", { $context: "uses the default SSH port" })}
+                placeholder={gt({ context: "uses the default SSH port" })`Default`}
               />
             </label>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p data-mns-form-note="" className="mt-2 text-xs text-muted-foreground">
             <T>Optional. Resolved separately on each environment.</T>
           </p>
         </details>
         <Collapsible
           open={checksOpen}
           onOpenChange={(open) => setExpandedChecks({ key: connectionKey, open })}
-          render={<div className="rounded-lg border border-border/60" />}
+          render={
+            <div
+              data-mns-form-block=""
+              data-mns-host-check=""
+              className="rounded-lg border border-border/60"
+            />
+          }
         >
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
             {targets.length === 1 ? (
@@ -213,7 +224,7 @@ function DeviceHostEditorForm({
               <div className="min-w-0 text-xs [--inline-button-white-space:normal]">
                 <CollapsibleTrigger
                   disabled={!results}
-                  aria-label={gt("{summary}. Per-machine results", { summary: checkSummary })}
+                  aria-label={gt`${{ summary: checkSummary }}. Per-machine results`}
                   render={<InlineButton tone="muted" />}
                 >
                   <span role="status" className="text-left">
@@ -264,7 +275,7 @@ function DeviceHostEditorForm({
                         ) : result.status === "failed" ? (
                           <>
                             <XIcon className="size-3" />{" "}
-                            {gt("Failed", { $context: "connection check status" })}
+                            {gt({ context: "connection check status" })`Failed`}
                           </>
                         ) : (
                           <>
@@ -296,7 +307,7 @@ function DeviceHostEditorForm({
         </Collapsible>
       </DialogPanel>
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+        <Button data-mns-cancel="" type="button" variant="ghost" disabled={busy} onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button type="submit" disabled={busy || checking || !valid || !draft.label.trim()}>

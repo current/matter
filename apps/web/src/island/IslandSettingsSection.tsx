@@ -98,7 +98,7 @@ const TTS_PROVIDER_OPTIONS: ReadonlyArray<{
   readonly value: VoiceTtsProvider;
   readonly label: string;
 }> = [
-  { value: "auto", label: msg("Auto (ElevenLabs, Deepgram, OpenAI, macOS, Browser)") },
+  { value: "auto", label: msg("Auto") },
   { value: "elevenlabs", label: msg("ElevenLabs") },
   { value: "deepgram", label: msg("Deepgram Aura-2") },
   { value: "openai", label: msg("OpenAI TTS") },
@@ -254,10 +254,117 @@ async function fetchAndPlayVoicePreview(
   }
 }
 
+/** Settings → General: the notch island, desktop only. */
 export function IslandSettingsSection() {
   const gt = useGT();
   const messages = useMessages();
   const islandBridge = window.desktopBridge?.island;
+  const settings = useIslandSettings();
+  const [previewListening, setPreviewListening] = useState(false);
+  if (!islandBridge) return null;
+  const activeShortcut =
+    SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
+
+  return (
+    <SettingsSection id="matter-island" title={gt`Matter Island`}>
+      <SettingsRow
+        title={gt`Notch island`}
+        description={gt`Answer agents, capture a prompt or task, and drop files at the notch without leaving the app you are in.`}
+        control={
+          <Switch
+            checked={settings.enabled}
+            onCheckedChange={(checked) => updateIslandSettings({ enabled: checked })}
+            aria-label={gt`Enable Matter Island`}
+          />
+        }
+      />
+
+      {settings.enabled ? (
+        <>
+          <SettingsRow
+            title={gt`Global shortcut`}
+            description={gt`Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.`}
+            control={
+              <Select
+                value={settings.shortcut}
+                onValueChange={(value) => {
+                  if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Island global shortcut`}>
+                  <SelectValue>{messages(activeShortcut.label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {SHORTCUT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <span className="flex flex-col">
+                        <span>{messages(option.label)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {messages(option.hint)}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+
+          <SettingsRow
+            title={gt`Agent status at the notch`}
+            description={gt`Show who is working beside the notch, and peek for a moment when an agent needs you.`}
+            control={
+              <Switch
+                checked={settings.showNotifications}
+                onCheckedChange={(checked) => updateIslandSettings({ showNotifications: checked })}
+                aria-label={gt`Enable notch notifications`}
+              />
+            }
+          />
+
+          <SettingsRow
+            title={gt`Voice visual`}
+            description={gt`The wave in the notch while you dictate or Voice Mode is listening or speaking.`}
+            control={
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setPreviewListening((prev) => !prev)}
+                >
+                  {previewListening ? <T>Idle</T> : <T>Preview active</T>}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => void islandBridge.openPanel({ startVoice: false })}
+                >
+                  <T>Open Island</T>
+                </Button>
+              </div>
+            }
+          >
+            <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-border/70 bg-popover">
+              <SiriWaveVisual
+                state={previewListening ? "listening" : "idle"}
+                level={previewListening ? 0.65 : 0.15}
+                width={180}
+                height={72}
+              />
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+/** Settings → Voice: Voice Assistant, Voice Mode and spoken replies. */
+export function VoiceAssistantSettingsSections() {
+  const gt = useGT();
+  const messages = useMessages();
   const settings = useIslandSettings();
   const va = settings.voiceAssistant;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -265,7 +372,6 @@ export function IslandSettingsSection() {
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
 
-  const [previewListening, setPreviewListening] = useState(false);
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
   const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
@@ -338,10 +444,10 @@ export function IslandSettingsSection() {
         kind: "error",
         text:
           result.reason === "network"
-            ? gt("Could not reach the Matter server.")
+            ? gt`Could not reach the Matter server.`
             : provider === "elevenlabs"
-              ? gt("Could not save ElevenLabs API key.")
-              : gt("Could not save Deepgram API key."),
+              ? gt`Could not save ElevenLabs API key.`
+              : gt`Could not save Deepgram API key.`,
       });
       return;
     }
@@ -361,13 +467,13 @@ export function IslandSettingsSection() {
       kind: "ok",
       text: nextKey.trim()
         ? provider === "elevenlabs"
-          ? gt("ElevenLabs API key saved locally.")
-          : gt("Deepgram API key saved locally.")
+          ? gt`ElevenLabs API key saved locally.`
+          : gt`Deepgram API key saved locally.`
         : stillConfigured
-          ? gt("Cleared saved key (using environment variable).")
+          ? gt`Cleared saved key (using environment variable).`
           : provider === "elevenlabs"
-            ? gt("ElevenLabs API key removed.")
-            : gt("Deepgram API key removed."),
+            ? gt`ElevenLabs API key removed.`
+            : gt`Deepgram API key removed.`,
     });
   };
 
@@ -376,7 +482,7 @@ export function IslandSettingsSection() {
     if (!ELEVENLABS_VOICE_ID_PATTERN.test(voiceId)) {
       setCredentialFeedback({
         kind: "error",
-        text: gt("That does not look like an ElevenLabs voice ID."),
+        text: gt`That does not look like an ElevenLabs voice ID.`,
       });
       return;
     }
@@ -405,7 +511,7 @@ export function IslandSettingsSection() {
     const outcome = await fetchAndPlayVoicePreview(
       buildVoiceApiConfig(prepared, window.location.origin),
       {
-        text: gt("Hey! Voice Mode is ready whenever you want to talk through your threads."),
+        text: gt`Hey! Voice Mode is ready whenever you want to talk through your threads.`,
         ...buildVoiceSpeakOptions({
           ...va,
           ttsProvider: va.ttsProvider === "off" ? "auto" : va.ttsProvider,
@@ -418,18 +524,16 @@ export function IslandSettingsSection() {
     if (outcome === "http_error") {
       setCredentialFeedback({
         kind: "error",
-        text: gt("Voice preview failed. Check your API key or selected provider."),
+        text: gt`Voice preview failed. Check your API key or selected provider.`,
       });
     } else if (outcome === "play_error") {
       setCredentialFeedback({
         kind: "error",
-        text: gt("Could not play voice preview."),
+        text: gt`Could not play voice preview.`,
       });
     }
   };
 
-  const activeShortcut =
-    SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
   const activeDefaultMode =
     DEFAULT_MODE_OPTIONS.find((item) => item.value === va.defaultMode) ?? DEFAULT_MODE_OPTIONS[0]!;
   const activeTtsProvider =
@@ -481,117 +585,10 @@ export function IslandSettingsSection() {
 
   return (
     <>
-      {islandBridge ? (
-        <SettingsSection id="matter-island" title={gt("Matter Island")}>
-          <SettingsRow
-            title={gt("Notch island")}
-            description={gt(
-              "Answer agents, capture a prompt or task, and drop files at the notch without leaving the app you are in.",
-            )}
-            control={
-              <Switch
-                checked={settings.enabled}
-                onCheckedChange={(checked) => updateIslandSettings({ enabled: checked })}
-                aria-label={gt("Enable Matter Island")}
-              />
-            }
-          />
-
-          {settings.enabled ? (
-            <>
-              <SettingsRow
-                title={gt("Global shortcut")}
-                description={gt(
-                  "Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.",
-                )}
-                control={
-                  <Select
-                    value={settings.shortcut}
-                    onValueChange={(value) => {
-                      if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
-                    }}
-                  >
-                    <SelectTrigger size="sm" aria-label={gt("Island global shortcut")}>
-                      <SelectValue>{messages(activeShortcut.label)}</SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup align="end" alignItemWithTrigger={false}>
-                      {SHORTCUT_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          <span className="flex flex-col">
-                            <span>{messages(option.label)}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {messages(option.hint)}
-                            </span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                }
-              />
-
-              <SettingsRow
-                title={gt("Agent status at the notch")}
-                description={gt(
-                  "Show who is working beside the notch, and peek for a moment when an agent needs you.",
-                )}
-                control={
-                  <Switch
-                    checked={settings.showNotifications}
-                    onCheckedChange={(checked) =>
-                      updateIslandSettings({ showNotifications: checked })
-                    }
-                    aria-label={gt("Enable notch notifications")}
-                  />
-                }
-              />
-
-              <SettingsRow
-                title={gt("Voice visual")}
-                description={gt(
-                  "The wave in the notch while you dictate or Voice Mode is listening or speaking.",
-                )}
-                control={
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => setPreviewListening((prev) => !prev)}
-                    >
-                      {previewListening ? <T>Idle</T> : <T>Preview active</T>}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => void islandBridge.openPanel({ startVoice: false })}
-                    >
-                      <T>Open Island</T>
-                    </Button>
-                  </div>
-                }
-              >
-                <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-border/70 bg-popover">
-                  <SiriWaveVisual
-                    state={previewListening ? "listening" : "idle"}
-                    level={previewListening ? 0.65 : 0.15}
-                    width={180}
-                    height={72}
-                  />
-                </div>
-              </SettingsRow>
-            </>
-          ) : null}
-        </SettingsSection>
-      ) : null}
-
-      <SettingsSection id="matter-voice-assistant" title={gt("Voice Assistant & Voice Mode")}>
+      <SettingsSection id="matter-voice-assistant" title={gt`Voice Assistant & Voice Mode`}>
         <SettingsRow
-          title={gt("Hands-Free Voice Mode")}
-          description={gt(
-            "Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.",
-          )}
+          title={gt`Hands-Free Voice Mode`}
+          description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
           control={
             <Button
               type="button"
@@ -606,10 +603,8 @@ export function IslandSettingsSection() {
         />
 
         <SettingsRow
-          title={gt("Default voice routing")}
-          description={gt(
-            "Choose whether voice input routes smartly across chats & Matter Assistant, always asks Matter, or dictates directly.",
-          )}
+          title={gt`Default voice routing`}
+          description={gt`Choose whether voice input routes smartly across chats & Matter Assistant, always asks Matter, or dictates directly.`}
           control={
             <Select
               value={va.defaultMode}
@@ -619,7 +614,7 @@ export function IslandSettingsSection() {
                 }
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt("Default voice routing")}>
+              <SelectTrigger size="sm" aria-label={gt`Default voice routing`}>
                 <SelectValue>{messages(activeDefaultMode.label)}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -635,43 +630,44 @@ export function IslandSettingsSection() {
             </Select>
           }
         />
-
+      </SettingsSection>
+      <SettingsSection title={gt`Speech`}>
         <SettingsRow
-          title={gt("Spoken voice (TTS)")}
-          description={gt(
-            "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.",
-          )}
+          title={gt`Spoken voice (TTS)`}
+          description={gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.`}
           control={
-            <Select
-              value={va.ttsProvider}
-              onValueChange={(value) => {
-                if (value) {
-                  updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt("Spoken voice provider")}>
-                <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {TTS_PROVIDER_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {messages(option.label)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+            <div className="flex items-center gap-2">
+              {testVoiceButton}
+              <Select
+                value={va.ttsProvider}
+                onValueChange={(value) => {
+                  if (value) {
+                    updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Spoken voice provider`}>
+                  <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {TTS_PROVIDER_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {messages(option.label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
           }
         >
-          <div className="mt-3 flex items-center gap-2">{testVoiceButton}</div>
           {credentialFeedbackLine}
         </SettingsRow>
 
         {showElevenLabsPickers ? (
           <>
             <SettingsRow
-              title={gt("ElevenLabs model")}
-              description={gt("Eleven v4 Turbo balances latency, cost, and natural prosody.")}
+              title={gt`ElevenLabs model`}
+              description={gt`Eleven v4 Turbo balances latency, cost, and natural prosody.`}
               control={
                 <Select
                   value={activeElevenLabsModel.value}
@@ -680,7 +676,7 @@ export function IslandSettingsSection() {
                     if (option) updateTtsSettings({ elevenlabsModel: option.value });
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={gt("ElevenLabs model")}>
+                  <SelectTrigger size="sm" aria-label={gt`ElevenLabs model`}>
                     <SelectValue>{messages(activeElevenLabsModel.label)}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -694,10 +690,8 @@ export function IslandSettingsSection() {
               }
             />
             <SettingsRow
-              title={gt("ElevenLabs voice")}
-              description={gt(
-                "Pick a conversational voice or paste a custom voice ID from your library to override it.",
-              )}
+              title={gt`ElevenLabs voice`}
+              description={gt`Pick a conversational voice or paste a custom voice ID from your library to override it.`}
               control={
                 <Select
                   value={va.elevenlabsVoice}
@@ -707,19 +701,19 @@ export function IslandSettingsSection() {
                     }
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={gt("ElevenLabs voice")}>
+                  <SelectTrigger size="sm" aria-label={gt`ElevenLabs voice`}>
                     <SelectValue>
                       {va.elevenlabsCustomVoiceId
-                        ? gt("Custom voice ({voiceId})", { voiceId: va.elevenlabsCustomVoiceId })
+                        ? gt`Custom voice (${{ voiceId: va.elevenlabsCustomVoiceId }})`
                         : matchedElevenLabsVoice
                           ? messages(matchedElevenLabsVoice.label)
-                          : gt("Custom voice ({voiceId})", { voiceId: va.elevenlabsVoice })}
+                          : gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
                     {matchedElevenLabsVoice ? null : (
                       <SelectItem value={va.elevenlabsVoice}>
-                        {gt("Custom voice ({voiceId})", { voiceId: va.elevenlabsVoice })}
+                        {gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
                       </SelectItem>
                     )}
                     {ELEVENLABS_VOICE_OPTIONS.map((option) => (
@@ -739,12 +733,12 @@ export function IslandSettingsSection() {
                   onChange={(event) => setCustomVoiceInput(event.target.value)}
                   placeholder={
                     va.elevenlabsCustomVoiceId
-                      ? gt("Active custom ID: {voiceId}", { voiceId: va.elevenlabsCustomVoiceId })
-                      : gt("Custom voice ID (overrides preset)")
+                      ? gt`Active custom ID: ${{ voiceId: va.elevenlabsCustomVoiceId }}`
+                      : gt`Custom voice ID (overrides preset)`
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  aria-label={gt("Custom ElevenLabs voice ID")}
+                  aria-label={gt`Custom ElevenLabs voice ID`}
                 />
                 <Button
                   type="button"
@@ -764,12 +758,12 @@ export function IslandSettingsSection() {
             </SettingsRow>
 
             <SettingsRow
-              title={gt("Voice stability")}
-              description={gt("Lower values sound more expressive; higher values sound steadier.")}
+              title={gt`Voice stability`}
+              description={gt`Lower values sound more expressive; higher values sound steadier.`}
               resetAction={
                 va.elevenlabsStability !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability ? (
                   <SettingResetButton
-                    ariaLabel={gt("Reset voice stability to default")}
+                    ariaLabel={gt`Reset voice stability to default`}
                     onClick={() =>
                       updateTtsSettings({
                         elevenlabsStability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
@@ -795,7 +789,7 @@ export function IslandSettingsSection() {
                     value={va.elevenlabsStability}
                     style={sliderStyle(va.elevenlabsStability, 0, 1)}
                     className="settings-slider min-w-0 flex-1"
-                    aria-label={gt("ElevenLabs voice stability")}
+                    aria-label={gt`ElevenLabs voice stability`}
                     onChange={(event) =>
                       updateTtsSettings({ elevenlabsStability: Number(event.currentTarget.value) })
                     }
@@ -805,13 +799,13 @@ export function IslandSettingsSection() {
             />
 
             <SettingsRow
-              title={gt("Similarity boost")}
-              description={gt("Controls how closely the output matches the original voice.")}
+              title={gt`Similarity boost`}
+              description={gt`Controls how closely the output matches the original voice.`}
               resetAction={
                 va.elevenlabsSimilarityBoost !==
                 DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost ? (
                   <SettingResetButton
-                    ariaLabel={gt("Reset similarity boost to default")}
+                    ariaLabel={gt`Reset similarity boost to default`}
                     onClick={() =>
                       updateTtsSettings({
                         elevenlabsSimilarityBoost:
@@ -838,7 +832,7 @@ export function IslandSettingsSection() {
                     value={va.elevenlabsSimilarityBoost}
                     style={sliderStyle(va.elevenlabsSimilarityBoost, 0, 1)}
                     className="settings-slider min-w-0 flex-1"
-                    aria-label={gt("ElevenLabs similarity boost")}
+                    aria-label={gt`ElevenLabs similarity boost`}
                     onChange={(event) =>
                       updateTtsSettings({
                         elevenlabsSimilarityBoost: Number(event.currentTarget.value),
@@ -850,12 +844,12 @@ export function IslandSettingsSection() {
             />
 
             <SettingsRow
-              title={gt("Style & emotion")}
-              description={gt("Amplifies vocal expressiveness and cadence.")}
+              title={gt`Style & emotion`}
+              description={gt`Amplifies vocal expressiveness and cadence.`}
               resetAction={
                 va.elevenlabsStyle !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.style ? (
                   <SettingResetButton
-                    ariaLabel={gt("Reset voice style to default")}
+                    ariaLabel={gt`Reset voice style to default`}
                     onClick={() =>
                       updateTtsSettings({
                         elevenlabsStyle: DEFAULT_ELEVENLABS_VOICE_SETTINGS.style,
@@ -881,7 +875,7 @@ export function IslandSettingsSection() {
                     value={va.elevenlabsStyle}
                     style={sliderStyle(va.elevenlabsStyle, 0, 1)}
                     className="settings-slider min-w-0 flex-1"
-                    aria-label={gt("ElevenLabs style and emotion")}
+                    aria-label={gt`ElevenLabs style and emotion`}
                     onChange={(event) =>
                       updateTtsSettings({ elevenlabsStyle: Number(event.currentTarget.value) })
                     }
@@ -891,12 +885,12 @@ export function IslandSettingsSection() {
             />
 
             <SettingsRow
-              title={gt("Voice speed")}
-              description={gt("Adjust speaking pace for ElevenLabs on Mac and iPhone.")}
+              title={gt`Voice speed`}
+              description={gt`Adjust speaking pace for ElevenLabs on Mac and iPhone.`}
               resetAction={
                 va.elevenlabsSpeed !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed ? (
                   <SettingResetButton
-                    ariaLabel={gt("Reset voice speed to default")}
+                    ariaLabel={gt`Reset voice speed to default`}
                     onClick={() =>
                       updateTtsSettings({
                         elevenlabsSpeed: DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed,
@@ -922,7 +916,7 @@ export function IslandSettingsSection() {
                     value={va.elevenlabsSpeed}
                     style={sliderStyle(va.elevenlabsSpeed, 0.7, 1.2)}
                     className="settings-slider min-w-0 flex-1"
-                    aria-label={gt("ElevenLabs voice speed")}
+                    aria-label={gt`ElevenLabs voice speed`}
                     onChange={(event) =>
                       updateTtsSettings({ elevenlabsSpeed: Number(event.currentTarget.value) })
                     }
@@ -932,15 +926,15 @@ export function IslandSettingsSection() {
             />
 
             <SettingsRow
-              title={gt("Speaker boost")}
-              description={gt("Enhances vocal clarity and presence over speakers or headphones.")}
+              title={gt`Speaker boost`}
+              description={gt`Enhances vocal clarity and presence over speakers or headphones.`}
               control={
                 <Switch
                   checked={va.elevenlabsUseSpeakerBoost}
                   onCheckedChange={(checked) =>
                     updateTtsSettings({ elevenlabsUseSpeakerBoost: checked })
                   }
-                  aria-label={gt("ElevenLabs speaker boost")}
+                  aria-label={gt`ElevenLabs speaker boost`}
                 />
               }
             />
@@ -949,11 +943,11 @@ export function IslandSettingsSection() {
 
         {showVoicePicker ? (
           <SettingsRow
-            title={gt("Voice")}
+            title={gt`Voice`}
             description={
               va.ttsProvider === "openai"
-                ? gt("Choose the OpenAI voice used for spoken replies.")
-                : gt("Choose the Deepgram Aura-2 voice used for spoken replies.")
+                ? gt`Choose the OpenAI voice used for spoken replies.`
+                : gt`Choose the Deepgram Aura-2 voice used for spoken replies.`
             }
             control={
               <Select
@@ -966,7 +960,7 @@ export function IslandSettingsSection() {
                   }
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Spoken voice")}>
+                <SelectTrigger size="sm" aria-label={gt`Spoken voice`}>
                   <SelectValue>{messages(selectedVoiceLabel)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -987,13 +981,11 @@ export function IslandSettingsSection() {
         <SettingsRow
           title={
             <span className="inline-flex items-center gap-2">
-              <span>{gt("ElevenLabs API key")}</span>
+              <span>{gt`ElevenLabs API key`}</span>
               <CredentialStatusBadge configured={elevenlabsAvailable} />
             </span>
           }
-          description={gt(
-            "Powers ElevenLabs voices for spoken replies on desktop and mobile. Stored locally with owner-only permissions.",
-          )}
+          description={gt`Powers ElevenLabs voices for spoken replies on desktop and mobile. Stored locally with owner-only permissions.`}
         >
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Input
@@ -1004,11 +996,11 @@ export function IslandSettingsSection() {
               onChange={(event) => setElevenlabsKeyInput(event.target.value)}
               placeholder={
                 elevenlabsAvailable
-                  ? gt("Enter new key to replace saved key")
-                  : gt("Paste ElevenLabs API key")
+                  ? gt`Enter new key to replace saved key`
+                  : gt`Paste ElevenLabs API key`
               }
               autoComplete="off"
-              aria-label={gt("ElevenLabs API key")}
+              aria-label={gt`ElevenLabs API key`}
             />
             <Button
               type="button"
@@ -1042,13 +1034,11 @@ export function IslandSettingsSection() {
         <SettingsRow
           title={
             <span className="inline-flex items-center gap-2">
-              <span>{gt("Deepgram API key")}</span>
+              <span>{gt`Deepgram API key`}</span>
               <CredentialStatusBadge configured={deepgramAvailable} />
             </span>
           }
-          description={gt(
-            "Powers low-latency Deepgram Aura-2 voices and Nova-3 speech recognition on desktop and mobile. Stored locally with owner-only permissions.",
-          )}
+          description={gt`Powers low-latency Deepgram Aura-2 voices and Nova-3 speech recognition on desktop and mobile. Stored locally with owner-only permissions.`}
         >
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Input
@@ -1059,11 +1049,11 @@ export function IslandSettingsSection() {
               onChange={(event) => setDeepgramKeyInput(event.target.value)}
               placeholder={
                 deepgramAvailable
-                  ? gt("Enter new key to replace saved key")
-                  : gt("Paste Deepgram API key")
+                  ? gt`Enter new key to replace saved key`
+                  : gt`Paste Deepgram API key`
               }
               autoComplete="off"
-              aria-label={gt("Deepgram API key")}
+              aria-label={gt`Deepgram API key`}
             />
             <Button
               type="button"
@@ -1087,81 +1077,75 @@ export function IslandSettingsSection() {
             ) : null}
           </div>
         </SettingsRow>
-
+      </SettingsSection>
+      <SettingsSection title={gt`Conversation`}>
         <SettingsRow
-          title={gt("Voice & dictation sound cues")}
-          description={gt(
-            "Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.",
-          )}
+          title={gt`Voice & dictation sound cues`}
+          description={gt`Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.`}
           control={
             <Switch
               checked={va.soundCuesEnabled}
               onCheckedChange={(checked) =>
                 updateVoiceAssistantSettings({ soundCuesEnabled: checked })
               }
-              aria-label={gt("Voice and dictation sound cues")}
+              aria-label={gt`Voice and dictation sound cues`}
             />
           }
         />
 
         {va.soundCuesEnabled ? (
           <SettingsRow
-            title={gt("Voice Mode thinking pulse")}
-            description={gt(
-              "Play a single subtle muted pulse when your turn finishes and Matter starts thinking.",
-            )}
+            title={gt`Voice Mode thinking pulse`}
+            description={gt`Play a single subtle muted pulse when your turn finishes and Matter starts thinking.`}
             control={
               <Switch
                 checked={va.thinkingCueEnabled}
                 onCheckedChange={(checked) =>
                   updateVoiceAssistantSettings({ thinkingCueEnabled: checked })
                 }
-                aria-label={gt("Voice Mode thinking pulse")}
+                aria-label={gt`Voice Mode thinking pulse`}
               />
             }
           />
         ) : null}
 
         <SettingsRow
-          title={gt("Speak assistant replies")}
-          description={gt("Automatically speak Matter Assistant replies aloud.")}
+          title={gt`Speak assistant replies`}
+          description={gt`Automatically speak Matter Assistant replies aloud.`}
           control={
             <Switch
               checked={va.speakReplies}
               onCheckedChange={(checked) => updateVoiceAssistantSettings({ speakReplies: checked })}
-              aria-label={gt("Speak assistant replies")}
+              aria-label={gt`Speak assistant replies`}
             />
           }
         />
 
         <SettingsRow
-          title={gt("Interrupt on speech (barge-in)")}
-          description={gt(
-            "Immediately stop Matter from speaking when you start talking in Voice Mode.",
-          )}
+          title={gt`Interrupt on speech (barge-in)`}
+          description={gt`Immediately stop Matter from speaking when you start talking in Voice Mode.`}
           control={
             <Switch
               checked={va.bargeInEnabled}
               onCheckedChange={(checked) =>
                 updateVoiceAssistantSettings({ bargeInEnabled: checked })
               }
-              aria-label={gt("Interrupt on speech")}
+              aria-label={gt`Interrupt on speech`}
             />
           }
         />
-
+      </SettingsSection>
+      <SettingsSection title={gt`Spoken updates`}>
         <SettingsRow
-          title={gt("Proactive spoken briefings")}
-          description={gt(
-            "In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.",
-          )}
+          title={gt`Proactive spoken briefings`}
+          description={gt`In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.`}
           control={
             <Switch
               checked={va.proactiveBriefings}
               onCheckedChange={(checked) =>
                 updateVoiceAssistantSettings({ proactiveBriefings: checked })
               }
-              aria-label={gt("Proactive spoken briefings")}
+              aria-label={gt`Proactive spoken briefings`}
             />
           }
         />
@@ -1169,10 +1153,8 @@ export function IslandSettingsSection() {
         {va.proactiveBriefings ? (
           <>
             <SettingsRow
-              title={gt("Announce approvals & questions")}
-              description={gt(
-                "Read pending tool approvals and agent questions aloud so you can answer hands-free.",
-              )}
+              title={gt`Announce approvals & questions`}
+              description={gt`Read pending tool approvals and agent questions aloud so you can answer hands-free.`}
               control={
                 <Switch
                   checked={va.announceApprovals && va.announceQuestions}
@@ -1182,15 +1164,13 @@ export function IslandSettingsSection() {
                       announceQuestions: checked,
                     })
                   }
-                  aria-label={gt("Announce approvals and questions")}
+                  aria-label={gt`Announce approvals and questions`}
                 />
               }
             />
             <SettingsRow
-              title={gt("Announce thread completions & errors")}
-              description={gt(
-                "Summarize completed or failed threads in 1 to 2 spoken sentences without reading raw code.",
-              )}
+              title={gt`Announce thread completions & errors`}
+              description={gt`Summarize completed or failed threads in 1 to 2 spoken sentences without reading raw code.`}
               control={
                 <Switch
                   checked={va.announceCompletions && va.announceFailures}
@@ -1200,7 +1180,7 @@ export function IslandSettingsSection() {
                       announceFailures: checked,
                     })
                   }
-                  aria-label={gt("Announce completions and errors")}
+                  aria-label={gt`Announce completions and errors`}
                 />
               }
             />

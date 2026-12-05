@@ -138,7 +138,7 @@ function SideDesign({ box, comparison }: { box: PageBox | null; comparison: Desi
           className="sticky top-0 z-10 flex items-center gap-1.5 border-b border-border bg-background px-2 text-xs text-muted-foreground"
           style={{ height: box.chrome }}
         >
-          <span className="truncate">{gt("Design")}</span>
+          <span className="truncate">{gt`Design`}</span>
           <span className="shrink-0 tabular-nums text-muted-foreground/72">
             {comparison.width} × {comparison.height}
           </span>
@@ -322,7 +322,7 @@ function CompareToolbar({
       {comparison.mode === "overlay" ? (
         <>
           <input
-            aria-label={gt("Design opacity")}
+            aria-label={gt`Design opacity`}
             className={cn(COMPACT_SLIDER_CLASS_NAME, "w-24 shrink-0")}
             type="range"
             min={0}
@@ -342,7 +342,7 @@ function CompareToolbar({
         </>
       ) : null}
       <ToggleGroup
-        aria-label={gt("Comparison view")}
+        aria-label={gt`Comparison view`}
         className="shrink-0"
         value={[comparison.mode]}
         onValueChange={(value) => {
@@ -350,16 +350,16 @@ function CompareToolbar({
           if (mode === "overlay" || mode === "side") updateDesignComparison(compareKey, { mode });
         }}
       >
-        <Toggle aria-label={gt("Overlay on the page")} value="overlay">
+        <Toggle aria-label={gt`Overlay on the page`} value="overlay">
           <LayersIcon className="size-3.5" />
         </Toggle>
-        <Toggle aria-label={gt("Side by side")} value="side">
+        <Toggle aria-label={gt`Side by side`} value="side">
           <Columns2Icon className="size-3.5" />
         </Toggle>
       </ToggleGroup>
       <IconButton
-        label={gt("Close comparison")}
-        tooltip={gt("Close comparison")}
+        label={gt`Close comparison`}
+        tooltip={gt`Close comparison`}
         onClick={() => closeDesignComparison(compareKey)}
       >
         <XIcon />

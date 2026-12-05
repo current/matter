@@ -117,7 +117,7 @@ export function FileSurfaceLoading(props: { readonly className?: string }) {
   return (
     <div
       role="status"
-      aria-label={gt("Loading file")}
+      aria-label={gt`Loading file`}
       className={cn(
         "flex min-h-0 flex-1 items-center justify-center text-muted-foreground",
         props.className,
@@ -135,6 +135,7 @@ export function FileSurfaceFailure(props: {
   return (
     <div
       role="alert"
+      data-matter-file-unavailable="error"
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-xs leading-relaxed"
     >
       <p className="text-destructive">{props.message}</p>

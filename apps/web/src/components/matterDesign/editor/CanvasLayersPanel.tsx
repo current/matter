@@ -118,7 +118,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
     <DeferredCanvasEditor
       fallback={
         <div className={cn("flex min-h-0 flex-col", className)}>
-          <TreeSectionHeader title={gt("Layers")} className="mt-1.5" />
+          <TreeSectionHeader title={gt`Layers`} className="mt-1.5" />
         </div>
       }
     >
@@ -641,14 +641,17 @@ function LayersPanelBody({ className }: { className?: string | undefined }) {
     dragOver: onRowDragOver,
     drop: onRowDrop,
   };
+  // Kept out of the JSX: unbuilt (dev, tests), a tagged template in the empty-state branch stops
+  // React Compiler from memoizing `handlers`, and every row renders again on each selection.
+  const emptyText = gt`Frames and their layers appear here.`;
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
-      <TreeSectionHeader title={gt("Layers")} className="mt-1.5" />
+      <TreeSectionHeader title={gt`Layers`} className="mt-1.5" />
       <div
         ref={list}
         role="tree"
-        aria-label={gt("Layers")}
+        aria-label={gt`Layers`}
         className="min-h-0 flex-1 overflow-y-auto pb-2"
         onMouseLeave={() => setPanelHover(null)}
         onKeyDown={onTreeKeyDown}
@@ -661,7 +664,7 @@ function LayersPanelBody({ className }: { className?: string | undefined }) {
               [
                 {
                   id: "collapse-all",
-                  label: gt("Collapse all"),
+                  label: gt`Collapse all`,
                   ...canvasMenuShortcut({ id: "collapse-layers" }),
                 },
               ],
@@ -676,9 +679,7 @@ function LayersPanelBody({ className }: { className?: string | undefined }) {
         }}
       >
         {rows.length === 0 ? (
-          <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-            {gt("Frames and their layers appear here.")}
-          </p>
+          <p className="px-4 py-6 text-center text-xs text-muted-foreground">{emptyText}</p>
         ) : (
           rows.map((row) => {
             const lineHere = drop?.line.key === row.key ? drop.line.edge : null;
@@ -847,7 +848,7 @@ const LayerRow = memo(function LayerRow({
         renaming ? (
           <TreeRowRenameInput
             defaultValue={label}
-            label={gt("Rename")}
+            label={gt`Rename`}
             maxLength={120}
             onCancel={() => handlers.rename(null)}
             onTab={(backward) => handlers.renameTab(rowKey, backward)}
@@ -862,16 +863,16 @@ const LayerRow = memo(function LayerRow({
           locked || lockedByParent || hidden ? (
             <>
               {locked ? (
-                <LayerFlagMarker label={gt("Locked")} flag="locked">
+                <LayerFlagMarker label={gt`Locked`} flag="locked">
                   <LockIcon className="size-3 opacity-80" strokeWidth={2} />
                 </LayerFlagMarker>
               ) : lockedByParent ? (
-                <InheritedLockDot label={gt("Locked by a parent layer")} />
+                <InheritedLockDot label={gt`Locked by a parent layer`} />
               ) : (
                 <span className="size-6" />
               )}
               {hidden ? (
-                <LayerFlagMarker label={gt("Hidden")} flag="hidden">
+                <LayerFlagMarker label={gt`Hidden`} flag="hidden">
                   <HiddenIcon className="size-3 opacity-80" strokeWidth={2} />
                 </LayerFlagMarker>
               ) : (
@@ -882,10 +883,10 @@ const LayerRow = memo(function LayerRow({
         ) : (
           <>
             {lockedByParent && !locked ? (
-              <InheritedLockDot label={gt("Locked by a parent layer")} />
+              <InheritedLockDot label={gt`Locked by a parent layer`} />
             ) : (
               <LayerFlagButton
-                label={locked ? gt("Unlock") : gt("Lock")}
+                label={locked ? gt`Unlock` : gt`Lock`}
                 active={locked}
                 shortcut={canvasShortcutLabelFor({ id: "toggle-locked" })}
                 onClick={() => handlers.flag(rowKey, LAYER_LOCKED_ATTRIBUTE, !locked)}
@@ -898,7 +899,7 @@ const LayerRow = memo(function LayerRow({
               </LayerFlagButton>
             )}
             <LayerFlagButton
-              label={hidden ? gt("Show") : gt("Hide")}
+              label={hidden ? gt`Show` : gt`Hide`}
               active={hidden}
               shortcut={canvasShortcutLabelFor({ id: "toggle-hidden" })}
               onClick={() => handlers.flag(rowKey, LAYER_HIDDEN_ATTRIBUTE, !hidden)}

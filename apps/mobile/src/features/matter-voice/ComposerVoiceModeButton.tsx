@@ -20,7 +20,7 @@ export function ComposerVoiceModeButton(props: {
 
   return (
     <Pressable
-      accessibilityLabel={gt("Start voice mode")}
+      accessibilityLabel={gt`Start voice mode`}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
       hitSlop={props.compact ? 6 : undefined}

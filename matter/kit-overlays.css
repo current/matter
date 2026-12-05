@@ -47,17 +47,28 @@
 
 /* ---------- Dialog surface ---------- */
 
+/* The theme editor floats like a dialog (upstream's glass panel, no data-slot of its own; its
+   popups carry the same hook with one), so under Native Mac it takes this material too, keeping
+   its own type. */
 :is(
   [data-slot="dialog-popup"],
   [data-slot="alert-dialog-popup"],
   [data-slot="command-dialog-popup"]
 ).dialog-glass,
+html[data-matter-native] [data-theme-editor-panel]:not([data-slot]),
 .mk-dialog {
   border-color: var(--mk-pop-ring);
   background: var(--mk-dialog-surface);
   -webkit-backdrop-filter: blur(32px) saturate(1.2);
   backdrop-filter: blur(32px) saturate(1.2);
   box-shadow: var(--mk-dialog-shadow);
+}
+:is(
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"],
+  [data-slot="command-dialog-popup"]
+).dialog-glass,
+.mk-dialog {
   color: var(--mk-ink);
   font-size: 13px;
   line-height: 18px;
@@ -70,6 +81,7 @@
     [data-slot="alert-dialog-popup"],
     [data-slot="command-dialog-popup"]
   ).dialog-glass,
+html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]),
 :root:not(.dark) .mk-dialog {
   background: var(--mk-surface);
 }
@@ -80,6 +92,7 @@
     [data-slot="alert-dialog-popup"],
     [data-slot="command-dialog-popup"]
   ).dialog-glass,
+  html[data-matter-native] [data-theme-editor-panel]:not([data-slot]),
   .mk-dialog {
     background: var(--mk-surface) !important;
   }
@@ -120,8 +133,9 @@
   transition-timing-function: var(--mk-ease);
 }
 
-/* The close button: a quiet 28px square in the corner. */
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] {
+/* The close button (data-matter-dialog-close, on the primitives' own close and the media
+   dialog's): a quiet 28px square in the corner. */
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close] {
   top: 16px;
   inset-inline-end: 16px;
   width: 28px;
@@ -130,12 +144,12 @@
   color: var(--mk-muted);
 }
 
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"]:hover {
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close]:hover {
   background: var(--mk-hover);
   color: var(--mk-ink);
 }
 
-:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-slot="button"] > svg {
+:is([data-slot="dialog-popup"], [data-slot="sheet-popup"]) > [data-matter-dialog-close] > svg {
   width: 15px;
   height: 15px;
 }
@@ -167,7 +181,7 @@
 }
 
 /* Keep the title clear of the close button. */
-:where([data-slot="dialog-popup"], [data-slot="sheet-popup"]):has(> [data-slot="button"])
+:where([data-slot="dialog-popup"], [data-slot="sheet-popup"]):has(> [data-matter-dialog-close])
   :is([data-slot="dialog-title"], [data-slot="sheet-title"]) {
   padding-inline-end: 28px;
 }
@@ -252,6 +266,19 @@
   width: 18px;
   height: 18px;
   font-size: 11.5px;
+}
+
+/* Dark's raised segment drowns upstream's 10% primary badge: the current step's number reads in
+   the accent instead. */
+.dark
+  [data-slot="dialog-header"]
+  > ol[role="list"]
+  > li
+  > [aria-current="step"]
+  > span:first-child {
+  background: color-mix(in srgb, var(--mk-accent) 22%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-accent) 55%, transparent);
+  color: color-mix(in srgb, var(--mk-accent) 55%, #fff);
 }
 
 [data-slot="dialog-header"] > ol[role="list"] > li > * > span:first-child > svg {
@@ -377,7 +404,9 @@
 }
 
 /* Each hint is label plus keys; centre them on one line. */
-[data-slot="command-footer"] :has(> [data-slot="kbd-group"], > [data-slot="kbd"]) {
+/* :where() keeps Chrome from testing :has() on every element (see CONTEXT.md, CSS :has()). */
+[data-slot="command-footer"]
+  :where([data-slot="command-footer"] *):has(> [data-slot="kbd-group"], > [data-slot="kbd"]) {
   display: inline-flex;
   align-items: center;
 }

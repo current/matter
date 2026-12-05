@@ -91,10 +91,10 @@ export function MatterComposerReplyBar({
     ? replyTo.subagents.map((subagent) => subagent.title).join(", ")
     : null;
   const heading = subagentTitles
-    ? gt("Replying to {titles}", { titles: subagentTitles })
+    ? gt`Replying to ${{ titles: subagentTitles }}`
     : role === "user"
-      ? gt("Replying to you")
-      : gt("Replying to assistant");
+      ? gt`Replying to you`
+      : gt`Replying to assistant`;
   const excerpt = extractReplyExcerpt(replyTo.citation.text) || replyTo.label;
   const targetKey = `${role}:${replyTo.citation.messageId}:${excerpt}`;
   const [targetState, setTargetState] = useState({ key: targetKey, switched: false });
@@ -122,7 +122,7 @@ export function MatterComposerReplyBar({
         type="button"
         data-matter-reply-bar-jump=""
         onClick={handleJump}
-        aria-label={gt("Jump to replied message: {excerpt}", { excerpt })}
+        aria-label={gt`Jump to replied message: ${{ excerpt }}`}
       >
         <span
           key={`heading:${targetState.key}`}
@@ -153,7 +153,7 @@ export function MatterComposerReplyBar({
               type="button"
               data-matter-reply-bar-dismiss=""
               onClick={triggerDismiss}
-              aria-label={gt("Cancel reply")}
+              aria-label={gt`Cancel reply`}
             />
           }
         >
@@ -188,8 +188,8 @@ export function MatterSentReplyHeader({
   const authorLabel =
     subagentTitles ??
     (role === "user"
-      ? gt("you", { $context: "lowercase author tag in a sent reply reference" })
-      : gt("assistant", { $context: "lowercase author tag in a sent reply reference" }));
+      ? gt({ context: "lowercase author tag in a sent reply reference" })`you`
+      : gt({ context: "lowercase author tag in a sent reply reference" })`assistant`);
   const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
   const handleJump = () => {
     if (onJumpToMessage) {
@@ -207,10 +207,7 @@ export function MatterSentReplyHeader({
       data-matter-reply-message-id={record.citation.messageId}
       data-thread-find-ignore=""
       onClick={handleJump}
-      aria-label={gt("Go to replied message from {author}: {excerpt}", {
-        author: authorLabel,
-        excerpt,
-      })}
+      aria-label={gt`Go to replied message from ${{ author: authorLabel }}: ${{ excerpt }}`}
     >
       <ReplyIcon aria-hidden="true" data-matter-reply-header-icon="" />
       <span data-matter-reply-header-author="">{authorLabel}</span>
@@ -269,7 +266,7 @@ export function MatterUserReplyButton({
             size="xs"
             variant="ghost"
             onClick={handleClick}
-            aria-label={gt("Reply to this message")}
+            aria-label={gt`Reply to this message`}
           />
         }
       >
@@ -299,7 +296,7 @@ export function MatterInlineUserReplyCard({
 }) {
   const gt = useGT();
   const jumpToMessage = useJumpToRepliedMessage();
-  const authorLabel = gt("you", { $context: "lowercase author tag in a sent reply reference" });
+  const authorLabel = gt({ context: "lowercase author tag in a sent reply reference" })`you`;
   const excerpt = extractReplyExcerpt(record.citation.text) || record.label;
 
   return (
@@ -310,10 +307,7 @@ export function MatterInlineUserReplyCard({
       <button
         type="button"
         data-thread-find-ignore=""
-        aria-label={gt("Go to replied message from {author}: {excerpt}", {
-          author: authorLabel,
-          excerpt,
-        })}
+        aria-label={gt`Go to replied message from ${{ author: authorLabel }}: ${{ excerpt }}`}
         onClick={() => jumpToMessage(record)}
         className="block w-full min-w-0 cursor-pointer rounded-lg bg-black/10 px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50"
       >

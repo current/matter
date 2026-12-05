@@ -1,0 +1,18 @@
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../../state/preferences";
+import { useAtomCommand } from "../../../../../state/use-atom-command";
+
+/** This device's saved preferences, the same store the classic Settings pages write. */
+export function useDevicePreferences() {
+  const result = useAtomValue(mobilePreferencesAtom);
+  const save = useAtomCommand(saveMobilePreferences);
+  return {
+    preferences: AsyncResult.isSuccess(result) ? result.value : null,
+    ready: AsyncResult.isSuccess(result) && !result.waiting,
+    save: (patch: Parameters<typeof save>[0]) => {
+      void save(patch);
+    },
+  };
+}

@@ -1,0 +1,934 @@
+/* Native Mac: the work pages (pull requests, issues, usage, project settings), scoped under
+   html[data-matter-native].
+
+   Pull requests and issues are grouped lists, like Settings' groups and the Timeline sidebar's
+   raised card: a toolbar of a filled search field and the page header's chips
+   (native-pages.css), then per section a label over one raised card, drawn by the rows
+   themselves so upstream's markup stays as it is, whose rows split on inset hairlines and select
+   with a rounded inset tint. A pull request's detail shows its whole title,
+   as an inspector heading does. Usage lists each provider's limit windows as rows of one inset
+   group, and its breakdown tables are inset groups too. A project's notes read as group
+   footnotes. */
+
+/* ---------- List toolbar ---------- */
+
+/* The search field is a toolbar search field: filled, borderless, the ring only on focus. It
+   shares the chips' line, so a narrow list keeps one toolbar row. */
+html[data-matter-native] [data-matter-work-search] {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+html[data-matter-native] [data-matter-work-toolbar] [data-slot="input-group"] {
+  height: var(--mla-chip-h);
+  border-color: transparent;
+  background: var(--mk-fill);
+}
+html[data-matter-native]
+  [data-matter-work-toolbar]
+  [data-slot="input-group"]:hover:not(:has(:focus-visible)) {
+  border-color: transparent;
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-matter-work-toolbar] [data-slot="input-group"] input {
+  height: var(--mla-chip-h);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-work-toolbar] [data-slot="input-group"] input::placeholder {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-work-toolbar] [data-slot="input-group-addon"] svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mla-ink-3);
+  opacity: 1;
+}
+
+/* ---------- Grouped lists ---------- */
+
+/* A section's label sits over its card, inset to the rows' content, in the Timeline sidebar's
+   section type (.mts-sec): no glyph, no rule. */
+html[data-matter-native] [data-matter-work-section] {
+  gap: 4px;
+  padding: 0 16px 4px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-work-section] > :is(svg, [data-slot="separator"]) {
+  display: none;
+}
+
+/* The section's rows draw one raised card between them: each row carries the card's fill and
+   side edges, the first and last close it, and the rows touch. A note or Load more after the rows
+   keeps its distance. */
+html[data-matter-native] [data-matter-work-group] {
+  --mla-work-title: color-mix(in srgb, var(--foreground) 88%, transparent);
+  --mla-work-pad: 4px;
+  gap: 0;
+}
+html[data-matter-native] [data-matter-work-group] > * {
+  margin-block: 0;
+}
+html[data-matter-native]
+  [data-matter-work-group]
+  > [data-matter-work-row]
+  + :not([data-matter-work-row]) {
+  margin-top: 8px;
+}
+html[data-matter-native] [data-matter-work-note] {
+  padding-block: 2px 4px;
+  padding-inline: 16px;
+}
+html[data-matter-native] [data-matter-work-row] {
+  --mla-work-row-top: 0px;
+  --mla-work-row-bottom: 0px;
+  position: relative;
+  isolation: isolate;
+  padding-inline: var(--mla-work-pad);
+  border: 1px solid var(--mla-card-line);
+  border-block: 0;
+  border-radius: 0;
+  background: var(--mla-card);
+  anchor-scope: --mla-work-text;
+}
+html[data-matter-native] [data-matter-work-row]:nth-child(1 of [data-matter-work-row]) {
+  --mla-work-row-top: var(--mla-work-pad);
+  padding-top: var(--mla-work-pad);
+  border-top-width: 1px;
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+html[data-matter-native] [data-matter-work-row]:nth-last-child(1 of [data-matter-work-row]) {
+  --mla-work-row-bottom: var(--mla-work-pad);
+  padding-bottom: var(--mla-work-pad);
+  border-bottom-width: 1px;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Hover and selection are a rounded tint inset in the card, as in the Timeline sidebar's card,
+   behind the whole row (its speed actions too). */
+html[data-matter-native] [data-matter-work-row]::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--mla-work-row-top) var(--mla-work-pad) var(--mla-work-row-bottom);
+  border-radius: 8px;
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native]
+  [data-matter-work-row]:not([data-matter-work-row="selected"]):hover::before {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-work-row="selected"]::before {
+  background: var(--mla-selected);
+}
+html[data-matter-native] [data-matter-work-row] > button {
+  border-radius: 8px;
+}
+
+/* Rows split on a hairline that starts under the text, past the state glyph, ends on the
+   row's content edge (the row button's 12px inline padding) and gives way beside a hovered or
+   selected row. */
+html[data-matter-native] [data-matter-work-row] [data-matter-work-meta] {
+  anchor-name: --mla-work-text;
+}
+html[data-matter-native] [data-matter-work-row] + [data-matter-work-row]::after {
+  position: absolute;
+  top: 0;
+  right: calc(var(--mla-work-pad) + 12px);
+  left: anchor(--mla-work-text left, 36px);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+  pointer-events: none;
+}
+html[data-matter-native]
+  [data-matter-work-row]:is(:hover, [data-matter-work-row="selected"])::after,
+html[data-matter-native]
+  [data-matter-work-row]:is(:hover, [data-matter-work-row="selected"])
+  + [data-matter-work-row]::after {
+  opacity: 0;
+}
+
+/* A 13px title at the line height the row was sized for, so rows keep their intrinsic height;
+   a selection firms the ink, never the weight, so truncation doesn't move. */
+html[data-matter-native] [data-matter-work-row] [data-matter-work-title] {
+  color: var(--mla-work-title);
+  font-size: 13px;
+  letter-spacing: -0.005em;
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-work-row="selected"] [data-matter-work-title] {
+  color: var(--mla-ink);
+}
+html[data-matter-native] [data-matter-work-row] [data-matter-work-meta] {
+  color: var(--mla-ink-3);
+}
+
+/* ---------- Pull request detail ---------- */
+
+/* The title is the inspector's heading: whole, up to three lines, never cut to one. */
+html[data-matter-native] [data-matter-pr-title] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+  text-wrap: pretty;
+  white-space: normal;
+}
+html[data-matter-native] [data-matter-pr-title-row] {
+  align-items: flex-start;
+}
+
+/* ---------- Usage ---------- */
+
+/* A provider's limit windows are rows of one inset group, split by hairlines inset to the
+   content on both ends. Its label stays on the page's edge, where Cost's and Tokens' section
+   labels sit (their content isn't grouped), as Settings' headings sit on their group's edge, so
+   switching metrics doesn't move it. */
+html[data-matter-native] [data-matter-usage-pool] {
+  --mla-usage-inset: 16px;
+  gap: 0;
+}
+html[data-matter-native] [data-matter-usage-window] {
+  position: relative;
+  padding: var(--mla-usage-inset);
+  border: 1px solid var(--mla-card-line);
+  border-block: 0;
+  border-radius: 0;
+  background: var(--mla-card);
+  /* Every window casts the group's shadow, clipped where it meets a neighbour, so the group's
+     sides shade evenly from its first row to its last (the total and chart pair do the same).
+     4px clears the card shadow's 1px drop and 2px blur. */
+  box-shadow: var(--mla-card-shadow);
+  clip-path: inset(0 -4px);
+}
+html[data-matter-native] :not([data-matter-usage-window]) + [data-matter-usage-window] {
+  clip-path: inset(-4px -4px 0);
+  margin-top: 8px;
+  border-top-width: 1px;
+  border-start-start-radius: 13px;
+  border-start-end-radius: 13px;
+}
+html[data-matter-native] [data-matter-usage-window]:last-child {
+  border-bottom-width: 1px;
+  border-end-start-radius: 13px;
+  border-end-end-radius: 13px;
+  clip-path: inset(0 -4px -4px);
+}
+html[data-matter-native] :not([data-matter-usage-window]) + [data-matter-usage-window]:last-child {
+  clip-path: none;
+}
+html[data-matter-native] [data-matter-usage-window] + [data-matter-usage-window]::before {
+  position: absolute;
+  top: 0;
+  right: var(--mla-usage-inset);
+  left: var(--mla-usage-inset);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+
+/* Single cards (quota sources, external links) are inset groups of one. */
+html[data-matter-native] [data-matter-usage-group] {
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+
+/* Breakdown tables are one inset group: rows on its card, divided by hairlines that run from
+   the first cell's text to the last cell's text. Cells draw them as a background image, so a
+   hovered row's tint (background-color) keeps them. Figures sit on the model name's baseline,
+   not centred on the name and its share bar. */
+html[data-matter-native] [data-matter-usage-table] {
+  --mla-usage-cell-inset: 16px;
+  border: 1px solid var(--mla-card-line);
+  border-collapse: separate;
+  border-radius: 13px;
+  border-spacing: 0;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-usage-table] tr {
+  border-bottom: 0;
+}
+/* A 16px line keeps the header row at 32px, so the rows' hairlines land on whole pixels. */
+html[data-matter-native] [data-matter-usage-table] thead th {
+  --mla-usage-rule-y: 100%;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr + tr > td {
+  --mla-usage-rule-y: 0;
+}
+html[data-matter-native] [data-matter-usage-table] tbody td {
+  vertical-align: baseline;
+}
+/* The model cell's flex button takes its baseline from the provider glyph, so the cell sits at
+   the top, where its 20px name line meets the figures' line. A row without a share bar splits the
+   bar's 8px between its top and bottom, so it keeps the rows' height with everything centred. */
+html[data-matter-native] [data-matter-usage-table] tbody td:has(> button) {
+  vertical-align: top;
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr[data-matter-usage-plain] > td {
+  padding-block: 14px;
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr[data-matter-usage-plain] button {
+  padding-block: 0;
+}
+html[data-matter-native]
+  :is([data-matter-usage-table] thead th, [data-matter-usage-table] tbody tr + tr > td) {
+  background-image: linear-gradient(var(--mla-line), var(--mla-line));
+  background-position: 0 var(--mla-usage-rule-y);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+html[data-matter-native]
+  :is(
+    [data-matter-usage-table] thead th,
+    [data-matter-usage-table] tbody tr + tr > td
+  ):first-child {
+  background-position: var(--mla-usage-cell-inset) var(--mla-usage-rule-y);
+  background-size: calc(100% - var(--mla-usage-cell-inset)) 1px;
+}
+html[data-matter-native]
+  :is([data-matter-usage-table] thead th, [data-matter-usage-table] tbody tr + tr > td):last-child {
+  background-size: calc(100% - var(--mla-usage-cell-inset)) 1px;
+}
+html[data-matter-native] [data-matter-usage-table] :is(th, td):first-child {
+  padding-inline-start: var(--mla-usage-cell-inset);
+}
+html[data-matter-native] [data-matter-usage-table] :is(th, td):last-child {
+  padding-inline-end: var(--mla-usage-cell-inset);
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr:hover {
+  background: none;
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr:is(:hover, :has(:focus-visible)) > td {
+  background-color: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr:last-child > td:first-child {
+  border-end-start-radius: 12px;
+}
+html[data-matter-native] [data-matter-usage-table] tbody tr:last-child > td:last-child {
+  border-end-end-radius: 12px;
+}
+
+/* The overview leads with the total and its chart as one wide card, the total its header, as
+   Screen Time leads with its chart. Providers and Totals follow as grouped lists side by side
+   (stacked when narrow), then the share bars and Breakdown. Labels sit on the group's edge, as
+   Settings' do. */
+html[data-matter-native] [data-matter-usage-page] {
+  container: matter-usage-page / inline-size;
+}
+html[data-matter-native] [data-matter-usage-overview] {
+  --mla-usage-gap: 32px;
+  --mla-usage-inset: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mla-usage-gap);
+  align-items: start;
+}
+@container matter-usage-page (width >= 46rem) {
+  html[data-matter-native] [data-matter-usage-overview] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+html[data-matter-native] [data-matter-usage-overview] > * {
+  grid-column: 1 / -1;
+}
+html[data-matter-native] :is([data-matter-usage-summary], [data-matter-usage-headline]) {
+  display: contents;
+}
+html[data-matter-native] [data-matter-usage-total] {
+  order: 1;
+  grid-column: 1 / -1;
+}
+html[data-matter-native] [data-matter-usage-chart] {
+  order: 2;
+  grid-column: 1 / -1;
+}
+html[data-matter-native] [data-matter-usage-providers] {
+  order: 3;
+  display: flex;
+  flex-direction: column;
+}
+html[data-matter-native] [data-matter-usage-section="totals"] {
+  order: 4;
+  gap: 0;
+}
+html[data-matter-native] [data-matter-usage-section="shares"] {
+  order: 5;
+}
+html[data-matter-native] [data-matter-usage-section="breakdown"] {
+  order: 6;
+  gap: 8px;
+}
+/* Its segmented control is taller than the label, so the label would sit further from the
+   table than the other labels from their groups. */
+html[data-matter-native] [data-matter-usage-section="breakdown"] > :first-child > :last-child {
+  margin-block: -5px -3px;
+}
+
+/* The total and the chart are one card: the total is its header, the chart its body. */
+html[data-matter-native] :is([data-matter-usage-total], [data-matter-usage-chart]) {
+  border: 1px solid var(--mla-card-line);
+  background: var(--mla-card);
+}
+html[data-matter-native] [data-matter-usage-total] {
+  padding: 14px var(--mla-usage-inset) 0;
+  border-bottom: 0;
+  border-radius: 13px 13px 0 0;
+  box-shadow: var(--mla-card-shadow);
+  clip-path: inset(-4px -4px 0 -4px);
+}
+html[data-matter-native] [data-matter-usage-chart] {
+  margin-top: calc(-1 * var(--mla-usage-gap));
+  padding: 18px var(--mla-usage-inset) 12px;
+  border-top: 0;
+  border-radius: 0 0 13px 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native]
+  :is([data-matter-usage-chart] > h2, [data-matter-usage-section="shares"] h3) {
+  /* The tables' column heads' ink: both are captions over a group's figures. */
+  color: var(--mla-ink-3);
+  font-size: 12px;
+}
+
+html[data-matter-native] [data-matter-usage-label] {
+  display: block;
+}
+html[data-matter-native]
+  :is([data-matter-usage-providers] > h2, [data-matter-usage-section="totals"] > h2) {
+  margin-bottom: 8px;
+}
+html[data-matter-native] [data-matter-usage-providers]:not(:has(> :not(h2))) {
+  display: none;
+}
+
+/* Side by side, both groups end together: the shorter one's rows share the spare height, so
+   each list keeps an even rhythm. One provider would centre in a tall card, so then both
+   stack. */
+@container matter-usage-page (width >= 46rem) {
+  html[data-matter-native]
+    :is([data-matter-usage-providers], [data-matter-usage-section="totals"]) {
+    grid-column: auto;
+    align-self: stretch;
+  }
+  html[data-matter-native] :is([data-matter-usage-provider], [data-matter-usage-totals] > *) {
+    flex: 1 0 auto;
+  }
+  html[data-matter-native] [data-matter-usage-provider] {
+    justify-content: center;
+  }
+  html[data-matter-native] [data-matter-usage-totals] {
+    flex: 1;
+  }
+  html[data-matter-native]
+    [data-matter-usage-overview]:not(
+      :has([data-matter-usage-provider] ~ [data-matter-usage-provider])
+    )
+    :is([data-matter-usage-providers], [data-matter-usage-section="totals"]) {
+    grid-column: 1 / -1;
+  }
+}
+html[data-matter-native] [data-matter-usage-provider] :is(dt, dd) {
+  font-size: 13px;
+}
+/* A 20px name line and a 16px subline keep each provider row on whole pixels, as the skeleton's
+   are. */
+html[data-matter-native] [data-matter-usage-provider] > dl {
+  min-height: 20px;
+}
+html[data-matter-native] [data-matter-usage-provider] > p {
+  line-height: 16px;
+}
+/* ChatGPT's Manage usage bleeds by its padding, so its glyph ends on the figures' edge. */
+html[data-matter-native]
+  [data-matter-usage-providers]
+  > :not(h2, [data-matter-usage-provider])
+  > button {
+  margin-inline-end: -6px;
+}
+
+/* Providers and Totals are grouped lists: the rows draw the card, split by hairlines inset to
+   the text. A provider's row ends in its share bar, in its chart colour. */
+html[data-matter-native]
+  :is([data-matter-usage-providers] > :not(h2), [data-matter-usage-totals] > *) {
+  position: relative;
+  padding: 11px var(--mla-usage-inset);
+  border-inline: 1px solid var(--mla-card-line);
+  background: var(--mla-card);
+}
+html[data-matter-native] [data-matter-usage-providers] > h2 + * {
+  border-top: 1px solid var(--mla-card-line);
+  border-radius: 13px 13px 0 0;
+}
+html[data-matter-native] [data-matter-usage-providers] > :last-child,
+html[data-matter-native] [data-matter-usage-totals] > :last-child {
+  border-bottom: 1px solid var(--mla-card-line);
+  border-end-start-radius: 13px;
+  border-end-end-radius: 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] [data-matter-usage-providers] > h2 + :last-child,
+html[data-matter-native] [data-matter-usage-totals] > :only-child {
+  border-radius: 13px;
+}
+html[data-matter-native]
+  :is(
+    [data-matter-usage-providers] > :not(h2) + :not(h2),
+    [data-matter-usage-totals] > * + *
+  )::before {
+  position: absolute;
+  top: 0;
+  right: var(--mla-usage-inset);
+  left: var(--mla-usage-inset);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-usage-provider]::after {
+  display: block;
+  width: calc(var(--matter-usage-share) * 100%);
+  min-width: 2px;
+  height: 2px;
+  margin-top: 6px;
+  border-radius: 1px;
+  background: var(--matter-usage-color);
+  content: "";
+}
+
+html[data-matter-native] [data-matter-usage-totals] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+html[data-matter-native] [data-matter-usage-totals] > :first-child {
+  border-top: 1px solid var(--mla-card-line);
+  border-radius: 13px 13px 0 0;
+}
+html[data-matter-native] [data-matter-usage-totals] > * {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+html[data-matter-native] [data-matter-usage-totals] :is(dt, dd) {
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-usage-totals] dt {
+  color: var(--foreground);
+}
+
+/* The share bars are rows of one group, each titled by its bar's own heading and split by an
+   inset hairline; side by side they are its two cells, split on the gap between Providers and
+   Totals, so each cell's text keeps their column edges. */
+html[data-matter-native] [data-matter-usage-section="shares"] {
+  /* The type colours mix the ink into the background; mixed into a lifted card, the faintest
+   still reach 3:1 on it. */
+  --background: color-mix(in oklab, var(--mla-card), var(--foreground) 18%);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > * {
+  position: relative;
+  padding: 12px var(--mla-usage-inset) 14px;
+  border: 1px solid var(--mla-card-line);
+  background: var(--mla-card);
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > :not(:first-child) {
+  border-top: 0;
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > :not(:last-child) {
+  border-bottom: 0;
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > :not(:first-child)::before {
+  position: absolute;
+  top: 0;
+  right: var(--mla-usage-inset);
+  left: var(--mla-usage-inset);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > :first-child {
+  border-start-start-radius: 13px;
+  border-start-end-radius: 13px;
+}
+html[data-matter-native] [data-matter-usage-section="shares"] > :last-child {
+  border-end-start-radius: 13px;
+  border-end-end-radius: 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+@container matter-usage-page (width >= 46rem) {
+  html[data-matter-native] [data-matter-usage-section="shares"]:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-radius: 13px;
+    box-shadow: var(--mla-card-shadow);
+  }
+  html[data-matter-native] [data-matter-usage-section="shares"]:has(> :nth-child(2)) > * {
+    border: 1px solid var(--mla-card-line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html[data-matter-native]
+    [data-matter-usage-section="shares"]:has(> :nth-child(2))
+    > :first-child {
+    padding-inline-end: calc(var(--mla-usage-inset) + var(--mla-usage-gap) / 2 + 1px);
+    border-inline-end: 0;
+    border-start-start-radius: 13px;
+    border-end-start-radius: 13px;
+  }
+  html[data-matter-native] [data-matter-usage-section="shares"]:has(> :nth-child(2)) > :last-child {
+    padding-inline-start: calc(var(--mla-usage-inset) + var(--mla-usage-gap) / 2 + 1px);
+    border-inline-start: 0;
+    border-start-end-radius: 13px;
+    border-end-end-radius: 13px;
+  }
+  html[data-matter-native]
+    [data-matter-usage-section="shares"]:has(> :nth-child(2))
+    > :not(:first-child)::before {
+    top: 14px;
+    right: auto;
+    bottom: 14px;
+    left: 0;
+    width: 1px;
+    height: auto;
+  }
+}
+
+/* The loading skeleton takes the overview's shape and sizes, so nothing moves when the figures
+   arrive. Its total sits inside the providers column, so it is lifted onto the card's header
+   slot above the chart. It draws two provider rows and one share cell, since it can't know how
+   many will load. Bars sit on the glyphs of the text they stand for, in the kit's skeleton grey. */
+html[data-matter-native] [data-matter-usage-skeleton] {
+  --mla-usage-skeleton: color-mix(in srgb, var(--foreground) 7%, transparent);
+  /* Bars that share one element are mask layers, so each keeps the kit's rounded ends. */
+  --mla-usage-pill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='4'/%3E%3C/svg%3E");
+  --mla-usage-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='50%25' cy='50%25' r='50%25'/%3E%3C/svg%3E");
+  position: relative;
+}
+html[data-matter-native].dark [data-matter-usage-skeleton] {
+  --mla-usage-skeleton: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-total] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-total] > :first-child {
+  height: 30px;
+  margin-block: 5px;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  :is([data-matter-usage-total], [data-matter-usage-provider])
+  > [data-slot]:last-child {
+  height: 10px;
+  margin-block: 3px;
+}
+/* The total's border, padding and two lines (40px and 16px, 4px apart). */
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-chart] {
+  margin-top: calc(1px + 14px + 60px);
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-chart] > :first-child {
+  width: 64px;
+  height: 12px;
+  margin-block: 2.5px;
+}
+/* The plot is the chart's gridlines, which start 6.5px down as its first tick does, still over a
+   breathing fill; the axes are its four value labels and three date labels. */
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-chart]
+  > :last-child
+  > :first-child {
+  position: relative;
+  padding-top: 6.5px;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--mla-line), var(--mla-line)) 0 0 / 100% 1px no-repeat content-box,
+    linear-gradient(var(--mla-line), var(--mla-line)) 0 33.333% / 100% 1px no-repeat content-box,
+    linear-gradient(var(--mla-line), var(--mla-line)) 0 66.667% / 100% 1px no-repeat content-box,
+    linear-gradient(var(--mla-line), var(--mla-line)) 0 100% / 100% 1px no-repeat content-box;
+  animation: none;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-chart]
+  > :last-child
+  > :first-child::before {
+  position: absolute;
+  inset: 6.5px 0 0;
+  background: linear-gradient(to top, var(--mla-usage-skeleton), transparent 70%);
+  content: "";
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-chart]
+  > :last-child
+  > :first-child::after {
+  position: absolute;
+  top: 0;
+  left: -64px;
+  width: 56px;
+  height: 232px;
+  background: var(--mla-usage-skeleton);
+  mask:
+    var(--mla-usage-pill) right 1px top 4px / 32px 8px no-repeat,
+    var(--mla-usage-pill) right 1px top 76px / 32px 8px no-repeat,
+    var(--mla-usage-pill) right 1px top 149px / 32px 8px no-repeat,
+    var(--mla-usage-pill) right 1px top 220px / 7px 8px no-repeat;
+  content: "";
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-chart]
+  > :last-child
+  > :last-child {
+  height: 8px;
+  margin-block: 3px;
+  border-radius: 0;
+  background: var(--mla-usage-skeleton);
+  mask:
+    var(--mla-usage-pill) left / 36px 100% no-repeat,
+    var(--mla-usage-pill) center / 36px 100% no-repeat,
+    var(--mla-usage-pill) right / 36px 100% no-repeat;
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-headline] {
+  display: flex;
+  order: 3;
+  flex-direction: column;
+  gap: 0;
+}
+/* The skeleton has no Providers heading, so the column carries its translated label. */
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-headline]::before {
+  margin-bottom: 8px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  content: attr(data-matter-usage-providers-label);
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-provider] {
+  position: relative;
+  padding: 11px var(--mla-usage-inset);
+  border-inline: 1px solid var(--mla-card-line);
+  background: var(--mla-card);
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-provider]
+  > div
+  > [data-slot],
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-provider]
+  > div
+  > span
+  > [data-slot]:last-child {
+  height: 11px;
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-provider]:nth-child(2) {
+  border-top: 1px solid var(--mla-card-line);
+  border-radius: 13px 13px 0 0;
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-provider]:nth-child(3) {
+  border-bottom: 1px solid var(--mla-card-line);
+  border-radius: 0 0 13px 13px;
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-provider]:nth-child(n + 4) {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-provider]:nth-child(3)::before {
+  position: absolute;
+  top: 0;
+  right: var(--mla-usage-inset);
+  left: var(--mla-usage-inset);
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-provider]::after {
+  width: 56%;
+  background: var(--mla-usage-skeleton);
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-provider]:nth-child(3)::after {
+  width: 24%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-provider]::after,
+  html[data-matter-native]
+    [data-matter-usage-skeleton]
+    [data-matter-usage-chart]
+    > :last-child
+    > :first-child::before,
+  html[data-matter-native]
+    [data-matter-usage-skeleton]
+    [data-matter-usage-chart]
+    > :last-child
+    > :first-child::after,
+  html[data-matter-native]
+    [data-matter-usage-skeleton]
+    [data-matter-usage-section="breakdown"]
+    > [data-slot]::before {
+    animation: var(--animate-skeleton);
+  }
+}
+@container matter-usage-page (width >= 46rem) {
+  html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-headline] {
+    align-self: stretch;
+  }
+  /* A second share cell may load beside the first, so the bar stops short of its divider. */
+  html[data-matter-native]
+    [data-matter-usage-skeleton]
+    [data-matter-usage-section="shares"]
+    [data-slot]:nth-child(2) {
+    width: calc(50% - var(--mla-usage-gap) / 2 - var(--mla-usage-inset) - 1px);
+  }
+}
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-totals] span {
+  color: var(--foreground);
+  font-size: 13px;
+}
+/* A figure's 19.5px line (13px at 1.5). */
+html[data-matter-native] [data-matter-usage-skeleton] [data-matter-usage-totals] [data-slot] {
+  height: 11px;
+  margin-block: 4.25px;
+}
+/* A share cell: its title's line, the bar, then two legend lines. */
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-section="shares"]
+  [data-slot]:first-child {
+  height: 12px;
+  margin-block: 4px 1px;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-section="shares"]
+  [data-slot]:last-child {
+  width: 100%;
+  height: 36px;
+  border-radius: 0;
+  mask:
+    var(--mla-usage-pill) 0 3px / min(18rem, 64%) 10px no-repeat,
+    var(--mla-usage-pill) 0 23px / min(8rem, 30%) 10px no-repeat;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-section="breakdown"]
+  > :first-child
+  > [data-slot] {
+  width: 105px;
+  height: 26px;
+}
+/* Breakdown's table: a 32px header row and 48px rows split by hairlines inset to the text, each
+   row a rank, a model with its share line, and the Cost, Share and Tokens columns. The card stays
+   still; only its bars breathe. */
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-section="breakdown"]
+  > [data-slot] {
+  position: relative;
+  height: 178px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background-color: var(--mla-card);
+  background-image:
+    linear-gradient(var(--mla-line), var(--mla-line)),
+    linear-gradient(var(--mla-line), var(--mla-line)),
+    linear-gradient(var(--mla-line), var(--mla-line));
+  background-position:
+    16px 31px,
+    16px 80px,
+    16px 128px;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 32px) 1px;
+  box-shadow: var(--mla-card-shadow);
+  animation: none;
+}
+html[data-matter-native]
+  [data-matter-usage-skeleton]
+  [data-matter-usage-section="breakdown"]
+  > [data-slot]::before {
+  position: absolute;
+  inset: 0;
+  background: var(--mla-usage-skeleton);
+  mask:
+    var(--mla-usage-pill) left 16px top 12px / 56px 8px no-repeat,
+    var(--mla-usage-pill) right 150px top 12px / 26px 8px no-repeat,
+    var(--mla-usage-pill) right 82px top 12px / 32px 8px no-repeat,
+    var(--mla-usage-pill) right 16px top 12px / 38px 8px no-repeat,
+    var(--mla-usage-pill) left 16px top 48px / 8px 9px no-repeat,
+    var(--mla-usage-dot) left 36px top 45px / 14px 14px no-repeat,
+    var(--mla-usage-pill) left 58px top 46px / 30% 11px no-repeat,
+    var(--mla-usage-pill) left 36px top 68px / 28% 2px no-repeat,
+    var(--mla-usage-pill) right 150px top 46px / 52px 11px no-repeat,
+    var(--mla-usage-pill) right 82px top 46px / 40px 11px no-repeat,
+    var(--mla-usage-pill) right 16px top 46px / 40px 11px no-repeat,
+    var(--mla-usage-pill) left 16px top 96px / 8px 9px no-repeat,
+    var(--mla-usage-dot) left 36px top 93px / 14px 14px no-repeat,
+    var(--mla-usage-pill) left 58px top 94px / 22% 11px no-repeat,
+    var(--mla-usage-pill) left 36px top 116px / 12% 2px no-repeat,
+    var(--mla-usage-pill) right 150px top 94px / 52px 11px no-repeat,
+    var(--mla-usage-pill) right 82px top 94px / 40px 11px no-repeat,
+    var(--mla-usage-pill) right 16px top 94px / 40px 11px no-repeat,
+    var(--mla-usage-pill) left 16px top 144px / 8px 9px no-repeat,
+    var(--mla-usage-dot) left 36px top 141px / 14px 14px no-repeat,
+    var(--mla-usage-pill) left 58px top 142px / 26% 11px no-repeat,
+    var(--mla-usage-pill) left 36px top 164px / 4% 2px no-repeat,
+    var(--mla-usage-pill) right 150px top 142px / 52px 11px no-repeat,
+    var(--mla-usage-pill) right 82px top 142px / 40px 11px no-repeat,
+    var(--mla-usage-pill) right 16px top 142px / 40px 11px no-repeat;
+  content: "";
+}
+
+/* ---------- Project settings ---------- */
+
+/* A section without a visible title marks its group as the scroll target, so native-mac.css's
+   title-row inset (2px) caught the group too and put its rows 2px in from every other group's. */
+html[data-matter-native]
+  [data-mla-settings]
+  section
+  > [data-slot="settings-group"][data-settings-scroll-target] {
+  padding-inline: 0;
+}
+/* A note inside a group reads as the group's footnote, in the rows' description type; an empty
+   list says so in the row title's place. */
+html[data-matter-native] [data-mla-settings] [data-matter-group-note] {
+  padding: 10px 14px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html[data-matter-native] [data-mla-settings] [data-matter-group-note="empty"] {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Custom prices: the rate fields set values and placeholders ("0.00", "Input rate") in the
+   interface face with tabular figures, as the row's model and mapping fields are, instead of
+   mixing a monospace field into a sans row. */
+html[data-matter-native] [data-matter-price] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}

@@ -123,9 +123,9 @@ function ProjectIconPickerBody({
           <T>Choose an icon, emoji, or monogram.</T>
         </DialogDescription>
       </DialogHeader>
-      <DialogPanel className="flex min-h-0 flex-col">
+      <DialogPanel data-mns-icon-picker="" className="flex min-h-0 flex-col">
         <ToggleGroup
-          aria-label={gt("Icon type")}
+          aria-label={gt`Icon type`}
           variant="segmented"
           value={[mode]}
           onValueChange={(next) => {
@@ -145,11 +145,11 @@ function ProjectIconPickerBody({
         </ToggleGroup>
 
         {mode !== "emoji" ? (
-          <div>
+          <div data-mns-icon-colors="">
             <div className="mb-2 text-xs font-medium text-muted-foreground">
               <T>Color</T>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={gt("Icon color")}>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={gt`Icon color`}>
               {PROJECT_ICON_COLORS.map((option) => (
                 <button
                   key={option.value}
@@ -176,8 +176,8 @@ function ProjectIconPickerBody({
               type="text"
               role="searchbox"
               value={query}
-              aria-label={gt("Search Lucide icons")}
-              placeholder={gt("Search all Lucide icons")}
+              aria-label={gt`Search Lucide icons`}
+              placeholder={gt`Search all Lucide icons`}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (
@@ -193,7 +193,7 @@ function ProjectIconPickerBody({
             />
             {/* A fixed height keeps the centered dialog still as results change; the wrapper
                 sizes it because ScrollArea's own `size-full` beats a height class. */}
-            <div className="h-64">
+            <div data-mns-icon-well="" className="h-64">
               <ScrollArea scrollFade>
                 {icons.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted-foreground">
@@ -248,7 +248,7 @@ function ProjectIconPickerBody({
           </div>
         ) : (
           <>
-            <ScrollArea scrollFade className="max-h-64">
+            <ScrollArea data-mns-icon-well="" scrollFade className="max-h-64">
               <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
                 {PROJECT_EMOJIS.map((option) => (
                   <button
@@ -273,8 +273,8 @@ function ProjectIconPickerBody({
               </div>
               <Input
                 value={customEmoji}
-                aria-label={gt("Custom emoji")}
-                placeholder={gt("Paste an emoji")}
+                aria-label={gt`Custom emoji`}
+                placeholder={gt`Paste an emoji`}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   setCustomEmoji(value);
@@ -287,7 +287,7 @@ function ProjectIconPickerBody({
         )}
       </DialogPanel>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button data-mns-cancel="" variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button onClick={save} disabled={mode === "monogram" && !validMonogram}>

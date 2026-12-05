@@ -429,7 +429,7 @@ function settledAtMs(item: MatterThreadItem): number {
 }
 
 /** Pinned threads in upstream's pin order (the one a drag sets), newest pins first when unkeyed. */
-export function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): T[] {
+function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): T[] {
   return sortPinnedThreadsByOrderKey(
     items.map((item) => ({
       id: item.ref.threadId,

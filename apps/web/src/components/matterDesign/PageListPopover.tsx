@@ -110,14 +110,14 @@ export function PageListPopover({
       <MenuPopup align="start" className="w-56">
         <div className="flex h-7 items-center justify-between ps-2">
           <span id={headingId} className="text-xs font-medium text-muted-foreground">
-            {gt("Pages")}
+            {gt`Pages`}
           </span>
           {!readOnly && (
             <Tooltip>
               <TooltipTrigger
                 render={
                   <MenuItem
-                    aria-label={gt("Add page")}
+                    aria-label={gt`Add page`}
                     closeOnClick={false}
                     disabled={!canAdd}
                     onClick={() =>
@@ -130,7 +130,7 @@ export function PageListPopover({
               >
                 <PlusIcon className="size-3.5" />
               </TooltipTrigger>
-              <TooltipPopup side="top">{gt("Add page")}</TooltipPopup>
+              <TooltipPopup side="top">{gt`Add page`}</TooltipPopup>
             </Tooltip>
           )}
         </div>
@@ -155,7 +155,7 @@ export function PageListPopover({
                   <CanvasPageGlyph icon={page.icon} className={MENU_ICON_CLASS_NAME} />
                   <TreeRowRenameInput
                     defaultValue={page.title}
-                    label={gt("Rename page")}
+                    label={gt`Rename page`}
                     maxLength={maxTitleLength}
                     onCancel={() => setRenamingId(null)}
                     onCommit={(value) => {
@@ -202,16 +202,16 @@ export function PageListPopover({
                   <span className="hidden shrink-0 items-center group-hover/page-row:flex group-data-highlighted/page-row:flex">
                     <IconButton
                       size="icon-micro"
-                      label={gt("Rename page")}
-                      tooltip={gt("Rename page")}
+                      label={gt`Rename page`}
+                      tooltip={gt`Rename page`}
                       {...rowAction(() => startRename(page.id))}
                     >
                       <PencilIcon className="size-3" />
                     </IconButton>
                     <IconButton
                       size="icon-micro"
-                      label={gt("Delete page")}
-                      tooltip={gt("Delete page")}
+                      label={gt`Delete page`}
+                      tooltip={gt`Delete page`}
                       disabled={!canDelete}
                       {...rowAction(() => onDelete(page.id))}
                     >
@@ -225,7 +225,7 @@ export function PageListPopover({
         </MenuGroup>
         {!readOnly && (
           <p className="px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground">
-            {gt("Double-click a page to rename")}
+            {gt`Double-click a page to rename`}
           </p>
         )}
       </MenuPopup>

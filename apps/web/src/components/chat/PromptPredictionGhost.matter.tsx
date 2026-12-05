@@ -40,7 +40,7 @@ function PredictionGhostText(props: { readonly text: string; readonly onAccept: 
     <button
       type="button"
       tabIndex={-1}
-      aria-label={gt("Use suggested prompt")}
+      aria-label={gt`Use suggested prompt`}
       data-matter-prediction-chip=""
       className={cn(
         "pointer-events-auto relative inline-flex cursor-pointer rounded align-[1px] [&:hover_kbd]:text-foreground",
@@ -54,7 +54,7 @@ function PredictionGhostText(props: { readonly text: string; readonly onAccept: 
       <Kbd variant="outline">
         {hasFinePointer
           ? "⇥ Tab"
-          : gt("Use", { $context: "button, fills the suggested message into the composer" })}
+          : gt({ context: "button, fills the suggested message into the composer" })`Use`}
       </Kbd>
     </button>
   );

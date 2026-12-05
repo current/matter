@@ -28,15 +28,15 @@ const MODE_SLASH_COPY = {
 
 export const MATTER_INTERACTION_MODE_COPY = {
   default: {
-    label: msg("Default", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Default`,
     description: msg("Normal interactive coding"),
   },
   plan: {
-    label: msg("Plan", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Plan`,
     description: msg("Research, ask questions, and propose a step-by-step plan before editing"),
   },
   goal: {
-    label: msg("Goal", { $context: "composer interaction mode" }),
+    label: msg({ context: "composer interaction mode" })`Goal`,
     description: msg("Autonomous end-to-end execution until verified complete"),
   },
 } as const;

@@ -1,0 +1,222 @@
+/* Native Mac: the subagent surfaces upstream still drew, scoped under html[data-matter-native].
+   The subagent rows themselves are Matter's (chat-worklog.css); this file brings their hover card,
+   the Subagent work dialog and the inline transcript of a provider-native subagent into the same
+   language: the kit's status pill, grouped inset lists, work rows and recessed wells. */
+
+/* ---------- Hover card: status first, as a kit pill; the latest step as its footer ---------- */
+
+/* A subagent's title is its task, often a sentence: two lines before it truncates. */
+html[data-matter-native]
+  [data-slot="thread-hover-card"]:has([data-matter-subagent-hc])
+  > :first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* What the card is asked about first: the state and how long, then who runs it and where. */
+html[data-matter-native] [data-matter-subagent-hc="status"] {
+  order: -1;
+  color: var(--mla-ink-3);
+}
+/* The pill (native-messages.css) carries a dot; the upstream glyph would say it twice. */
+html[data-matter-native] [data-matter-subagent-hc="status"] > [data-matter-status] > svg {
+  display: none;
+}
+/* The Timeline rail's tones: working reads green, a finished agent goes quiet. */
+html[data-matter-native]
+  [data-matter-subagent-hc]
+  :is(
+    [data-matter-status="running"],
+    [data-matter-status="in_progress"],
+    [data-matter-status="pending"],
+    [data-matter-status="waiting"]
+  ) {
+  --mk-pill: var(--mk-success);
+}
+html[data-matter-native] [data-matter-subagent-hc="model"] {
+  color: var(--mla-ink-2);
+}
+/* The latest step or result closes the card under a hairline, like a thread card's PR footer. */
+html[data-matter-native] [data-matter-subagent-hc="step"] {
+  margin-top: 1px;
+  padding-top: 7px;
+  box-shadow: inset 0 1px var(--mla-line);
+  color: var(--mla-ink-2);
+}
+html[data-matter-native] [data-matter-subagent-hc="step"] > svg {
+  display: none;
+}
+
+/* ---------- Subagent work dialog: one grouped inset list per child ---------- */
+
+html[data-matter-native] {
+  /* A group's text inset; its rows' glyphs and its section header share that edge too. */
+  --mnsa-x: 12px;
+  /* A work row's 2px inset plus its glyph's lane padding: where the glyph itself starts. */
+  --mnsa-glyph: calc(2px + var(--mnl-lane-pad));
+}
+
+html[data-matter-native] [data-matter-child-work] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-matter-native] [data-matter-child-work] + [data-matter-child-work] {
+  margin-top: 18px;
+}
+/* Settings' section header, on the group's text edge (past its 1px border). */
+html[data-matter-native] [data-matter-child-work-label] {
+  padding-inline: calc(var(--mnsa-x) + 1px);
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-child-work-group] {
+  min-width: 0;
+  padding-block: 4px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 10px;
+  background: var(--mnpa-group);
+  box-shadow: var(--mla-card-shadow);
+}
+html[data-matter-native] :is([data-matter-child-work-prompt], [data-matter-child-work-note]) {
+  padding: 4px var(--mnsa-x);
+}
+html[data-matter-native] [data-matter-child-work-prompt] {
+  color: var(--mla-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+html[data-matter-native] [data-matter-child-work-note] {
+  color: var(--mla-ink-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+/* Each block after the first opens on a hairline that runs between the text edges; a note stays
+   with the brief above it. */
+html[data-matter-native] [data-matter-child-work-group] > * + :not([data-matter-child-work-note]) {
+  margin-top: 4px;
+  padding-top: 8px;
+  background: linear-gradient(var(--mla-line), var(--mla-line)) top center /
+    calc(100% - 2 * var(--mnsa-x)) 1px no-repeat;
+}
+html[data-matter-native] [data-matter-child-work-group] > :last-child {
+  padding-bottom: 4px;
+}
+html[data-matter-native] [data-matter-child-work-group] > [data-matter-child-work-note] {
+  margin-top: -4px;
+}
+/* The rows' last message ends on the group's inset, not the inline feed's spacing. */
+html[data-matter-native] [data-matter-child-work-rows] [data-matter-child-work-message]:last-child {
+  margin-bottom: 0;
+}
+/* Glyphs on the text edge. The rows' insets match, so a focused row's ring sits evenly; the
+   chevron takes the glyph's lane padding back to end on the text edge's mirror. */
+html[data-matter-native] [data-matter-child-work-rows] {
+  padding-inline: calc(var(--mnsa-x) - var(--mnsa-glyph));
+}
+/* In a bordered group the work log's hover-only chevron would leave its slot as a gap at the
+   right edge, so a disclosure row shows it at rest, like a source list's. */
+html[data-matter-native] [data-matter-child-work-rows] [data-matter-wl-chevron] {
+  margin-inline-end: var(--mnl-lane-pad);
+  opacity: 1;
+  color: var(--mla-ink-3);
+}
+
+/* Loading, empty and failed reads: a panel-scale ContentUnavailableView (native-files.css). */
+html[data-matter-native] [data-matter-child-work-state] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-block: 28px;
+  color: var(--mla-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+html[data-matter-native]
+  :is([data-matter-child-work-state="empty"], [data-matter-child-work-state="error"])::before {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  background: var(--mk-faint);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-alert) center / contain no-repeat;
+  mask: var(--mnf-glyph-alert) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-child-work-state="error"] {
+  color: var(--mla-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-child-work-state="error"]::before {
+  background: var(--destructive);
+}
+
+/* ---------- Inline transcript: the chat's own work log ---------- */
+
+/* The section header is a work row: its glyph in the rows' glyph lane, its label on their text
+   rail, and no rule under it. */
+html[data-matter-native] [data-matter-child-work-header] {
+  padding-bottom: 0;
+  padding-inline-start: var(--mnsa-glyph);
+  border-bottom: 0;
+}
+html[data-matter-native] [data-matter-child-work-title] {
+  gap: calc(var(--mnl-lane-pad) + 6px);
+}
+/* A child's role and brief, and the list's notes, start where the rows' glyphs do. */
+html[data-matter-native]
+  :is([data-matter-child-work-heading], [data-matter-child-work-inline-note]) {
+  padding-inline: var(--mnsa-glyph) 0;
+}
+html[data-matter-native] [data-matter-child-work-heading] > h3 {
+  color: var(--mla-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The subagent's own words read as assistant prose on the rows' text rail, not a boxed note. */
+html[data-matter-native] [data-matter-child-work-message] {
+  margin-block: 4px 8px;
+  padding: 0 0 0 var(--mnl-text);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--mla-ink);
+}
+/* A tool's input and output: the work log's recessed wells (native-worklog.css). */
+html[data-matter-native] [data-matter-child-work-well] {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+  font-size: var(--font-size-code, var(--text-2xs));
+  line-height: 1.5;
+}
+/* A failed read is a work row too: the alert glyph on the rows' glyph lane, the reason (keeping
+   its red) on their text rail, Refresh at the end. */
+html[data-matter-native] [data-matter-child-work-error] {
+  gap: calc(var(--mnl-lane-pad) + 6px);
+  padding: 0 0 0 var(--mnsa-glyph);
+  border: 0;
+  background: none;
+}
+html[data-matter-native] [data-matter-child-work-error]::before {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background: var(--destructive);
+  content: "";
+  -webkit-mask: var(--mnf-glyph-alert) center / contain no-repeat;
+  mask: var(--mnf-glyph-alert) center / contain no-repeat;
+}
+html[data-matter-native] [data-matter-child-work-error] > span {
+  flex: 1;
+}
