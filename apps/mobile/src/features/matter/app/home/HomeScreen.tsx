@@ -1,5 +1,5 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   createContext,
   use,
@@ -18,7 +18,9 @@ import {
 import Animated, {
   Easing,
   interpolate,
+  LayoutAnimationConfig,
   runOnJS,
+  runOnUI,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -32,10 +34,11 @@ import { createV5StackNavigator } from "../../../../native/createV5StackNavigato
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
+import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
-import { handOffComposerFocus } from "../composer/composerFocusHandoff";
+import { afterComposerFocusHandoff, handOffComposerFocus } from "../composer/composerFocusHandoff";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { chatKey } from "../navigation/chatPlacement";
 import type { ChatParams } from "../navigation/matterRoutes";
@@ -43,6 +46,7 @@ import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
+import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
@@ -57,8 +61,11 @@ const CARD_TUCK = Platform.OS === "ios" && !Platform.isPad ? 9 : 0;
 const CREATE_WAIT_MS = 1000;
 /** The composer's height when Home last laid out, so Home coming back centres its greeting at once. */
 let lastComposerHeight = 0;
-/** Home fades out over a chat opening in its place once the chat has drawn, or after this long. */
-const HOME_LEAVE_LIMIT_MS = 700;
+/**
+ * Home fades out over a chat opening in its place once the chat has drawn and its field has the
+ * keyboard, or after this long: a chat opening cold can take most of a second to mount.
+ */
+const HOME_LEAVE_LIMIT_MS = 1500;
 const HOME_FADE_MS = 220;
 /** The chat's bar changes as the fade starts, so the page starts changing at once too. */
 const HOME_FADE_EASING = Easing.out(Easing.quad);
@@ -204,7 +211,10 @@ function HomeContent() {
   );
 }
 
-/** Home over the chat taking its place, fading out once the chat's first page has drawn. */
+/**
+ * Home over the chat taking its place, fading out once the chat has drawn and its field has the
+ * keyboard.
+ */
 function HomeLayer(props: {
   readonly leaving: ChatParams | null;
   readonly fading: boolean;
@@ -214,41 +224,86 @@ function HomeLayer(props: {
 }) {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
+  const drawerOffset = useShellChrome().drawer?.offset ?? null;
   const { leaving } = props;
   const environmentId = leaving?.environmentId ?? null;
   const threadId = leaving?.threadId ?? null;
   const fade = useEffectEvent(() => props.onFade());
   const left = useEffectEvent(() => props.onLeft());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the chat's first native draw, then fades on the UI thread
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the chat's first native draw and keyboard handoff, then fades on the UI thread
   useLayoutEffect(() => {
     if (environmentId === null || threadId === null) {
       opacity.set(1);
       return;
     }
-    return afterChatPageDrawn(
+    // Home's field holds the keyboard until the chat's has mounted to take it.
+    let started = false;
+    let cancelDrawn = () => {};
+    let cancelFocus = () => {};
+    const cancel = () => {
+      started = true;
+      cancelDrawn();
+      cancelFocus();
+      clearTimeout(limit);
+    };
+    const start = () => {
+      if (started) return;
+      cancel();
+      // Under the open drawer the page swaps as its slide starts, as a drawer's page does: a fade
+      // would show both pages over the sliding strip.
+      if (reduced || (drawerOffset !== null && drawerOffset.get() > 0.5)) {
+        opacity.set(0);
+        return left();
+      }
+      // The chat's bar goes up first, while Home still covers the page: its items take the UI
+      // thread a few frames to mount, which would hold a fade already under way and then cut it.
+      fade();
+    };
+    const limit = setTimeout(start, HOME_LEAVE_LIMIT_MS);
+    cancelDrawn = afterChatPageDrawn(
       chatOpeningKey(environmentId, threadId),
       () => {
-        if (reduced) return left();
-        fade();
-        opacity.set(
-          withTiming(0, { duration: HOME_FADE_MS, easing: HOME_FADE_EASING }, (finished) => {
-            if (finished) runOnJS(left)();
-          }),
+        cancelFocus = afterComposerFocusHandoff(
+          scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+          start,
         );
       },
       HOME_LEAVE_LIMIT_MS,
     );
-  }, [environmentId, threadId, reduced, opacity]);
+    return cancel;
+  }, [environmentId, threadId, reduced, opacity, drawerOffset]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the fade on the UI thread once the commit that put up the chat's bar has mounted
+  useLayoutEffect(() => {
+    if (!props.fading) return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => {
+          opacity.set(
+            withSteadyClock(
+              withTiming(0, { duration: HOME_FADE_MS, easing: HOME_FADE_EASING }, (finished) => {
+                if (finished) runOnJS(left)();
+              }),
+            ),
+          );
+        });
+      })(),
+    );
+  }, [props.fading, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
-    <Animated.View
-      // Home keeps its touches until it fades: "none" turns off interaction under it, which
-      // resigns its field before the chat's can take the keyboard.
-      pointerEvents={props.fading ? "none" : "auto"}
-      style={[StyleSheet.absoluteFill, style]}
-    >
-      {props.children}
-    </Animated.View>
+    // Home goes at once when it has left: a control's own exit morph would keep its ancestors, the
+    // composer's circle among them, drawn over the chat until the morph ends.
+    <LayoutAnimationConfig skipExiting>
+      <Animated.View
+        // Home keeps its touches until it fades: "none" turns off interaction under it, which
+        // resigns its field before the chat's can take the keyboard.
+        pointerEvents={props.fading ? "none" : "auto"}
+        style={[StyleSheet.absoluteFill, style]}
+      >
+        {props.children}
+      </Animated.View>
+    </LayoutAnimationConfig>
   );
 }
 

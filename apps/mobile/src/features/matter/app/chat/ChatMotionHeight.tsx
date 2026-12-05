@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { StyleSheet, View, useColorScheme, type LayoutChangeEvent } from "react-native";
+import { PixelRatio, StyleSheet, View, useColorScheme, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -33,6 +33,16 @@ import { CHAT_GROUND_RGB } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
 
 const NOT_MEASURED = -1;
+const PIXEL_RATIO = PixelRatio.get();
+
+/**
+ * A content height up to the next device pixel. Rows that open free already lay out on the pixel
+ * grid, so holding that height once the chat settles moves nothing; whole points would.
+ */
+function pixelCeil(height: number): number {
+  "worklet";
+  return Math.ceil(height * PIXEL_RATIO - 0.01) / PIXEL_RATIO;
+}
 /** How long a leaving shell's content takes to fade while its height springs shut. */
 const FADE_OUT_MS = 160;
 /** How far a moving shell's edge fades its content into the page, so no line is cut sharp. */
@@ -363,7 +373,7 @@ export function ChatShell(props: {
       if (!settled || motion.height.get() !== NOT_MEASURED) return;
       const box = measure(contentRef);
       if (box === null) return;
-      const height = Math.ceil(box.height);
+      const height = pixelCeil(box.height);
       content.set(height);
       goal.set(height);
       motion.height.set(height);
@@ -464,7 +474,7 @@ export function ChatShell(props: {
         if (content.get() === NOT_MEASURED) {
           const box = measure(contentRef);
           if (box === null) return;
-          content.set(Math.ceil(box.height));
+          content.set(pixelCeil(box.height));
         } else if (!changed) {
           return;
         }
@@ -474,7 +484,7 @@ export function ChatShell(props: {
   }, [open, content, target, contentRef, settle]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
-    const natural = Math.ceil(event.nativeEvent.layout.height);
+    const natural = pixelCeil(event.nativeEvent.layout.height);
     const start = () =>
       runOnUI((measured: number) => {
         "worklet";

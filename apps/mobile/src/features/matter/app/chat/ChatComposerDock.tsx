@@ -1,5 +1,7 @@
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useState } from "react";
 import {
@@ -27,6 +29,7 @@ import { useEnvironmentScope } from "../../../../state/session";
 import { threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useSelectedThreadRequests } from "../../../../state/use-selected-thread-requests";
+import { useSelectedThreadPendingRequests } from "../../../../state/use-thread-detail";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { MatterMergeSettlePrompt } from "../../merge/MatterMergeSettlePrompt.matter";
 import { PendingApprovalCard } from "../../../threads/PendingApprovalCard";
@@ -37,6 +40,7 @@ import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
+import { composerRestPadding } from "../composer/ComposerCard";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { CHAT_GROUND_RGB } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
@@ -49,10 +53,36 @@ let composerHeight: number | null = null;
 
 /**
  * The dock height a chat opens with, before the dock measures itself: the chat's own last one,
- * else the composer's alone, else `estimate`. The transcript leaves this much room at its end.
+ * else `questionRoom` while a question hides the composer, else the composer's alone, else
+ * `estimate`. The transcript leaves this much room at its end.
  */
-export function openingDockHeight(threadKey: string, estimate: number): number {
-  return dockHeights.get(threadKey) ?? composerHeight ?? estimate;
+export function openingDockHeight(
+  threadKey: string,
+  estimate: number,
+  questionRoom: number | null,
+): number {
+  return dockHeights.get(threadKey) ?? questionRoom ?? composerHeight ?? estimate;
+}
+
+/**
+ * The question card answers in the transcript. Its typed answer or Skip is the way out; a
+ * question with neither keeps the composer, whose Stop is then the only way out.
+ */
+function questionHidesComposer(question: ThreadPendingUserInput | null): boolean {
+  return (
+    question !== null &&
+    (question.dismissible || question.questions.some((entry) => entry.allowCustomAnswer !== false))
+  );
+}
+
+/**
+ * Whether a question hides the composer. Until the thread's requests load, which on a cold open
+ * can come after the first page draws, its shell says whether a question holds it. Secret and
+ * link cards count as input there but keep the composer.
+ */
+export function shellAwaitsQuestion(shell: EnvironmentThreadShell | null): boolean {
+  const request = shell?.source.pendingRuntimeRequest;
+  return request?.kind === "user_input" && request.userOnly !== true;
 }
 
 /** Home's composer is the dock's, empty: its first height stands in until a chat's dock lays out. */
@@ -83,6 +113,7 @@ export function ChatComposerDock(props: {
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const requests = useSelectedThreadRequests();
+  const pendingRequests = useSelectedThreadPendingRequests();
   const shell = useQuietThreadShell(thread);
   const serverConfig = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig ?? null;
   const turnSubagents = useThreadTurnSubagents(thread);
@@ -101,12 +132,8 @@ export function ChatComposerDock(props: {
   const activeApproval = requests.activePendingApproval;
   const activeUserInput = requests.activePendingUserInput;
   const handedOff = threadHandoffClosesComposer(shell.handoff);
-  // The question card answers in the transcript. Its typed answer or Skip is the way out; a
-  // question with neither keeps the composer, whose Stop is then the only way out.
   const questionHasExit =
-    activeUserInput !== null &&
-    (activeUserInput.dismissible ||
-      activeUserInput.questions.some((question) => question.allowCustomAnswer !== false));
+    pendingRequests === null ? shellAwaitsQuestion(shell) : questionHidesComposer(activeUserInput);
   const composerHidden = questionHasExit || handedOff;
 
   const stopThread = () => {
@@ -219,7 +246,7 @@ export function ChatComposerDock(props: {
           />
           <View
             onLayout={(event) => {
-              composerHeight = event.nativeEvent.layout.height;
+              if (!composerHidden) composerHeight = event.nativeEvent.layout.height;
             }}
           >
             {composerHidden ? null : <ComposerBackdrop />}
@@ -231,6 +258,11 @@ export function ChatComposerDock(props: {
               onSent={() => props.scrollMessageToEnd({ animated: !reduced })}
             />
           </View>
+          {questionHasExit && !handedOff ? (
+            // The question answers in the transcript, whose end keeps the composer's gap to the
+            // screen's edge, clear of the home indicator.
+            <View style={{ height: composerRestPadding(composerBottomInset) }} />
+          ) : null}
         </View>
       </View>
     </KeyboardStickyView>

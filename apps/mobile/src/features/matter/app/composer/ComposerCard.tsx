@@ -141,6 +141,13 @@ export function ComposerCard(props: {
   );
 }
 
+/** The card's gap to the screen's bottom edge without the keyboard, for a bottom inset. */
+export function composerRestPadding(inset: number): number {
+  return Platform.OS === "ios" && !Platform.isPad
+    ? Math.max(12, inset - HOME_INDICATOR_TUCK)
+    : inset;
+}
+
 /**
  * The card's gap to the screen's bottom edge. The dock moves with the keyboard and lands it the
  * bottom inset over the keyboard, so the padding grows by that inset with the keyboard's progress
@@ -149,8 +156,7 @@ export function ComposerCard(props: {
 function useCardBottomPadding() {
   const inset = useComposerBottomInset();
   const keyboard = useReanimatedKeyboardAnimation();
-  const closed =
-    Platform.OS === "ios" && !Platform.isPad ? Math.max(12, inset - HOME_INDICATOR_TUCK) : inset;
+  const closed = composerRestPadding(inset);
   const opened = inset + KEYBOARD_GAP;
   return useAnimatedStyle(() => ({
     paddingBottom: closed + (opened - closed) * keyboard.progress.value,

@@ -1,8 +1,10 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { runOnJS, runOnUI } from "react-native-reanimated";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import { NewTaskFlowProvider } from "../../../threads/new-task-flow-provider";
+import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useMatterComposerPrediction } from "../../predictions/useMatterComposerPrediction";
 import { ComposerCard } from "./ComposerCard";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
@@ -73,8 +75,15 @@ function ThreadComposerBody(
   const [autoFocus, setAutoFocus] = useState(() => isComposerFocusHandedOff(threadKey));
   // The field shown again after a question is a new one, and must not take the keyboard.
   if (autoFocus && props.hidden) setAutoFocus(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one handoff per send, read as the field mounts
-  useEffect(() => clearComposerFocusHandoff(threadKey), [threadKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one handoff per send, settled once UIKit has mounted the field (Home holds the keyboard until then)
+  useLayoutEffect(() => {
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(clearComposerFocusHandoff)(threadKey));
+      })(),
+    );
+  }, [threadKey]);
   const controller = useComposerController({
     source,
     thread,
