@@ -23,7 +23,9 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
     sliding && visible !== undefined ? { width: visible.get() } : { width: "100%" },
   );
   const width = slide?.width ?? 0;
-  // Only the content moves: a transform on the page itself would drop the bar's items.
+  // Only the content moves: a transform on the page itself would drop the bar's items. It stays
+  // attached at rest, so a slide a posture change cuts short writes its 0: Reanimated leaves a
+  // detached style's last value on the view.
   const ride = useAnimatedStyle(() => ({
     transform: [
       {
@@ -33,7 +35,7 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   }));
   return (
     <Animated.View style={[styles.fill, sliding ? styles.clip : null, clip]}>
-      <Animated.View style={sliding ? [styles.trailing, { width }, ride] : styles.fill}>
+      <Animated.View style={sliding ? [styles.trailing, { width }, ride] : [styles.fill, ride]}>
         {children}
       </Animated.View>
     </Animated.View>
