@@ -1,3 +1,4 @@
+import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
 import {
   CommandId,
   MessageId,
@@ -232,6 +233,7 @@ interface ScheduledTaskRow {
   readonly schedule_json: string;
   readonly project_id: string;
   readonly thread_id: string | null;
+  readonly bot_id: string | null;
   readonly thread_mode: string;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
@@ -425,6 +427,7 @@ const decodeRow = Effect.fnUntraced(
       schedule,
       projectId: row.project_id,
       threadId: row.thread_id,
+      ...(row.bot_id ? { botId: row.bot_id } : {}),
       threadMode: row.thread_mode,
       workspaceStrategy,
       modelSelection,
@@ -496,6 +499,7 @@ export const layer = Layer.effect(
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+    const botRoutines = yield* makeRoutineAccess;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
@@ -563,6 +567,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
+        bot_id,
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -605,6 +610,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
+        bot_id,
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -685,7 +691,8 @@ export const layer = Layer.effect(
           schedule_json,
           project_id,
           thread_id,
-          thread_mode,
+          bot_id,
+        thread_mode,
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
@@ -710,6 +717,7 @@ export const layer = Layer.effect(
           ${JSON.stringify(task.schedule)},
           ${task.projectId},
           ${task.threadId},
+          ${task.botId ?? null},
           ${scheduledTaskThreadMode(task)},
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
@@ -742,6 +750,7 @@ export const layer = Layer.effect(
             WHEN excluded.project_id != scheduled_tasks.project_id THEN excluded.thread_id
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
+          bot_id = excluded.bot_id,
           thread_mode = excluded.thread_mode,
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
@@ -1077,6 +1086,24 @@ export const layer = Layer.effect(
         ) {
           return { task: active, threadId: null, dispatchFailed: false };
         }
+        const { park, modelSelection: botModelSelection } = yield* botRoutines
+          .check(active, DateTime.toEpochMillis(startedAt))
+          .pipe(
+            Effect.mapError((cause) =>
+              taskError("Could not check bot usage.", { taskId: active.id, cause }),
+            ),
+          );
+        if (park) {
+          if (webhook) return yield* new WebhookDeliverySkipped({ reason: park.reason });
+          if (trigger === "manual") return yield* taskError(park.reason, { taskId: active.id });
+          yield* sql`UPDATE scheduled_tasks SET next_run_at=${park.until} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt}`.pipe(
+            Effect.mapError((cause) =>
+              taskError("Could not park bot routine.", { taskId: active.id, cause }),
+            ),
+          );
+          yield* notifyChanged;
+          return { task: active, threadId: null, dispatchFailed: false };
+        }
         // A thread that stays busy would otherwise collect one copy of the
         // prompt per interval. A failed read falls through to the normal send.
         if (
@@ -1154,6 +1181,7 @@ export const layer = Layer.effect(
               threadId,
               messageId,
               scheduledTaskId: active.id,
+              ...(botModelSelection && { modelSelection: botModelSelection }),
               text: prompt,
               attachments: [],
               mode: "queue",
@@ -1571,7 +1599,13 @@ export const layer = Layer.effect(
       // keep their run history, and so real load failures propagate instead
       // of silently resetting an existing row.
       const existingTask = yield* findTask(id);
-      const threadMode = resolveThreadMode(input, existingTask);
+      const botId = input.botId === undefined ? existingTask?.botId : input.botId;
+      const botThread = botId
+        ? yield* botRoutines
+            .bind(botId)
+            .pipe(Effect.mapError((reason) => taskError(reason, { taskId: id })))
+        : null;
+      const threadMode = botThread ? "continue" : resolveThreadMode(input, existingTask);
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
       // A bound thread belongs to its project, so moving the task leaves it for a new one.
@@ -1579,9 +1613,14 @@ export const layer = Layer.effect(
         existingTask !== null &&
         existingTask.projectId !== input.projectId &&
         keptThreadId === existingTask.threadId;
-      const threadId = threadMode === "new_thread" || movedOffThread ? null : keptThreadId;
+      const threadId =
+        botThread ?? (threadMode === "new_thread" || movedOffThread ? null : keptThreadId);
       // An unchanged destination is not rechecked, so a task on an archived thread stays editable.
-      if (threadId !== null && threadId !== existingTask?.threadId) {
+      if (
+        threadId !== null &&
+        (threadId !== existingTask?.threadId ||
+          (botThread && existingTask?.projectId !== input.projectId))
+      ) {
         yield* requireDestinationThread(threadId, input.projectId, id);
       }
       // Refused on save rather than at run time; a disabled task can still be saved, so one
@@ -1682,6 +1721,7 @@ export const layer = Layer.effect(
         projectId: input.projectId,
         threadId,
         threadMode,
+        ...(botId ? { botId } : {}),
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,

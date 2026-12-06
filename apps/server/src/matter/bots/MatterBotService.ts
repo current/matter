@@ -1,0 +1,204 @@
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import * as DateTime from "effect/DateTime";
+import {
+  CommandId,
+  MessageId,
+  ThreadId,
+  type MatterBot,
+  type MatterBotActivity,
+  type MatterBotCreateRequest,
+  type MatterBotUpdateRequest,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Semaphore from "effect/Semaphore";
+import * as Addons from "../../bots/AddonConfigService.ts";
+import * as Folders from "../../project/ManagedProjectFolders.ts";
+import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
+import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as Store from "./MatterBotStore.ts";
+import { MatterBotError } from "./MatterBotStore.ts";
+
+export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
+  return bots.find((bot) => bot.mainThreadId === threadId || bot.mainThreadId === rootId) ?? null;
+}
+function activityOf(
+  bot: MatterBot,
+  family: readonly OrchestrationV2ThreadShell[],
+): MatterBotActivity {
+  if (!bot.enabled) return "offline";
+  if (family.some((t) => t.pendingRuntimeRequest !== null || t.hasActionableProposedPlan))
+    return "needs-you";
+  if (
+    family.some(
+      (t) => ["starting", "running", "preparing"].includes(t.status) && !t.blockedOnThreadWait,
+    )
+  )
+    return "working";
+  if (family.some((t) => t.status === "waiting" || t.status === "queued" || t.blockedOnThreadWait))
+    return "waiting";
+  if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
+  return "idle";
+}
+const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
+export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
+const modelFor = (bot: MatterBot) => ({
+  instanceId: bot.providerInstanceId,
+  model: bot.model,
+  options: bot.options,
+});
+
+const make = Effect.gen(function* () {
+  const store = yield* Store.MatterBotStore;
+  const addons = yield* Addons.AddonConfigService;
+  const launch = yield* Launch.ThreadLaunchService;
+  const threads = yield* Threads.ThreadManagementService;
+  const folders = yield* Folders.ManagedProjectFolders;
+  const mainLock = yield* Semaphore.make(1);
+  const enabled = addons.isEnabled("matter-bots");
+  const requireEnabled = enabled.pipe(
+    Effect.flatMap((on) =>
+      on ? Effect.void : Effect.fail(new MatterBotError({ reason: "disabled" })),
+    ),
+  );
+  const get = Effect.fn("MatterBotService.get")(function* (id: string) {
+    yield* requireEnabled;
+    return yield* store.get(id);
+  });
+  const botForThread = Effect.fn("MatterBotService.botForThread")(function* (id: ThreadId) {
+    if (!(yield* enabled)) return null;
+    const bots = yield* store.list(true);
+    const main = ownerOf(bots, id);
+    if (main || !bots.length) return main;
+    const shell = yield* threads.getThreadShell(id).pipe(Effect.mapError(threadError));
+    return ownerOf(bots, id, shell?.lineage.rootThreadId);
+  });
+  const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
+    const snapshot =
+      bot.mainThreadId && bot.enabled
+        ? yield* Effect.flatten(threads.readShellSnapshot({ familyOf: bot.mainThreadId }))
+        : null;
+    return { ...bot, activity: activityOf(bot, snapshot?.threads ?? []) };
+  }, Effect.mapError(threadError));
+  const list = Effect.fn("MatterBotService.list")(function* () {
+    yield* requireEnabled;
+    return yield* Effect.forEach(yield* store.list(), withActivity);
+  });
+  const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
+    const bot = yield* get(id);
+    if (bot.mainThreadId) return bot.mainThreadId;
+    const projectId =
+      bot.projectId ??
+      (yield* folders.ensureScratchProject.pipe(Effect.mapError(threadError))).projectId;
+    const threadId = mainThreadIdFor(id);
+    yield* launch
+      .launch({
+        commandId: CommandId.make(`matter-bot-launch:${id}`),
+        threadId,
+        reuseExistingThread: true,
+        projectId,
+        title: bot.name,
+        titleRenamed: true,
+        modelSelection: modelFor(bot),
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        createdBy: bot.createdBy === "user" ? "user" : "agent",
+        creationSource: "server",
+      })
+      .pipe(Effect.mapError(threadError));
+    yield* store.update(id, { mainThreadId: threadId });
+    return threadId;
+  }, mainLock.withPermit);
+  const create = Effect.fn("MatterBotService.create")(function* (
+    input: MatterBotCreateRequest,
+    by: MatterBot["createdBy"] = "user",
+  ) {
+    yield* requireEnabled;
+    const bot = yield* store.create(input, by);
+    yield* ensureMainThread(bot.id);
+    return yield* get(bot.id);
+  });
+  const update = Effect.fn("MatterBotService.update")(function* (
+    id: string,
+    patch: MatterBotUpdateRequest,
+  ) {
+    const bot = yield* get(id);
+    if (bot.mainThreadId && patch.projectId !== undefined && patch.projectId !== bot.projectId)
+      return yield* new MatterBotError({ reason: "invalid_request" });
+    if (
+      bot.mainThreadId &&
+      (patch.providerInstanceId !== undefined ||
+        patch.model !== undefined ||
+        patch.options !== undefined)
+    ) {
+      yield* threads
+        .dispatch({
+          type: "thread.model-selection.set",
+          threadId: bot.mainThreadId,
+          commandId: CommandId.make(yield* randomUuidV4),
+          modelSelection: modelFor({ ...bot, ...patch }),
+        })
+        .pipe(Effect.mapError(threadError));
+    }
+    return yield* store.update(id, patch);
+  });
+  const archive = Effect.fn("MatterBotService.archive")(function* (id: string) {
+    yield* requireEnabled;
+    yield* store.update(id, {
+      enabled: false,
+      archivedAt: DateTime.formatIso(yield* DateTime.now),
+    });
+  });
+  const message = Effect.fn("MatterBotService.message")(function* (
+    id: string,
+    text: string,
+    from: "user" | "upkeep" | { threadId: ThreadId; label: string },
+    nonce?: string,
+  ) {
+    const bot = yield* get(id);
+    if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
+    const threadId = yield* ensureMainThread(id);
+    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
+    if (!shell) return yield* new MatterBotError({ reason: "not_found" });
+    const commandId = CommandId.make(`matter-bot:${id}:${nonce ?? (yield* randomUuidV4)}`);
+    const sent = yield* threads
+      .sendToThread({
+        threadId,
+        projectId: shell.projectId,
+        modelSelection: modelFor(bot),
+        commandId,
+        messageId: MessageId.make(commandId),
+        text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
+        attachments: [],
+        mode: from === "upkeep" ? "queue" : "auto",
+        createdBy: from === "user" ? "user" : from === "upkeep" ? "system" : "agent",
+        creationSource: from === "user" ? "server" : "mcp",
+        ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
+      })
+      .pipe(Effect.mapError(threadError));
+    return { threadId, delivery: sent.delivery };
+  });
+  return {
+    get,
+    list,
+    withActivity,
+    create,
+    update,
+    archive,
+    botForThread,
+    ensureMainThread,
+    message,
+    enabled,
+    requireEnabled,
+  };
+});
+export class MatterBotService extends Context.Service<
+  MatterBotService,
+  Effect.Success<typeof make>
+>()("t3/matter/bots/MatterBotService") {}
+export const layer = Layer.effect(MatterBotService, make).pipe(
+  Layer.provide(Layer.merge(Store.layer, Addons.layer)),
+);

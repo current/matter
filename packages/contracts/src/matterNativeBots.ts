@@ -1,0 +1,120 @@
+import * as Schema from "effect/Schema";
+import { PositiveInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ScopedThreadRef } from "./environment.ts";
+import { ProviderOptionSelections } from "./model.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
+
+export const MatterBotAvatar = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("mascot"),
+    shape: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 7 })),
+    color: Schema.Literals([
+      "white",
+      "violet",
+      "green",
+      "orange",
+      "cyan",
+      "blue",
+      "yellow",
+      "brown",
+      "red",
+      "magenta",
+      "gray",
+    ]),
+  }),
+  Schema.Struct({ kind: Schema.Literal("image"), assetId: TrimmedNonEmptyString }),
+]);
+export type MatterBotAvatar = typeof MatterBotAvatar.Type;
+export const MatterBotGrants = Schema.Struct({
+  delegate: Schema.Boolean,
+  createBots: Schema.Boolean,
+  browser: Schema.Boolean,
+  messageBots: Schema.Boolean,
+});
+export type MatterBotGrants = typeof MatterBotGrants.Type;
+export const MatterBotActivity = Schema.Literals([
+  "idle",
+  "working",
+  "waiting",
+  "needs-you",
+  "failed",
+  "offline",
+]);
+export type MatterBotActivity = typeof MatterBotActivity.Type;
+const editable = {
+  handle: Schema.String.check(
+    Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    Schema.isMaxLength(64),
+  ),
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  rolePrompt: TrimmedNonEmptyString.check(Schema.isMaxLength(8000)),
+  avatar: MatterBotAvatar,
+  providerInstanceId: ProviderInstanceId,
+  model: TrimmedNonEmptyString,
+  options: ProviderOptionSelections,
+  projectId: Schema.NullOr(ProjectId),
+  grants: MatterBotGrants,
+  enabled: Schema.Boolean,
+  usageCap: Schema.NullOr(PositiveInt),
+};
+export const MatterBot = Schema.Struct({
+  ...editable,
+  id: Schema.String.check(Schema.isUUID()),
+  mainThreadId: Schema.NullOr(ThreadId),
+  createdAt: Schema.String,
+  createdBy: Schema.Union([Schema.Literal("user"), ScopedThreadRef]),
+  archivedAt: Schema.NullOr(Schema.String),
+});
+export type MatterBot = typeof MatterBot.Type;
+export const MatterBotCreateRequest = Schema.Struct({
+  ...editable,
+  handle: Schema.optionalKey(editable.handle),
+  options: Schema.optionalKey(editable.options),
+  enabled: Schema.optionalKey(editable.enabled),
+  projectId: Schema.optionalKey(editable.projectId),
+  usageCap: Schema.optionalKey(editable.usageCap),
+  grants: Schema.optionalKey(editable.grants),
+});
+export type MatterBotCreateRequest = typeof MatterBotCreateRequest.Type;
+export const MatterBotUpdateRequest = Schema.Struct({
+  handle: Schema.optionalKey(editable.handle),
+  name: Schema.optionalKey(editable.name),
+  rolePrompt: Schema.optionalKey(editable.rolePrompt),
+  avatar: Schema.optionalKey(editable.avatar),
+  providerInstanceId: Schema.optionalKey(editable.providerInstanceId),
+  model: Schema.optionalKey(editable.model),
+  options: Schema.optionalKey(editable.options),
+  projectId: Schema.optionalKey(editable.projectId),
+  grants: Schema.optionalKey(editable.grants),
+  enabled: Schema.optionalKey(editable.enabled),
+  usageCap: Schema.optionalKey(editable.usageCap),
+});
+export type MatterBotUpdateRequest = typeof MatterBotUpdateRequest.Type;
+export const MatterBotMemoryFile = Schema.Struct({
+  path: Schema.String,
+  sha256: Schema.String,
+  bytes: Schema.Int,
+  updatedAt: Schema.String,
+});
+export type MatterBotMemoryFile = typeof MatterBotMemoryFile.Type;
+export const MatterBotMemoryWriteRequest = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  content: Schema.String.check(Schema.isMaxLength(262144)),
+  expectedSha256: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+});
+export type MatterBotMemoryWriteRequest = typeof MatterBotMemoryWriteRequest.Type;
+export const MatterBotMessageRequest = Schema.Struct({
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
+  clientNonce: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+});
+export type MatterBotMessageRequest = typeof MatterBotMessageRequest.Type;
+export const MatterBotWithActivity = Schema.Struct({
+  ...MatterBot.fields,
+  activity: MatterBotActivity,
+});
+export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
+export const MatterBotMessageResult = Schema.Struct({
+  threadId: ThreadId,
+  delivery: Schema.Literals(["started", "queued", "steered", "restarted"]),
+});
+export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;

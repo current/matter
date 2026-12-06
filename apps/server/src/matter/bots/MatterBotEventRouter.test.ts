@@ -1,0 +1,110 @@
+import { expect, it } from "@effect/vitest";
+import {
+  EnvironmentId,
+  OrchestrationV2DomainEventJson,
+  type OrchestrationV2StoredEvent,
+  type MatterBot,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Sqlite from "../../persistence/Sqlite.ts";
+import * as Addons from "../../bots/AddonConfigService.ts";
+import * as Env from "../../environment/ServerEnvironment.ts";
+import * as Events from "../../orchestration-v2/EventSink.ts";
+import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as Service from "./MatterBotService.ts";
+import * as Store from "./MatterBotStore.ts";
+import * as Router from "./MatterBotEventRouter.ts";
+
+const decodeEvent = Schema.decodeSync(OrchestrationV2DomainEventJson);
+const stamp = "2026-12-06T12:00:00.000Z";
+function finished(sequence: number, id: string): OrchestrationV2StoredEvent {
+  return {
+    sequence,
+    commandId: null,
+    event: decodeEvent({
+      type: "run.updated",
+      id: "event-" + sequence,
+      threadId: "thread",
+      occurredAt: stamp,
+      payload: {
+        id,
+        threadId: "thread",
+        ordinal: sequence,
+        providerInstanceId: "codex",
+        modelSelection: { instanceId: "codex", model: "test" },
+        providerThreadId: null,
+        userMessageId: "message-" + id,
+        rootNodeId: null,
+        activeAttemptId: null,
+        status: "completed",
+        requestedAt: stamp,
+        startedAt: stamp,
+        completedAt: stamp,
+        checkpointId: null,
+        contextHandoffId: null,
+      },
+    }),
+  };
+}
+it.effect(
+  "resumes at the durable cursor, skips a third failure, and counts duplicate terminal updates only once for upkeep",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO matter_bot_router(id,cursor,failed_sequence,failures) VALUES (1,10,11,2)`;
+      const records = [
+        finished(11, "bad"),
+        finished(12, "one"),
+        finished(13, "one"),
+        finished(14, "two"),
+      ];
+      const from: number[] = [],
+        journal: string[] = [],
+        sends: string[] = [];
+      const deps = Layer.mergeAll(
+        Layer.mock(Events.EventSinkV2)({
+          stream: (input) => {
+            const after = input?.afterSequence ?? 0;
+            from.push(after);
+            return Stream.fromIterable(records.filter((r) => r.sequence > after));
+          },
+        }),
+        Layer.mock(Service.MatterBotService)({
+          botForThread: () =>
+            Effect.succeed({ id: "scout", name: "Scout", enabled: true } as MatterBot),
+          message: (_id, _text, _from, key) =>
+            Effect.sync(() => {
+              sends.push(key!);
+              return { threadId: records[0]!.event.threadId, delivery: "queued" as const };
+            }),
+        }),
+        Layer.mock(Store.MatterBotStore)({
+          appendJournal: (_id, _day, marker, line) =>
+            marker.includes("bad")
+              ? Effect.fail(new Store.MatterBotError({ reason: "storage" }))
+              : Effect.sync(() => {
+                  journal.push(line);
+                }),
+        }),
+        Layer.mock(Threads.ThreadManagementService)({ getThreadShell: () => Effect.succeed(null) }),
+        Layer.succeed(Env.ServerEnvironmentIdentity, {
+          getEnvironmentId: Effect.succeed(EnvironmentId.make("host")),
+        }),
+        Layer.mock(Addons.AddonConfigService)({
+          manifests: [],
+          getConfig: () => Effect.succeed({ memoryUpkeepEvery: 2 }),
+        }),
+      );
+      const follow = yield* Router.make.pipe(Effect.provide(deps));
+      yield* follow;
+      yield* follow;
+      expect(from).toEqual([10, 14]);
+      expect(journal).toHaveLength(2);
+      expect(journal[0]).toContain("t3-thread://v2/host/thread");
+      expect(sends).toEqual(["upkeep:two"]);
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);

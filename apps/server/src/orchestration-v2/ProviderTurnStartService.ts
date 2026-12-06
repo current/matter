@@ -77,6 +77,7 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { withMatterGoalModeInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { makeTurnContext, withBotContext } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -431,6 +432,7 @@ export const layer: Layer.Layer<
     const projects = yield* ProjectService.ProjectService;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
+    const matterBotTurnContext = yield* makeTurnContext;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
@@ -1213,7 +1215,17 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const session = sessionResult.success;
+      const contextResult = yield* Effect.result(matterBotTurnContext(projection.thread, run.id));
+      if (contextResult._tag === "Failure") {
+        yield* settleStartFailure({
+          signal: "matter-bot-unavailable",
+          title: "Matter Bot could not start this turn",
+          message: `Matter Bot: ${contextResult.failure.reason}.`,
+          error: contextResult.failure,
+        });
+        return;
+      }
+      const session = withBotContext(sessionResult.success, contextResult.success);
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       // A compaction carries no inline history, so with a full summary still pending the native
       // session holds none of the conversation: compacting it would summarize nothing.

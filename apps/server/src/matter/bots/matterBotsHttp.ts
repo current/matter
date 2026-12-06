@@ -1,0 +1,134 @@
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  MatterBotCreateRequest,
+  MatterBotUpdateRequest,
+  MatterBotMessageRequest,
+  MatterBotMemoryWriteRequest,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { HttpRouter, type HttpServerResponse } from "effect/http";
+import {
+  authenticate,
+  catchAuthErrors,
+  INVALID_REQUEST,
+  json,
+  readJson,
+  readQuery,
+} from "../../bots/matterHttp.ts";
+import * as Scheduled from "../../scheduledTasks/ScheduledTaskService.ts";
+import * as Service from "./MatterBotService.ts";
+import * as Store from "./MatterBotStore.ts";
+
+const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
+const base = "/api/mattr/native-bots";
+export const layer = Layer.unwrap(
+  Effect.gen(function* () {
+    const bots = yield* Service.MatterBotService;
+    const store = yield* Store.MatterBotStore;
+    const tasks = yield* Scheduled.ScheduledTaskService;
+    const route = <R>(
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+      suffix: string,
+      handler: (
+        id: string,
+      ) => Effect.Effect<HttpServerResponse.HttpServerResponse, Store.MatterBotError, R>,
+    ) =>
+      HttpRouter.add(
+        method,
+        `${base}${suffix}`,
+        Effect.gen(function* () {
+          if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
+          yield* authenticate(
+            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
+          );
+          const { id } = yield* HttpRouter.params;
+          return yield* handler(id ?? "").pipe(
+            Effect.catchTags({
+              MatterBotError: (e) =>
+                Effect.succeed(
+                  json(
+                    { error: e.reason },
+                    {
+                      disabled: 404,
+                      not_found: 404,
+                      conflict: 409,
+                      invalid_path: 400,
+                      invalid_request: 400,
+                      limit: 429,
+                      forbidden: 403,
+                      storage: 500,
+                      thread: 409,
+                    }[e.reason],
+                  ),
+                ),
+            }),
+          );
+        }).pipe(catchAuthErrors),
+      );
+    return Layer.mergeAll(
+      route("GET", "", () => bots.list().pipe(Effect.map((bots) => json({ bots })))),
+      route("POST", "", () =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotCreateRequest);
+          return input ? json({ bot: yield* bots.create(input) }, 201) : INVALID_REQUEST;
+        }),
+      ),
+      route("GET", "/:id", (id) =>
+        Effect.gen(function* () {
+          return json({ bot: yield* bots.withActivity(yield* bots.get(id)) });
+        }),
+      ),
+      route("PATCH", "/:id", (id) =>
+        Effect.gen(function* () {
+          const patch = yield* body(MatterBotUpdateRequest);
+          return patch ? json({ bot: yield* bots.update(id, patch) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
+      route("POST", "/:id/message", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotMessageRequest);
+          return input
+            ? json(yield* bots.message(id, input.text, "user", input.clientNonce))
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("GET", "/:id/memory", (id) =>
+        Effect.gen(function* () {
+          const path = (yield* readQuery).get("path");
+          if (path !== null) return json(yield* store.readMemory(id, path));
+          const paths = yield* store.listMemory(id);
+          return json({
+            files: yield* Effect.forEach(paths, (p) =>
+              store.readMemory(id, p).pipe(Effect.map((result) => result.file)),
+            ),
+          });
+        }),
+      ),
+      route("PUT", "/:id/memory", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotMemoryWriteRequest);
+          return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("GET", "/:id/routines", (id) =>
+        Effect.gen(function* () {
+          yield* bots.get(id);
+          const result = yield* tasks
+            .list()
+            .pipe(
+              Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
+            );
+          return json({
+            tasks: result.tasks
+              .filter((t) => t.botId === id)
+              .map(({ webhook: _endpoint, ...routine }) => routine),
+          });
+        }),
+      ),
+    );
+  }),
+).pipe(Layer.provide(Store.layer));

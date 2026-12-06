@@ -3,6 +3,7 @@ import * as Layer from "effect/Layer";
 
 import * as BotsPlatformService from "./BotsPlatformService.ts";
 import * as DevinBotAdapter from "./providers/devinBot/DevinBotAdapter.ts";
+import * as MatterBotAdapter from "./providers/matterBot/MatterBotAdapter.ts";
 import * as GrokBotAdapter from "./providers/grokBot/GrokBotAdapter.ts";
 
 /**
@@ -12,6 +13,7 @@ import * as GrokBotAdapter from "./providers/grokBot/GrokBotAdapter.ts";
 export const layerRegisteredBotProviders = Layer.effectDiscard(
   Effect.gen(function* () {
     const platform = yield* BotsPlatformService.BotsPlatformService;
+    yield* platform.register(yield* MatterBotAdapter.make());
     yield* platform.register(yield* GrokBotAdapter.make());
     yield* platform.register(yield* DevinBotAdapter.make());
   }),

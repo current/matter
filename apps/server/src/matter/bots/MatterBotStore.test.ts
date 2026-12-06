@@ -1,0 +1,161 @@
+// @effect-diagnostics nodeBuiltinImport:off -- This fixture places a real symlink outside the memory boundary.
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
+import { expect, it } from "@effect/vitest";
+import {
+  ProviderInstanceId,
+  ThreadId,
+  RunId,
+  MessageId,
+  type MatterBotCreateRequest,
+} from "@t3tools/contracts";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import * as Config from "../../config.ts";
+import * as Addons from "../../bots/AddonConfigService.ts";
+import * as Store from "./MatterBotStore.ts";
+import { botCompactCommand, nativeBotNotes } from "./matterBotProviderContext.ts";
+import { makeTurnContext, withBotContext } from "./matterBotTurnContext.ts";
+
+const deps = Layer.mergeAll(Store.layer, Addons.layer).pipe(
+  Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bots-test-" })),
+  Layer.provide(NodeServices.layer),
+);
+const scout: MatterBotCreateRequest = {
+  name: "Scout",
+  rolePrompt: "Review changes",
+  providerInstanceId: ProviderInstanceId.make("codex"),
+  model: "test",
+  avatar: { kind: "mascot", shape: 2, color: "cyan" },
+};
+it.effect(
+  "preserves registry and memory across restart, serializes competing saves, and rejects links outside memory",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* Store.MatterBotStore;
+      const bot = yield* store.create(scout, "user");
+      expect((yield* store.readMemory(bot.id, "IDENTITY.md")).content).toContain(scout.rolePrompt);
+      const { file } = yield* store.readMemory(bot.id, "MEMORY.md");
+      const saves = yield* Effect.forEach(
+        ["alpha", "beta"],
+        (content) =>
+          Effect.result(
+            store.writeMemory(bot.id, { path: file.path, expectedSha256: file.sha256, content }),
+          ),
+        { concurrency: "unbounded" },
+      );
+      expect(saves.filter((s) => s._tag === "Success")).toHaveLength(1);
+      expect(saves.flatMap((s) => (s._tag === "Failure" ? [s.failure.reason] : []))).toEqual([
+        "conflict",
+      ]);
+      const reopened = yield* Store.make;
+      expect(yield* reopened.list()).toEqual([bot]);
+      const config = yield* Config.ServerConfig;
+      const root = NodePath.join(config.stateDir, "matter-bots");
+      yield* Effect.promise(() =>
+        NodeFSP.symlink(
+          NodePath.join(root, "bots.json"),
+          NodePath.join(root, bot.id, "memory", "topics", "alias.md"),
+        ),
+      );
+      for (const path of ["topics/alias.md", "../bots.json", "topics/../../outside.md"]) {
+        expect(
+          (yield* store
+            .writeMemory(bot.id, { path, content: "bad", expectedSha256: null })
+            .pipe(Effect.flip)).reason,
+        ).toBe("invalid_path");
+      }
+      yield* Effect.promise(() => NodeFSP.writeFile(NodePath.join(root, "bots.json"), "{broken"));
+      expect(yield* (yield* Store.make).list()).toEqual([]);
+      const backup = (yield* Effect.promise(() => NodeFSP.readdir(root))).find((p) =>
+        p.startsWith("bots.json.corrupt-"),
+      );
+      expect(
+        yield* Effect.promise(() => NodeFSP.readFile(NodePath.join(root, backup!), "utf8")),
+      ).toBe("{broken");
+    }).pipe(Effect.provide(deps)),
+);
+
+it.effect(
+  "supplies bounded bot memory on start, resume and compact for descendants, and never reads bot files while off",
+  () =>
+    Effect.gen(function* () {
+      const context = yield* makeTurnContext;
+      const id = ThreadId.make("child");
+      const root = ThreadId.make("scout-thread");
+      const thread = {
+        id,
+        lineage: {
+          parentThreadId: ThreadId.make("parent"),
+          rootThreadId: root,
+          relationshipToParent: "subagent" as const,
+        },
+      };
+      const runId = RunId.make("run");
+      expect(yield* context(thread, runId)).toEqual([]);
+      const config = yield* Config.ServerConfig;
+      expect(yield* Effect.promise(() => NodeFSP.readdir(config.stateDir))).not.toContain(
+        "matter-bots",
+      );
+      const store = yield* Store.MatterBotStore;
+      const bot = yield* store.create(scout, "user");
+      yield* store.update(bot.id, { mainThreadId: root });
+      const addons = yield* Addons.AddonConfigService;
+      yield* addons.setEnabled({ id: "matter-bots", enabled: true });
+      const file = (yield* store.readMemory(bot.id, "MEMORY.md")).file;
+      yield* store.writeMemory(bot.id, {
+        path: file.path,
+        expectedSha256: file.sha256,
+        content: "🛠".repeat(10000),
+      });
+      yield* store.writeMemory(bot.id, {
+        path: "topics/hosting.md",
+        expectedSha256: null,
+        content: "host",
+      });
+      yield* store.appendJournal(bot.id, "2026-12-06", "run:1", "Latest result");
+      const entries = yield* context(thread, runId);
+      expect(entries[0]?.text).toContain("topics/hosting.md");
+      expect(entries[0]?.text).toContain("Latest result");
+      expect(Buffer.byteLength(entries[0]!.text)).toBeLessThanOrEqual(12288);
+      expect(entries[0]?.text).not.toContain("�");
+      expect(
+        yield* context({ ...thread, lineage: { ...thread.lineage, rootThreadId: id } }, runId),
+      ).toEqual([]);
+      const seen: string[][] = [];
+      const injected: string[] = [];
+      const record = (input: Pick<ProviderAdapter.ProviderAdapterV2TurnInput, "appContext">) =>
+        Effect.sync(() => {
+          seen.push((input.appContext ?? []).map((e) => e.key));
+        });
+      const session = withBotContext(
+        {
+          driver: "codex",
+          injectHistory: ({ context }: ProviderAdapter.ProviderAdapterV2HistoricalContext) =>
+            Effect.sync(() => {
+              injected.push(context);
+              return true;
+            }),
+          startTurn: record,
+          resumeTurn: record,
+          compactThread: record,
+        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
+        entries,
+      );
+      const input = {
+        appContext: [{ key: "other", text: "other context" }],
+      } as unknown as ProviderAdapter.ProviderAdapterV2TurnInput;
+      yield* session.startTurn(input);
+      yield* session.resumeTurn!({ ...input, messageId: MessageId.make("resume") });
+      yield* session.compactThread!(input);
+      expect(injected).toEqual([entries[0]!.text]);
+      expect(botCompactCommand([...entries, ...input.appContext!])).toBe(
+        "/compact " + entries[0]!.text,
+      );
+      expect(nativeBotNotes(input.appContext)).toEqual([]);
+      expect(seen).toEqual(Array.from({ length: 3 }, () => [entries[0]!.key, "other"]));
+    }).pipe(Effect.provide(deps)),
+);
