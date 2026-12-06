@@ -9,7 +9,14 @@ public class T3VoiceRuntimeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("T3VoiceRuntime")
 
-    Events("onVoiceEvent")
+    Events("onVoiceEvent", "onVoiceIntent")
+
+    OnStartObserving("onVoiceIntent") {
+      VoiceIntentInbox.listen { [weak self] action in
+        self?.sendEvent("onVoiceIntent", ["action": action])
+      }
+    }
+    OnStopObserving("onVoiceIntent") { VoiceIntentInbox.listen(nil) }
 
     /// `url` is the runtime socket with its one-use ticket; `inject` and `silent` are for
     /// development runs (a WAV in place of the mic, replies at zero volume).
@@ -40,6 +47,9 @@ public class T3VoiceRuntimeModule: Module {
         }
       }
     }
+    /// The session in the Dynamic Island and on the Lock Screen; JS sends it only when it changes.
+    Function("presentActivity") { (content: [String: Any]) in VoiceActivityLink.present(content) }
+    Function("dismissActivity") { VoiceActivityLink.dismiss() }
     Function("setMuted") { (muted: Bool) in self.runtime.setMuted(muted) }
     Function("cancel") { self.runtime.cancel() }
     Function("cancelLaunch") { self.runtime.cancelLaunch() }

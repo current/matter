@@ -22,5 +22,11 @@ module.exports = {
       filePath: "../../native/apple-speech/AppleSpeechEngine.swift",
       reasons: ["appleSpeech"],
     },
+    // Voice Mode's Live Activity sources, compiled into the app and its extension, not the pod.
+    ...["ios-shared", "ios-app", "ios-widget"].map((dir) => ({
+      type: /** @type {const} */ ("dir"),
+      filePath: `modules/t3-voice-runtime/${dir}`,
+      reasons: ["voiceLiveActivity"],
+    })),
   ],
 };

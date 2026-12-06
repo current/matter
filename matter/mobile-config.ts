@@ -25,6 +25,7 @@ const MATTER_IOS_ICON = fromRepoRoot(BRAND_ASSET_PATHS.nightlyIconComposerProjec
 // Chris's free Apple ID Personal Team OU; `T3CODE_IOS_APPLE_TEAM_ID` signs with another one.
 const MATTER_PERSONAL_TEAM_ID = "5PS35RR9RY";
 const PERSONAL_TEAM_CAPABILITIES_PLUGIN = "./plugins/withoutIosPersonalTeamCapabilities.cjs";
+const VOICE_ACTIVITY_PLUGIN = "./plugins/withVoiceLiveActivity.cjs";
 
 const PERSONAL_TEAM_BUNDLE_IDENTIFIERS: Record<AppVariant, string> = {
   development: "com.current.antimatter.mobile.dev",
@@ -135,16 +136,28 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
             ]
           : plugin,
   );
+  // Voice Mode's Live Activity extension. First in the list, its Xcode mod runs after every other
+  // (expo-widgets' embed phase included). A Personal Team skips the extension unless asked: each
+  // extension costs one of its few App IDs. The app-side sources stay in every build.
+  const voicePlugins = [
+    [
+      VOICE_ACTIVITY_PLUGIN,
+      {
+        extension: !options.isIosPersonalTeamBuild || options.env.T3CODE_IOS_VOICE_ACTIVITY === "1",
+      },
+    ],
+    ...(audioPlugins ?? []),
+  ];
   // Mods run in reverse plugin order. Upstream lists the capability stripper last, so it runs
   // before expo-notifications adds `aps-environment` and Personal Team signing fails; first in
   // the list it runs after every other entitlements mod.
   const plugins =
-    options.isIosPersonalTeamBuild && audioPlugins?.includes(PERSONAL_TEAM_CAPABILITIES_PLUGIN)
+    options.isIosPersonalTeamBuild && voicePlugins.includes(PERSONAL_TEAM_CAPABILITIES_PLUGIN)
       ? [
           PERSONAL_TEAM_CAPABILITIES_PLUGIN,
-          ...audioPlugins.filter((plugin) => plugin !== PERSONAL_TEAM_CAPABILITIES_PLUGIN),
+          ...voicePlugins.filter((plugin) => plugin !== PERSONAL_TEAM_CAPABILITIES_PLUGIN),
         ]
-      : audioPlugins;
+      : voicePlugins;
 
   const { appleTeamId, associatedDomains, ...ios } = (branded.ios ?? {}) as Record<
     string,
