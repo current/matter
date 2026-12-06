@@ -7,7 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PixelRatio, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import {
+  Dimensions,
+  PixelRatio,
+  StyleSheet,
+  View,
+  type EmitterSubscription,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -226,12 +233,31 @@ export function beginChatRelayout(end: ChatEndState, ms = RELAYOUT_MS) {
 const shownEnds = new Set<ChatEndState>();
 const readyEnds = new Set<ChatEndState>();
 
-/** Lists a showing transcript's end for `prepareChatRelayout`; returns the unlisting. */
+let windowWidth = 0;
+let windowChange: EmitterSubscription | null = null;
+
+/**
+ * Lists a showing transcript's end for `prepareChatRelayout`; returns the unlisting. While any
+ * shows, a new window width (the device folding or turning) frees their shells before the render
+ * that carries it, as the sidebar's fold does.
+ */
 export function listChatEnd(end: ChatEndState): () => void {
   shownEnds.add(end);
+  if (!windowChange) {
+    windowWidth = Dimensions.get("window").width;
+    windowChange = Dimensions.addEventListener("change", () => {
+      const width = Dimensions.get("window").width;
+      if (width === windowWidth) return;
+      windowWidth = width;
+      prepareChatRelayout();
+    });
+  }
   return () => {
     shownEnds.delete(end);
     readyEnds.delete(end);
+    if (shownEnds.size > 0) return;
+    windowChange?.remove();
+    windowChange = null;
   };
 }
 

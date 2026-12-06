@@ -525,9 +525,26 @@ export function ChatTranscript({
   // keyboard's inset at the first layout's height: after a new height a reader at the end goes
   // back there, even past a hold. A new width only rewraps rows, which the anchor follows.
   const listSize = useRef<{ width: number; height: number } | null>(null);
+  // While rows rewrap, the room held past the end would show at the end: it is kept once that goes.
+  const keepsEnd = useRef(false);
   const keepEnd = () => {
+    if (end.relayoutTail.get() > 0) {
+      keepsEnd.current = true;
+      return;
+    }
     listRef.current?.scrollToEnd({ animated: false });
   };
+  const keepEndAfterRelayout = () => {
+    if (!keepsEnd.current) return;
+    keepsEnd.current = false;
+    if (end.pinned.get() && !end.dragging.get()) listRef.current?.scrollToEnd({ animated: false });
+  };
+  useAnimatedReaction(
+    () => end.relayoutTail.get() === 0,
+    (free, before) => {
+      if (free && before === false) runOnJS(keepEndAfterRelayout)();
+    },
+  );
   const handleListLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
