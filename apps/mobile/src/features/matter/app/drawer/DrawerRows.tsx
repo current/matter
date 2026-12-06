@@ -11,6 +11,7 @@ import { part, plural, useGT, useLocale } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  DynamicColorIOS,
   PlatformColor,
   Pressable,
   StyleSheet,
@@ -240,6 +241,7 @@ const AUTO_TINTS = [
   "systemBlue",
 ];
 const TILE_GLYPH = "#FFFFFF";
+const FAVICON_VEIL = DynamicColorIOS({ light: "transparent", dark: "rgba(0,0,0,0.4)" });
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
@@ -276,7 +278,8 @@ function ChatTile(props: {
   const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
   if (project && (picked || (url !== null && !isProjectFaviconFallbackUrl(url)))) {
-    // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
+    // A favicon draws its own ground: the rim keeps a white one from melting into the light
+    // sidebar, and the dark veil keeps it from outshining the titles beside it.
     return (
       <View style={[tile, styles.faviconRim]}>
         <ProjectFavicon
@@ -287,6 +290,7 @@ function ChatTile(props: {
           workspaceRoot={project.workspaceRoot}
           size={size}
         />
+        <View pointerEvents="none" style={styles.faviconVeil} />
       </View>
     );
   }
@@ -696,5 +700,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   faviconRim: { borderWidth: StyleSheet.hairlineWidth, borderColor: MatterColors.separator },
+  faviconVeil: { ...StyleSheet.absoluteFill, backgroundColor: FAVICON_VEIL },
   spinner: { alignItems: "center", justifyContent: "center" },
 });
