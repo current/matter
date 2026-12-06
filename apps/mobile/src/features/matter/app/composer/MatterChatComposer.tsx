@@ -7,6 +7,7 @@ import { NewTaskFlowProvider } from "../../../threads/new-task-flow-provider";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useMatterComposerPrediction } from "../../predictions/useMatterComposerPrediction";
 import { VoiceChatStage } from "../voice/VoiceChatStage";
+import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ComposerCard } from "./ComposerCard";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
@@ -71,6 +72,7 @@ function ThreadComposerBody(
   },
 ) {
   const editorRef = useRef<ComposerEditorHandle | null>(null);
+  const voice = useVoiceModeInChat(String(props.environmentId), String(props.threadId));
   const { source, thread } = props.loaded;
   const { threadKey } = thread;
   // The field takes the keyboard Home's send left up as it joins the window. A focus command
@@ -138,6 +140,7 @@ function ThreadComposerBody(
         replyKey={thread.threadKey}
         autoFocus={autoFocus}
         grow={props.grow === true}
+        voice={voice}
       />
     </>
   );
