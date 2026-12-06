@@ -58,11 +58,6 @@ export interface ShellChrome {
   /** The chat open beside the sidebar, if any. */
   readonly chat: ChatParams | null;
   /**
-   * The page rests in place, with no drawer over it. A section shown under the open drawer mounts
-   * again once it does, so what it starts on mount (a focused field) waits for this.
-   */
-  readonly pageHome: boolean;
-  /**
    * A section's first page reports while its search field holds the bar: the menu disc over the
    * bar steps aside, as the bar's own items do.
    */
@@ -70,6 +65,12 @@ export interface ShellChrome {
 }
 
 export const ShellChromeContext = createContext<ShellChrome | null>(null);
+
+/**
+ * False while a section shown under the open drawer waits for the page to rest in place, when it
+ * mounts again: what it starts on mount (a focused field) waits for this.
+ */
+export const PageHomeContext = createContext(true);
 
 /**
  * The width the pinned sidebar leaves the page's content (less the crease and the bar beside it),

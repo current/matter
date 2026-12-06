@@ -23,7 +23,7 @@ import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatEntryFor, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
-import { ShellChromeContext } from "../navigation/shellChrome";
+import { PageHomeContext } from "../navigation/shellChrome";
 import { useOpenChat } from "../navigation/useOpenChat";
 import {
   useMatterNavigation,
@@ -76,7 +76,7 @@ export function SearchScreen() {
   const searchBar = useRef<SearchBarCommands>(null);
   // As a section opened from the drawer it mounts again once the page is home; only then the field
   // takes the keyboard, so it doesn't rise and drop during the slide.
-  const focusOnOpen = use(ShellChromeContext)?.pageHome ?? true;
+  const focusOnOpen = use(PageHomeContext);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const recentSearches = useRecentSearches();

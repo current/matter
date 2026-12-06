@@ -45,7 +45,7 @@ import {
   drawerReleaseSpring,
   drawerSettlesOpen,
 } from "./drawerMotion";
-import type { DrawerMotion } from "./useDrawerMotion";
+import { useDrawerRevealed, type DrawerMotion } from "./useDrawerMotion";
 
 const dismissKeyboard = () => void KeyboardController.dismiss();
 /** How far in from the leading edge a section's page starts its drag. */
@@ -105,7 +105,8 @@ export function PushRevealDrawer(props: {
    */
   readonly overlay: ReactNode | null;
 }) {
-  const { offset, width, reducedMotion, revealed, close } = props.motion;
+  const { offset, width, reducedMotion, close } = props.motion;
+  const revealed = useDrawerRevealed(props.motion);
   const { edge } = props;
   const palette = useShellPalette();
   const ground = useChatGround().hex;

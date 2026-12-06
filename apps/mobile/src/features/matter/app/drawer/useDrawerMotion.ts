@@ -28,8 +28,6 @@ export interface DrawerMotion {
   readonly offset: SharedValue<number>;
   readonly width: number;
   readonly reducedMotion: boolean;
-  /** Any part of the drawer shows: the page stops taking touches and VoiceOver moves to it. */
-  readonly revealed: boolean;
   readonly open: () => void;
   readonly close: () => void;
   /**
@@ -42,16 +40,26 @@ export interface DrawerMotion {
   readonly taps?: SharedValue<number>;
 }
 
-/** Opens and closes the drawer from buttons; drags drive `offset` directly. */
-export function useDrawerMotion(offset: SharedValue<number>, width: number): DrawerMotion {
-  const reducedMotion = useReducedMotion();
+/**
+ * Whether any part of the drawer shows: the page stops taking touches and VoiceOver moves to it.
+ * Each reader holds its own: the shell around every page never renders for it.
+ */
+export function useDrawerRevealed(motion: DrawerMotion | null): boolean {
+  const offset = motion?.offset ?? null;
   const [revealed, setRevealed] = useState(false);
   useAnimatedReaction(
-    () => offset.get() > 0.5,
+    () => offset !== null && offset.get() > 0.5,
     (now, before) => {
       if (now !== before) runOnJS(setRevealed)(now);
     },
+    [offset],
   );
+  return revealed;
+}
+
+/** Opens and closes the drawer from buttons; drags drive `offset` directly. */
+export function useDrawerMotion(offset: SharedValue<number>, width: number): DrawerMotion {
+  const reducedMotion = useReducedMotion();
   const openWidth = useRef(width);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds an open drawer at its new width (rotation, text size); the offset lives on the UI thread
   useEffect(() => {
@@ -84,7 +92,6 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
     offset,
     width,
     reducedMotion,
-    revealed,
     open: () => settle(true),
     close: () => settle(false),
     closeAfterMount: () =>

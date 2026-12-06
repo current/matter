@@ -18,6 +18,7 @@ import { readMatterNextAttention } from "../../attention/useNextAttention";
 import { chatKey } from "../navigation/chatPlacement";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import type { ChatParams } from "../navigation/matterRoutes";
+import { useDrawerRevealed } from "../drawer/useDrawerMotion";
 import { ShellSideInsetsContext, useShellChrome } from "../navigation/shellChrome";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import { readChatOrder, useHasChatOrder } from "./chatOrderStore";
@@ -117,8 +118,9 @@ export function MatterKeyCommands(props: PropsWithChildren) {
     [],
   );
 
+  const drawerRevealed = useDrawerRevealed(chrome.drawer);
   const state: MatterKeyState = {
-    drawerRevealed: chrome.drawer?.revealed ?? false,
+    drawerRevealed,
     canToggleSidebar: chrome.menu !== null,
     sectionDepth,
     textFocused,
