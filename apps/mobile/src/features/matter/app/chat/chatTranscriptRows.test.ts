@@ -244,6 +244,8 @@ describe("reuseChatRows", () => {
 });
 
 describe("arrivedRowKeys", () => {
+  // A few seconds after the newest row: everything arrives live.
+  const live = Date.parse("2026-12-02T10:00:05.000Z");
   const first = buildChatRows(entries([user("u", 0), assistant("a", 1)]), [], idle);
   const later = buildChatRows(
     entries([user("u", 0), assistant("a", 1), user("u2", 2), assistant("a2", 3)]),
@@ -252,13 +254,13 @@ describe("arrivedRowKeys", () => {
   );
 
   it("counts nothing from the first load", () => {
-    expect(arrivedRowKeys([], first, new Set()).size).toBe(0);
+    expect(arrivedRowKeys([], first, new Set(), live).size).toBe(0);
   });
 
   it("marks rows that come in at the end, and keeps them marked", () => {
-    const arrived = arrivedRowKeys(first, later, new Set());
+    const arrived = arrivedRowKeys(first, later, new Set(), live);
     expect([...arrived]).toEqual(["msg:m-u2", "item:a2"]);
-    expect(arrivedRowKeys(later, later, arrived)).toBe(arrived);
+    expect(arrivedRowKeys(later, later, arrived, live)).toBe(arrived);
   });
 
   it("marks a row that comes in between rows already shown", () => {
@@ -267,13 +269,13 @@ describe("arrivedRowKeys", () => {
       [],
       idle,
     );
-    expect([...arrivedRowKeys(first, between, new Set())]).toEqual(["msg:m-u1"]);
+    expect([...arrivedRowKeys(first, between, new Set(), live)]).toEqual(["msg:m-u1"]);
   });
 
   it("forgets what arrived when another chat's rows replace them", () => {
     const other = buildChatRows(entries([user("o", 0), assistant("oa", 1)]), [], idle);
-    const arrived = arrivedRowKeys(first, later, new Set());
-    expect(arrivedRowKeys(later, other, arrived).size).toBe(0);
+    const arrived = arrivedRowKeys(first, later, new Set(), live);
+    expect(arrivedRowKeys(later, other, arrived, live).size).toBe(0);
   });
 
   it("marks a message sent into an empty chat, but not one the chat opened with", () => {
@@ -292,8 +294,8 @@ describe("arrivedRowKeys", () => {
       ],
       idle,
     );
-    expect([...arrivedRowKeys([], sent, new Set())]).toEqual(["msg:m-first"]);
-    expect(arrivedRowKeys(sent, sent, new Set()).size).toBe(0);
+    expect([...arrivedRowKeys([], sent, new Set(), live)]).toEqual(["msg:m-first"]);
+    expect(arrivedRowKeys(sent, sent, new Set(), live).size).toBe(0);
   });
 
   it("leaves history paged in above at rest", () => {
@@ -302,7 +304,51 @@ describe("arrivedRowKeys", () => {
       [],
       idle,
     );
-    expect(arrivedRowKeys(first, paged, new Set()).size).toBe(0);
+    expect(arrivedRowKeys(first, paged, new Set(), live).size).toBe(0);
+  });
+
+  it("draws rows a sync brings in place, but still grows a message the reader sends", () => {
+    const reopened = Date.parse("2026-12-02T11:00:00.000Z");
+    expect(arrivedRowKeys(first, later, new Set(), reopened).size).toBe(0);
+    const sent = buildChatRows(
+      entries([user("u", 0), assistant("a", 1)]),
+      [
+        {
+          messageId: "m-next",
+          text: "Next",
+          context: undefined,
+          attachmentCount: 0,
+          createdAtMs: 0,
+          acknowledged: false,
+          queued: false,
+        },
+      ],
+      idle,
+    );
+    expect([...arrivedRowKeys(first, sent, new Set(), reopened)]).toEqual(["msg:m-next"]);
+  });
+
+  it("grows the steps of a group the reader unfolds, however old they are", () => {
+    const items = entries([user("u", 0), reasoning("r", 1), command("c", 2), assistant("a", 3)]);
+    const folded = buildChatRows(items, [], idle);
+    const unfolded = buildChatRows(items, [], { ...idle, folds: new Map([["work:r", true]]) });
+    const reopened = Date.parse("2026-12-02T11:00:00.000Z");
+    expect([...arrivedRowKeys(folded, unfolded, new Set(), reopened)]).toEqual([
+      "item:r",
+      "item:c",
+    ]);
+  });
+
+  it("draws steps a sync adds to an open group in place", () => {
+    const before = buildChatRows(entries([user("u", 0), reasoning("r", 1, true)]), [], running);
+    const after = buildChatRows(
+      entries([user("u", 0), reasoning("r", 1), command("c", 2)]),
+      [],
+      running,
+    );
+    const reopened = Date.parse("2026-12-02T11:00:00.000Z");
+    expect(arrivedRowKeys(before, after, new Set(), reopened).size).toBe(0);
+    expect([...arrivedRowKeys(before, after, new Set(), live)]).toEqual(["item:c"]);
   });
 });
 

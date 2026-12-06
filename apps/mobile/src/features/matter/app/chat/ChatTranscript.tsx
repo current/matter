@@ -329,7 +329,8 @@ export function ChatTranscript({
   if (rows !== shownRows) setShownRows(rows);
   const [arrival, setArrival] = useState({ rows, arrived: NO_KEYS });
   if (arrival.rows !== rows) {
-    setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived) });
+    // oxlint-disable-next-line react/purity -- Reads the clock only in the render-phase adjustment that runs when the rows change, to tell a sync from live rows.
+    setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, Date.now()) });
   }
 
   const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
@@ -391,7 +392,7 @@ export function ChatTranscript({
   const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
   const drewLoading = drawn && loading;
   // Rows that load while the drawer slides back over the spinner this page drew wait for it to
-  // close: mounting them would stall the slide halfway. They join, and fade in, once it has.
+  // close: mounting them would stall the slide halfway. They join, in place, once it has.
   const drawerOffset = use(ShellChromeContext)?.drawer?.offset ?? null;
   const [openedLoading, setOpenedLoading] = useState(false);
   if (drewLoading && !openedLoading) setOpenedLoading(true);
@@ -506,8 +507,6 @@ export function ChatTranscript({
     );
   }, [drawable, drawn]);
   const drawnKey = chatOpeningKey(thread.environmentId, thread.threadId);
-  // Rows that load after the page has shown its spinner fade in, rather than cut in where it was.
-  const rowsOpacity = useSharedValue(1);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer the first page has drawn
   useEffect(() => {
     if (drawn) chatPageDrawn(drawnKey);
@@ -525,10 +524,6 @@ export function ChatTranscript({
       clearTimeout(grow);
     };
   }, [drawn, holdsRows, end]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a page that showed its spinner hides its rows until they fade in
-  useLayoutEffect(() => {
-    if (drewLoading) rowsOpacity.set(0);
-  }, [drewLoading, rowsOpacity]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
   useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
   // Room past this much shuts as the turn ends; a short reply keeps the rest under it.
@@ -691,14 +686,6 @@ export function ChatTranscript({
     );
   };
 
-  const hasRows = rows.length > 0 && !holdsRows;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the loaded rows in once their views have mounted, on the UI thread
-  useLayoutEffect(() => {
-    if (hasRows && rowsOpacity.get() < 1) {
-      afterCommitMount(() => rowsOpacity.set(withTiming(1, { duration: MATTER_REDUCED_FADE_MS })));
-    }
-  }, [hasRows, rowsOpacity]);
-  const rowsStyle = useAnimatedStyle(() => ({ opacity: rowsOpacity.get() }));
   const hasEarlier = firstIndex > 0 || history.hasMoreHistory;
   const historyHeader =
     hasEarlier || history.error !== null ? (
@@ -732,7 +719,7 @@ export function ChatTranscript({
           <ChatTailsContext value={registerTail}>
             <ChatScrollRefContext value={scrollRef}>
               <View style={styles.flex} onLayout={handleLayout}>
-                <Animated.View style={[styles.flex, styles.clip, reach.frame, rowsStyle]}>
+                <View style={[styles.flex, styles.clip, reach.frame]}>
                   <KeyboardChatScrollView
                     ref={listRef}
                     ScrollViewComponent={CHAT_SCROLL_VIEW}
@@ -818,7 +805,7 @@ export function ChatTranscript({
                     ))}
                     <Animated.View collapsable={false} style={relayoutTailStyle} />
                   </KeyboardChatScrollView>
-                </Animated.View>
+                </View>
                 {rows.length === 0 || holdsRows ? (
                   // Over the list, not inside it: an end-aligned list would sink it under the composer.
                   <View

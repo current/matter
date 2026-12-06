@@ -1,11 +1,6 @@
 import { defineAnimation, type Animation, type AnimationObject } from "react-native-reanimated";
 
-/** The most a steady clock moves in one frame: a 60 Hz frame and its jitter. */
-const STEADY_FRAME_MS = 21;
-
 interface SteadyClock extends Animation<SteadyClock> {
-  clock: number;
-  last: number;
   steadyInner: AnimationObject;
 }
 
@@ -39,9 +34,9 @@ function isSteadyClock(animation: unknown): animation is SteadyClock {
 }
 
 /**
- * `animation` on a clock that moves at most one frame per frame, so a mount stall makes it wait
- * rather than leap. A takeover keeps the clock, so its inherited velocity stays in step. A follower
- * moves with each step; with `step`, it holds until it has moved that far and lands on its end.
+ * `animation` with a follower that moves with each of its steps; with `step`, it holds until it
+ * has moved that far and lands on its end. It runs on wall-clock time, as Core Animation does: a
+ * slow frame drops frames rather than stretching the motion.
  */
 export function withSteadyClock(animation: number, follower?: SteadyFollower, step = 0): number {
   "worklet";
@@ -56,27 +51,18 @@ export function withSteadyClock(animation: number, follower?: SteadyFollower, st
       const self: SteadyClock = {
         isHigherOrder: true,
         steadyInner: inner,
-        clock: 0,
-        last: 0,
         current: inner.current,
         callback: (finished) => {
           if (!finished) follower?.cut(self.current as number);
           inner.callback?.(finished);
         },
         onStart: (state, value, now, previous) => {
-          const prior = isSteadyClock(previous) ? previous : null;
-          state.clock =
-            prior === null
-              ? now
-              : prior.clock + Math.min(Math.max(now - prior.last, 0), STEADY_FRAME_MS);
-          state.last = now;
+          const prior = isSteadyClock(previous) ? previous.steadyInner : previous;
           state.current = value;
-          inner.onStart(inner, value, state.clock, prior === null ? previous : prior.steadyInner);
+          inner.onStart(inner, value, now, prior);
         },
         onFrame: (state, now) => {
-          state.clock += Math.min(Math.max(now - state.last, 0), STEADY_FRAME_MS);
-          state.last = now;
-          const finished = inner.onFrame(inner, state.clock);
+          const finished = inner.onFrame(inner, now);
           let next = inner.current as number;
           let ends = finished;
           if (!finished && step > 0) {
