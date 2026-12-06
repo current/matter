@@ -18,7 +18,7 @@ const native =
     : null;
 
 /** How long every hold stays released before the cover lifts: the last commit's mount. */
-const QUIET_MS = 120;
+const QUIET_MS = 60;
 
 let holds = 0;
 let covered: number | null = null;

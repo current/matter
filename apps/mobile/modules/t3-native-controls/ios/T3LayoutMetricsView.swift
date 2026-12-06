@@ -96,7 +96,8 @@ final class T3LayoutMetricsView: ExpoView {
     if drivesPosture {
       let shape = posture(in: window)
       if hasHinge == true, let lastPosture, lastPosture != shape {
-        T3PostureCover.shared.raise(in: window, resized: lastWindowSize != window.bounds.size)
+        T3PostureCover.shared.raise(
+          in: window, from: lastPosture, size: lastWindowSize ?? window.bounds.size, to: shape)
       }
       lastPosture = shape
       lastWindowSize = window.bounds.size
