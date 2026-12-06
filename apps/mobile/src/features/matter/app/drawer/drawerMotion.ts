@@ -130,3 +130,50 @@ export const DRAWER_REDUCED_TIMING = {
   easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.Never,
 } satisfies WithTimingConfig;
+
+/**
+ * The drawer shows from a tap's open, before it moves, until it is shut again: every reader flips
+ * in one commit, which mounts before the drawer moves. Mounted mid-slide, it held the slide's
+ * first frames.
+ */
+export function createDrawerReveal() {
+  // `opening`: a tap's open, held until the drawer moves; `start` moves it, once shown.
+  let opening = false;
+  let start: (() => void) | null = null;
+  let moved = false;
+  let shown = false;
+  const listeners = new Set<() => void>();
+  const update = () => {
+    if ((opening || moved) === shown) return;
+    shown = !shown;
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => shown,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    mounted: () => {
+      const next = start;
+      start = null;
+      next?.();
+    },
+    open: (then: () => void) => {
+      start = then;
+      opening = true;
+      update();
+    },
+    /** A tap's open that has yet to move gives way to another tap. */
+    cancel: () => {
+      start = null;
+      opening = false;
+      update();
+    },
+    setMoved: (next: boolean) => {
+      moved = next;
+      if (next) opening = false;
+      update();
+    },
+  };
+}

@@ -67,6 +67,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { NeedsYouMenu } from "../ui/NeedsYouMenu";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { usePublishChatOrder } from "../keyboard/chatOrderStore";
 import { buildDrawerChats, PINNED_FOLD, type DrawerChatsEntry } from "./drawerChats";
 import {
@@ -175,8 +176,10 @@ export function MatterDrawer() {
   );
   const slidesIn = mode === "drawer" || mode === "overlay";
   // Moves VoiceOver into the drawer as it opens, without a render: one of the whole drawer kept a
-  // tap sent while it slid waiting until the slide had ended.
-  const drawerOffset = slidesIn ? (chrome.drawer?.offset ?? null) : null;
+  // tap sent while it slid waiting until the slide had ended. Only while VoiceOver runs: the event
+  // lands on the slide's first frame and costs one.
+  const screenReader = useScreenReaderEnabled();
+  const drawerOffset = slidesIn && screenReader ? (chrome.drawer?.offset ?? null) : null;
   const focusTitle = () => {
     if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");
   };

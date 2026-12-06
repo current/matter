@@ -6,8 +6,14 @@ vi.mock("react-native-reanimated", () => ({
   ReduceMotion: { Never: "never" },
 }));
 
-const { drawerDragOffset, drawerReleaseSpring, drawerSettlesOpen, drawerWidthFor, withTapSpring } =
-  await import("./drawerMotion");
+const {
+  createDrawerReveal,
+  drawerDragOffset,
+  drawerReleaseSpring,
+  drawerSettlesOpen,
+  drawerWidthFor,
+  withTapSpring,
+} = await import("./drawerMotion");
 
 interface TapSpringFrames {
   current: number;
@@ -114,5 +120,44 @@ describe("withTapSpring", () => {
     fresh.onStart(fresh, 100, 1000, undefined);
     fresh.onFrame(fresh, 1000 + 1000 / 60);
     expect(fromLastFrame).toBeCloseTo(fresh.current, 5);
+  });
+});
+
+describe("createDrawerReveal", () => {
+  it("shows the drawer before a tap moves it, and moves it once that has mounted", () => {
+    const reveal = createDrawerReveal();
+    const notified = vi.fn();
+    reveal.subscribe(notified);
+    const start = vi.fn();
+    reveal.open(start);
+    expect(reveal.get()).toBe(true);
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
+    reveal.mounted();
+    reveal.mounted();
+    expect(start).toHaveBeenCalledTimes(1);
+    // The drawer moving keeps it shown without another commit.
+    reveal.setMoved(true);
+    expect(notified).toHaveBeenCalledTimes(1);
+    reveal.setMoved(false);
+    expect(reveal.get()).toBe(false);
+    expect(notified).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides again when another tap comes before the drawer moves", () => {
+    const reveal = createDrawerReveal();
+    const start = vi.fn();
+    reveal.open(start);
+    reveal.cancel();
+    reveal.mounted();
+    expect(reveal.get()).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("stays shown while the drawer is on screen", () => {
+    const reveal = createDrawerReveal();
+    reveal.setMoved(true);
+    reveal.cancel();
+    expect(reveal.get()).toBe(true);
   });
 });
