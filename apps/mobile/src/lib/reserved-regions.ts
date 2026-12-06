@@ -21,6 +21,12 @@ export interface NativeLayoutMetrics {
   readonly reservedRegions: ReadonlyArray<ReservedRegion>;
   /** How far above the bottom edge UIKit floats a 48pt bottom bar, level with its tab bar. iOS 27.1+. */
   readonly bottomBarInset?: number;
+  /** Bumped by every native update, so the posture cover lifts only for the newest. */
+  readonly generation?: number;
+  /** Whether the posture cover is over the window (`posture-cover.ts`). */
+  readonly covered?: boolean;
+  /** UIKit is still folding or turning: the posture cover holds until it settles. */
+  readonly settling?: boolean;
 }
 
 function isFullHeightDivision(region: ReservedRegion, metrics: NativeLayoutMetrics) {

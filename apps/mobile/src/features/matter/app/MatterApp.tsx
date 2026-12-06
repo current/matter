@@ -28,6 +28,7 @@ import {
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
+import { WindowSafeArea } from "./navigation/WindowSafeArea";
 import { isSplitShellNow } from "./navigation/regularShell";
 import { pageOptions, sheetOptions, useLargeTitle } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
@@ -156,9 +157,11 @@ export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
   if (!MATTER_INTERFACE_AVAILABLE) return props.children;
   if (!loaded) return null;
   return value === "matter" ? (
-    <GlassSizeSettle>
-      <MatterApp />
-    </GlassSizeSettle>
+    <WindowSafeArea>
+      <GlassSizeSettle>
+        <MatterApp />
+      </GlassSizeSettle>
+    </WindowSafeArea>
   ) : (
     props.children
   );

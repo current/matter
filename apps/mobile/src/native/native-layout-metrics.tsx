@@ -1,8 +1,9 @@
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { deriveDeviceType, isDuoDevice, type DeviceType } from "../lib/device-type";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
+import { notePostureMetrics, subscribePostureMetrics } from "./posture-cover";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
 
@@ -44,16 +45,28 @@ export function NativeLayoutMetricsProvider(props: { readonly children: ReactNod
   const [metrics, setMetrics] = useState<NativeLayoutMetrics | null>(null);
   const [metricsDeadline] = useState(() => Date.now() + NATIVE_METRICS_TIMEOUT_MS);
   const publish = (next: NativeLayoutMetrics) => {
+    // The same update arrives twice, as a module event and later as a view event.
+    const known = latestMetrics?.generation;
+    if (next.generation !== undefined && known !== undefined && next.generation <= known) return;
     latestMetrics = next;
     for (const settle of metricsWaiters) settle(next);
+    // Under the posture cover the shell lays out once, for the settled metrics, rather than for
+    // each of UIKit's steps on the way.
+    if (next.settling) return;
     setMetrics(next);
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the root observer's prompt module events
+  useEffect(() => subscribePostureMetrics(publish), [publish]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- after the commit that rendered these metrics (and the holds its effects took), the posture cover may lift
+  useEffect(() => {
+    if (metrics) notePostureMetrics(metrics);
+  }, [metrics]);
   const deviceType = deriveDeviceType({ isPad: IS_PAD, metrics });
   return (
     <NativeLayoutMetricsDeadlineContext value={metricsDeadline}>
       <NativeLayoutContext value={metrics}>
         <DeviceTypeContext value={deviceType}>
-          <NativeLayoutObserver onChange={publish} />
+          <NativeLayoutObserver posture onChange={publish} />
           {props.children}
         </DeviceTypeContext>
       </NativeLayoutContext>

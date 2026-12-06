@@ -6,6 +6,7 @@ import { useSafeAreaFrame } from "react-native-safe-area-context";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 
 /**
  * Whether every view above the glass is fully opaque. UIKit skips a glass effect installed under a
@@ -28,6 +29,8 @@ const DEMATERIALIZED: GlassViewProps["glassEffectStyle"] = {
 // UIKit also skips glass installed while the device folds or unfolds, so glass that mounts while
 // the window changes size waits until it has kept its size a moment.
 const SETTLE_MS = 600;
+/** Under the settled posture cover UIKit has finished, so the size need only agree everywhere. */
+const COVERED_SETTLE_MS = 50;
 const GlassSizeSettledContext = createContext(true);
 
 /** Tells the glass below whether the window has kept its size since it last changed. */
@@ -40,12 +43,24 @@ export function GlassSizeSettle(props: { readonly children: ReactNode }) {
   const native = metrics ?? window;
   const size = `${window.width}x${window.height} ${frame.width}x${frame.height} ${native.width}x${native.height}`;
   const [settledSize, setSettledSize] = useState(size);
+  const agreed =
+    metrics !== null &&
+    settledUnderPostureCover(metrics) &&
+    metrics.width === window.width &&
+    metrics.height === window.height &&
+    frame.width === window.width &&
+    frame.height === window.height;
+  const delay = agreed ? COVERED_SETTLE_MS : SETTLE_MS;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the size counts as settled once it has kept still a moment
   useEffect(() => {
     if (settledSize === size) return;
-    const timer = setTimeout(() => setSettledSize(size), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [size, settledSize]);
+    const release = holdPostureCover();
+    const timer = setTimeout(() => setSettledSize(size), delay);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, [size, settledSize, delay]);
   return (
     <GlassSizeSettledContext value={settledSize === size}>{props.children}</GlassSizeSettledContext>
   );

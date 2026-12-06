@@ -4,6 +4,7 @@ import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 
 interface ObserverProps extends ViewProps {
   readonly onMetricsChange?: (event: NativeSyntheticEvent<NativeLayoutMetrics>) => void;
+  readonly posture?: boolean;
 }
 
 function resolveObserver() {
@@ -21,9 +22,12 @@ const Observer = resolveObserver();
 
 export function NativeLayoutObserver(props: {
   readonly onChange?: (metrics: NativeLayoutMetrics) => void;
+  /** The app's root observer, which covers posture changes (`posture-cover.ts`). */
+  readonly posture?: boolean;
 }) {
   return Observer ? (
     <Observer
+      posture={props.posture}
       pointerEvents="none"
       onMetricsChange={props.onChange ? (event) => props.onChange?.(event.nativeEvent) : undefined}
       style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
