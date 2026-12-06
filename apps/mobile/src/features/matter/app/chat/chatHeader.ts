@@ -4,7 +4,7 @@ import type {
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
 import { Option } from "effect";
 import { useGT, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
@@ -102,6 +102,22 @@ export interface ChatBarModel {
     readonly open: () => void;
   } | null;
   readonly more: ReadonlyArray<AppBarMenuItem>;
+  /** The chat a subagent or delegated task runs under, which its Back returns to in a page. */
+  readonly parent: { readonly chat: ChatParams; readonly title: string } | null;
+}
+
+/** The chat a thread runs under: a delegated task's across machines, a subagent's in its own. */
+function parentChatOf(
+  chat: ChatParams,
+  thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom"> | undefined,
+): (ChatParams & { readonly title: string | null }) | null {
+  if (thread?.delegatedFrom != null) {
+    const from = thread.delegatedFrom;
+    return { environmentId: from.environmentId, threadId: from.threadId, title: from.title };
+  }
+  const lineage = thread?.lineage;
+  if (lineage?.relationshipToParent !== "subagent" || lineage.parentThreadId === null) return null;
+  return { environmentId: chat.environmentId, threadId: lineage.parentThreadId, title: null };
 }
 
 /**
@@ -151,7 +167,17 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
 
   // Subagent and delegated threads have no shell; their loaded thread still carries the title.
   const detail = useEnvironmentThread(target.environmentId, target.threadId).data;
-  const title = shell?.title ?? Option.getOrUndefined(detail)?.thread.title ?? "";
+  const loaded = Option.getOrUndefined(detail)?.thread;
+  const title = shell?.title ?? loaded?.title ?? "";
+  const parentChat = parentChatOf(chat, loaded);
+  const parentShell = useQuietThreadShell(
+    parentChat === null
+      ? null
+      : {
+          environmentId: EnvironmentId.make(parentChat.environmentId),
+          threadId: ThreadId.make(parentChat.threadId),
+        },
+  );
   // The branch lives in the git menu: a slug under the title reads as a terminal's prompt.
   const subtitle = project?.title ?? "";
   const pr = gitStatus?.pr ?? null;
@@ -271,6 +297,13 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             open: () => openPullRequest(shownPr.url),
           },
     more,
+    parent:
+      parentChat === null
+        ? null
+        : {
+            chat: { environmentId: parentChat.environmentId, threadId: parentChat.threadId },
+            title: parentShell?.title ?? parentChat.title ?? "",
+          },
   };
 }
 
@@ -287,7 +320,20 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const ground = useChatGround().hex;
   // The vertical bar carries the toggle itself, so the bar keeps no room for the disc.
   const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
-  const { title, subtitle, git, pullRequest, more } = useChatBarModel(chat, placement);
+  const { title, subtitle, git, pullRequest, more, parent } = useChatBarModel(chat, placement);
+  const root = useMatterRootNavigation();
+  // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
+  // as a split view's detail column pushes and pops inside itself.
+  const back =
+    placement === "page" && parent !== null
+      ? {
+          label: parent.title.length > 0 ? gt`Back to ${{ title: parent.title }}` : gt`Back`,
+          open: () => {
+            if (chrome?.openChat) chrome.openChat(parent.chat);
+            else root.dispatch(openChatAction(parent.chat, true));
+          },
+        }
+      : null;
   // Beside the status block a narrow page keeps its title by folding git and the pull request into
   // More, as a compact toolbar does.
   const compact = useCompactPageBar();
@@ -344,7 +390,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   useLayoutEffect(() => {
     const options = {
       ...(placement === "page"
-        ? pageChatBar(title, subtitle, hasDrawer, ground)
+        ? pageChatBar(title, subtitle, hasDrawer, ground, back)
         : {
             title,
             unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
@@ -368,6 +414,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     hasDrawer,
     tabletop,
     ground,
+    back,
   ]);
 }
 
@@ -381,7 +428,25 @@ export const PageChatBarContext = createContext<
 >(null);
 
 /** A chat's bar in Home's place, but for its right items. */
-function pageChatBar(title: string, subtitle: string, hasDrawer: boolean, ground: string) {
+function pageChatBar(
+  title: string,
+  subtitle: string,
+  hasDrawer: boolean,
+  ground: string,
+  back: { readonly label: string; readonly open: () => void } | null,
+) {
+  const backItem =
+    back === null
+      ? []
+      : [
+          withNativeGlassHeaderItem({
+            type: "button" as const,
+            label: "",
+            accessibilityLabel: back.label,
+            icon: sf("chevron.backward"),
+            onPress: back.open,
+          }),
+        ];
   return {
     ...pageOptions("", false),
     headerBackVisible: false,
@@ -400,8 +465,9 @@ function pageChatBar(title: string, subtitle: string, hasDrawer: boolean, ground
                 importantForAccessibility: "no-hide-descendants",
               }),
             },
+            ...backItem,
           ]
-        : [],
+        : backItem,
     title,
     unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
     contentStyle: { backgroundColor: ground },
@@ -444,7 +510,7 @@ export function useOpeningChatBar(
       menu: { items: [] },
     });
   return {
-    ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground),
+    ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground, null),
     unstable_headerRightItems: () =>
       tabletop
         ? []

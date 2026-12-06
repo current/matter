@@ -34,14 +34,21 @@ export function MEmptyState(props: {
         paddingTop: props.page ? emptyPageTop(height) : 0,
       }}
     >
-      <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>
-        <ContentUnavailableView
-          title={props.title}
-          systemImage={props.symbol}
-          description={props.description}
-          modifiers={UNLIMITED_LINES}
-        />
-      </Host>
+      {/* One element for its words: the glyph is decoration, which VoiceOver would read by name. */}
+      <View
+        style={{ alignSelf: "stretch" }}
+        accessible
+        accessibilityLabel={[props.title, props.description].filter(Boolean).join(", ")}
+      >
+        <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>
+          <ContentUnavailableView
+            title={props.title}
+            systemImage={props.symbol}
+            description={props.description}
+            modifiers={UNLIMITED_LINES}
+          />
+        </Host>
+      </View>
       {props.children ? (
         <View style={{ alignSelf: "stretch", alignItems: "center", paddingHorizontal: margin }}>
           {props.children}

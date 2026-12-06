@@ -52,15 +52,16 @@ const CHAT_ROW = 56;
 export const SIDEBAR_GLYPH = 20;
 export const CHAT_TILE = 24;
 const TILE_GAP = 10;
+/** A subagent's indent under a chat that, filed under its project, leads with no tile. */
+const NESTED_INDENT = 16;
 /** The status gutter before a chat's words, as Messages keeps one for its unread dot. */
 const GUTTER = 12;
 const GUTTER_GAP = 6;
 const DOT = 9;
 /** Subheadline's line, which the gutter centres its mark on. */
 const TITLE_LINE = 20;
-/** A chat pill's padding: little before the gutter, the time a step off the trailing end. */
+/** A chat pill's padding before the gutter. Its trailing padding ends the time on the content edge. */
 const PILL_PAD = 6;
-const PILL_TRAILING_PAD = 12;
 const PILL_RADIUS = 14;
 /** The selection pill reaches this far past the content edges. */
 const PILL_OUTSET = 8;
@@ -206,7 +207,7 @@ export function SidebarSectionHeader(props: {
     styles.header,
     {
       paddingLeft: chatContentInset(props.edge),
-      paddingRight: chatPillMargin(props.edge) + PILL_TRAILING_PAD,
+      paddingRight: props.edge,
     },
   ];
   if (!props.onToggle) {
@@ -500,6 +501,9 @@ function useChatAccessibilityLabel(entry: DrawerChat): string {
     time,
     state,
     entry.pinned ? gt`Pinned` : null,
+    entry.nested
+      ? gt({ context: "a chat row nested under the chat that started it" })`Subagent`
+      : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -508,7 +512,8 @@ function useChatAccessibilityLabel(entry: DrawerChat): string {
 /** VoiceOver reads a reply's opening, as Mail reads a message's first line, not all of it. */
 function firstSentence(text: string): string {
   const end = text.search(/[.!?](\s|$)/);
-  return end === -1 ? text : text.slice(0, end + 1);
+  // Without its full stop, which VoiceOver would read as a pause before the time.
+  return (end === -1 ? text : text.slice(0, end)).replace(/[.!?…]+$/, "");
 }
 
 /**
@@ -542,7 +547,7 @@ function DrawerChatRowView(props: {
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
   const preview = useChatPreviewText(props.entry.preview);
   const time = useChatRowTimeText(props.entry.time);
-  const { item, grouped } = props.entry;
+  const { item, grouped, nested } = props.entry;
   const actionSet = props.shell
     ? props.actionsFor(props.shell, {
         settled: item.settled,
@@ -576,7 +581,11 @@ function DrawerChatRowView(props: {
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       onPress={() => props.onOpen(props.entry)}
-      style={[styles.chatRow, oneLine && styles.oneLine, { marginHorizontal: margin }]}
+      style={[
+        styles.chatRow,
+        oneLine && styles.oneLine,
+        { marginHorizontal: margin, paddingRight: props.edge - margin },
+      ]}
     >
       {({ pressed }) => (
         <>
@@ -592,7 +601,16 @@ function DrawerChatRowView(props: {
           <View style={[styles.gutter, { width: gutter, height: TITLE_LINE * scale }]}>
             <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
           </View>
-          {grouped ? null : (
+          {nested ? (
+            // A subagent's words start under its chat's title, as Files indents a folder's items.
+            <View
+              style={{
+                width: grouped
+                  ? NESTED_INDENT
+                  : Math.round(CHAT_TILE * Math.min(1.75, scale)) + TILE_GAP,
+              }}
+            />
+          ) : grouped ? null : (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
               <ChatTile
                 project={props.project}
@@ -654,6 +672,7 @@ function looks(entry: DrawerChat) {
     entry.state,
     entry.pinned,
     entry.grouped,
+    entry.nested,
     entry.preview,
     entry.time,
     item.title,
@@ -690,7 +709,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     minHeight: CHAT_ROW,
     paddingLeft: PILL_PAD,
-    paddingRight: PILL_TRAILING_PAD,
     paddingVertical: 9,
   },
   oneLine: { alignItems: "center" },

@@ -13026,7 +13026,6 @@
       }
     ]
   ],
-  "c39f8c832a963deb": "Actions for this message",
   "ac0528f71338a957": "Select Text",
   "63bcbc2793efea94": ["In reply to ", ["author"], ": ", ["excerpt"]],
   "763b7afcff6e9a51": "Shows the quoted message",
@@ -13064,6 +13063,7 @@
   "eb346502abd53ce2": "Share with a Guest",
   "9c1e0c6186a09eba": "Continue on Another Machine",
   "0d765f52cb8612ee": ["Pull Request #", ["number"]],
+  "099f3d014055d5bd": [["title"], " に戻る"],
   "c367eebfba5f8a58": "Git",
   "b549063c5ec364d3": "Step",
   "0a00af34f16c12bb": "Unread chats inside",
@@ -13177,6 +13177,7 @@
   "8b8743073ad2d7dc": "Waiting",
   "ecafcf3dce2ee7cc": "Unread",
   "5d951bbad16901a1": "Pinned",
+  "4c627b8ecba136da": "サブエージェント",
   "385273b4f0f6e0ff": "Needs You",
   "923f23c203c37117": "Tasks",
   "5988ef3694891356": "サイドバーを非表示",
@@ -13201,7 +13202,6 @@
       }
     ]
   ],
-  "f4edc68cc02d9f3c": "その他のチャット",
   "0c302dc2fe6fada0": ["Hey ", ["name"], ","],
   "439a52cb83ba20aa": "Hey there,",
   "cb8bd50d21b13260": "how can I help you today?",

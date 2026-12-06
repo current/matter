@@ -19,10 +19,13 @@ export function chatOpensInPage(shell: { readonly wide: boolean; readonly tabs: 
 /** Opens a chat from a page outside the shell (Search, a sheet, a link), where it belongs. */
 export function openChatAction(chat: ChatParams, inPage: boolean): NavigationAction {
   const params = { environmentId: chat.environmentId, threadId: chat.threadId };
+  // `pop`: from a page pushed over the shell (Search on a phone), back to the shell rather than a
+  // second one pushed over it.
   return inPage
     ? CommonActions.navigate({
         name: "Main",
         params: { screen: "HomeTab", params: { selected: params } },
+        pop: true,
       })
     : CommonActions.navigate({ name: "Chat", params });
 }

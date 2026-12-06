@@ -240,7 +240,9 @@ export function MatterDrawer() {
     key: name,
     icon,
     title: label,
-    selected: chrome.section === name,
+    // Beside the Duo's tab bar its tab marks the page, the holder's for a section it holds, so
+    // one selection shows at a time.
+    selected: chrome.section === name && !chrome.barTabs,
     onPress: () => chrome.openSection(name),
   });
   const navs: ReadonlyArray<SidebarNav> = [
@@ -554,6 +556,21 @@ export function MatterDrawer() {
                   {
                     bottom: deck,
                     right: insets.right,
+                    experimental_backgroundImage: palette.sidebarFade,
+                  },
+                ]}
+              />
+            ) : capsule ? (
+              // Rows scrolling under the floating capsule fade out behind it, as UIKit's soft
+              // scroll edge does under a bottom bar.
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.edgeFade,
+                  {
+                    bottom: 0,
+                    right: insets.right,
+                    height: floor + CAPSULE_HEIGHT + 12,
                     experimental_backgroundImage: palette.sidebarFade,
                   },
                 ]}

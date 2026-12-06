@@ -372,7 +372,8 @@ export function ChatTranscript({
     threadId: thread.threadId,
     margin,
     columnWidth,
-    tableBleed: Math.max(0, (width + lead - columnWidth) / 2),
+    // A wide table scrolls into the margins on both sides alike, never under the vertical bar.
+    tableBleed: Math.max(0, (width - lead - columnWidth) / 2),
     markdownStyle,
     links,
     canReply: props.canReply,
