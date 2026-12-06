@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   SafeAreaFrameContext,
@@ -26,6 +26,7 @@ import { MatterTasksTab } from "../tasks/routes";
 import { usePageMargins } from "../ui/tokens";
 import { UsageScreen } from "../usage/UsageScreen";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { enablePostureCover } from "../../../../native/posture-cover";
 import { createMatterShellNavigator } from "./createMatterShellNavigator";
 import { isRegularShell } from "./regularShell";
 import { useMatterNavigationMode } from "./matterNavigationStore";
@@ -173,6 +174,8 @@ export function MatterShell() {
   const wide = isRegularShell(useWindowDimensions());
   const layout = useShellLayout();
   const tabletop = useTabletopDeck() > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native cover: only the shell lifts it, so only the shell turns it on
+  useEffect(() => enablePostureCover("#F4F4F4", "#000000"), []);
   // The stored choice is read in a moment; until then the shell waits rather than flip.
   if (!mode.loaded) return null;
   const tabs = !wide && mode.value === "tabs";

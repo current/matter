@@ -7,6 +7,12 @@ final class T3LayoutMetricsView: ExpoView {
   let onMetricsChange = EventDispatcher()
   private var lastMetrics: NSDictionary?
   private var hasHinge: Bool? = false
+  private var lastPosture: String?
+  private var lastWindowSize: CGSize?
+  /// The app's root observer: it alone covers a posture change and reports it promptly.
+  var drivesPosture = false {
+    didSet { if drivesPosture { T3PostureCover.shared.observer = self } }
+  }
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -62,8 +68,40 @@ final class T3LayoutMetricsView: ExpoView {
     publishMetrics()
   }
 
+  /// The window's shape, its bar's edge and whether a crease divides it: what a fold or a turn
+  /// changes. The window takes its new size before this view does.
+  private func posture(in window: UIWindow) -> String {
+    var key = "\(Int(window.bounds.width.rounded()))x\(Int(window.bounds.height.rounded()))"
+    #if canImport(UIKit, _version: 9127.0.85)
+    if #available(iOS 27.1, *) {
+      switch traitCollection.verticalBarEdge {
+      case .leading: key += " leading"
+      case .trailing: key += " trailing"
+      default: key += " none"
+      }
+      key += reservedRegions(kind: .division).contains { $0.isActive } ? " division" : ""
+    }
+    #endif
+    return key
+  }
+
+  /// Publishes again whatever changed, as the posture settles.
+  func republish() {
+    lastMetrics = nil
+    publishMetrics()
+  }
+
   private func publishMetrics() {
-    guard let window, bounds.width > 0, bounds.height > 0, let hasHinge else { return }
+    guard let window else { return }
+    if drivesPosture {
+      let shape = posture(in: window)
+      if hasHinge == true, let lastPosture, lastPosture != shape {
+        T3PostureCover.shared.raise(in: window, resized: lastWindowSize != window.bounds.size)
+      }
+      lastPosture = shape
+      lastWindowSize = window.bounds.size
+    }
+    guard bounds.width > 0, bounds.height > 0, let hasHinge else { return }
     if hasHinge {
       T3WorkspaceOrientationSubscriber.allowHingeOrientations(in: window)
     }
@@ -105,9 +143,17 @@ final class T3LayoutMetricsView: ExpoView {
       "reservedRegions": regions,
     ]
     metrics["bottomBarInset"] = bottomBarInset
+    let cover = T3PostureCover.shared
+    if drivesPosture { metrics["settling"] = cover.settling }
     let next = metrics as NSDictionary
     guard lastMetrics?.isEqual(next) != true else { return }
     lastMetrics = next
+    if drivesPosture {
+      cover.noteActivity()
+      metrics["generation"] = cover.noteMetrics()
+      metrics["covered"] = cover.isUp
+      cover.emit?(metrics)
+    }
     onMetricsChange(metrics)
   }
 }

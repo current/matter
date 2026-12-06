@@ -30,6 +30,8 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { useChatGround } from "../chat/chatColors";
 import { PageContentWidthContext } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
@@ -377,15 +379,27 @@ export function PushRevealDrawer(props: {
     " ",
   );
   const [settledPose, setSettledPose] = useState(pose);
+  // Under the settled posture cover UIKit has finished, so the pose need not keep still long.
+  const nativeMetrics = useNativeLayoutMetrics();
+  const poseSettleMs =
+    settledUnderPostureCover(nativeMetrics) &&
+    nativeMetrics?.width === window.width &&
+    nativeMetrics.height === window.height
+      ? COVERED_POSE_SETTLE_MS
+      : POSE_SETTLE_MS;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the pose counts as settled once it has kept still a moment, as glass waits for (`GlassSizeSettle`)
   useEffect(() => {
     if (settledPose === pose) return;
+    const release = holdPostureCover();
     const timer = setTimeout(() => {
       setSettledPose(pose);
       setPlaced((now) => ({ ...now, stale: true }));
-    }, POSE_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [pose, settledPose]);
+    }, poseSettleMs);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, [pose, settledPose, poseSettleMs]);
   const [inPlace, setInPlace] = useState(true);
   useAnimatedReaction(
     () => offset.get() === 0,
@@ -398,8 +412,12 @@ export function PushRevealDrawer(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page takes its height back a frame after the native layout pass its shorter height starts
   useEffect(() => {
     if (!relayout) return;
+    const release = holdPostureCover();
     const frame = requestAnimationFrame(() => setPlaced((now) => ({ ...now, stale: false })));
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      release();
+    };
   }, [relayout]);
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: (Math.min(offset.get(), width) / width) * dim,
@@ -561,6 +579,7 @@ const OVERLAY_SHADOW = 48;
 
 /** How long a new pose keeps still before the page lays out again in it. */
 const POSE_SETTLE_MS = 600;
+const COVERED_POSE_SETTLE_MS = 50;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

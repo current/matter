@@ -16,7 +16,10 @@ public final class T3NativeControlsModule: Module {
   private var finishedFilePreview: String?
 
   public func definition() -> ModuleDefinition {
-    Events("videoPlaybackChange")
+    Events("videoPlaybackChange", "layoutMetrics")
+    OnCreate {
+      T3PostureCover.shared.emit = { [weak self] metrics in self?.sendEvent("layoutMetrics", metrics) }
+    }
     Constants {
       if #available(iOS 26.0, *) {
         return [
@@ -51,11 +54,22 @@ public final class T3NativeControlsModule: Module {
     View(T3LayoutMetricsView.self) {
       ViewName("LayoutMetrics")
       Events("onMetricsChange")
+      Prop("posture") { (view: T3LayoutMetricsView, value: Bool) in view.drivesPosture = value }
     }
 
     View(T3ScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
     }
+
+    AsyncFunction("setPostureCover") { (enabled: Bool, light: UIColor, dark: UIColor) in
+      T3PostureCover.shared.enabled = enabled
+      T3PostureCover.shared.lightColor = light
+      T3PostureCover.shared.darkColor = dark
+    }.runOnQueue(.main)
+
+    AsyncFunction("liftPostureCover") { (generation: Int) in
+      T3PostureCover.shared.lift(generation: generation)
+    }.runOnQueue(.main)
 
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 

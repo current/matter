@@ -34,6 +34,8 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { withGlide } from "../ui/glide";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
@@ -203,8 +205,11 @@ function endRelayout(end: ChatEndState) {
 const RELAYOUT_MS = 500;
 /** How long a fold's render may take to bring the width its chats were freed for. */
 const RELAYOUT_WAIT_MS = 1200;
+const COVERED_RELAYOUT_MS = 250;
 // Kept per end, not per transcript: a chat that mounts again mid-relayout still settles.
 const relaying = new Map<ChatEndState, ReturnType<typeof setTimeout>>();
+// Rows rewrapping at a new width hold the posture cover until they hold their heights again.
+let relayHold: (() => void) | null = null;
 
 /** Whether `end`'s shells are free for a new width. */
 export function isRelaying(end: ChatEndState): boolean {
@@ -214,12 +219,19 @@ export function isRelaying(end: ChatEndState): boolean {
 /** Holds the rows' heights again once `end`'s width has kept still for `ms`. */
 export function keepRelaying(end: ChatEndState, ms = RELAYOUT_MS) {
   clearTimeout(relaying.get(end));
+  // Under the settled posture cover the width won't move again: the rows need only rewrap.
+  if (settledUnderPostureCover(currentNativeLayoutMetrics()))
+    ms = Math.min(ms, COVERED_RELAYOUT_MS);
+  relayHold ??= holdPostureCover();
   relaying.set(
     end,
     setTimeout(() => {
       relaying.delete(end);
       readyEnds.delete(end);
       runOnUI(endRelayout)(end);
+      if (relaying.size > 0) return;
+      relayHold?.();
+      relayHold = null;
     }, ms),
   );
 }
