@@ -13,6 +13,7 @@ final class VoiceAudioHost {
   private var observer: NSObjectProtocol?
   private(set) var mic: MicCapture?
   private var tapped = false
+  private var withMic = false
   /// Whether voice processing came up; the simulator and some routes refuse it.
   private(set) var voiceProcessing = false
 
@@ -33,6 +34,7 @@ final class VoiceAudioHost {
     let engine = AVAudioEngine()
     var capture: MicCapture?
     voiceProcessing = false
+    self.withMic = withMic
     if withMic {
       let input = engine.inputNode
       if wantsVoiceProcessing {
@@ -47,23 +49,7 @@ final class VoiceAudioHost {
           sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)")
         }
       }
-      let format = input.outputFormat(forBus: 0)
-      guard format.sampleRate > 0, format.channelCount > 0 else {
-        throw VoiceRuntimeError("the microphone reports no audio format")
-      }
-      let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
-      // A tap, as dictation reads the mic: on the Duo a sink node on the voice-processed input
-      // started without error and never heard a word.
-      input.installTap(onBus: 0, bufferSize: 480, format: format) { buffer, when in
-        micCapture.receive(
-          buffer.audioBufferList, frames: Int(buffer.frameLength),
-          hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
-      }
-      tapped = true
-      NSLog(
-        "matter-voice: mic %.0f Hz, %d ch, voice processing %@", format.sampleRate, format.channelCount,
-        voiceProcessing ? "on" : "off")
-      capture = micCapture
+      capture = try tapMic(engine)
     }
     let playback = self.playback
     let sourceFormat = AVAudioFormat(standardFormatWithSampleRate: PlaybackCore.sampleRate, channels: 1)!
@@ -93,6 +79,48 @@ final class VoiceAudioHost {
       capture.start(requestedAt: requestedAt, engineStartedAt: startedAt)
     }
     return startedAt
+  }
+
+  /// After a configuration change stopped it: the same engine again, the tap on the input's new
+  /// format. A new engine would enable voice processing again, and that change stops it in turn:
+  /// on the Duo that rebuilt the engine every 0.7 s and no frame ever reached the server.
+  @discardableResult
+  func restart(requestedAt: Double) throws -> Double {
+    guard let engine else { throw VoiceRuntimeError("the audio engine is gone") }
+    mic?.stop()
+    mic = nil
+    if tapped { engine.inputNode.removeTap(onBus: 0) }
+    tapped = false
+    let capture = withMic ? try tapMic(engine) : nil
+    engine.prepare()
+    try engine.start()
+    let startedAt = Clock.epochMs()
+    if let capture {
+      mic = capture
+      capture.start(requestedAt: requestedAt, engineStartedAt: startedAt)
+    }
+    return startedAt
+  }
+
+  /// A tap, as dictation reads the mic: on the Duo a sink node on the voice-processed input
+  /// started without error and never heard a word.
+  private func tapMic(_ engine: AVAudioEngine) throws -> MicCapture {
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      throw VoiceRuntimeError("the microphone reports no audio format")
+    }
+    let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
+    input.installTap(onBus: 0, bufferSize: 480, format: format) { buffer, when in
+      micCapture.receive(
+        buffer.audioBufferList, frames: Int(buffer.frameLength),
+        hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
+    }
+    tapped = true
+    NSLog(
+      "matter-voice: mic %.0f Hz, %d ch, voice processing %@", format.sampleRate, format.channelCount,
+      voiceProcessing ? "on" : "off")
+    return micCapture
   }
 
   func teardown() {

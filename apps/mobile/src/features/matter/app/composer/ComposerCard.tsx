@@ -494,6 +494,7 @@ function ControlRow(props: {
                 label={chips.model.label}
                 accessibilityLabel={gt`Model: ${{ model: chips.model.label }}`}
                 indicator={false}
+                besidePlus={!(chips.mode !== null && fitted.modePill)}
                 actions={chips.model.actions}
                 disabled={!chips.model.canChange}
                 onPick={(id) => {
