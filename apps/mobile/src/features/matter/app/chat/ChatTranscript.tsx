@@ -5,6 +5,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import {
+  createContext,
   use,
   useEffect,
   useEffectEvent,
@@ -30,14 +31,19 @@ import {
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
 import Animated, {
+  measure,
   runOnJS,
   runOnUI,
+  scrollTo,
   useAnimatedReaction,
+  useAnimatedRef,
+  useFrameCallback,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
+  type AnimatedRef,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -198,10 +204,19 @@ const CHAT_SCROLL_EDGES = {
   right: "hidden",
 } as const;
 
-function ChatScrollView(props: ComponentPropsWithRef<typeof Animated.ScrollView>) {
+/** The transcript's own handle on the native list, beside the keyboard library's. */
+const ChatScrollRefContext = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
+
+function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
+  const own = use(ChatScrollRefContext);
+  const attach = (node: Animated.ScrollView | null) => {
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+    own?.(node);
+  };
   return (
     <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
-      <Animated.ScrollView {...props} />
+      <Animated.ScrollView ref={attach} {...props} />
     </NativeScrollViewMarker>
   );
 }
@@ -260,6 +275,14 @@ export function ChatTranscript({
   // Beside the Duo's sidebar the page sets its rows' width in the render that folds or unfolds it,
   // a layout event before the transcript measures it, so they rewrap in that same commit.
   const pageWidth = use(PageContentWidthContext)?.width ?? null;
+  // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
+  // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
+  // the frame that changes it, and rows above it take the change.
+  const listHeight = Math.max(LIST_HEIGHT, viewport.height);
+  const above = listHeight - viewport.height;
+  const hidden = useSharedValue(above);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll handler reads the clipped part on the UI thread
+  useEffect(() => hidden.set(above), [hidden, above]);
   const width = pageWidth ?? viewport.width;
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
@@ -438,7 +461,7 @@ export function ChatTranscript({
           "worklet";
           end.pinned.set(false);
         })();
-        listRef.current?.scrollTo({ y: Math.max(0, y - barInset - lead), animated: true });
+        listRef.current?.scrollTo({ y: Math.max(0, y - above - barInset - lead), animated: true });
       });
       return;
     }
@@ -562,6 +585,33 @@ export function ChatTranscript({
       );
     })();
   };
+  // While rows rewrap at a new width, the list's anchor misses heights set on the UI thread, so the
+  // end is put back on the list's bottom in the frame it moves, not once the rows settle.
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const headRef = useAnimatedRef<View>();
+  const markerRef = useAnimatedRef<View>();
+  const contentTop = useSharedValue(0);
+  const pinEnd = useFrameCallback(() => {
+    if (!end.pinned.get() || end.dragging.get()) return;
+    const list = measure(scrollRef);
+    const head = measure(headRef);
+    const marker = measure(markerRef);
+    if (list === null || head === null || marker === null) return;
+    const offset = list.pageY + contentTop.get() - head.pageY;
+    const gap = marker.pageY - (list.pageY + list.height - end.insetBottom.get());
+    if (offset >= 0 && Math.abs(gap) > 0.5) scrollTo(scrollRef, 0, offset + gap, false);
+  }, false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin reads where the rows start on the UI thread
+  useEffect(() => contentTop.set(above + barInset), [contentTop, above, barInset]);
+  const [pinning, setPinning] = useState(false);
+  useAnimatedReaction(
+    () => end.relayoutTail.get() > 0,
+    (on, before) => {
+      if (on !== before) runOnJS(setPinning)(on);
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while rows rewrap, once Reanimated has registered it
+  useEffect(() => pinEnd.setActive(pinning), [pinEnd, pinning]);
   const far = useSharedValue(false);
   const momentum = useSharedValue(false);
   const { onFarFromEndChange } = props;
@@ -581,7 +631,7 @@ export function ChatTranscript({
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
       if (end.dragging.get() || momentum.get()) end.pinned.set(fromEnd <= FOLLOW_END_PT);
-      const isFar = fromEnd > event.layoutMeasurement.height;
+      const isFar = fromEnd > event.layoutMeasurement.height - hidden.get();
       if (isFar !== far.get()) {
         far.set(isFar);
         runOnJS(onFarFromEndChange)(isFar);
@@ -680,124 +730,131 @@ export function ChatTranscript({
       <ChatTranscriptContext value={value}>
         <ChatEndContext value={end}>
           <ChatTailsContext value={registerTail}>
-            <View style={styles.flex} onLayout={handleLayout}>
-              <Animated.View style={[styles.flex, reach.frame, rowsStyle]}>
-                <KeyboardChatScrollView
-                  ref={listRef}
-                  ScrollViewComponent={CHAT_SCROLL_VIEW}
-                  style={styles.flex}
-                  applyWorkaroundForContentInsetHitTestBug
-                  contentInsetAdjustmentBehavior="never"
-                  scrollIndicatorInsets={{ top: barInset, bottom: 0 }}
-                  offset={props.keyboardOffset}
-                  keyboardLiftBehavior="whenAtEnd"
-                  onLayout={handleListLayout}
-                  keyboardDismissMode="interactive"
-                  keyboardShouldPersistTaps="always"
-                  // Pinned, the end marker holds still; scrolled up, the first row in view does
-                  // (never the header, so earlier messages join above what the reader sees).
-                  maintainVisibleContentPosition={{ minIndexForVisible: pinned ? endIndex : 1 }}
-                  contentContainerStyle={[
-                    styles.content,
-                    reach.content,
-                    { paddingTop: barInset },
-                    lead > 0
-                      ? {
-                          paddingLeft: reach.content.paddingLeft - barReach.left,
-                          paddingRight: reach.content.paddingRight - barReach.right,
-                        }
-                      : null,
-                    onScreen ? null : styles.opening,
-                  ]}
-                  onScroll={onScroll}
-                  scrollEventThrottle={16}
-                >
-                  <View collapsable={false}>{historyHeader}</View>
-                  {shown.map(({ row, leaving }) => (
-                    <ChatShell
-                      key={row.key}
-                      appear={arrival.arrived.has(row.key)}
-                      // Cards, and steps of a group the reader hasn't folded, leave their room
-                      // for the turn's next rows as they shut or shrink; steps folding for a
-                      // reply leave it even when the reply ends the turn.
-                      leavesRoom={
-                        (working || leaving) &&
-                        (row.kind === "card" || (row.kind === "work" && !folds.has(row.groupKey)))
-                      }
-                      open={!leaving}
-                      onClosed={
-                        leaving
-                          ? () =>
-                              setShown((current) =>
-                                current.filter((item) => !(item.leaving && item.row === row)),
-                              )
-                          : undefined
-                      }
-                    >
-                      <View
-                        ref={(view) => {
-                          if (view === null) rowViews.delete(row.key);
-                          else rowViews.set(row.key, view);
-                        }}
-                      >
-                        <ChatRowView row={row} />
-                      </View>
-                    </ChatShell>
-                  ))}
-                  <ChatShell leavesRoom={working}>
-                    <MatterChatFooterCards
-                      environmentId={thread.environmentId}
-                      threadId={thread.threadId}
-                    />
-                  </ChatShell>
-                  <View collapsable={false} style={{ paddingHorizontal: margin }}>
-                    <View style={column}>
-                      <AiStatusRow thread={thread} />
+            <ChatScrollRefContext value={scrollRef}>
+              <View style={styles.flex} onLayout={handleLayout}>
+                <Animated.View style={[styles.flex, styles.clip, reach.frame, rowsStyle]}>
+                  <KeyboardChatScrollView
+                    ref={listRef}
+                    ScrollViewComponent={CHAT_SCROLL_VIEW}
+                    style={[styles.list, { height: listHeight }]}
+                    applyWorkaroundForContentInsetHitTestBug
+                    contentInsetAdjustmentBehavior="never"
+                    scrollIndicatorInsets={{ top: above + barInset, bottom: 0 }}
+                    offset={props.keyboardOffset}
+                    keyboardLiftBehavior="whenAtEnd"
+                    onLayout={handleListLayout}
+                    keyboardDismissMode="interactive"
+                    keyboardShouldPersistTaps="always"
+                    // Pinned, the end marker holds still; scrolled up, the first row in view does
+                    // (never the header, so earlier messages join above what the reader sees).
+                    maintainVisibleContentPosition={{ minIndexForVisible: pinned ? endIndex : 1 }}
+                    contentContainerStyle={[
+                      styles.content,
+                      reach.content,
+                      { paddingTop: above + barInset },
+                      lead > 0
+                        ? {
+                            paddingLeft: reach.content.paddingLeft - barReach.left,
+                            paddingRight: reach.content.paddingRight - barReach.right,
+                          }
+                        : null,
+                      onScreen ? null : styles.opening,
+                    ]}
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
+                  >
+                    <View ref={headRef} collapsable={false}>
+                      {historyHeader}
                     </View>
+                    {shown.map(({ row, leaving }) => (
+                      <ChatShell
+                        key={row.key}
+                        appear={arrival.arrived.has(row.key)}
+                        // Cards, and steps of a group the reader hasn't folded, leave their room
+                        // for the turn's next rows as they shut or shrink; steps folding for a
+                        // reply leave it even when the reply ends the turn.
+                        leavesRoom={
+                          (working || leaving) &&
+                          (row.kind === "card" || (row.kind === "work" && !folds.has(row.groupKey)))
+                        }
+                        open={!leaving}
+                        onClosed={
+                          leaving
+                            ? () =>
+                                setShown((current) =>
+                                  current.filter((item) => !(item.leaving && item.row === row)),
+                                )
+                            : undefined
+                        }
+                      >
+                        <View
+                          ref={(view) => {
+                            if (view === null) rowViews.delete(row.key);
+                            else rowViews.set(row.key, view);
+                          }}
+                        >
+                          <ChatRowView row={row} />
+                        </View>
+                      </ChatShell>
+                    ))}
+                    <ChatShell leavesRoom={working}>
+                      <MatterChatFooterCards
+                        environmentId={thread.environmentId}
+                        threadId={thread.threadId}
+                      />
+                    </ChatShell>
+                    <View collapsable={false} style={{ paddingHorizontal: margin }}>
+                      <View style={column}>
+                        <AiStatusRow thread={thread} />
+                      </View>
+                    </View>
+                    <ChatRoom end={end} />
+                    <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
+                    <View ref={markerRef} collapsable={false} style={styles.endMarker} />
+                    {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
+                    <ChatShellTail motion={composerRoom} />
+                    {tails.map((tail) => (
+                      <ChatShellTail key={tail.id} motion={tail.motion} />
+                    ))}
+                    <Animated.View collapsable={false} style={relayoutTailStyle} />
+                  </KeyboardChatScrollView>
+                </Animated.View>
+                {rows.length === 0 || holdsRows ? (
+                  // Over the list, not inside it: an end-aligned list would sink it under the composer.
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.empty,
+                      { top: barInset, bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset },
+                    ]}
+                  >
+                    {loading || holdsRows ? (
+                      <OpeningSpinner />
+                    ) : (
+                      <MEmptyState
+                        symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
+                        title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
+                        description={
+                          status === "deleted"
+                            ? gt`This chat was deleted on its machine.`
+                            : gt`Send a message to start.`
+                        }
+                      />
+                    )}
                   </View>
-                  <ChatRoom end={end} />
-                  <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
-                  <View collapsable={false} style={styles.endMarker} />
-                  {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
-                  <ChatShellTail motion={composerRoom} />
-                  {tails.map((tail) => (
-                    <ChatShellTail key={tail.id} motion={tail.motion} />
-                  ))}
-                  <Animated.View collapsable={false} style={relayoutTailStyle} />
-                </KeyboardChatScrollView>
-              </Animated.View>
-              {rows.length === 0 || holdsRows ? (
-                // Over the list, not inside it: an end-aligned list would sink it under the composer.
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.empty,
-                    { top: barInset, bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset },
-                  ]}
-                >
-                  {loading || holdsRows ? (
-                    <OpeningSpinner />
-                  ) : (
-                    <MEmptyState
-                      symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
-                      title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
-                      description={
-                        status === "deleted"
-                          ? gt`This chat was deleted on its machine.`
-                          : gt`Send a message to start.`
-                      }
-                    />
-                  )}
-                </View>
-              ) : null}
-              <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
-            </View>
+                ) : null}
+                <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
+              </View>
+            </ChatScrollRefContext>
           </ChatTailsContext>
         </ChatEndContext>
       </ChatTranscriptContext>
     </ChatThreadContext>
   );
 }
+
+/** Taller than any page: the list's height, whatever the window does. */
+const LIST_HEIGHT = 1400;
 
 /** A quick load shows no spinner; a slower one fades it in. */
 function OpeningSpinner() {
@@ -839,6 +896,8 @@ function ComposerRoom(props: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  clip: { overflow: "hidden" },
+  list: { position: "absolute", left: 0, right: 0, bottom: 0 },
   history: { alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 4 },
   empty: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   content: { flexGrow: 1, justifyContent: "flex-end" },
