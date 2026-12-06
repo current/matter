@@ -3,7 +3,6 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import {
   use,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -75,7 +74,6 @@ import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
 import { SidebarDestinations } from "./SidebarDestinations";
 import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
 import { SidebarRail, type SidebarNav } from "./SidebarRail";
-import { useDrawerRevealed } from "./useDrawerMotion";
 
 /** A pinned column this narrow keeps a 16pt content edge, as UIKit's margins do; else 20. */
 const NARROW_COLUMN = 320;
@@ -156,12 +154,19 @@ export function MatterDrawer() {
     },
   );
   const slidesIn = mode === "drawer" || mode === "overlay";
-  const drawerRevealed = useDrawerRevealed(chrome.drawer);
-  const revealed = slidesIn && drawerRevealed;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, which lives outside React, into the drawer as it opens
-  useEffect(() => {
-    if (revealed && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");
-  }, [revealed]);
+  // Moves VoiceOver into the drawer as it opens, without a render: one of the whole drawer kept a
+  // tap sent while it slid waiting until the slide had ended.
+  const drawerOffset = slidesIn ? (chrome.drawer?.offset ?? null) : null;
+  const focusTitle = () => {
+    if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");
+  };
+  useAnimatedReaction(
+    () => drawerOffset !== null && drawerOffset.get() > 0.5,
+    (now, before) => {
+      if (now && before === false) runOnJS(focusTitle)();
+    },
+    [drawerOffset],
+  );
 
   const edge = mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN ? 16 : 20;
   // Half-open as a book the sidebar reaches across the crease, whose band stands in for its
