@@ -68,7 +68,12 @@ import {
   ChatShell,
   ChatShellTail,
   ChatTailsContext,
+  beginChatRelayout,
+  isRelaying,
+  keepRelaying,
+  listChatEnd,
   makeShellMotion,
+  takeChatRelayout,
   releaseRoom,
   snapShell,
   type ChatEndState,
@@ -305,6 +310,27 @@ export function ChatTranscript({
   }
 
   const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
+  // Rows take a new width only once every row's shell has let go of its height (freed by the
+  // sidebar's fold before its render, else a frame late), so they rewrap in one layout pass whose
+  // move the anchor takes in the same commit, rather than springing after.
+  const [laidWidth, setLaidWidth] = useState(columnWidth);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the end so the sidebar's fold can free its shells before the render that gives it a new width
+  useEffect(() => listChatEnd(end), [end]);
+  // Rows still opening (laid out free) or already freed take a new width at once.
+  const freeRows = !opened || isRelaying(end);
+  if (laidWidth !== columnWidth && (takeChatRelayout(end) || freeRows)) setLaidWidth(columnWidth);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- frees the shells' native heights on the UI thread before the rows take the new width
+  useLayoutEffect(() => {
+    if (laidWidth === columnWidth) {
+      if (isRelaying(end)) keepRelaying(end);
+      return;
+    }
+    beginChatRelayout(end);
+    runOnUI((next: number) => {
+      "worklet";
+      requestAnimationFrame(() => runOnJS(setLaidWidth)(next));
+    })(columnWidth);
+  }, [columnWidth, laidWidth, end]);
   // The chat opens on the newest rows that fill its first page, set in the render that first has
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
@@ -371,9 +397,9 @@ export function ChatTranscript({
     environmentId: thread.environmentId,
     threadId: thread.threadId,
     margin,
-    columnWidth,
+    columnWidth: laidWidth,
     // A wide table scrolls into the margins on both sides alike, never under the vertical bar.
-    tableBleed: Math.max(0, (width - lead - columnWidth) / 2),
+    tableBleed: Math.max(0, (width - lead - laidWidth) / 2),
     markdownStyle,
     links,
     canReply: props.canReply,
@@ -533,7 +559,8 @@ export function ChatTranscript({
       end.scrollY.set(event.contentOffset.y);
       end.insetBottom.set(event.contentInset.bottom);
       const fromEnd =
-        event.contentSize.height +
+        event.contentSize.height -
+        end.relayoutTail.get() +
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
       if (end.dragging.get() || momentum.get()) end.pinned.set(fromEnd <= FOLLOW_END_PT);
@@ -629,7 +656,8 @@ export function ChatTranscript({
   // The header, the rows, the footer cards, the status row, the room cards left and the composer's
   // room come first.
   const endIndex = shown.length + 5;
-  const column = { width: columnWidth, alignSelf: "center" as const };
+  const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
+  const column = { width: laidWidth, alignSelf: "center" as const };
   return (
     <ChatThreadContext value={thread}>
       <ChatTranscriptContext value={value}>
@@ -718,6 +746,7 @@ export function ChatTranscript({
                   {tails.map((tail) => (
                     <ChatShellTail key={tail.id} motion={tail.motion} />
                   ))}
+                  <Animated.View collapsable={false} style={relayoutTailStyle} />
                 </KeyboardChatScrollView>
               </Animated.View>
               {rows.length === 0 || holdsRows ? (

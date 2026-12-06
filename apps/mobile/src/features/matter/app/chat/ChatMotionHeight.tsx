@@ -138,6 +138,13 @@ export interface ChatEndState {
   readonly framePending: SharedValue<number>;
   /** Until when (`Date.now()`) the newest leaving row's content still shows. */
   readonly leavingUntil: SharedValue<number>;
+  /** Bumped before a new width: every open shell lays out free until the chat settles again. */
+  readonly relayout: SharedValue<number>;
+  /**
+   * Room below the end while the rows rewrap: content that shrinks would have UIKit clamp the
+   * offset on top of the anchor's move, so the end would land below the screen.
+   */
+  readonly relayoutTail: SharedValue<number>;
 }
 
 export function makeChatEndState(): ChatEndState {
@@ -156,10 +163,93 @@ export function makeChatEndState(): ChatEndState {
     frameShrink: makeMutable(0),
     framePending: makeMutable(0),
     leavingUntil: makeMutable(0),
+    relayout: makeMutable(0),
+    relayoutTail: makeMutable(0),
   };
 }
 
 export const ChatEndContext = createContext<ChatEndState | null>(null);
+
+/** More than any rewrap shrinks the rows by. */
+const RELAYOUT_TAIL = 4000;
+
+/**
+ * Lets every open shell lay out free and holds room below the end, before rows take a new width:
+ * they then rewrap in one layout pass, whose move the list's anchor takes in the same commit.
+ */
+function startRelayout(end: ChatEndState) {
+  "worklet";
+  end.settled.value = false;
+  end.epoch.value += 1;
+  end.holding.value = 0;
+  end.relayout.value += 1;
+  end.relayoutTail.value = RELAYOUT_TAIL;
+}
+
+function endRelayout(end: ChatEndState) {
+  "worklet";
+  end.settled.value = true;
+  end.relayoutTail.value = 0;
+}
+
+/** How long a new width keeps still before the rows hold their heights again. */
+const RELAYOUT_MS = 500;
+/** How long a fold's render may take to bring the width its chats were freed for. */
+const RELAYOUT_WAIT_MS = 1200;
+// Kept per end, not per transcript: a chat that mounts again mid-relayout still settles.
+const relaying = new Map<ChatEndState, ReturnType<typeof setTimeout>>();
+
+/** Whether `end`'s shells are free for a new width. */
+export function isRelaying(end: ChatEndState): boolean {
+  return relaying.has(end);
+}
+
+/** Holds the rows' heights again once `end`'s width has kept still for `ms`. */
+export function keepRelaying(end: ChatEndState, ms = RELAYOUT_MS) {
+  clearTimeout(relaying.get(end));
+  relaying.set(
+    end,
+    setTimeout(() => {
+      relaying.delete(end);
+      readyEnds.delete(end);
+      runOnUI(endRelayout)(end);
+    }, ms),
+  );
+}
+
+/** Frees `end`'s shells for a new width; see `startRelayout`. */
+export function beginChatRelayout(end: ChatEndState, ms = RELAYOUT_MS) {
+  runOnUI(startRelayout)(end);
+  keepRelaying(end, ms);
+}
+
+const shownEnds = new Set<ChatEndState>();
+const readyEnds = new Set<ChatEndState>();
+
+/** Lists a showing transcript's end for `prepareChatRelayout`; returns the unlisting. */
+export function listChatEnd(end: ChatEndState): () => void {
+  shownEnds.add(end);
+  return () => {
+    shownEnds.delete(end);
+    readyEnds.delete(end);
+  };
+}
+
+/**
+ * Called before a render that gives the chats a new width (the pinned sidebar folding): their
+ * shells let go on the UI thread before that render commits, so it rewraps in one step.
+ */
+export function prepareChatRelayout() {
+  for (const end of shownEnds) {
+    readyEnds.add(end);
+    beginChatRelayout(end, RELAYOUT_WAIT_MS);
+  }
+}
+
+/** Whether `prepareChatRelayout` freed this end's shells for the next width; asking clears it. */
+export function takeChatRelayout(end: ChatEndState): boolean {
+  return readyEnds.delete(end);
+}
 
 /**
  * Lists a shell's hold with the transcript, which draws every hold after its end marker; returns
@@ -407,6 +497,26 @@ export function ChatShell(props: {
     shown.set(wait > 0 ? withDelay(wait, timing, ReduceMotion.Never) : timing);
   };
 
+  // A new width rewraps every row in one layout pass, which the list's anchor follows in the same
+  // commit: a shell holding its height would clip the rewrapped rows and spring to them after.
+  useAnimatedReaction(
+    () => (end === null ? 0 : end.relayout.get()),
+    (now, before) => {
+      if (before === null || now === before || target.get() === 0) return;
+      if (motion.height.get() === NOT_MEASURED) return;
+      generation.set(generation.get() + 1);
+      if (end !== null) {
+        frameChange(end, queued.get(), -1);
+        end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
+      }
+      queued.set(0);
+      queuedClaim.set(0);
+      goal.set(content.get());
+      motion.held.set(0);
+      motion.height.set(NOT_MEASURED);
+    },
+  );
+
   const settle = (natural: number, isOpen: boolean) => {
     "worklet";
     const to = isOpen ? natural : 0;
@@ -534,9 +644,10 @@ export function ChatShell(props: {
 
   const clip = useAnimatedStyle(() => {
     const height = motion.height.get();
-    return height === NOT_MEASURED
-      ? { opacity: shown.get() }
-      : { height: Math.max(0, height), opacity: shown.get() };
+    return {
+      height: height === NOT_MEASURED ? ("auto" as const) : Math.max(0, height),
+      opacity: shown.get(),
+    };
   });
   const edge = useAnimatedStyle(() => {
     const height = motion.height.get();

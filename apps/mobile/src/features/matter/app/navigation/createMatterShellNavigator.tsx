@@ -41,6 +41,7 @@ import { Screen, ScreenContainer, Tabs } from "react-native-screens";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
+import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { DRAWER_REDUCED_TIMING } from "../drawer/drawerMotion";
@@ -211,15 +212,21 @@ function MatterShellNavigator({
     },
     [foldReduced],
   );
+  // A chat beside the sidebar frees its rows first, so they rewrap at the new width in one step.
+  const foldBook = (folded: boolean) => {
+    if (folded === bookFolded) return;
+    if (layout.split && layout.collapsible && !upright) prepareChatRelayout();
+    setBookFolded(folded);
+  };
   const sidebarFold: DrawerMotion = {
     kind: "sidebar",
     offset: foldOffset,
     width: Math.max(1, layout.sidebarWidth - SIDEBAR_RAIL_WIDTH),
     reducedMotion: drawer.reducedMotion,
-    open: () => setBookFolded(false),
-    close: () => setBookFolded(true),
+    open: () => foldBook(false),
+    close: () => foldBook(true),
     closeAfterMount: () => undefined,
-    toggle: () => setBookFolded((folded) => !folded),
+    toggle: () => foldBook(!bookFolded),
   };
   const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
