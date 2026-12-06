@@ -41,6 +41,7 @@ import { useMatterNavigation, type SettingsStackParamList } from "../../../navig
 import { selectionHaptic } from "../../../ui/haptics";
 import { MRow, MSection, MSwitchRow } from "../../../ui/MList";
 import { VoiceModeSettingsSection } from "../../../voice/VoiceModeSettings";
+import { VoicePickerSection } from "../../../voice/VoicePickerSection";
 import { MGroupedScreen } from "../../../ui/MScreen";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
@@ -223,6 +224,7 @@ export function VoiceScreen() {
           />
         </MSection>
       ) : null}
+      <VoicePickerSection />
       <VoiceModeSettingsSection />
       <MSection
         header={gt`Sound Cues`}

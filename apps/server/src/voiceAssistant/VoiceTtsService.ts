@@ -1,6 +1,7 @@
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
+import type { MatterVoiceList } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -31,6 +32,12 @@ import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  type ElevenLabsVoiceDetail,
+  readElevenLabsVoiceDetail,
+  voicePickerIds,
+  voicePickerList,
+} from "./voicePicker.ts";
 
 const DEEPGRAM_TTS_VOICES = [
   "aura-2-thalia-en",
@@ -49,6 +56,7 @@ const DEFAULT_MACOS_VOICES = ["Samantha", "Alex", "Karen", "Daniel", "Moira"] as
 const DEEPGRAM_SPEAK_URL = "https://api.deepgram.com/v1/speak";
 const DEEPGRAM_LISTEN_URL = "https://api.deepgram.com/v1/listen";
 const ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech";
+const ELEVENLABS_VOICES_URL = "https://api.elevenlabs.io/v1/voices";
 // ElevenLabs answers HTTP 400 when optimize_streaming_latency is sent with a v3 or v4 model.
 export const elevenLabsStreamUrl = (voice: string, model: ElevenLabsTtsModel) =>
   `${ELEVENLABS_TTS_URL}/${encodeURIComponent(voice)}/stream?output_format=mp3_44100_64${
@@ -249,6 +257,8 @@ export class VoiceTtsService extends Context.Service<
     ) => Effect.Effect<VoiceCredentialsStatus>;
     readonly getCredentialsStatus: Effect.Effect<VoiceCredentialsStatus>;
     readonly getTtsPreferences: Effect.Effect<VoiceServerTtsPreferences>;
+    /** Voice Mode's voice picker, with ElevenLabs' free preview clip for each voice. */
+    readonly listVoices: Effect.Effect<MatterVoiceList>;
     readonly saveTtsPreferences: (
       patch: VoiceServerTtsPreferencesPatch,
     ) => Effect.Effect<VoiceServerTtsPreferences>;
@@ -611,6 +621,46 @@ const make = Effect.gen(function* () {
 
   const saveDeepgramApiKey: VoiceTtsService["Service"]["saveDeepgramApiKey"] = (apiKey) =>
     saveCredentials({ deepgramApiKey: apiKey });
+
+  // Voice details never change for an ID, so each is read once per process (reads are free).
+  const voiceDetails = new Map<string, ElevenLabsVoiceDetail>();
+  const readVoiceDetail = (apiKey: string, voiceId: string) =>
+    httpClient
+      .execute(
+        HttpClientRequest.get(`${ELEVENLABS_VOICES_URL}/${encodeURIComponent(voiceId)}`).pipe(
+          HttpClientRequest.setHeader("xi-api-key", apiKey),
+          HttpClientRequest.setHeader("accept", "application/json"),
+        ),
+      )
+      .pipe(
+        Effect.flatMap((response) =>
+          response.status >= 200 && response.status < 300 ? response.json : Effect.succeed(null),
+        ),
+        Effect.map(readElevenLabsVoiceDetail),
+        Effect.tap((detail) =>
+          Effect.sync(() => {
+            if (detail) voiceDetails.set(voiceId, detail);
+          }),
+        ),
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+        Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.void }),
+        Effect.ignore,
+      );
+
+  const listVoices: VoiceTtsService["Service"]["listVoices"] = Effect.gen(function* () {
+    const [preferences, apiKey] = yield* Effect.all([getTtsPreferences, resolveElevenLabsKey()], {
+      concurrency: "unbounded",
+    });
+    if (apiKey) {
+      yield* Effect.forEach(
+        voicePickerIds(preferences).filter((id) => !voiceDetails.has(id)),
+        (id) => readVoiceDetail(apiKey, id),
+        { concurrency: "unbounded", discard: true },
+      );
+    }
+    return voicePickerList({ preferences, available: apiKey !== null, details: voiceDetails });
+  }).pipe(Effect.withSpan("VoiceTtsService.listVoices"));
 
   /** Preferred provider first (when the server default names one), then the auto order. */
   const autoProviderOrder = (preferences: VoiceServerTtsPreferences) => {
@@ -1013,6 +1063,7 @@ const make = Effect.gen(function* () {
     saveCredentials,
     getCredentialsStatus,
     getTtsPreferences,
+    listVoices,
     saveTtsPreferences,
     resolveDeepgramApiKey: resolveDeepgramKey,
     resolveElevenLabsApiKey: resolveElevenLabsKey,

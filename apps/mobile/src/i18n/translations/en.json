@@ -14108,6 +14108,26 @@
   "223e1a7f295319dc": "Edge Glow",
   "b7820586fa60bf27": "Siri Wave",
   "49a747f8b8f19cfa": "What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.",
+  "d349b00803808aff": ["Couldn't load the voices from ", ["machine"], "."],
+  "d4d5d17a63172b05": ["Couldn't save the voice on ", ["machine"], ". Try again."],
+  "46706fb0dfa30f5d": [
+    "Add an ElevenLabs key in Matter's Voice settings on ",
+    ["machine"],
+    " to hear the voices."
+  ],
+  "ae818fadd19aec59": [
+    "Voice Mode speaks in this voice on ",
+    ["machine"],
+    " and every device that uses it. Choosing another voice replaces the custom voice set there."
+  ],
+  "3097d20c0342858e": [
+    "Voice Mode speaks in this voice on ",
+    ["machine"],
+    " and every device that uses it."
+  ],
+  "e3d2f343cef41e14": "Custom Voice",
+  "7d8ffe2859155d11": "Custom",
+  "884ebd91499df1c4": "Chooses this voice and plays a sample.",
   "717e19243a1ae022": ["Playing on ", ["_gt_1"]],
   "f6f8008e94eaee21": "Connect to a machine to use Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode couldn't connect:",

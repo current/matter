@@ -1,5 +1,10 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
+import {
+  MATTER_VOICE_CONFIG_PATH,
+  MATTER_VOICE_VOICES_PATH,
+  type MatterVoiceList,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Schema from "effect/Schema";
@@ -133,6 +138,31 @@ export function saveVoiceTranscript(
     method: "POST",
     path: TRANSCRIPT_PATH,
     body: JSON.stringify({ threadId, message }),
+    read: async () => undefined,
+  });
+}
+
+/** The voices the machine's Voice Mode can speak in, and which one it uses now. */
+export function readVoiceList(prepared: PreparedConnection, signal?: AbortSignal) {
+  return request(
+    prepared,
+    {
+      method: "GET",
+      path: MATTER_VOICE_VOICES_PATH,
+      read: async (response) => (await response.json()) as MatterVoiceList,
+    },
+    signal,
+  );
+}
+
+/** Saves the machine's Voice Mode voice; a preset replaces any custom voice set on the Mac. */
+export function saveVoice(prepared: PreparedConnection, voiceId: string, custom: boolean) {
+  return request(prepared, {
+    method: "POST",
+    path: MATTER_VOICE_CONFIG_PATH,
+    body: JSON.stringify(
+      custom ? { customVoiceId: voiceId } : { elevenlabsVoice: voiceId, customVoiceId: "" },
+    ),
     read: async () => undefined,
   });
 }

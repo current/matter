@@ -15354,6 +15354,26 @@
   "223e1a7f295319dc": "Edge Glow",
   "b7820586fa60bf27": "Siri Wave",
   "49a747f8b8f19cfa": "What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.",
+  "d349b00803808aff": ["Nie udało się wczytać głosów z ", ["machine"], "."],
+  "d4d5d17a63172b05": ["Nie udało się zapisać głosu na ", ["machine"], ". Spróbuj ponownie."],
+  "46706fb0dfa30f5d": [
+    "Dodaj klucz ElevenLabs w ustawieniach głosu Matter na ",
+    ["machine"],
+    ", aby posłuchać głosów."
+  ],
+  "ae818fadd19aec59": [
+    "Tryb głosowy mówi tym głosem na ",
+    ["machine"],
+    " i każdym urządzeniu, które z niego korzysta. Wybranie innego głosu zastąpi ustawiony tam głos własny."
+  ],
+  "3097d20c0342858e": [
+    "Tryb głosowy mówi tym głosem na ",
+    ["machine"],
+    " i każdym urządzeniu, które z niego korzysta."
+  ],
+  "e3d2f343cef41e14": "Własny głos",
+  "7d8ffe2859155d11": "Własny",
+  "884ebd91499df1c4": "Wybiera ten głos i odtwarza próbkę.",
   "717e19243a1ae022": ["Playing on ", ["_gt_1"]],
   "f6f8008e94eaee21": "Connect to a machine to use Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode couldn't connect:",
