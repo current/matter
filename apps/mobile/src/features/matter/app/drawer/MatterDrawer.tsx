@@ -75,6 +75,7 @@ import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
 import { SidebarDestinations } from "./SidebarDestinations";
 import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
 import { SidebarRail, type SidebarNav } from "./SidebarRail";
+import { useDrawerRevealed } from "./useDrawerMotion";
 
 /** A pinned column this narrow keeps a 16pt content edge, as UIKit's margins do; else 20. */
 const NARROW_COLUMN = 320;
@@ -155,7 +156,8 @@ export function MatterDrawer() {
     },
   );
   const slidesIn = mode === "drawer" || mode === "overlay";
-  const revealed = slidesIn && (chrome.drawer?.revealed ?? false);
+  const drawerRevealed = useDrawerRevealed(chrome.drawer);
+  const revealed = slidesIn && drawerRevealed;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, which lives outside React, into the drawer as it opens
   useEffect(() => {
     if (revealed && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, "focus");

@@ -10,7 +10,7 @@ import Animated, {
 
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 
-import type { DrawerMotion } from "../drawer/useDrawerMotion";
+import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { MSymbol } from "../ui/MSymbol";
@@ -36,18 +36,19 @@ export function MenuDisc(props: {
   const palette = useShellPalette();
   const { drawer, shown } = props;
   const disc = useRef<ComponentRef<typeof View>>(null);
-  const wasRevealed = useRef(drawer.revealed);
+  const revealed = useDrawerRevealed(drawer);
+  const wasRevealed = useRef(revealed);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, a native system, back here
   useEffect(() => {
-    const closed = wasRevealed.current && !drawer.revealed;
-    wasRevealed.current = drawer.revealed;
+    const closed = wasRevealed.current && !revealed;
+    wasRevealed.current = revealed;
     if (!closed || !shown) return;
     const node = findNodeHandle(disc.current);
     if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
-  }, [drawer.revealed, shown]);
+  }, [revealed, shown]);
   const needsYou = useMatterNeedsYouCount();
   const needsYouText = useNeedsYouText(needsYou);
-  const badged = needsYou > 0 && !drawer.revealed;
+  const badged = needsYou > 0 && !revealed;
   const { offset, width } = drawer;
   const badgeStyle = useAnimatedStyle(() => {
     const open = Math.min(1, Math.max(0, offset.get() / width));
@@ -61,14 +62,14 @@ export function MenuDisc(props: {
         ref={disc}
         label={
           drawer.kind === "sidebar" || props.sidebar
-            ? [drawer.revealed ? gt`Hide Sidebar` : gt`Show Sidebar`, badged ? needsYouText : null]
+            ? [revealed ? gt`Hide Sidebar` : gt`Show Sidebar`, badged ? needsYouText : null]
                 .filter(Boolean)
                 .join(", ")
-            : drawer.revealed
+            : revealed
               ? gt`Close menu`
               : [gt`Menu`, badged ? needsYouText : null].filter(Boolean).join(", ")
         }
-        expanded={drawer.revealed}
+        expanded={revealed}
         onPress={drawer.toggle}
       >
         {props.sidebar ? (

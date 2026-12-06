@@ -45,7 +45,7 @@ import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { DRAWER_REDUCED_TIMING } from "../drawer/drawerMotion";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
-import { useDrawerMotion, type DrawerMotion } from "../drawer/useDrawerMotion";
+import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { HeaderDisc } from "../home/HeaderDisc";
 import { MenuDisc } from "../home/MenuDisc";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
@@ -56,7 +56,12 @@ import { bottomNavMetrics } from "./bottomNavLayout";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
-import { ShellChromeContext, SidebarOverlayContext, type MatterSection } from "./shellChrome";
+import {
+  PageHomeContext,
+  ShellChromeContext,
+  SidebarOverlayContext,
+  type MatterSection,
+} from "./shellChrome";
 import { SIDEBAR_RAIL_WIDTH } from "./shellLayout";
 import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
@@ -211,7 +216,6 @@ function MatterShellNavigator({
     offset: foldOffset,
     width: Math.max(1, layout.sidebarWidth - SIDEBAR_RAIL_WIDTH),
     reducedMotion: drawer.reducedMotion,
-    revealed: !railed,
     open: () => setBookFolded(false),
     close: () => setBookFolded(true),
     closeAfterMount: () => undefined,
@@ -221,30 +225,32 @@ function MatterShellNavigator({
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
   // UIKit infers a page's margins when it joins the window, at edges that touch it. A section shown
   // under the open drawer (a hidden one leaves the window, so revisits too) would keep its large
-  // title off the leading edge, so it mounts again once the page is home. Home keeps its chat.
-  const [pageHome, setPageHome] = useState(true);
-  useAnimatedReaction(
-    () => pageOffset.get() === 0,
-    (now, before) => {
-      if (now !== before) runOnJS(setPageHome)(now);
-    },
-  );
+  // title off the leading edge, so it mounts again once the page is home (followed only while one
+  // waits: each render here draws every page again).
   const [unsettled, setUnsettled] = useState<ReadonlySet<string>>(() => new Set());
   const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const waiting = unsettled.size > 0;
+  const remountUnsettled = () => {
+    setMounts((now) => {
+      const next = new Map(now);
+      for (const key of unsettled) next.set(key, (next.get(key) ?? 0) + 1);
+      return next;
+    });
+    setUnsettled(new Set());
+  };
+  useAnimatedReaction(
+    () => waiting && pageOffset.get() === 0,
+    (home, before) => {
+      if (home && home !== before) runOnJS(remountUnsettled)();
+    },
+    [unsettled],
+  );
   const [searchingIn, setSearchingIn] = useState<string | null>(null);
   const [provenance, setProvenance] = useState(0);
   const [shown, setShown] = useState(focused.key);
   if (shown !== focused.key) {
     setShown(focused.key);
     if (!visited.has(focused.key)) setVisited(new Set(visited).add(focused.key));
-    if (!pageHome && !overlayDrawer && descriptors[focused.key]!.options.home !== true)
-      setUnsettled(new Set(unsettled).add(focused.key));
-  }
-  if (pageHome && unsettled.size > 0) {
-    const next = new Map(mounts);
-    for (const key of unsettled) next.set(key, (next.get(key) ?? 0) + 1);
-    setMounts(next);
-    setUnsettled(new Set());
   }
   // The bar's tabs mount one at a time while the app is idle, then join the window out of sight,
   // as UIKit's tab bar controller keeps its pages loaded: a tab whose page has yet to mount keeps
@@ -304,6 +310,8 @@ function MatterShellNavigator({
     const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
     if (index !== state.index) {
+      if (pageOffset.get() !== 0 && !overlayDrawer && descriptors[route.key]!.options.home !== true)
+        setUnsettled((now) => new Set(now).add(route.key));
       // jumpTo replaces the tab's params, so it takes its own along: Home comes back with the chat
       // in its place, as a tab bar brings a tab back on the page it was left on.
       navigation.dispatch({ ...TabActions.jumpTo(route.name, route.params), target: state.key });
@@ -400,7 +408,6 @@ function MatterShellNavigator({
         }
       : null,
     chat,
-    pageHome,
     setSearching,
   };
   useRestoreLastChat(chrome);
@@ -413,7 +420,10 @@ function MatterShellNavigator({
   // bar's badge the drawer's toggle takes the tint while chats wait, as an unread mark does:
   // react-native-screens can't pass UIKit's bar-item badge.
   const barMenu = menuMotion?.kind === "drawer" ? menuMotion : null;
-  const badged = !barTabs && needsYou > 0 && barMenu !== null && !barMenu.revealed;
+  // Followed only while chats wait: every render here draws every page again. Its name stays: the
+  // open drawer hides the page, and with it this item, from VoiceOver.
+  const barRevealed = useDrawerRevealed(!barTabs && needsYou > 0 ? barMenu : null);
+  const badged = !barTabs && needsYou > 0 && barMenu !== null && !barRevealed;
   const shellBar = verticalBar
     ? {
         leading:
@@ -424,9 +434,9 @@ function MatterShellNavigator({
                   type: "button" as const,
                   label: "",
                   // Named for its sidebar glyph, as the pinned sidebar's toggle is.
-                  accessibilityLabel: barMenu.revealed
-                    ? gt`Hide Sidebar`
-                    : [gt`Show Sidebar`, badged ? needsYouText : null].filter(Boolean).join(", "),
+                  accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
+                    .filter(Boolean)
+                    .join(", "),
                   icon: { type: "sfSymbol" as const, name: "sidebar.left" as const },
                   // Each tint is its own native item: a reused one kept its old tint through a turn.
                   tintColor: badged ? tint : MatterColors.label,
@@ -465,7 +475,7 @@ function MatterShellNavigator({
     if (options.home) {
       return (
         <View key={mounts.get(route.key) ?? 0} style={styles.fill}>
-          {render()}
+          <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
         </View>
       );
     }
@@ -481,7 +491,7 @@ function MatterShellNavigator({
         key={mounts.get(route.key) ?? 0}
         style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}
       >
-        {render()}
+        <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
         {navShows ? (
           <View
             pointerEvents="none"
