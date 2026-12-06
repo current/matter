@@ -7,15 +7,23 @@ final class T3PostureCover {
   static let shared = T3PostureCover()
 
   /// Only the Matter shell lifts the cover, so only it turns the cover on.
-  var enabled = false
+  var enabled = false {
+    didSet { if !enabled { frames = [:] } }
+  }
   var lightColor = UIColor(red: 244 / 255, green: 244 / 255, blue: 244 / 255, alpha: 1)
   var darkColor = UIColor.black
   /// Bumped by every metrics update, so a lift answers the newest one or none.
   private(set) var metricsGeneration = 0
   private weak var view: UIView?
-  private var isSnapshot = false
+  /// The frame the cover holds; without one it shows the page's ground.
+  private weak var held: UIView?
   private var lifting = false
   private var cap: DispatchWorkItem?
+  /// The last frame each posture drew, taken as the window left it: what the window shows when it
+  /// comes back to that posture until the shell has laid it out again. A few at most: each holds
+  /// a screenful of pixels.
+  private var frames: [String: (view: UIView, style: UIUserInterfaceStyle)] = [:]
+  private var recent: [String] = []
   /// The app's root observer, which publishes the settled metrics.
   weak var observer: T3LayoutMetricsView?
   /// Sends metrics to JS as a module event: view events wait for the main run loop to idle, which
@@ -28,33 +36,58 @@ final class T3PostureCover {
 
   var isUp: Bool { view?.superview != nil }
 
+  private init() {
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      self?.frames = [:]
+      self?.recent = []
+    }
+  }
+
   func noteMetrics() -> Int {
     metricsGeneration += 1
     return metricsGeneration
   }
 
-  /// `resized`: the window changed size (a fold to the other display, a turn), so the last frame no
-  /// longer fits it and the cover is the page's ground. Otherwise (half-open and back) it is the
-  /// last frame itself, also when the cover was already fading out over the new layout.
-  func raise(in window: UIWindow, resized: Bool) {
+  /// The window takes posture `next` (from `last`, `lastSize`). The cover holds `next`'s own last
+  /// frame when it has one, else the last frame itself while the window keeps its size (half-open
+  /// and back), else a last frame of the new size, else the last frame frosted to fill the window.
+  func raise(in window: UIWindow, from last: String, size lastSize: CGSize, to next: String) {
     guard enabled else { return }
     settling = true
     scheduleSettle()
     scheduleCap()
     // The root view turns with the device; UIKit doesn't draw the window's other views as it turns.
     let host = window.rootViewController?.view ?? window
-    if let view, view.superview === host, !(resized && isSnapshot), !(lifting && !resized) {
-      view.layer.removeAllAnimations()
-      view.alpha = 1
-      view.isUserInteractionEnabled = true
+    let resized = lastSize != window.bounds.size
+    let style = window.traitCollection.userInterfaceStyle
+    // Until a cover rises, the screen still shows the last posture's own frame.
+    if view?.superview == nil, let frame = host.snapshotView(afterScreenUpdates: false) {
+      frame.frame = CGRect(origin: .zero, size: lastSize)
+      remember(frame, style: style, for: last)
+    }
+    let own = frames[next].flatMap { $0.style == style ? $0.view : nil }
+    // UIKit can turn a window through its other side before settling (the bar's edge flips), so a
+    // window of another size takes any last frame of its size before a frosted one.
+    let size = window.bounds.size
+    let sized = recent.reversed().lazy.compactMap { [frames] key in
+      frames[key].flatMap { $0.style == style && $0.view.bounds.size == size ? $0.view : nil }
+    }.first
+    if let cover = view, cover.superview === host, !(lifting && !resized && own == nil) {
+      cover.layer.removeAllAnimations()
+      cover.alpha = 1
+      cover.isUserInteractionEnabled = true
       lifting = false
-      host.bringSubviewToFront(view)
+      if own != nil || resized { hold(own ?? sized ?? frosted(host, from: lastSize), in: cover) }
+      host.bringSubviewToFront(cover)
       return
     }
-    let snapshot = resized ? nil : host.snapshotView(afterScreenUpdates: false)
+    // A cover fading out over a layout of the same size holds what the screen shows by now.
+    let blend = view?.superview === host ? host.snapshotView(afterScreenUpdates: false) : nil
+    let content = own ?? blend ?? (resized ? sized ?? frosted(host, from: lastSize) : frames[last]?.view)
     view?.removeFromSuperview()
-    let cover = snapshot ?? UIView()
-    cover.frame = host.bounds
+    let cover = UIView(frame: host.bounds)
     cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     let light = lightColor
     let dark = darkColor
@@ -62,8 +95,41 @@ final class T3PostureCover {
     cover.accessibilityElementsHidden = true
     host.addSubview(cover)
     view = cover
-    isSnapshot = snapshot != nil
     lifting = false
+    hold(content, in: cover)
+  }
+
+  /// What the screen shows, filling a window of another size under a blur, as iPadOS covers an app
+  /// it resizes: the page keeps its colours, and no layout shows at the wrong size.
+  private func frosted(_ host: UIView, from size: CGSize) -> UIView? {
+    guard let frame = host.snapshotView(afterScreenUpdates: false) else { return nil }
+    let bounds = host.bounds
+    let frost = UIView(frame: bounds)
+    frost.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    frost.clipsToBounds = true
+    frame.bounds = CGRect(origin: .zero, size: size)
+    frame.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    let scale = max(bounds.width / size.width, bounds.height / size.height)
+    frame.transform = CGAffineTransform(scaleX: scale, y: scale)
+    frost.addSubview(frame)
+    let blur = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
+    blur.frame = frost.bounds
+    blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    frost.addSubview(blur)
+    return frost
+  }
+
+  private func remember(_ frame: UIView, style: UIUserInterfaceStyle, for posture: String) {
+    frames[posture] = (frame, style)
+    recent.removeAll { $0 == posture }
+    recent.append(posture)
+    while recent.count > 3 { frames[recent.removeFirst()] = nil }
+  }
+
+  private func hold(_ frame: UIView?, in cover: UIView) {
+    if let held, held !== frame, held.superview === cover { held.removeFromSuperview() }
+    held = frame
+    if let frame { cover.addSubview(frame) }
   }
 
   /// UIKit is still folding or turning while its metrics move.

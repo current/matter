@@ -205,7 +205,7 @@ function endRelayout(end: ChatEndState) {
 const RELAYOUT_MS = 500;
 /** How long a fold's render may take to bring the width its chats were freed for. */
 const RELAYOUT_WAIT_MS = 1200;
-const COVERED_RELAYOUT_MS = 250;
+const COVERED_RELAYOUT_MS = 150;
 // Kept per end, not per transcript: a chat that mounts again mid-relayout still settles.
 const relaying = new Map<ChatEndState, ReturnType<typeof setTimeout>>();
 // Rows rewrapping at a new width hold the posture cover until they hold their heights again.
