@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
@@ -7,8 +7,11 @@ import {
   VoiceCaption,
   VoiceEndButton,
   VoiceMuteButton,
+  VoiceStateAction,
   VoiceStateLine,
+  useLinesHeight,
   voiceOrbStill,
+  voiceStateHasAction,
 } from "./VoiceControls";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import { VoiceOrb } from "./VoiceOrb";
@@ -22,6 +25,8 @@ import {
 
 const ORB_BOX = 112;
 const CONTROL = 52;
+/** One line of state words ("Muted", where a launch goes), empty in most states. */
+const STATE_ROW = 22;
 
 /**
  * Voice Mode in its chat: the orb sits over the composer, with Mute and End beside it, and the
@@ -80,6 +85,8 @@ function StageBody() {
   const snapshot = useVoiceMode();
   const style = useVoiceOrbStyle();
   const reduced = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
+  const captionHeight = useLinesHeight(2, "callout");
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(260)}
@@ -96,9 +103,18 @@ function StageBody() {
         />
         <VoiceEndButton size={CONTROL} />
       </View>
-      <View style={styles.words}>
-        <VoiceStateLine snapshot={snapshot} room={0} />
-        <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
+      {/* Fixed rows, so a state's words or its action never move Mute and End under a finger. */}
+      <View style={[styles.state, { height: Math.ceil(STATE_ROW * Math.max(fontScale, 1)) }]}>
+        <VoiceStateLine snapshot={snapshot} room={0} withAction={false} />
+      </View>
+      <View style={[styles.words, { height: captionHeight }]}>
+        {voiceStateHasAction(snapshot) ? (
+          <View style={styles.action}>
+            <VoiceStateAction snapshot={snapshot} />
+          </View>
+        ) : (
+          <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
+        )}
       </View>
     </Animated.View>
   );
@@ -107,5 +123,7 @@ function StageBody() {
 const styles = StyleSheet.create({
   stage: { paddingHorizontal: 20, paddingBottom: 8, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  words: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+  state: { justifyContent: "flex-end", paddingHorizontal: 8 },
+  words: { justifyContent: "center", paddingHorizontal: 8 },
+  action: { alignItems: "center" },
 });

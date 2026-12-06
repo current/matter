@@ -31,13 +31,15 @@ const quote = (value) => {
 };
 const unquote = (value) => (typeof value === "string" ? value.replace(/^"(.*)"$/, "$1") : value);
 
-const swiftFilesIn = (dir) =>
+const filesIn = (dir, extension) =>
   fs.existsSync(dir)
     ? fs
         .readdirSync(dir)
-        .filter((name) => name.endsWith(".swift"))
+        .filter((name) => name.endsWith(extension))
         .toSorted()
     : [];
+// The languages ios-shared's String Catalog carries, matching the mobile app's GT catalogs.
+const CATALOG_REGIONS = ["de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh-Hans"];
 
 function sections(project) {
   return project.hash.project.objects;
@@ -314,10 +316,15 @@ function addVoiceActivity(project, config, { extension }) {
   const relative = (dir) => path.relative(platformProjectRoot, path.join(projectRoot, dir));
 
   const sourceGroup = (dir) => {
-    const files = swiftFilesIn(path.join(projectRoot, dir)).map((name) =>
+    const files = filesIn(path.join(projectRoot, dir), ".swift").map((name) =>
       addFileReference(project, name, "sourcecode.swift"),
     );
-    return { files, group: addGroup(project, path.basename(dir), relative(dir), files) };
+    // String Catalogs, which the app and the extension each compile into their own bundle.
+    const catalogs = filesIn(path.join(projectRoot, dir), ".xcstrings").map((name) =>
+      addFileReference(project, name, "text.json.xcstrings"),
+    );
+    const group = addGroup(project, path.basename(dir), relative(dir), [...files, ...catalogs]);
+    return { files, catalogs, group };
   };
   const shared = sourceGroup(SOURCE_DIRS.shared);
   const appOnly = sourceGroup(SOURCE_DIRS.app);
@@ -328,6 +335,16 @@ function addVoiceActivity(project, config, { extension }) {
   appSources.phase.files.push(
     ...[...shared.files, ...appOnly.files].map((file) => addBuildFile(project, file, "Sources")),
   );
+  const appResources = phaseOf(project, app.target, "PBXResourcesBuildPhase");
+  if (!appResources)
+    throw new Error("withVoiceLiveActivity: the app target has no Resources phase.");
+  appResources.phase.files.push(
+    ...shared.catalogs.map((file) => addBuildFile(project, file, "Resources")),
+  );
+  const projectObject = project.getFirstProject().firstProject;
+  projectObject.knownRegions = [
+    ...new Set([...(projectObject.knownRegions ?? []).map(unquote), ...CATALOG_REGIONS]),
+  ].map(quote);
 
   const groups = [shared.group, appOnly.group];
   const buildExtension = extension && widget.files.length > 0;
@@ -364,7 +381,6 @@ function addVoiceActivity(project, config, { extension }) {
       },
       productName,
     );
-    const projectObject = project.getFirstProject().firstProject;
     objects.PBXGroup[projectObject.productRefGroup].children.push({
       value: product.uuid,
       comment: productName,
@@ -419,7 +435,12 @@ function addVoiceActivity(project, config, { extension }) {
             ),
           ),
           addBuildPhase(project, "PBXFrameworksBuildPhase", "Frameworks", []),
-          addBuildPhase(project, "PBXResourcesBuildPhase", "Resources", []),
+          addBuildPhase(
+            project,
+            "PBXResourcesBuildPhase",
+            "Resources",
+            shared.catalogs.map((file) => addBuildFile(project, file, "Resources")),
+          ),
         ],
         buildRules: [],
         dependencies: [],

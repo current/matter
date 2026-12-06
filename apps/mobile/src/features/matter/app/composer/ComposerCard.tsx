@@ -86,6 +86,8 @@ export function ComposerCard(props: {
   readonly autoFocus: boolean;
   /** The card fills its parent's height, its empty part focusing the field (the tabletop deck). */
   readonly grow?: boolean;
+  /** Voice Mode runs in this chat: the field is for typing beside it, as the desktop says. */
+  readonly voice?: boolean;
 }) {
   const metrics = useComposerMetrics();
   const bottom = useCardBottomPadding();
@@ -146,6 +148,7 @@ export function ComposerCard(props: {
             hidden={props.hidden}
             prediction={props.prediction}
             autoFocus={props.autoFocus}
+            voice={props.voice === true}
           />
           {props.grow ? (
             <ComposerPad controller={controller} onType={() => props.editorRef.current?.focus()} />
@@ -250,6 +253,7 @@ function EditorRow(props: {
   readonly hidden: boolean;
   readonly prediction: ComposerPrediction | null;
   readonly autoFocus: boolean;
+  readonly voice: boolean;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
@@ -276,9 +280,11 @@ function EditorRow(props: {
   const fullPlaceholder = gt({ context: "composer" })`Ask Matter anything`;
   const placeholder =
     approvalPlaceholder ??
-    (placeholderWraps
-      ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
-      : fullPlaceholder);
+    (props.voice
+      ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
+      : placeholderWraps
+        ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
+        : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
     approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;

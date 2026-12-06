@@ -40,8 +40,8 @@ export type MatterVoiceModeRouteParams = {
 let pendingEnd: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * Voice Mode on its own, when there is no chat to run in (Home's empty composer): the orb fills
- * the screen and the controls rest at its foot, laid out for the Duo's posture.
+ * Voice Mode on its own, when there is no chat to run in (Home's empty composer): the orb, the
+ * words and the controls, laid out for the Duo's posture.
  */
 export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams | undefined>) {
   const navigation = useNavigation();
@@ -205,23 +205,23 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     );
   }
 
-  // An iPhone, the Duo closed or standing upright: the orb and the words as one group a little
-  // above centre, the controls at the foot. The group's height is fixed, so the orb holds still
-  // while the words grow down under it.
+  // An iPhone, the Duo closed or standing upright: the orb, the words and Mute and End paired
+  // under them as one group a little above centre, as FaceTime keeps its controls together. The
+  // group's height is fixed, so the orb holds still while the words grow down under it.
   const column = Math.min(frame.width - inset.left - inset.right, 440);
-  const middle = frame.height - inset.top - inset.bottom - CONTROL - CONTROLS_GAP;
+  const middle = frame.height - inset.top - inset.bottom;
+  const below = stateRoom + captionHeight + PAIR_GAP + pairRoom;
   // A little under the pages' share of the width, so the sphere leaves the words room to lead.
-  const size = voiceOrbSize(
-    { width: column * 0.88, height: middle - stateRoom - captionHeight - 32 },
-    0.8,
-  );
-  const group = size + stateRoom + captionHeight;
+  const size = voiceOrbSize({ width: column * 0.88, height: middle - below - 48 }, 0.8);
+  // Centred on what usually shows: the row under the pair (an action, the route) is often
+  // empty, so it hangs below rather than lifting the group.
+  const shown = size + below - ACTION_ROOM * scale;
   return (
     <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
       <View
         style={[
           styles.stack,
-          { top: inset.top + opticalTop(middle, group), alignSelf: "center", width: column },
+          { top: inset.top + opticalTop(middle, shown), alignSelf: "center", width: column },
         ]}
       >
         {orb(size)}
@@ -229,11 +229,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         <View style={styles.caption}>
           <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
         </View>
-      </View>
-      <View
-        style={[styles.foot, { bottom: inset.bottom + 16, left: inset.left, right: inset.right }]}
-      >
-        <Controls snapshot={snapshot} />
+        <View style={{ height: PAIR_GAP }} />
+        <PairedControls snapshot={snapshot} />
       </View>
     </View>
   );
@@ -298,22 +295,6 @@ function RouteChip(props: { readonly snapshot: VoiceModeSnapshot }) {
   );
 }
 
-/**
- * Mute leading, End trailing, and between them what the state asks of you (Resume, Try Again,
- * Cancel) or, when nothing does, where the voice plays.
- */
-function Controls(props: { readonly snapshot: VoiceModeSnapshot }) {
-  return (
-    <View style={styles.controls}>
-      <VoiceMuteButton muted={props.snapshot.runtime.muted} size={CONTROL} />
-      <View style={styles.between}>
-        <ActionOrRoute snapshot={props.snapshot} />
-      </View>
-      <VoiceEndButton size={CONTROL} />
-    </View>
-  );
-}
-
 /** Mute and End side by side, as FaceTime pairs its controls, with the action or route under. */
 function PairedControls(props: { readonly snapshot: VoiceModeSnapshot }) {
   const { fontScale } = useWindowDimensions();
@@ -339,7 +320,8 @@ function ActionOrRoute(props: { readonly snapshot: VoiceModeSnapshot }) {
 }
 
 const CONTROL = 72;
-const CONTROLS_GAP = 48;
+/** Between the words and Mute and End. */
+const PAIR_GAP = 28;
 /** Two lines of state words (or a launch line and its detail), at the default text size. */
 const STATE_ROOM = 50;
 /** The transcript's last line sits on the controls' foot by its letters, descenders below. */
@@ -354,18 +336,9 @@ const styles = StyleSheet.create({
   stack: { position: "absolute", alignItems: "center" },
   caption: { alignSelf: "stretch", paddingHorizontal: 28 },
   page: { position: "absolute", paddingHorizontal: 28 },
-  foot: { position: "absolute" },
-  controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    alignSelf: "stretch",
-    paddingHorizontal: 40,
-  },
   paired: { alignItems: "center", gap: 12 },
   pair: { flexDirection: "row", gap: 28 },
   under: { justifyContent: "center", alignItems: "center" },
-  between: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
   route: {
     flexDirection: "row",
     alignItems: "center",

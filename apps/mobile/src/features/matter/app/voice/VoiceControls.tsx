@@ -281,7 +281,7 @@ const CAPTION_LINE = { title3: 25, headline: 22, callout: 21 } as const;
 type CaptionVariant = keyof typeof CAPTION_LINE;
 
 /** How tall `lines` lines of `variant` stand at the reader's text size. */
-function useLinesHeight(lines: number, variant: CaptionVariant): number {
+export function useLinesHeight(lines: number, variant: CaptionVariant): number {
   const { fontScale } = useWindowDimensions();
   return Math.ceil(lines * CAPTION_LINE[variant] * Math.max(fontScale, 1));
 }
