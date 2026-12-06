@@ -56,7 +56,7 @@ const KEYBOARD_GAP = 8;
 // Without the keyboard, Sleeve's card ends 25pt above the bottom of a Face ID iPhone.
 const HOME_INDICATOR_TUCK = 9;
 // The mode and model chips fit between + and the mic by their own measured width, roughly.
-const COMPACT_CHIP_WIDTH = 86;
+const COMPACT_CHIP_WIDTH = 102;
 /** Row 2's width when it last laid out, so a new composer's chips show on its first frame. */
 let lastRowWidth = 0;
 // Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.

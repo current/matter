@@ -224,9 +224,10 @@ export function ComposerQuietChip(props: {
 }
 
 /**
- * The context window, as a quiet count of what it holds ("286K used"): compacting before the next send is a toggle, shown the way
- * iOS shows a toggled toolbar item, on a soft fill. Words stay in the card's grey either way, so
- * the count never reads as a link.
+ * The context window, as a quiet count of what it holds ("286K used"): compacting before the next
+ * send is a toggle, shown the way iOS shows a toggled toolbar item, on a soft fill, and led by the
+ * compact glyph so it reads as a control. Words stay in the card's grey either way, so the count
+ * never reads as a link.
  */
 export function ComposerCompactChip(props: {
   readonly metrics: ComposerMetrics;
@@ -239,9 +240,14 @@ export function ComposerCompactChip(props: {
   const quietInk = useComposerQuietInk();
   return (
     <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: props.compacts, disabled: props.disabled }}
-      accessibilityLabel={gt`Compact ${{ tokens: props.tokens }} tokens of history before sending`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: props.compacts, disabled: props.disabled }}
+      accessibilityLabel={gt`Context: ${{ tokens: props.tokens }} used`}
+      accessibilityHint={
+        props.compacts
+          ? gt`Keeps the full history with your next message instead of compacting it`
+          : gt`Compacts the history before your next message is sent`
+      }
       disabled={props.disabled}
       onPress={props.onToggle}
       style={({ pressed }) => [
@@ -259,6 +265,12 @@ export function ComposerCompactChip(props: {
           },
         ]}
       >
+        <MSymbol
+          name="arrow.down.right.and.arrow.up.left"
+          size={props.metrics.smallGlyph}
+          weight="medium"
+          tintColor={quietInk}
+        />
         <MText
           variant="footnote"
           weight="500"
