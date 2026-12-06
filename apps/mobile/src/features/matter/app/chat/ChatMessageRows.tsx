@@ -45,7 +45,8 @@ import {
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { MATTER_CHAT_CARDS } from "./cards";
-import { WORK_STEP_GLYPHS } from "./cards/WorkStepRow";
+import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
+import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
@@ -774,7 +775,7 @@ function useAccessibilityLines(): number {
 function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
   const m = useMessages();
-  const glyph = 13 * useMatterTextScale();
+  const { glyph, lane, gap } = useWorkLane();
   const lines = useAccessibilityLines();
   const { item } = props.entry;
   const Card = MATTER_CHAT_CARDS[item.type];
@@ -791,12 +792,15 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const running = item.status === "pending" || item.status === "running";
   const label = chatWorkLabel(item, transcript.workspaceRoot, m);
   return (
-    <View style={styles.workRow} accessible accessibilityLabel={label}>
-      <MSymbol
-        name={WORK_STEP_GLYPHS[item.type] ?? "circle.dotted"}
-        size={glyph}
-        color={running ? "label" : "secondaryLabel"}
-      />
+    <View style={[styles.workRow, { gap }]} accessible accessibilityLabel={label}>
+      <View style={[styles.workGlyph, { width: lane }]}>
+        <MSymbol
+          name={workStepGlyph(item)}
+          size={glyph}
+          weight={WORK_GLYPH_WEIGHT}
+          color={running ? "label" : "secondaryLabel"}
+        />
+      </View>
       <MText
         variant="footnote"
         color={running ? "label" : "secondaryLabel"}
@@ -853,5 +857,6 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   chevron: { alignItems: "center", justifyContent: "center" },
-  workRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
+  workRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
+  workGlyph: { alignItems: "center" },
 });

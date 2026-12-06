@@ -7,6 +7,7 @@ import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
+import { WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
 const TONES = {
@@ -46,7 +47,12 @@ export function SettledRow(props: {
         style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >
         <View style={[styles.glyph, { width: lane }]}>
-          <MSymbol name={props.symbol} size={glyph} tintColor={TONES[props.tone]} />
+          <MSymbol
+            name={props.symbol}
+            size={glyph}
+            weight={WORK_GLYPH_WEIGHT}
+            tintColor={TONES[props.tone]}
+          />
         </View>
         <MText
           variant="footnote"

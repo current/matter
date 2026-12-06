@@ -1,13 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import {
-  MATTER_AI_STATUS_PHASE_HOLD_MS,
-  type MatterAiStatusPhase,
-} from "@t3tools/client-runtime/matter/ai-status";
+import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { StyleSheet, View, type ColorValue } from "react-native";
@@ -31,6 +28,7 @@ import { MatterColors } from "../../ui/tokens";
 import { ChatShell } from "../ChatMotionHeight";
 import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
 import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
+import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
 // A short push: the old phase lifts away, then the new one rises in under it, so the two words
@@ -73,20 +71,6 @@ const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(Reduce
 const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
 // Each phase's glyph pulses once as it arrives; nothing loops for the length of a turn.
 const PULSE = { effect: { type: "pulse" }, repeating: false } as const;
-
-const PHASE_SYMBOLS: Record<Exclude<MatterAiStatusPhase, "input">, SFSymbol> = {
-  thinking: "brain",
-  searching: "magnifyingglass",
-  reading: "doc.text",
-  browsing: "globe",
-  editing: "pencil.line",
-  running: "terminal",
-  delegating: "person.2",
-  working: "gearshape",
-  writing: "text.cursor",
-  compacting: "arrow.down.right.and.arrow.up.left",
-  setup: "folder.badge.gearshape",
-};
 
 /**
  * `value`, changing at most once per `holdMs`; a value that reverts within the hold never shows.
@@ -209,8 +193,9 @@ function LiveStatus(props: {
               <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
             ) : (
               <SymbolView
-                name={PHASE_SYMBOLS[phase]}
+                name={PHASE_GLYPHS[phase]}
                 size={glyph}
+                weight={WORK_GLYPH_WEIGHT}
                 tintColor={GLYPH_TINT as string}
                 // A native symbol effect, run once in Core Animation.
                 {...(reduced || props.settling ? {} : { animationSpec: PULSE })}
