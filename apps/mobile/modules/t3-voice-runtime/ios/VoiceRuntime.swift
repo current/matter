@@ -186,12 +186,48 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       self?.queue.async { self?.engineConfigurationChanged() }
     }
     current.host = host
-    do {
-      try host.start(withMic: options.inject == nil, requestedAt: current.requestedAt, silentOutput: options.silentOutput)
-    } catch {
-      fail(current, "Voice Mode couldn't start audio: \(error.localizedDescription)")
-      return
+    startHost(current, host, requestedAt: current.requestedAt, failure: "Voice Mode couldn't start audio") {
+      [weak self] in
+      self?.audioStarted(current)
     }
+  }
+
+  /// Right after the session activates, or while a route change settles (Bluetooth or AirPods
+  /// taking over, a call ending), the input can report a 0 Hz format for a moment, so a failed
+  /// start re-activates the session and retries before it gives up.
+  private static let hostRetryDelaysMs = [100, 200, 400, 800, 1500]
+
+  private func startHost(
+    _ current: Session, _ host: VoiceAudioHost, requestedAt: Double, failure: String, attempt: Int = 0,
+    started: @escaping () -> Void
+  ) {
+    guard session === current, current.host === host else { return }
+    do {
+      // The last attempt goes without voice processing, which some routes refuse with no format:
+      // weaker echo cancellation beats no Voice Mode.
+      let lastAttempt = attempt == Self.hostRetryDelaysMs.count
+      try host.start(
+        withMic: current.options.inject == nil, requestedAt: requestedAt,
+        silentOutput: current.options.silentOutput, voiceProcessing: !lastAttempt)
+      if lastAttempt { captureError("started without voice processing after the route gave no format") }
+      started()
+    } catch {
+      guard attempt < Self.hostRetryDelaysMs.count else {
+        fail(current, "\(failure): \(error.localizedDescription)")
+        return
+      }
+      host.teardown()
+      queue.asyncAfter(deadline: .now() + .milliseconds(Self.hostRetryDelaysMs[attempt])) { [weak self] in
+        guard let self, self.session === current else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        self.startHost(
+          current, host, requestedAt: Clock.epochMs(), failure: failure, attempt: attempt + 1, started: started)
+      }
+    }
+  }
+
+  private func audioStarted(_ current: Session) {
+    let options = current.options
     if let inject = options.inject {
       do {
         let clip = try InjectClip(path: inject)
@@ -293,14 +329,10 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   private func engineConfigurationChanged() {
     guard let current = session, let host = current.host, !host.isRunning else { return }
     // The route changed under the engine (AirPods in or out): start it again on the new route.
-    current.host?.teardown()
-    do {
-      try host.start(
-        withMic: current.options.inject == nil, requestedAt: Clock.epochMs(),
-        silentOutput: current.options.silentOutput)
-      emitRoute()
-    } catch {
-      fail(current, "Voice Mode lost the audio route: \(error.localizedDescription)")
+    host.teardown()
+    startHost(current, host, requestedAt: Clock.epochMs(), failure: "Voice Mode lost the audio route") {
+      [weak self] in
+      self?.emitRoute()
     }
   }
 
