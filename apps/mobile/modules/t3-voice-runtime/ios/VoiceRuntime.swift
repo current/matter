@@ -332,11 +332,33 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
 
   private func engineConfigurationChanged() {
     guard let current = session, let host = current.host, !host.isRunning else { return }
-    // The route changed under the engine (AirPods in or out): start it again on the new route.
-    host.teardown()
-    startHost(current, host, requestedAt: Clock.epochMs(), failure: "Voice Mode lost the audio route") {
-      [weak self] in
-      self?.emitRoute()
+    // The route changed under the engine (AirPods in or out, voice processing settling): start
+    // the same engine again on the new route.
+    restartHost(current, host, attempt: 0)
+  }
+
+  private func restartHost(_ current: Session, _ host: VoiceAudioHost, attempt: Int) {
+    guard session === current, current.host === host, !host.isRunning else { return }
+    do {
+      try host.restart(requestedAt: Clock.epochMs())
+      emitRoute()
+    } catch {
+      guard attempt < Self.hostRetryDelaysMs.count else {
+        // Last resort: a new engine without voice processing.
+        host.teardown()
+        startHost(
+          current, host, requestedAt: Clock.epochMs(), failure: "Voice Mode lost the audio route",
+          attempt: Self.hostRetryDelaysMs.count
+        ) { [weak self] in
+          self?.emitRoute()
+        }
+        return
+      }
+      queue.asyncAfter(deadline: .now() + .milliseconds(Self.hostRetryDelaysMs[attempt])) { [weak self] in
+        guard let self, self.session === current else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        self.restartHost(current, host, attempt: attempt + 1)
+      }
     }
   }
 

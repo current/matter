@@ -166,6 +166,8 @@ export function ComposerQuietChip(props: {
   readonly ink?: ColorValue;
   /** The pop-up indicator after the words; the model chip goes without it. */
   readonly indicator?: boolean;
+  /** Words with no glyph either side read loose 22pt from the +; next to it they close in. */
+  readonly besidePlus?: boolean;
   readonly actions: MenuAction[];
   readonly disabled: boolean;
   readonly onPick: (id: string) => void;
@@ -182,7 +184,11 @@ export function ComposerQuietChip(props: {
   const content = (
     <View
       {...(props.disabled ? accessibility : null)}
-      style={[styles.chip, { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : 1 }]}
+      style={[
+        styles.chip,
+        props.besidePlus ? styles.chipBesidePlus : null,
+        { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : 1 },
+      ]}
     >
       {props.symbol ? (
         <MSymbol
@@ -461,6 +467,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     minWidth: 0,
   },
+  chipBesidePlus: { paddingLeft: 2 },
   chipText: { flexShrink: 1 },
   countTarget: { justifyContent: "center", paddingHorizontal: 4, minWidth: 0 },
   count: {
