@@ -102,3 +102,25 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+
+[data-matter-limit-band-dismiss] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--mc-tray);
+  cursor: pointer;
+}
+
+[data-matter-limit-band-dismiss]:hover {
+  background-color: var(--mc-limit-line);
+  color: var(--mc-text);
+}
+
+[data-matter-limit-band-dismiss]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}

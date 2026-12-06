@@ -9,12 +9,30 @@ import {
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useGT, useLocale } from "gt-react";
+import { XIcon } from "lucide-react";
+import { useState } from "react";
 
 import { type ProviderInstanceEntry, shouldShowInstanceBadge } from "../../providerInstances";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 const DAY_MS = 86_400_000;
+const DISMISSED_STORAGE_KEY = "mattr:composer:limit-band-dismissed:v1";
+
+function readDismissed(): ReadonlyArray<string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(DISMISSED_STORAGE_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissed(keys: ReadonlyArray<string>) {
+  try {
+    localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(keys.slice(-20)));
+  } catch {}
+}
 
 /** "Claude", or the account's own name when several accounts share its driver. */
 function accountName(
@@ -72,6 +90,7 @@ export function MatterComposerLimitBand(props: {
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const [dismissed, setDismissed] = useState(readDismissed);
   const band = deriveMatterLimitBand({
     providers: props.providers,
     selection: props.selection,
@@ -81,6 +100,19 @@ export function MatterComposerLimitBand(props: {
     canSwitchTo: props.canSwitchTo,
   });
   if (!band) return null;
+  // Hidden until this window resets; reaching the limit is a new warning and shows again.
+  const dismissKey = [
+    props.selection?.instanceId,
+    band.window.label,
+    band.window.resetsAt,
+    band.blocked ? "blocked" : "near",
+  ].join("|");
+  if (dismissed.includes(dismissKey)) return null;
+  const dismiss = () => {
+    const next = [...readDismissed().filter((key) => key !== dismissKey), dismissKey];
+    writeDismissed(next);
+    setDismissed(next);
+  };
   const find = (instanceId: ProviderInstanceId | undefined) =>
     props.providers.find((entry) => entry.instanceId === instanceId);
   const account = accountName(props.entries, find(props.selection?.instanceId));
@@ -127,6 +159,14 @@ export function MatterComposerLimitBand(props: {
           {gt`Send on ${{ account: accountName(props.entries, targetProvider) }}`}
         </button>
       ) : null}
+      <button
+        type="button"
+        data-matter-limit-band-dismiss=""
+        aria-label={gt`Hide until the limit resets`}
+        onClick={dismiss}
+      >
+        <XIcon className="size-3.5" aria-hidden />
+      </button>
     </div>
   );
 }
