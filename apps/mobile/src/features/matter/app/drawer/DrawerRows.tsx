@@ -17,8 +17,6 @@ import {
   useColorScheme,
   View,
   type ColorValue,
-  type StyleProp,
-  type ViewStyle,
 } from "react-native";
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
@@ -41,30 +39,25 @@ import type { DrawerChatsEntry } from "./drawerChats";
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
 
 /**
- * Apple's sidebar anatomy (Mail, Notes, Files): a glyph lane on the content edge and labels 12pt
- * after it, with one pitch per row kind. Glyphs start on the edge, where the header's wordmark and
- * the chats' status marks do, so the sidebar's leading side is one vertical.
+ * Apple's sidebar anatomy (Files, Mail, Notes): one glyph column and one text column, with one pitch
+ * per row kind. Every row leads with the status gutter, where Messages keeps its unread dot, then
+ * the glyph column (a lone chat's project tile, a destination's glyph centred on it), then its words.
+ * Section headers and the wordmark sit on the content edge.
  */
-const LANE = 24;
-export const SIDEBAR_LANE_GAP = 12;
 const NAV_ROW = 44;
 const CHAT_ROW = 56;
 export const SIDEBAR_GLYPH = 20;
-export const CHAT_TILE = 24;
+const CHAT_TILE = 24;
 const TILE_GAP = 10;
-/** A subagent's indent under a chat that, filed under its project, leads with no tile. */
-const NESTED_INDENT = 16;
-/** The status gutter before a chat's words, as Messages keeps one for its unread dot. */
 const GUTTER = 12;
 const GUTTER_GAP = 6;
 const DOT = 9;
 /** Subheadline's line, which the gutter centres its mark on. */
 const TITLE_LINE = 20;
-/** A chat pill's padding before the gutter. Its trailing padding ends the time on the content edge. */
+/** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
 const PILL_PAD = 6;
 const PILL_RADIUS = 14;
-/** The selection pill reaches this far past the content edges. */
-const PILL_OUTSET = 8;
+const NAV_PILL_RADIUS = 10;
 
 const SELECTED_LIGHT = PlatformColor("systemFill");
 const SELECTED_DARK = PlatformColor("tertiarySystemFill");
@@ -75,75 +68,33 @@ function useSelectionFill() {
   return useColorScheme() === "dark" ? SELECTED_DARK : SELECTED_LIGHT;
 }
 
-/** The glyph lane, wider as Dynamic Type grows what it holds. */
-export function sidebarLaneWidth(scale: number): number {
-  return Math.max(LANE, Math.round(SIDEBAR_GLYPH * scale) + 4);
+/**
+ * Where a row's pill starts, inside the sidebar's content edge: Apple's sidebars keep their
+ * selection off the edges, with the row's words a step further in.
+ */
+export function chatPillMargin(edge: number): number {
+  return Math.max(8, edge - 10);
 }
 
-/**
- * One row: the glyph lane on the content edge, then its content. Selected, a pill reaches 8pt past
- * the content edges; pressed, a fainter one, never a scale.
- */
-export function SidebarRowFrame(props: {
-  readonly glyph: ReactNode;
-  readonly edge: number;
-  readonly height: number;
-  readonly selected: boolean;
-  /** A row whose menu is open keeps the pressed fill while it shows. */
-  readonly filled?: boolean;
-  readonly style?: StyleProp<ViewStyle>;
-  readonly children: ReactNode;
-  readonly accessibilityLabel: string;
-  readonly accessibilityActions?: ReadonlyArray<{ readonly name: string; readonly label: string }>;
-  readonly onAccessibilityAction?: (name: string) => void;
-  readonly onPress: () => void;
-}) {
-  const scale = useMatterGlyphScale();
-  const stacked = useAccessibilityTextSize();
-  const selectedFill = useSelectionFill();
+/** The status gutter and the glyph column, growing with Dynamic Type up to a cap. */
+function gutterWidth(scale: number): number {
+  return Math.round(GUTTER * Math.min(1.6, scale));
+}
+function tileSize(scale: number): number {
+  return Math.round(CHAT_TILE * Math.min(1.75, scale));
+}
+
+/** The column every row's words start on: chat titles and destination labels alike. */
+export function sidebarTextInset(edge: number, scale: number): number {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityState={props.selected ? { selected: true } : undefined}
-      accessibilityActions={props.accessibilityActions}
-      onAccessibilityAction={(event) => props.onAccessibilityAction?.(event.nativeEvent.actionName)}
-      onPress={props.onPress}
-      style={[
-        styles.row,
-        { minHeight: props.height, marginHorizontal: props.edge - PILL_OUTSET },
-        props.style,
-      ]}
-    >
-      {({ pressed }) => (
-        <>
-          {pressed || props.selected || props.filled ? (
-            <View
-              style={[
-                styles.pill,
-                { backgroundColor: pressed || !props.selected ? PRESSED : selectedFill },
-              ]}
-            />
-          ) : null}
-          <View
-            style={[
-              styles.lane,
-              { width: sidebarLaneWidth(scale) },
-              stacked ? styles.laneTop : null,
-            ]}
-          >
-            {props.glyph}
-          </View>
-          {props.children}
-        </>
-      )}
-    </Pressable>
+    chatPillMargin(edge) + PILL_PAD + gutterWidth(scale) + GUTTER_GAP + tileSize(scale) + TILE_GAP
   );
 }
 
 /**
  * A section the sidebar opens (Usage, Archived…), as Files' sidebar rows: the glyph in the accent
- * colour, the label in ink, selected on the pill.
+ * colour centred on the chats' tile column, the label in ink on their titles' column, selected on
+ * a pill; pressed, a fainter one, never a scale.
  */
 export function SidebarNavRow(props: {
   readonly icon: SFSymbol;
@@ -157,28 +108,51 @@ export function SidebarNavRow(props: {
   const scale = useMatterGlyphScale();
   const tint = useMatterTint();
   const stacked = useAccessibilityTextSize();
+  const selectedFill = useSelectionFill();
   const badgeText = useNeedsYouText(props.badge ?? 0);
+  const margin = chatPillMargin(props.edge);
   return (
-    <SidebarRowFrame
-      glyph={<MSymbol name={props.icon} size={SIDEBAR_GLYPH * scale} tintColor={tint} />}
-      edge={props.edge}
-      height={NAV_ROW}
-      selected={props.selected}
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={[props.title, badgeText].filter(Boolean).join(", ")}
+      accessibilityState={props.selected ? { selected: true } : undefined}
       onPress={props.onPress}
+      style={[
+        styles.navRow,
+        {
+          marginHorizontal: margin,
+          paddingLeft: PILL_PAD + gutterWidth(scale) + GUTTER_GAP,
+          paddingRight: props.edge - margin,
+        },
+      ]}
     >
-      <MText variant="subheadline" numberOfLines={stacked ? 2 : 1} style={styles.label}>
-        {props.title}
-      </MText>
-      {props.badge ? <NeedsYouBadge count={props.badge} /> : null}
-    </SidebarRowFrame>
+      {({ pressed }) => (
+        <>
+          {pressed || props.selected ? (
+            <View
+              style={[
+                styles.navPill,
+                { backgroundColor: pressed || !props.selected ? PRESSED : selectedFill },
+              ]}
+            />
+          ) : null}
+          <View style={[styles.lane, { width: tileSize(scale) }, stacked && styles.laneTop]}>
+            <MSymbol name={props.icon} size={SIDEBAR_GLYPH * scale} tintColor={tint} />
+          </View>
+          <MText variant="subheadline" numberOfLines={stacked ? 2 : 1} style={styles.label}>
+            {props.title}
+          </MText>
+          {props.badge ? <NeedsYouBadge count={props.badge} /> : null}
+        </>
+      )}
+    </Pressable>
   );
 }
 
 /**
- * Pinned's, Recents' and each project's header, quiet as Mail's mailbox sections: on the sidebar's
- * edge, with its title and glyphs, the chats indented under it, folding from the chevron that ends
- * where their times end.
+ * Pinned's, Recents' and each project's header, quiet as Mail's mailbox sections: on the content
+ * edge with the wordmark, the rows indented under it, folding from the chevron that ends where their
+ * times end.
  */
 export function SidebarSectionHeader(props: {
   readonly title: string;
@@ -517,19 +491,6 @@ function firstSentence(text: string): string {
   return (end === -1 ? text : text.slice(0, end)).replace(/[.!?…]+$/, "");
 }
 
-/**
- * Where a chat row's pill starts, inside the sidebar's content edge: Apple's sidebars keep their
- * selection off the edges, with the row's words a step further in.
- */
-export function chatPillMargin(edge: number): number {
-  return Math.max(8, edge - 10);
-}
-
-/** The column every chat title starts on, past the status gutter. */
-export function chatContentInset(edge: number): number {
-  return chatPillMargin(edge) + PILL_PAD + GUTTER + GUTTER_GAP;
-}
-
 function DrawerChatRowView(props: {
   readonly entry: DrawerChat;
   readonly selected: boolean;
@@ -568,7 +529,8 @@ function DrawerChatRowView(props: {
   const margin = chatPillMargin(props.edge);
   // Without a second line the title centres in the row, which keeps its height.
   const oneLine = preview === null && !stacked;
-  const gutter = Math.round(GUTTER * Math.min(1.6, scale));
+  const gutter = gutterWidth(scale);
+  const tile = tileSize(scale);
   const timeText = time ? (
     <MText variant="footnote" color="secondaryLabel" tabular numberOfLines={1}>
       {time}
@@ -602,21 +564,13 @@ function DrawerChatRowView(props: {
           <View style={[styles.gutter, { width: gutter, height: TITLE_LINE * scale }]}>
             <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
           </View>
-          {nested ? (
-            // A subagent's words start under its chat's title, as Files indents a folder's items.
-            <View
-              style={{
-                width: grouped
-                  ? NESTED_INDENT
-                  : Math.round(CHAT_TILE * Math.min(1.75, scale)) + TILE_GAP,
-              }}
-            />
-          ) : grouped ? null : (
+          {nested || grouped ? (
+            // Filed under its project's header, or under the chat that started it, a row leaves the
+            // tile column empty, so its words still start on the sidebar's one text column.
+            <View style={{ width: tile + TILE_GAP }} />
+          ) : (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
-              <ChatTile
-                project={props.project}
-                size={Math.round(CHAT_TILE * Math.min(1.75, scale))}
-              />
+              <ChatTile project={props.project} size={tile} />
             </View>
           )}
           <View style={styles.body}>
@@ -693,15 +647,19 @@ export const DrawerChatRow = memo(DrawerChatRowView, (before, after) => {
 });
 
 const styles = StyleSheet.create({
-  row: {
+  navRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: SIDEBAR_LANE_GAP,
-    paddingHorizontal: PILL_OUTSET,
+    gap: TILE_GAP,
+    minHeight: NAV_ROW,
     paddingVertical: 4,
   },
-  pill: { ...StyleSheet.absoluteFill, borderRadius: 10, borderCurve: "continuous" },
-  lane: { alignItems: "flex-start", justifyContent: "center" },
+  navPill: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: NAV_PILL_RADIUS,
+    borderCurve: "continuous",
+  },
+  lane: { alignItems: "center", justifyContent: "center" },
   laneTop: { alignSelf: "flex-start", paddingTop: 4 },
   label: { flex: 1, minWidth: 0 },
   body: { flex: 1, minWidth: 0 },

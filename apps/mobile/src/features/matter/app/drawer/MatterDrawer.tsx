@@ -71,11 +71,11 @@ import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { usePublishChatOrder } from "../keyboard/chatOrderStore";
 import { buildDrawerChats, PINNED_FOLD, type DrawerChatsEntry } from "./drawerChats";
 import {
-  chatContentInset,
   chatPillMargin,
   DrawerChatRow,
   SidebarNavRow,
   SidebarSectionHeader,
+  sidebarTextInset,
   type DrawerChat,
 } from "./DrawerRows";
 import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
@@ -520,7 +520,7 @@ export function MatterDrawer() {
                     variant="footnote"
                     color="tertiaryLabel"
                     style={{
-                      paddingLeft: chatContentInset(edge),
+                      paddingLeft: sidebarTextInset(edge, glyphScale),
                       paddingRight: edge,
                       paddingTop: 2,
                     }}
