@@ -1,0 +1,339 @@
+import {
+  closeVoiceRuntime,
+  muteVoiceRuntime,
+  openVoiceRuntime,
+  pauseVoiceRuntime,
+  reduceVoiceRuntime,
+  settleVoiceAnswer,
+  VOICE_ANSWER_SETTLE_MS,
+  VOICE_RUNTIME_CLOSED,
+  voiceRuntimeIdle,
+  voiceRuntimeSessionInput,
+  type VoiceRuntimeEvent,
+  type VoiceRuntimeState,
+  type VoiceRuntimeTurn,
+} from "@t3tools/client-runtime/matter/voice-runtime";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { requireOptionalNativeModule } from "expo";
+import * as Haptics from "expo-haptics";
+import { msg } from "gt-react-native";
+import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+
+import {
+  deriveVoiceSessionView,
+  type VoiceSessionView,
+} from "../../../../../../../matter/voice-assistant/voiceSessionView";
+import { m } from "../../../../i18n/messages";
+import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
+import { voiceHapticFor, type VoiceHaptic } from "./voiceHaptics";
+import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
+import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
+
+interface VoiceRuntimeModule {
+  start(options: {
+    readonly url: string;
+    readonly mode: "handsfree" | "ptt";
+    readonly activeThreadId: string | null;
+    readonly muted: boolean;
+    readonly inject?: string;
+    readonly silent?: boolean;
+  }): void;
+  stop(): void;
+  setMuted(muted: boolean): void;
+  cancel(): void;
+  cancelLaunch(): void;
+  pttEnd(): void;
+  prewarmOrb(style: string): void;
+  addListener(
+    event: "onVoiceEvent",
+    listener: (event: VoiceRuntimeEvent) => void,
+  ): { remove(): void };
+}
+
+const native = requireOptionalNativeModule<VoiceRuntimeModule>("T3VoiceRuntime");
+
+/** Voice Mode runs on this build: the native runtime is linked (iOS). */
+export const voiceModeSupported = native !== null;
+
+/** Where a session belongs: a chat (it runs in that chat's composer), or no chat (full screen). */
+export interface VoiceModeScope {
+  readonly environmentId: EnvironmentId | null;
+  readonly threadId: string | null;
+  readonly title: string | null;
+}
+
+export interface VoiceModeSnapshot {
+  readonly runtime: VoiceRuntimeState;
+  readonly scope: VoiceModeScope | null;
+  readonly view: VoiceSessionView;
+}
+
+// Development runs on the simulator: a 16 kHz WAV in place of the mic, and replies at zero volume.
+const DEV_INJECT = __DEV__ ? (process.env.EXPO_PUBLIC_MATTER_VOICE_INJECT ?? "") : "";
+const DEV_SILENT = __DEV__ && process.env.EXPO_PUBLIC_MATTER_VOICE_SILENT === "1";
+// Development without voice keys: a stand-in runtime socket that speaks the same protocol.
+const DEV_RUNTIME_URL = __DEV__ ? (process.env.EXPO_PUBLIC_MATTER_VOICE_RUNTIME_URL ?? "") : "";
+const TRANSCRIPT_SAVE_DELAY_MS = 800;
+const IDLE_CHECK_MS = 30_000;
+
+const viewOf = (runtime: VoiceRuntimeState) =>
+  deriveVoiceSessionView(voiceRuntimeSessionInput(runtime));
+
+let snapshot: VoiceModeSnapshot = {
+  runtime: VOICE_RUNTIME_CLOSED,
+  scope: null,
+  view: viewOf(VOICE_RUNTIME_CLOSED),
+};
+const listeners = new Set<() => void>();
+
+function playVoiceHaptic(haptic: VoiceHaptic) {
+  switch (haptic) {
+    case "connected":
+      return void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+    case "heard":
+      return void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    case "interrupted":
+      return void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+    case "launch":
+      return void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    case "error":
+      return void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  }
+}
+/** Bumped on every Start and End, so a ticket that resolves late starts nothing. */
+let generation = 0;
+let sessionId = "";
+let answerTimer: ReturnType<typeof setTimeout> | null = null;
+let idleTimer: ReturnType<typeof setInterval> | null = null;
+const transcriptTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const savedTurnText = new Map<number, string>();
+
+function commit(runtime: VoiceRuntimeState, scope: VoiceModeScope | null = snapshot.scope) {
+  const previous = snapshot;
+  const view = viewOf(runtime);
+  snapshot = { runtime, scope, view };
+  const haptic = voiceHapticFor(previous, snapshot);
+  if (haptic) playVoiceHaptic(haptic);
+  if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves();
+  for (const listener of listeners) listener();
+}
+
+// Back from Settings with the microphone allowed: the session tries again by itself.
+AppState.addEventListener("change", (state) => {
+  if (state === "active" && snapshot.runtime.open && snapshot.runtime.micBlocked) resumeVoiceMode();
+});
+
+native?.addListener("onVoiceEvent", (event) => {
+  onRuntimeEvent(event);
+});
+
+function onRuntimeEvent(event: VoiceRuntimeEvent) {
+  if (!snapshot.runtime.open) return;
+  const next = reduceVoiceRuntime(snapshot.runtime, event, Date.now());
+  if (next === snapshot.runtime) return;
+  if (next.answering && !snapshot.runtime.answering) {
+    if (answerTimer !== null) clearTimeout(answerTimer);
+    answerTimer = setTimeout(() => {
+      answerTimer = null;
+      commit(settleVoiceAnswer(snapshot.runtime));
+    }, VOICE_ANSWER_SETTLE_MS);
+  }
+  // An interruption that has ended comes back by itself, as a call ending does in FaceTime.
+  if (next.resumable && !snapshot.runtime.resumable) {
+    commit(next);
+    resumeVoiceMode();
+    return;
+  }
+  commit(next);
+}
+
+async function connect(scope: VoiceModeScope, token: number) {
+  if (DEV_RUNTIME_URL) return startNative(DEV_RUNTIME_URL, scope);
+  const prepared = pickVoiceConnection(scope.environmentId);
+  if (!prepared) {
+    if (token === generation)
+      commit(
+        reduceVoiceRuntime(
+          snapshot.runtime,
+          { type: "error", message: m(msg("Connect to a machine to use Voice Mode.")) },
+          Date.now(),
+        ),
+      );
+    return;
+  }
+  try {
+    const url = await voiceRuntimeSocketUrl(prepared);
+    if (token !== generation) return;
+    startNative(url, scope);
+  } catch (error) {
+    if (token !== generation) return;
+    commit(
+      reduceVoiceRuntime(
+        snapshot.runtime,
+        {
+          type: "error",
+          message: `${m(msg("Voice Mode couldn't connect:"))} ${error instanceof Error ? error.message : String(error)}`,
+        },
+        Date.now(),
+      ),
+    );
+  }
+}
+
+function startNative(url: string, scope: VoiceModeScope) {
+  native?.start({
+    url,
+    mode: "handsfree",
+    activeThreadId: scope.threadId,
+    muted: snapshot.runtime.muted,
+    ...(DEV_INJECT ? { inject: DEV_INJECT } : {}),
+    ...(DEV_SILENT ? { silent: true } : {}),
+  });
+}
+
+function startIdleWatch() {
+  if (idleTimer !== null) return;
+  idleTimer = setInterval(() => {
+    if (voiceRuntimeIdle(snapshot.runtime, Date.now())) {
+      native?.stop();
+      commit(pauseVoiceRuntime(snapshot.runtime, "idle"));
+    }
+  }, IDLE_CHECK_MS);
+}
+
+function clearTimers() {
+  if (answerTimer !== null) clearTimeout(answerTimer);
+  answerTimer = null;
+  if (idleTimer !== null) clearInterval(idleTimer);
+  idleTimer = null;
+}
+
+const sameScope = (a: VoiceModeScope | null, b: VoiceModeScope) =>
+  a !== null && a.environmentId === b.environmentId && a.threadId === b.threadId;
+
+/** Starts Voice Mode for a chat or, with no thread, on its own; a session elsewhere ends first. */
+export function startVoiceMode(scope: VoiceModeScope) {
+  if (!native) return;
+  if (snapshot.runtime.open && sameScope(snapshot.scope, scope)) {
+    if (snapshot.runtime.paused || snapshot.runtime.error !== null) resumeVoiceMode();
+    return;
+  }
+  if (snapshot.runtime.open) endVoiceMode();
+  native.prewarmOrb(currentVoiceOrbStyle());
+  generation += 1;
+  sessionId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  savedTurnText.clear();
+  commit(openVoiceRuntime(VOICE_RUNTIME_CLOSED, Date.now()), scope);
+  startIdleWatch();
+  void connect(scope, generation);
+}
+
+/** Starts the session again after a pause or an error, keeping what was said. */
+export function resumeVoiceMode() {
+  const scope = snapshot.scope;
+  if (!native || !scope || !snapshot.runtime.open) return;
+  generation += 1;
+  native.stop();
+  // Mute is your choice, so it holds across a pause, a call and Try Again.
+  commit(openVoiceRuntime(snapshot.runtime, Date.now()));
+  startIdleWatch();
+  void connect(scope, generation);
+}
+
+export function endVoiceMode() {
+  if (!snapshot.runtime.open) return;
+  generation += 1;
+  native?.stop();
+  clearTimers();
+  flushTranscriptSaves();
+  commit(closeVoiceRuntime(), null);
+}
+
+/** Mute closes the mic but keeps the reply playing; words still being heard are dropped. */
+export function toggleVoiceMute() {
+  if (!snapshot.runtime.open) return;
+  const muted = !snapshot.runtime.muted;
+  native?.setMuted(muted);
+  commit(muteVoiceRuntime(snapshot.runtime, muted));
+}
+
+export function cancelVoiceLaunch() {
+  native?.cancelLaunch();
+  commit({ ...snapshot.runtime, pendingLaunch: false, launchLine: null });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getVoiceModeSnapshot(): VoiceModeSnapshot {
+  return snapshot;
+}
+
+export function useVoiceMode(): VoiceModeSnapshot {
+  return useSyncExternalStore(subscribe, getVoiceModeSnapshot, getVoiceModeSnapshot);
+}
+
+/** Whether Voice Mode runs in this chat's composer. */
+export function useVoiceModeInChat(environmentId: string | null, threadId: string | null): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      snapshot.runtime.open &&
+      threadId !== null &&
+      snapshot.scope?.threadId === threadId &&
+      snapshot.scope.environmentId === environmentId,
+  );
+}
+
+// Voice turns said in a chat are kept with it on the server, so the chat shows both sides on
+// every device (the desktop's timeline reads the same store). They never reach the thread's agent.
+
+function transcriptMessage(turn: VoiceRuntimeTurn) {
+  return {
+    id: `voice-ios-${sessionId}-${turn.id}`,
+    role: turn.role,
+    text: turn.text,
+    at: new Date(turn.at).toISOString(),
+    ...(turn.cut ? { cut: true as const } : {}),
+  };
+}
+
+function saveTurn(turn: VoiceRuntimeTurn) {
+  const scope = snapshot.scope;
+  const text = `${turn.text}\u0000${turn.cut ? "cut" : ""}`;
+  if (!scope?.threadId || savedTurnText.get(turn.id) === text || !turn.text.trim()) return;
+  const prepared = pickVoiceConnection(scope.environmentId);
+  if (!prepared) return;
+  savedTurnText.set(turn.id, text);
+  void saveVoiceTranscript(prepared, scope.threadId, transcriptMessage(turn)).catch(() => {
+    savedTurnText.delete(turn.id);
+  });
+}
+
+function scheduleTranscriptSaves() {
+  // Only the newest turns still change (a reply grows, a cut marks it).
+  for (const turn of snapshot.runtime.turns.slice(-3)) {
+    const pending = transcriptTimers.get(turn.id);
+    if (pending) clearTimeout(pending);
+    transcriptTimers.set(
+      turn.id,
+      setTimeout(() => {
+        transcriptTimers.delete(turn.id);
+        const latest = snapshot.runtime.turns.find((item) => item.id === turn.id) ?? turn;
+        saveTurn(latest);
+      }, TRANSCRIPT_SAVE_DELAY_MS),
+    );
+  }
+}
+
+function flushTranscriptSaves() {
+  for (const [id, timer] of transcriptTimers) {
+    clearTimeout(timer);
+    const turn = snapshot.runtime.turns.find((item) => item.id === id);
+    if (turn) saveTurn(turn);
+  }
+  transcriptTimers.clear();
+}
