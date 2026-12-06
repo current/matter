@@ -3,7 +3,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import {
   use,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -55,6 +55,7 @@ import {
 } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
+import { SIDEBAR_RAIL_WIDTH } from "../navigation/shellLayout";
 import { useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
@@ -128,8 +129,8 @@ export function MatterDrawer() {
   // rail's glyphs as the spring settles, so the two never show at once; unfolding, the reverse.
   // Under Reduce Motion the page's edge moves at once and the column cross-fades over the rail.
   const reducedShown = useSharedValue(folding ? 0 : 1);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cross-fade runs on the UI thread, started by the fold this render shows
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cross-fade runs on the UI thread, started in the commit whose layout moves the page's edge, not after the page's relayout
+  useLayoutEffect(() => {
     const to = folding ? 0 : 1;
     reducedShown.set(foldReduced ? withSteadyClock(withTiming(to, SIDEBAR_CROSSFADE)) : to);
   }, [reducedShown, folding, foldReduced]);
@@ -426,7 +427,14 @@ export function MatterDrawer() {
         pointerEvents={railTouched ? "none" : "auto"}
         accessibilityElementsHidden={mode === "rail"}
         importantForAccessibility={mode === "rail" ? "no-hide-descendants" : "auto"}
-        style={[styles.fill, { backgroundColor: MatterColors.sidebar }, columnFade]}
+        style={[
+          styles.fill,
+          { backgroundColor: MatterColors.sidebar },
+          // Unfolded width throughout, under the page past the rail: rows laid out at the rail's
+          // width would wrap mid-word as they fade, then rewrap as the sidebar comes back.
+          foldable ? { width: foldWidth + SIDEBAR_RAIL_WIDTH } : null,
+          columnFade,
+        ]}
       >
         <GlassOpaqueContext value={parentWhole && columnWhole}>
           {/* Paints nothing itself, so only `collapsable` keeps the view its fade lands on. */}
