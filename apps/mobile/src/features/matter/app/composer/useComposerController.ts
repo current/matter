@@ -640,12 +640,14 @@ export function useComposerController(input: {
       return;
     }
     if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
+    if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();
     pickModel(actionId);
     const mode = modeForAction(actionId, modeState.mode);
     if (mode !== null) source.mode.set(mode);
     const runtimeMode = permissionsForAction(actionId, permissions);
     if (runtimeMode !== null) source.permissions.set(runtimeMode);
   };
+  const menuCompact = thread?.compactBeforeSend ?? null;
   const plusActions = buildPlusMenuActions(
     {
       model: plusModel,
@@ -654,12 +656,20 @@ export function useComposerController(input: {
       supportsCamera: COMPOSER_SUPPORTS_CAMERA,
       mode: modeMenu,
       permissions,
+      compact:
+        menuCompact !== null && !showResume && queuedEdit === null
+          ? {
+              tokens: formatTokens(menuCompact.tokens),
+              compacts: !menuCompact.keepFullHistory,
+              disabled: locked,
+            }
+          : null,
       ...(source.project ? { project: source.project.actions } : {}),
     },
     messages,
   );
 
-  const compact = thread?.compactBeforeSend ?? null;
+  const compact = menuCompact;
   const showsCompact = compact !== null && !showResume && queuedEdit === null;
 
   const onPressPreview = (preview: FilePreviewSource) => {

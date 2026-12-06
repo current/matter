@@ -224,7 +224,7 @@ export function ComposerQuietChip(props: {
 }
 
 /**
- * The context window, as a quiet count: compacting before the next send is a toggle, shown the way
+ * The context window, as a quiet count of what it holds ("286K used"): compacting before the next send is a toggle, shown the way
  * iOS shows a toggled toolbar item, on a soft fill. Words stay in the card's grey either way, so
  * the count never reads as a link.
  */
@@ -259,12 +259,6 @@ export function ComposerCompactChip(props: {
           },
         ]}
       >
-        <MSymbol
-          name="arrow.down.right.and.arrow.up.left"
-          size={props.metrics.smallGlyph - 1}
-          weight="medium"
-          tintColor={quietInk}
-        />
         <MText
           variant="footnote"
           weight="500"
@@ -273,7 +267,9 @@ export function ComposerCompactChip(props: {
           maxFontSizeMultiplier={COMPOSER_CHIP_TEXT_MAX_SCALE}
           style={[styles.chipText, { color: quietInk }]}
         >
-          {props.tokens}
+          {gt({
+            context: "the conversation's context window, e.g. 286K used",
+          })`${{ tokens: props.tokens }} used`}
         </MText>
       </Animated.View>
     </Pressable>

@@ -167,7 +167,7 @@ export function SidebarNavRow(props: {
       accessibilityLabel={[props.title, badgeText].filter(Boolean).join(", ")}
       onPress={props.onPress}
     >
-      <MText numberOfLines={stacked ? 2 : 1} style={styles.label}>
+      <MText variant="subheadline" numberOfLines={stacked ? 2 : 1} style={styles.label}>
         {props.title}
       </MText>
       {props.badge ? <NeedsYouBadge count={props.badge} /> : null}
@@ -176,8 +176,9 @@ export function SidebarNavRow(props: {
 }
 
 /**
- * Pinned's, Recents' and each project's header, quiet as Mail's mailbox sections: on the column
- * the chats' words start on, folding from the chevron that ends where their times end.
+ * Pinned's, Recents' and each project's header, quiet as Mail's mailbox sections: on the sidebar's
+ * edge, with its title and glyphs, the chats indented under it, folding from the chevron that ends
+ * where their times end.
  */
 export function SidebarSectionHeader(props: {
   readonly title: string;
@@ -206,7 +207,7 @@ export function SidebarSectionHeader(props: {
   const style = [
     styles.header,
     {
-      paddingLeft: chatContentInset(props.edge),
+      paddingLeft: props.edge,
       paddingRight: props.edge,
     },
   ];
@@ -524,7 +525,7 @@ export function chatPillMargin(edge: number): number {
   return Math.max(8, edge - 10);
 }
 
-/** The column every chat title and section header starts on, past the status gutter. */
+/** The column every chat title starts on, past the status gutter. */
 export function chatContentInset(edge: number): number {
   return chatPillMargin(edge) + PILL_PAD + GUTTER + GUTTER_GAP;
 }

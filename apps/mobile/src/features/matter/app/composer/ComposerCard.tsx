@@ -25,12 +25,7 @@ import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
 import { ComposerFold } from "./ComposerFold";
-import {
-  COMPOSER_CHIP_TEXT_MAX_SCALE,
-  COMPOSER_MODE_COPY,
-  composerEditorMetrics,
-  composerRowChips,
-} from "./composerLogic";
+import { COMPOSER_MODE_COPY, composerEditorMetrics, composerRowChips } from "./composerLogic";
 import { ComposerNotices } from "./ComposerNotices";
 import { ComposerReplyBar } from "./ComposerReplyBar";
 import {
@@ -61,7 +56,7 @@ const KEYBOARD_GAP = 8;
 // Without the keyboard, Sleeve's card ends 25pt above the bottom of a Face ID iPhone.
 const HOME_INDICATOR_TUCK = 9;
 // The mode and model chips fit between + and the mic by their own measured width, roughly.
-const COMPACT_CHIP_WIDTH = 72;
+const COMPACT_CHIP_WIDTH = 86;
 /** Row 2's width when it last laid out, so a new composer's chips show on its first frame. */
 let lastRowWidth = 0;
 // Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
@@ -428,18 +423,13 @@ function ControlRow(props: {
     voice.controller.state.phase === "transcribing" ||
     voice.controller.state.phase === "post-processing" ||
     voice.controller.state.phase === "preparing";
-  const freeWidth =
-    rowWidth -
-    metrics.edgeInset * 2 -
-    metrics.target * (rowMic ? 3 : 2) -
-    (chips.compact
-      ? Math.ceil(COMPACT_CHIP_WIDTH * Math.min(metrics.textScale, COMPOSER_CHIP_TEXT_MAX_SCALE))
-      : 0);
+  const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * (rowMic ? 3 : 2);
   const fitted = composerRowChips({
     freeWidth,
     textScale: metrics.textScale,
     hasModePill: chips.mode !== null,
     hasModelChip: chips.model !== null,
+    compactWidth: chips.compact ? COMPACT_CHIP_WIDTH : 0,
   });
   return (
     <View
@@ -511,7 +501,7 @@ function ControlRow(props: {
                 }}
               />
             ) : null}
-            {chips.compact !== null ? (
+            {chips.compact !== null && fitted.compactChip ? (
               <ComposerCompactChip
                 metrics={metrics}
                 tokens={chips.compact.tokens}
