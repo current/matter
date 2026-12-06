@@ -3,7 +3,12 @@ import { Platform } from "react-native";
 import { deriveDeviceType, isDuoDevice, type DeviceType } from "../lib/device-type";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
-import { notePostureMetrics, subscribePostureMetrics } from "./posture-cover";
+import {
+  notePostureBarrier,
+  notePostureMetrics,
+  subscribePostureMetrics,
+  type PostureBarrier,
+} from "./posture-cover";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
 
@@ -18,6 +23,12 @@ export const NATIVE_METRICS_TIMEOUT_MS = 1000;
 const NativeLayoutMetricsDeadlineContext = createContext<number>(0);
 // Column reservations come from UIKit's layout, outside the resizing navigator.
 export const NativeColumnLayoutMetricsContext = createContext<NativeLayoutMetrics | null>(null);
+/**
+ * Whether the columns below slide with their page. Only where they lie changes, yet their
+ * reserved regions (the camera's) move every frame, and each report would render the page again,
+ * so they keep the metrics they had and take the newest once they rest.
+ */
+export const NativeColumnSlidingContext = createContext(false);
 
 // The latest metrics outside React, for decisions made before the first screen renders.
 let latestMetrics: NativeLayoutMetrics | null = null;
@@ -43,6 +54,7 @@ export function currentNativeLayoutMetrics() {
 
 export function NativeLayoutMetricsProvider(props: { readonly children: ReactNode }) {
   const [metrics, setMetrics] = useState<NativeLayoutMetrics | null>(null);
+  const [barrier, setBarrier] = useState<PostureBarrier | null>(null);
   const [metricsDeadline] = useState(() => Date.now() + NATIVE_METRICS_TIMEOUT_MS);
   const publish = (next: NativeLayoutMetrics) => {
     // The same update arrives twice, as a module event and later as a view event.
@@ -61,12 +73,16 @@ export function NativeLayoutMetricsProvider(props: { readonly children: ReactNod
   useEffect(() => {
     if (metrics) notePostureMetrics(metrics);
   }, [metrics]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- after the commit that rendered the view events queued ahead of the barrier, the posture cover may lift
+  useEffect(() => {
+    if (barrier) notePostureBarrier(barrier);
+  }, [barrier]);
   const deviceType = deriveDeviceType({ isPad: IS_PAD, metrics });
   return (
     <NativeLayoutMetricsDeadlineContext value={metricsDeadline}>
       <NativeLayoutContext value={metrics}>
         <DeviceTypeContext value={deviceType}>
-          <NativeLayoutObserver posture onChange={publish} />
+          <NativeLayoutObserver posture onChange={publish} onBarrier={setBarrier} />
           {props.children}
         </DeviceTypeContext>
       </NativeLayoutContext>

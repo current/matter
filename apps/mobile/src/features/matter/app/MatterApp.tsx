@@ -1,11 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { NavigationContainer, type NavigationAction } from "@react-navigation/native";
+import {
+  NavigationContainer,
+  type NavigationAction,
+  type NavigationState,
+} from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
+import { notePostureCoverPage } from "../../../native/posture-cover";
 import type { AppScreenOptions } from "../../../native/glass-header-options";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
@@ -23,6 +28,7 @@ import {
   linkToMatterPath,
   matterLinking,
   matterNavigationRef,
+  matterPageFromState,
   matterPathnameFromState,
 } from "./navigation/matterLinking";
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
@@ -41,8 +47,13 @@ const Root = createV5StackNavigator<MatterRootParamList>();
 
 function handleReady() {
   settleLaunchSplashHomeRows();
-  setAgentNotificationPathname(matterPathnameFromState(matterNavigationRef.getRootState()));
+  handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
+}
+
+function handleStateChange(state: NavigationState | undefined) {
+  setAgentNotificationPathname(matterPathnameFromState(state));
+  notePostureCoverPage(matterPageFromState(state));
 }
 
 function handleUnhandledAction(action: NavigationAction) {
@@ -72,7 +83,7 @@ export function MatterApp() {
       linking={matterLinking}
       theme={theme}
       onReady={handleReady}
-      onStateChange={(state) => setAgentNotificationPathname(matterPathnameFromState(state))}
+      onStateChange={handleStateChange}
       onUnhandledAction={handleUnhandledAction}
     >
       <Root.Navigator>

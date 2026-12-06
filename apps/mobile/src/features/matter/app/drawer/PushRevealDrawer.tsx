@@ -30,7 +30,10 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
-import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import {
+  NativeColumnSlidingContext,
+  useNativeLayoutMetrics,
+} from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { useChatGround } from "../chat/chatColors";
 import { PageContentWidthContext } from "../navigation/shellChrome";
@@ -371,7 +374,9 @@ export function PushRevealDrawer(props: {
   // the page lays out again: a hairline shorter for a frame.
   const window = useWindowDimensions();
   const traits = `${scheme}/${window.fontScale}`;
-  const [placed, setPlaced] = useState({ traits, stale: false });
+  // Each request to lay out again is numbered, so one landing in the batch that ends the last still
+  // runs: a flag set again in that batch would never change, and its hold would stay.
+  const [placed, setPlaced] = useState({ traits, stale: 0, laid: 0 });
   // A turn or a fold can leave them on the last pose's safe area too (the Duo's bar on its other
   // side): UIKit doesn't always tell them when it moves the bar. So once a new pose has kept still
   // a moment, the page lays out again the same way.
@@ -393,7 +398,7 @@ export function PushRevealDrawer(props: {
     const release = holdPostureCover();
     const timer = setTimeout(() => {
       setSettledPose(pose);
-      setPlaced((now) => ({ ...now, stale: true }));
+      setPlaced((now) => ({ ...now, stale: now.stale + 1 }));
     }, poseSettleMs);
     return () => {
       clearTimeout(timer);
@@ -407,18 +412,23 @@ export function PushRevealDrawer(props: {
       if (now !== before) runOnJS(setInPlace)(now);
     },
   );
-  if (placed.traits !== traits) setPlaced({ traits, stale: placed.stale || !inPlace });
-  const relayout = placed.stale && inPlace;
+  if (placed.traits !== traits) {
+    setPlaced({ ...placed, traits, stale: inPlace ? placed.stale : placed.stale + 1 });
+  }
+  const relayout = placed.stale !== placed.laid && inPlace;
+  const relayoutRequest = relayout ? placed.stale : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page takes its height back a frame after the native layout pass its shorter height starts
   useEffect(() => {
-    if (!relayout) return;
+    if (relayoutRequest === null) return;
     const release = holdPostureCover();
-    const frame = requestAnimationFrame(() => setPlaced((now) => ({ ...now, stale: false })));
+    const frame = requestAnimationFrame(() =>
+      setPlaced((now) => ({ ...now, laid: relayoutRequest })),
+    );
     return () => {
       cancelAnimationFrame(frame);
       release();
     };
-  }, [relayout]);
+  }, [relayoutRequest]);
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: (Math.min(offset.get(), width) / width) * dim,
   }));
@@ -494,7 +504,11 @@ export function PushRevealDrawer(props: {
           <View
             style={splitting ? [styles.pinned, { left: pageFold, width: stackWidth }] : styles.fill}
           >
-            <PageContentWidthContext value={pageContent}>{props.children}</PageContentWidthContext>
+            <NativeColumnSlidingContext value={moving}>
+              <PageContentWidthContext value={pageContent}>
+                {props.children}
+              </PageContentWidthContext>
+            </NativeColumnSlidingContext>
           </View>
           {split?.line ? (
             // Over the content, which would cover a border.

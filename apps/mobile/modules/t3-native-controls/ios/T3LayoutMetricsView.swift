@@ -5,6 +5,7 @@ import UIKit
 /// reservations that safe-area rectangles cannot represent, such as the fold.
 final class T3LayoutMetricsView: ExpoView {
   let onMetricsChange = EventDispatcher()
+  let onPostureBarrier = EventDispatcher()
   private var lastMetrics: NSDictionary?
   private var hasHinge: Bool? = false
   private var lastPosture: String?
@@ -85,6 +86,11 @@ final class T3LayoutMetricsView: ExpoView {
     return key
   }
 
+  /// Queued behind every view event sent so far: JS has rendered them by the time it answers.
+  func sendBarrier(_ barrier: Int, generation: Int) {
+    onPostureBarrier(["barrier": barrier, "generation": generation])
+  }
+
   /// Publishes again whatever changed, as the posture settles.
   func republish() {
     lastMetrics = nil
@@ -101,6 +107,7 @@ final class T3LayoutMetricsView: ExpoView {
       }
       lastPosture = shape
       lastWindowSize = window.bounds.size
+      T3PostureCover.shared.posture = shape
     }
     guard bounds.width > 0, bounds.height > 0, let hasHinge else { return }
     if hasHinge {
@@ -149,6 +156,7 @@ final class T3LayoutMetricsView: ExpoView {
     let next = metrics as NSDictionary
     guard lastMetrics?.isEqual(next) != true else { return }
     lastMetrics = next
+    cover.noteLayout()
     if drivesPosture {
       cover.noteActivity()
       metrics["generation"] = cover.noteMetrics()
