@@ -164,6 +164,8 @@ export function ComposerQuietChip(props: {
   readonly symbol?: SFSymbol;
   /** The mode chip is in the tint; the model chip in secondary ink. */
   readonly ink?: ColorValue;
+  /** The pop-up indicator after the words; the model chip goes without it. */
+  readonly indicator?: boolean;
   readonly actions: MenuAction[];
   readonly disabled: boolean;
   readonly onPick: (id: string) => void;
@@ -199,7 +201,7 @@ export function ComposerQuietChip(props: {
       >
         {props.label}
       </MText>
-      {props.disabled ? null : (
+      {props.disabled || props.indicator === false ? null : (
         // A pop-up button's indicator: the chip picks one value from its menu.
         <MSymbol
           name="chevron.up.chevron.down"
