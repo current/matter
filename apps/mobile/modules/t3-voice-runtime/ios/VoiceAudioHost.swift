@@ -25,22 +25,26 @@ final class VoiceAudioHost {
 
   /// Starts the engine; with `withMic`, also the mic, delivering frames from the returned time.
   @discardableResult
-  func start(withMic: Bool, requestedAt: Double, silentOutput: Bool) throws -> Double {
+  func start(withMic: Bool, requestedAt: Double, silentOutput: Bool, voiceProcessing wantsVoiceProcessing: Bool = true)
+    throws -> Double
+  {
     teardown()
     let engine = AVAudioEngine()
     var capture: MicCapture?
     voiceProcessing = false
     if withMic {
       let input = engine.inputNode
-      do {
-        try input.setVoiceProcessingEnabled(true)
-        voiceProcessing = true
-        // Voice processing ducks other audio by default; keep that to a minimum.
-        input.voiceProcessingOtherAudioDuckingConfiguration =
-          AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
-            enableAdvancedDucking: false, duckingLevel: .min)
-      } catch {
-        sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)")
+      if wantsVoiceProcessing {
+        do {
+          try input.setVoiceProcessingEnabled(true)
+          voiceProcessing = true
+          // Voice processing ducks other audio by default; keep that to a minimum.
+          input.voiceProcessingOtherAudioDuckingConfiguration =
+            AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
+              enableAdvancedDucking: false, duckingLevel: .min)
+        } catch {
+          sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)")
+        }
       }
       let format = input.outputFormat(forBus: 0)
       guard format.sampleRate > 0, format.channelCount > 0 else {
