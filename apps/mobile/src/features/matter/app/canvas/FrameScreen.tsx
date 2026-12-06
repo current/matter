@@ -2,8 +2,8 @@ import { HeaderHeightContext } from "@react-navigation/elements";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { designTokenModes } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react-native";
-import { use, useEffect, useLayoutEffect, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from "react-native";
+import { use, useLayoutEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
@@ -12,29 +12,13 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { selectionHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { designCommentCounts, designFramePins } from "./canvasPresentation";
 import { DesignFrameViewer } from "./DesignFrameWebView";
 import { designFrameMode, isDarkDesignMode } from "./designFrameHtml";
 import type { MatterCanvasStackParamList } from "./routes";
 
 const INLINE_BAR_HEIGHT = 54;
-
-function useScreenReaderEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system's VoiceOver setting
-  useEffect(() => {
-    let current = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((value) => {
-      if (current) setEnabled(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setEnabled);
-    return () => {
-      current = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
-}
 
 /**
  * One frame, read only: it opens fitted to the screen and zooms by pinch or double tap. Open
