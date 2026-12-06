@@ -311,6 +311,17 @@ export const DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS: SpeechTranscriptionOptions = 
 // Fits the largest valid options in a stream start frame, with every spelling JSON-escaped.
 export const SPEECH_MAX_OPTIONS_BYTES = 300_000;
 
+/**
+ * The JSON header of a binary transcription request. Its samples are Float32 unless it says
+ * `s16le`; send that only to servers with the `voiceTranscriptionPcm16` capability, since older
+ * ones drop the key and read 16-bit samples as Float32.
+ */
+export const SpeechPcmRequestOptions = Schema.Struct({
+  ...SpeechTranscriptionOptions.fields,
+  pcmEncoding: Schema.optionalKey(Schema.Literal("s16le")),
+});
+export type SpeechPcmRequestOptions = typeof SpeechPcmRequestOptions.Type;
+
 export const SpeechPostProcessingOptions = Schema.Struct({
   speechCustomWords: SpeechCustomWords,
   speechPostProcessingPrompt: SpeechPostProcessingPromptSettings,

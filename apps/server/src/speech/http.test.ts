@@ -301,6 +301,72 @@ effectIt.effect(
     }),
 );
 
+effectIt.effect(
+  "hands transcribers the same Float32 whether the client sent 16-bit or Float32",
+  () =>
+    Effect.gen(function* () {
+      const received: Array<{ readonly route: string; readonly pcm: Uint8Array }> = [];
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
+          Layer.provide(speechHttpApiLayer),
+          Layer.provide(principal(AuthOrchestrationOperateScope)),
+          Layer.provide(
+            Layer.mock(SpeechService.SpeechService)({
+              transcribe: (pcm) =>
+                Effect.sync(() => {
+                  received.push({ route: "local", pcm: Uint8Array.from(pcm) });
+                  return "local";
+                }),
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(CloudSpeech.CloudSpeech)({
+              models: Effect.succeed([{ id: "acme/transcribe-1", name: "Acme Transcribe" }]),
+              transcribe: (_provider, pcm) =>
+                Effect.sync(() => {
+                  received.push({ route: "cloud", pcm: Uint8Array.from(pcm) });
+                  return "cloud";
+                }),
+            }),
+          ),
+          Layer.provide(dependencies),
+          Layer.provide(HttpServer.layerServices),
+          Layer.provide(NodeServices.layer),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const context = yield* Layer.build(NodeServices.layer);
+      // Every 16-bit sample value, widened as Float32 clients always have.
+      const recording = Int16Array.from({ length: 65_536 }, (_, i) => i - 32_768);
+      const reference = new Uint8Array(Float32Array.from(recording, (s) => s / 32_768).buffer);
+      const bodies = [
+        encodeSpeechPcmRequest(reference, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
+        encodeSpeechPcmRequest(new Uint8Array(recording.buffer), {
+          ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+          pcmEncoding: "s16le",
+        }),
+      ];
+      for (const path of ["transcribe", "cloud/openrouter/transcribe?model=acme%2Ftranscribe-1"]) {
+        for (const body of bodies) {
+          const response = yield* Effect.promise(() =>
+            handler(
+              new Request(`http://localhost/api/voice/${path}`, {
+                method: "POST",
+                headers: { "content-type": "application/octet-stream" },
+                body,
+              }),
+              context,
+            ),
+          );
+          expect(response.status).toBe(200);
+        }
+      }
+      expect(received.map(({ route }) => route)).toEqual(["local", "local", "cloud", "cloud"]);
+      for (const { pcm } of received) expect(pcm).toEqual(reference);
+    }),
+);
+
 effectIt.effect.each([
   {
     error: new SpeechService.SpeechInvalidAudioError({ byteLength: 3, message: "invalid PCM" }),
