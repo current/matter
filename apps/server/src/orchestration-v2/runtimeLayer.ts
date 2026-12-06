@@ -1,3 +1,6 @@
+import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
+import * as MatterBotService from "../matter/bots/MatterBotService.ts";
+import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -185,6 +188,7 @@ const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
 );
 
 const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pipe(
+  Layer.provide(Layer.merge(MatterBotStore.layer, MatterBotAddons.layer)),
   Layer.provide(
     Layer.mergeAll(
       layerContextHandoffServiceProvided,
@@ -341,7 +345,17 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
 const layerFeedbackStoreProvided = FeedbackStore.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
+const layerNativeBots = MatterBotService.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerThreadLaunchProvided,
+      layerThreadManagementProvided,
+      layerManagedProjectFoldersProvided,
+    ),
+  ),
+);
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
+  Layer.provide(layerNativeBots),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,
@@ -439,6 +453,8 @@ export const layer = Layer.mergeAll(
 );
 
 export const layerProduction = Layer.mergeAll(
+  layerNativeBots,
+  layerEventSink,
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),
   ),

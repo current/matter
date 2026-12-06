@@ -8,6 +8,7 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
  */
 
 export type KnownAddonId =
+  | "matter-bots"
   | "grok-bot"
   | "devin-bot"
   | "voice-assistant"
@@ -164,6 +165,31 @@ export const ADDON_SECRET_CONFIG_KEY_PATTERN =
   /(token|secret|password|passwd|api[-_]?key|cookie|credential|bearer|session|private[-_]?key)/i;
 
 export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
+  {
+    id: "matter-bots",
+    displayName: "Matter Bots",
+    description: "Run persistent teammates on this environment with their own memory and routines.",
+    icon: "bot",
+    category: "bots",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: [],
+    defaultEnabled: false,
+    onboarding: {
+      prompt: "Run Matter Bots on this environment?",
+      enableLabel: "Enable Matter Bots",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-bots",
+    contributions: [
+      "settings",
+      "sidebar-section",
+      "routes",
+      "agent-tools",
+      "bots-provider",
+      "background-service",
+    ],
+    experimental: false,
+  },
   {
     id: "grok-bot",
     displayName: "Grok Bot",

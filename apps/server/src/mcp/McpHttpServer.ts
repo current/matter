@@ -96,6 +96,10 @@ import {
   MatterDesignToolkit,
 } from "./toolkits/matterDesign/tools.ts";
 import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
+import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
+import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
+import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
+import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
 import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
@@ -2031,6 +2035,7 @@ export const layer = layerMcpTransport(
     layerTools,
     layerToolSearch,
     layerMilestoneEvents,
+    McpServer.visibility(MatterBotGrants.check, { global: true }),
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudService.layerWithRunner)),
     layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
     // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
@@ -2038,6 +2043,16 @@ export const layer = layerMcpTransport(
       Layer.provide(MatterTasksService.layer),
     ),
     // The same platform the /api/mattr/bots routes start providers on, by layer memoization.
+    toolkitRegistration(MatterBotsToolkit, MatterBotsHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            return MatterBotsHandlers.toolVisible(yield* AddonConfigService.AddonConfigService);
+          }),
+        ).layer,
+      ),
+      Layer.provide(Layer.merge(AddonConfigService.layer, MatterBotStore.layer)),
+    ),
     layerGrokBotToolkit.pipe(Layer.provide(BotsPlatformService.layerWithConfig)),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );

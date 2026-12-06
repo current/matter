@@ -1,0 +1,113 @@
+import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { OrchestrationV2AppThread, RunId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Addons from "../../bots/AddonConfigService.ts";
+import * as Store from "./MatterBotStore.ts";
+import { ownerOf } from "./MatterBotService.ts";
+
+// Keep each section represented when another section uses its whole byte budget.
+const clip = (text: string, bytes: number, tail = false) => {
+  const buf = Buffer.from(text);
+  if (buf.length <= bytes) return text;
+  let start = tail ? buf.length - bytes : 0,
+    end = tail ? buf.length : bytes;
+  while (start < end && (buf[start]! & 0xc0) === 0x80) start++;
+  while (end < buf.length && end > start && (buf[end]! & 0xc0) === 0x80) end--;
+  return buf.subarray(start, end).toString();
+};
+export const makeTurnContext = Effect.gen(function* () {
+  const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
+  const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
+  const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
+  return Effect.fn("MatterBot.turnContext")(function* (
+    thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
+    runId: RunId,
+  ) {
+    if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) return [];
+    const bot = ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId);
+    if (!bot) return [];
+    if (!bot.enabled) return yield* new Store.MatterBotError({ reason: "disabled" });
+    if (bot.usageCap !== null) {
+      if (!sql) return yield* new Store.MatterBotError({ reason: "storage" });
+      const day = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
+      const rows =
+        yield* sql`INSERT INTO matter_bot_turns(bot_id,day,run_id) SELECT ${bot.id},${day},${runId} WHERE EXISTS (SELECT 1 FROM matter_bot_turns WHERE run_id=${runId}) OR (SELECT COUNT(*) FROM matter_bot_turns WHERE bot_id=${bot.id} AND day=${day}) < ${bot.usageCap} ON CONFLICT(run_id) DO UPDATE SET run_id=excluded.run_id RETURNING run_id`.pipe(
+          Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
+        );
+      if (rows.length === 0) return yield* new Store.MatterBotError({ reason: "limit" });
+    }
+    const paths = yield* store.listMemory(bot.id);
+    const journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
+    const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
+    const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
+    const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
+    const text = [
+      "<matter_bot>",
+      clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000),
+      clip(identity, 1800),
+      clip(memory, 4400),
+      clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150),
+      clip(recent, 1750, true),
+      "</matter_bot>",
+    ].join("\n");
+    return [{ key: `matter_bot_${bot.id}`, text }];
+  });
+});
+
+export function withBotContext(
+  session: Adapter.ProviderAdapterV2SessionRuntime,
+  entries: NonNullable<Adapter.ProviderAdapterV2TurnInput["appContext"]>,
+): Adapter.ProviderAdapterV2SessionRuntime {
+  if (!entries.length) return session;
+  const add = <
+    T extends { readonly appContext?: Adapter.ProviderAdapterV2TurnInput["appContext"] },
+  >(
+    input: T,
+  ) => ({ ...input, appContext: [...entries, ...(input.appContext ?? [])] });
+  return {
+    ...session,
+    startTurn: (input) => {
+      if (
+        session.driver === "codex" ||
+        session.driver === "claudeAgent" ||
+        input.message.text.trimStart().startsWith("/")
+      )
+        return session.startTurn(add(input));
+      const prefix = entries.map((entry) => entry.text).join("\n") + "\n\n";
+      return session.startTurn({
+        ...input,
+        message: { ...input.message, text: prefix + input.message.text },
+        inlineContextLength: prefix.length + (input.inlineContextLength ?? 0),
+      });
+    },
+    ...(session.resumeTurn && { resumeTurn: (input) => session.resumeTurn!(add(input)) }),
+    ...(session.compactThread && {
+      compactThread: (input) => {
+        const compact = session.compactThread!(add(input));
+        // Codex's compact RPC accepts only a thread id. Put the note in its native history first.
+        if (session.driver !== "codex" || !session.injectHistory) return compact;
+        return session
+          .injectHistory({
+            providerThread: input.providerThread,
+            messages: [],
+            context: entries.map((entry) => entry.text).join("\n"),
+          })
+          .pipe(
+            Effect.flatMap((injected) =>
+              injected
+                ? compact
+                : Effect.fail(
+                    new Adapter.ProviderAdapterProtocolError({
+                      driver: session.driver,
+                      detail: "The provider cannot add bot memory before compaction",
+                    }),
+                  ),
+            ),
+          );
+      },
+    }),
+  };
+}

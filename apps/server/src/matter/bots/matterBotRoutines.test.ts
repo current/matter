@@ -1,0 +1,74 @@
+import { expect, it } from "@effect/vitest";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+  type MatterBot,
+  type ScheduledTask,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Registry from "../../provider/ProviderRegistry.ts";
+import * as Service from "./MatterBotService.ts";
+import { makeRoutineAccess } from "./matterBotRoutines.ts";
+
+it.effect(
+  "binds the main thread and parks through the exhausted account's reset without borrowing another account",
+  () =>
+    Effect.gen(function* () {
+      const at = Date.parse("2026-12-06T12:00:00Z");
+      const reset = "2026-12-06T13:00:00.000Z";
+      const main = ThreadId.make("scout-thread");
+      const bot = {
+        id: "scout",
+        mainThreadId: main,
+        enabled: true,
+        providerInstanceId: ProviderInstanceId.make("work"),
+        model: "test",
+        options: [],
+      } as unknown as MatterBot;
+      const account: ServerProvider = {
+        instanceId: bot.providerInstanceId,
+        driver: ProviderDriverKind.make("codex"),
+        version: null,
+        status: "ready",
+        checkedAt: reset,
+        models: [],
+        skills: [],
+        slashCommands: [],
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        usageLimits: {
+          checkedAt: reset,
+          windows: [
+            { id: "primary", kind: "session", label: "Session", usedPercent: 100, resetsAt: reset },
+          ],
+        },
+      };
+      const deps = Layer.mergeAll(
+        Layer.mock(Service.MatterBotService)({
+          get: () => Effect.succeed(bot),
+          ensureMainThread: () => Effect.succeed(main),
+        }),
+        Layer.mock(Registry.ProviderRegistry)({
+          getProviders: Effect.succeed([
+            { ...account, instanceId: ProviderInstanceId.make("spare"), usageLimits: undefined },
+            account,
+          ]),
+        }),
+      );
+      const access = yield* makeRoutineAccess.pipe(Effect.provide(deps));
+      const routine = { botId: bot.id, threadId: main } as ScheduledTask;
+      expect(yield* access.bind(bot.id)).toBe(main);
+      expect((yield* access.check(routine, at)).park?.until).toBe(reset);
+      expect(yield* access.check(routine, Date.parse(reset))).toMatchObject({
+        park: null,
+        modelSelection: { instanceId: "work", model: "test" },
+      });
+      expect(
+        (yield* access.check({ ...routine, threadId: ThreadId.make("other") }, at)).park,
+      ).toBeTruthy();
+    }),
+);

@@ -34,6 +34,7 @@ describe("AddonConfigService", () => {
       assert.deepStrictEqual(
         all.map(({ id, enabled, enablementSource }) => ({ id, enabled, enablementSource })),
         [
+          { id: "matter-bots", enabled: false, enablementSource: "default" },
           { id: "grok-bot", enabled: false, enablementSource: "default" },
           { id: "devin-bot", enabled: false, enablementSource: "default" },
           { id: "voice-assistant", enabled: false, enablementSource: "default" },

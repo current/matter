@@ -1,3 +1,4 @@
+import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -14959,7 +14960,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 : turnInput.resume
                   ? {
                       type: "user" as const,
-                      message: { role: "user" as const, content: [] },
+                      message: {
+                        role: "user" as const,
+                        content: nativeBotNotes(appContext).map((text) => ({
+                          type: "text" as const,
+                          text,
+                        })),
+                      },
                       parent_tool_use_id: null,
                       uuid: promptUuid,
                     }
@@ -15917,7 +15924,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           compactThread: (turnInput) =>
             startTurn({
               ...turnInput,
-              message: { ...turnInput.message, text: "/compact" },
+              message: { ...turnInput.message, text: botCompactCommand(turnInput.appContext) },
             }),
           steerTurn,
           mcpApps: {
