@@ -1,8 +1,62 @@
+import type { AnimationObject } from "react-native-reanimated";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-vi.mock("react-native-reanimated", () => ({ defineAnimation: vi.fn() }));
+vi.mock("react-native-reanimated", () => ({
+  defineAnimation: (_start: unknown, factory: () => unknown) => factory(),
+}));
 
-const { steadyStep } = await import("./steadyClock");
+const { steadyStep, withSteadyClock } = await import("./steadyClock");
+
+/** A 500ms linear move from 0 to 100, which records the times it is given. */
+function linearMove() {
+  const times: number[] = [];
+  let startedAt = 0;
+  const inner = {
+    current: 0,
+    toValue: 100,
+    onStart: (_self: unknown, _value: number, now: number) => {
+      startedAt = now;
+      times.push(now);
+    },
+    onFrame: (self: { current: number }, now: number) => {
+      times.push(now);
+      self.current = Math.min(100, ((now - startedAt) / 500) * 100);
+      return now - startedAt >= 500;
+    },
+  };
+  return { inner, times };
+}
+
+type Driven = AnimationObject & {
+  onStart: (self: unknown, value: number, now: number, previous: unknown) => void;
+  onFrame: (self: unknown, now: number) => boolean;
+};
+
+describe("withSteadyClock", () => {
+  it("runs on wall-clock time: a slow frame drops frames rather than stretching the motion", () => {
+    const { inner, times } = linearMove();
+    const steady = withSteadyClock(inner as unknown as number) as unknown as Driven;
+    steady.onStart(steady, 0, 1000, null);
+    expect(steady.onFrame(steady, 1016)).toBe(false);
+    // A 200ms stall: the motion lands where wall time says, not one frame on.
+    expect(steady.onFrame(steady, 1216)).toBe(false);
+    expect(steady.current).toBeCloseTo(43.2);
+    expect(steady.onFrame(steady, 1500)).toBe(true);
+    expect(times).toEqual([1000, 1016, 1216, 1500]);
+  });
+
+  it("hands a takeover the animation it replaces, on the same clock", () => {
+    const first = linearMove();
+    const steady = withSteadyClock(first.inner as unknown as number) as unknown as Driven;
+    steady.onStart(steady, 0, 1000, null);
+    steady.onFrame(steady, 1100);
+    const second = linearMove();
+    const onStart = vi.spyOn(second.inner, "onStart");
+    const next = withSteadyClock(second.inner as unknown as number) as unknown as Driven;
+    next.onStart(next, 20, 1116, steady);
+    expect(onStart).toHaveBeenCalledWith(second.inner, 20, 1116, first.inner);
+  });
+});
 
 describe("steadyStep", () => {
   // A list's scroll anchor ignores moves of half a point or less, so a row shell steps by 1pt.

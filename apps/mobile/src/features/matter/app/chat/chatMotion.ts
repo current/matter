@@ -4,6 +4,10 @@ import { ReduceMotion, useReducedMotion, withSpring, withTiming } from "react-na
  * The chat's motion constants (spec §3). Kept here until the lead promotes them to `ui/motion.ts`;
  * nothing else in the app should invent its own durations.
  */
+/**
+ * Taps, folds and expands, as SwiftUI's `.smooth`: one critically damped spring whatever the
+ * distance. Reanimated's `duration` is perceptual; it settles in 1.5 times that, on wall time.
+ */
 export const MATTER_SPRING = { duration: 350, dampingRatio: 1 } as const;
 /** After a flick or drag release only, so the release velocity carries through. */
 export const MATTER_MOMENTUM_SPRING = { duration: 350, dampingRatio: 0.8 } as const;

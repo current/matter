@@ -224,24 +224,48 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
   return null;
 }
 
+/** A row whose last change is older than this when it arrives came in a sync, not live. */
+const SYNCED_AGE_MS = 10_000;
+
+/** When a row last changed; a message the reader sends is always new. */
+function rowChangedMs(row: ChatRow): number {
+  switch (row.kind) {
+    case "pending":
+      return Number.POSITIVE_INFINITY;
+    case "work-group":
+      return row.group.endedAtMs;
+    default:
+      return DateTime.toEpochMillis(row.entry.item.updatedAt);
+  }
+}
+
 /**
- * The rows that have arrived at the end of the chat while it showed, newest included: rows the
- * reader watched come in grow in even when their own timestamps are old (a replay, a resumed
- * stream), and so does a message the reader sends, even into an empty chat. Rows the chat opened
- * with, and earlier history paged in above, draw at rest.
+ * The rows that grow in as they arrive while the chat shows: a message the reader sends (even into
+ * an empty chat), live rows, and the steps of a group the reader unfolds. Rows the chat opened
+ * with, earlier history paged in above, and rows a sync brings (the app reopening) draw in place,
+ * as Messages draws them.
  */
 export function arrivedRowKeys(
   previous: ReadonlyArray<ChatRow>,
   next: ReadonlyArray<ChatRow>,
   arrived: ReadonlySet<string>,
+  nowMs: number,
 ): ReadonlySet<string> {
   const seen = new Set(previous.map((row) => row.key));
+  // Groups that showed folded: steps that join them are the reader's unfold.
+  const folded = new Set(previous.flatMap((row) => (row.kind === "work-group" ? [row.key] : [])));
+  for (const row of previous) if (row.kind === "work") folded.delete(row.groupKey);
   // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
   const result = new Set<string>();
   next.forEach((row, index) => {
     const isNew =
-      !seen.has(row.key) && (row.kind === "pending" || (firstSeen !== -1 && index > firstSeen));
+      !seen.has(row.key) &&
+      (row.kind === "pending" ||
+        (firstSeen !== -1 &&
+          index > firstSeen &&
+          ((row.kind === "work" && folded.has(row.groupKey)) ||
+            nowMs - rowChangedMs(row) < SYNCED_AGE_MS)));
     if (arrived.has(row.key) || isNew) result.add(row.key);
   });
   return result.size === arrived.size && [...result].every((key) => arrived.has(key))

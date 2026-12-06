@@ -36,7 +36,6 @@ import Animated, {
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
-import { withGlide } from "../ui/glide";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
@@ -64,28 +63,11 @@ const FADE_IN_MS = 240;
  * a spring's last small steps would pile up below the end and land at once as its hold lets go.
  */
 const SHELL_STEP = 1;
-/** The fastest the transcript moves, in points per second: a long height change glides at it. */
-const SHELL_MAX_SPEED = 1100;
-const SPRING_MAX_MS = 1200;
-/** An open row growing (a streamed reply) eases its speed up and down over many frames. */
-const SHELL_GLIDE = { maxSpeed: SHELL_MAX_SPEED, acceleration: 2400, deceleration: 1200 };
-
 /**
- * The spring for height changes of `distance` in all. A critically damped spring peaks near
- * 3 × distance / duration, so a longer change takes longer and none moves faster than
- * SHELL_MAX_SPEED, up to a cap so following the end never trails far behind.
+ * Every height change, however far it goes: iOS opens a disclosure row in the same time whatever
+ * its height. A streamed reply retargets it chunk by chunk, carrying its velocity.
  */
-function shellSpring(distance: number) {
-  "worklet";
-  const glide = (3000 * Math.abs(distance)) / SHELL_MAX_SPEED;
-  return {
-    duration: Math.min(SPRING_MAX_MS, Math.max(MATTER_SPRING.duration, glide)),
-    dampingRatio: MATTER_SPRING.dampingRatio,
-    reduceMotion: ReduceMotion.Never,
-  };
-}
-
-type ShellSpring = ReturnType<typeof shellSpring>;
+const SHELL_SPRING = { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never } as const;
 
 const commitStarts: Array<() => void> = [];
 
@@ -141,10 +123,6 @@ export interface ChatEndState {
   readonly roomGoal: SharedValue<number>;
   /** The room's release, springing from the room it shuts to nothing; its hold keeps the end still. */
   readonly release: ChatShellMotion;
-  /** Height changes made this frame, which start together next frame (`inFrame`). */
-  readonly frameGrow: SharedValue<number>;
-  readonly frameShrink: SharedValue<number>;
-  readonly framePending: SharedValue<number>;
   /** Until when (`Date.now()`) the newest leaving row's content still shows. */
   readonly leavingUntil: SharedValue<number>;
   /** Bumped before a new width: every open shell lays out free until the chat settles again. */
@@ -168,9 +146,6 @@ export function makeChatEndState(): ChatEndState {
     room: makeMutable(0),
     roomGoal: makeMutable(0),
     release: makeShellMotion(0),
-    frameGrow: makeMutable(0),
-    frameShrink: makeMutable(0),
-    framePending: makeMutable(0),
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
@@ -363,33 +338,12 @@ function releaseHold(motion: ChatShellMotion, end: ChatEndState) {
 }
 
 /**
- * Adds a height change to the springs starting next frame, or with `sign` -1 takes it back.
- * It stays above its callers: a worklet captures the functions it calls where it is defined.
+ * Starts a height change next frame, with every other change made this frame: a turn's folds, its
+ * status row and its reply move as one.
  */
-function frameChange(end: ChatEndState, distance: number, sign: number) {
+function inFrame(start: () => void) {
   "worklet";
-  if (distance > 0) end.frameGrow.value += sign * distance;
-  else end.frameShrink.value -= sign * distance;
-}
-
-/**
- * Starts a height change next frame, on one spring for every change made this frame: a turn's
- * folds, its status row and its reply move as one. It is sized by the larger of what grows and
- * what shrinks, so a fold its reply fills is no slower than either alone, and none moves faster.
- */
-function inFrame(end: ChatEndState, distance: number, start: (spring: ShellSpring) => void) {
-  "worklet";
-  frameChange(end, distance, 1);
-  end.framePending.value += 1;
-  requestAnimationFrame(() => {
-    const spring = shellSpring(Math.max(end.frameGrow.value, end.frameShrink.value));
-    end.framePending.value -= 1;
-    if (end.framePending.value === 0) {
-      end.frameGrow.value = 0;
-      end.frameShrink.value = 0;
-    }
-    start(spring);
-  });
+  requestAnimationFrame(start);
 }
 
 /** Sets a height at once; a shrink at the pinned end holds for one frame. */
@@ -430,9 +384,9 @@ export function releaseRoom(end: ChatEndState, keep: number) {
   end.roomGoal.value = keep;
   motion.height.value = room;
   holdForShrink(motion, end, room, 0);
-  inFrame(end, room, (spring) => {
+  inFrame(() => {
     motion.height.value = withSteadyClock(
-      withSpring(0, spring, (finished) => {
+      withSpring(0, SHELL_SPRING, (finished) => {
         if (finished) releaseHold(motion, end);
       }),
       roomFollower(end, -1, 0),
@@ -504,9 +458,8 @@ export function ChatShell(props: {
   const goal = useSharedValue(NOT_MEASURED);
   const shown = useSharedValue(startsHidden ? 0 : 1);
   const target = useSharedValue(open ? 1 : 0);
-  // The spring waiting for next frame: which settle queued it, its change and the room it claimed.
+  // The spring waiting for next frame: which settle queued it and the room it claimed.
   const generation = useSharedValue(0);
-  const queued = useSharedValue(0);
   const queuedClaim = useSharedValue(0);
   const firstLayout = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
@@ -543,11 +496,7 @@ export function ChatShell(props: {
       if (before === null || now === before || target.get() === 0) return;
       if (motion.height.get() === NOT_MEASURED) return;
       generation.set(generation.get() + 1);
-      if (end !== null) {
-        frameChange(end, queued.get(), -1);
-        end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
-      }
-      queued.set(0);
+      if (end !== null) end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
       queuedClaim.set(0);
       goal.set(content.get());
       motion.held.set(0);
@@ -570,13 +519,9 @@ export function ChatShell(props: {
     if (goal.get() === to) return;
     goal.set(to);
     // Settling again before the last spring started replaces it (a reply that measures again as
-    // it lays out): what that one added to the frame's springs and the room it claimed go back.
+    // it lays out): the room that one claimed goes back.
     generation.set(generation.get() + 1);
-    if (end !== null) {
-      frameChange(end, queued.get(), -1);
-      end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
-    }
-    queued.set(0);
+    if (end !== null) end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
     queuedClaim.set(0);
     const from = motion.height.get();
     // While a chat opens, its rows lay out free and follow their content as it settles.
@@ -607,13 +552,11 @@ export function ChatShell(props: {
     // makes way for) finds the room before either moves.
     const claimed = to < from ? roomShare(end, motion, from, to, leavesRoom) : 0;
     const turn = generation.get();
-    queued.set(to - from);
     queuedClaim.set(claimed * (from - to));
     end.roomGoal.set(end.roomGoal.get() + queuedClaim.get());
-    inFrame(end, to - from, (spring) => {
+    inFrame(() => {
       if (generation.get() !== turn) return;
       if (handsOff) fadeTo(1, Math.max(0, end.leavingUntil.get() - Date.now()));
-      queued.set(0);
       queuedClaim.set(0);
       // Read as the spring starts: a spring it takes over from has moved on a frame since.
       const start = motion.height.get();
@@ -625,11 +568,9 @@ export function ChatShell(props: {
         releaseHold(motion, end);
         if (!isOpen && onClosed) runOnJS(onClosed)();
       };
-      // A row already showing that grows glides; one appearing, folding or shutting springs.
-      const glides = isOpen && start > 0 && to > start;
       motion.height.set(
         withSteadyClock(
-          glides ? withGlide(to, SHELL_GLIDE, done) : withSpring(to, spring, done),
+          withSpring(to, SHELL_SPRING, done),
           share > 0 ? roomFollower(end, share, to) : undefined,
           SHELL_STEP,
         ),
