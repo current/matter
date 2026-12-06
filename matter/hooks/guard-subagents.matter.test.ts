@@ -4,13 +4,21 @@ import { evaluateGuard } from "./guard-subagents.mjs";
 
 describe("matter/hooks/guard-subagents", () => {
   it("blocks Codex and stale provider IDs in delegate_task", () => {
-    for (const providerInstanceId of ["codex", "codex-max", "codex-alt", "claude-alt-2"]) {
+    for (const providerInstanceId of ["codex", "codex-alt", "claude-alt-2"]) {
       const res = evaluateGuard({
         tool_name: "mcp__t3-code__delegate_task",
         tool_input: { target: { providerInstanceId }, role: "implementation" },
       });
       expect(res.allow).toBe(false);
     }
+  });
+
+  it("allows codex-max, which Chris cleared for delegation", () => {
+    const res = evaluateGuard({
+      tool_name: "mcp__t3-code__delegate_task",
+      tool_input: { target: { providerInstanceId: "codex-max" }, role: "research" },
+    });
+    expect(res.allow).toBe(true);
   });
 
   it("blocks Antigravity while it is paused, by instance or driver", () => {

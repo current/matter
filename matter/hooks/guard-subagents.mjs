@@ -5,7 +5,8 @@
 
 import * as NodeFS from "node:fs";
 
-const DISALLOWED_PROVIDERS = new Set(["codex", "codex-max", "codex-alt", "claude-alt-2"]);
+// Chris allowed codex-max (his $200 plan) on 2026-12-06; Claude still writes UI and architecture.
+const DISALLOWED_PROVIDERS = new Set(["codex", "codex-alt", "claude-alt-2"]);
 // Chris paused Antigravity (agy) for delegation; drop it from this set to bring it back.
 const PAUSED_PROVIDERS = new Set(["antigravity"]);
 const READ_ONLY_AGENT_TYPES = new Set(["Explore", "Plan", "statusline-setup"]);
@@ -25,7 +26,8 @@ export function evaluateGuard(payload) {
 
     if (
       provider &&
-      (DISALLOWED_PROVIDERS.has(provider.toLowerCase()) || /^codex\b/i.test(provider))
+      (DISALLOWED_PROVIDERS.has(provider.toLowerCase()) ||
+        (/^codex\b/i.test(provider) && provider.toLowerCase() !== "codex-max"))
     ) {
       return {
         allow: false,
