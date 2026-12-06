@@ -5,6 +5,7 @@ import { useMatterTextScale } from "../../../kit/useMatterTextScale";
  * their text starts on one edge at every text size.
  */
 export function useWorkLane() {
-  const glyph = 13 * useMatterTextScale();
+  // The sidebar's 20pt glyph beside 15pt text, scaled to the work log's 13pt text.
+  const glyph = 17 * useMatterTextScale();
   return { glyph, lane: glyph + 2, gap: 8 };
 }

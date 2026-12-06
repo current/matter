@@ -5,7 +5,6 @@ import {
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
-import type { SFSymbol } from "expo-symbols";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -25,22 +24,13 @@ import { MText } from "../../ui/MText";
 import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
 import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
+import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 /** Long output scrolls inside its well instead of pushing the chat down a screen. */
 const WELL_MAX_HEIGHT = 260;
 const DIFF_MAX_CHARS = 6_000;
-
-/** One glyph per work step type; the plain work rows can read it too. */
-export const WORK_STEP_GLYPHS: Readonly<Record<string, SFSymbol>> = {
-  reasoning: "lightbulb",
-  command_execution: "terminal",
-  file_change: "pencil",
-  file_search: "doc.text.magnifyingglass",
-  web_search: "globe",
-  dynamic_tool: "wrench.and.screwdriver",
-};
 
 type Item = MatterChatCardProps["entry"]["item"];
 
@@ -103,10 +93,9 @@ export function WorkStepRow(props: MatterChatCardProps) {
       >
         <View style={[styles.glyph, { width: lane }]}>
           <MSymbol
-            name={
-              failed ? "exclamationmark.triangle" : (WORK_STEP_GLYPHS[item.type] ?? "circle.dotted")
-            }
+            name={failed ? "exclamationmark.triangle" : workStepGlyph(item)}
             size={glyph}
+            weight={WORK_GLYPH_WEIGHT}
             color={failed ? "red" : live ? "label" : "secondaryLabel"}
           />
         </View>

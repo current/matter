@@ -17,8 +17,8 @@ const TOOL_TYPES: ReadonlySet<string> = new Set([
   "dynamic_tool",
 ]);
 
-/** What the AI status needs of a running tool: its type and payload, as the work log reads it. */
-function toolEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEntry {
+/** What the AI status and step glyphs need of a tool: its type and payload, as the work log reads it. */
+export function toolEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEntry {
   const title = item.title?.trim() || "";
   return {
     ...extractToolActivityPresentation(item),
