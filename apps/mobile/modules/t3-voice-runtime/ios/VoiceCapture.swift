@@ -90,6 +90,8 @@ final class CaptureSink: @unchecked Sendable {
   private var firstFrame = true
   private var ready: (requestedAt: Double, engineStartedAt: Double, source: String) = (0, 0, "mic")
   private var silence = [Int16](repeating: 0, count: CaptureSink.frameSamples)
+  private var checkedFrames = 0
+  private var checkedPeak: Float = 0
 
   init(playback: PlaybackCore) {
     self.playback = playback
@@ -98,6 +100,8 @@ final class CaptureSink: @unchecked Sendable {
   func begin(requestedAt: Double, engineStartedAt: Double, source: String) {
     vad = Vad()
     firstFrame = true
+    checkedFrames = 0
+    checkedPeak = 0
     ready = (requestedAt, engineStartedAt, source)
   }
 
@@ -122,6 +126,11 @@ final class CaptureSink: @unchecked Sendable {
     }
     let rms = (energy / Float(CaptureSink.frameSamples)).squareRoot()
     inputLevel.raise(to: rms)
+    if checkedFrames < 150 {
+      checkedFrames += 1
+      checkedPeak = max(checkedPeak, rms)
+      if checkedFrames == 150 { NSLog("matter-voice: first 3 s of mic, peak level %.4f", checkedPeak) }
+    }
     output?.captureFrame(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt)
     guard let change = vad.process(rms: rms, at: capturedAt) else { return }
     if change.speech && playback.playingTurn.load(ordering: .relaxed) >= 0 {
@@ -217,7 +226,7 @@ final class LiveInjector: @unchecked Sendable {
   }
 }
 
-/// Mic path: the engine's sink node copies channel 0 off the real-time thread through a ring;
+/// Mic path: the input tap copies channel 0 through a ring;
 /// a worker resamples to 16 kHz Int16, cuts 20 ms frames and hands them to the sink.
 final class MicCapture: @unchecked Sendable {
   private struct Chunk {
@@ -239,7 +248,7 @@ final class MicCapture: @unchecked Sendable {
     self.sink = sink
   }
 
-  /// Real-time thread: called from the AVAudioSinkNode block.
+  /// Called from the input tap's block.
   func receive(_ list: UnsafePointer<AudioBufferList>, frames: Int, hostTime: UInt64) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
     guard frames > 0, let first = buffers.first, let data = first.mData else { return }
