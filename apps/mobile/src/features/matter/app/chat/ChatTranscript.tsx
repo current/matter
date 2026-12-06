@@ -64,15 +64,18 @@ import { ChatRowView } from "./ChatMessageRows";
 import {
   afterCommitMount,
   ChatEndContext,
+  ChatReflowRoom,
   ChatRoom,
   ChatShell,
   ChatShellTail,
   ChatTailsContext,
   makeShellMotion,
+  reflowShells,
   releaseRoom,
   snapShell,
   type ChatEndState,
   type ChatShellMotion,
+  type ChatTail,
 } from "./ChatMotionHeight";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS } from "./chatMotion";
@@ -262,10 +265,10 @@ export function ChatTranscript({
   const [opened, setOpened] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [composerRoom] = useState(() => makeShellMotion(props.openingComposerHeight));
-  const [tails, setTails] = useState<ReadonlyArray<{ id: number; motion: ChatShellMotion }>>([]);
-  const [registerTail] = useState(() => (motion: ChatShellMotion) => {
+  const [tails, setTails] = useState<ReadonlyArray<ChatTail & { id: number }>>([]);
+  const [registerTail] = useState(() => (motion: ChatShellMotion, ref?: ChatTail["ref"]) => {
     const id = nextTailId();
-    setTails((current) => [...current, { id, motion }]);
+    setTails((current) => [...current, { id, motion, ref: ref ?? null }]);
     return () => setTails((current) => current.filter((tail) => tail.id !== id));
   });
 
@@ -463,6 +466,18 @@ export function ChatTranscript({
   useEffect(() => {
     if (drawn) chatPageDrawn(drawnKey);
   }, [drawn, drawnKey]);
+  // Rows rewrap in the commit that brings a new width, inside shells still at their old heights;
+  // the frame after it mounts, each takes its new height at once.
+  const laidWidth = useRef(columnWidth);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- gives the native row heights the rewrapped rows' mounted layout, on the UI thread
+  useLayoutEffect(() => {
+    if (laidWidth.current === columnWidth) return;
+    laidWidth.current = columnWidth;
+    runOnUI(reflowShells)(
+      tails.map(({ motion, ref }) => ({ motion, ref })),
+      end,
+    );
+  }, [columnWidth, tails, end]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
     if (!drawn || holdsRows) return;
@@ -532,8 +547,10 @@ export function ChatTranscript({
     onScroll: (event) => {
       end.scrollY.set(event.contentOffset.y);
       end.insetBottom.set(event.contentInset.bottom);
+      // The room a width change keeps below the end is no distance from it.
       const fromEnd =
-        event.contentSize.height +
+        event.contentSize.height -
+        end.reflowRoom.get() +
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
       if (end.dragging.get() || momentum.get()) end.pinned.set(fromEnd <= FOLLOW_END_PT);
@@ -715,6 +732,7 @@ export function ChatTranscript({
                   <View collapsable={false} style={styles.endMarker} />
                   {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
                   <ChatShellTail motion={composerRoom} />
+                  <ChatReflowRoom end={end} />
                   {tails.map((tail) => (
                     <ChatShellTail key={tail.id} motion={tail.motion} />
                   ))}
