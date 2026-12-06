@@ -39,7 +39,7 @@ export function ComposerPad(props: {
       delayLongPress={300}
       onPress={props.onType}
       onLongPress={() => {
-        if (!canTalk || !voice.showsMic) return;
+        if (!canTalk || !voice.padPrompt) return;
         holding.current = true;
         tapHaptic();
         voice.controller.start();
@@ -53,7 +53,7 @@ export function ComposerPad(props: {
         else if (phase === "preparing") voice.controller.cancel();
       }}
     >
-      {voice.showsMic || recording ? (
+      {voice.padPrompt || recording ? (
         <Animated.View pointerEvents="none" style={[styles.prompt, fade]}>
           <View
             style={[

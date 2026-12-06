@@ -297,7 +297,7 @@ export function ComposerCompactChip(props: {
   );
 }
 
-/** The plain dictation mic beside the circle, on a 44pt target; it folds away once there is text. */
+/** The plain dictation mic beside the circle, on a 44pt target. */
 export function ComposerMic(props: {
   readonly metrics: ComposerMetrics;
   readonly disabled: boolean;
