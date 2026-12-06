@@ -12,7 +12,10 @@ final class VoiceAudioHost {
   private var engine: AVAudioEngine?
   private var observer: NSObjectProtocol?
   private(set) var mic: MicCapture?
+  private var sinkNode: AVAudioSinkNode?
   private var tapped = false
+  /// Set once a sink node heard nothing: from then on this session reads the mic through a tap.
+  private(set) var usingTap = false
   private var withMic = false
   /// Whether voice processing came up; the simulator and some routes refuse it.
   private(set) var voiceProcessing = false
@@ -49,7 +52,7 @@ final class VoiceAudioHost {
           sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)")
         }
       }
-      capture = try tapMic(engine)
+      capture = try attachMic(engine)
     }
     let playback = self.playback
     let sourceFormat = AVAudioFormat(standardFormatWithSampleRate: PlaybackCore.sampleRate, channels: 1)!
@@ -81,17 +84,15 @@ final class VoiceAudioHost {
     return startedAt
   }
 
-  /// After a configuration change stopped it: the same engine again, the tap on the input's new
+  /// After a configuration change stopped it: the same engine again, the mic on the input's new
   /// format. A new engine would enable voice processing again, and that change stops it in turn:
   /// on the Duo that rebuilt the engine every 0.7 s and no frame ever reached the server.
   @discardableResult
   func restart(requestedAt: Double) throws -> Double {
     guard let engine else { throw VoiceRuntimeError("the audio engine is gone") }
-    mic?.stop()
-    mic = nil
-    if tapped { engine.inputNode.removeTap(onBus: 0) }
-    tapped = false
-    let capture = withMic ? try tapMic(engine) : nil
+    engine.stop()
+    detachMic(engine)
+    let capture = withMic ? try attachMic(engine) : nil
     engine.prepare()
     try engine.start()
     let startedAt = Clock.epochMs()
@@ -102,8 +103,60 @@ final class VoiceAudioHost {
     return startedAt
   }
 
-  /// A tap, as dictation reads the mic: on the Duo a sink node on the voice-processed input
-  /// started without error and never heard a word.
+  /// When the sink node delivered nothing: the same engine again, reading the mic through a tap.
+  @discardableResult
+  func fallBackToTap(requestedAt: Double) throws -> Double {
+    usingTap = true
+    return try restart(requestedAt: requestedAt)
+  }
+
+  private func attachMic(_ engine: AVAudioEngine) throws -> MicCapture {
+    usingTap ? try tapMic(engine) : try sinkMic(engine)
+  }
+
+  private func detachMic(_ engine: AVAudioEngine) {
+    mic?.stop()
+    mic = nil
+    if tapped { engine.inputNode.removeTap(onBus: 0) }
+    tapped = false
+    if let sinkNode {
+      engine.disconnectNodeInput(sinkNode)
+      engine.detach(sinkNode)
+    }
+    sinkNode = nil
+  }
+
+  /// A sink node gets each I/O buffer (about 10 ms) as it arrives; a tap hands them over in
+  /// 100 ms chunks, which every word and end of turn waited on.
+  private func sinkMic(_ engine: AVAudioEngine) throws -> MicCapture {
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      throw VoiceRuntimeError("the microphone reports no audio format")
+    }
+    let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
+    let firstChunk = FirstChunk()
+    let node = AVAudioSinkNode { timestamp, frameCount, list in
+      if firstChunk.pending {
+        firstChunk.pending = false
+        NSLog("matter-voice: sink buffers of %d frames (%.0f ms)", frameCount, Double(frameCount) * 1000 / format.sampleRate)
+      }
+      let ts = timestamp.pointee
+      micCapture.receive(
+        list, frames: Int(frameCount),
+        hostTime: ts.mFlags.contains(.hostTimeValid) ? ts.mHostTime : mach_absolute_time())
+      return noErr
+    }
+    engine.attach(node)
+    engine.connect(input, to: node, format: format)
+    sinkNode = node
+    NSLog(
+      "matter-voice: mic %.0f Hz, %d ch, voice processing %@, sink node", format.sampleRate, format.channelCount,
+      voiceProcessing ? "on" : "off")
+    return micCapture
+  }
+
+  /// The fallback, as dictation reads the mic.
   private func tapMic(_ engine: AVAudioEngine) throws -> MicCapture {
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
@@ -123,19 +176,18 @@ final class VoiceAudioHost {
     }
     tapped = true
     NSLog(
-      "matter-voice: mic %.0f Hz, %d ch, voice processing %@", format.sampleRate, format.channelCount,
+      "matter-voice: mic %.0f Hz, %d ch, voice processing %@, tap", format.sampleRate, format.channelCount,
       voiceProcessing ? "on" : "off")
     return micCapture
   }
 
   func teardown() {
-    mic?.stop()
-    mic = nil
     if let observer { NotificationCenter.default.removeObserver(observer) }
     observer = nil
-    if tapped { engine?.inputNode.removeTap(onBus: 0) }
-    tapped = false
     engine?.stop()
+    if let engine { detachMic(engine) }
+    mic?.stop()
+    mic = nil
     engine = nil
   }
 
@@ -152,7 +204,7 @@ struct VoiceRuntimeError: Error, CustomStringConvertible, LocalizedError {
   var errorDescription: String? { description }
 }
 
-/// Logs the tap's chunk size once; only the tap's own thread touches it.
+/// Logs the first buffer's size once; only the audio thread touches it.
 private final class FirstChunk: @unchecked Sendable {
   var pending = true
 }

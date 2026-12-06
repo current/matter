@@ -242,16 +242,19 @@ final class MicCapture: @unchecked Sendable {
   private let exited = WakeSignal()
   private let stopRequested = Atomic<Bool>(false)
   private let overflowed = Atomic<Bool>(false)
+  /// Whether any buffer has arrived, for the sink node's fallback to a tap.
+  let heard = Atomic<Bool>(false)
 
   init(inputRate: Double, sink: CaptureSink) {
     self.inputRate = inputRate
     self.sink = sink
   }
 
-  /// Called from the input tap's block.
+  /// Called on the audio thread with each input buffer.
   func receive(_ list: UnsafePointer<AudioBufferList>, frames: Int, hostTime: UInt64) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
     guard frames > 0, let first = buffers.first, let data = first.mData else { return }
+    heard.store(true, ordering: .relaxed)
     let channels = Int(max(1, first.mNumberChannels))
     let source = data.assumingMemoryBound(to: Float.self)
     if ring.free() < frames || !chunks.push(Chunk(hostTime: hostTime, frames: frames)) {
