@@ -132,6 +132,8 @@ const layerBotsRoutes = Layer.unwrap(
         return yield* addonConfig
           .setEnabled({ id: body.id, enabled: body.enabled, source: body.source ?? "user" })
           .pipe(
+            // A Bots provider answers with its first real status instead of "Connecting".
+            Effect.andThen(platform.settle(body.id)),
             Effect.andThen(listAddons),
             Effect.map((response) => json(response)),
             Effect.catchTags({ AddonConfigError: addonErrorResponse }),
@@ -335,7 +337,7 @@ export const layerMatterAddonsAndBots = Layer.mergeAll(
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      BotsPlatformService.layer.pipe(Layer.provideMerge(AddonConfigService.layer)),
+      BotsPlatformService.layerWithConfig,
       ClaudeCloudSessionsApi.layer.pipe(
         Layer.provideMerge(ClaudeCloudService.layerWithRunner),
         Layer.provide(ClaudeCloudRunner.layer),

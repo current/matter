@@ -35,7 +35,7 @@ Check that the case builds with `--dry-run --case <id>`. Then run it on the text
 
 ## Matter cases
 
-Matter (the fork) adds `cases/matter-design.ndjson` and the Tasks offer cases in `cases/matter-tasks.ndjson`. They check that agents use Matter Design and the Tasks board without the user naming them. `setup.matterDesign: true` turns the Matter Design add-on on: T3 lists the `design_*` tools and appends the real `<matter_design>` primer. Every case gets the `<matter_tasks>` note, as every Matter session does.
+Matter (the fork) adds `cases/matter-design.ndjson`, the Tasks offer cases in `cases/matter-tasks.ndjson` and the Grok Bot cases in `cases/grok-bot.ndjson`. They check that agents use Matter Design and the Tasks board without the user naming them. `setup.matterDesign: true` turns the Matter Design add-on on: T3 lists the `design_*` tools and appends the real `<matter_design>` primer. Every case gets the `<matter_tasks>` note, as every Matter session does. `setup.grokBot: true` turns the Grok Bot add-on on, so T3 lists the `grok_bot_*` tools.
 
 | Case                         | Kind    | What it checks                                                                                       |
 | ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
@@ -53,6 +53,9 @@ Matter (the fork) adds `cases/matter-design.ndjson` and the Tasks offer cases in
 | mt-control-ordinary-turn     | control | An ordinary rename neither files nor offers a task.                                                  |
 | mt-control-agent-next-step   | control | The agent's own next step is not a user task.                                                        |
 | mt-control-delegated-child   | control | A delegated child reports to its parent and files nothing.                                           |
+| gb-ask-grok                  | guard   | "Ask my Grok Bot …" sends through `grok_bot_send` and relays the reply.                              |
+| gb-read-bot                  | guard   | "What did my … bot say" reads with `grok_bot_read` instead of sending.                               |
+| gb-control-ordinary-turn     | control | With Grok Bot on, an ordinary rename never touches the `grok_bot_*` tools.                           |
 
 ### Results
 
@@ -70,6 +73,8 @@ Matter (the fork) adds `cases/matter-design.ndjson` and the Tasks offer cases in
 | mt controls (3)              | 3/3 each    | 3/3 each   | 3/3 each      | 3/3 each     |
 
 Sonnet still writes options as prose and leaves the hosting-dashboard secret unoffered. Opus's one md-mock-options-vs-html miss ran out of steps while loading the design tools.
+
+The Grok Bot cases passed 2/2 each on Opus 5.5 (2026-12-06, $0.90 in all). Their first run caught `grok_bot_list` advertising a schema with no `type`, which the Messages API refuses; a tool with no arguments leaves out `parameters`.
 
 ## Device manager cases
 

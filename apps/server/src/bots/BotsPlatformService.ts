@@ -73,6 +73,8 @@ export class BotsPlatformService extends Context.Service<
      * reconnects Matter's side; it never launches or restarts the provider's app.
      */
     readonly reconnect: (addonId: string) => Effect.Effect<AddonRuntimeStatus | null>;
+    /** Starts or stops the add-on's provider now and waits briefly for a started one to settle. */
+    readonly settle: (addonId: string) => Effect.Effect<AddonRuntimeStatus | null>;
     readonly listProviders: Effect.Effect<ReadonlyArray<BotProviderDescriptor>>;
     readonly listBots: (
       providerId: string,
@@ -411,6 +413,17 @@ const make = Effect.gen(function* () {
     return yield* addonStatus(addonId);
   });
 
+  const settle = Effect.fn("BotsPlatformService.settle")(function* (addonId: string) {
+    const adapter = [...adapters.values()].find((a) => a.addonId === addonId);
+    if (!adapter) return null;
+    yield* reconcile;
+    const entry = running.get(adapter.providerId);
+    if (entry) {
+      yield* Deferred.await(entry.settled).pipe(Effect.timeoutOption(RECONNECT_SETTLE_TIMEOUT));
+    }
+    return yield* addonStatus(addonId);
+  });
+
   /** Polls the provider now instead of after its idle interval, so a reply shows up promptly. */
   const wakeProvider = (providerId: string) =>
     Effect.suspend(() => {
@@ -538,6 +551,7 @@ const make = Effect.gen(function* () {
     runningProviderIds: Effect.sync(() => [...running.keys()]),
     addonStatus,
     reconnect,
+    settle,
     listProviders,
     listBots,
     listConversations,
@@ -551,3 +565,6 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(BotsPlatformService, make);
+
+/** One reference for the /api/mattr routes and /mcp, so layer memoization builds one platform. */
+export const layerWithConfig = layer.pipe(Layer.provideMerge(AddonConfigService.layer));
