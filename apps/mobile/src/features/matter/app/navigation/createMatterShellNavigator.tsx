@@ -39,6 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer, Tabs } from "react-native-screens";
 
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
+import { notePostureCoverKeepable } from "../../../../native/posture-cover";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
 import { prepareChatRelayout } from "../chat/ChatMotionHeight";
@@ -218,6 +219,14 @@ function MatterShellNavigator({
     if (layout.split && layout.collapsible && !upright) prepareChatRelayout();
     setBookFolded(folded);
   };
+  const bookAside = bookFolded && layout.split && layout.collapsible && !upright;
+  const reveal = drawer.reveal;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a launch shows the sidebar open and the drawer shut, so the posture cover keeps a frame for the next launch only then
+  useEffect(() => {
+    const note = () => notePostureCoverKeepable(!bookAside && !reveal?.get());
+    note();
+    return reveal?.subscribe(note);
+  }, [bookAside, reveal]);
   const sidebarFold: DrawerMotion = {
     kind: "sidebar",
     offset: foldOffset,

@@ -53,7 +53,7 @@ public final class T3NativeControlsModule: Module {
 
     View(T3LayoutMetricsView.self) {
       ViewName("LayoutMetrics")
-      Events("onMetricsChange")
+      Events("onMetricsChange", "onPostureBarrier")
       Prop("posture") { (view: T3LayoutMetricsView, value: Bool) in view.drivesPosture = value }
     }
 
@@ -67,8 +67,16 @@ public final class T3NativeControlsModule: Module {
       T3PostureCover.shared.darkColor = dark
     }.runOnQueue(.main)
 
-    AsyncFunction("liftPostureCover") { (generation: Int) in
-      T3PostureCover.shared.lift(generation: generation)
+    AsyncFunction("liftPostureCover") { (generation: Int, barrier: Int) in
+      T3PostureCover.shared.lift(generation: generation, barrier: barrier)
+    }.runOnQueue(.main)
+
+    AsyncFunction("setPostureCoverPage") { (page: String) in
+      T3PostureCover.shared.page = page
+    }.runOnQueue(.main)
+
+    AsyncFunction("setPostureCoverKeepable") { (keepable: Bool) in
+      T3PostureCover.shared.keepable = keepable
     }.runOnQueue(.main)
 
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }

@@ -207,6 +207,19 @@ export function matterPathnameFromState(state: NavigationState | undefined): str
   return chat ? `/threads/${chat.environmentId}/${chat.threadId}` : "/";
 }
 
+/** The focused route at each level and the chat it shows: what the window shows. */
+export function matterPageFromState(state: NavigationState | undefined): string {
+  const names: string[] = [];
+  let level = state;
+  while (level) {
+    const route = level.routes[level.index];
+    if (!route) break;
+    names.push(route.name);
+    level = route.state as NavigationState | undefined;
+  }
+  return `${names.join("/")} ${matterPathnameFromState(state)}`;
+}
+
 function focusedChat(state: NavigationState | undefined): ChatParams | null {
   const route = state?.routes[state.index];
   if (!route) return null;
