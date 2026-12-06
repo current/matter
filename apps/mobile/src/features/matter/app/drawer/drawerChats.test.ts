@@ -81,7 +81,20 @@ describe("buildDrawerChats", () => {
     const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
     const parent = entries.find((entry) => entry.key === "parent");
     expect(parent?.type === "chat" ? parent.state.tone : null).toBe("needs");
-    expect(keys(entries)).toEqual(["project:env:project", "parent", "newer"]);
+    expect(keys(entries)).toEqual(["project:env:project", "parent", "child", "newer"]);
+  });
+
+  it("nests a chat's working or waiting subagents under it, at any depth, never finished ones", () => {
+    const items = [
+      chat("parent"),
+      chat("done", { parentKey: "parent" }),
+      chat("runs", { parentKey: "parent", attention: "running", runningSince: hoursAgo(2) }),
+      chat("asks", { parentKey: "runs", attention: "needs", needsKind: "input" }),
+    ];
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    expect(keys(entries)).toEqual(["recents", "parent", "asks", "runs"]);
+    const nested = entries.filter((entry) => entry.type === "chat" && entry.nested);
+    expect(nested.map((entry) => entry.key)).toEqual(["asks", "runs"]);
   });
 
   it("files Recents under their projects once two share one, each led by its most pressing chat", () => {

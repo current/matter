@@ -3,6 +3,7 @@ import {
   extractReplyExcerpt,
   resolveReplyRole,
 } from "@t3tools/client-runtime/matter/message-reply";
+import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -52,7 +53,7 @@ import { hasMarkdownTable } from "./chatMarkdown";
 import {
   ChatMessageMenu,
   chatMessageAccessibility,
-  chatMessageActionsElement,
+  chatReplyLinkActions,
   type ChatMessageMenuItem,
 } from "./ChatMessageMenu";
 import {
@@ -446,7 +447,13 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
           }}
           style={{ width: transcript.columnWidth }}
         >
-          <View style={{ width: transcript.columnWidth }}>
+          <View
+            style={{ width: transcript.columnWidth }}
+            {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
+              ...menu,
+              ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
+            ])}
+          >
             <MatterStreamingMessageScope
               streaming={item.streaming}
               imageWidth={transcript.columnWidth}
@@ -467,19 +474,6 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
             reply={hasText ? (menu.find((entry) => entry.id === "reply") ?? null) : null}
           />
         </View>
-      ) : null}
-      {hasText ? (
-        <View
-          {...chatMessageActionsElement(
-            gt({
-              context: "a VoiceOver button after an agent's chat message that lists its actions",
-            })`Actions for this message`,
-            gt`Cancel`,
-            menu,
-          )}
-          pointerEvents="none"
-          style={styles.voiceOverActions}
-        />
       ) : null}
       {hasText && transcript.tableBleed > 0 && hasMarkdownTable(text) ? (
         <TableEdgeFades bleed={transcript.tableBleed} />
@@ -841,7 +835,6 @@ const styles = StyleSheet.create({
   captionRow: { alignItems: "flex-end" },
   assistantAttachments: { paddingTop: 8 },
   // Invisible: VoiceOver finds it after the reply's own text and links.
-  voiceOverActions: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1 },
   details: { paddingVertical: 4 },
   tableFade: { position: "absolute", top: 0, bottom: 0 },
   detailsSummary: {

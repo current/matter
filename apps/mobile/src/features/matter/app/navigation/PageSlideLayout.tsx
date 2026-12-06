@@ -1,14 +1,14 @@
 import { use, type ReactElement } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
 
 import { PageContentWidthContext } from "./shellChrome";
 
 /**
  * Every page beside the pinned sidebar, as its stack's `screenLayout`. While the sidebar's width
- * slides, the page's content takes its new width as the slide starts, so it lays out once, and
- * keeps its trailing end on the bar: folding, the sidebar uncovers its leading side; unfolding,
- * the sidebar slides into the room the content has already left it.
+ * slides, the page's content takes its new width as the slide starts, so it lays out once. Folding,
+ * it keeps its trailing end on the bar and the sidebar uncovers its leading side; unfolding, its
+ * leading edge rides the sidebar's, so nothing jumps, and it reaches the bar as the slide ends.
  */
 export function pageSlideLayout({ children }: { readonly children: ReactElement }) {
   return <PageSlideLayout>{children}</PageSlideLayout>;
@@ -22,11 +22,20 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   const clip = useAnimatedStyle(() =>
     sliding && visible !== undefined ? { width: visible.get() } : { width: "100%" },
   );
+  const width = slide?.width ?? 0;
+  // Only the content moves: a transform on the page itself would drop the bar's items.
+  const ride = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: sliding && visible !== undefined ? -Math.max(0, visible.get() - width) : 0,
+      },
+    ],
+  }));
   return (
     <Animated.View style={[styles.fill, sliding ? styles.clip : null, clip]}>
-      <View style={sliding ? [styles.trailing, { width: slide.width }] : styles.fill}>
+      <Animated.View style={sliding ? [styles.trailing, { width }, ride] : styles.fill}>
         {children}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -46,6 +55,8 @@ export function usePageSlideShift(maxWidth: number) {
     if (!sliding || visible === undefined) return 0;
     const element = maxWidth > 0 ? Math.min(width, maxWidth) : 0;
     if (element >= width) return 0;
+    // Unfolding, the content already rides the sidebar's edge, so this centres it in what's left.
+    if (visible.get() > width) return (visible.get() - width) / 2;
     return Math.min((width - visible.get()) / 2, (width - element) / 2);
   });
 }

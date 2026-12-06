@@ -13,7 +13,6 @@ import {
 import type { SFSymbol } from "expo-symbols";
 import type { ReactElement } from "react";
 import {
-  ActionSheetIOS,
   useColorScheme,
   useWindowDimensions,
   type AccessibilityActionEvent,
@@ -182,36 +181,23 @@ export function chatMessageAccessibility(
 }
 
 /**
- * A VoiceOver-only button after a reply, which stays readable link by link: its actions rotor
- * holds the menu, and double-tap lists it in an action sheet. Its hint names the actions.
+ * A reply's links as VoiceOver actions: grouped into one element, its links can't be reached one by
+ * one, so the actions rotor names each, as Messages does for a link in a bubble.
  */
-export function chatMessageActionsElement(
-  label: string,
-  cancel: string,
-  items: ReadonlyArray<ChatMessageMenuItem>,
-) {
-  const available = items.filter((item) => !item.disabled);
-  return {
-    accessible: true,
-    accessibilityRole: "button" as const,
-    accessibilityLabel: label,
-    accessibilityHint: available.map((item) => item.title).join(", "),
-    accessibilityActions: [
-      { name: "activate" },
-      ...available.map((item) => ({ name: item.id, label: item.title })),
-    ],
-    onAccessibilityAction: (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName !== "activate") {
-        available.find((item) => item.id === event.nativeEvent.actionName)?.onPress();
-        return;
-      }
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [...available.map((item) => item.title), cancel],
-          cancelButtonIndex: available.length,
-        },
-        (index) => available[index]?.onPress(),
-      );
-    },
-  };
+export function chatReplyLinkActions(
+  markdown: string,
+  onOpen: (href: string) => void,
+): Array<Pick<ChatMessageMenuItem, "id" | "title" | "onPress">> {
+  const seen = new Set<string>();
+  const actions: Array<Pick<ChatMessageMenuItem, "id" | "title" | "onPress">> = [];
+  for (const match of markdown.matchAll(MARKDOWN_LINK)) {
+    const title = (match[1] ?? "").replace(/[`*_]/g, "").trim();
+    const href = match[2] ?? "";
+    if (title === "" || seen.has(href)) continue;
+    seen.add(href);
+    actions.push({ id: `link:${actions.length}`, title, onPress: () => onOpen(href) });
+  }
+  return actions;
 }
+
+const MARKDOWN_LINK = /(?<!!)\[([^\]\n]+)\]\(([^)\s]+)[^)]*\)/g;

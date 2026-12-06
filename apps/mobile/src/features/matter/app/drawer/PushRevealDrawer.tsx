@@ -328,11 +328,18 @@ export function PushRevealDrawer(props: {
       ? { width: shellWidth - target - pageFold, sliding: moving, visible }
       : null;
   // The sidebar over the page slides in from the leading edge, or fades in under Reduce Motion.
+  // Shut, it waits off screen past the leading bar and its own shadow, never at no opacity: glass
+  // under a view that sat at no opacity never draws, even mounted again.
+  const overlayAway = -(width + leading + OVERLAY_SHADOW);
   const overlayStyle = useAnimatedStyle(() => {
     const at = offset.get();
-    return reducedMotion
-      ? { opacity: Math.min(1, at / width), transform: [{ translateX: 0 }] }
-      : { opacity: at > 0 ? 1 : 0, transform: [{ translateX: at - width }] };
+    if (reducedMotion) {
+      return {
+        opacity: Math.min(1, at / width),
+        transform: [{ translateX: at > 0 ? 0 : overlayAway }],
+      };
+    }
+    return { opacity: 1, transform: [{ translateX: at > 0 ? at - width : overlayAway }] };
   });
   // Until the page moves, the ground behind it is its own, so its corners show nothing at rest
   // where they don't meet the display's (the Duo's rail). The page's ground lies over the
@@ -534,6 +541,9 @@ export function PushRevealDrawer(props: {
     </View>
   );
 }
+
+/** How far the overlay's shadow reaches past its edge, which waits off screen with it. */
+const OVERLAY_SHADOW = 48;
 
 /** How long a new pose keeps still before the page lays out again in it. */
 const POSE_SETTLE_MS = 600;

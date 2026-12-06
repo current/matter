@@ -39,6 +39,30 @@ describe("openChatAction", () => {
     });
   });
 
+  it("returns to the shell from a page pushed over it, rather than pushing a second shell", async () => {
+    const { StackRouter } = await import("@react-navigation/native");
+    const routeNames = ["Main", "Chat", "Search"];
+    const router = StackRouter({});
+    const searchOverShell = {
+      key: "root",
+      index: 1,
+      routeNames,
+      preloadedRoutes: [],
+      stale: false as const,
+      type: "stack" as const,
+      routes: [
+        { key: "main", name: "Main" },
+        { key: "search", name: "Search" },
+      ],
+    };
+    const next = router.getStateForAction(
+      searchOverShell,
+      openChatAction(chat, true) as Parameters<typeof router.getStateForAction>[1],
+      { routeNames, routeParamList: {}, routeGetIdList: {} },
+    );
+    expect(next?.routes.map((route) => route.name)).toEqual(["Main"]);
+  });
+
   it("drops anything but the chat's ids from the params", () => {
     const extra = { ...chat, title: "Fix it" };
     expect(openChatAction(extra, true)).toMatchObject({
