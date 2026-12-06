@@ -1,0 +1,82 @@
+import ActivityKit
+import AppIntents
+import Foundation
+internal import T3VoiceRuntime
+
+/// The app's side of the voice Live Activity. The runtime pod finds it by name, so a build
+/// without the widget extension (a free Personal Team) still installs and simply shows none.
+@objc(MatterVoiceActivityBridge)
+final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
+  private var activity: Activity<MatterVoiceAttributes>?
+
+  override init() {
+    super.init()
+    // A session never outlives the process, so any activity still up is from one that crashed.
+    Task {
+      for stale in Activity<MatterVoiceAttributes>.activities {
+        await stale.end(nil, dismissalPolicy: .immediate)
+      }
+    }
+  }
+
+  func present(_ content: [String: Any]) {
+    let state = MatterVoiceAttributes.ContentState(
+      phase: content["phase"] as? String ?? "connecting",
+      label: content["label"] as? String ?? "",
+      caption: content["caption"] as? String ?? "",
+      captionIsYours: content["captionIsYours"] as? Bool ?? false,
+      muted: content["muted"] as? Bool ?? false)
+    let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+    Task { @MainActor in
+      if let activity, activity.activityState == .active {
+        await activity.update(ActivityContent(state: state, staleDate: nil))
+        return
+      }
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+      activity = try? Activity.request(
+        attributes: MatterVoiceAttributes(startedAt: startedAt ?? .now),
+        content: ActivityContent(state: state, staleDate: nil),
+        pushType: nil)
+    }
+  }
+
+  func dismiss() {
+    Task { @MainActor in
+      guard let activity else { return }
+      self.activity = nil
+      await activity.end(nil, dismissalPolicy: .immediate)
+    }
+  }
+}
+
+/// What the island's and Control Center's intents do, in the app's process. The session itself
+/// lives in JavaScript, so each one is handed to it (queued until it listens, on a cold start).
+enum VoiceIntentHandler {
+  static func toggleMute() async { VoiceIntentInbox.post("toggle-mute") }
+
+  static func end() async { VoiceIntentInbox.post("end") }
+
+  static func start() async throws {
+    // An AudioRecordingIntent must show its Live Activity before it returns, or iOS stops it.
+    VoiceActivityLink.present([
+      "phase": "connecting",
+      "label": String(localized: "Connecting…"),
+      "caption": "",
+      "captionIsYours": false,
+      "muted": false,
+      "startedAt": Date.now.timeIntervalSince1970 * 1000,
+    ])
+    VoiceIntentInbox.post("start")
+  }
+}
+
+/// Siri and the Action button find Voice Mode by these.
+struct MatterVoiceShortcuts: AppShortcutsProvider {
+  static var appShortcuts: [AppShortcut] {
+    AppShortcut(
+      intent: StartVoiceModeIntent(),
+      phrases: ["Talk to \(.applicationName)", "Start Voice Mode in \(.applicationName)"],
+      shortTitle: "Voice Mode",
+      systemImageName: "waveform")
+  }
+}

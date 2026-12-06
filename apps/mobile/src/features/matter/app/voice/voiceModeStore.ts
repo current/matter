@@ -26,6 +26,13 @@ import {
 } from "../../../../../../../matter/voice-assistant/voiceSessionView";
 import { m } from "../../../../i18n/messages";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
+import { parseStoredLastChat } from "../navigation/lastChatStore";
+import {
+  voiceActivityContent,
+  voiceActivityUrgent,
+  type VoiceActivityContent,
+  type VoiceActivityPhase,
+} from "./voiceActivity";
 import { voiceHapticFor, type VoiceHaptic } from "./voiceHaptics";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
 import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
@@ -45,9 +52,15 @@ interface VoiceRuntimeModule {
   cancelLaunch(): void;
   pttEnd(): void;
   prewarmOrb(style: string): void;
+  presentActivity(content: VoiceActivityContent & { label: string; startedAt: number }): void;
+  dismissActivity(): void;
   addListener(
     event: "onVoiceEvent",
     listener: (event: VoiceRuntimeEvent) => void,
+  ): { remove(): void };
+  addListener(
+    event: "onVoiceIntent",
+    listener: (event: { readonly action: string }) => void,
   ): { remove(): void };
 }
 
@@ -116,7 +129,67 @@ function commit(runtime: VoiceRuntimeState, scope: VoiceModeScope | null = snaps
   const haptic = voiceHapticFor(previous, snapshot);
   if (haptic) playVoiceHaptic(haptic);
   if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves();
+  syncActivity();
   for (const listener of listeners) listener();
+}
+
+/** The session in the Dynamic Island and on the Lock Screen, sent only when it changes. */
+let activitySent: VoiceActivityContent | null = null;
+let activityStartedAt = 0;
+let activityTimer: ReturnType<typeof setTimeout> | null = null;
+const ACTIVITY_CAPTION_EVERY_MS = 1000;
+
+function activityLabel(phase: VoiceActivityPhase, muted: boolean): string {
+  if (muted && phase !== "paused" && phase !== "error") return m(msg("Muted"));
+  switch (phase) {
+    case "connecting":
+      return m(msg("Connecting…"));
+    case "hearing":
+    case "listening":
+      return m(msg("Listening"));
+    case "thinking":
+      return m(msg("Thinking"));
+    case "speaking":
+      return m(msg("Speaking"));
+    case "working":
+      return m(msg("Working…"));
+    case "paused":
+      return m(msg("Paused"));
+    case "error":
+      return m(msg("Voice Mode stopped"));
+  }
+}
+
+function sendActivity() {
+  activityTimer = null;
+  if (!native || !snapshot.runtime.open) return;
+  const content = voiceActivityContent(snapshot.runtime, snapshot.view);
+  if (activitySent && JSON.stringify(activitySent) === JSON.stringify(content)) return;
+  activitySent = content;
+  native.presentActivity({
+    ...content,
+    label: activityLabel(content.phase, content.muted),
+    startedAt: activityStartedAt,
+  });
+}
+
+function syncActivity() {
+  if (!native) return;
+  if (!snapshot.runtime.open) {
+    if (activityTimer) clearTimeout(activityTimer);
+    activityTimer = null;
+    if (activitySent) native.dismissActivity();
+    activitySent = null;
+    return;
+  }
+  if (activitySent === null) activityStartedAt = Date.now();
+  const next = voiceActivityContent(snapshot.runtime, snapshot.view);
+  if (voiceActivityUrgent(activitySent, next)) {
+    if (activityTimer) clearTimeout(activityTimer);
+    sendActivity();
+  } else {
+    activityTimer ??= setTimeout(sendActivity, ACTIVITY_CAPTION_EVERY_MS);
+  }
 }
 
 // Back from Settings with the microphone allowed: the session tries again by itself.
@@ -127,6 +200,34 @@ AppState.addEventListener("change", (state) => {
 native?.addListener("onVoiceEvent", (event) => {
   onRuntimeEvent(event);
 });
+
+// The island's, the Lock Screen's and Control Center's buttons act on the session as the app's do.
+native?.addListener("onVoiceIntent", ({ action }) => {
+  if (action === "toggle-mute") toggleVoiceMute();
+  else if (action === "end") endVoiceMode();
+  else if (action === "start" && !snapshot.runtime.open) void startFromLastChat();
+});
+
+/** Control Center and the Action button: the chat last showing on this device, or none. */
+async function startFromLastChat() {
+  const chat = await readLastChat();
+  if (snapshot.runtime.open) return;
+  startVoiceMode({
+    environmentId: (chat?.environmentId ?? null) as EnvironmentId | null,
+    threadId: chat?.threadId ?? null,
+    title: null,
+  });
+}
+
+async function readLastChat() {
+  try {
+    const { File, Paths } = await import("expo-file-system");
+    const file = new File(Paths.document, "matter-last-chat.json");
+    return file.exists ? parseStoredLastChat(await file.text()) : null;
+  } catch {
+    return null;
+  }
+}
 
 function onRuntimeEvent(event: VoiceRuntimeEvent) {
   if (!snapshot.runtime.open) return;
