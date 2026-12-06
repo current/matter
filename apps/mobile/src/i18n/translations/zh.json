@@ -13219,6 +13219,22 @@
   "223e1a7f295319dc": "Edge Glow",
   "b7820586fa60bf27": "Siri Wave",
   "49a747f8b8f19cfa": "What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.",
+  "d349b00803808aff": ["无法从 ", ["machine"], " 载入语音。"],
+  "d4d5d17a63172b05": ["无法在 ", ["machine"], " 上保存语音。请重试。"],
+  "46706fb0dfa30f5d": [
+    "请在 ",
+    ["machine"],
+    " 上 Matter 的语音设置中添加 ElevenLabs 密钥，以试听这些语音。"
+  ],
+  "ae818fadd19aec59": [
+    "语音模式在 ",
+    ["machine"],
+    " 及所有使用它的设备上使用此语音。选择其他语音会替换在那里设置的自定义语音。"
+  ],
+  "3097d20c0342858e": ["语音模式在 ", ["machine"], " 及所有使用它的设备上使用此语音。"],
+  "e3d2f343cef41e14": "自定义语音",
+  "7d8ffe2859155d11": "自定义",
+  "884ebd91499df1c4": "选择此语音并播放示例。",
   "717e19243a1ae022": ["Playing on ", ["_gt_1"]],
   "f6f8008e94eaee21": "Connect to a machine to use Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode couldn't connect:",

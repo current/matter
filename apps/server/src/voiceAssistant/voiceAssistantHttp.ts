@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  MATTER_VOICE_VOICES_PATH,
   type EnvironmentAuthInvalidError,
   type EnvironmentInternalError,
   type EnvironmentScopeRequiredError,
@@ -491,6 +492,16 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    const voicesRoute = HttpRouter.add(
+      "GET",
+      MATTER_VOICE_VOICES_PATH,
+      Effect.gen(function* () {
+        yield* authenticateOperate();
+        const voices = yield* tts.listVoices;
+        return HttpServerResponse.jsonUnsafe(voices, { headers: NO_STORE_HEADERS });
+      }).pipe(catchAuthErrors),
+    );
+
     const saveConfigHandler = Effect.gen(function* () {
       yield* authenticateOperate();
       const request = yield* HttpServerRequest.HttpServerRequest;
@@ -577,6 +588,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       credentialsRoute,
       credentialsStatusRoute,
       configGetRoute,
+      voicesRoute,
       configSaveRoute,
       configPutRoute,
       makeVoiceAssistantFluxRoute(tts),

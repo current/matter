@@ -24,6 +24,7 @@ import { usePreparedConnection } from "../state/session";
 import { SiriWaveVisual } from "./SiriWave";
 import {
   ELEVENLABS_VOICE_ID_PATTERN,
+  getIslandSettings,
   updateIslandSettings,
   updateVoiceAssistantSettings,
   useIslandSettings,
@@ -425,6 +426,20 @@ export function VoiceAssistantSettingsSections() {
         if (!disposed) {
           setDeepgramAvailable(info.deepgramAvailable === true);
           setElevenlabsAvailable(info.elevenlabsAvailable === true);
+          // The phone may have picked the voice on the server; adopt it so the next sync from
+          // here doesn't put back the old one.
+          const server = info.preferences;
+          const local = getIslandSettings().voiceAssistant;
+          if (
+            server &&
+            (server.elevenlabsVoice !== local.elevenlabsVoice ||
+              (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId)
+          ) {
+            updateVoiceAssistantSettings({
+              elevenlabsVoice: server.elevenlabsVoice,
+              elevenlabsCustomVoiceId: server.customVoiceId ?? "",
+            });
+          }
         }
       })
       .catch(() => undefined);

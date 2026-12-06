@@ -85,3 +85,4 @@ export * from "./matterClaudeCloud.ts";
 export * from "./matterTasks.ts";
 export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
+export * from "./matterVoice.ts";
