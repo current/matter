@@ -283,7 +283,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     // iOS silences haptics while the mic records unless asked; Voice Mode's taps and cues need them.
     try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
     try? audio.setPreferredIOBufferDuration(0.01)
-    try? audio.setPreferredSampleRate(48_000)
+    // No preferred sample rate: voice processing runs the hardware at its own rate (24 kHz on the
+    // Duo), and asking for another made each engine start change the route under the last one.
     try audio.setActive(true)
   }
 
@@ -331,7 +332,11 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   }
 
   private func engineConfigurationChanged() {
-    guard let current = session, let host = current.host, !host.isRunning else { return }
+    guard let current = session, let host = current.host else { return }
+    NSLog(
+      "matter-voice: audio configuration changed (engine %@, hardware %.0f Hz)",
+      host.isRunning ? "running" : "stopped", AVAudioSession.sharedInstance().sampleRate)
+    guard !host.isRunning else { return }
     // The route changed under the engine (AirPods in or out, voice processing settling): start
     // the same engine again on the new route.
     restartHost(current, host, attempt: 0)
