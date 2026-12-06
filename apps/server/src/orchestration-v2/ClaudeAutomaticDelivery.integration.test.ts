@@ -1350,6 +1350,11 @@ it.effect.each([
         [MessageId.make("after"), true],
       ]);
       assert.equal(offers.length, 2);
+      // Its sender sees that it opened the next turn instead of steering this one.
+      const requeued = (yield* orchestrator.getThreadProjection(threadId)).turnItems.find(
+        (item) => item.type === "user_message" && item.messageId === steerId,
+      );
+      assert.isTrue(requeued?.type === "user_message" && requeued.steerUnread === true);
     }).pipe(
       Effect.provide(
         ProviderReplayHarness.layerWithRegistry(
