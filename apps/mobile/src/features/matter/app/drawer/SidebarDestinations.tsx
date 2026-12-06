@@ -156,6 +156,8 @@ function DestinationButton(props: {
 
 const styles = StyleSheet.create({
   row: {
+    // The header's capsule sits 2pt over its 48pt row: this keeps the two capsules 8pt apart.
+    paddingTop: 6,
     paddingBottom: 6,
     // The name a long press shows hangs over the list below.
     zIndex: 2,

@@ -40,6 +40,9 @@ const PLUS_MENU_COPY = {
   files: msg("Choose Files"),
   mode: msg({ context: "composer interaction mode menu" })`Mode`,
   permissions: msg("Permissions"),
+  compact: msg({
+    context: "composer menu toggle: compact the conversation before the next send",
+  })`Compact History`,
 } as const;
 
 export const PLUS_ACTION = {
@@ -47,6 +50,7 @@ export const PLUS_ACTION = {
   camera: "camera",
   files: "files",
   moreModelOptions: "model:more",
+  compact: "compact",
 } as const;
 const MODEL_ACTION_PREFIX = "model:";
 const MODE_ACTION_PREFIX = "mode:";
@@ -205,6 +209,12 @@ export function buildPlusMenuActions(
       readonly canChange: boolean;
     } | null;
     readonly permissions: PlusMenuPermissions | null;
+    /** Compacting before the next send, the context chip's toggle, for when the row has no room. */
+    readonly compact?: {
+      readonly tokens: string;
+      readonly compacts: boolean;
+      readonly disabled: boolean;
+    } | null;
     /** A new-thread draft's project and workspace rows, just past the attachments. */
     readonly project?: ReadonlyArray<MenuAction>;
   },
@@ -294,6 +304,20 @@ export function buildPlusMenuActions(
       })),
     });
   }
+  if (input.compact) {
+    work.push({
+      id: PLUS_ACTION.compact,
+      title: resolve(PLUS_MENU_COPY.compact),
+      subtitle: resolve(
+        msg({ context: "the conversation's context window, e.g. 286K used" })`${{
+          tokens: input.compact.tokens,
+        }} used`,
+      ),
+      image: "arrow.down.right.and.arrow.up.left",
+      attributes: input.compact.disabled ? { disabled: true } : undefined,
+      state: input.compact.compacts ? "on" : "off",
+    });
+  }
   if (work.length > 0) {
     sections.push({ id: "section:work", title: "", displayInline: true, subactions: work });
   }
@@ -367,8 +391,8 @@ export function composerCircleLook(input: {
 export const COMPOSER_CHIP_TEXT_MAX_SCALE = 1.6;
 
 /**
- * Which quiet chips fit in the control row between + and the mic. The mode pill outranks the
- * model chip, since it is the only place that shows the mode; what doesn't fit is still in the
+ * Which quiet chips fit in the control row between + and the mic, in rank: the mode pill (the only
+ * place that shows the mode), the model, then the context count. What doesn't fit is still in the
  * + menu.
  */
 export function composerRowChips(input: {
@@ -377,14 +401,19 @@ export function composerRowChips(input: {
   readonly textScale: number;
   readonly hasModePill: boolean;
   readonly hasModelChip: boolean;
-}): { readonly modePill: boolean; readonly modelChip: boolean } {
+  /** The context count's width at the default text size, or 0 without one. */
+  readonly compactWidth?: number;
+}): { readonly modePill: boolean; readonly modelChip: boolean; readonly compactChip: boolean } {
   const gap = 4;
   const scale = Math.min(input.textScale, COMPOSER_CHIP_TEXT_MAX_SCALE);
   const modeWidth = Math.ceil(96 * scale);
   const modelWidth = Math.ceil(104 * scale);
+  const compactWidth = Math.ceil((input.compactWidth ?? 0) * scale);
   const modePill = input.hasModePill && input.freeWidth >= modeWidth;
-  const left = input.freeWidth - (modePill ? modeWidth + gap : 0);
-  return { modePill, modelChip: input.hasModelChip && left >= modelWidth };
+  let left = input.freeWidth - (modePill ? modeWidth + gap : 0);
+  const modelChip = input.hasModelChip && left >= modelWidth;
+  left -= modelChip ? modelWidth + gap : 0;
+  return { modePill, modelChip, compactChip: compactWidth > 0 && left >= compactWidth };
 }
 
 /** UIKit's text sizes for one Dynamic Type style, from xSmall to AX5. */

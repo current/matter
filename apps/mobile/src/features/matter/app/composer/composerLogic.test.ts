@@ -234,6 +234,22 @@ describe("buildPlusMenuActions", () => {
     expect(titles(actions)).toEqual(["Photo Library"]);
     expect(actions[0]?.subactions?.[0]?.attributes?.disabled).toBe(true);
   });
+  it("offers compacting history as a toggle beside the mode, with what the context holds", () => {
+    const actions = buildPlusMenuActions(
+      {
+        model: null,
+        attachmentsDisabled: false,
+        supportsFiles: false,
+        supportsCamera: false,
+        mode: { current: "default", canChange: true },
+        permissions: null,
+        compact: { tokens: "286K", compacts: true, disabled: false },
+      },
+      english,
+    );
+    expect(titles(actions)).toEqual(["Photo Library", "Mode", "Compact History"]);
+    expect(actions[1]?.subactions?.[1]).toMatchObject({ subtitle: "286K used", state: "on" });
+  });
 });
 
 describe("mode and permission actions", () => {
@@ -282,19 +298,47 @@ describe("composerRowChips", () => {
     hasModelChip: true,
   };
   it("shows both chips when they fit, the mode pill first when only one does", () => {
-    expect(composerRowChips(base)).toEqual({ modePill: true, modelChip: true });
+    expect(composerRowChips(base)).toEqual({ modePill: true, modelChip: true, compactChip: false });
     expect(composerRowChips({ ...base, freeWidth: 150 })).toEqual({
       modePill: true,
       modelChip: false,
+      compactChip: false,
     });
     expect(composerRowChips({ ...base, freeWidth: 150, hasModePill: false })).toEqual({
       modePill: false,
       modelChip: true,
+      compactChip: false,
     });
     expect(composerRowChips({ ...base, freeWidth: 60 })).toEqual({
       modePill: false,
       modelChip: false,
+      compactChip: false,
     });
+  });
+
+  it("drops the context count before the model", () => {
+    const fits = composerRowChips({
+      ...base,
+      hasModePill: false,
+      freeWidth: 200,
+      compactWidth: 86,
+    });
+    expect(fits).toEqual({ modePill: false, modelChip: true, compactChip: true });
+    const tight = composerRowChips({
+      ...base,
+      hasModePill: false,
+      freeWidth: 150,
+      compactWidth: 86,
+    });
+    expect(tight).toEqual({ modePill: false, modelChip: true, compactChip: false });
+    const roomy = composerRowChips({
+      ...base,
+      hasModePill: false,
+      hasModelChip: false,
+      freeWidth: 90,
+      compactWidth: 86,
+    });
+    expect(roomy).toEqual({ modePill: false, modelChip: false, compactChip: true });
   });
 
   it("keeps them at accessibility sizes, where their text stops growing", () => {
@@ -302,10 +346,12 @@ describe("composerRowChips", () => {
     expect(composerRowChips({ ...largest, freeWidth: 900 })).toEqual({
       modePill: true,
       modelChip: true,
+      compactChip: false,
     });
     expect(composerRowChips({ ...largest, freeWidth: 250 })).toEqual({
       modePill: true,
       modelChip: false,
+      compactChip: false,
     });
   });
 });
