@@ -2,13 +2,13 @@ import {
   SPEECH_MAX_OPTIONS_BYTES,
   type SpeechCustomWords,
   type SpeechBenchmarkTier,
-  SpeechTranscriptionOptions,
+  SpeechPcmRequestOptions,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 
-const decodeOptions = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechTranscriptionOptions));
-const encodeOptions = Schema.encodeSync(Schema.fromJsonString(SpeechTranscriptionOptions));
+const decodeOptions = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechPcmRequestOptions));
+const encodeOptions = Schema.encodeSync(Schema.fromJsonString(SpeechPcmRequestOptions));
 
 export type SpeechRecommendationRole = "recommended" | "faster" | "accurate";
 type RecommendationModel = {
@@ -198,11 +198,25 @@ export function resolveSpeechVocabulary(input: {
   return { speechCustomWords, speechHints };
 }
 
-/** Binary requests contain a four-byte JSON length, UTF-8 options, then unencoded PCM. */
+/** Signed 16-bit little-endian samples as the Float32 bytes a Float32 client sends: sample / 32768. */
+export function widenS16lePcm(pcm: Uint8Array): Uint8Array<ArrayBuffer> {
+  if (pcm.byteLength % 2) throw new Error("16-bit PCM has an odd byte length.");
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const samples = new Float32Array(pcm.byteLength / 2);
+  for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
+  return new Uint8Array(samples.buffer);
+}
+
+/**
+ * Binary requests contain a four-byte JSON length, UTF-8 options, then unencoded PCM: Float32,
+ * or 16-bit when the options say `s16le`.
+ */
 export function encodeSpeechPcmRequest(
   pcm: Uint8Array,
-  options: SpeechTranscriptionOptions,
+  options: SpeechPcmRequestOptions,
 ): Uint8Array<ArrayBuffer> {
+  if (options.pcmEncoding === "s16le" && pcm.byteLength % 2)
+    throw new Error("16-bit PCM has an odd byte length.");
   const metadata = new TextEncoder().encode(encodeOptions(options));
   if (metadata.byteLength > SPEECH_MAX_OPTIONS_BYTES)
     throw new Error("Speech options are too large.");
@@ -213,13 +227,15 @@ export function encodeSpeechPcmRequest(
   return body;
 }
 
+/** Always returns Float32 PCM, so nothing downstream depends on how the client packed it. */
 export function decodeSpeechPcmRequest(body: Uint8Array) {
   if (body.byteLength < 4) throw new Error("Missing speech options.");
   const length = new DataView(body.buffer, body.byteOffset, body.byteLength).getUint32(0, true);
   if (length > SPEECH_MAX_OPTIONS_BYTES || 4 + length >= body.byteLength)
     throw new Error("Invalid speech options length.");
-  const options = decodeOptions(
+  const { pcmEncoding, ...options } = decodeOptions(
     new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(4, 4 + length)),
   );
-  return { pcm: body.subarray(4 + length), options };
+  const pcm = body.subarray(4 + length);
+  return { pcm: pcmEncoding === "s16le" ? widenS16lePcm(pcm) : pcm, options };
 }

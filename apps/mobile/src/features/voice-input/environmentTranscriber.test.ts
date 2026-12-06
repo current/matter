@@ -9,6 +9,7 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
   const upload = vi.fn(async () => "hello");
   const transcriber = createEnvironmentTranscriber({
     canSend: () => grant === 1,
+    acceptsPcm16: () => true,
     prepare: async () => "en",
     decode: () => {
       decoding.resolve();
@@ -27,13 +28,15 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
 });
 
 it("uploads normalized mono samples only after the recording is finished", async () => {
-  const upload = vi.fn(async (bytes: Uint8Array) => {
+  const upload = vi.fn(async (bytes: Uint8Array, pcmEncoding: "s16le" | undefined) => {
+    expect(pcmEncoding).toBeUndefined();
     expect(Array.from(new Float32Array(Uint8Array.from(bytes).buffer))).toEqual([-1, 0.5]);
     return "hello";
   });
   const ready = Promise.withResolvers<string>();
   const transcriber = createEnvironmentTranscriber({
     canSend: () => true,
+    acceptsPcm16: () => false,
     prepare: () => ready.promise,
     decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
     upload,
@@ -49,24 +52,48 @@ it("uploads normalized mono samples only after the recording is finished", async
   await expect(recording.transcribe("file:///draft.m4a", options)).resolves.toBe("hello");
 });
 
+it("sends the recorded 16-bit samples as they are to a server that reads them", async () => {
+  const upload = vi.fn(async (_bytes: Uint8Array, _pcmEncoding: "s16le" | undefined) => "hello");
+  let acceptsPcm16 = true;
+  const options = { signal: new AbortController().signal };
+  const recording = await createEnvironmentTranscriber({
+    canSend: () => true,
+    acceptsPcm16: () => acceptsPcm16,
+    prepare: async () => "en",
+    decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
+    upload,
+  }).prepare(options);
+  await recording.transcribe("file:///draft.m4a", options);
+  expect(upload).toHaveBeenLastCalledWith(Uint8Array.of(0, 128, 0, 64), "s16le", options.signal);
+  // The server can change under a session, such as an older build after a reconnect.
+  acceptsPcm16 = false;
+  await recording.transcribe("file:///draft.m4a", options);
+  expect(upload).toHaveBeenLastCalledWith(
+    new Uint8Array(Float32Array.of(-1, 0.5).buffer),
+    undefined,
+    options.signal,
+  );
+});
+
 it("trims at most one second of recorder padding and rejects longer recordings", async () => {
   const limit = 16_000 * VOICE_RECORDING_LIMIT_SECONDS;
   const padded = new Uint8Array((limit + 16_000 + 1) * 2);
   padded[(limit - 1) * 2 + 1] = 64;
   let bytes = padded.subarray(0, -2);
   const upload = vi.fn(async (body: Uint8Array) => {
-    expect(body.byteLength).toBe(limit * 4);
+    expect(body.byteLength).toBe(limit * 2);
     expect(
-      new DataView(body.buffer, body.byteOffset, body.byteLength).getFloat32(
-        body.byteLength - 4,
+      new DataView(body.buffer, body.byteOffset, body.byteLength).getInt16(
+        body.byteLength - 2,
         true,
       ),
-    ).toBe(0.5);
+    ).toBe(16_384);
     return "hello";
   });
   const options = { signal: new AbortController().signal };
   const recording = await createEnvironmentTranscriber({
     canSend: () => true,
+    acceptsPcm16: () => true,
     prepare: async () => "en",
     decode: async () => bytes,
     upload,

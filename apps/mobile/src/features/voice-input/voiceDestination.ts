@@ -141,12 +141,14 @@ export function runSpeech<A, E>(
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
+  acceptsPcm16: () => boolean,
   cloud?: CloudDestination,
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
   return createEnvironmentTranscriber({
     canSend,
+    acceptsPcm16,
     prepare: async (signal) => {
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
@@ -182,28 +184,20 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
-    upload: async (pcm, signal) =>
-      (
+    upload: async (pcm, pcmEncoding, signal) => {
+      const options = pcmEncoding
+        ? { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, pcmEncoding }
+        : DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS;
+      return (
         await runSpeech(
           provider
-            ? transcribeCloudPcm(
-                prepared,
-                provider,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-                model,
-              )
-            : transcribeEnvironmentPcm(
-                prepared,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-              ),
+            ? transcribeCloudPcm(prepared, provider, pcm, options, canSend, model)
+            : transcribeEnvironmentPcm(prepared, pcm, options, canSend),
           signal,
           canSend,
         )
-      ).text,
+      ).text;
+    },
   });
 }
 
@@ -261,6 +255,9 @@ export const voiceRouteAtom = Atom.make((get) => {
       environmentTranscriber(
         connection,
         () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
+        () =>
+          registry.get(environmentPresentations.presentationAtom(grant.destination.environmentId))
+            ?.serverConfig?.environment.capabilities.voiceTranscriptionPcm16 === true,
         cloud,
       ),
   };

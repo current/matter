@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn<typeof fetch>(),
 }));
 vi.mock("expo", () => ({
-  requireOptionalNativeModule: () => ({ decodeRecording: async () => new Uint8Array([0, 0]) }),
+  requireOptionalNativeModule: () => ({ decodeRecording: async () => Uint8Array.of(0, 128) }),
 }));
 vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
 vi.mock("expo-file-system", () => ({
@@ -53,7 +53,11 @@ vi.mock("../../state/presentation", () => ({
         connection: { phase: id === "offline" ? "offline" : "connected" },
         serverConfig: {
           environment: {
-            capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
+            capabilities: {
+              voiceTranscription: true,
+              cloudVoiceTranscription: true,
+              ...(id === "pcm16-server" ? { voiceTranscriptionPcm16: true } : {}),
+            },
           },
         },
       });
@@ -230,6 +234,35 @@ it("keeps local as the default and never reuses consent for an offline or resele
     expect(() => chooseVoiceDestination(null)).toThrow("Device storage is unavailable");
     expect(appAtomRegistry.get(voiceGrantAtom)).toBeNull();
     await expect(current!.prepare(options)).rejects.toThrow("Your transcription choice changed.");
+  } finally {
+    unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it("sends 16-bit audio only to servers that say they read it", async () => {
+  const unmount = appAtomRegistry.mount(voiceRouteAtom);
+  try {
+    const options = { signal: new AbortController().signal };
+    for (const [host, pcmEncoding, pcm] of [
+      // An older server reads every request as Float32: -1 is the recorded -32768.
+      ["my-server", undefined, new Uint8Array(Float32Array.of(-1).buffer)],
+      ["pcm16-server", "s16le", Uint8Array.of(0, 128)],
+    ] as const) {
+      chooseVoiceDestination(EnvironmentId.make(host), "openrouter", "acme/transcribe-1");
+      mocks.fetch
+        .mockResolvedValueOnce(Response.json({ openai: false, xai: false, openrouter: true }))
+        .mockResolvedValueOnce(Response.json({ text: "ok" }));
+      const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+      await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("ok");
+      const [url, init] = mocks.fetch.mock.lastCall!;
+      expect(new URL(String(url)).host).toBe(`${host}.test`);
+      const body = new Uint8Array(await new Response(init!.body).arrayBuffer());
+      const length = new DataView(body.buffer).getUint32(0, true);
+      const header = JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + length)));
+      expect(header.pcmEncoding).toBe(pcmEncoding);
+      expect(body.subarray(4 + length)).toEqual(pcm);
+    }
   } finally {
     unmount();
     appAtomRegistry.reset();

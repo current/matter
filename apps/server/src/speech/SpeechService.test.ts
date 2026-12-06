@@ -12,6 +12,7 @@ import * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
 import * as PlatformError from "effect/PlatformError";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { decodeSpeechPcmRequest, encodeSpeechPcmRequest } from "@t3tools/shared/speech";
 import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts";
 import * as ServerSettings from "../serverSettings.ts";
 import { listNativeSpeechGpuDevices } from "./native.ts";
@@ -149,6 +150,17 @@ it("rejects empty, misaligned, non-finite, and oversized PCM as invalid audio", 
       expect.objectContaining({ _tag: "SpeechInvalidAudioError" }),
     );
   }
+});
+
+it("allows 16-bit requests the same five minutes as Float32 ones", () => {
+  const s16le = { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, pcmEncoding: "s16le" as const };
+  const fiveMinutes = new Uint8Array(SpeechService.MAX_SPEECH_BYTES / 2);
+  const widened = (pcm: Uint8Array) =>
+    decodeSpeechPcmRequest(encodeSpeechPcmRequest(pcm, s16le)).pcm;
+  expect(SpeechService.decodeSpeechPcm(widened(fiveMinutes))).toHaveLength(16_000 * 5 * 60);
+  expect(() =>
+    SpeechService.decodeSpeechPcm(widened(new Uint8Array(fiveMinutes.length + 2))),
+  ).toThrow(expect.objectContaining({ _tag: "SpeechInvalidAudioError" }));
 });
 
 it.effect.each(["CPU", "Vulkan0"])(

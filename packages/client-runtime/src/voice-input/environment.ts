@@ -10,7 +10,7 @@ import type {
   SettingsSecretValue,
   SpeechAcceleration,
   SpeechModelUnloadTimeout,
-  SpeechTranscriptionOptions,
+  SpeechPcmRequestOptions,
   SpeechPostProcessingOptions,
 } from "@t3tools/contracts";
 
@@ -129,7 +129,7 @@ export const transcribeCloudPcm = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
   pcm: Uint8Array,
-  options: SpeechTranscriptionOptions,
+  options: SpeechPcmRequestOptions,
   canSend: () => boolean,
   model?: CloudSpeechModelId,
 ) => {
@@ -248,7 +248,7 @@ export const cancelEnvironmentSpeechModelDownload = (
 export const transcribeEnvironmentPcm = (
   prepared: PreparedConnection,
   pcm: Uint8Array,
-  options: SpeechTranscriptionOptions,
+  options: SpeechPcmRequestOptions,
   canSend: () => boolean,
 ) =>
   request({

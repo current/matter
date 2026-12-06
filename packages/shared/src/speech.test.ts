@@ -73,10 +73,49 @@ describe("speech PCM request framing", () => {
     const pcm = Uint8Array.of(0, 0);
     const body = encodeSpeechPcmRequest(pcm, options);
     expect(decodeSpeechPcmRequest(body)).toEqual({ pcm, options });
+    expect(
+      decodeSpeechPcmRequest(encodeSpeechPcmRequest(pcm, { ...options, pcmEncoding: "s16le" }))
+        .options,
+    ).toEqual(options);
     const startFrame = JSON.stringify({ type: "start", options });
     expect(new TextEncoder().encode(startFrame).byteLength).toBeLessThanOrEqual(
       SPEECH_MAX_OPTIONS_BYTES,
     );
+  });
+
+  it("widens 16-bit requests to the Float32 a Float32 client sends, for every sample value", () => {
+    const recording = Int16Array.from({ length: 65_536 }, (_, i) => i - 32_768);
+    const reference = Float32Array.from(recording, (sample) => sample / 32_768);
+    const options = { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, speechLanguage: "fr" };
+    const s16le = encodeSpeechPcmRequest(new Uint8Array(recording.buffer), {
+      ...options,
+      pcmEncoding: "s16le",
+    });
+    const f32le = encodeSpeechPcmRequest(new Uint8Array(reference.buffer), options);
+    // Half the audio bytes; the header grows by the one key.
+    expect(f32le.byteLength - s16le.byteLength).toBe(
+      recording.byteLength - ',"pcmEncoding":"s16le"'.length,
+    );
+    const pool = new Uint8Array(s16le.byteLength + 1);
+    pool.set(s16le, 1);
+    const widened = decodeSpeechPcmRequest(pool.subarray(1));
+    expect(widened.options).toEqual(options);
+    expect(widened.pcm).toEqual(new Uint8Array(reference.buffer));
+    expect(widened.pcm).toEqual(decodeSpeechPcmRequest(f32le).pcm);
+  });
+
+  it("keeps Float32 requests byte-identical to what older servers read", () => {
+    const options = DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS;
+    const body = encodeSpeechPcmRequest(new Uint8Array(4), options);
+    const length = new DataView(body.buffer).getUint32(0, true);
+    expect(JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + length)))).toEqual(options);
+  });
+
+  it("rejects 16-bit audio with half a sample", () => {
+    const s16le = { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, pcmEncoding: "s16le" as const };
+    expect(() => encodeSpeechPcmRequest(new Uint8Array(3), s16le)).toThrow();
+    const body = encodeSpeechPcmRequest(new Uint8Array(4), s16le);
+    expect(() => decodeSpeechPcmRequest(body.subarray(0, -1))).toThrow();
   });
 
   it("rejects truncated frames, oversized option lengths and missing audio", () => {
