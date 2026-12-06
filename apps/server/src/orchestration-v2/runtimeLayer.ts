@@ -1,3 +1,4 @@
+import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
@@ -188,7 +189,9 @@ const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
 );
 
 const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pipe(
-  Layer.provide(Layer.merge(MatterBotStore.layer, MatterBotAddons.layer)),
+  Layer.provide(
+    Layer.mergeAll(MatterBotStore.layer, MatterBotAddons.layer, MatterBotDatabase.layer),
+  ),
   Layer.provide(
     Layer.mergeAll(
       layerContextHandoffServiceProvided,
