@@ -114,20 +114,41 @@ describe("buildDrawerChats", () => {
       "project:env:t3",
       "t3-running",
       "t3-old",
-      "project:none",
       "loose",
-      "project:env:project",
       "matter-new",
     ]);
     const header = entries[0];
     expect(header?.type === "project" ? header.name : null).toBe("t3code");
-    const none = entries[3];
-    expect(none?.type === "project" ? none.name : "named").toBeNull();
-    const row = entries.find((entry) => entry.key === "matter-new");
-    expect(row?.type === "chat" ? row.grouped : null).toBe(true);
+    const grouped = entries.find((entry) => entry.key === "t3-old");
+    expect(grouped?.type === "chat" ? grouped.grouped : null).toBe(true);
+    const single = entries.find((entry) => entry.key === "matter-new");
+    expect(single?.type === "chat" ? single.grouped : null).toBe(false);
   });
 
-  it("folds one project's chats away and keeps one chat per project flat, naming its project", () => {
+  it("heads chats outside any project only once two of them are filed", () => {
+    const items = [
+      chat("a", { activityAt: hoursAgo(1) }),
+      chat("b", { activityAt: hoursAgo(2) }),
+      chat("x", { projectKey: null, projectName: null, activityAt: hoursAgo(3) }),
+      chat("y", { projectKey: null, projectName: null, activityAt: hoursAgo(4) }),
+    ];
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    expect(keys(entries)).toEqual(["project:env:project", "a", "b", "project:none", "x", "y"]);
+    const none = entries[3];
+    expect(none?.type === "project" ? none.name : "named").toBeNull();
+  });
+
+  it("keeps the Recents header over a lone chat that leads filed Recents", () => {
+    const items = [
+      chat("x", { projectKey: "env:t3", projectName: "t3code", activityAt: hoursAgo(1) }),
+      chat("a", { activityAt: hoursAgo(2) }),
+      chat("b", { activityAt: hoursAgo(3) }),
+    ];
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    expect(keys(entries)).toEqual(["recents", "x", "project:env:project", "a", "b"]);
+  });
+
+  it("folds one project's chats away and keeps a project's only chat flat, naming its project", () => {
     const items = [
       chat("a", { activityAt: hoursAgo(1) }),
       chat("b", { activityAt: hoursAgo(2) }),
@@ -137,7 +158,7 @@ describe("buildDrawerChats", () => {
       keys(
         buildDrawerChats({ items, nowMs: NOW_MS, folds: { [projectFold("env:project")]: false } }),
       ),
-    ).toEqual(["project:env:project", "project:env:t3", "c"]);
+    ).toEqual(["project:env:project", "c"]);
     const flat = buildDrawerChats({ items: [items[0]!, items[2]!], nowMs: NOW_MS, folds: {} });
     expect(keys(flat)).toEqual(["recents", "a", "c"]);
     const row = flat[1];
