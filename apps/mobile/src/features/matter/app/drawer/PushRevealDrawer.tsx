@@ -134,9 +134,11 @@ export function PushRevealDrawer(props: {
   const leading = shellFrame.x + insets.left;
   const leadingInset = useDerivedValue(() => leading);
   const keyboard = useReanimatedKeyboardAnimation();
+  const taps = props.motion.taps;
   const [pans] = useState(() => {
     const start = makeMutable(0);
     const caught = makeMutable(false);
+    const caughtAfter = makeMutable(0);
     const settle = (open: boolean, velocity: number) => {
       "worklet";
       const target = open ? travel.get() : 0;
@@ -168,6 +170,7 @@ export function PushRevealDrawer(props: {
         .onBegin(() => {
           const at = offset.get();
           caught.set(at > 0 && at < travel.get());
+          caughtAfter.set(taps?.get() ?? 0);
           cancelAnimation(offset);
         })
         .onStart(() => {
@@ -182,8 +185,9 @@ export function PushRevealDrawer(props: {
         })
         .onFinalize((_event, success) => {
           // A touch that caught the drawer mid-way but never dragged lets it finish settling. A tap
-          // on a settled drawer leaves it to the tap, which may have started closing it.
-          if (!success && caught.get()) {
+          // on a settled drawer leaves it to the tap, which may have started closing it, as does a
+          // touch on the bar's toggle that sent it back meanwhile.
+          if (!success && caught.get() && (taps?.get() ?? 0) === caughtAfter.get()) {
             settle(drawerSettlesOpen(offset.get(), 0, travel.get()), 0);
           }
         });

@@ -4,6 +4,7 @@ import {
   runOnJS,
   useAnimatedReaction,
   useReducedMotion,
+  useSharedValue,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
@@ -37,6 +38,8 @@ export interface DrawerMotion {
    */
   readonly closeAfterMount: () => void;
   readonly toggle: () => void;
+  /** Counts the taps that send it, so a touch that caught it mid-way yields to one since. */
+  readonly taps?: SharedValue<number>;
 }
 
 /** Opens and closes the drawer from buttons; drags drive `offset` directly. */
@@ -58,7 +61,11 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
   // Where the last tap sent the drawer, until it gets there or a drag takes it over: a second tap
   // turns it back on its way, on whichever side of halfway it is.
   const heading = useRef<{ readonly open: boolean } | null>(null);
+  const taps = useSharedValue(0);
+  const tapCount = useRef(0);
   const settle = (open: boolean) => {
+    tapCount.current += 1;
+    taps.set(tapCount.current);
     const sent = { open };
     heading.current = sent;
     const ended = () => {
@@ -86,5 +93,6 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
         requestAnimationFrame(() => offset.set(tapSettle(0, reducedMotion)));
       }),
     toggle: () => settle(!(heading.current?.open ?? offset.get() >= width / 2)),
+    taps,
   };
 }
