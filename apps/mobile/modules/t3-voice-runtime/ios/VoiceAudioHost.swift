@@ -111,7 +111,12 @@ final class VoiceAudioHost {
       throw VoiceRuntimeError("the microphone reports no audio format")
     }
     let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
+    let firstChunk = FirstChunk()
     input.installTap(onBus: 0, bufferSize: 480, format: format) { buffer, when in
+      if firstChunk.pending {
+        firstChunk.pending = false
+        NSLog("matter-voice: tap chunks of %d frames (%.0f ms)", buffer.frameLength, Double(buffer.frameLength) * 1000 / format.sampleRate)
+      }
       micCapture.receive(
         buffer.audioBufferList, frames: Int(buffer.frameLength),
         hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
@@ -145,4 +150,9 @@ struct VoiceRuntimeError: Error, CustomStringConvertible, LocalizedError {
   let description: String
   init(_ description: String) { self.description = description }
   var errorDescription: String? { description }
+}
+
+/// Logs the tap's chunk size once; only the tap's own thread touches it.
+private final class FirstChunk: @unchecked Sendable {
+  var pending = true
 }

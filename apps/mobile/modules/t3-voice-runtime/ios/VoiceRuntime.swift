@@ -48,6 +48,9 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var pendingMic: [Data] = []
     let requestedAt: Double
     var micReadyMs: Double?
+    /** Latency trace: an interim transcript was logged for the turn being heard. */
+    var tracedInterim = false
+    var tracedReply = false
     var connectMs: Double?
     var speechEnds: [Double] = []
     var audibleAt: [UInt32: Double] = [:]
@@ -445,6 +448,19 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         "connectMs": current.connectMs ?? NSNull(), "model": message["model"] ?? NSNull(),
       ])
     case "transcript":
+      let kind = message["kind"] as? String ?? ""
+      let serverAt = (message["at"] as? NSNumber)?.doubleValue ?? 0
+      if kind == "final" || !current.tracedInterim {
+        trace(
+          "transcript-\(kind.isEmpty ? "interim" : kind)",
+          String(format: "server_at=%.0f words=%d", serverAt, (message["text"] as? String ?? "").split(separator: " ").count))
+      }
+      if kind == "final" {
+        current.tracedInterim = false
+        current.tracedReply = false
+      } else {
+        current.tracedInterim = true
+      }
       emit([
         "type": "transcript", "text": message["text"] as? String ?? "",
         "final": (message["kind"] as? String) == "final",
@@ -458,6 +474,10 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         setStatus(current, "listening")
       }
     case "reply":
+      if !current.tracedReply {
+        current.tracedReply = true
+        trace("reply-text")
+      }
       emit(["type": "reply", "text": message["text"] as? String ?? "", "turnId": message["turnId"] ?? NSNull()])
     case "action":
       // Mac actions (open an app, media keys) have no phone counterpart; say so, never hang.
@@ -480,6 +500,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         current.playback.targetGain.store(1)
       }
     case "metrics":
+      trace("server-metrics", json(message))
       emitLatency(current, message)
     case "error":
       let fatal = message["fatal"] as? Bool == true
@@ -599,6 +620,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     while let event = current.playback.events.pop() {
       switch event.kind {
       case .started:
+        trace("reply-audio-started", String(format: "at=%.0f output_latency=%.0f", event.at, VoiceAudioHost.outputLatencyMs))
         current.audibleAt[event.turn] = event.at + VoiceAudioHost.outputLatencyMs
         sendPlayback(event.turn, "started", at: event.at, playedFrames: event.playedFrames)
         setStatus(current, "speaking")
@@ -663,6 +685,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   func captureVad(speech: Bool, at: Double) {
     queue.async {
       guard let current = self.session else { return }
+      self.trace(speech ? "vad-start" : "vad-end", String(format: "at=%.0f", at))
       if speech {
         self.sendServer(["type": "speech-start", "at": at])
         self.emit(["type": "vad", "speech": true])
@@ -676,6 +699,12 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
 
   func captureBargeIn(at: Double, playedMs: Double) {
     queue.async { self.sendServer(["type": "barge-in", "at": at, "playedMs": playedMs]) }
+  }
+
+  /// One line per pipeline step, epoch ms on this phone's clock (server `at` values are the Mac's),
+  /// so a console capture shows where a turn's time goes.
+  private func trace(_ step: String, _ detail: String = "") {
+    NSLog("matter-voice-trace: %.0f %@ %@", Clock.epochMs(), step, detail)
   }
 
   func captureError(_ message: String) {
