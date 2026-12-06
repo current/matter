@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
-  Pressable,
   StyleSheet,
   useColorScheme,
   useWindowDimensions,
@@ -192,7 +191,16 @@ export function PushRevealDrawer(props: {
             settle(drawerSettlesOpen(offset.get(), 0, travel.get()), 0);
           }
         });
-    return { page: make(false), strip: make(false), drawer: make(true) };
+    // The strip's tap closes on the UI thread, once its pan has let go of the touch: a JS press
+    // waited out the work the drawer's opening started, so a second tap landed after it settled.
+    const tapClose = Gesture.Tap().onEnd(() => {
+      settle(false, 0);
+    });
+    return {
+      page: make(false),
+      strip: Gesture.Exclusive(make(false), tapClose),
+      drawer: make(true),
+    };
   });
 
   // The sidebar's width as the page's edge slides: the widest it has been since it last settled,
@@ -518,14 +526,15 @@ export function PushRevealDrawer(props: {
         </>
       ) : null}
       {revealed ? (
-        // The strip of page left on screen, which takes its touches. A drag here becomes the pan,
-        // which cancels this press; VoiceOver activates it at its centre, so it stays on screen.
+        // The strip of page left on screen, which takes its touches: a drag becomes the pan and a
+        // tap closes. VoiceOver activates it at its centre, so it stays on screen.
         <GestureDetector gesture={pans.strip}>
-          <Pressable
+          <View
             style={[styles.strip, { width: Math.max(MatterSpace.hit, shellWidth - drawerWidth) }]}
+            accessible
             accessibilityRole="button"
             accessibilityLabel={props.closeLabel}
-            onPress={close}
+            onAccessibilityTap={close}
           />
         </GestureDetector>
       ) : null}
