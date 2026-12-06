@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import {
@@ -52,6 +52,7 @@ import { useBarInset } from "../../../../components/ui/useBarInset";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import { useQuietThreadShell } from "../../../../state/entities";
+import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { acknowledgedThreadMessagesAtom } from "../../../../state/acknowledged-thread-messages";
@@ -412,6 +413,12 @@ export function ChatTranscript({
   if (!sameShown(shown, nextShown)) setShown(nextShown);
 
   const markdownStyle = useChatMarkdownStyle();
+  const providers = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig?.providers;
+  const agentDriver = providers?.find(
+    (provider) => provider.instanceId === shell?.modelSelection.instanceId,
+  )?.driver;
+  const agentName =
+    agentDriver === undefined ? null : (PROVIDER_DISPLAY_NAMES[agentDriver] ?? null);
   const links = useChatLinkHandlers({
     thread,
     workspaceRoot: props.workspaceRoot,
@@ -427,6 +434,7 @@ export function ChatTranscript({
     markdownStyle,
     links,
     canReply: props.canReply,
+    agentName,
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
     onToggleGroup: (key, open) => setFolds((current) => new Map(current).set(key, open)),

@@ -231,6 +231,10 @@
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"
     },
+    "./matter/steer-receipt": {
+      "types": "./src/matter/steerReceipt.ts",
+      "default": "./src/matter/steerReceipt.ts"
+    },
     "./matter/host-label": {
       "types": "./src/matter/hostLabel.ts",
       "default": "./src/matter/hostLabel.ts"

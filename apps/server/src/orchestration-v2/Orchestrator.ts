@@ -8897,6 +8897,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             providerThreadId: queuedProviderThread.id,
             providerTurnId: null,
             inputIntent: "queued_turn",
+            ...(command.steerFollowUpOfRunId === undefined ? {} : { steerUnread: true as const }),
             status: "pending",
             startedAt: null,
             completedAt: null,

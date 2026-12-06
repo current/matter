@@ -4,6 +4,7 @@ import {
   resolveReplyRole,
 } from "@t3tools/client-runtime/matter/message-reply";
 import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
+import type { SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -106,6 +107,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               scheduledTaskId={row.item.scheduledTaskId}
               startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
               pending={null}
+              steer={row.steer}
             />
           </View>
         </View>
@@ -123,6 +125,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               scheduledTaskId={undefined}
               startedAtMs={row.message.createdAtMs}
               pending={row.message}
+              steer={null}
             />
           </View>
         </View>
@@ -181,9 +184,11 @@ function ChatUserRow(props: {
   readonly scheduledTaskId: ChatUserItem["scheduledTaskId"];
   readonly startedAtMs: number;
   readonly pending: ChatPendingMessage | null;
+  readonly steer: SteerReceipt | "earlier" | null;
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
+  const receipt = useSteerReceiptText(props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
   const presentation = resolveUserMessagePresentation({
     role: "user",
@@ -291,7 +296,11 @@ function ChatUserRow(props: {
           <View
             onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
             {...chatMessageAccessibility(
-              gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`,
+              receipt === null
+                ? gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`
+                : gt({
+                    context: "a steer message read by VoiceOver, then its delivery receipt",
+                  })`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText.replace(/[.!?…]+$/u, "") }}. ${{ receipt: receipt.spoken }}`,
               long
                 ? [
                     ...menu,
@@ -339,18 +348,109 @@ function ChatUserRow(props: {
           </View>
         </ChatMessageMenu>
       ) : null}
-      <ChatPendingCaption
-        sinceMs={props.startedAtMs}
-        text={
-          caption !== null && pendingAttachments > 0
-            ? gt`${{ status: caption }} · ${plural(
-                { count: pendingAttachments },
-                { one: part`${n} attachment`, other: part`${n} attachments` },
-              )}`
-            : caption
-        }
-      />
+      {receipt !== null ? (
+        <SteerReceiptCaption receipt={receipt} />
+      ) : (
+        <ChatPendingCaption
+          sinceMs={props.startedAtMs}
+          text={
+            caption !== null && pendingAttachments > 0
+              ? gt`${{ status: caption }} · ${plural(
+                  { count: pendingAttachments },
+                  { one: part`${n} attachment`, other: part`${n} attachments` },
+                )}`
+              : caption
+          }
+        />
+      )}
     </View>
+  );
+}
+
+interface SteerReceiptText {
+  readonly label: string;
+  readonly status: string | null;
+  /** When the agent read it, set after the status in regular weight, as Messages sets "Read". */
+  readonly time: string | null;
+  readonly failed: boolean;
+  readonly spoken: string;
+}
+
+function receiptTime(atMs: number): string {
+  const at = new Date(atMs);
+  const today = at.toDateString() === new Date().toDateString();
+  return at.toLocaleTimeString(
+    [],
+    today
+      ? { hour: "numeric", minute: "2-digit" }
+      : { weekday: "short", hour: "numeric", minute: "2-digit" },
+  );
+}
+
+/** A steer's line under its bubble: that it was one, and, on the newest message, its receipt. */
+function useSteerReceiptText(
+  steer: SteerReceipt | "earlier" | null,
+  agentName: string | null,
+): SteerReceiptText | null {
+  const gt = useGT();
+  if (steer === null) return null;
+  const label = gt({
+    context: "label under a chat message sent into the agent's running turn",
+  })`Steer`;
+  const status =
+    steer === "earlier"
+      ? null
+      : steer.kind === "delivered"
+        ? gt({ context: "steer receipt: the running turn has the message" })`Delivered`
+        : steer.kind === "read"
+          ? agentName === null
+            ? gt({ context: "steer receipt: the agent read the message; its time follows" })`Seen`
+            : gt({
+                context: "steer receipt: the named agent read the message; its time follows",
+              })`Seen by ${{ agent: agentName }}`
+          : steer.kind === "not-delivered"
+            ? gt({
+                context: "steer receipt: Stop ended the turn before the agent read it",
+              })`Not Delivered`
+            : gt({
+                context:
+                  "steer receipt: the turn ended before the agent read it, so it started a new one",
+              })`Sent as New Turn`;
+  const time = steer !== "earlier" && steer.kind === "read" ? receiptTime(steer.atMs) : null;
+  const said = time === null ? status : `${status} ${time}`;
+  return {
+    label,
+    status,
+    time,
+    failed: steer !== "earlier" && steer.kind === "not-delivered",
+    spoken: said === null ? label : gt`${{ label }}, ${{ status: said }}`,
+  };
+}
+
+/**
+ * Like Messages' receipt under the newest message: secondary ink on the bubble's trailing edge,
+ * the state in semibold, cross-fading in place as it changes, so the row's height never moves for
+ * it. VoiceOver reads it with the bubble.
+ */
+function SteerReceiptCaption(props: { readonly receipt: SteerReceiptText }) {
+  const { label, status, time, failed } = props.receipt;
+  return (
+    <Animated.View
+      key={`${label}|${status ?? ""}|${time ?? ""}`}
+      entering={CAPTION_IN}
+      exiting={CAPTION_OUT}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.captionRow, styles.receiptRow]}
+    >
+      <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
+        {status === null ? label : `${label} · `}
+        {status === null ? null : (
+          <Text style={failed ? styles.receiptFailed : styles.receiptStatus}>{status}</Text>
+        )}
+        {time === null ? null : ` ${time}`}
+      </MText>
+    </Animated.View>
   );
 }
 
@@ -837,6 +937,10 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   captionRow: { alignItems: "flex-end" },
+  // Messages sets its receipt close under the bubble; the row's 6pt gap reads as a separate line.
+  receiptRow: { marginTop: -3, marginBottom: 3 },
+  receiptStatus: { fontWeight: "600" },
+  receiptFailed: { color: MatterColors.red, fontWeight: "600" },
   assistantAttachments: { paddingTop: 8 },
   // Invisible: VoiceOver finds it after the reply's own text and links.
   details: { paddingVertical: 4 },

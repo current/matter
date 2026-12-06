@@ -1,3 +1,4 @@
+import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -50,6 +51,11 @@ export type ChatRow =
       readonly key: string;
       readonly entry: ChatTurnEntry;
       readonly item: ChatUserItem;
+      /**
+       * Sent as a steer: the newest message carries its receipt; an earlier steer says only that
+       * it was one, as Messages keeps a receipt only under the newest message.
+       */
+      readonly steer: SteerReceipt | "earlier" | null;
     }
   | { readonly kind: "pending"; readonly key: string; readonly message: ChatPendingMessage }
   | {
@@ -153,7 +159,28 @@ export function buildChatRows(
   for (const message of undelivered) {
     rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
   }
-  return markFinalReplies(rows, options.working);
+  return markEarlierSteers(markFinalReplies(rows, options.working));
+}
+
+function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {
+  const newest = rows.findLastIndex((row) => row.kind === "user" || row.kind === "pending");
+  rows.forEach((row, index) => {
+    if (row.kind !== "user" || row.steer === null || index === newest) return;
+    // A steer that opened its own turn reads as any other message once it isn't the newest.
+    const sentNext = row.steer !== "earlier" && row.steer.kind === "sent-next";
+    rows[index] = { ...row, steer: sentNext ? null : "earlier" };
+  });
+  return rows;
+}
+
+function userSteer(item: ChatUserItem): SteerReceipt | null {
+  return steerReceipt({
+    inputIntent: item.inputIntent,
+    status: item.status,
+    startedAtMs: item.startedAt === null ? null : DateTime.toEpochMillis(item.startedAt),
+    completedAtMs: item.completedAt === null ? null : DateTime.toEpochMillis(item.completedAt),
+    steerUnread: item.steerUnread,
+  });
 }
 
 /**
@@ -194,7 +221,7 @@ function sameFields(a: Fields, b: Fields, same: (x: unknown, y: unknown) => bool
 }
 
 /** Each turn's last reply ends it; while the thread works, its newest turn has not ended. */
-function markFinalReplies(rows: ChatRow[], working: boolean): ReadonlyArray<ChatRow> {
+function markFinalReplies(rows: ChatRow[], working: boolean): ChatRow[] {
   let turnEnded = !working;
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const row = rows[index]!;
@@ -213,7 +240,7 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
   if (options.hasCard(item.type)) return { kind: "card", key: `item:${item.id}`, entry };
   if (item.type === "user_message") {
     return item.text.trim().length > 0 || item.attachments.length > 0
-      ? { kind: "user", key: `msg:${item.messageId}`, entry, item }
+      ? { kind: "user", key: `msg:${item.messageId}`, entry, item, steer: userSteer(item) }
       : null;
   }
   if (item.type === "assistant_message") {

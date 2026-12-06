@@ -14773,6 +14773,7 @@
   "1476035356a7df84": "Queued",
   "b25d77923845242f": [["sender"], ": ", ["message"]],
   "5b8294d5b5bc6b3f": "You",
+  "b9fd6a417424c3be": [["sender"], ": ", ["message"], ". ", ["receipt"]],
   "d0f38c6b06c72e22": [
     ["status"],
     " · ",
@@ -14785,6 +14786,12 @@
       }
     ]
   ],
+  "3ac072a7cae956ed": "Sterowanie",
+  "056f305517eb2506": "Dostarczono",
+  "71ee8527d38c06c8": "Wyświetlono",
+  "0f6ba73e793b3561": ["Wyświetlono przez ", ["agent"]],
+  "2d23185199fb89c5": "Nie dostarczono",
+  "b84b37233ccd1937": "Wysłano jako nową turę",
   "ac0528f71338a957": "Select Text",
   "63bcbc2793efea94": ["In reply to ", ["author"], ": ", ["excerpt"]],
   "763b7afcff6e9a51": "Shows the quoted message",

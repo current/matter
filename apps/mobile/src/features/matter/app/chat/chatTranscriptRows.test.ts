@@ -42,7 +42,10 @@ function base(id: string, second: number) {
   };
 }
 
-const user = (id: string, second: number): OrchestrationV2TurnItem => ({
+const user = (
+  id: string,
+  second: number,
+): Extract<OrchestrationV2TurnItem, { type: "user_message" }> => ({
   ...base(id, second),
   type: "user_message",
   messageId: MessageId.make(`m-${id}`),
@@ -99,6 +102,31 @@ const idle: ChatRowOptions = {
 const running: ChatRowOptions = { ...idle, working: true };
 
 describe("buildChatRows", () => {
+  it("puts a steer's receipt only under the newest message", () => {
+    const steer = (id: string, second: number): OrchestrationV2TurnItem => ({
+      ...user(id, second),
+      inputIntent: "steer",
+    });
+    const steers = (rows: ReturnType<typeof buildChatRows>) =>
+      rows.flatMap((row) => (row.kind === "user" ? [row.steer] : []));
+    const fellThrough: OrchestrationV2TurnItem = {
+      ...user("late", 4),
+      inputIntent: "queued_turn",
+      steerUnread: true,
+    };
+    expect(
+      steers(buildChatRows(entries([user("u", 0), steer("s1", 1), steer("s2", 2)]), [], running)),
+    ).toEqual([null, "earlier", { kind: "delivered" }]);
+    expect(steers(buildChatRows(entries([steer("s", 1), fellThrough]), [], idle))).toEqual([
+      "earlier",
+      { kind: "sent-next" },
+    ]);
+    expect(steers(buildChatRows(entries([fellThrough, user("u", 5)]), [], idle))).toEqual([
+      null,
+      null,
+    ]);
+  });
+
   it("folds a run of work into one group that spans its steps", () => {
     const rows = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),
