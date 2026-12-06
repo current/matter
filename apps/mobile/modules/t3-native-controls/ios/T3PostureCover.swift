@@ -63,7 +63,7 @@ final class T3PostureCover {
     let resized = lastSize != window.bounds.size
     let style = window.traitCollection.userInterfaceStyle
     // Until a cover rises, the screen still shows the last posture's own frame.
-    if view?.superview == nil, let frame = host.snapshotView(afterScreenUpdates: false) {
+    if view?.superview == nil, let frame = lastFrame(of: host, size: lastSize) {
       frame.frame = CGRect(origin: .zero, size: lastSize)
       remember(frame, style: style, for: last)
     }
@@ -102,7 +102,7 @@ final class T3PostureCover {
   /// What the screen shows, filling a window of another size under a blur, as iPadOS covers an app
   /// it resizes: the page keeps its colours, and no layout shows at the wrong size.
   private func frosted(_ host: UIView, from size: CGSize) -> UIView? {
-    guard let frame = host.snapshotView(afterScreenUpdates: false) else { return nil }
+    guard let frame = lastFrame(of: host, size: size) else { return nil }
     let bounds = host.bounds
     let frost = UIView(frame: bounds)
     frost.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -117,6 +117,13 @@ final class T3PostureCover {
     blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     frost.addSubview(blur)
     return frost
+  }
+
+  /// What the screen shows, as the window's last size laid it out. A turn gives the host its new
+  /// bounds before the screen shows them, and a plain snapshot crops the last frame to those.
+  private func lastFrame(of host: UIView, size: CGSize) -> UIView? {
+    host.resizableSnapshotView(
+      from: CGRect(origin: .zero, size: size), afterScreenUpdates: false, withCapInsets: .zero)
   }
 
   private func remember(_ frame: UIView, style: UIUserInterfaceStyle, for posture: String) {
