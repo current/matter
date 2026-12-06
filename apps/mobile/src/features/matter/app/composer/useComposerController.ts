@@ -782,9 +782,12 @@ export function useComposerController(input: {
       controller: voiceInput,
       presentation: voicePresentation,
       dictating,
-      // Shown on every empty draft, as in Sleeve: where there is no speech model, a tap says so.
-      // Hidden while Voice Mode runs here: its Mute sits just above and the mic is already live.
-      showsMic: !hasContent && !voiceHere,
+      // Shown with or without a draft, so the rest of a typed message can be dictated; where there
+      // is no speech model, a tap says so. Hidden while Voice Mode runs here: its Mute sits just
+      // above and the mic is already live.
+      showsMic: !voiceHere,
+      // The tabletop pad offers its large mic only over an empty draft, where a tap types instead.
+      padPrompt: !hasContent && !voiceHere,
       // Another composer is dictating.
       micBusy: voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey,
       error: voiceInput.state.phase === "error" ? voiceInput.state.error : null,
