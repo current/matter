@@ -13,6 +13,7 @@ Upstream's `AGENTS.md` and `docs/internals/` still apply to the code itself.
 ## Fork rules
 
 - Keep fork changes small and in fork-only files (`matter/`) where possible. CI merges the newest upstream nightly at every build, so edits inside busy upstream files become merge conflicts.
+- Keep fork state in idempotently created fork tables or state files so numbered migrations and upstream table definitions stay under upstream ownership.
 - Don't merge upstream into `main` by hand unless a build opens a "Matter: merge conflict" issue.
 - Commit and push finished work to `main` yourself; don't ask Chris first. Run `vp run check:changed` before pushing (it caches each passing step, so a rerun after a fix runs only what failed or changed; `--fix` formats the changed files first; `--fast` skips knip and browser tests while iterating and is not enough before a push); land worktree branches as described under Working in parallel. Only the lead pushes; workers never do. Every push that changes more than Markdown builds and publishes a release.
 - Keep `README.md` current whenever user-visible features, add-ons, or surfaces land (minimal, all-lowercase except the name Matter, zero emoji AI slop — no churn on tiny internal fixes).

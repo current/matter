@@ -1,3 +1,4 @@
+import * as Database from "./MatterBotDatabase.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -106,5 +107,5 @@ it.effect(
       expect(journal).toHaveLength(2);
       expect(journal[0]).toContain("t3-thread://v2/host/thread");
       expect(sends).toEqual(["upkeep:two"]);
-    }).pipe(Effect.provide(Sqlite.layerMemory)),
+    }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );

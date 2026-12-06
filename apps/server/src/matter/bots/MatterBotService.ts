@@ -19,6 +19,7 @@ import * as Folders from "../../project/ManagedProjectFolders.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Store from "./MatterBotStore.ts";
+import * as Database from "./MatterBotDatabase.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
@@ -200,5 +201,5 @@ export class MatterBotService extends Context.Service<
   Effect.Success<typeof make>
 >()("t3/matter/bots/MatterBotService") {}
 export const layer = Layer.effect(MatterBotService, make).pipe(
-  Layer.provide(Layer.merge(Store.layer, Addons.layer)),
+  Layer.provide(Layer.mergeAll(Store.layer, Addons.layer, Database.layer)),
 );

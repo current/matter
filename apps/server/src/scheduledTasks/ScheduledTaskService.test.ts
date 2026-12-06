@@ -1,3 +1,4 @@
+import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeUtil from "node:util";
 
@@ -167,7 +168,9 @@ it.effect("loads only due tasks and skips corrupt due rows without decoding sett
       last_run_status: string;
     }>`SELECT last_run_status FROM scheduled_tasks WHERE task_id = 'running'`;
     assert.equal(running[0]?.last_run_status, "running");
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  }).pipe(
+    Effect.provide(Layer.provideMerge(MatterBotDatabase.layer, SqlitePersistence.layerMemory)),
+  ),
 );
 
 it.effect(

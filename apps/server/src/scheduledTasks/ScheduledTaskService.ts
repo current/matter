@@ -1,3 +1,4 @@
+import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
 import {
   CommandId,
@@ -233,7 +234,7 @@ interface ScheduledTaskRow {
   readonly schedule_json: string;
   readonly project_id: string;
   readonly thread_id: string | null;
-  readonly bot_id: string | null;
+  readonly matter_bot_id: string | null;
   readonly thread_mode: string;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
@@ -427,7 +428,7 @@ const decodeRow = Effect.fnUntraced(
       schedule,
       projectId: row.project_id,
       threadId: row.thread_id,
-      ...(row.bot_id ? { botId: row.bot_id } : {}),
+      ...(row.matter_bot_id ? { botId: row.matter_bot_id } : {}),
       threadMode: row.thread_mode,
       workspaceStrategy,
       modelSelection,
@@ -462,7 +463,7 @@ export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(funct
 ) {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<ScheduledTaskRow>`
-    SELECT * FROM scheduled_tasks
+    SELECT scheduled_tasks.*, ${MatterBotDatabase.routineBotId(sql)} FROM scheduled_tasks
     WHERE enabled = 1 AND next_run_at IS NOT NULL
       AND next_run_at <= ${iso(now)} AND last_run_status <> 'running'
     ORDER BY next_run_at ASC, task_id ASC
@@ -567,7 +568,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
-        bot_id,
+        ${MatterBotDatabase.routineBotId(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -610,7 +611,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
-        bot_id,
+        ${MatterBotDatabase.routineBotId(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -691,8 +692,7 @@ export const layer = Layer.effect(
           schedule_json,
           project_id,
           thread_id,
-          bot_id,
-        thread_mode,
+          thread_mode,
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
@@ -717,7 +717,6 @@ export const layer = Layer.effect(
           ${JSON.stringify(task.schedule)},
           ${task.projectId},
           ${task.threadId},
-          ${task.botId ?? null},
           ${scheduledTaskThreadMode(task)},
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
@@ -750,7 +749,6 @@ export const layer = Layer.effect(
             WHEN excluded.project_id != scheduled_tasks.project_id THEN excluded.thread_id
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
-          bot_id = excluded.bot_id,
           thread_mode = excluded.thread_mode,
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
@@ -781,6 +779,10 @@ export const layer = Layer.effect(
           END
         RETURNING task_id
       `.pipe(
+        Effect.tap((rows) =>
+          rows.length ? MatterBotDatabase.saveRoutineBinding(sql, task) : Effect.void,
+        ),
+        sql.withTransaction,
         Effect.mapError((cause) =>
           taskError("Could not save schedule task.", { taskId: task.id, cause }),
         ),
@@ -2825,4 +2827,4 @@ export const layer = Layer.effect(
       triggerWebhook,
     });
   }),
-);
+).pipe(Layer.provide(MatterBotDatabase.layer));

@@ -1,3 +1,4 @@
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -69,6 +70,7 @@ it.effect(
         Layer.provideMerge(deps),
         Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-thread-" })),
         Layer.provide(NodeServices.layer),
+        Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
       );
       yield* Effect.gen(function* () {
         const bots = yield* Bots.MatterBotService;
