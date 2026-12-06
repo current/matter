@@ -12,6 +12,7 @@ final class VoiceAudioHost {
   private var engine: AVAudioEngine?
   private var observer: NSObjectProtocol?
   private(set) var mic: MicCapture?
+  private var tapped = false
   /// Whether voice processing came up; the simulator and some routes refuse it.
   private(set) var voiceProcessing = false
 
@@ -51,14 +52,17 @@ final class VoiceAudioHost {
         throw VoiceRuntimeError("the microphone reports no audio format")
       }
       let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
-      let sinkNode = AVAudioSinkNode { timestamp, frameCount, list in
-        let ts = timestamp.pointee
-        let hostTime = ts.mFlags.contains(.hostTimeValid) ? ts.mHostTime : mach_absolute_time()
-        micCapture.receive(list, frames: Int(frameCount), hostTime: hostTime)
-        return noErr
+      // A tap, as dictation reads the mic: on the Duo a sink node on the voice-processed input
+      // started without error and never heard a word.
+      input.installTap(onBus: 0, bufferSize: 480, format: format) { buffer, when in
+        micCapture.receive(
+          buffer.audioBufferList, frames: Int(buffer.frameLength),
+          hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
       }
-      engine.attach(sinkNode)
-      engine.connect(input, to: sinkNode, format: format)
+      tapped = true
+      NSLog(
+        "matter-voice: mic %.0f Hz, %d ch, voice processing %@", format.sampleRate, format.channelCount,
+        voiceProcessing ? "on" : "off")
       capture = micCapture
     }
     let playback = self.playback
@@ -96,6 +100,8 @@ final class VoiceAudioHost {
     mic = nil
     if let observer { NotificationCenter.default.removeObserver(observer) }
     observer = nil
+    if tapped { engine?.inputNode.removeTap(onBus: 0) }
+    tapped = false
     engine?.stop()
     engine = nil
   }

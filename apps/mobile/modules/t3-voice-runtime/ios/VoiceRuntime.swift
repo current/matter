@@ -242,6 +242,10 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     startEventThread(current)
     startLevelTimer(current)
     emitRoute()
+    queue.asyncAfter(deadline: .now() + 3) { [weak self] in
+      guard let self, self.session === current, current.micReadyMs == nil else { return }
+      NSLog("matter-voice: no mic frames 3 s after start")
+    }
   }
 
   private func stopLocked(reason: String) {
