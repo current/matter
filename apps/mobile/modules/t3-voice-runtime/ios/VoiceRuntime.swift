@@ -213,6 +213,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         withMic: current.options.inject == nil, requestedAt: requestedAt,
         silentOutput: current.options.silentOutput, voiceProcessing: !lastAttempt)
       if lastAttempt { captureError("started without voice processing after the route gave no format") }
+      watchMic(current, host)
       started()
     } catch {
       guard attempt < Self.hostRetryDelaysMs.count else {
@@ -225,6 +226,24 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         try? AVAudioSession.sharedInstance().setActive(true)
         self.startHost(
           current, host, requestedAt: Clock.epochMs(), failure: failure, attempt: attempt + 1, started: started)
+      }
+    }
+  }
+
+  /// The mic reads through a sink node for its small buffers; if it hears nothing within a
+  /// second (the Duo's voice-processed input once gave a sink node no frames), it moves to a tap.
+  private func watchMic(_ current: Session, _ host: VoiceAudioHost) {
+    guard !host.usingTap, host.mic != nil else { return }
+    queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+      guard let self, self.session === current, current.host === host, host.isRunning, !host.usingTap,
+        let mic = host.mic, !mic.heard.load(ordering: .relaxed)
+      else { return }
+      NSLog("matter-voice: sink node heard nothing in 1 s, reading the mic through a tap")
+      do {
+        try host.fallBackToTap(requestedAt: Clock.epochMs())
+        self.emitRoute()
+      } catch {
+        self.restartHost(current, host, attempt: 0)
       }
     }
   }
@@ -349,6 +368,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     guard session === current, current.host === host, !host.isRunning else { return }
     do {
       try host.restart(requestedAt: Clock.epochMs())
+      watchMic(current, host)
       emitRoute()
     } catch {
       guard attempt < Self.hostRetryDelaysMs.count else {
@@ -414,7 +434,20 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       for frame in current.pendingMic { webSocketTask.send(.data(frame)) { _ in } }
       current.pendingMic.removeAll()
       self.setStatus(current, "listening")
+      self.pingLoop(current, webSocketTask)
     }
+  }
+
+  /// Latency trace: the socket's round trip every 5 s, so a turn's network share can be told
+  /// apart from the clocks' offset. The server answers WebSocket pings itself.
+  private func pingLoop(_ current: Session, _ socket: URLSessionWebSocketTask) {
+    guard session === current, !current.closed else { return }
+    let sentAt = Clock.epochMs()
+    socket.sendPing { [weak self] error in
+      guard let self, error == nil else { return }
+      self.trace("socket-rtt", String(format: "%.0f ms", Clock.epochMs() - sentAt))
+    }
+    queue.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pingLoop(current, socket) }
   }
 
   func urlSession(
