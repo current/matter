@@ -3,6 +3,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import {
   use,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,7 +24,11 @@ import Animated, {
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
+  Easing,
+  ReduceMotion,
   useSharedValue,
+  withTiming,
+  type WithTimingConfig,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -53,6 +58,7 @@ import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/Tabletop
 import { useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
+import { withSteadyClock } from "../ui/steadyClock";
 import { selectionHaptic } from "../ui/haptics";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -106,7 +112,7 @@ export function MatterDrawer() {
   const mode = overlay ? "overlay" : chrome.sidebarMode;
   // A foldable pinned sidebar keeps its column and rail mounted, never showing both: unfolding, the
   // column rides the page's edge in over the rail; folding, the reverse. Under Reduce Motion the
-  // page's edge moves at once, and the column comes and goes with it.
+  // page's edge moves at once, and the column cross-fades in place.
   const fold =
     chrome.menu?.kind === "sidebar" && (mode === "rail" || mode === "column") ? chrome.menu : null;
   const foldable = fold !== null;
@@ -120,9 +126,16 @@ export function MatterDrawer() {
   // The column covers the rail, which never fades, so its glass stays whole. Folding, the column's
   // rows fade out while its ground still covers the rail, then the bare ground fades over the
   // rail's glyphs as the spring settles, so the two never show at once; unfolding, the reverse.
+  // Under Reduce Motion the page's edge moves at once and the column cross-fades over the rail.
+  const reducedShown = useSharedValue(folding ? 0 : 1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cross-fade runs on the UI thread, started by the fold this render shows
+  useEffect(() => {
+    const to = folding ? 0 : 1;
+    reducedShown.set(foldReduced ? withSteadyClock(withTiming(to, SIDEBAR_CROSSFADE)) : to);
+  }, [reducedShown, folding, foldReduced]);
   const columnFade = useAnimatedStyle(() => {
     if (!foldable) return { opacity: 1, transform: [{ translateX: 0 }] };
-    if (foldReduced) return { opacity: folding ? 0 : 1, transform: [{ translateX: 0 }] };
+    if (foldReduced) return { opacity: reducedShown.get(), transform: [{ translateX: 0 }] };
     const at = foldOffset.get();
     return {
       opacity: Math.min(1, at / FOLD_FADE),
@@ -140,7 +153,13 @@ export function MatterDrawer() {
   useAnimatedReaction(
     () =>
       !foldable ||
-      (foldReduced ? !folding : folding ? foldOffset.get() > 0 : foldOffset.get() >= 3 * FOLD_FADE),
+      (foldReduced
+        ? folding
+          ? reducedShown.get() > 0
+          : reducedShown.get() >= 1
+        : folding
+          ? foldOffset.get() > 0
+          : foldOffset.get() >= 3 * FOLD_FADE),
     (now, before) => {
       if (now !== before) runOnJS(setColumnWhole)(now);
     },
@@ -732,6 +751,13 @@ function useRailFoot(safeBottom: number): number {
     ? inset
     : Math.max(8, safeBottom);
 }
+
+/** Reduce Motion's fold: the column cross-fades over the rail. It plays under Reduce Motion. */
+const SIDEBAR_CROSSFADE = {
+  duration: 220,
+  easing: Easing.inOut(Easing.quad),
+  reduceMotion: ReduceMotion.Never,
+} satisfies WithTimingConfig;
 
 /** How far the folding column slides while its bare ground fades; its rows fade over twice that. */
 const FOLD_FADE = 32;
