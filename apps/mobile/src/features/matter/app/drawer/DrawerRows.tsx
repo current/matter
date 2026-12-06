@@ -161,6 +161,7 @@ export function SidebarSectionHeader(props: {
   readonly onToggle?: () => void;
   readonly trailing?: ReactNode;
 }) {
+  const gt = useGT();
   const scale = useMatterGlyphScale();
   const content = (
     <>
@@ -197,6 +198,8 @@ export function SidebarSectionHeader(props: {
       accessibilityRole="button"
       accessibilityLabel={props.title}
       accessibilityState={{ expanded: props.open ?? false }}
+      // React Native names only the open state.
+      accessibilityValue={props.open ? undefined : { text: gt`collapsed` }}
       onPress={props.onToggle}
       style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
     >

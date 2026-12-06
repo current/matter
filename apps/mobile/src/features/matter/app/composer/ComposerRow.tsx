@@ -249,8 +249,9 @@ export function ComposerCompactChip(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: props.compacts, disabled: props.disabled }}
+      accessibilityState={{ disabled: props.disabled }}
       accessibilityLabel={gt`Context: ${{ tokens: props.tokens }} used`}
+      accessibilityValue={props.compacts ? { text: gt`Compacts before sending` } : undefined}
       accessibilityHint={
         props.compacts
           ? gt`Keeps the full history with your next message instead of compacting it`
