@@ -96,6 +96,10 @@ import {
   MatterDesignToolkit,
 } from "./toolkits/matterDesign/tools.ts";
 import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
+import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
+import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
+import * as AddonConfigService from "../bots/AddonConfigService.ts";
+import * as BotsPlatformService from "../bots/BotsPlatformService.ts";
 import * as MatterTasksHandlers from "./toolkits/matterTasks/handlers.ts";
 import * as MatterTasksService from "../matter/tasks/MatterTasksService.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -2008,6 +2012,20 @@ const layerMatterDesignToolkit = Layer.mergeAll(
   ),
 );
 
+/**
+ * Matter's grok-bot add-on tools. Outside layerTools: they are listed only while the add-on is
+ * on, so they cost no context otherwise.
+ */
+const layerGrokBotToolkit = toolkitRegistration(GrokBotToolkit, GrokBotHandlers.layer).pipe(
+  Layer.provide(
+    McpServer.visibility(
+      Effect.gen(function* () {
+        return GrokBotHandlers.toolListCheck(yield* AddonConfigService.AddonConfigService);
+      }),
+    ).layer,
+  ),
+);
+
 export const layer = layerMcpTransport(
   Layer.mergeAll(
     layerTools,
@@ -2019,5 +2037,7 @@ export const layer = layerMcpTransport(
     toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
       Layer.provide(MatterTasksService.layer),
     ),
+    // The same platform the /api/mattr/bots routes start providers on, by layer memoization.
+    layerGrokBotToolkit.pipe(Layer.provide(BotsPlatformService.layerWithConfig)),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );

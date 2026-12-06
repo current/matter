@@ -73,6 +73,7 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
+import { GrokBotToolkit } from "../../apps/server/src/mcp/toolkits/grokBot/tools.ts";
 import { matterDesignPrimer } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import {
   MatterDesignImageToolkit,
@@ -370,6 +371,8 @@ export const McpToolUseCase = Schema.Struct({
     forge: Schema.optional(Schema.Boolean),
     /** The Matter Design add-on is on: T3 lists the design_* tools and appends their primer. */
     matterDesign: Schema.optional(Schema.Boolean),
+    /** The Grok Bot add-on is on: T3 lists the grok_bot_* tools. */
+    grokBot: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -538,9 +541,11 @@ const designSourceTools: ReadonlyArray<Tool.Any> = [
       .map((tool) => [tool.name, tool]),
   ).values(),
 ];
+// Grok Bot's tools, listed only while its add-on is on (`setup.grokBot`).
+const grokBotSourceTools: ReadonlyArray<Tool.Any> = Object.values(GrokBotToolkit.tools);
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
-  [...t3SourceTools, ...designSourceTools].map((tool) => [
+  [...t3SourceTools, ...designSourceTools, ...grokBotSourceTools].map((tool) => [
     tool.name,
     Schema.decodeUnknownOption(
       Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
@@ -554,6 +559,7 @@ const toApiTool = (tool: Tool.Any): ApiTool => ({
 });
 const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map(toApiTool);
 const designTools: ReadonlyArray<ApiTool> = designSourceTools.map(toApiTool);
+const grokBotTools: ReadonlyArray<ApiTool> = grokBotSourceTools.map(toApiTool);
 // Matter's Tasks board is always on, so every session gets its note, as MatterTasksService adds it.
 setMatterTasksInstructions(true);
 /** Matter appends the add-on's primer to a session's runtime instructions while it is on. */
@@ -631,8 +637,13 @@ const visibleT3Tools = (options: {
   readonly agentFeedback?: Contracts.AgentFeedbackMode;
   readonly arm?: Arm;
   readonly design?: boolean;
+  readonly grokBot?: boolean;
 }) =>
-  [...t3Tools, ...(options.design === true ? designTools : [])].filter(
+  [
+    ...t3Tools,
+    ...(options.design === true ? designTools : []),
+    ...(options.grokBot === true ? grokBotTools : []),
+  ].filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
       (options.links === true || !hiddenWhileLinksOff.has(tool.name)) &&
@@ -771,6 +782,8 @@ export const buildBase = (
     readonly arm?: Arm;
     /** The Matter Design add-on is on: its tools are listed and its primer appended. */
     readonly design?: boolean;
+    /** The Grok Bot add-on is on: its tools are listed. */
+    readonly grokBot?: boolean;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -876,6 +889,8 @@ const buildCodexBase = (
     readonly arm?: Arm;
     /** The Matter Design add-on is on: its tools are listed and its primer appended. */
     readonly design?: boolean;
+    /** The Grok Bot add-on is on: its tools are listed. */
+    readonly grokBot?: boolean;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -3392,6 +3407,7 @@ const main = Effect.gen(function* () {
     forge: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = "off",
     design = false,
+    grokBot = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3408,6 +3424,7 @@ const main = Effect.gen(function* () {
               agentFeedback,
               arm: flags.arm,
               design,
+              grokBot,
             }),
           ),
         )
@@ -3425,6 +3442,7 @@ const main = Effect.gen(function* () {
               agentFeedback,
               arm: flags.arm,
               design,
+              grokBot,
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3435,21 +3453,15 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}:${setup.grokBot === true}`;
   const base = yield* buildFor("top", true, true, false, true);
-  const bases = new Map<string, Base>([["top:true:true:false:true:off:false", base]]);
+  const bases = new Map<string, Base>([["top:true:true:false:true:off:false:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", device, browser, links, forge, feedback, design] = key.split(":") as [
-      McpToolUseCase["setup"]["role"],
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
+    const [role = "top", device, browser, links, forge, feedback, design, grokBot] = key.split(
+      ":",
+    ) as [McpToolUseCase["setup"]["role"], string, string, string, string, string, string, string];
     bases.set(
       key,
       yield* buildFor(
@@ -3460,6 +3472,7 @@ const main = Effect.gen(function* () {
         forge === "true",
         feedback as Contracts.AgentFeedbackMode,
         design === "true",
+        grokBot === "true",
       ),
     );
   }

@@ -330,6 +330,20 @@ describe("BotsPlatformService", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+  it.effect("settle answers an enable with the provider's first real status", () =>
+    Effect.gen(function* () {
+      const platform = yield* BotsPlatformService.BotsPlatformService;
+      const config = yield* AddonConfigService.AddonConfigService;
+      const { adapter } = makeFakeAdapter();
+      yield* platform.register(adapter);
+      yield* config.setEnabled({ id: "grok-bot", enabled: true, source: "user" });
+      assert.deepStrictEqual(yield* platform.settle("grok-bot"), { kind: "connected" });
+      yield* config.setEnabled({ id: "grok-bot", enabled: false, source: "user" });
+      assert.deepStrictEqual(yield* platform.settle("grok-bot"), { kind: "disabled" });
+      assert.strictEqual(yield* platform.settle("claude-cloud"), null);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
   it("caps backoff at five minutes", () => {
     assert.strictEqual(BotsPlatformService.backoffMs(30_000, 0), 30_000);
     assert.strictEqual(BotsPlatformService.backoffMs(30_000, 1), 60_000);
