@@ -6,6 +6,7 @@ import type { ComposerEditorHandle } from "../../../../components/ComposerEditor
 import { NewTaskFlowProvider } from "../../../threads/new-task-flow-provider";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useMatterComposerPrediction } from "../../predictions/useMatterComposerPrediction";
+import { VoiceChatStage } from "../voice/VoiceChatStage";
 import { ComposerCard } from "./ComposerCard";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
@@ -121,16 +122,24 @@ function ThreadComposerBody(
     onSelectionChange: controller.composerMenu.onSelectionChange,
   });
   return (
-    <ComposerCard
-      controller={controller}
-      editorRef={editorRef}
-      readOnly={props.readOnly}
-      hidden={props.hidden}
-      prediction={prediction}
-      replyKey={thread.threadKey}
-      autoFocus={autoFocus}
-      grow={props.grow === true}
-    />
+    <>
+      {props.hidden ? null : (
+        <VoiceChatStage
+          environmentId={String(props.environmentId)}
+          threadId={String(props.threadId)}
+        />
+      )}
+      <ComposerCard
+        controller={controller}
+        editorRef={editorRef}
+        readOnly={props.readOnly}
+        hidden={props.hidden}
+        prediction={prediction}
+        replyKey={thread.threadKey}
+        autoFocus={autoFocus}
+        grow={props.grow === true}
+      />
+    </>
   );
 }
 

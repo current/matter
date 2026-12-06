@@ -40,6 +40,7 @@ import type { VoiceGrant } from "../../../../../voice-input/voiceGrantStorage";
 import { useMatterNavigation, type SettingsStackParamList } from "../../../navigation/matterRoutes";
 import { selectionHaptic } from "../../../ui/haptics";
 import { MRow, MSection, MSwitchRow } from "../../../ui/MList";
+import { VoiceModeSettingsSection } from "../../../voice/VoiceModeSettings";
 import { MGroupedScreen } from "../../../ui/MScreen";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
@@ -222,6 +223,7 @@ export function VoiceScreen() {
           />
         </MSection>
       ) : null}
+      <VoiceModeSettingsSection />
       <MSection
         header={gt`Sound Cues`}
         footer={

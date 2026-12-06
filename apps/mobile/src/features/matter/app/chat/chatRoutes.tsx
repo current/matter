@@ -19,6 +19,8 @@ import { ThreadGuestShareSheet } from "../../../threads/ThreadGuestShareSheet";
 import { ThreadHandoffSheet } from "../../../threads/ThreadHandoffSheet";
 import { ThreadPullRequestsSheet } from "../../../threads/ThreadPullRequestsSheet";
 import { ThreadQueueSheet } from "../../../threads/ThreadQueueControl";
+import { VoiceScreen } from "../voice/VoiceScreen";
+import { voiceModeSupported } from "../voice/voiceModeStore";
 import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettingsSheet";
 
 /**
@@ -104,8 +106,13 @@ export const CHAT_ROUTES = [
     component: BrowserPreviewRouteScreen,
     options: immersiveRoute({ fullWidth: true }),
   },
-  // The composer's voice button opens it.
-  { name: "MatterVoiceMode", component: MatterVoiceModeScreen, options: immersiveRoute() },
+  // The composer's voice button opens it where there is no chat to run in (Home); a build without
+  // the native voice runtime keeps the classic screen.
+  {
+    name: "MatterVoiceMode",
+    component: voiceModeSupported ? VoiceScreen : MatterVoiceModeScreen,
+    options: immersiveRoute(),
+  },
 ] as const satisfies ReadonlyArray<{
   readonly name: keyof ReactNavigation.RootParamList;
   readonly component: ComponentType<never>;

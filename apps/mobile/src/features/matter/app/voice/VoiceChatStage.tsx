@@ -1,0 +1,111 @@
+import { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
+
+import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
+import {
+  VoiceCaption,
+  VoiceEndButton,
+  VoiceMuteButton,
+  VoiceStateLine,
+  voiceOrbStill,
+} from "./VoiceControls";
+import { matterNavigationRef } from "../navigation/matterLinking";
+import { VoiceOrb } from "./VoiceOrb";
+import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
+import {
+  endVoiceMode,
+  getVoiceModeSnapshot,
+  useVoiceMode,
+  useVoiceModeInChat,
+} from "./voiceModeStore";
+
+const ORB_BOX = 112;
+const CONTROL = 52;
+
+/**
+ * Voice Mode in its chat: the orb sits over the composer, with Mute and End beside it, and the
+ * words of the moment under it. The composer below stays usable for typing.
+ */
+export function VoiceChatStage(props: {
+  readonly environmentId: string | null;
+  readonly threadId: string | null;
+}) {
+  const here = useVoiceModeInChat(props.environmentId, props.threadId);
+  if (!here) return null;
+  return <Stage threadId={props.threadId} />;
+}
+
+/** Chats hosting the session's stage right now; leaving the last one ends the session. */
+let hosts = 0;
+
+function Stage(props: { readonly threadId: string | null }) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the chat must close the mic, or it would listen with nothing on screen to end it
+  useEffect(() => {
+    hosts += 1;
+    return () => {
+      hosts -= 1;
+      // A tick later, so a remount (or the same chat moving to another layout) keeps it.
+      setTimeout(() => {
+        const { runtime, scope } = getVoiceModeSnapshot();
+        if (hosts === 0 && runtime.open && scope?.threadId === props.threadId) endVoiceMode();
+      }, 0);
+    };
+  }, [props.threadId]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat pushed over this one, or a drawer section in Home's place, keeps it mounted underneath, so the mic would listen with nothing of the session on screen
+  useEffect(
+    () =>
+      matterNavigationRef.addListener("state", () => {
+        if (!chatCovered(props.threadId)) return;
+        if (getVoiceModeSnapshot().scope?.threadId === props.threadId) endVoiceMode();
+      }),
+    [props.threadId],
+  );
+  return <StageBody />;
+}
+
+/** Another chat, or a shell section other than Home, now fills the screen; sheets don't count. */
+function chatCovered(threadId: string | null): boolean {
+  const root = matterNavigationRef.getRootState();
+  const top = root?.routes[root.index];
+  if (top?.name === "Chat") {
+    return (top.params as { readonly threadId?: string } | undefined)?.threadId !== threadId;
+  }
+  if (top?.name !== "Main" || !top.state) return false;
+  const section = top.state.routes[top.state.index ?? 0];
+  return section !== undefined && section.name !== "HomeTab";
+}
+
+function StageBody() {
+  const snapshot = useVoiceMode();
+  const style = useVoiceOrbStyle();
+  const reduced = useReducedMotion();
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(260)}
+      exiting={reduced ? undefined : FadeOut.duration(180)}
+      style={styles.stage}
+    >
+      <View style={styles.row}>
+        <VoiceMuteButton muted={snapshot.runtime.muted} size={CONTROL} />
+        <VoiceOrb
+          style={style}
+          state={voiceOrbState(snapshot.view)}
+          size={ORB_BOX}
+          still={voiceOrbStill(snapshot)}
+        />
+        <VoiceEndButton size={CONTROL} />
+      </View>
+      <View style={styles.words}>
+        <VoiceStateLine snapshot={snapshot} room={0} />
+        <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: { paddingHorizontal: 20, paddingBottom: 8, gap: 2 },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  words: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+});

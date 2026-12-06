@@ -259,6 +259,10 @@
       "types": "./src/matter/commandInk.ts",
       "default": "./src/matter/commandInk.ts"
     },
+    "./matter/voice-runtime": {
+      "types": "./src/matter/voiceRuntime.ts",
+      "default": "./src/matter/voiceRuntime.ts"
+    },
     "./matter/whisper": {
       "types": "./src/matter/whisper.ts",
       "default": "./src/matter/whisper.ts"

@@ -62,6 +62,7 @@ import { resolveComposerSendPresentation } from "../../../threads/composerSendPr
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useComposerCommandMenu } from "../../../threads/use-composer-command-menu";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
+import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
 import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
@@ -487,7 +488,12 @@ export function useComposerController(input: {
   const resume = thread?.resume ?? null;
   const showStop = !hasContent && (thread?.canStop ?? false) && queuedEdit === null;
   const showResume = !hasContent && !showStop && queuedEdit === null && resume !== null;
-  const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false);
+  const voiceHere = useVoiceModeInChat(
+    environmentId === null ? null : String(environmentId),
+    source.threadId === null ? null : String(source.threadId),
+  );
+  // While Voice Mode runs in this chat, its End replaces the circle's voice button.
+  const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false) && !voiceHere;
   const holdingSend = awaitingRun && !showStop;
   // From the tap, and once the draft has left until the run is reported: the send is in flight.
   const sending = dispatching || (holdingSend && !hasContent);
@@ -498,6 +504,20 @@ export function useComposerController(input: {
 
   const openVoiceMode = () => {
     Keyboard.dismiss();
+    // In a chat, Voice Mode runs in the chat's composer; with no chat, it takes the screen.
+    if (
+      voiceModeSupported &&
+      thread !== null &&
+      source.threadId !== null &&
+      environmentId !== null
+    ) {
+      startVoiceMode({
+        environmentId,
+        threadId: String(source.threadId),
+        title: source.title,
+      });
+      return;
+    }
     navigation.navigate(
       ...((thread === null || source.threadId === null || environmentId === null
         ? ["MatterVoiceMode"]
@@ -753,7 +773,8 @@ export function useComposerController(input: {
       presentation: voicePresentation,
       dictating,
       // Shown on every empty draft, as in Sleeve: where there is no speech model, a tap says so.
-      showsMic: !hasContent,
+      // Hidden while Voice Mode runs here: its Mute sits just above and the mic is already live.
+      showsMic: !hasContent && !voiceHere,
       // Another composer is dictating.
       micBusy: voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey,
       error: voiceInput.state.phase === "error" ? voiceInput.state.error : null,
