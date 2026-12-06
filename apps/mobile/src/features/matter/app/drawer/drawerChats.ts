@@ -90,9 +90,9 @@ export function projectFold(projectKey: string | null): string {
 
 /**
  * The drawer's chats: Pinned (foldable), then Recents in the Timeline's order. Once two chats
- * share a project, Recents files them under their projects, each led by its most pressing chat
- * and folding on its own, as Files does its locations. Snoozed and archived chats stay out; they
- * come back by themselves or through Search.
+ * share a project, each project with two or more is filed under its header, folding on its own as
+ * Files does its locations; a project's only chat stays a plain row in its place. Snoozed and
+ * archived chats stay out; they come back by themselves or through Search.
  */
 export function buildDrawerChats(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
@@ -172,10 +172,14 @@ export function buildDrawerChats(input: {
       ...recents.flatMap((item) => rows(item, false, false)),
     ];
   }
+  const leadsAlone = [...projects.values()][0]!.length < 2;
   return [
     ...pinnedEntries,
+    // A lone chat leading Recents would otherwise sit under Pinned with no header of its own.
+    ...(leadsAlone ? [{ type: "recents", key: "recents" } as const] : []),
     ...[...projects].flatMap(([fold, chats]): ReadonlyArray<DrawerChatsEntry> => {
       const first = chats[0]!;
+      if (chats.length < 2) return rows(first, false, false);
       return [
         {
           type: "project",
