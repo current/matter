@@ -132,7 +132,9 @@ export function PhoneCallSheet() {
 function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
   const navigation = useMatterNavigation();
   const standing = useStandingWords();
-  const quietInk = useComposerQuietInk();
+  // Label ink, not the quiet grey: the transcript scrolls under the bar's material, which lightens
+  // or darkens behind the subtitle, and grey drops under 4.5:1 there. Size keeps it under the title.
+  const ink = MatterColors.label;
   // The bar's title stays 17pt at every text size; its subtitle grows a little with the text and
   // stays under it, so where the call stands and its timer still fit beside Done.
   const size = Math.round(12 * Math.min(useWindowDimensions().fontScale, 1.2));
@@ -150,9 +152,9 @@ function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerSubtitle: subtitle,
-      headerSubtitleStyle: { fontSize: size, color: quietInk },
+      headerSubtitleStyle: { fontSize: size, color: ink },
     } as NativeStackNavigationOptions);
-  }, [navigation, subtitle, size, quietInk]);
+  }, [navigation, subtitle, size, ink]);
   return null;
 }
 

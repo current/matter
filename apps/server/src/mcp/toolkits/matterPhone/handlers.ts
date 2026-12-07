@@ -150,7 +150,7 @@ export const layer = Access.toLayer(MatterPhoneToolkit, {
   phone_call_hangup: Access.actsAsCaller(({ callId }) =>
     Effect.gen(function* () {
       const { phone, call } = yield* ownCall(callId);
-      return state(yield* phone.hangup(call.id).pipe(Effect.mapError(toFailure)));
+      return state(yield* phone.hangup(call.id, "agent").pipe(Effect.mapError(toFailure)));
     }),
   ),
 });

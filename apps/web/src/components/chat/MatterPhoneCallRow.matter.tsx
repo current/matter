@@ -57,7 +57,7 @@ export function usePhoneCallStatusText(call: PhoneCall): string {
         case "ringing":
           return gt`Ringing your phone`;
         case "answered":
-          return gt`On your phone`;
+          return gt`Connected to your phone`;
         case "no-answer":
           return gt`Phone not answered`;
         case "failed":

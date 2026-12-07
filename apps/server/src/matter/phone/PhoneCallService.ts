@@ -148,8 +148,10 @@ interface LiveCall {
   legSid: string | null;
   /** Wakes the wait for a leg's callback that trails the call's own end. */
   legSettled: (() => void) | null;
-  /** The user ended the call from Matter, and the provider took the request. */
-  hungUp: boolean;
+  /** Take over's redirect, while the provider hasn't answered it: the call's end waits on it. */
+  takingOver: Promise<PhoneError | null> | null;
+  /** Who ended the call from Matter, once the provider took the request. */
+  hungUp: "user" | "agent" | null;
   /** A Hang up still with the provider: the call's end waits on it to know who ended it. */
   hangingUp: Promise<PhoneError | null> | null;
   ended: { summary: string; outcome: PhoneCallOutcome } | null;
@@ -225,9 +227,14 @@ function settingsFromConfig(config: Record<string, unknown>): PhoneSettings {
 
 // How long a call that ended while the user's phone rang waits for the leg's own callback.
 const LEG_GRACE_MS = 15_000;
+// How long one ask of the provider about that leg may take.
+const LEG_LOOKUP_MS = 5_000;
+// How far back a restart still asks the provider about a transfer left unsettled.
+const UNSETTLED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // The lines hangup and the transfer callbacks add to a transcript.
 const HUNG_UP_LINE = "You hung up.";
+const AGENT_HUNG_UP_LINE = "The agent hung up.";
 // "Answered" is the provider's word for the leg being picked up: by the user, or by their voicemail.
 const TRANSFER_LINES: Record<Exclude<PhoneTransferState, "ringing">, string> = {
   answered: "Your phone picked up.",
@@ -317,7 +324,8 @@ export class PhoneCallService extends Context.Service<
     }) => Effect.Effect<ReadonlyArray<PhoneCall>>;
     readonly get: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
     readonly instruct: (id: string, text: string) => Effect.Effect<PhoneCall, PhoneError>;
-    readonly hangup: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
+    /** `by`: the user from a client (the default), or the agent through its tool. */
+    readonly hangup: (id: string, by?: "user" | "agent") => Effect.Effect<PhoneCall, PhoneError>;
     readonly takeOver: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
     readonly recording: (id: string) => Effect.Effect<Response, PhoneError>;
     readonly events: Stream.Stream<PhoneCallEvent>;
@@ -363,11 +371,18 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   for (let i = 0; i < stored.length; i++) {
     const call = stored[i]!;
     // Before `endedBy` existed, the transcript's last line was the only sign the user hung up.
-    if (call.outcome === "partial" && call.transcript.at(-1)?.text === HUNG_UP_LINE)
+    const last = call.transcript.at(-1);
+    if (call.outcome === "partial" && last?.speaker === "system" && last.text === HUNG_UP_LINE)
       stored[i] = { ...call, endedBy: "user" };
+    // Any transfer left ringing, by a restart mid-call or one during the wait for its leg.
+    if (
+      call.transfer?.state === "ringing" &&
+      call.callSid &&
+      Date.now() - Date.parse(call.createdAt) < UNSETTLED_MAX_AGE_MS
+    )
+      unsettled.push(call.id);
     if (call.status === "taken-over") {
       // Handed to the user's phone, where it carries on without Matter: not a failure.
-      if (call.transfer?.state === "ringing" && call.callSid) unsettled.push(call.id);
       stored[i] = {
         ...call,
         status: "completed",
@@ -607,7 +622,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     log("transfer", { callId: entry.call.id, state });
     update(entry, {
       transfer: { ...transfer, state },
-      ...(entry.finalized && !entry.ended ? { summary: TRANSFER_SUMMARIES[state] } : {}),
+      // A filed call's canned summary follows its transfer; one not yet filed gets it when it is.
+      ...(entry.call.outcome !== null && !entry.ended
+        ? { summary: TRANSFER_SUMMARIES[state] }
+        : {}),
     });
     addLine(entry, "system", TRANSFER_LINES[state]);
     // Saved as it changes: a restart mid-call keeps what the transfer came to.
@@ -623,7 +641,11 @@ const make = Effect.fn("PhoneCallService.make")(function* (
    */
   const settleLeg = async (entry: LiveCall) => {
     const ask = async () => {
-      const leg = await entry.client.dialedCallStatus(entry.callSid!).catch(() => null);
+      // Bounded, so a provider that stalls can't hold the listener open or the result back.
+      const leg = await Promise.race([
+        entry.client.dialedCallStatus(entry.callSid!).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(resolve, LEG_LOOKUP_MS, null).unref()),
+      ]);
       const state = leg === null ? null : transferStateFor(leg);
       if (state) settleTransfer(entry, state);
     };
@@ -747,10 +769,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     entry.closeMedia?.();
     live.delete(entry.call.id);
     byToken.delete(entry.token);
-    if (entry.call.transfer?.state === "ringing" && entry.callSid)
+    // The token stays good for the leg's callback: while a transfer rings, and while Take
+    // over's redirect is still out (the call can end before the provider answers it).
+    if (entry.callSid && (entry.call.transfer?.state === "ringing" || entry.takingOver))
       awaitingLeg.set(entry.token, entry);
-    // A Hang up the provider hasn't answered yet says who ended the call: wait for it.
-    if (entry.hangingUp) void entry.hangingUp.then(() => conclude(entry));
+    // A Hang up or Take over the provider hasn't answered yet decides how the call is filed.
+    const pending = [entry.hangingUp, entry.takingOver].filter((p) => p !== null);
+    if (pending.length > 0) void Promise.all(pending).then(() => conclude(entry));
     else conclude(entry);
   };
 
@@ -763,7 +788,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         providerStatus: entry.providerStatus,
         answered: entry.call.answeredAt !== null,
         tookOver: entry.tookOver,
-        hungUp: entry.hungUp,
+        hungUp: entry.hungUp !== null,
       });
     // Someone hung up before end_call: the transcript gets a written summary below.
     const needsSummary =
@@ -775,7 +800,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const cannedSummary = entry.tookOver
       ? TRANSFER_SUMMARIES[entry.call.transfer?.state ?? "ringing"]
       : entry.hungUp && entry.call.answeredAt === null
-        ? "You hung up before anyone answered."
+        ? entry.hungUp === "user"
+          ? "You hung up before anyone answered."
+          : "The agent hung up before anyone answered."
         : status === "failed" && entry.call.answeredAt === null
           ? "The call couldn't be connected."
           : entry.call.answeredAt === null
@@ -787,7 +814,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       endedAt: entry.call.endedAt ?? new Date().toISOString(),
       pendingQuestion: null,
       summary: needsSummary ? null : (entry.ended?.summary ?? entry.call.summary ?? cannedSummary),
-      ...(entry.hungUp ? { endedBy: "user" as const } : {}),
+      ...(entry.hungUp === "user" ? { endedBy: "user" as const } : {}),
     });
     persist();
     const finish = async () => {
@@ -798,7 +825,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           entry,
           written === null
             ? { summary: cannedSummary }
-            : entry.hungUp
+            : entry.hungUp === "user"
               ? { summary: written.summary }
               : written,
         );
@@ -816,8 +843,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         if (saved) update(entry, { hasRecording: true });
       }
       if (awaitingLeg.has(entry.token)) {
-        persist();
-        await settleLeg(entry);
+        if (entry.call.transfer?.state === "ringing") {
+          persist();
+          await settleLeg(entry);
+        } else awaitingLeg.delete(entry.token);
       }
       persist();
       if (entry.call.threadId)
@@ -1266,7 +1295,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       earlyLeg: null,
       legSid: null,
       legSettled: null,
-      hungUp: false,
+      takingOver: null,
+      hungUp: null,
       hangingUp: null,
       ended: null,
       finalized: false,
@@ -1298,6 +1328,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     );
     entry.callSid = created.sid;
     update(entry, { callSid: created.sid });
+    if (entry.finalized) {
+      // Hung up before the provider returned the call: it is dialing all the same, so end it.
+      void client.hangupCall(created.sid).catch(() => undefined);
+      persist();
+      return publicCall(entry.call);
+    }
     entry.timeLimit = setTimeout(
       () => {
         addLine(entry, "system", `Hung up at the ${settings.maxMinutes}-minute limit.`);
@@ -1337,13 +1373,16 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     return publicCall(entry.call);
   });
 
-  const hangup = Effect.fn("PhoneCallService.hangup")(function* (id: string) {
+  const hangup = Effect.fn("PhoneCallService.hangup")(function* (
+    id: string,
+    by: "user" | "agent" = "user",
+  ) {
     const entry = yield* requireLive(id);
-    // The call is the user's to have ended only once the provider takes the request: one that
+    // The call is theirs to have ended only once the provider takes the request: one that
     // fails leaves a call the other side may still end.
     const ended = () => {
-      entry.hungUp = true;
-      addLine(entry, "system", HUNG_UP_LINE);
+      entry.hungUp = by;
+      addLine(entry, "system", by === "user" ? HUNG_UP_LINE : AGENT_HUNG_UP_LINE);
       return null;
     };
     const sid = entry.callSid;
@@ -1377,33 +1416,41 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       return yield* fail("busy", "This call is already being transferred to your phone.");
     // Set before the redirect, so a leg that fails faster than the redirect replies is kept.
     entry.takeOverTo = target;
-    yield* Effect.tryPromise({
-      try: () =>
-        entry.client.redirectCall(
-          entry.callSid!,
-          dialTwiml(
-            target,
-            settings.fromNumber || entry.call.callerId,
-            `${entry.publicBaseUrl}/transfer/${entry.token}`,
-          ),
+    // The call can end before the provider answers the redirect; its end waits on this, so the
+    // call is filed as handed over (or not) by what the provider said, not by which came first.
+    const redirecting = entry.client
+      .redirectCall(
+        entry.callSid,
+        dialTwiml(
+          target,
+          settings.fromNumber || entry.call.callerId,
+          `${entry.publicBaseUrl}/transfer/${entry.token}`,
         ),
-      catch: providerError,
-    }).pipe(
-      Effect.tapError(() =>
-        Effect.sync(() => {
+      )
+      .then(
+        () => {
+          entry.tookOver = true;
+          entry.agent?.close();
+          entry.agent = null;
+          addLine(entry, "system", `Transferred to you at ${formatPhoneNumber(target)}.`);
+          step(entry, { type: "take-over" });
+          update(entry, { pendingQuestion: null, transfer: { to: target, state: "ringing" } });
+          if (entry.earlyLeg) settleTransfer(entry, entry.earlyLeg);
+          else persist();
+          return null;
+        },
+        (error: unknown) => {
           entry.takeOverTo = null;
           entry.earlyLeg = null;
-        }),
-      ),
-    );
-    entry.tookOver = true;
-    entry.agent?.close();
-    entry.agent = null;
-    addLine(entry, "system", `Transferred to you at ${formatPhoneNumber(target)}.`);
-    step(entry, { type: "take-over" });
-    update(entry, { pendingQuestion: null, transfer: { to: target, state: "ringing" } });
-    if (entry.earlyLeg) settleTransfer(entry, entry.earlyLeg);
-    else persist();
+          return providerError(error);
+        },
+      )
+      .finally(() => {
+        entry.takingOver = null;
+      });
+    entry.takingOver = redirecting;
+    const failure = yield* Effect.promise(() => redirecting);
+    if (failure) return yield* failure;
     return publicCall(entry.call);
   });
 
