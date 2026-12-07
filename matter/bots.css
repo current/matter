@@ -340,6 +340,16 @@ a.mbr-who:hover {
   text-align: center;
 }
 
+.mbr-note[data-missed] {
+  margin-top: 6px;
+}
+
+.mbr-note a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .mbr-note[data-tone="warning"] {
   background: color-mix(in srgb, var(--warning, #c7782a) 12%, transparent);
   color: color-mix(in srgb, var(--warning, #c7782a) 80%, var(--foreground));

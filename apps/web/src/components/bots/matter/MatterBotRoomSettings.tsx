@@ -232,7 +232,7 @@ function LimitFields({
     <>
       <div className="grid gap-1.5">
         <Label htmlFor="matter-room-messages">
-          <T>Bot messages per send</T>
+          <T>Replies per send</T>
         </Label>
         <Input
           id="matter-room-messages"
