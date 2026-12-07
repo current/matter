@@ -405,6 +405,33 @@ it.live("a queued message is never steered into upkeep", () =>
   ),
 );
 
+it.live("a goal sent during upkeep waits for it instead of stopping it", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("goal"),
+        threadId,
+        messageId: MessageId.make("message:goal"),
+        text: "/goal ship the release notes",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        deliveryIntent: "auto",
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      const upkeep = runs.find((run) => run.unattended === true)!;
+      assert.equal(upkeep.status, "running");
+      assert.equal(runs.find((run) => run.userMessageId === "message:goal")?.status, "queued");
+      assert.lengthOf(turns, 1);
+    }),
+  ),
+);
+
 it.live("a queued upkeep run is never sent into another turn", () =>
   withOrchestrator("full-access", ({ turns, threadId }) =>
     Effect.gen(function* () {

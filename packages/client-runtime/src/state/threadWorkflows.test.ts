@@ -232,6 +232,39 @@ describe("thread workflows", () => {
     ).toEqual([["queued", blocked]]);
   });
 
+  it("never offers to send queued memory upkeep into the running turn", () => {
+    const state = deriveThreadQueueWorkflowState({
+      thread: { id: "thread", activeProviderThreadId: "provider-thread" },
+      runs: [
+        {
+          id: "active",
+          ordinal: 1,
+          status: "running",
+          userMessageId: "first",
+          activeAttemptId: "attempt",
+        },
+        { id: "upkeep", ordinal: 2, status: "queued", userMessageId: "second", unattended: true },
+      ],
+      messages: [
+        { id: "first", text: "First" },
+        { id: "second", text: "Tidy your memory", attachments: [] },
+      ],
+      providerThreads: [
+        { id: "provider-thread", appThreadId: "thread", providerSessionId: "session" },
+      ],
+      providerSessions: [
+        { id: "session", status: "running", capabilities: capabilities({ steer: true }) },
+      ],
+      providerTurns: [{ runAttemptId: "attempt", status: "running" }],
+      turnItems: [],
+    } as never);
+
+    // The web row, its shortcut and the mobile queue all gate Send now on this.
+    expect(
+      state.queuedRuns.map(({ run, stopBlocksPromotion }) => [run.id, stopBlocksPromotion]),
+    ).toEqual([["upkeep", true]]);
+  });
+
   it.each(["completed", "interrupted", "cancelled", "failed"])(
     "allows sending a held message after a %s turn without a live session",
     (status) => {
