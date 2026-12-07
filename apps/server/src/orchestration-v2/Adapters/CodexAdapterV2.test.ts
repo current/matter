@@ -2430,8 +2430,137 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  it.effect.each(["native", "ordinary"] as const)(
-    "resumes Codex without a prompt only for an existing conversation (%s)",
+  it.effect.each(["source", "unphased", "null-phase", "unrelated"] as const)(
+    "recovers a persisted final answer only from the interrupted native turn (%s)",
+    (latest) =>
+      Effect.gen(function* () {
+        const recover = latest !== "unrelated";
+        const nativeThreadId = "persisted-restart";
+        const nativeTurnId = "continued-turn";
+        const preamble = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "Continue." });
+        const startsTurn = (entry: CodexReplay.CodexAppServerReplayEntry) =>
+          entry.type !== "runtime_exit" &&
+          (entry.label === "turn/start" || entry.label === "turn/started");
+        const harness = yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario: `restart-final-${latest}`,
+            entries: [
+              ...preamble.filter((entry) => !startsTurn(entry)),
+              {
+                type: "expect_outbound",
+                frame: {
+                  id: 3,
+                  method: "thread/turns/list",
+                  params: {
+                    threadId: nativeThreadId,
+                    cursor: null,
+                    limit: 1,
+                    sortDirection: "desc",
+                    itemsView: "full",
+                  },
+                },
+              },
+              {
+                type: "emit_inbound",
+                frame: {
+                  id: 3,
+                  result: {
+                    data: [
+                      {
+                        ...makeCodexReplayTurn({
+                          id: recover ? "source" : "unrelated",
+                          status: "completed",
+                        }),
+                        itemsView: "full",
+                        items: [
+                          {
+                            id: "persisted-item",
+                            type: "agentMessage",
+                            ...(latest === "unphased"
+                              ? {}
+                              : { phase: latest === "null-phase" ? null : "final_answer" }),
+                            text: "Persisted reply",
+                          },
+                          {
+                            id: "aside",
+                            type: "agentMessage",
+                            phase: "final_answer",
+                            delivery: "async",
+                            text: "Other update",
+                          },
+                        ],
+                      },
+                    ],
+                    nextCursor: null,
+                  },
+                },
+              },
+              ...(recover
+                ? []
+                : [
+                    ...preamble
+                      .filter(startsTurn)
+                      .map((entry) =>
+                        "frame" in entry && Predicate.isObject(entry.frame) && entry.frame.id === 3
+                          ? { ...entry, frame: { ...entry.frame, id: 4 } }
+                          : entry,
+                      ),
+                    {
+                      type: "emit_inbound" as const,
+                      frame: {
+                        method: "turn/completed",
+                        params: {
+                          threadId: nativeThreadId,
+                          turn: makeCodexReplayTurn({ id: nativeTurnId, status: "completed" }),
+                        },
+                      },
+                    },
+                  ]),
+            ],
+          }),
+        );
+        yield* harness.runtime.startTurn({
+          ...makeCodexTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("recovery"),
+            text: "Continue.",
+          }),
+          restartContinuationOfRunId: RunId.make("interrupted"),
+          restartSourceNativeTurnId: "source",
+        });
+        yield* harness.firstTerminal;
+        assert.deepEqual(
+          harness.events.flatMap((event) =>
+            event.type === "message.updated" ? [event.message.text] : [],
+          ),
+          recover ? ["Persisted reply"] : [],
+        );
+        assert.deepEqual(
+          harness.events.flatMap((event) =>
+            event.type === "turn_item.updated" && event.turnItem.type === "assistant_message"
+              ? [[event.turnItem.nativeItemRef?.nativeId, event.turnItem.phase]]
+              : [],
+          ),
+          recover ? [["persisted-item", "final_answer"]] : [],
+        );
+        assert.equal(harness.terminalEvents()[0]?.status, "completed");
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
+  it.effect.each(["native", "restart", "ordinary"] as const)(
+    "sends the recovery message for an automatic restart and leaves a manual resume unprompted (%s)",
     (mode) =>
       Effect.gen(function* () {
         const nativeThreadId = `resume-${mode}`;
@@ -2489,6 +2618,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const { message, ...resumeInput } = input;
         if (mode === "native")
           yield* harness.runtime.resumeTurn!({ ...resumeInput, messageId: message.messageId });
+        else if (mode === "restart")
+          yield* harness.runtime.startTurn({
+            ...input,
+            restartContinuationOfRunId: RunId.make("source"),
+          });
         else yield* harness.runtime.startTurn(input);
         yield* harness.firstTerminal;
         assert.equal(harness.terminalEvents()[0]?.status, "completed");

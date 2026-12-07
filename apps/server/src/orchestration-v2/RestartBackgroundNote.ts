@@ -1,5 +1,6 @@
 import {
   isDeliveredProviderTurn,
+  latestProviderTurnForAttempt,
   type NodeId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2PendingBackgroundTask,
@@ -429,6 +430,37 @@ export function continuationStartRetryDelayMs(
   )
     failedStarts += 1;
   return CONTINUATION_START_RETRY_DELAYS_MS[failedStarts - 1];
+}
+
+/** A restart of local replay, or of a history lookup, still owes the last actual native turn. */
+export function restartSourceNativeTurnId(
+  run: OrchestrationV2Run,
+  providerThread: OrchestrationV2ProviderThread,
+  projection: {
+    readonly runs: ReadonlyArray<OrchestrationV2Run>;
+    readonly providerTurns: ReadonlyArray<OrchestrationV2ProviderTurn>;
+  },
+): string | undefined {
+  let current = run;
+  while (current.restartContinuationOfRunId !== undefined) {
+    const source = projection.runs.find(
+      (candidate) => candidate.id === current.restartContinuationOfRunId,
+    );
+    if (
+      !source ||
+      source.ordinal >= current.ordinal ||
+      source.providerThreadId !== providerThread.id
+    )
+      return;
+    const turn = latestProviderTurnForAttempt(projection.providerTurns, source.activeAttemptId);
+    if (turn && turn.providerThreadId !== providerThread.id) return;
+    const ref = turn?.nativeTurnRef;
+    if (ref != null)
+      return ref.strength === "strong" && ref.driver === providerThread.driver
+        ? (ref.nativeId ?? undefined)
+        : undefined;
+    current = source;
+  }
 }
 
 export function latestRestartContinuation(

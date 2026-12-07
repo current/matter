@@ -94,6 +94,7 @@ import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import {
   isRestartNoteContinuation,
+  restartSourceNativeTurnId,
   pendingRestartCancelledBackgroundWork,
   cohortWasStopped,
   pendingStoppedDelegatedTasks,
@@ -2802,7 +2803,14 @@ export const layer: Layer.Layer<
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
+      const sourceNativeTurnId =
+        session.driver === "codex" && !carriesPendingContext
+          ? restartSourceNativeTurnId(run, runningProviderThread, projection)
+          : undefined;
       return runExecution.startRootRun({
+        ...(sourceNativeTurnId === undefined
+          ? {}
+          : { restartSourceNativeTurnId: sourceNativeTurnId }),
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
         providerSessionId,

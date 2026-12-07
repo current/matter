@@ -23,7 +23,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ServerSettings from "../serverSettings.ts";
 import { restartContinuationRun, continueRestartedRun } from "./RestartContinuation.ts";
-import { continuationStartRetryDelayMs } from "./RestartBackgroundNote.ts";
+import {
+  continuationStartRetryDelayMs,
+  restartSourceNativeTurnId,
+} from "./RestartBackgroundNote.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -97,6 +100,51 @@ function makeProjection() {
     turnItems: [],
   } as unknown as OrchestrationV2ThreadProjection;
 }
+
+it("keeps the original native turn if replay stops before saving its answer or its history lookup fails", () => {
+  const projection = makeProjection();
+  const root = projection.runs[0]!;
+  const thread = projection.providerThreads[0]!;
+  const original = {
+    ...projection.providerTurns[0]!,
+    nativeTurnRef: { driver, nativeId: "original-native", strength: "strong" as const },
+  };
+  const first = {
+    ...root,
+    ordinal: 2,
+    id: RunId.make("replay"),
+    activeAttemptId: RunAttemptId.make("replay-attempt"),
+    restartContinuationOfRunId: root.id,
+  };
+  const next = {
+    ...first,
+    ordinal: 3,
+    id: RunId.make("retry"),
+    restartContinuationOfRunId: first.id,
+  };
+  const local = {
+    ...original,
+    id: ProviderTurnId.make("replay-turn"),
+    runAttemptId: first.activeAttemptId,
+    nativeTurnRef: null,
+  };
+  const runs = [root, first, next];
+  const afterCut = { ...projection, runs: [root, first], providerTurns: [original, local] };
+  assert.equal(restartContinuationRun(afterCut, now)?.id, first.id);
+  for (const providerTurns of [[original, local], [original]]) {
+    assert.equal(
+      restartSourceNativeTurnId(next, thread, { runs, providerTurns }),
+      "original-native",
+    );
+  }
+  assert.isUndefined(
+    restartSourceNativeTurnId(
+      next,
+      { ...thread, id: ProviderThreadId.make("another-thread") },
+      { runs, providerTurns: [original, local] },
+    ),
+  );
+});
 
 it("requires matching saved native state for an unfinished root run", () => {
   const projection = makeProjection();
