@@ -30,6 +30,8 @@ export const MatterBotGrants = Schema.Struct({
   createBots: Schema.Boolean,
   browser: Schema.Boolean,
   messageBots: Schema.Boolean,
+  /** Read its mailbox and draft mail; every send still waits for the user's approval. Absent: off. */
+  email: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotGrants = typeof MatterBotGrants.Type;
 export const MatterBotActivity = Schema.Literals([

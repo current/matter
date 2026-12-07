@@ -7,6 +7,8 @@ import type {
   MatterBot,
   MatterBotActivity,
   MatterBotCreateRequest,
+  MatterBotEmailMessageSummary,
+  MatterBotEmailStatus,
   MatterBotMemoryFile,
   MatterBotMemoryWriteRequest,
   MatterBotUpdateRequest,
@@ -255,6 +257,19 @@ export const matterBotsActions = {
       method: "GET",
       path: `${botPath(id)}/routines`,
     }).then((reply) => reply.tasks),
+  /** The bot's inbox and its latest mail, read-only (Bot Email add-on; 404 while it is off). */
+  email: async (environmentId: EnvironmentId, id: string) => {
+    const status = await send<MatterBotEmailStatus>(environmentId, {
+      method: "GET",
+      path: `${botPath(id)}/email`,
+    });
+    if (status.inbox === null) return { status, messages: [] };
+    const { messages } = await send<{ messages: ReadonlyArray<MatterBotEmailMessageSummary> }>(
+      environmentId,
+      { method: "GET", path: `${botPath(id)}/email/messages?limit=50` },
+    );
+    return { status, messages };
+  },
 };
 
 /** Connected machines with the Matter Bots add-on on, from `/api/mattr/addons`. */

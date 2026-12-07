@@ -158,7 +158,7 @@ const make = Effect.gen(function* () {
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
     text: string,
-    from: "user" | "upkeep" | { threadId: ThreadId; label: string },
+    from: "user" | "upkeep" | "email" | { threadId: ThreadId; label: string },
     nonce?: string,
   ) {
     const bot = yield* get(id);
@@ -176,8 +176,10 @@ const make = Effect.gen(function* () {
         messageId: MessageId.make(commandId),
         text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
         attachments: [],
-        mode: from === "upkeep" ? "queue" : "auto",
-        createdBy: from === "user" ? "user" : from === "upkeep" ? "system" : "agent",
+        // Upkeep and incoming mail wait for a running turn instead of steering it.
+        mode: from === "upkeep" || from === "email" ? "queue" : "auto",
+        createdBy:
+          from === "user" ? "user" : from === "upkeep" || from === "email" ? "system" : "agent",
         creationSource: from === "user" ? "server" : "mcp",
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })

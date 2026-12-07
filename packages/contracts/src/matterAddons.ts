@@ -9,6 +9,7 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export type KnownAddonId =
   | "matter-bots"
+  | "matter-email"
   | "grok-bot"
   | "devin-bot"
   | "voice-assistant"
@@ -188,6 +189,25 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
       "bots-provider",
       "background-service",
     ],
+    experimental: false,
+  },
+  {
+    id: "matter-email",
+    displayName: "Bot Email",
+    description:
+      "Give Matter Bots their own AgentMail inbox: mail arrives in the bot's chat, and nothing is sent without your approval.",
+    icon: "mail",
+    category: "bots",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: ["matter-bots"],
+    defaultEnabled: false,
+    onboarding: {
+      prompt: "Give your Matter Bots their own email inboxes through AgentMail?",
+      enableLabel: "Enable Bot Email",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-email",
+    contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
     experimental: false,
   },
   {

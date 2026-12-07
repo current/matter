@@ -100,6 +100,8 @@ import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
 import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
 import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
+import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
+import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
@@ -2054,5 +2056,16 @@ export const layer = layerMcpTransport(
       Layer.provide(Layer.merge(AddonConfigService.layer, MatterBotStore.layer)),
     ),
     layerGrokBotToolkit.pipe(Layer.provide(BotsPlatformService.layerWithConfig)),
+    // Bot Email tools: listed only while matter-bots and matter-email are both on.
+    toolkitRegistration(MatterBotEmailToolkit, MatterBotEmailHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            return MatterBotEmailHandlers.toolVisible(yield* AddonConfigService.AddonConfigService);
+          }),
+        ).layer,
+      ),
+      Layer.provide(AddonConfigService.layer),
+    ),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );

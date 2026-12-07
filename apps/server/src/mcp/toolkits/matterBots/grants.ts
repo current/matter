@@ -17,14 +17,16 @@ export const check = Effect.gen(function* () {
       ? "delegate"
       : target.startsWith("preview_")
         ? "browser"
-        : null;
+        : target.startsWith("matter_bot_email_")
+          ? "email"
+          : null;
     if (!grant || method !== "tools/call") return true;
     const thread = Option.getOrUndefined(
       yield* Effect.serviceOption(Invocation.McpInvocationContext),
     )?.thread;
     if (!thread) return true;
     return yield* bots.botForThread(thread.threadId).pipe(
-      Effect.map((bot) => bot === null || (bot.enabled && bot.grants[grant])),
+      Effect.map((bot) => bot === null || (bot.enabled && bot.grants[grant] === true)),
       Effect.orElseSucceed(() => false),
     );
   });
