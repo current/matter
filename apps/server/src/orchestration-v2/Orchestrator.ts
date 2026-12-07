@@ -7808,7 +7808,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projection.thread.deletedAt !== null ||
         projection.runtimeRequests.some((request) => request.status === "pending") ||
         (automaticFallback !== undefined &&
-          (projection.thread.settledOverride === "settled" ||
+          // Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
+          (source.unattended === true ||
+            projection.thread.settledOverride === "settled" ||
             !modelSelectionsEqual(source.modelSelection, automaticFallback.threadSelection) ||
             !modelSelectionsEqual(
               projection.thread.modelSelection,
@@ -7833,6 +7835,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const now = yield* DateTime.now;
       if (
         run?.id !== command.usageLimitContinuationOfRunId ||
+        // Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
+        run.unattended === true ||
         failure?.class !== "usage_limit" ||
         threadShellFromProjection(projection).lastErrorClass !== "usage_limit" ||
         !recovery?.autoResume ||

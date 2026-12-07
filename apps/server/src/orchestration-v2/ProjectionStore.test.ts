@@ -9447,6 +9447,24 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       );
       yield* sql`UPDATE orchestration_v2_projection_threads
         SET payload_json = ${originalRow!.payload_json} WHERE thread_id = ${threadId}`;
+      // Memory upkeep that hit the limit is neither resumed nor moved to another account.
+      yield* sql`UPDATE orchestration_v2_projection_runs
+        SET payload_json = json_set(payload_json, '$.unattended', json('true')) WHERE run_id = ${original.id}`;
+      for (const options of [
+        { now, autoResume: true, snooze: false },
+        {
+          now,
+          autoResume: false,
+          snooze: false,
+          switchAccountsSince: DateTime.subtract(now, { minutes: 1 }),
+        },
+      ]) {
+        assert.isUndefined(
+          (yield* store.getLimitRecoveryCandidates(options)).find((row) => row.id === threadId),
+        );
+      }
+      yield* sql`UPDATE orchestration_v2_projection_runs
+        SET payload_json = json_remove(payload_json, '$.unattended') WHERE run_id = ${original.id}`;
       yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = ${DateTime.formatIso(now)} WHERE thread_id = ${threadId}`;
       assert.isUndefined(
         (yield* store.getLimitRecoveryCandidates({ now, autoResume: true, snooze: false })).find(

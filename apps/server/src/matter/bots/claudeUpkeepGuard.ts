@@ -38,19 +38,32 @@ function upkeepPreToolUse(t3Server: string): HookCallback {
 // The only launch arguments upkeep keeps: they shape the model's output, not what it may do.
 const UPKEEP_LAUNCH_ARGS = new Set(["thinking-display", "betas", "fallback-model"]);
 
+// The only flag settings upkeep keeps: the model, its environment and how Claude signs in (the
+// user's credential helpers run for every Claude process; the model cannot reach them).
+const UPKEEP_SETTINGS = new Set([
+  "env",
+  "model",
+  "apiKeyHelper",
+  "awsAuthRefresh",
+  "awsCredentialExport",
+  "forceLoginMethod",
+  "forceLoginOrgUUID",
+  "alwaysThinkingEnabled",
+  "showThinkingSummaries",
+  "fastMode",
+  "effortLevel",
+]);
+
 /**
  * Flag settings outrank every settings file: no settings or plugin hook runs (managed hooks still
- * do), and tool search is off, as its tool is gone and would leave the memory tools deferred. A
- * `--settings` file is not read for upkeep.
+ * do), and tool search is off, as its tool is gone and would leave the memory tools deferred.
  */
 function upkeepFlagSettings(settings: Options["settings"]): NonNullable<Options["settings"]> {
-  const {
-    hooks: _hooks,
-    permissions: _permissions,
-    enabledPlugins: _enabledPlugins,
-    statusLine: _statusLine,
-    ...kept
-  } = typeof settings === "object" && settings !== null ? settings : {};
+  const kept: Record<string, unknown> & { env?: Record<string, string> } = Object.fromEntries(
+    Object.entries(typeof settings === "object" && settings !== null ? settings : {}).filter(
+      ([key]) => UPKEEP_SETTINGS.has(key),
+    ),
+  );
   return {
     ...kept,
     disableAllHooks: true,
@@ -58,12 +71,24 @@ function upkeepFlagSettings(settings: Options["settings"]): NonNullable<Options[
   };
 }
 
+// Claude exits at startup on `--strict-mcp-config` where an admin's managed-mcp.json takes
+// exclusive control of MCP; there the hook alone keeps their servers' tools out.
+export const CLAUDE_MANAGED_MCP_PATH: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "/Library/Application Support/ClaudeCode/managed-mcp.json",
+  linux: "/etc/claude-code/managed-mcp.json",
+  win32: "C:\\Program Files\\ClaudeCode\\managed-mcp.json",
+};
+
 /**
  * Confines upkeep's Claude process to the memory tools whatever Claude's settings or launch
  * arguments allow: no built-in tool, MCP server but this host's, widening argument or hook, and
  * a hook that denies any other call before Claude's permission rules are read.
  */
-export function confineClaudeUpkeepQuery<O extends Options>(options: O, t3Server: string): O {
+export function confineClaudeUpkeepQuery<O extends Options>(
+  options: O,
+  t3Server: string,
+  managedMcp: boolean,
+): O {
   const t3 = options.mcpServers?.[t3Server];
   const keptArgs = Object.fromEntries(
     Object.entries(options.extraArgs ?? {}).filter(([flag]) => UPKEEP_LAUNCH_ARGS.has(flag)),
@@ -71,7 +96,7 @@ export function confineClaudeUpkeepQuery<O extends Options>(options: O, t3Server
   const confined: O = {
     ...options,
     tools: [],
-    strictMcpConfig: true,
+    strictMcpConfig: !managedMcp,
     mcpServers: t3 === undefined ? {} : { [t3Server]: t3 },
     allowedTools: [...claudeUpkeepToolNames(t3Server)],
     extraArgs: keptArgs,

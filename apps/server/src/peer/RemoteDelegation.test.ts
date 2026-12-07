@@ -3243,11 +3243,8 @@ it.effect(
         });
         const heard = (report: PeerLinkRequestReport) =>
           Effect.gen(function* () {
-            const changed = yield* a.remote.reportChanges.pipe(
-              Stream.take(1),
-              Stream.runDrain,
-              Effect.forkScoped({ startImmediately: true }),
-            );
+            const changes = yield* a.remote.reportChanges;
+            const changed = yield* changes.pipe(Stream.take(1), Stream.runDrain, Effect.forkScoped);
             yield* Queue.offer(reports, report);
             yield* Fiber.join(changed);
           });

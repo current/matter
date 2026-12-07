@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import type { PendingRequest } from "../matter/requestWaiting.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -64,11 +65,10 @@ const serveBox = (environmentId: EnvironmentId, reports: boolean) =>
         ),
       readShellSnapshot: () => Effect.succeed(Effect.succeed({ threads: [taskShell] } as never)),
       readPendingRequests: () => Ref.get(pending),
-      streamDomainEvents: Stream.fromQueue(domain),
     });
     const remote = Layer.mock(RemoteDelegation)({
       requestsWaiting: () => Ref.get(beyond),
-      reportChanges: Stream.fromQueue(beyondChanged),
+      reportChanges: Effect.succeed(Stream.fromQueue(beyondChanged)),
     });
     const peer = yield* servePeer(
       descriptorOf(environmentId, reports ? "Box" : "Old box", {
@@ -83,6 +83,11 @@ const serveBox = (environmentId: EnvironmentId, reports: boolean) =>
           threads,
           remote,
           Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
+          Layer.mock(EventSink.EventSinkV2)({
+            latestSequence: () => Effect.succeed(0),
+            stream: () =>
+              Stream.fromQueue(domain).pipe(Stream.map((event) => ({ event }) as never)),
+          }),
         ),
       ),
     );

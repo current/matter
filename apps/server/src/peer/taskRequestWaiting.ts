@@ -10,15 +10,15 @@ import type * as ThreadManagement from "../orchestration-v2/ThreadManagementServ
 import type { RemoteDelegation } from "./RemoteDelegation.ts";
 
 /**
- * What a task delegated here from a linked environment waits on the user for, by the one rule
- * (`requestWaitingIn`): the task's thread or a chat it owns, else a task of its own on a further
- * machine, named by the chat that asks and its machine; `unknown` when one of those cannot be
- * said.
+ * What a task delegated here waits on the user for (`requestWaitingIn`): its own chats, else its
+ * tasks on further machines, named by the chat and machine that ask; `unknown` when not known.
+ * `fresh` reads every further machine now; otherwise a machine's recent report stands for it.
  */
 export const taskRequestWaiting = Effect.fn("taskRequestWaiting")(function* (
   threads: ThreadManagement.ThreadManagementService["Service"],
   remoteDelegation: RemoteDelegation["Service"],
   taskThreadId: ThreadId,
+  options?: { readonly fresh?: boolean },
 ) {
   const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: taskThreadId }));
   const owned = ownedThreadIds(taskThreadId, family.threads);
@@ -34,7 +34,7 @@ export const taskRequestWaiting = Effect.fn("taskRequestWaiting")(function* (
     return { requestWaiting: here satisfies OrchestratorMcpRequestWaiting, owned };
   }
   // Its own tasks on further machines ask there: no hop is taken for clear.
-  const beyond = yield* remoteDelegation.requestsWaiting(owned);
+  const beyond = yield* remoteDelegation.requestsWaiting(owned, options);
   const requestWaiting: OrchestratorMcpRequestWaiting = beyond.waiting
     ? {
         // The chat that asks and the machine it is on, so Show opens that chat itself.

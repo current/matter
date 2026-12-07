@@ -26,12 +26,19 @@ import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.t
 import { EventSinkRequestPending } from "../../orchestration-v2/EventSink.ts";
 import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
 import type { LinkedRequests } from "../../peer/RemoteDelegation.ts";
 import { requestWaitingIn } from "../requestWaiting.ts";
 import * as Bots from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
+
+/** No stored events: the tests nudge Talk's hold through linked reports. */
+const noEvents = Layer.mock(EventSink.EventSinkV2)({
+  latestSequence: () => Effect.succeed(0),
+  stream: () => Stream.never,
+});
 
 it.effect(
   "creates one canonical thread, resolves its descendants and reuses the same message receipt on retry",
@@ -92,6 +99,7 @@ it.effect(
       );
       const services = Bots.layer.pipe(
         Layer.provideMerge(deps),
+        Layer.provide(noEvents),
         Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-thread-" })),
         Layer.provide(NodeServices.layer),
         Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
@@ -180,6 +188,7 @@ it.effect("removes a bot whose chat failed to launch, so no bot is left without 
     );
     const services = Bots.layer.pipe(
       Layer.provideMerge(deps),
+      Layer.provide(noEvents),
       Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-rollback-" })),
       Layer.provide(NodeServices.layer),
       Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
@@ -237,6 +246,7 @@ it.effect("memory upkeep may use only its memory tools, and a refused one is jou
     );
     const services = Layer.merge(Bots.layer, Store.layer).pipe(
       Layer.provideMerge(deps),
+      Layer.provide(noEvents),
       Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-upkeep-tools-" })),
       Layer.provide(NodeServices.layer),
       Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
@@ -496,6 +506,7 @@ it.effect(
       );
       const services = Bots.layer.pipe(
         Layer.provideMerge(deps),
+        Layer.provide(noEvents),
         Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-voice-" })),
         Layer.provide(NodeServices.layer),
         Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
@@ -681,7 +692,7 @@ it.effect(
         const reported = yield* Queue.unbounded<void>();
         const linkedNow = {
           requestsWaiting: () => Effect.sync(() => linked),
-          reportChanges: Stream.fromQueue(reported),
+          reportChanges: Effect.succeed(Stream.fromQueue(reported)),
         };
         const before = Bots.voiceWaitVersion(yield* waits());
         const held = yield* bots

@@ -5161,6 +5161,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               latest.ordinal DESC, latest.run_id DESC
             LIMIT 1
           ) AND r.status = 'failed'
+            -- Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
+            AND json_extract(r.payload_json, '$.unattended') IS NOT 1
           INNER JOIN orchestration_v2_projection_turn_items item ON item.turn_item_id = (
             SELECT error.turn_item_id FROM orchestration_v2_projection_turn_items error
             WHERE error.thread_id = t.thread_id AND error.run_id = r.run_id

@@ -11,9 +11,11 @@ import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { admitLink, refusal, withLinkExpiry } from "./linkThreadHttp.ts";
 import { RemoteDelegation } from "./RemoteDelegation.ts";
+import { requestNudges } from "./requestNudges.ts";
 import { taskRequestWaiting } from "./taskRequestWaiting.ts";
 
 /**
@@ -39,6 +41,7 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     // Taken as the routes are built: RemoteDelegation is no service of the HTTP server itself.
     const remoteDelegation = yield* RemoteDelegation;
+    const events = yield* EventSink.EventSinkV2;
     return HttpRouter.add(
       "GET",
       PEER_LINK_REQUESTS_STREAM_ROUTE,
@@ -61,23 +64,24 @@ export const layer = Layer.unwrap(
             requestWaiting: { kind: "unknown", requestId: null, threadId: taskThreadId },
           })),
         );
-        const changes = threads.streamDomainEvents.pipe(
-          Stream.filter(
-            ({ type, threadId }) =>
+        // Subscribed before the first report, so no change after it is missed.
+        const nudges = Stream.unwrap(
+          requestNudges({
+            events,
+            reportChanges: remoteDelegation.reportChanges,
+            affects: ({ type, threadId }) =>
               type === "runtime-request.updated" ||
               ((type === "run.updated" || type === "subagent.updated") && owned.has(threadId)),
+            recheck: REPORT_INTERVAL,
+          }).pipe(
+            Effect.map((nudged) =>
+              Stream.concat(Stream.make(undefined), Stream.fromQueue(nudged)).pipe(
+                Stream.mapEffect((_, index) =>
+                  index === 0 ? report : Effect.sleep(REPORT_SETTLE).pipe(Effect.andThen(report)),
+                ),
+              ),
+            ),
           ),
-          // The interval below still reports.
-          Stream.catchCause(() => Stream.never),
-          Stream.map(() => undefined),
-        );
-        const nudges = Stream.mergeAll(
-          [changes, remoteDelegation.reportChanges, Stream.tick(REPORT_INTERVAL)],
-          { concurrency: "unbounded" },
-        ).pipe(
-          // At most one waits while a report is read: changes in the meantime are in it or the next.
-          Stream.buffer({ capacity: 1, strategy: "sliding" }),
-          Stream.mapEffect(() => Effect.sleep(REPORT_SETTLE).pipe(Effect.andThen(report))),
         );
         return withLinkExpiry(
           eventStreamResponse(nudges.pipe(Stream.interruptWhen(admitted.revoked)), encodeReport),

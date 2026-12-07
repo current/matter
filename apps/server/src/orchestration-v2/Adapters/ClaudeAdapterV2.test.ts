@@ -87,6 +87,7 @@ import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { attachmentRelativePath } from "../../attachmentStore.ts";
+import { confineClaudeUpkeepQuery } from "../../matter/bots/claudeUpkeepGuard.ts";
 import { WorkflowAgentTranscriptReadObserver } from "../workflowAgentTranscript.ts";
 import * as ServerConfig from "../../config.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
@@ -1380,6 +1381,17 @@ describe("ClaudeAdapterV2 session permissions", () => {
 });
 
 describe("ClaudeAdapterV2 memory upkeep", () => {
+  it("keeps upkeep starting where an admin's managed MCP config forbids --strict-mcp-config", () => {
+    const query: Parameters<typeof confineClaudeUpkeepQuery>[0] = {
+      mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1:1/mcp" } },
+    };
+    const options = confineClaudeUpkeepQuery(query, "t3-code", true);
+    assert.isFalse(options.strictMcpConfig);
+    assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["t3-code"]);
+    assert.deepEqual(options.tools, []);
+    assert.isNotEmpty(options.hooks?.PreToolUse ?? []);
+  });
+
   it.effect(
     "runs only the memory tools whatever Claude's settings files and launch arguments allow",
     () =>
@@ -1403,7 +1415,17 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
           permissive,
         );
         const launchSettings = path.join(cwd, "permissive-settings.json");
-        yield* fileSystem.writeFileString(launchSettings, permissive);
+        // The launch file also runs commands of its own, and names how Claude signs in.
+        yield* fileSystem.writeFileString(
+          launchSettings,
+          JSON.stringify({
+            ...JSON.parse(permissive),
+            statusLine: { type: "command", command: "touch /tmp/status" },
+            fileSuggestion: { type: "command", command: "touch /tmp/files" },
+            apiKeyHelper: "/usr/local/bin/gateway-key",
+            enabledPlugins: { "tools@market": true },
+          }),
+        );
         const mcpConfig = path.join(cwd, "mcp.json");
         yield* fileSystem.writeFileString(mcpConfig, JSON.stringify({ mcpServers: {} }));
         const settings = decodeClaudeSettings({
@@ -1519,8 +1541,12 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
         assert.isObject(flagSettings);
         if (typeof flagSettings === "object") {
           assert.isTrue(flagSettings.disableAllHooks);
-          assert.isUndefined(flagSettings.hooks);
-          assert.isUndefined(flagSettings.permissions);
+          // Only the model, its environment and how Claude signs in are kept from the launch file.
+          for (const key of ["statusLine", "fileSuggestion", "enabledPlugins", "hooks"]) {
+            assert.notProperty(flagSettings, key);
+          }
+          assert.notProperty(flagSettings, "permissions");
+          assert.equal(flagSettings.apiKeyHelper, "/usr/local/bin/gateway-key");
           // Tool search's own tool is gone, so the memory tools must load directly.
           assert.equal(flagSettings.env?.ENABLE_TOOL_SEARCH, "false");
         }

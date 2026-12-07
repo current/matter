@@ -3973,11 +3973,13 @@ const make = Effect.gen(function* () {
         .map((run) => threadRun(target, run));
       // A task delegated from a linked environment: its delegator asks whether it waits on the
       // user (a bot's Talk keeps spoken words from the bot meanwhile), by the one rule for that.
+      // A read is a read at every hop: a further machine's report never stands in for it.
       if (shell.delegatedFrom != null) {
         const { requestWaiting } = yield* taskRequestWaiting(
           threadManagement,
           remoteDelegation,
           input.threadId,
+          { fresh: true },
         ).pipe(Effect.mapError(threadManagementFailure));
         thread = { ...thread, requestWaiting };
       }
