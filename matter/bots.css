@@ -936,14 +936,18 @@ a.mbr-who:hover {
   opacity: 0.5;
 }
 
-@media (max-width: 600px) {
+[data-matter-inset-page] > [data-app-modal]:has(> .mbp-memory) {
+  container: bot-panes / inline-size;
+}
+
+@container bot-panes (max-width: 600px) {
   .mbp-memory {
     flex-direction: column;
     overflow-y: auto;
   }
   .mbp-memory > .mbp-files {
     width: 100%;
-    max-height: 45%;
+    max-height: min(45%, 15rem);
     flex-shrink: 0;
     border-right: 0;
     border-bottom: 1px solid var(--mk-line);

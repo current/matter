@@ -7,6 +7,7 @@ import { matterBotsActions, isMatterBotsUnreachable } from "../api/matterBots";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MatterColors } from "../ui/tokens";
 import { MRow, MSection } from "../ui/MList";
+import { BotActionConfirmation } from "./BotActionConfirmation";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
@@ -84,6 +85,7 @@ function HealthRows({
   const gt = useGT();
   const root = useMatterRootNavigation();
   const cap = bot.cap;
+  const [reviewCap, setReviewCap] = useState<number | null>(null);
   return (
     <>
       <MSection captionInk={MatterColors.secondaryInk} header={bot.name}>
@@ -143,26 +145,28 @@ function HealthRows({
                 key="cap"
                 title={gt`Raise the daily cap`}
                 subtitle={gt`${{ name: bot.name }} reached its daily cap of ${{ cap: cap ?? 0 }} turns.`}
-                onPress={() => {
-                  if (cap === null) return;
-                  Dialog.confirm({
-                    title: gt`Raise the daily cap?`,
-                    message: gt`Raise the daily cap for ${{ name: bot.name }} from ${{ cap }} to ${{ next: cap + 1 }} turns?`,
-                    cancelText: gt`Cancel`,
-                    confirmText: gt`Raise Cap`,
-                    onConfirm: () =>
-                      matterBotsActions
-                        .update(environmentId, bot.botId, { usageCap: cap + 1 })
-                        .then(reload)
-                        .catch((error) =>
-                          Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt)),
-                        ),
-                  });
-                }}
+                onPress={() => setReviewCap(cap)}
               />
             ),
           )}
         </MSection>
+      )}
+      {reviewCap !== null && reviewCap === cap && (
+        <BotActionConfirmation
+          title={gt`Raise the daily cap?`}
+          message={gt`Raise the daily cap for ${{ name: bot.name }} from ${{ cap }} to ${{ next: cap + 1 }} turns?`}
+          confirmText={gt`Raise Cap`}
+          onCancel={() => setReviewCap(null)}
+          onConfirm={() => {
+            setReviewCap(null);
+            void matterBotsActions
+              .update(environmentId, bot.botId, { usageCap: cap + 1 })
+              .then(reload)
+              .catch((error) =>
+                Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt)),
+              );
+          }}
+        />
       )}
     </>
   );
