@@ -687,8 +687,8 @@ export function createEnvironmentThreadShellAtoms(input: {
           }
         }
       }
-      // Indicators read only ids, titles and the request kind, so other shell
-      // updates keep the old array.
+      // Indicators read only ids, titles and the request kind, and Talk when the chat's run
+      // began (a request an earlier run left waits on nobody), so other updates keep the array.
       if (
         previous.length === next.length &&
         previous.every(
@@ -696,7 +696,10 @@ export function createEnvironmentThreadShellAtoms(input: {
             thread.environmentId === next[index]?.environmentId &&
             thread.id === next[index]?.id &&
             thread.title === next[index]?.title &&
-            thread.hasPendingApprovals === next[index]?.hasPendingApprovals,
+            thread.hasPendingApprovals === next[index]?.hasPendingApprovals &&
+            thread.hasPendingUserInput === next[index]?.hasPendingUserInput &&
+            thread.pendingUserInputAt === next[index]?.pendingUserInputAt &&
+            thread.runtime?.activityStartedAt === next[index]?.runtime?.activityStartedAt,
         )
       ) {
         return previous;

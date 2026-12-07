@@ -3179,6 +3179,7 @@ it.effect("commits a message marked so as a held queued run, sent on or cancelle
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:spoken-held");
     yield* createSpokenThread(threadId, "spoken-held");
     const runs = () =>
@@ -3242,6 +3243,46 @@ it.effect("commits a message marked so as a held queued run, sent on or cancelle
       runId: two.id,
     });
     assert.strictEqual((yield* runOf(second.messageId)).status, "cancelled");
+
+    // A chat the thread owns asks while the sender reads the linked machines again: the held
+    // words are refused as they are sent on, by a start and by a steer, and stay held.
+    const childId = ThreadId.make("thread:spoken-held-sub");
+    yield* createSpokenThread(childId, "spoken-held-sub");
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
+      '$.lineage.rootThreadId', ${threadId}, '$.lineage.parentThreadId', ${threadId},
+      '$.lineage.relationshipToParent', 'subagent')
+      WHERE thread_id = ${childId}`;
+    const third = held("spoken-held-three");
+    yield* orchestrator.dispatch(third);
+    const three = yield* runOf(third.messageId);
+    yield* giveRun(childId, "spoken-held-sub", "running");
+    yield* raiseRequest(childId, "spoken-held-sub", "command");
+    const guard = { refuseWhileRequestPending: { clearedRemoteTaskIds: [] as NodeId[] } };
+    const going = (yield* runs()).find((run) => run.userMessageId.endsWith("spoken-held-first"))!;
+    for (const sendOn of [
+      { type: "queued-run.start" as const, runId: three.id, only: true as const },
+      {
+        type: "queued-message.promote-to-steer" as const,
+        queuedRunId: three.id,
+        targetRunId: going.id,
+      },
+    ]) {
+      const refusal = yield* Effect.flip(
+        orchestrator.dispatch({
+          ...sendOn,
+          ...guard,
+          commandId: CommandId.make(`send-on-spoken-held-three:${sendOn.type}`),
+          threadId,
+        }),
+      );
+      const refused = Orchestrator.dispatchRefusedForRequest(refusal);
+      assert.deepStrictEqual(
+        [refused?.kind, refused?.requestId, refused?.threadId],
+        ["approval", "request:spoken-held-sub", childId],
+      );
+      const kept = yield* runOf(third.messageId);
+      assert.deepStrictEqual([kept.status, kept.queueHeld, kept.voiceHold], ["queued", true, true]);
+    }
 
     // No run goes (the bot delegated and ended its turn): held words still start none, queued
     // behind the last run that did.

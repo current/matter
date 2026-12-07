@@ -16,6 +16,7 @@ import {
   botTalkReply,
   botTalkRequests,
   botTalkWaiting,
+  botTalkWaitingNamed,
   type BotTalkRuns,
   followBotTalkHostWait,
   followBotTalkReply,
@@ -170,6 +171,8 @@ describe("botTalkRequests", () => {
     approvals?: boolean;
     question?: string;
     started?: string | null;
+    /** No run goes in the chat, as its host says. */
+    idle?: true;
   }): Chat["children"][number] =>
     ({
       environmentId: "env-1",
@@ -177,7 +180,11 @@ describe("botTalkRequests", () => {
       hasPendingApprovals: fields.approvals ?? false,
       hasPendingUserInput: fields.question !== undefined,
       pendingUserInputAt: fields.question ?? null,
-      runtime: fields.started === null ? null : { activityStartedAt: fields.started },
+      runtime: fields.idle
+        ? { activityStartedAt: null }
+        : fields.started === null
+          ? null
+          : { activityStartedAt: fields.started },
     }) as never;
   const approval = (requestId: string, createdAt: string) => ({
     thread,
@@ -237,6 +244,56 @@ describe("botTalkRequests", () => {
     const undated = child({ approvals: true, started: null });
     expect(read({ children: [undated], childApprovals: [approval("req", old)] })?.id).toBe("req");
     expect(read({ shell: { pendingSubagentRequest: "approval" } as never })?.kind).toBe("approval");
+  });
+});
+
+describe("botTalkRequests in a chat no run goes in", () => {
+  it("counts nothing a side chat still holds once its run ended, as the bot's host judges", () => {
+    const thread = { environmentId: "env-1", threadId: "side" } as never;
+    const side = (activityStartedAt: string | null | undefined, question = false) =>
+      ({
+        environmentId: "env-1",
+        id: "side",
+        hasPendingApprovals: !question,
+        hasPendingUserInput: question,
+        pendingUserInputAt: question ? "2026-01-01T10:00:00.000Z" : null,
+        runtime: { activityStartedAt },
+      }) as never;
+    const read = (child: never, loaded: boolean) =>
+      botTalkWaiting(
+        botTalkRequests({
+          own: null,
+          shell: null,
+          children: [child],
+          childApprovals: loaded
+            ? [{ thread, approval: { requestId: "req", createdAt: "2026-01-01T10:00:00.000Z" } }]
+            : [],
+          childQuestions: [],
+        } as never),
+      );
+    // Its run ended with the card unanswered: nothing waits there, loaded or only summarised.
+    expect(read(side(null), true)).toBeNull();
+    expect(read(side(null), false)).toBeNull();
+    expect(read(side(null, true), false)).toBeNull();
+    expect(read(side(undefined, true), false)?.kind).toBe("question");
+    // A host too old to say when a run began leaves it counted.
+    expect(read(side(undefined), true)?.id).toBe("req");
+    expect(read(side(undefined), false)?.kind).toBe("approval");
+  });
+});
+
+describe("botTalkWaitingNamed", () => {
+  const held = { kind: "approval", id: "req-refused", asker: null } as const;
+  it("names the request the host refused words for where the app knows only its kind", () => {
+    const summary = { kind: "approval", id: null, asker: null } as const;
+    expect(botTalkWaitingNamed(summary, held)).toBe(held);
+    // Another kind, or a card the app has loaded, is the app's to name.
+    const question = { kind: "question", id: null, asker: null } as const;
+    expect(botTalkWaitingNamed(question, held)).toBe(question);
+    const loaded = { kind: "approval", id: "req-loaded", asker: null } as const;
+    expect(botTalkWaitingNamed(loaded, held)).toBe(loaded);
+    expect(botTalkWaitingNamed(null, held)).toBe(held);
+    expect(botTalkWaitingNamed(null, null)).toBeNull();
   });
 });
 
@@ -366,6 +423,48 @@ describe("followBotTalkHostWait", () => {
     });
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
     expect(readBotTalkWaiting(ref)?.id).toBe("req-next");
+  });
+
+  it("hears a refusal though a poll begun after the send came back clear first", async () => {
+    cleanups.push(followBotTalkHostWait(ref, async () => ({ waiting: null })));
+    await vi.advanceTimersByTimeAsync(0);
+    // The send is out while the host reads the linked machines a second time; a poll begun
+    // meanwhile says clear, then the send's refusal names the card: Show has it.
+    const send = beginBotTalkHostRead(ref);
+    const poll = beginBotTalkHostRead(ref);
+    poll(null);
+    send(there, true);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // A slow poll that names it is still too late, and the next poll corrects a refusal.
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    const slow = beginBotTalkHostRead(ref);
+    beginBotTalkHostRead(ref)(null);
+    slow(there);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+  });
+
+  it("drops the host's word of a card this app saw answered while that word was on its way", async () => {
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
+    cleanups.push(followBotTalkHostWait(ref, () => answer()));
+    await vi.advanceTimersByTimeAsync(0);
+    // Talk holds nothing yet. The refusal that names the card is out as the card is answered.
+    const send = beginBotTalkHostRead(ref);
+    noteBotTalkRequestsResolved({
+      environmentId: "env-2",
+      threadId: "thread-there",
+      pendingRequestIds: ["req-other"],
+      unansweredRequestIds: [],
+    } as never);
+    send(there, true);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // The host, behind on that machine, goes on naming it: answered stays answered.
+    answer = async () => ({ waiting: there });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // One that still waited there then is held.
+    beginBotTalkHostRead(ref)({ ...there, request: { ...there.request, id: "req-other" } }, true);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-other");
   });
 
   it("asks the host at once when the wait on an answer is about to give up", async () => {

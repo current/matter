@@ -319,13 +319,15 @@ type AskingChild = Pick<
 /**
  * Whether a request is its chat's current run's. A request belongs to the run that raised it: one
  * an earlier run left behind waits on nobody, though a new run goes in that chat (the bot's host
- * judges the same, by the run itself). A run whose start the app doesn't know leaves it counted.
+ * judges the same, by the run itself). A start the app was never told leaves it counted.
  */
 function raisedInRun(
   child: Pick<AskingChild, "runtime"> | undefined,
   createdAt: string | null | undefined,
 ): boolean {
   const started = child?.runtime?.activityStartedAt;
+  // No run goes in that chat: what it still holds waits on nobody.
+  if (started === null) return false;
   if (!started || !createdAt) return true;
   const at = Date.parse(createdAt);
   const from = Date.parse(started);
@@ -380,9 +382,9 @@ export function botTalkRequests(chat: BotTalkChatRequests): BotTalkRequests {
   const asksApproval = (child: AskingChild) => {
     if (!child.hasPendingApprovals) return false;
     const loaded = chat.childApprovals.filter((entry) => sameChat(child, entry.thread));
-    return (
-      loaded.length === 0 || loaded.some((entry) => raisedInRun(child, entry.approval.createdAt))
-    );
+    return loaded.length === 0
+      ? raisedInRun(child, null)
+      : loaded.some((entry) => raisedInRun(child, entry.approval.createdAt));
   };
   const asksQuestion = (child: AskingChild) =>
     child.hasPendingUserInput && raisedInRun(child, child.pendingUserInputAt);
@@ -463,6 +465,8 @@ interface HostFollow {
   applied: number;
   /** Requests this app saw answered: the host's word that one still waits is older than that. */
   readonly resolved: Set<string>;
+  /** By thread, what still waited there when this app last saw one answered, and the read then. */
+  readonly answered: Map<string, { readonly at: number; readonly pending: ReadonlyArray<string> }>;
   /** Asks the host now, outside its turn. */
   readonly ask: () => Promise<void>;
 }
@@ -478,14 +482,29 @@ const onBotHost = (ref: ScopedThreadRef, request: VoiceRelayRequest) =>
  * always; one on the bot's own host only from words the host just refused (`refused`), until the
  * app has loaded its card or the host stops naming it: Show can lead to it at once.
  */
-function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null, refused = false) {
+function setHostWait(
+  ref: ScopedThreadRef,
+  wait: MatterBotVoiceRefusal | null,
+  refused = false,
+  read?: number,
+) {
   const key = hostWaitKey(ref);
   const last = hostWaits.get(key) ?? null;
   const heard = wait === null ? null : botTalkRefusal(wait, ref);
   const request = heard !== null && heard.kind !== "unreachable" ? heard : null;
+  const follow = hostFollows.get(key);
+  if (request !== null && request.id !== null && follow !== undefined && read !== undefined) {
+    // Named by a read begun before this app saw its chat's requests answered, and not among
+    // those that still waited then: it was answered while the host's word was on its way.
+    const asker = request.asker ?? ref;
+    const note = follow.answered.get(`${asker.environmentId}:${asker.threadId}`);
+    if (note && read < note.at && !note.pending.includes(request.id)) {
+      follow.resolved.add(request.id);
+    }
+  }
   const kept =
     request !== null &&
-    !(request.id !== null && hostFollows.get(key)?.resolved.has(request.id)) &&
+    !(request.id !== null && follow?.resolved.has(request.id)) &&
     (!onBotHost(ref, request) ||
       (request.id !== null &&
         (refused || last?.id === request.id) &&
@@ -506,8 +525,8 @@ function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null, r
 /**
  * Marks a read of the host (a poll, or a send it may refuse) as it starts; call the result with
  * its answer, `refused` when it is a send's refusal. An answer counts only in the Talk that asked
- * and when no read begun later was applied, so a slow one never undoes newer news. A host that
- * cannot tell changes nothing.
+ * and when no read begun later was applied, so a slow one never undoes newer news; a refusal
+ * always counts, and the next poll corrects it. A host that cannot tell changes nothing.
  */
 export function beginBotTalkHostRead(
   ref: ScopedThreadRef,
@@ -516,10 +535,12 @@ export function beginBotTalkHostRead(
   const follow = hostFollows.get(key);
   const read = (hostReads += 1);
   return (wait, refused) => {
-    if (follow === undefined || hostFollows.get(key) !== follow || read < follow.applied) return;
+    if (follow === undefined || hostFollows.get(key) !== follow) return;
+    // A refusal is of words just spoken: it counts though a poll begun later came back first.
+    if (read < follow.applied && !(refused && wait !== null)) return;
     if (wait?.error === "request_unknown") return;
-    follow.applied = read;
-    setHostWait(ref, wait, refused);
+    follow.applied = Math.max(follow.applied, read);
+    setHostWait(ref, wait, refused, read);
   };
 }
 
@@ -530,6 +551,11 @@ export function beginBotTalkHostRead(
  */
 export function noteBotTalkRequestsResolved(event: ThreadRequestsResolved): void {
   for (const [key, follow] of hostFollows) {
+    // Kept for a card answered before the host's word of it arrives (`setHostWait`).
+    follow.answered.set(hostWaitKey(event), {
+      at: (hostReads += 1),
+      pending: event.pendingRequestIds,
+    });
     const held = hostWaits.get(key);
     if (held === undefined || held.id === null) continue;
     const asker = held.asker ?? follow.ref;
@@ -561,7 +587,7 @@ export function followBotTalkHostWait(
     if (answer === undefined) tooOld = true;
     else if (answer !== null) apply(answer.waiting);
   };
-  const follow: HostFollow = { ref, applied: 0, resolved: new Set(), ask };
+  const follow: HostFollow = { ref, applied: 0, resolved: new Set(), answered: new Map(), ask };
   hostFollows.set(key, follow);
   const poll = async () => {
     await ask();
@@ -604,12 +630,26 @@ export function askBotTalkHost(ref: ScopedThreadRef): Promise<void> {
 }
 
 /**
+ * What the app shows waits (`shown`), else what the host said does (`held`). The summaries hear
+ * of a request before its card loads and cannot name it: where the host named one of that kind
+ * in refusing words, that is the one, so Show leads to its card.
+ */
+export function botTalkWaitingNamed(
+  shown: VoiceRelayRequest | null,
+  held: VoiceRelayRequest | null,
+): VoiceRelayRequest | null {
+  if (shown !== null && shown.id === null && held?.kind === shown.kind) return held;
+  return shown ?? held;
+}
+
+/**
  * What the bot's chat waits on you for right now, its subagents' requests included: what this
  * app shows, else what the bot's host says waits where the app does not show it.
  */
 export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
-  return (
-    botTalkWaiting(botTalkRequests(readBotTalkChat(ref))) ?? hostWaits.get(hostWaitKey(ref)) ?? null
+  return botTalkWaitingNamed(
+    botTalkWaiting(botTalkRequests(readBotTalkChat(ref))),
+    hostWaits.get(hostWaitKey(ref)) ?? null,
   );
 }
 

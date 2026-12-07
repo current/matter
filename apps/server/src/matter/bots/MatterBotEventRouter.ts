@@ -1,4 +1,4 @@
-import { type OrchestrationV2StoredEvent } from "@t3tools/contracts";
+import { CommandId, RunId, ThreadId, type OrchestrationV2StoredEvent } from "@t3tools/contracts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -28,6 +28,9 @@ export const make = Effect.gen(function* () {
     const { event } = stored;
     if (event.type !== "run.updated") return;
     const run = event.payload;
+    // Spoken words held and then taken back, or steered into the turn that goes, were never a
+    // turn of their own: not journaled, and not counted toward memory upkeep.
+    if (run.status === "cancelled" && run.voiceHold === true) return;
     const bot = yield* bots.botForThread(event.threadId);
     if (
       !bot?.enabled ||
@@ -98,5 +101,24 @@ export const make = Effect.gen(function* () {
       Stream.runForEach(process),
     );
   });
-  return follow().pipe(Effect.retry(Schedule.spaced("5 seconds")));
+  // Spoken words still held when this host last stopped have no sender left to send them on or
+  // take them back, and the queue's Resume passes them by: they leave the chat, as Not sent.
+  const takeBackStrandedHolds = Effect.gen(function* () {
+    const held = yield* sql<{ thread_id: string; run_id: string }>`
+      SELECT thread_id, run_id FROM orchestration_v2_projection_runs
+      WHERE status = 'queued' AND json_extract(payload_json, '$.voiceHold') = 1`;
+    for (const { thread_id, run_id } of held) {
+      yield* threads
+        .settleHeldMessage({
+          threadId: ThreadId.make(thread_id),
+          runId: RunId.make(run_id),
+          commandId: CommandId.make(`matter-bot:stranded-hold:${run_id}`),
+          send: false,
+        })
+        .pipe(Effect.ignore);
+    }
+  }).pipe(Effect.ignore);
+  return takeBackStrandedHolds.pipe(
+    Effect.andThen(follow().pipe(Effect.retry(Schedule.spaced("5 seconds")))),
+  );
 });

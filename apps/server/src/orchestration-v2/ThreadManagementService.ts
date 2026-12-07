@@ -520,7 +520,8 @@ export interface ThreadManagementServiceShape {
     readonly threadId: ThreadId;
     readonly runId: RunId;
     readonly commandId: CommandId;
-    readonly send: boolean;
+    /** Sent on, the chat is checked again in that commit; a request raised since fails it. */
+    readonly send: false | { readonly clearedRemoteTaskIds: ReadonlyArray<NodeId> };
   }) => Effect.Effect<"started" | "steered" | "queued" | "cancelled", ThreadManagementFailure>;
   /** Stores what the thread's running turn returns, once it fits the schema that turn declared. */
   readonly submitRunOutput: (input: {
@@ -1074,6 +1075,7 @@ const make = Effect.gen(function* () {
       yield* dispatch({ type: "queued-run.cancel", ...step("cancel"), runId: input.runId });
       return "cancelled";
     }
+    const refuseWhileRequestPending = input.send;
     const records = yield* orchestrator.getThreadRecords(input.threadId, ["runs", "providerTurns"]);
     const steerable = latestSteerableRun(records);
     if (steerable !== undefined) {
@@ -1084,13 +1086,24 @@ const make = Effect.gen(function* () {
         ...step("steer"),
         queuedRunId: input.runId,
         targetRunId: steerable.id,
+        refuseWhileRequestPending,
       }).pipe(
         Effect.as(true),
-        Effect.orElseSucceed(() => false),
+        // Refused for a request, it fails: the words are not started as their own turn either.
+        Effect.catchIf(
+          (cause) => Orchestrator.dispatchRefusedForRequest(cause) === null,
+          () => Effect.succeed(false),
+        ),
       );
       if (steered) return "steered";
     }
-    yield* dispatch({ type: "queued-run.start", ...step("start"), runId: input.runId, only: true });
+    yield* dispatch({
+      type: "queued-run.start",
+      ...step("start"),
+      runId: input.runId,
+      only: true,
+      refuseWhileRequestPending,
+    });
     return records.runs.some(isActiveRun) ? "queued" : "started";
   });
 

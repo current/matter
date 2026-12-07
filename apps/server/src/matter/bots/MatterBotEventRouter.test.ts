@@ -22,7 +22,7 @@ import * as Router from "./MatterBotEventRouter.ts";
 
 const decodeEvent = Schema.decodeSync(OrchestrationV2DomainEventJson);
 const stamp = "2026-12-06T12:00:00.000Z";
-function finished(sequence: number, id: string): OrchestrationV2StoredEvent {
+function finished(sequence: number, id: string, heldBack = false): OrchestrationV2StoredEvent {
   return {
     sequence,
     commandId: null,
@@ -41,7 +41,8 @@ function finished(sequence: number, id: string): OrchestrationV2StoredEvent {
         userMessageId: "message-" + id,
         rootNodeId: null,
         activeAttemptId: null,
-        status: "completed",
+        status: heldBack ? "cancelled" : "completed",
+        ...(heldBack ? { queueHeld: true, voiceHold: true } : {}),
         requestedAt: stamp,
         startedAt: stamp,
         completedAt: stamp,
@@ -61,11 +62,14 @@ it.effect(
         finished(11, "bad"),
         finished(12, "one"),
         finished(13, "one"),
-        finished(14, "two"),
+        // Spoken words held and taken back: never a turn, so neither journaled nor counted.
+        finished(14, "held", true),
+        finished(15, "two"),
       ];
       const from: number[] = [],
         journal: string[] = [],
-        sends: string[] = [];
+        sends: string[] = [],
+        takenBack: unknown[] = [];
       const deps = Layer.mergeAll(
         Layer.mock(Events.EventSinkV2)({
           stream: (input) => {
@@ -91,7 +95,14 @@ it.effect(
                   journal.push(line);
                 }),
         }),
-        Layer.mock(Threads.ThreadManagementService)({ getThreadShell: () => Effect.succeed(null) }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: () => Effect.succeed(null),
+          settleHeldMessage: (input) =>
+            Effect.sync(() => {
+              takenBack.push([input.threadId, input.runId, input.send]);
+              return "cancelled" as const;
+            }),
+        }),
         Layer.succeed(Env.ServerEnvironmentIdentity, {
           getEnvironmentId: Effect.succeed(EnvironmentId.make("host")),
         }),
@@ -100,10 +111,18 @@ it.effect(
           getConfig: () => Effect.succeed({ memoryUpkeepEvery: 2 }),
         }),
       );
+      // Spoken words this host held when it last stopped, beside a message queued by hand.
+      const queued = (id: string, payload: object) =>
+        sql`INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+          VALUES (${id}, 'thread', ${id.length}, 'codex', 'queued', ${stamp}, ${JSON.stringify(payload)})`;
+      yield* queued("run:stranded", { queueHeld: true, voiceHold: true });
+      yield* queued("run:by-hand", { queueHeld: true });
       const follow = yield* Router.make.pipe(Effect.provide(deps));
       yield* follow;
+      expect(takenBack).toEqual([["thread", "run:stranded", false]]);
       yield* follow;
-      expect(from).toEqual([10, 14]);
+      expect(from).toEqual([10, 15]);
       expect(journal).toHaveLength(2);
       expect(journal[0]).toContain("t3-thread://v2/host/thread");
       expect(sends).toEqual(["upkeep:two"]);
