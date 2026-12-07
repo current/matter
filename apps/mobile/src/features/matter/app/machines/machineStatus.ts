@@ -19,7 +19,10 @@ const PHASE_LABEL: Record<EnvironmentConnectionPhase, string | Msg> = {
 
 const OFF = msg({ context: "machine connection state, switched off on this device" })`Off`;
 
-/** What a machine row says about its connection, in words and as a status light. */
+/**
+ * What a machine row says about its connection, in words and as a status light: green connected,
+ * red failing, grey otherwise. Orange stays for chats that wait on you.
+ */
 export function machineStatus(
   machine: Pick<ConnectedEnvironmentSummary, "isEnabled" | "connectionState">,
   resolve: MessageResolver,
@@ -29,12 +32,11 @@ export function machineStatus(
   switch (machine.connectionState) {
     case "connected":
       return { label, tone: "running" };
-    case "connecting":
-    case "reconnecting":
-      return { label, tone: "needs" };
     case "error":
     case "unsupported":
       return { label, tone: "failed" };
+    case "connecting":
+    case "reconnecting":
     case "available":
     case "offline":
       return { label, tone: "offline" };

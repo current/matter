@@ -11,7 +11,6 @@ import { part, plural, useGT, useLocale } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  DynamicColorIOS,
   PlatformColor,
   Pressable,
   StyleSheet,
@@ -21,6 +20,7 @@ import {
 } from "react-native";
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
+import { resolveProjectFaviconColorScheme } from "../../../../lib/projectFaviconColorScheme";
 import { resolveProjectIconSymbol } from "../../../../lib/projectIcon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
@@ -36,6 +36,7 @@ import {
 } from "../ui/tokens";
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
 import type { DrawerChatsEntry } from "./drawerChats";
+import { useLightSquareFavicon } from "./faviconGround";
 
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
 
@@ -58,6 +59,8 @@ const TITLE_LINE = 20;
 /** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
 const PILL_PAD = 6;
 const PILL_RADIUS = 14;
+/** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
+const TRAILING_INK = 1;
 const NAV_PILL_RADIUS = 10;
 
 const SELECTED_LIGHT = PlatformColor("systemFill");
@@ -123,7 +126,7 @@ export function SidebarNavRow(props: {
         {
           marginHorizontal: margin,
           paddingLeft: PILL_PAD + gutterWidth(scale) + GUTTER_GAP,
-          paddingRight: props.edge - margin,
+          paddingRight: props.edge - margin - TRAILING_INK,
         },
       ]}
     >
@@ -183,7 +186,7 @@ export function SidebarSectionHeader(props: {
     styles.header,
     {
       paddingLeft: props.edge,
-      paddingRight: props.edge,
+      paddingRight: props.edge - TRAILING_INK,
     },
   ];
   if (!props.onToggle) {
@@ -241,7 +244,6 @@ const AUTO_TINTS = [
   "systemBlue",
 ];
 const TILE_GLYPH = "#FFFFFF";
-const FAVICON_VEIL = DynamicColorIOS({ light: "transparent", dark: "rgba(0,0,0,0.4)" });
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
@@ -255,10 +257,9 @@ function projectTint(project: EnvironmentProject): ColorValue {
 }
 
 /**
- * A chat's one glyph form: a rounded-square tile holding its project's favicon, else its project's
- * SF Symbol in white on a tile of the project's colour, so each project reads as its own; only a chat
- * without a project keeps a grey `bubble.left.fill`. An emoji or letters the user picked for the
- * project stay; generated monograms never show.
+ * A chat's tile: its project's favicon, else the project's SF Symbol in white on its colour (a grey
+ * `bubble.left.fill` without a project). In dark mode a favicon on a light square takes the symbol
+ * tile, since it would outshine the titles. Picked emoji or letters stay; generated monograms don't.
  */
 function ChatTile(props: {
   readonly project: EnvironmentProject | undefined;
@@ -275,11 +276,19 @@ function ChatTile(props: {
           faviconPath: project.faviconPath,
         }),
   );
+  const dark = useColorScheme() === "dark";
+  const favicon = url !== null && !isProjectFaviconFallbackUrl(url) ? url : null;
+  const lightSquare = useLightSquareFavicon(
+    dark && favicon !== null
+      ? favicon.startsWith("data:")
+        ? resolveProjectFaviconColorScheme(favicon, "dark")
+        : favicon
+      : null,
+  );
   const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  if (project && (picked || (url !== null && !isProjectFaviconFallbackUrl(url)))) {
-    // A favicon draws its own ground: the rim keeps a white one from melting into the light
-    // sidebar, and the dark veil keeps it from outshining the titles beside it.
+  if (project && (picked || (favicon !== null && !(dark && lightSquare)))) {
+    // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
       <View style={[tile, styles.faviconRim]}>
         <ProjectFavicon
@@ -290,7 +299,6 @@ function ChatTile(props: {
           workspaceRoot={project.workspaceRoot}
           size={size}
         />
-        <View pointerEvents="none" style={styles.faviconVeil} />
       </View>
     );
   }
@@ -555,7 +563,7 @@ function DrawerChatRowView(props: {
       style={[
         styles.chatRow,
         oneLine && styles.oneLine,
-        { marginHorizontal: margin, paddingRight: props.edge - margin },
+        { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
       ]}
     >
       {({ pressed }) => (
@@ -700,6 +708,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   faviconRim: { borderWidth: StyleSheet.hairlineWidth, borderColor: MatterColors.separator },
-  faviconVeil: { ...StyleSheet.absoluteFill, backgroundColor: FAVICON_VEIL },
   spinner: { alignItems: "center", justifyContent: "center" },
 });
