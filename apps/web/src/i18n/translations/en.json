@@ -25484,5 +25484,9 @@
   "1be977d054ff5272": "Check access",
   "b522a0d616a92158": "Open Full Disk Access",
   "65a8dc17055e95dd": "Open Automation",
-  "a7dd70fe90d0a011": "Disconnect…"
+  "a7dd70fe90d0a011": "Disconnect…",
+  "c692c133fd042255": "Disconnect",
+  "ba3603265e0f5920": "Checking Mac permissions…",
+  "6f95848fcb51a37e": "Full Disk Access needs attention on the bridge Mac.",
+  "2a4318eb0953d9d2": "Automation needs attention on the bridge Mac."
 }
