@@ -1,12 +1,13 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mk-*` classes come from the fork stylesheets matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
+  PlusIcon,
   RadioIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { usePrimaryEnvironment } from "../../../state/environments";
 import { BotAvatar } from "../../bots/BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "../../bots/botActivity";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
+import { openMatterNewBot } from "../../bots/matter/matterNewBotStore";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -278,8 +280,12 @@ function CrewBotRow({
   return (
     <li>
       <Link
-        to="/bots/$providerId/$botId"
-        params={{ providerId: bot.providerId, botId: bot.remoteBotId }}
+        {...(bot.providerId === "matter"
+          ? linkOptions({ to: "/bots/matter/$botId", params: { botId: bot.remoteBotId } })
+          : linkOptions({
+              to: "/bots/$providerId/$botId",
+              params: { providerId: bot.providerId, botId: bot.remoteBotId },
+            }))}
         aria-current={active ? "page" : undefined}
         aria-label={`${bot.name}, ${needsYou ? gt`Needs you` : m(BOT_ACTIVITY_LABELS[bot.status])}`}
         data-unread={unread || needsYou ? "" : undefined}
@@ -306,7 +312,8 @@ export function MatterCrew({
   const gt = useGT();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
-  if (crew.bots.length === 0 && cloud === null) return null;
+  const matterBotsOn = useIsAddonEnabled("matter-bots");
+  if (crew.bots.length === 0 && cloud === null && !matterBotsOn) return null;
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
@@ -319,6 +326,21 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
+        {matterBotsOn ? (
+          <li>
+            <button
+              type="button"
+              className="mfs-row"
+              data-matter-new-bot-row=""
+              onClick={openMatterNewBot}
+            >
+              <span className="mfs-av">
+                <PlusIcon aria-hidden className="size-3.5" />
+              </span>
+              <span className="mfs-t">{gt`New bot`}</span>
+            </button>
+          </li>
+        ) : null}
         {cloud !== null ? <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} /> : null}
       </ul>
     </section>

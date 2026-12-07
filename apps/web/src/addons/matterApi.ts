@@ -65,7 +65,7 @@ export async function matterApiRequest<A>(
   config: MatterApiConfig,
   path: string,
   init: {
-    readonly method?: "GET" | "POST" | "PATCH" | "DELETE";
+    readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly body?: unknown;
     readonly signal?: AbortSignal;
   } = {},

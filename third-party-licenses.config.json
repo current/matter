@@ -37,6 +37,21 @@
       ]
     },
     {
+      "bundles": ["desktop", "mobile", "web"],
+      "license": "Apache-2.0",
+      "name": "Rakazo bot avatars (ported as Matter Bots' avatars)",
+      "sourceUrl": "https://github.com/elie222/rakazo",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "preamble": [
+            "Matter Bots' avatars port Rakazo's bot mascot shapes, colour palette, bar-eye face and its blink, idle, thinking, working and hop motion from https://github.com/elie222/rakazo, used under the Apache License, Version 2.0. Matter changed them to be driven by one shared frame sampler for web and iOS."
+          ],
+          "copyrights": ["Copyright 2026 the Rakazo contributors"]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "web"],
       "license": "MIT",
       "name": "Synara Design (ported as Matter Design)",

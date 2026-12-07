@@ -1,0 +1,242 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mk-*` classes come from the fork stylesheet matter/kit.css, which loads outside Tailwind. */
+import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
+import type {
+  EnvironmentId,
+  MatterBotActivity,
+  MatterBotWithActivity,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { useEffect } from "react";
+
+import { useMatterApiConfig } from "../../../addons/matterApi";
+import { ComposerHandleContext } from "../../../composerHandleContext";
+import { useQuietThreadShell } from "../../../state/entities";
+import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironmentShellHasSnapshot } from "../../../state/shell";
+import ChatView from "../../ChatView";
+import { BackgroundThreadContext } from "../../chat/backgroundThread";
+import { MatterInsetPage } from "../../MatterInsetPage";
+import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
+import { Spinner } from "../../ui/spinner";
+import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
+import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { findBot, retainBotsSync, useBotsState } from "../botsStore";
+import { MatterBotAvatar } from "./MatterBotAvatar";
+import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
+import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
+import { MatterBotMemory } from "./MatterBotMemory";
+import { useMatterBotModelLabel } from "./MatterBotModelField";
+import { MatterBotRoutines } from "./MatterBotRoutines";
+import { MatterBotSettings } from "./MatterBotSettings";
+import {
+  matterBotErrorMessage,
+  matterBotsApi,
+  useMatterBotsQuery,
+  useMatterBotsRevision,
+} from "./matterBotsApi";
+
+export type MatterBotTab = "chat" | "memory" | "routines" | "settings";
+
+const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
+  { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
+  { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
+  { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
+  { id: "settings", label: msg({ context: "bot page tab" })`Settings` },
+];
+
+const STATE_LABELS: Record<MatterBotActivity, string | Msg> = {
+  idle: msg({ context: "bot state" })`Idle`,
+  working: msg({ context: "bot state" })`Working`,
+  waiting: msg({ context: "bot state" })`Waiting`,
+  "needs-you": msg({ context: "bot state" })`Needs you`,
+  failed: msg({ context: "bot state" })`Failed`,
+  offline: msg({ context: "bot state" })`Off`,
+};
+
+const STATE_TONES: Partial<Record<MatterBotActivity, string>> = {
+  working: "success",
+  waiting: "accent",
+  "needs-you": "warning",
+  failed: "danger",
+};
+
+/** A Matter Bot's page: its main chat, memory, routines and settings, on its host environment. */
+export function MatterBotPage({
+  botId,
+  environmentId,
+  tab,
+}: {
+  botId: string;
+  environmentId: EnvironmentId | null;
+  tab: MatterBotTab;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const primaryId = usePrimaryEnvironmentId();
+  const hostId = environmentId ?? primaryId;
+  const config = useMatterApiConfig(hostId);
+  const revision = useMatterBotsRevision();
+  const query = useMatterBotsQuery(config && hostId ? `${hostId}:${botId}:${revision}` : null, () =>
+    matterBotsApi.get(config!, botId),
+  );
+  const live = useLiveBot(hostId === primaryId ? config : null, botId);
+  const bot = query.data;
+  const activity = live?.activity ?? bot?.activity ?? "idle";
+  const mainThreadId = live?.mainThreadId ?? bot?.mainThreadId ?? null;
+  const host = useEnvironment(hostId);
+  const modelLabel = useMatterBotModelLabel(hostId, bot);
+  const setTab = (next: MatterBotTab) =>
+    void navigate({
+      to: "/bots/matter/$botId",
+      params: { botId },
+      search: {
+        ...(environmentId ? { environmentId } : {}),
+        ...(next === "chat" ? {} : { tab: next }),
+      },
+      replace: true,
+    });
+
+  const name = bot?.name ?? gt`Bot`;
+  const breadcrumb = (
+    <div className="flex min-w-0 items-center gap-2" data-matter-bot-header="">
+      {bot ? (
+        <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
+      ) : null}
+      <WorkspaceBreadcrumbText className="font-medium">{name}</WorkspaceBreadcrumbText>
+      {bot ? (
+        <>
+          <span className="truncate text-muted-foreground text-xs" data-matter-bot-meta="">
+            {[`@${bot.handle}`, host?.label, modelLabel].filter(Boolean).join(" · ")}
+          </span>
+          <span
+            className="mk-pill shrink-0"
+            data-dot=""
+            data-tone={STATE_TONES[activity]}
+            data-matter-bot-state={matterBotAvatarState(activity)}
+          >
+            {bot.enabled ? m(STATE_LABELS[activity]) : gt({ context: "bot state" })`Paused`}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+  const tabs = (
+    <div className="mk-seg" role="radiogroup" aria-label={gt`Bot view`}>
+      {TABS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          role="radio"
+          aria-checked={tab === entry.id}
+          onClick={() => setTab(entry.id)}
+        >
+          {m(entry.label)}
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={bot ? tabs : null}>
+      {!config || !hostId ? (
+        <BotPageMessage title={gt`Connecting…`} />
+      ) : query.error && !bot ? (
+        <BotPageMessage
+          warning
+          title={gt`This bot isn't available`}
+          description={matterBotErrorMessage(query.error)}
+        />
+      ) : !bot ? (
+        <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
+          <Spinner />
+        </div>
+      ) : tab === "memory" ? (
+        <MatterBotMemory config={config} bot={bot} />
+      ) : tab === "routines" ? (
+        <MatterBotRoutines environmentId={hostId} bot={bot} mainThreadId={mainThreadId} />
+      ) : tab === "settings" ? (
+        <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
+      ) : mainThreadId ? (
+        <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
+      ) : (
+        <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+      )}
+    </MatterInsetPage>
+  );
+}
+
+/** The live face and main thread from the Bots stream, which the Crew list also reads. */
+function useLiveBot(config: ReturnType<typeof useMatterApiConfig>, botId: string) {
+  const state = useBotsState();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the Bots event stream open while the page shows, so its state follows the bot's runs
+  useEffect(() => {
+    if (config === null) return;
+    return retainBotsSync(config);
+  }, [config]);
+  const identity = config ? findBot(state, "matter", botId) : undefined;
+  if (!identity) return null;
+  const mainThreadId = identity.metadata["mainThreadId"];
+  return {
+    activity: matterBotIdentityFace(identity).activity,
+    mainThreadId:
+      typeof mainThreadId === "string"
+        ? (mainThreadId as MatterBotWithActivity["mainThreadId"])
+        : null,
+  };
+}
+
+function MatterBotChat({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const openThreadPage = useOpenThreadPage();
+  const shell = useQuietThreadShell(threadRef);
+  const snapshotLoaded = useEnvironmentShellHasSnapshot(threadRef.environmentId);
+  const openFull = () => openThreadPage(threadRef);
+  if (shell === null) {
+    return snapshotLoaded ? (
+      <BotPageMessage warning title={gt`This bot's chat is no longer there.`} />
+    ) : (
+      <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
+        <Spinner />
+      </div>
+    );
+  }
+  return (
+    // The attribute is how the embedded chat knows the keyboard is meant for it.
+    <div data-side-chat-pane className="flex min-h-0 flex-1 flex-col" data-matter-bot-chat="">
+      <BackgroundThreadContext value>
+        <ComposerHandleContext value={null}>
+          <ChatView
+            environmentId={threadRef.environmentId}
+            threadId={threadRef.threadId}
+            routeKind="server"
+            embedded={{ hostRef: threadRef, openToolDiff: openFull, runShellCommand: openFull }}
+          />
+        </ComposerHandleContext>
+      </BackgroundThreadContext>
+    </div>
+  );
+}
+
+function BotPageMessage({
+  title,
+  description,
+  warning = false,
+}: {
+  title: string;
+  description?: string;
+  warning?: boolean;
+}) {
+  return (
+    <Empty className="flex-1" data-matter-content-unavailable={warning ? "warning" : ""}>
+      <EmptyHeader>
+        {warning ? <MatterContentUnavailableGlyph kind="warning" /> : null}
+        <EmptyTitle>{title}</EmptyTitle>
+        {description ? <EmptyDescription>{description}</EmptyDescription> : null}
+      </EmptyHeader>
+    </Empty>
+  );
+}

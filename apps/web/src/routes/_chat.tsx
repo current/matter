@@ -6,6 +6,7 @@ import { MatterIslandHost } from "../island/MatterIslandHost";
 import { ClaudeCloudModalHost } from "../components/cloud/ClaudeCloudModal";
 import { MatterDesignEventBridge } from "../components/matterDesign/useCanvasLibrary";
 import { MatterThreadRecapHost } from "../components/chat/MatterThreadRecap.matter";
+import { MatterNewBotHost } from "../components/bots/matter/MatterNewBotDialog";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
@@ -33,6 +34,7 @@ function ChatRouteLayout() {
       <ClaudeCloudModalHost />
       <MatterDesignEventBridge />
       <MatterThreadRecapHost />
+      <MatterNewBotHost />
     </>
   );
 }
