@@ -146,17 +146,27 @@ export const make = Effect.gen(function* () {
       !raised.message_id.startsWith(`matter-bot:${bot.id}:upkeep:`)
     )
       return;
-    // Upkeep's words, unedited, and no one else's steered in: a queued message can be edited
-    // into other work under the same id.
-    const messages = yield* sql<{ message_id: string; text: string | null }>`
+    // Upkeep's own words as the host sent them (a client's message is stamped the user's),
+    // unedited, and no one else's steered in: a queued message can be edited under the same id.
+    const messages = yield* sql<{
+      message_id: string;
+      text: string | null;
+      created_by: string | null;
+      attachments: number | null;
+    }>`
       SELECT json_extract(payload_json, '$.messageId') AS message_id,
-        json_extract(payload_json, '$.text') AS text
+        json_extract(payload_json, '$.text') AS text,
+        json_extract(payload_json, '$.createdBy') AS created_by,
+        COALESCE(json_array_length(payload_json, '$.attachments'), 0) AS attachments
       FROM orchestration_v2_projection_turn_items
       WHERE run_id = ${raised.run_id} AND type = 'user_message'`;
+    const [own] = messages;
     if (
       messages.length !== 1 ||
-      messages[0]?.message_id !== raised.message_id ||
-      messages[0]?.text !== MATTER_BOT_UPKEEP_PROMPT
+      own?.message_id !== raised.message_id ||
+      own.text !== MATTER_BOT_UPKEEP_PROMPT ||
+      own.created_by !== "system" ||
+      own.attachments !== 0
     )
       return;
     const feedback =

@@ -179,10 +179,11 @@ it.effect(
         runId: string,
         messageId: string,
         text = MATTER_BOT_UPKEEP_PROMPT,
+        extra: Record<string, unknown> = {},
       ) =>
         sql`INSERT INTO orchestration_v2_projection_turn_items
           (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
-          VALUES (${id}, 'matter-bot-scout', ${runId}, ${id.length}, 'user_message', 'completed', ${stamp}, ${JSON.stringify({ messageId, text })})`;
+          VALUES (${id}, 'matter-bot-scout', ${runId}, ${id.length}, 'user_message', 'completed', ${stamp}, ${JSON.stringify({ messageId, text, createdBy: "system", attachments: [], ...extra })})`;
       // Upkeep's own run, with only its own message in it.
       yield* run("run:upkeep", "matter-bot-scout", "matter-bot:scout:upkeep:run:5");
       yield* node("node:upkeep", "run:upkeep");
@@ -196,6 +197,29 @@ it.effect(
       yield* run("run:edited-1", "matter-bot-scout", "matter-bot:scout:upkeep:run:20");
       yield* node("node:edited", "run:edited-1");
       yield* said("item:edited", "run:edited-1", "matter-bot:scout:upkeep:run:20", "Deploy it.");
+      // Upkeep's words with a file added, and upkeep's id and words sent by a client.
+      yield* run("run:attached-1", "matter-bot-scout", "matter-bot:scout:upkeep:run:25");
+      yield* node("node:attached", "run:attached-1");
+      yield* said(
+        "item:attached-1",
+        "run:attached-1",
+        "matter-bot:scout:upkeep:run:25",
+        undefined,
+        {
+          attachments: [{ id: "file" }],
+        },
+      );
+      yield* run("run:client-forged", "matter-bot-scout", "matter-bot:scout:upkeep:run:30");
+      yield* node("node:forged", "run:client-forged");
+      yield* said(
+        "item:forged-x",
+        "run:client-forged",
+        "matter-bot:scout:upkeep:run:30",
+        undefined,
+        {
+          createdBy: "user",
+        },
+      );
       // A turn the user asked for, and a chat that is not the bot's own carrying upkeep's name.
       yield* run("run:asked", "matter-bot-scout", "matter-bot:scout:typed-2");
       yield* node("node:asked", "run:asked");
@@ -207,6 +231,8 @@ it.effect(
         asks(23, "request:upkeep-question", "node:upkeep", "user_input"),
         asks(24, "request:steered", "node:steered"),
         asks(27, "request:edited", "node:edited"),
+        asks(28, "request:attached", "node:attached"),
+        asks(29, "request:forged", "node:forged"),
         asks(25, "request:asked", "node:asked"),
         asks(26, "request:elsewhere", "node:elsewhere", "command", "thread:other"),
       ];

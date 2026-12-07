@@ -340,8 +340,21 @@ describe("botTalkUpkeepRuns", () => {
     { id: "run-ask", userMessageId: "matter-bot:bot-1:voice:abc" },
     { id: "run-upkeep", userMessageId: "matter-bot:bot-1:upkeep:run-ask" },
   ];
-  const message = (runId: string, messageId: string, text = MATTER_BOT_UPKEEP_PROMPT) =>
-    item(1, { type: "user_message", runId, messageId, text });
+  const message = (
+    runId: string,
+    messageId: string,
+    text = MATTER_BOT_UPKEEP_PROMPT,
+    extra: Record<string, unknown> = {},
+  ) =>
+    item(1, {
+      type: "user_message",
+      runId,
+      messageId,
+      text,
+      createdBy: "system",
+      attachments: [],
+      ...extra,
+    });
   it("is the run memory upkeep started, until anyone steers or edits it", () => {
     const own = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask");
     expect(botTalkUpkeepRuns("run-upkeep", runs, [own])).toBe(true);
@@ -349,6 +362,12 @@ describe("botTalkUpkeepRuns", () => {
     expect(botTalkUpkeepRuns("run-upkeep", runs, [])).toBe(false);
     const edited = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask", "Deploy to prod.");
     expect(botTalkUpkeepRuns("run-upkeep", runs, [edited])).toBe(false);
+    // A file added to it, or upkeep's id and words sent by a client.
+    const id = "matter-bot:bot-1:upkeep:run-ask";
+    const attached = message("run-upkeep", id, undefined, { attachments: [{ id: "f" }] });
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [attached])).toBe(false);
+    const forged = message("run-upkeep", id, undefined, { createdBy: "user" });
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [forged])).toBe(false);
     // A run someone asked for, no run, and a chat whose runs are not here yet.
     expect(botTalkUpkeepRuns("run-ask", runs, [])).toBe(false);
     expect(botTalkUpkeepRuns(null, runs, [])).toBe(false);

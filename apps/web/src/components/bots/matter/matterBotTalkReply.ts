@@ -339,10 +339,9 @@ function raisedInRun(
 const UPKEEP_MESSAGE = /^matter-bot:[^:]+:upkeep:/;
 
 /**
- * Whether the run that goes in the bot's chat is its host's memory upkeep: its own message, as
- * loaded, still says only what upkeep sends, and no message of the user's is steered into it. Its host declines whatever such a run asks approval for, so an
- * approval seen there is no card to answer. (Should a decline fail, the host still refuses the
- * words and names the request, and Talk holds that.)
+ * Whether the bot's chat runs its host's memory upkeep: one message, the host's, saying only
+ * what upkeep sends. Its host declines what such a run asks approval for, so an approval there
+ * is no card to answer (should a decline fail, the host still refuses the words and names it).
  */
 export function botTalkUpkeepRuns(
   activeRunId: string | null,
@@ -359,7 +358,9 @@ export function botTalkUpkeepRuns(
     messages.length === 1 &&
     own?.item.type === "user_message" &&
     own.item.messageId === run.userMessageId &&
-    own.item.text === MATTER_BOT_UPKEEP_PROMPT
+    own.item.createdBy === "system" &&
+    own.item.text === MATTER_BOT_UPKEEP_PROMPT &&
+    own.item.attachments.length === 0
   );
 }
 
