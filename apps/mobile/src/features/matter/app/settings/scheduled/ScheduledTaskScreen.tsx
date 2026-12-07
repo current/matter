@@ -28,11 +28,20 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from "react";
-import { ActivityIndicator, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  findNodeHandle,
+  useWindowDimensions,
+  View,
+  type ScrollView,
+} from "react-native";
 
 import type { ComposerEditorSelection } from "../../../../../components/ComposerEditor";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
@@ -55,6 +64,7 @@ import {
   markScheduledTaskEditorSaved,
 } from "../../../../settings/scheduled-task-editor-state";
 import {
+  DEFAULT_SCHEDULE,
   editDraft,
   parseIntervalMinutes,
   scheduleFromDraft,
@@ -76,7 +86,14 @@ import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow, MSegmentedRow } from "../kit/MSettingsRows";
 import type { ScheduledTaskSheetParamList } from "./routes";
-import { DateRow, FieldRow, Footer, PromptRow, RepeatRow } from "./ScheduledTaskFields";
+import {
+  DateRow,
+  FieldRow,
+  Footer,
+  FormErrorReveal,
+  PromptRow,
+  RepeatRow,
+} from "./ScheduledTaskFields";
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
 import { MatterRoutineTriggerSections, MatterWebhookOptionsSection } from "./matterRoutineTrigger";
 import {
@@ -426,6 +443,43 @@ function TaskForm(props: {
   });
   const submissionPending = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
+  // A save that fails brings its first error into view: Save sits in the bar, and the error may
+  // be a screen below it.
+  const [failedSaves, setFailedSaves] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const form = useRef<ComponentRef<typeof View>>(null);
+  const [errorLines] = useState(() => new Set<ComponentRef<typeof View>>());
+  const errorReveal = useMemo(
+    () => ({
+      attempt: failedSaves,
+      found: (line: ComponentRef<typeof View>) => void errorLines.add(line),
+    }),
+    [failedSaves, errorLines],
+  );
+  const viewportHeight = useWindowDimensions().height;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the first error after a failed save
+  useEffect(() => {
+    const lines = [...errorLines];
+    errorLines.clear();
+    const content = form.current;
+    if (failedSaves === 0 || content === null || lines.length === 0) return;
+    let first: { line: ComponentRef<typeof View>; y: number } | null = null;
+    let left = lines.length;
+    for (const line of lines)
+      line.measureLayout(content, (_x, y) => {
+        if (first === null || y < first.y) first = { line, y };
+        left -= 1;
+        if (left > 0 || first === null) return;
+        // Just above the keyboard's line, so the rows the error is about show above it.
+        scroll.current?.scrollTo({
+          y: Math.max(0, first.y - viewportHeight * 0.45),
+          animated: true,
+        });
+        const node = findNodeHandle(first.line);
+        if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+      });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save
+  }, [failedSaves]);
   const liveTask = (id: ScheduledTask["id"] | undefined) =>
     tasks.data?.tasks.find((task) => task.id === id);
   const taskMissing =
@@ -476,9 +530,19 @@ function TaskForm(props: {
         mode: "interval",
         intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
       }));
-    // An event routine is a webhook only Matter calls.
+    // An event routine is a webhook only Matter calls. It hides the webhook settings, so it
+    // also drops their values: one left invalid would refuse Save with its error out of sight.
     if (kind === "event")
-      setSchedule((current) => ({ ...current, mode: "webhook", signature: null }));
+      setSchedule((current) => ({
+        ...current,
+        mode: "webhook",
+        signature: null,
+        maxDeliveryAgeMinutes: DEFAULT_SCHEDULE.maxDeliveryAgeMinutes,
+        replayKey: DEFAULT_SCHEDULE.replayKey,
+        coalesceKey: DEFAULT_SCHEDULE.coalesceKey,
+        coalesceWindowSeconds: DEFAULT_SCHEDULE.coalesceWindowSeconds,
+        filters: DEFAULT_SCHEDULE.filters,
+      }));
   };
   const validate = (current: ScheduledTaskDraft): FormErrors => {
     const schedule = scheduleWithLiveSignature(current.schedule, liveTask(current.task?.id));
@@ -521,7 +585,9 @@ function TaskForm(props: {
               ? gt`Choose at least one day.`
               : current.schedule.mode === "once"
                 ? gt`Choose a date and time.`
-                : null
+                : current.schedule.mode === "interval"
+                  ? gt`Enter an interval of at least 1 minute.`
+                  : null
             : null,
       maxAge: maxAgeInvalid
         ? gt`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`
@@ -556,6 +622,7 @@ function TaskForm(props: {
       current.modelSelection === null
     ) {
       setShowErrors(true);
+      setFailedSaves((count) => count + 1);
       errorHaptic();
       return;
     }
@@ -791,7 +858,8 @@ function TaskForm(props: {
               }
             />
           ) : null}
-          {draft.schedule.mode === "interval" && intervalInvalid ? (
+          {/* After a failed save the footer says it, where the form scrolls to. */}
+          {draft.schedule.mode === "interval" && intervalInvalid && errors.schedule === null ? (
             <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
               {gt`Intervals must be at least 1 minute. Update this interval before saving.`}
             </MNoteRow>
@@ -829,175 +897,179 @@ function TaskForm(props: {
   );
 
   return (
-    <MGroupedScreen keyboard>
-      <View
-        pointerEvents={saving ? "none" : "auto"}
-        accessibilityElementsHidden={saving}
-        importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
-      >
-        {taskMissing || environmentUnavailable || !canOperate ? (
-          <MSection>
-            {taskMissing ? (
-              <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
-                {gt`This task no longer exists.`}
-              </MNoteRow>
+    <MGroupedScreen keyboard scrollRef={scroll}>
+      <FormErrorReveal value={errorReveal}>
+        <View
+          ref={form}
+          collapsable={false}
+          pointerEvents={saving ? "none" : "auto"}
+          accessibilityElementsHidden={saving}
+          importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
+        >
+          {taskMissing || environmentUnavailable || !canOperate ? (
+            <MSection>
+              {taskMissing ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
+                  {gt`This task no longer exists.`}
+                </MNoteRow>
+              ) : null}
+              {environmentUnavailable ? (
+                <MNoteRow symbol="bolt.horizontal.circle" tone="orange">
+                  {gt`This machine is disconnected. Reconnect before saving.`}
+                </MNoteRow>
+              ) : null}
+              {!canOperate && !environmentUnavailable ? (
+                <MNoteRow symbol="lock.fill">
+                  {gt`This device can view scheduled tasks on this machine but can't change them.`}
+                </MNoteRow>
+              ) : null}
+            </MSection>
+          ) : null}
+
+          <MSection footer={<Footer error={errors.task} />}>
+            <FieldRow
+              title={gt`Name`}
+              value={draft.title}
+              placeholder={gt`Check for issues`}
+              autoCapitalize="sentences"
+              disabled={saving}
+              onChangeText={(value) => setDraft((current) => ({ ...current, title: value }))}
+            />
+            {props.promptRow}
+            {isBotRoutine ? null : enabledRow}
+          </MSection>
+
+          {isBotRoutine ? starts : null}
+          {isBotRoutine ? <MSection>{enabledRow}</MSection> : null}
+
+          <MSection
+            footer={
+              <Footer error={errors.context}>
+                {draft.threadId !== null
+                  ? gt`Runs in an existing thread use that thread's model.`
+                  : null}
+              </Footer>
+            }
+          >
+            {draft.task || props.availableTargets.length < 2 || !editable ? (
+              <MRow title={gt`Runs On`} value={props.environmentLabel} />
+            ) : (
+              <MMenuRow
+                title={gt`Runs On`}
+                choices={props.availableTargets.map((target) => ({
+                  value: target.environmentId,
+                  label: target.label,
+                  icon: ENVIRONMENT_MACHINE_SYMBOLS[
+                    resolveEnvironmentMachineKind(target.serverConfig)
+                  ],
+                }))}
+                selected={environmentId}
+                placeholder={props.environmentLabel}
+                onSelect={(id) => {
+                  const target = props.availableTargets.find((entry) => entry.environmentId === id);
+                  if (target) props.onChangeEnvironment(target);
+                }}
+              />
+            )}
+            <MRow
+              title={gt`Project`}
+              value={selectedProject?.title ?? (projects.length ? gt`Choose` : gt`None Available`)}
+              disabled={!editable || projects.length === 0}
+              onPress={() => navigation.navigate("ScheduledTaskProject")}
+            />
+            <MRow
+              title={gt`Model`}
+              value={modelLabel}
+              // The saved selection only seeds new threads; bound runs ignore it.
+              disabled={!editable || draft.threadId !== null}
+              onPress={() => navigation.navigate("ScheduledTaskModel")}
+            />
+          </MSection>
+
+          <MSection header={gt`Workspace`} footer={<Footer error={errors.workspace} />}>
+            <MMenuRow
+              title={gt`Run In`}
+              choices={[
+                { value: "worktree" as const, label: gt`New Worktree` },
+                { value: "root" as const, label: gt`Project Checkout` },
+                { value: "existing_worktree" as const, label: gt`Specific Checkout` },
+              ]}
+              selected={draft.workspace}
+              disabled={saving}
+              onSelect={(workspace) => setDraft((current) => ({ ...current, workspace }))}
+            />
+            {draft.workspace === "worktree" ? (
+              <MRow
+                title={gt`Base Branch`}
+                value={resolveNewTaskBranchLabel(
+                  {
+                    branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
+                    startFromOrigin: draft.startFromOrigin,
+                    workspaceMode: "worktree",
+                  },
+                  m,
+                )}
+                disabled={!draft.projectId || !editable}
+                onPress={() => navigation.navigate("ScheduledTaskBranch")}
+              />
             ) : null}
-            {environmentUnavailable ? (
-              <MNoteRow symbol="bolt.horizontal.circle" tone="orange">
-                {gt`This machine is disconnected. Reconnect before saving.`}
-              </MNoteRow>
-            ) : null}
-            {!canOperate && !environmentUnavailable ? (
-              <MNoteRow symbol="lock.fill">
-                {gt`This device can view scheduled tasks on this machine but can't change them.`}
-              </MNoteRow>
+            {draft.workspace === "existing_worktree" ? (
+              <FieldRow
+                stacked
+                title={gt`Checkout Path`}
+                value={draft.checkoutPath}
+                placeholder="/Users/me/project-feature"
+                disabled={saving}
+                invalid={errors.workspace !== null}
+                onChangeText={(checkoutPath) =>
+                  props.setEnvironmentDraft((current) => ({
+                    ...current,
+                    checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
+                  }))
+                }
+              />
             ) : null}
           </MSection>
-        ) : null}
 
-        <MSection footer={<Footer error={errors.task} />}>
-          <FieldRow
-            title={gt`Name`}
-            value={draft.title}
-            placeholder={gt`Check for issues`}
-            autoCapitalize="sentences"
-            disabled={saving}
-            onChangeText={(value) => setDraft((current) => ({ ...current, title: value }))}
-          />
-          {props.promptRow}
-          {isBotRoutine ? null : enabledRow}
-        </MSection>
+          <MSection
+            header={offersThreadModes ? gt`Runs Go To` : gt`Destination`}
+            footer={destinationFooter}
+          >
+            {offersThreadModes
+              ? THREAD_MODES.map((mode) => (
+                  <MCheckRow
+                    key={mode}
+                    title={m(THREAD_MODE_LABELS[mode])}
+                    checked={draft.threadMode === mode}
+                    disabled={saving}
+                    onPress={() =>
+                      mode === "new_thread"
+                        ? setDraft((current) => ({
+                            ...unbindDraftFromThread(current),
+                            threadMode: mode,
+                          }))
+                        : setDraft((current) => ({ ...current, threadMode: mode }))
+                    }
+                  />
+                ))
+              : null}
+            {!offersThreadModes || draft.threadMode !== "new_thread" ? (
+              <MRow
+                title={gt`Thread`}
+                value={
+                  draft.threadId === null && draft.threadMode !== "new_thread"
+                    ? gt`Started by the First Run`
+                    : destinationLabel
+                }
+                disabled={!draft.projectId || !editable}
+                onPress={() => navigation.navigate("ScheduledTaskThread")}
+              />
+            ) : null}
+          </MSection>
 
-        {isBotRoutine ? starts : null}
-        {isBotRoutine ? <MSection>{enabledRow}</MSection> : null}
-
-        <MSection
-          footer={
-            <Footer error={errors.context}>
-              {draft.threadId !== null
-                ? gt`Runs in an existing thread use that thread's model.`
-                : null}
-            </Footer>
-          }
-        >
-          {draft.task || props.availableTargets.length < 2 || !editable ? (
-            <MRow title={gt`Runs On`} value={props.environmentLabel} />
-          ) : (
-            <MMenuRow
-              title={gt`Runs On`}
-              choices={props.availableTargets.map((target) => ({
-                value: target.environmentId,
-                label: target.label,
-                icon: ENVIRONMENT_MACHINE_SYMBOLS[
-                  resolveEnvironmentMachineKind(target.serverConfig)
-                ],
-              }))}
-              selected={environmentId}
-              placeholder={props.environmentLabel}
-              onSelect={(id) => {
-                const target = props.availableTargets.find((entry) => entry.environmentId === id);
-                if (target) props.onChangeEnvironment(target);
-              }}
-            />
-          )}
-          <MRow
-            title={gt`Project`}
-            value={selectedProject?.title ?? (projects.length ? gt`Choose` : gt`None Available`)}
-            disabled={!editable || projects.length === 0}
-            onPress={() => navigation.navigate("ScheduledTaskProject")}
-          />
-          <MRow
-            title={gt`Model`}
-            value={modelLabel}
-            // The saved selection only seeds new threads; bound runs ignore it.
-            disabled={!editable || draft.threadId !== null}
-            onPress={() => navigation.navigate("ScheduledTaskModel")}
-          />
-        </MSection>
-
-        <MSection header={gt`Workspace`} footer={<Footer error={errors.workspace} />}>
-          <MMenuRow
-            title={gt`Run In`}
-            choices={[
-              { value: "worktree" as const, label: gt`New Worktree` },
-              { value: "root" as const, label: gt`Project Checkout` },
-              { value: "existing_worktree" as const, label: gt`Specific Checkout` },
-            ]}
-            selected={draft.workspace}
-            disabled={saving}
-            onSelect={(workspace) => setDraft((current) => ({ ...current, workspace }))}
-          />
-          {draft.workspace === "worktree" ? (
-            <MRow
-              title={gt`Base Branch`}
-              value={resolveNewTaskBranchLabel(
-                {
-                  branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
-                  startFromOrigin: draft.startFromOrigin,
-                  workspaceMode: "worktree",
-                },
-                m,
-              )}
-              disabled={!draft.projectId || !editable}
-              onPress={() => navigation.navigate("ScheduledTaskBranch")}
-            />
-          ) : null}
-          {draft.workspace === "existing_worktree" ? (
-            <FieldRow
-              stacked
-              title={gt`Checkout Path`}
-              value={draft.checkoutPath}
-              placeholder="/Users/me/project-feature"
-              disabled={saving}
-              invalid={errors.workspace !== null}
-              onChangeText={(checkoutPath) =>
-                props.setEnvironmentDraft((current) => ({
-                  ...current,
-                  checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
-                }))
-              }
-            />
-          ) : null}
-        </MSection>
-
-        <MSection
-          header={offersThreadModes ? gt`Runs Go To` : gt`Destination`}
-          footer={destinationFooter}
-        >
-          {offersThreadModes
-            ? THREAD_MODES.map((mode) => (
-                <MCheckRow
-                  key={mode}
-                  title={m(THREAD_MODE_LABELS[mode])}
-                  checked={draft.threadMode === mode}
-                  disabled={saving}
-                  onPress={() =>
-                    mode === "new_thread"
-                      ? setDraft((current) => ({
-                          ...unbindDraftFromThread(current),
-                          threadMode: mode,
-                        }))
-                      : setDraft((current) => ({ ...current, threadMode: mode }))
-                  }
-                />
-              ))
-            : null}
-          {!offersThreadModes || draft.threadMode !== "new_thread" ? (
-            <MRow
-              title={gt`Thread`}
-              value={
-                draft.threadId === null && draft.threadMode !== "new_thread"
-                  ? gt`Started by the First Run`
-                  : destinationLabel
-              }
-              disabled={!draft.projectId || !editable}
-              onPress={() => navigation.navigate("ScheduledTaskThread")}
-            />
-          ) : null}
-        </MSection>
-
-        {isBotRoutine ? null : starts}
-      </View>
+          {isBotRoutine ? null : starts}
+        </View>
+      </FormErrorReveal>
     </MGroupedScreen>
   );
 }

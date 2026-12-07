@@ -85,7 +85,8 @@ export function GlassLayer(props: {
         <GlassRim radius={props.radius} />
       </View>
       {props.clip ? (
-        <View style={[shape, { overflow: "hidden" }]}>{props.children}</View>
+        // Shrinks with a layer given less height than its content, so a list inside scrolls.
+        <View style={[shape, { overflow: "hidden", flexShrink: 1 }]}>{props.children}</View>
       ) : (
         props.children
       )}

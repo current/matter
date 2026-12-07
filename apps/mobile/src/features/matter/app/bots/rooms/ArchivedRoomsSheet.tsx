@@ -1,7 +1,7 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT, useLocale } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { useColorScheme } from "react-native";
+import { Pressable, StyleSheet, useColorScheme } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useMatterBots } from "../../api/matterBots";
@@ -14,7 +14,8 @@ import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
-import { MRow, MSection } from "../../ui/MList";
+import { MChevron, MRow, MSection } from "../../ui/MList";
+import { MText } from "../../ui/MText";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { useMatterTintFill } from "../../ui/tokens";
 import { describeBotError } from "../botErrors";
@@ -22,7 +23,10 @@ import { RoomFaces } from "./RoomFaces";
 
 const FACES = 40;
 
-/** Archived rooms, newest first, each with Restore, as Mail keeps its archive a tap away. */
+/**
+ * Archived rooms, newest first, as Mail keeps its archive a tap away: a row opens the room's
+ * transcript, read-only, and Restore brings the room back.
+ */
 export function ArchivedRoomsSheet() {
   const gt = useGT();
   const locale = useLocale();
@@ -80,12 +84,24 @@ export function ArchivedRoomsSheet() {
   }
   return (
     <MGroupedScreen>
-      <MSection footer={gt`A restored room keeps its transcript and takes messages again.`}>
+      <MSection
+        footer={
+          // How to read a room and what Restore does: it reads at 4.5:1.
+          <MText variant="footnote" color="secondaryInk" style={styles.footer}>
+            {gt`Tap a room to read it. A restored room keeps its transcript and takes messages again.`}
+          </MText>
+        }
+      >
         {archived.map((entry) => {
           const { room } = entry;
           const machine = several
             ? roster.machines.find((host) => host.environmentId === entry.environmentId)?.label
             : null;
+          // The sheet closes onto the room's page, which says Archived and offers Restore.
+          const open = () => {
+            navigation.goBack();
+            navigation.navigate("BotRoom", { environmentId: entry.environmentId, roomId: room.id });
+          };
           const when = room.archivedAt
             ? gt`Archived ${{ date: day.format(Date.parse(room.archivedAt)) }}`
             : null;
@@ -107,16 +123,24 @@ export function ArchivedRoomsSheet() {
                   ground={dark ? "#2C2C2E" : "#FFFFFF"}
                 />
               }
+              accessibilityHint={gt`Opens the transcript`}
+              onPress={open}
               accessory={
-                <MButton
-                  title={gt`Restore`}
-                  variant="tinted"
-                  size="small"
-                  loading={restoring === room.id}
-                  disabled={restoring !== null}
-                  accessibilityHint={gt`Puts ${{ title: room.title }} back under Rooms`}
-                  onPress={() => restore(entry)}
-                />
+                <>
+                  <MButton
+                    title={gt`Restore`}
+                    variant="tinted"
+                    size="small"
+                    loading={restoring === room.id}
+                    disabled={restoring !== null}
+                    accessibilityHint={gt`Puts ${{ title: room.title }} back under Rooms`}
+                    onPress={() => restore(entry)}
+                  />
+                  {/* Part of the row to a finger; VoiceOver has the row's own button for it. */}
+                  <Pressable accessible={false} hitSlop={12} onPress={open}>
+                    <MChevron />
+                  </Pressable>
+                </>
               }
             />
           );
@@ -125,3 +149,7 @@ export function ArchivedRoomsSheet() {
     </MGroupedScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  footer: { paddingHorizontal: 16, paddingTop: 7 },
+});

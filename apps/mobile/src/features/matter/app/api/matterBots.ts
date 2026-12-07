@@ -148,9 +148,11 @@ interface BotsState {
   /** Machines with the add-on on have answered at least once. */
   readonly loaded: boolean;
   readonly failed: ReadonlyArray<string>;
+  /** The same machines by id: two machines may share a name. */
+  readonly failedIds: ReadonlyArray<EnvironmentId>;
 }
 
-let state: BotsState = { machines: [], bots: [], loaded: false, failed: [] };
+let state: BotsState = { machines: [], bots: [], loaded: false, failed: [], failedIds: [] };
 const listeners = new Set<() => void>();
 function setState(next: BotsState) {
   state = next;
@@ -191,6 +193,9 @@ async function refresh(): Promise<void> {
     failed: machines.flatMap((machine, index) =>
       results[index]!.status === "rejected" ? [machine.label] : [],
     ),
+    failedIds: machines.flatMap((machine, index) =>
+      results[index]!.status === "rejected" ? [machine.environmentId] : [],
+    ),
   });
 }
 
@@ -218,6 +223,12 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
 
 export const matterBotsActions = {
   refresh,
+  /** A machine's retired bots, which a room's transcript may still name. */
+  retired: (environmentId: EnvironmentId) =>
+    send<{ bots: ReadonlyArray<MatterBot> }>(environmentId, {
+      method: "GET",
+      path: `${BOTS_PATH}?archived=1`,
+    }).then((reply) => reply.bots.filter((bot) => bot.archivedAt !== null)),
   create: async (environmentId: EnvironmentId, input: MatterBotCreateRequest) => {
     const { bot } = await send<{ bot: MatterBot }>(environmentId, {
       method: "POST",
@@ -304,6 +315,7 @@ export function useLoadMatterBots(
       ),
       loaded: list.length === 0 ? false : state.loaded,
       failed: [],
+      failedIds: [],
     });
     if (list.length > 0) void refresh();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render

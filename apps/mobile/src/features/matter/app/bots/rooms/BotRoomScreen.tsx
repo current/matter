@@ -2,6 +2,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   ThreadId,
   type EnvironmentId,
+  type MatterBot,
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
@@ -21,12 +22,14 @@ import {
   Pressable,
   StyleSheet,
   useColorScheme,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from "react-native";
 import {
   KeyboardChatScrollView,
   KeyboardStickyView,
+  useKeyboardState,
   type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
@@ -81,7 +84,7 @@ import { describeBotError } from "../botErrors";
 import { RoomComposer } from "./RoomComposer";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
-import { botsOf, continuesRun } from "./roomText";
+import { botsOf, continuesRun, roomAudienceNames, roomMessageAudience } from "./roomText";
 
 type Bot = MatterBotWithActivity;
 
@@ -125,8 +128,8 @@ export function BotRoomScreen() {
   });
   // Who a send reaches is known once this machine's bots are read; a retired bot leaves that list.
   const machine = roster.machines.find((entry) => entry.environmentId === environmentId);
-  const rosterReady =
-    roster.loaded && machine !== undefined && !roster.failed.includes(machine.label);
+  const rosterFailed = roster.failedIds.includes(environmentId);
+  const rosterReady = roster.loaded && machine !== undefined && !rosterFailed;
   const retired = rosterReady ? (room?.memberIds.length ?? 0) - members.length : 0;
   // A bots read that failed as the room opened is tried again, so Send can't stay off for good.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retries the bots read over HTTP until it lands
@@ -284,6 +287,8 @@ export function BotRoomScreen() {
       members={members}
       retired={retired}
       rosterReady={rosterReady}
+      rosterFailed={rosterFailed}
+      machine={machine?.label ?? ""}
       machineBots={machineBots}
       restoring={restoring}
       onRestore={restore}
@@ -322,7 +327,7 @@ function RoomTitle(props: {
         {props.subtitle ? (
           <MText
             variant="caption1"
-            color="secondaryLabel"
+            color="secondaryInk"
             numberOfLines={1}
             maxFontSizeMultiplier={1.4}
           >
@@ -354,6 +359,8 @@ function RoomPage(props: {
   readonly members: ReadonlyArray<Bot>;
   readonly retired: number;
   readonly rosterReady: boolean;
+  readonly rosterFailed: boolean;
+  readonly machine: string;
   readonly machineBots: ReadonlyArray<Bot>;
   readonly restoring: boolean;
   readonly onRestore: () => void;
@@ -365,6 +372,8 @@ function RoomPage(props: {
   const insets = useSafeAreaInsets();
   const barInset = useBarInset();
   const margin = useLayoutMargin();
+  const windowHeight = useWindowDimensions().height;
+  const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const { detail, environmentId } = props;
   const room = detail.room;
   const list = useRef<KeyboardChatScrollViewRef>(null);
@@ -373,56 +382,66 @@ function RoomPage(props: {
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  // One nonce per text until it goes through, so a retry of the same message can't post twice.
-  const nonce = useRef<{ text: string; value: string; retried: boolean } | null>(null);
+  // One nonce per text and audience until it goes through, as on web: the same message tried
+  // again can't post twice, even after another was sent meanwhile, and one sent to other bots
+  // is a new message.
+  const nonces = useRef(new Map<string, string>());
   const archived = room.archivedAt !== null;
+  // An older machine checks neither who a send reaches nor what it replaces: the composer holds sends to it.
+  const hostChecks = detail.checksRecipients === true;
+  // A send while the room is paused replaces these waiting replies, and says so first.
+  const waiting =
+    room.state === "paused"
+      ? detail.deliveries.filter((delivery) => delivery.state === "held").map((held) => held.id)
+      : null;
 
   const messages = [
     ...detail.messages,
     ...sent.filter((message) => !detail.messages.some((known) => known.id === message.id)),
   ];
 
-  const send = useStableCallback((text: string, recipientIds: ReadonlyArray<string>) => {
-    if (nonce.current?.text !== text)
-      nonce.current = { text, value: newRoomNonce(), retried: false };
-    // A retry may get back the receipt of its first try, whose recipients were right then.
-    const retried = nonce.current.retried;
-    setSending(true);
-    return matterBotRoomsActions
-      .send(environmentId, room.id, text, recipientIds, nonce.current.value)
-      .then(
-        (message) => {
-          nonce.current = null;
-          pinned.current = true;
-          setSending(false);
-          setSent((current) => [...current, message]);
-          props.onChanged();
-          // A machine that predates recipient checks routes by its own reading of the text.
-          if (!retried && [...message.recipients].sort().join() !== [...recipientIds].sort().join())
-            Dialog.alert(
-              gt`Sent, but to Different Bots`,
-              gt`This machine runs an older Matter that doesn’t check who a room message is for. The message shows who it reached. Update Matter on that machine.`,
-            );
-          return true;
-        },
-        (error: unknown) => {
-          if (nonce.current) nonce.current.retried = true;
-          setSending(false);
-          errorHaptic();
-          // A bot was paused or retired, or the room archived, since it was last read: nothing
-          // was sent, and the page reads again so the field names who a send reaches now.
-          if (isMatterBotsRequestError(error) && error.status === 409) {
-            void matterBotsActions.refresh();
+  const send = useStableCallback(
+    (text: string, recipientIds: ReadonlyArray<string>, heldIds: ReadonlyArray<string>) => {
+      const key = `${[...recipientIds].sort().join()}\n${text}`;
+      const nonce = nonces.current.get(key) ?? newRoomNonce();
+      nonces.current.set(key, nonce);
+      setSending(true);
+      return matterBotRoomsActions
+        .send(environmentId, room.id, text, recipientIds, heldIds, nonce)
+        .then(
+          (message) => {
+            nonces.current.delete(key);
+            pinned.current = true;
+            setSending(false);
+            setSent((current) => [...current, message]);
             props.onChanged();
-            Dialog.alert(
-              gt`Not Sent: This Room’s Bots Changed`,
-              gt`Check who your message reaches now, then send it again.`,
-            );
-          } else Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
-          return false;
-        },
-      );
-  });
+            return true;
+          },
+          (error: unknown) => {
+            setSending(false);
+            errorHaptic();
+            // Nothing was sent: a cap held replies, a bot was paused or retired, or the room was
+            // archived, since it was last read. The page reads again, so the field says who a
+            // send reaches and what it replaces before the next try.
+            if (isMatterBotsRequestError(error) && error.status === 409) {
+              void matterBotsActions.refresh();
+              props.onChanged();
+              if (error.code === "replies_waiting")
+                Dialog.alert(
+                  gt`Not Sent: Replies Are Waiting`,
+                  gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`,
+                );
+              else
+                Dialog.alert(
+                  gt`Not Sent: This Room’s Bots Changed`,
+                  gt`Check who your message reaches now, then send it again.`,
+                );
+            } else Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
+            return false;
+          },
+        );
+    },
+  );
 
   // A new message or typing row: keep it in view while the reader is at the end.
   const tail = `${messages.at(-1)?.id ?? ""}:${room.inFlight}`;
@@ -432,6 +451,9 @@ function RoomPage(props: {
   }, [tail]);
 
   const dockBottom = Math.max(insets.bottom, 12);
+  // The room between the bar and the card, less the keyboard: the composer's lists keep to it.
+  const lift = keyboard > 0 ? Math.max(0, keyboard - (insets.bottom - 8)) : 0;
+  const maxStack = Math.max(0, windowHeight - barInset - 8 - lift - dockBottom - composerHeight);
   const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
@@ -505,8 +527,13 @@ function RoomPage(props: {
               members={props.members}
               retired={props.retired}
               ready={props.rosterReady}
+              unreachable={props.rosterFailed}
               stopped={room.state === "stopped"}
               sending={sending}
+              hostChecks={hostChecks}
+              machine={props.machine || gt`the Mac`}
+              waiting={waiting}
+              maxStack={maxStack}
               onSend={send}
               onLayout={(event: LayoutChangeEvent) => {
                 if (!archived) setComposerHeight(Math.round(event.nativeEvent.layout.height));
@@ -535,7 +562,7 @@ function ArchivedBar(props: {
           <MText variant="subheadline" weight="600">
             {gt`This room is archived`}
           </MText>
-          <MText variant="footnote" color="secondaryLabel">
+          <MText variant="footnote" color="secondaryInk">
             {gt`Restore it to send messages.`}
           </MText>
         </View>
@@ -592,12 +619,43 @@ function RoomLog(props: {
   const unanswered = detail.deliveries.filter(
     (delivery) => delivery.state === "interrupted" || delivery.state === "failed",
   );
-  const handles = (ids: ReadonlyArray<string>) =>
-    ids
-      .map((id) => botFor(id))
-      .filter((bot): bot is Bot => bot !== undefined)
-      .map((bot) => `@${bot.handle}`)
-      .join(", ");
+  // Retired bots are read only when the transcript names someone the machine no longer lists.
+  const named = messages.flatMap((message) => [message.speaker, ...message.recipients]);
+  const unlisted = [...new Set(named.filter((id) => id !== "user" && botFor(id) === undefined))]
+    .sort()
+    .join();
+  const [retired, setRetired] = useState<ReadonlyArray<MatterBot>>([]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the machine's retired bots over HTTP once the transcript names one
+  useEffect(() => {
+    if (!unlisted) return;
+    let live = true;
+    matterBotsActions.retired(props.environmentId).then(
+      (bots) => {
+        if (live) setRetired(bots);
+      },
+      // An older machine, or none in reach: such a member stays "a former member".
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [unlisted, props.environmentId]);
+  const formerFor = (id: string) => retired.find((bot) => bot.id === id);
+  /** Saved bot ids as handles; one who can no longer be named is "a former member", as on web. */
+  const handles = (ids: ReadonlyArray<string>) => {
+    const { names, former } = roomAudienceNames(ids, (id) => {
+      const bot = botFor(id) ?? formerFor(id);
+      return bot ? `@${bot.handle}` : undefined;
+    });
+    return [
+      ...names,
+      ...(former === 1
+        ? [gt`a former member`]
+        : former > 1
+          ? [gt`${{ count: former }} former members`]
+          : []),
+    ].join(", ");
+  };
   const openChatOf = (bot: Bot) => {
     if (bot.mainThreadId === null) return;
     tapHaptic();
@@ -614,7 +672,7 @@ function RoomLog(props: {
         <MText variant="title3" weight="600" style={styles.center}>
           {room.title}
         </MText>
-        <MText variant="subheadline" color="secondaryLabel" style={styles.center}>
+        <MText variant="subheadline" color="secondaryInk" style={styles.center}>
           {room.archivedAt !== null
             ? gt`Nothing was said here before the room was archived.`
             : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
@@ -633,16 +691,16 @@ function RoomLog(props: {
               <UserMessage
                 message={message}
                 grouped={grouped}
-                to={
-                  message.recipients.length > 0 && message.recipients.length < props.members.length
-                    ? handles(message.recipients)
-                    : null
-                }
+                // From its saved recipients, so a member replaced since never rewrites it.
+                to={((audience) => (audience ? handles(audience) : null))(
+                  roomMessageAudience(message.recipients, room.memberIds),
+                )}
               />
             ) : (
               <BotMessage
                 message={message}
                 bot={botFor(message.speaker)}
+                formerName={formerFor(message.speaker)?.name}
                 grouped={grouped}
                 handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
                 environmentId={props.environmentId}
@@ -665,7 +723,7 @@ function RoomLog(props: {
       })}
       {room.archivedAt === null && room.state === "paused" ? (
         <View style={styles.noteBlock}>
-          <MText variant="footnote" color="secondaryLabel" style={styles.center}>
+          <MText variant="footnote" color="secondaryInk" style={styles.center}>
             {held.length > 0
               ? gt`Paused at the room’s limit. Continue lets ${{ names: handles(held) }} answer.`
               : gt`Paused at the room’s limit.`}
@@ -681,7 +739,7 @@ function RoomLog(props: {
       ) : null}
       {room.archivedAt === null && room.state === "stopped" ? (
         <View style={styles.noteBlock}>
-          <MText variant="footnote" color="secondaryLabel" style={styles.center}>
+          <MText variant="footnote" color="secondaryInk" style={styles.center}>
             {gt`Stopped. Your next message starts the room again.`}
           </MText>
         </View>
@@ -707,7 +765,7 @@ function UserMessage(props: {
         </MText>
       </View>
       {props.to ? (
-        <MText variant="caption1" color="secondaryLabel" style={styles.caption}>
+        <MText variant="caption1" color="secondaryInk" style={styles.caption}>
           {gt`to ${{ names: props.to }}`}
         </MText>
       ) : null}
@@ -718,6 +776,8 @@ function UserMessage(props: {
 function BotMessage(props: {
   readonly message: MatterBotRoomMessage;
   readonly bot: Bot | undefined;
+  /** The speaker's name when the machine has retired it. */
+  readonly formerName: string | undefined;
   readonly grouped: boolean;
   readonly handedTo: string | null;
   readonly environmentId: EnvironmentId;
@@ -728,7 +788,7 @@ function BotMessage(props: {
   const time = useRoomTime();
   const ground = useChatGround().hex;
   const { bot } = props;
-  const name = bot?.name ?? gt`Former member`;
+  const name = bot?.name ?? props.formerName ?? gt`Former member`;
   return (
     <Animated.View
       entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
@@ -758,7 +818,7 @@ function BotMessage(props: {
             <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.name}>
               {name}
             </MText>
-            <MText variant="caption1" color="secondaryLabel">
+            <MText variant="caption1" color="secondaryInk">
               {time(props.message.createdAt)}
             </MText>
           </View>
@@ -776,7 +836,7 @@ function BotMessage(props: {
           <PlainBotMarkdown markdown={props.message.text} />
         )}
         {props.handedTo ? (
-          <MText variant="caption1" color="secondaryLabel" style={styles.handed}>
+          <MText variant="caption1" color="secondaryInk" style={styles.handed}>
             {gt`Handed to ${{ names: props.handedTo }}`}
           </MText>
         ) : null}
@@ -847,7 +907,7 @@ function MissedNote(props: { readonly bot: Bot; readonly onOpen: () => void }) {
       onPress={props.onOpen}
       style={({ pressed }) => [styles.missed, pressed ? styles.pressedNote : null]}
     >
-      <MText variant="footnote" color="secondaryLabel" style={styles.center}>
+      <MText variant="footnote" color="secondaryInk" style={styles.center}>
         {gt`${{ name: props.bot.name }} didn’t answer`}
         {" · "}
         <MText variant="footnote" weight="600" style={{ color: tint }}>

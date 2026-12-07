@@ -6,7 +6,9 @@ import {
   mentionQuery,
   nearestMember,
   replaceMention,
+  roomAudienceNames,
   roomDraftRouting,
+  roomMessageAudience,
 } from "./roomText";
 
 const members = [
@@ -24,9 +26,25 @@ describe("room mentions", () => {
 
   it("completes the handle and moves the caret after it", () => {
     expect(completeMention("ask @ra please", 7, "ravi")).toEqual({
-      text: "ask @ravi  please",
+      text: "ask @ravi please",
       caret: 10,
     });
+  });
+
+  it("replaces the whole handle when the caret stands inside it", () => {
+    expect(completeMention("ask @builder now", 8, "builder")).toEqual({
+      text: "ask @builder now",
+      caret: 13,
+    });
+    expect(completeMention("@scuot", 3, "scout")).toEqual({ text: "@scout ", caret: 7 });
+    // The line break after the handle is not the space the new one brings.
+    expect(completeMention("ask @bui\nthen ship", 6, "builder")).toEqual({
+      text: "ask @builder \nthen ship",
+      caret: 13,
+    });
+    // Words after the handle stay, and a handle typed at the end gains only its space.
+    expect(completeMention("@ra, then", 3, "ravi").text).toBe("@ravi , then");
+    expect(completeMention("hi @ra", 6, "ravi")).toEqual({ text: "hi @ravi ", caret: 9 });
   });
 
   it("offers matching members, then Everyone", () => {
@@ -104,5 +122,23 @@ describe("room mentions", () => {
     expect(
       replaceMention("@Crtiic look, then @crtiic again; mail x@crtiic.com", "crtiic", "critic"),
     ).toBe("@critic look, then @critic again; mail x@crtiic.com");
+  });
+});
+
+describe("a past message's recipients", () => {
+  it("shows no line only when the recipients are exactly today's members", () => {
+    expect(roomMessageAudience(["a", "b"], ["b", "a"])).toBeNull();
+    expect(roomMessageAudience(["a"], ["a", "b"])).toEqual(["a"]);
+    // One member was replaced since: the count matches, the bots don't.
+    expect(roomMessageAudience(["a", "b"], ["a", "c"])).toEqual(["a", "b"]);
+    expect(roomMessageAudience([], ["a", "b"])).toBeNull();
+  });
+
+  it("names the bots it still knows and counts the ones it doesn't", () => {
+    const nameOf = (id: string) => ({ a: "@ana", b: "@ben" })[id];
+    expect(roomAudienceNames(["a", "x", "b", "y", "a"], nameOf)).toEqual({
+      names: ["@ana", "@ben"],
+      former: 2,
+    });
   });
 });
