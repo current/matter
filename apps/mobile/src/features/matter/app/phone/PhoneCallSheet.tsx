@@ -1,3 +1,4 @@
+import { HeaderHeightContext } from "@react-navigation/elements";
 import type {
   NativeStackHeaderItem,
   NativeStackNavigationOptions,
@@ -5,6 +6,7 @@ import type {
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -12,13 +14,22 @@ import {
   useState,
   type ComponentRef,
 } from "react";
-import { Keyboard, Pressable, type ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  Keyboard,
+  Pressable,
+  type ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useEnvironmentScope } from "../../../../state/session";
+import { useComposerQuietInk } from "../composer/ComposerRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { matterPhoneActions, useMachineCall, useMatterPhone } from "../api/matterPhone";
 import {
@@ -37,6 +48,7 @@ import { MatterColors, useMatterTint, useMatterTintFill, useUnderBarReach } from
 import {
   CallClock,
   CallDisc,
+  CallQuietText,
   CallTranscript,
   describeCallError,
   useOutcomeWords,
@@ -47,14 +59,13 @@ import {
   callElapsedMs,
   callLengthMs,
   callStanding,
-  callSummary,
   formatCallClock,
   formatPhoneNumber,
   isCallOnLine,
-  transferTarget,
   type MachineCall,
 } from "./phoneCalls";
 
+const SHEET_BAR_HEIGHT = 56;
 const FIELD_RADIUS = 22;
 const SEND = 32;
 const LINE = 32;
@@ -121,6 +132,10 @@ export function PhoneCallSheet() {
 function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
   const navigation = useMatterNavigation();
   const standing = useStandingWords();
+  const quietInk = useComposerQuietInk();
+  // The bar's title stays 17pt at every text size; its subtitle grows a little with the text and
+  // stays under it, so where the call stands and its timer still fit beside Done.
+  const size = Math.round(12 * Math.min(useWindowDimensions().fontScale, 1.2));
   const { call } = props;
   const onLine = isCallOnLine(call);
   const nowMs = useVisibleSecondClock(onLine && call.answeredAt !== null);
@@ -133,14 +148,19 @@ function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
       : `${words} · ${formatCallClock(elapsed)}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's subtitle is a native bar item
   useLayoutEffect(() => {
-    navigation.setOptions({ unstable_headerSubtitle: subtitle } as NativeStackNavigationOptions);
-  }, [navigation, subtitle]);
+    navigation.setOptions({
+      unstable_headerSubtitle: subtitle,
+      headerSubtitleStyle: { fontSize: size, color: quietInk },
+    } as NativeStackNavigationOptions);
+  }, [navigation, subtitle, size, quietInk]);
   return null;
 }
 
 function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
+  // A sheet's bar gives no height to read; its inline bar is the system's 56pt.
+  const barHeight = use(HeaderHeightContext) ?? insets.top + SHEET_BAR_HEIGHT;
   const reach = useUnderBarReach();
   const { call } = props.entry;
   const environmentId = props.entry.environmentId as EnvironmentId;
@@ -148,9 +168,11 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   // A live transcript opens at its end and follows it until the reader scrolls away.
   const pinned = useRef(onLine);
+  // Only a scroll by hand unpins: following the transcript scrolls too, and starts far from the end.
+  const byHand = useRef(false);
   const viewport = useRef(Number.POSITIVE_INFINITY);
   const [controlsHeight, setControlsHeight] = useState(0);
-  const summary = callSummary(call);
+  const { summary } = call;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard is outside React: a reader following the transcript keeps its last turn in view when the keyboard takes the room
   useEffect(() => {
     let following = false;
@@ -182,12 +204,23 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
           viewport.current = event.nativeEvent.layout.height;
         }}
         onContentSizeChange={(_, height) => {
-          // Only once it overflows: scrolling a page that fits to its end pulls it under the bar.
-          if (onLine && pinned.current && height > viewport.current) {
+          // Only once it overflows what the bar leaves: scrolling a page that fits to its end
+          // pulls it under the bar.
+          if (onLine && pinned.current && height > viewport.current - barHeight) {
             list.current?.scrollToEnd({ animated: true });
           }
         }}
+        onScrollBeginDrag={() => {
+          byHand.current = true;
+        }}
+        onScrollEndDrag={(event) => {
+          if ((event.nativeEvent.velocity?.y ?? 0) === 0) byHand.current = false;
+        }}
+        onMomentumScrollEnd={() => {
+          byHand.current = false;
+        }}
         onScroll={(event) => {
+          if (!byHand.current) return;
           const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
           const fromEnd =
             contentSize.height +
@@ -265,6 +298,7 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
 /** A finished call's mark, how it went, how long it ran, the number and when. */
 function CallHeader(props: { readonly call: MachineCall["call"] }) {
   const outcome = useOutcomeWords();
+  const quietInk = useComposerQuietInk();
   const { call } = props;
   const when = new Date(call.createdAt).toLocaleString([], {
     month: "short",
@@ -280,11 +314,9 @@ function CallHeader(props: { readonly call: MachineCall["call"] }) {
           <MText variant="headline" style={styles.shrink}>
             {outcome(call)}
           </MText>
-          <CallClock call={call} variant="subheadline" color="secondaryLabel" />
+          <CallClock call={call} variant="subheadline" style={{ color: quietInk }} />
         </View>
-        <MText variant="footnote" color="secondaryLabel">
-          {`${formatPhoneNumber(call.to)} · ${when}`}
-        </MText>
+        <CallQuietText variant="footnote">{`${formatPhoneNumber(call.to)} · ${when}`}</CallQuietText>
       </View>
     </View>
   );
@@ -297,6 +329,7 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
   const navigation = useMatterNavigation();
   const tint = useMatterTint();
   const tintFill = useMatterTintFill();
+  const quietInk = useComposerQuietInk();
   const { call } = props.entry;
   const environmentId = props.entry.environmentId as EnvironmentId;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -348,8 +381,8 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
       gt`Couldn’t Hang Up`,
     );
   });
-  // Asks which phone will ring first: the server hands the call over the moment the transfer
-  // starts, whether or not that phone is answered.
+  // Asks which phone will ring first: the assistant leaves the moment the transfer starts,
+  // whether or not that phone is answered.
   const takeOver = () => {
     if (busy !== null) return;
     tapHaptic();
@@ -406,9 +439,9 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
 
   if (!canOperate) {
     return (
-      <MText variant="footnote" color="secondaryLabel" align="center">
+      <CallQuietText variant="footnote" align="center">
         {gt`This device can follow this machine’s calls but not control them.`}
-      </MText>
+      </CallQuietText>
     );
   }
   return (
@@ -425,14 +458,14 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
         </View>
       ) : null}
       {withUser ? (
-        <TransferNote number={transferTarget(call)} />
+        <TransferNote call={call} />
       ) : !answered ? null : (
         <View style={styles.field}>
           <TextInput
             value={text}
             multiline
             placeholder={asking ? gt`Answer the assistant` : gt`Tell the assistant something`}
-            placeholderTextColor={MatterColors.secondaryLabel}
+            placeholderTextColor={quietInk}
             autoFocus={props.reply}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
@@ -496,22 +529,58 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
 }
 
 /**
- * After Take Over. The server marks the call handed over when the transfer starts, not when the
- * user's phone is answered, so this says where to answer instead of claiming they are on it.
+ * After Take Over, by what the machine heard of the user's phone: it rings (where to answer), it
+ * was answered (they are on the call), or it wasn't and the call is ending. A machine that doesn't
+ * report the transfer only says where to answer.
  */
-function TransferNote(props: { readonly number: string | null }) {
+function TransferNote(props: { readonly call: MachineCall["call"] }) {
   const gt = useGT();
-  const number = props.number === null ? null : formatPhoneNumber(props.number);
+  const standing = callStanding(props.call);
+  const to = props.call.transfer?.to;
+  const number = to === undefined ? null : formatPhoneNumber(to);
+  const answer = number === null ? gt`Answer your phone to join` : gt`Answer ${{ number }} to join`;
+  const note =
+    standing === "with-you"
+      ? {
+          symbol: "phone.fill" as const,
+          tint: MatterColors.green,
+          title: gt`You’re on the call`,
+          detail:
+            number === null
+              ? gt`The assistant has left. Hang up on your phone, or here.`
+              : gt`You answered at ${{ number }} and the assistant has left. Hang up on your phone, or here.`,
+        }
+      : standing === "not-answered"
+        ? {
+            symbol: "phone.arrow.down.left.fill" as const,
+            tint: MatterColors.orange,
+            title:
+              props.call.transfer?.state === "failed"
+                ? gt`The transfer didn’t go through`
+                : gt`Your phone wasn’t answered`,
+            detail: gt`The assistant had already left, so the call is ending.`,
+          }
+        : standing === "ringing-you"
+          ? {
+              symbol: "phone.arrow.right.fill" as const,
+              tint: MatterColors.green,
+              title: answer,
+              detail: gt`Your phone is ringing and the assistant has left. If you don’t answer, the call ends.`,
+            }
+          : {
+              symbol: "phone.arrow.right.fill" as const,
+              tint: MatterColors.green,
+              title: answer,
+              detail: gt`The call was transferred to your phone and the assistant has left. If you don’t answer, the call ends.`,
+            };
   return (
     <View accessible accessibilityRole="alert" style={styles.question}>
-      <MSymbol name="phone.arrow.right.fill" size={20} tintColor={MatterColors.green} />
+      <MSymbol name={note.symbol} size={20} tintColor={note.tint} />
       <View style={styles.questionText}>
         <MText variant="footnote" weight="600">
-          {number === null ? gt`Answer your phone to join` : gt`Answer ${{ number }} to join`}
+          {note.title}
         </MText>
-        <MText variant="footnote" color="secondaryLabel">
-          {gt`The call was transferred to your phone and the assistant has left. If you don’t answer, the call ends.`}
-        </MText>
+        <CallQuietText variant="footnote">{note.detail}</CallQuietText>
       </View>
     </View>
   );

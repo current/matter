@@ -1,4 +1,4 @@
-import type { PhoneCall, ThreadId } from "@t3tools/contracts";
+import { formatPhoneNumber, type PhoneCall, type ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PhoneIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -52,7 +52,19 @@ export function usePhoneCallStatusText(call: PhoneCall): string {
     case "on-hold":
       return gt`On hold`;
     case "taken-over":
-      return gt`With you`;
+      // After Take over: the user's phone rings, they answered, or it went unanswered.
+      switch (call.transfer?.state) {
+        case "ringing":
+          return gt`Ringing your phone`;
+        case "answered":
+          return gt`With you`;
+        case "no-answer":
+          return gt`Phone not answered`;
+        case "failed":
+          return gt`Transfer failed`;
+        default:
+          return gt`Transferred to your phone`;
+      }
     default:
       return gt`On the call`;
   }
@@ -270,8 +282,24 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
                 </button>
               </form>
             ) : (
-              <span data-matter-phone-note>
-                <T>You're on the call. The assistant has left.</T>
+              <span
+                data-matter-phone-note
+                data-tone={
+                  call.transfer?.state === "no-answer" || call.transfer?.state === "failed"
+                    ? "needs"
+                    : undefined
+                }
+                role="status"
+              >
+                {call.transfer?.state === "answered"
+                  ? gt`You're on the call. The assistant has left.`
+                  : call.transfer?.state === "no-answer"
+                    ? gt`Your phone wasn't answered. The assistant had left, so the call is ending.`
+                    : call.transfer?.state === "failed"
+                      ? gt`The transfer didn't go through. The assistant had left, so the call is ending.`
+                      : call.transfer
+                        ? gt`Answer ${{ number: formatPhoneNumber(call.transfer.to) }} to join. The assistant has left; if you don't answer, the call ends.`
+                        : gt`Transferred to your phone. The assistant has left; if you don't answer, the call ends.`}
               </span>
             )}
             {answered && onLine ? (

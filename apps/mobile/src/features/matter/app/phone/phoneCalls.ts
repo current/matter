@@ -1,4 +1,11 @@
-import { isPhoneCallLive, type PhoneCall, type PhoneTranscriptLine } from "@t3tools/contracts";
+import {
+  formatPhoneNumber,
+  isPhoneCallLive,
+  type PhoneCall,
+  type PhoneTranscriptLine,
+} from "@t3tools/contracts";
+
+export { formatPhoneNumber };
 
 /** A call and the machine that placed it. */
 export interface MachineCall {
@@ -66,11 +73,37 @@ export function callsForBot(
     .sort((left, right) => right.call.createdAt.localeCompare(left.call.createdAt));
 }
 
-/** Where a call on the line stands, as the row and the sheet word it. */
-export type CallStanding = "dialing" | "ringing" | "talking" | "on-hold" | "asking" | "with-you";
+/**
+ * Where a call on the line stands, as the row and the sheet word it. After Take Over: the user's
+ * phone rings, they are on the call, or it went unanswered and the call is ending. `transferred`
+ * is a machine that doesn't report the transfer (an older Matter): handed over, answer unknown.
+ */
+export type CallStanding =
+  | "dialing"
+  | "ringing"
+  | "talking"
+  | "on-hold"
+  | "asking"
+  | "transferred"
+  | "ringing-you"
+  | "with-you"
+  | "not-answered";
 
-export function callStanding(call: Pick<PhoneCall, "status" | "pendingQuestion">): CallStanding {
-  if (call.status === "taken-over") return "with-you";
+export function callStanding(
+  call: Pick<PhoneCall, "status" | "pendingQuestion" | "transfer">,
+): CallStanding {
+  if (call.status === "taken-over") {
+    switch (call.transfer?.state) {
+      case undefined:
+        return "transferred";
+      case "ringing":
+        return "ringing-you";
+      case "answered":
+        return "with-you";
+      default:
+        return "not-answered";
+    }
+  }
   if (call.pendingQuestion !== null) return "asking";
   if (call.status === "dialing" || call.status === "ringing" || call.status === "on-hold")
     return call.status;
@@ -105,45 +138,13 @@ export function callLengthMs(call: Pick<PhoneCall, "answeredAt" | "endedAt">): n
   return call.endedAt === null ? null : callElapsedMs(call, 0);
 }
 
-/** "+16085550142" as "(608) 555-0142"; anything that isn't a US number stays as it is. */
-export function formatPhoneNumber(number: string): string {
-  const match = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(number.replace(/[\s().-]/g, ""));
-  return match ? `(${match[1]}) ${match[2]}-${match[3]}` : number;
-}
-
-// The server's own lines (`PhoneCallService`), read for what a call's record doesn't carry.
-const HUNG_UP_NOTE = "You hung up.";
-const HUNG_UP_SUMMARY = "You hung up the call.";
-const TRANSFER_NOTE = /^Transferred to you at (.+)\.$/;
-
-/**
- * The user hung up an answered call. The server files that as partly done whatever was reached,
- * so the record says who ended it instead of claiming progress.
- */
-export function endedByHangUp(call: Pick<PhoneCall, "outcome" | "transcript">): boolean {
-  const last = call.transcript.at(-1);
-  return call.outcome === "partial" && last?.speaker === "system" && last.text === HUNG_UP_NOTE;
-}
-
-/** What the call reached, in the assistant's words; null when all it says is that the user hung up. */
-export function callSummary(call: Pick<PhoneCall, "summary">): string | null {
-  return call.summary === HUNG_UP_SUMMARY ? null : call.summary;
-}
-
-/** The number Take Over rang, from the server's transfer note. */
-export function transferTarget(call: Pick<PhoneCall, "transcript">): string | null {
-  for (const line of [...call.transcript].reverse()) {
-    const match = line.speaker === "system" ? TRANSFER_NOTE.exec(line.text) : null;
-    if (match) return match[1] ?? null;
-  }
-  return null;
-}
-
 export type CallOutcomeTone = "green" | "orange" | "red" | "gray";
 
-/** A finished call's mark: it worked, it half worked, it failed, or nobody was reached. */
-export function outcomeTone(call: Pick<PhoneCall, "outcome" | "transcript">): CallOutcomeTone {
-  if (endedByHangUp(call)) return "gray";
+/**
+ * A finished call's mark: it worked, it half worked, it failed, or it simply ended (nobody was
+ * reached, the user hung up or took it). A transfer the user's phone never answered lost the call.
+ */
+export function outcomeTone(call: Pick<PhoneCall, "outcome" | "transfer">): CallOutcomeTone {
   switch (call.outcome) {
     case "success":
       return "green";
@@ -152,6 +153,12 @@ export function outcomeTone(call: Pick<PhoneCall, "outcome" | "transcript">): Ca
       return "orange";
     case "failed":
       return "red";
+    case "taken-over":
+      return call.transfer?.state === "no-answer"
+        ? "orange"
+        : call.transfer?.state === "failed"
+          ? "red"
+          : "gray";
     default:
       return "gray";
   }
@@ -201,6 +208,10 @@ export type CallAction =
   | { readonly type: "takeover" }
   | { readonly type: "instruct"; readonly text: string };
 
+// The server's own English summaries, which the development fixture stands in for.
+const FIXTURE_UNANSWERED = "You hung up before anyone answered.";
+const FIXTURE_UNFINISHED = "The call ended before the assistant finished.";
+
 /**
  * What the server does to a call for each control, for the development fixture, whose calls no
  * server holds (`PhoneCallService`'s hangup, takeOver and instruct).
@@ -217,8 +228,9 @@ export function applyCallAction(call: PhoneCall, action: CallAction, now: string
       return {
         ...call,
         status: "taken-over",
-        transcript: note(`Transferred to you at ${call.callerId}.`),
+        transcript: note(`Transferred to you at ${formatPhoneNumber(call.callerId)}.`),
         pendingQuestion: null,
+        transfer: { to: call.callerId, state: "ringing" },
       };
     case "hangup":
       return {
@@ -227,14 +239,14 @@ export function applyCallAction(call: PhoneCall, action: CallAction, now: string
         endedAt: now,
         transcript: note("You hung up."),
         pendingQuestion: null,
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- stands in for the server's own English line, in the development fixture only
-        summary: call.summary ?? "You hung up the call.",
+        summary:
+          call.summary ?? (call.answeredAt === null ? FIXTURE_UNANSWERED : FIXTURE_UNFINISHED),
         outcome:
           call.status === "taken-over"
             ? "taken-over"
             : call.answeredAt === null
               ? "canceled"
-              : "partial",
+              : "user-hung-up",
       };
   }
 }

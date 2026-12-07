@@ -111,6 +111,16 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
       ),
     getCall: async (sid: string) =>
       toCall(await request("GET", `/Calls/${encodeURIComponent(sid)}.json`)),
+    /** The status of the leg a `<Dial>` on this call rang; null when it dialed none. */
+    dialedCallStatus: async (parentSid: string): Promise<string | null> => {
+      const body = await request(
+        "GET",
+        `/Calls.json?ParentCallSid=${encodeURIComponent(parentSid)}`,
+      );
+      const legs = Array.isArray(body.calls) ? (body.calls as Array<Record<string, unknown>>) : [];
+      const leg = legs.find((call) => call.parent_call_sid === parentSid);
+      return typeof leg?.status === "string" ? leg.status : null;
+    },
   };
 }
 
@@ -147,8 +157,16 @@ const escapeXml = (value: string) =>
 export const streamTwiml = (mediaUrl: string) =>
   `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${escapeXml(mediaUrl)}"/></Connect></Response>`;
 
-export const dialTwiml = (to: string, callerId: string) =>
-  `<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="${escapeXml(callerId)}">${escapeXml(to)}</Dial></Response>`;
+/**
+ * Rings `to` and bridges it to the call. `callbackUrl` hears the dialed leg answer and end
+ * (`<Number statusCallback>`) and how the dial went once it is over (`<Dial action>`).
+ */
+export const dialTwiml = (to: string, callerId: string, callbackUrl: string) => {
+  const url = escapeXml(callbackUrl);
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="${escapeXml(callerId)}" action="${url}" method="POST"><Number statusCallback="${url}" statusCallbackEvent="answered completed" statusCallbackMethod="POST">${escapeXml(to)}</Number></Dial></Response>`;
+};
+
+export const hangupTwiml = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 /**
  * Starts verifying a number as caller ID. SignalWire calls it and reads a code the user types

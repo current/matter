@@ -22,7 +22,15 @@ import {
   useMatterTint,
   useMatterTintFill,
 } from "../ui/tokens";
-import { CallClock, CallDisc, callColor, describeCallError, useStandingWords } from "./CallParts";
+import {
+  CallClock,
+  CallDisc,
+  CallQuietText,
+  callColor,
+  describeCallError,
+  useStandingWords,
+  useTransferDetail,
+} from "./CallParts";
 import {
   callStanding,
   lastHeardLine,
@@ -94,12 +102,21 @@ function CallRow(props: { readonly entry: MachineCall }) {
     AuthOrchestrationOperateScope,
   );
   const tintFill = useMatterTintFill();
+  const quietInk = useComposerQuietInk();
   const largeText = useAccessibilityTextSize();
   const [ending, setEnding] = useState(false);
   const standing = callStanding(call);
   const asking = standing === "asking";
-  const detail = asking ? call.pendingQuestion : lastHeardLine(call.transcript);
+  const transferDetail = useTransferDetail();
+  // Once handed over, what was last said is the user's own call; the row says what to do instead.
+  const detail = asking
+    ? call.pendingQuestion
+    : call.status === "taken-over"
+      ? transferDetail(call)
+      : lastHeardLine(call.transcript);
   const status = words(standing);
+  // VoiceOver hears what the row shows after a handover: which phone rings, or that the assistant left.
+  const spoken = call.status === "taken-over" && detail ? `${status}, ${detail}` : status;
   const open = (reply: boolean) => {
     Keyboard.dismiss();
     root.navigate("PhoneCall", { environmentId, callId: call.id, ...(reply ? { reply } : {}) });
@@ -124,7 +141,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
         accessibilityLabel={
           asking
             ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
-            : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`
+            : gt`Call with ${{ name: call.recipientName }}, ${{ status: spoken }}`
         }
         accessibilityHint={
           asking ? gt`Opens the call to reply` : gt`Opens the call and its live transcript`
@@ -151,8 +168,8 @@ function CallRow(props: { readonly entry: MachineCall }) {
             <CallClock
               call={call}
               variant="footnote"
-              color="secondaryLabel"
               maxFontSizeMultiplier={1.4}
+              style={{ color: quietInk }}
             />
           </View>
           {/* Status in label ink; the call's colour stays on its mark. A question gets two lines. */}
@@ -167,10 +184,11 @@ function CallRow(props: { readonly entry: MachineCall }) {
                 : status}
             </MText>
             {detail ? (
-              <MText
-                variant="footnote"
-                color={asking ? undefined : "secondaryLabel"}
-              >{`  ${detail}`}</MText>
+              asking ? (
+                <MText variant="footnote">{`  ${detail}`}</MText>
+              ) : (
+                <CallQuietText variant="footnote">{`  ${detail}`}</CallQuietText>
+              )
             ) : null}
           </MText>
         </View>

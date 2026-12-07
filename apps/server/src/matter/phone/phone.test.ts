@@ -1,7 +1,12 @@
 import { checkPhoneNumber } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { fallbackOutcome, nextCallStatus } from "./callState.ts";
+import {
+  fallbackOutcome,
+  nextCallStatus,
+  nextTransferState,
+  transferStateFor,
+} from "./callState.ts";
 import {
   dtmfFrequencies,
   dtmfMulaw,
@@ -147,12 +152,40 @@ describe("LaML client", () => {
       "completed",
     ]);
 
-    await client.redirectCall("CA1", dialTwiml("+16084001543", "+16083675801"));
+    await client.redirectCall(
+      "CA1",
+      dialTwiml("+16084001543", "+16083675801", "https://host/transfer/t?a=1&b=2"),
+    );
     expect(calls[1]!.url).toBe(`${base}/Calls/CA1.json`);
-    expect(new URLSearchParams(calls[1]!.body).get("Twiml")).toContain("<Dial");
+    // The dial reports back twice: the leg as it answers and ends, and the dial once it is over.
+    const twiml = new URLSearchParams(calls[1]!.body).get("Twiml") ?? "";
+    expect(twiml).toContain(
+      '<Dial callerId="+16083675801" action="https://host/transfer/t?a=1&amp;b=2" method="POST">',
+    );
+    expect(twiml).toContain(
+      '<Number statusCallback="https://host/transfer/t?a=1&amp;b=2" statusCallbackEvent="answered completed" statusCallbackMethod="POST">+16084001543</Number>',
+    );
 
     await client.hangupCall("CA1");
     expect(new URLSearchParams(calls[2]!.body).get("Status")).toBe("completed");
+  });
+
+  it("reads the leg a transfer dialed, and only that call's leg", async () => {
+    const urls: string[] = [];
+    const client = makeLamlClient(credentials, async (url) => {
+      urls.push(url);
+      return new Response(
+        JSON.stringify({
+          calls: [
+            { sid: "CA9", parent_call_sid: "CA-other", status: "completed" },
+            { sid: "CA2", parent_call_sid: "CA1", status: "no-answer" },
+          ],
+        }),
+      );
+    });
+    expect(await client.dialedCallStatus("CA1")).toBe("no-answer");
+    expect(urls[0]).toContain("/Calls.json?ParentCallSid=CA1");
+    expect(await client.dialedCallStatus("CA7")).toBeNull();
   });
 
   it("surfaces provider errors without the credentials", async () => {
@@ -209,12 +242,40 @@ describe("call state", () => {
       providerStatus: null,
       answered: true,
       tookOver: false,
+      hungUp: false,
     };
     expect(fallbackOutcome(base)).toBe("partial");
     expect(fallbackOutcome({ ...base, answered: false })).toBe("no-answer");
     expect(fallbackOutcome({ ...base, providerStatus: "busy" })).toBe("busy");
     expect(fallbackOutcome({ ...base, tookOver: true })).toBe("taken-over");
     expect(fallbackOutcome({ ...base, status: "failed" })).toBe("failed");
+    // The user ending it is its own outcome, not "partial"; before an answer it is a cancel.
+    expect(fallbackOutcome({ ...base, hungUp: true })).toBe("user-hung-up");
+    expect(fallbackOutcome({ ...base, hungUp: true, answered: false, status: "canceled" })).toBe(
+      "canceled",
+    );
+    expect(fallbackOutcome({ ...base, hungUp: true, tookOver: true })).toBe("taken-over");
+  });
+
+  it("settles a transfer from the dialed leg's statuses, once", () => {
+    // The leg's own callbacks (CallStatus) and the dial's action (DialCallStatus).
+    expect(transferStateFor("ringing")).toBeNull();
+    expect(transferStateFor("in-progress")).toBe("answered");
+    expect(transferStateFor("answered")).toBe("answered");
+    expect(transferStateFor("completed")).toBe("answered");
+    expect(transferStateFor("no-answer")).toBe("no-answer");
+    expect(transferStateFor("busy")).toBe("no-answer");
+    expect(transferStateFor("canceled")).toBe("no-answer");
+    expect(transferStateFor("failed")).toBe("failed");
+
+    let state = nextTransferState("ringing", "initiated");
+    expect(state).toBe("ringing");
+    state = nextTransferState(state, "in-progress");
+    expect(state).toBe("answered");
+    // The answered leg ending, or a late failure report, doesn't undo the answer.
+    expect(nextTransferState(state, "completed")).toBe("answered");
+    expect(nextTransferState(state, "failed")).toBe("answered");
+    expect(nextTransferState("no-answer", "completed")).toBe("no-answer");
   });
 });
 
