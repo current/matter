@@ -8,7 +8,7 @@ import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contract
 import { derivePendingUserInputs, type PendingUserInput } from "../../session-logic";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 
-const childThreadUserInputsAtom = createChildThreadUserInputsAtom({
+export const childThreadUserInputsAtom = createChildThreadUserInputsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });

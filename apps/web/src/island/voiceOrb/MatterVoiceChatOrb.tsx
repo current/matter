@@ -104,26 +104,41 @@ function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
   const [under, setUnder] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the timeline's scroll position and layout, which live in the DOM
   useEffect(() => {
-    const scroller = root
-      ?.closest("[data-chat-canvas]")
-      ?.querySelector<HTMLElement>(".messages-timeline-scroll");
-    if (!root || !scroller) return;
+    const canvas = root?.closest<HTMLElement>("[data-chat-canvas]");
+    if (!root || !canvas) return;
+    // The timeline can mount a new scroller or list under the same chat (a model change starts a
+    // new session), so each look finds them again rather than keep the first ones.
+    let scroller: HTMLElement | null = null;
+    let content: Element | null = null;
+    let unobserve = () => {};
     let frame = 0;
     const schedule = () => {
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        setUnder(chatRunsUnderOrb(dockTimeline(scroller), root.getBoundingClientRect().top));
+        const nextScroller = canvas.querySelector<HTMLElement>(".messages-timeline-scroll");
+        const nextContent = nextScroller?.firstElementChild ?? null;
+        if (nextScroller !== scroller || nextContent !== content) {
+          unobserve();
+          scroller = nextScroller;
+          content = nextContent;
+          // A reply that grows while the chat stays put moves its end without a scroll.
+          unobserve = scroller
+            ? observeResize(content ? [scroller, content] : scroller, schedule)
+            : () => {};
+        }
+        setUnder(
+          scroller !== null &&
+            chatRunsUnderOrb(dockTimeline(scroller), root.getBoundingClientRect().top),
+        );
       });
     };
     schedule();
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    // A reply that grows while the chat stays put moves its end without a scroll.
-    const content = scroller.firstElementChild;
-    const unobserve = observeResize(content ? [scroller, content] : scroller, schedule);
+    // Scroll events don't bubble; caught on their way down, they reach here from any scroller.
+    canvas.addEventListener("scroll", schedule, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
-      scroller.removeEventListener("scroll", schedule);
+      canvas.removeEventListener("scroll", schedule, { capture: true });
       unobserve();
     };
   }, [root]);

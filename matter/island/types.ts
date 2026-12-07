@@ -188,6 +188,8 @@ export interface IslandVoiceAssistantTurn {
   readonly timestamp: number;
   /** Said to the chat's own agent (a bot's Talk): it is a real message there, so no copy is kept. */
   readonly relayed?: true | undefined;
+  /** Words a bot's Talk kept from the bot while a request waited: shown as Not sent, never saved. */
+  readonly unsent?: true | undefined;
 }
 
 export interface IslandVoiceAssistantState {

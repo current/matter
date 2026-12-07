@@ -97,9 +97,12 @@ class FakeFluxSocket {
   }
 }
 
-/** A microphone and audio graph that open and do nothing else. */
+type FakeProcessor = { onaudioprocess: ((event: unknown) => void) | null };
+
+/** A microphone and audio graph that open and do nothing else; `hear` feeds the microphone. */
 function stubMicrophone() {
   const node = { connect: () => undefined, disconnect: () => undefined };
+  const processors: FakeProcessor[] = [];
   vi.stubGlobal("navigator", {
     mediaDevices: {
       getUserMedia: async () => ({
@@ -113,12 +116,26 @@ function stubMicrophone() {
       sampleRate = 16000;
       destination = {};
       createMediaStreamSource = () => node;
-      createScriptProcessor = () => ({ ...node, onaudioprocess: null });
+      createScriptProcessor = () => {
+        const processor: FakeProcessor = { ...node, onaudioprocess: null };
+        processors.push(processor);
+        return processor;
+      };
       createGain = () => ({ ...node, gain: { value: 1 } });
       resume = async () => undefined;
       close = async () => undefined;
     },
   );
+  return {
+    /** One 2048-sample buffer (128 ms) at this level. */
+    hear: (level: number) => {
+      const samples = new Float32Array(2048).fill(level);
+      processors.at(-1)?.onaudioprocess?.({
+        inputBuffer: { getChannelData: () => samples },
+        outputBuffer: { getChannelData: () => new Float32Array(2048) },
+      });
+    },
+  };
 }
 
 describe("createDeepgramFluxCapture", () => {
@@ -148,8 +165,9 @@ describe("createDeepgramFluxCapture", () => {
     expect(before!.onmessage).toBeNull();
     expect(capture.isActive()).toBe(false);
 
-    capture.setMuted(false);
-    await vi.waitFor(() => expect(capture.isActive()).toBe(true));
+    // Unmute resolves once the new stream is open and the microphone heard again.
+    await capture.setMuted(false);
+    expect(capture.isActive()).toBe(true);
     const after = FakeFluxSocket.all[1]!;
     expect(FakeFluxSocket.all).toHaveLength(2);
     // What you say after Unmute is heard on the new stream.
@@ -157,5 +175,46 @@ describe("createDeepgramFluxCapture", () => {
     after.turn("EndOfTurn", "status");
     expect(finals).toEqual(["status"]);
     capture.stop();
+  });
+
+  it("dates a turn from the microphone's first sign of a voice, not Flux's later StartOfTurn", async () => {
+    const mic = stubMicrophone();
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const finals: Array<[string, number]> = [];
+    const capture = createDeepgramFluxCapture({
+      getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      onLevel: () => undefined,
+      onSpeechStart: () => undefined,
+      onLiveTranscript: () => undefined,
+      onFinalTranscript: (text, startedAt) => finals.push([text, startedAt]),
+      onFallbackToVad: () => undefined,
+      onError: () => undefined,
+    });
+    await capture.start();
+    const socket = FakeFluxSocket.all[0]!;
+    // Quiet, then a voice from 1,000,128 on; Flux says StartOfTurn a second later.
+    mic.hear(0);
+    for (let frame = 1; frame <= 4; frame += 1) {
+      now = 1_000_000 + frame * 128;
+      mic.hear(0.2);
+    }
+    now += 1000;
+    socket.turn("StartOfTurn", "");
+    now += 1500;
+    socket.turn("EndOfTurn", "approve");
+    expect(finals).toHaveLength(1);
+    expect(finals[0]![1]).toBeLessThanOrEqual(1_000_256);
+    expect(finals[0]![1]).toBeGreaterThanOrEqual(1_000_000);
+    // A turn with no local sign of it (a quiet voice) dates from StartOfTurn.
+    now += 5000;
+    socket.turn("StartOfTurn", "");
+    const flux = now;
+    now += 800;
+    socket.turn("EndOfTurn", "status");
+    expect(finals[1]).toEqual(["status", flux]);
+    capture.stop();
+    vi.restoreAllMocks();
   });
 });

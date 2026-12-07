@@ -35,10 +35,11 @@ export const matterBotsApi = {
     ),
   archive: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ ok: true }>(config, path(id), { method: "DELETE" }),
-  message: (config: MatterApiConfig, id: string, text: string) =>
+  /** `voice` marks spoken words (Talk), which the bot's host refuses while a request waits. */
+  message: (config: MatterApiConfig, id: string, text: string, source?: "voice") =>
     matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {
       method: "POST",
-      body: { text, clientNonce: randomUUID() },
+      body: { text, clientNonce: randomUUID(), ...(source ? { source } : {}) },
     }),
   memoryFiles: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, path(id, "/memory")).then(
@@ -69,6 +70,15 @@ export function isMatterBotConflict(error: unknown): boolean {
 /** A room send refused because replies were held since the composer last showed the room. */
 export function isMatterBotRepliesWaiting(error: unknown): boolean {
   return isMatterApiError(error) && error.code === "replies_waiting";
+}
+
+/**
+ * What the bot waits on, when its host refused spoken words because a request waits there; null
+ * for any other error.
+ */
+export function matterBotRequestWaiting(error: unknown): "approval" | "question" | null {
+  if (!isMatterApiError(error) || error.code !== "request_waiting") return null;
+  return error.detail === "question" ? "question" : "approval";
 }
 
 export function matterBotErrorMessage(error: unknown): string {

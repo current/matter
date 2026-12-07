@@ -1,6 +1,7 @@
 import {
   MATTER_VOICE_VOICES_PATH,
   type EnvironmentId,
+  type MatterBotMessageResult,
   type MatterBotWithActivity,
   type MatterVoiceList,
   type ThreadId,
@@ -29,10 +30,11 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
   matterBotTalkVoice,
   readBotTalkBaseline,
-  readBotTalkWaitingOn,
+  readBotTalkWaiting,
   waitForBotTalkReply,
+  watchBotTalkWaiting,
 } from "./matterBotTalkReply";
-import { matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
+import { matterBotRequestWaiting, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 
 export interface MatterBotTalk {
   readonly environmentId: EnvironmentId;
@@ -70,7 +72,15 @@ export function useMatterBotTalk(
       if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
       const ref = { environmentId, threadId };
       const baseline = readBotTalkBaseline(ref);
-      const sent = await matterBotsApi.message(config, bot.id, text);
+      let sent: MatterBotMessageResult;
+      try {
+        sent = await matterBotsApi.message(config, bot.id, text, "voice");
+      } catch (error) {
+        // The bot's host knows of a request before this client does, and of its subagents'.
+        const refused = matterBotRequestWaiting(error);
+        if (refused === null) throw error;
+        return { refused };
+      }
       return {
         outcome: waitForBotTalkReply(
           ref,
@@ -127,7 +137,8 @@ export function useMatterBotTalk(
       voice: spoken.voice,
       voiceNote,
       apiConfig,
-      waitingOn: () => readBotTalkWaitingOn({ environmentId, threadId }),
+      waiting: () => readBotTalkWaiting({ environmentId, threadId }),
+      watchWaiting: (onChange) => watchBotTalkWaiting({ environmentId, threadId }, onChange),
       openChat: () => showChat(),
       send: (text, options) => send(text, options),
     });

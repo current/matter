@@ -31,3 +31,12 @@
     animation: none;
   }
 }
+
+/* The composer stack holds Voice Mode's orb room above the composer. Only its parts take the
+   pointer, so chat text that shows through the room's empty space can still be selected. */
+[data-chat-composer-stack] {
+  pointer-events: none;
+}
+[data-chat-composer-stack] > :not([data-matter-voice-orb-slot]) {
+  pointer-events: auto;
+}

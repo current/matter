@@ -122,6 +122,12 @@ export type MatterBotMemoryWriteRequest = typeof MatterBotMemoryWriteRequest.Typ
 export const MatterBotMessageRequest = Schema.Struct({
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   clientNonce: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  /**
+   * `voice`: the words were spoken (Talk). The host refuses them (409 `request_waiting`, with
+   * `detail` naming an `approval` or a `question`) while the bot's chat or a chat it owns waits on
+   * a request, since voice never decides one. Absent: typed, and sent as before.
+   */
+  source: Schema.optionalKey(Schema.Literal("voice")),
 });
 export type MatterBotMessageRequest = typeof MatterBotMessageRequest.Type;
 export const MatterBotWithActivity = Schema.Struct({
