@@ -10,6 +10,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
 import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
 import type { ArchivePagesParamList } from "../archive/routes";
+import type { BotSheetsParamList, MatterBotsStackParamList } from "../bots/routes";
 import type { MatterCanvasStackParamList } from "../canvas/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
@@ -28,6 +29,7 @@ export type ChatsStackParamList = {
   PullRequests: undefined;
   PullRequest: PullRequestParams;
   Usage: undefined;
+  Bots: undefined;
 } & ArchivePagesParamList;
 export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = MatterCanvasStackParamList;
@@ -49,6 +51,8 @@ export type MatterShellParamList = {
   ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   TasksTab: NavigatorScreenParams<TasksStackParamList> | undefined;
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
+  /** Every machine's bots, while Matter Bots is on somewhere (under the Tab Bar, Chats' More menu). */
+  BotsTab: NavigatorScreenParams<MatterBotsStackParamList> | undefined;
   PullRequestsTab: NavigatorScreenParams<PullRequestsStackParamList> | undefined;
   UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
   /** Archived chats, with Hidden below; the drawer's row (under the Tab Bar, Chats' More menu). */
@@ -78,7 +82,7 @@ export type MatterRootParamList = {
   MatterVoiceMode: MatterVoiceModeRouteParams | undefined;
   PairMachine: PairMachineParams | undefined;
   Account: undefined;
-};
+} & BotSheetsParamList;
 
 /**
  * The new app's screens see their own navigator's routes, not the classic RootNavigator that

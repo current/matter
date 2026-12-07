@@ -1,0 +1,362 @@
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import type {
+  EnvironmentId,
+  MatterBotAvatar as MatterBotAvatarValue,
+  ProjectId,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+
+import { buildModelOptions } from "../../../../lib/modelOptions";
+import {
+  useEnvironmentServerConfig,
+  useProjects,
+  useServerConfigs,
+} from "../../../../state/entities";
+import { selectionHaptic } from "../ui/haptics";
+import { MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MatterColors, useMatterTint } from "../ui/tokens";
+import type { MChoice } from "../settings/kit/MSettingsRows";
+import { TaskMenuRow } from "../tasks/TaskMenuRow";
+import {
+  BOT_COLOR_LIST,
+  botColorHex,
+  SHIPPED_BOT_AVATAR_SHAPE_KEYS,
+  type BotColorId,
+} from "./avatar/spec";
+import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
+
+export type MascotAvatar = Extract<MatterBotAvatarValue, { kind: "mascot" }>;
+
+/** The fields a bot is drafted with, in the new bot sheet and its settings. */
+export interface BotDraft {
+  readonly name: string;
+  readonly rolePrompt: string;
+  readonly avatar: MatterBotAvatarValue;
+  readonly providerInstanceId: ProviderInstanceId | null;
+  readonly model: string | null;
+  readonly projectId: ProjectId | null;
+}
+
+/** Name and role in one card, as Contacts opens a new contact on its name. */
+export function BotNameRoleSection(props: {
+  readonly name: string;
+  readonly rolePrompt: string;
+  readonly autoFocus?: boolean;
+  readonly onNameChange: (value: string) => void;
+  readonly onRoleChange: (value: string) => void;
+  readonly onNameBlur?: () => void;
+  readonly onRoleBlur?: () => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <MSection
+      footer={gt`The role is the bot’s standing brief: what it does, how it works and what it should leave to you.`}
+    >
+      <TextRow>
+        <TextInput
+          accessibilityLabel={gt`Name`}
+          autoFocus={props.autoFocus}
+          maxLength={128}
+          placeholder={gt`Name`}
+          placeholderTextColor={MatterColors.placeholder}
+          selectionColor={tint}
+          returnKeyType="next"
+          value={props.name}
+          onChangeText={props.onNameChange}
+          onBlur={props.onNameBlur}
+          style={[styles.input, { minHeight: 30 * fontScale }]}
+        />
+      </TextRow>
+      <TextRow>
+        <TextInput
+          accessibilityLabel={gt({ context: "a bot's standing instructions" })`Role`}
+          multiline
+          maxLength={8000}
+          placeholder={gt`Role, such as “Reviews every pull request and keeps the changelog”`}
+          placeholderTextColor={MatterColors.placeholder}
+          selectionColor={tint}
+          value={props.rolePrompt}
+          onChangeText={props.onRoleChange}
+          onBlur={props.onRoleBlur}
+          textAlignVertical="top"
+          style={[styles.input, { minHeight: Math.max(110, 66 * fontScale) }]}
+        />
+      </TextRow>
+    </MSection>
+  );
+}
+
+function TextRow(props: { readonly children: React.ReactNode }) {
+  const onLayout = useMatterRowTextEdge();
+  return (
+    <View style={styles.textRow} onLayout={onLayout}>
+      {props.children}
+    </View>
+  );
+}
+
+const PREVIEW = 88;
+const CHIP = 44;
+
+/**
+ * The face, as Memoji's editor picks one: the bot as it will look, then its shape and colour as
+ * rows of choices. The preview hops when tapped.
+ */
+export function BotAvatarSection(props: {
+  readonly identity: string;
+  readonly avatar: MascotAvatar;
+  readonly onChange: (avatar: MascotAvatar) => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const shapeNames: Record<(typeof SHIPPED_BOT_AVATAR_SHAPE_KEYS)[number], string> = {
+    hex: gt({ context: "bot face shape" })`Hexagon`,
+    wedge: gt({ context: "bot face shape" })`Wedge`,
+    squircle: gt({ context: "bot face shape" })`Rounded Square`,
+    tablet: gt({ context: "bot face shape" })`Tablet`,
+    pebble: gt({ context: "bot face shape" })`Pebble`,
+    blob: gt({ context: "bot face shape" })`Blob`,
+    teardrop: gt({ context: "bot face shape" })`Teardrop`,
+    cloud: gt({ context: "bot face shape" })`Cloud`,
+  };
+  const colorNames: Record<BotColorId, string> = {
+    white: gt({ context: "bot face color" })`White`,
+    violet: gt({ context: "bot face color" })`Violet`,
+    green: gt({ context: "bot face color" })`Green`,
+    orange: gt({ context: "bot face color" })`Orange`,
+    cyan: gt({ context: "bot face color" })`Cyan`,
+    blue: gt({ context: "bot face color" })`Blue`,
+    yellow: gt({ context: "bot face color" })`Yellow`,
+    brown: gt({ context: "bot face color" })`Brown`,
+    red: gt({ context: "bot face color" })`Red`,
+    magenta: gt({ context: "bot face color" })`Magenta`,
+    gray: gt({ context: "bot face color" })`Gray`,
+  };
+  const pick = (avatar: MascotAvatar) => {
+    selectionHaptic();
+    props.onChange(avatar);
+  };
+  return (
+    <>
+      <MSection header={gt({ context: "a bot's avatar" })`Face`}>
+        <View
+          style={styles.preview}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`${shapeNames[SHIPPED_BOT_AVATAR_SHAPE_KEYS[props.avatar.shape]!]}, ${colorNames[props.avatar.color]}`}
+        >
+          <MatterBotAvatar
+            avatar={props.avatar}
+            identity={props.identity}
+            size={PREVIEW}
+            activity="idle"
+            motion="live"
+            pokeable
+          />
+        </View>
+        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={gt`Shape`}>
+          {SHIPPED_BOT_AVATAR_SHAPE_KEYS.map((key, shape) => {
+            const selected = shape === props.avatar.shape;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="radio"
+                accessibilityLabel={shapeNames[key]}
+                accessibilityState={{ selected }}
+                onPress={() => pick({ ...props.avatar, shape })}
+                style={[styles.chip, selected ? { borderColor: tint } : null]}
+              >
+                <MatterBotAvatar
+                  avatar={{ ...props.avatar, shape }}
+                  identity={`${props.identity}:${key}`}
+                  size={CHIP - 10}
+                  activity="idle"
+                  motion="static"
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={gt`Color`}>
+          {BOT_COLOR_LIST.map((color) => {
+            const selected = color.id === props.avatar.color;
+            return (
+              <Pressable
+                key={color.id}
+                accessibilityRole="radio"
+                accessibilityLabel={colorNames[color.id]}
+                accessibilityState={{ selected }}
+                onPress={() => pick({ ...props.avatar, color: color.id })}
+                style={[styles.swatchRing, selected ? { borderColor: tint } : null]}
+              >
+                <View style={[styles.swatch, { backgroundColor: botColorHex(color.id) }]} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </MSection>
+    </>
+  );
+}
+
+/**
+ * Where the bot runs: its machine (a new bot only, when several host bots), its model and its
+ * project, as pop-up rows.
+ */
+export function BotPlacementSection(props: {
+  readonly environmentId: EnvironmentId;
+  readonly draft: Pick<BotDraft, "providerInstanceId" | "model" | "projectId">;
+  /** Machines a new bot can live on; omitted once it exists. */
+  readonly machines?: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+  }>;
+  readonly onMachine?: (environmentId: EnvironmentId) => void;
+  readonly onChange: (patch: Partial<BotDraft>) => void;
+}) {
+  const gt = useGT();
+  const config = useEnvironmentServerConfig(props.environmentId);
+  const projects = useProjects();
+  const serverConfigs = useServerConfigs();
+  const models = buildModelOptions(config, null, undefined, props.draft.projectId).filter(
+    (option) =>
+      (!option.isHidden && !option.isLegacy && !option.isUnavailable) ||
+      (option.selection.instanceId === props.draft.providerInstanceId &&
+        option.selection.model === props.draft.model),
+  );
+  const selectedModel =
+    models.find(
+      (option) =>
+        option.selection.instanceId === props.draft.providerInstanceId &&
+        option.selection.model === props.draft.model,
+    )?.key ?? "";
+  const modelChoices: MChoice<string>[] = models.map((option) => ({
+    value: option.key,
+    label: option.label,
+    description: option.providerLabel,
+  }));
+  const candidates = projects.filter(
+    (project) =>
+      project.environmentId === props.environmentId &&
+      (project.id === props.draft.projectId ||
+        (!project.archivedAt &&
+          !isScratchProject(
+            project,
+            serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot,
+          ))),
+  );
+  const projectChoices: MChoice<string>[] = [
+    { value: "none", label: gt({ context: "no project for a bot" })`None` },
+    ...candidates.map((project) => ({ value: project.id, label: project.title })),
+  ];
+  const machines = props.machines ?? [];
+  return (
+    <MSection footer={gt`A bot works in its project’s folder, or in a scratch folder without one.`}>
+      {machines.length > 1 && props.onMachine ? (
+        <TaskMenuRow
+          title={gt`Machine`}
+          icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
+          choices={machines.map((machine) => ({
+            value: machine.environmentId,
+            label: machine.label,
+          }))}
+          selected={props.environmentId}
+          onSelect={(value) => props.onMachine?.(value)}
+        />
+      ) : null}
+      <TaskMenuRow
+        title={gt`Model`}
+        icon={{ name: "cpu", tile: MatterColors.indigo }}
+        choices={
+          selectedModel === ""
+            ? [
+                { value: "", label: gt({ context: "no model chosen yet" })`Choose…` },
+                ...modelChoices,
+              ]
+            : modelChoices
+        }
+        selected={selectedModel}
+        onSelect={(key) => {
+          const option = models.find((candidate) => candidate.key === key);
+          if (option)
+            props.onChange({
+              providerInstanceId: option.selection.instanceId,
+              model: option.selection.model,
+            });
+        }}
+      />
+      <TaskMenuRow
+        title={gt`Project`}
+        icon={{ name: "folder.fill", tile: MatterColors.blue }}
+        choices={projectChoices}
+        selected={props.draft.projectId ?? "none"}
+        onSelect={(value) =>
+          props.onChange({ projectId: value === "none" ? null : (value as ProjectId) })
+        }
+      />
+    </MSection>
+  );
+}
+
+/** The model a new bot starts on: the machine's default, else its first. */
+export function useDefaultBotModel(environmentId: EnvironmentId | null) {
+  const config = useEnvironmentServerConfig(environmentId);
+  const models = buildModelOptions(config, null, undefined, null).filter(
+    (option) => !option.isHidden && !option.isLegacy && !option.isUnavailable,
+  );
+  const option = models.find((candidate) => candidate.isDefault) ?? models[0] ?? null;
+  return option === null
+    ? null
+    : { providerInstanceId: option.selection.instanceId, model: option.selection.model };
+}
+
+const styles = StyleSheet.create({
+  textRow: { paddingHorizontal: 16, paddingVertical: 11 },
+  input: { fontSize: 17, letterSpacing: -0.43, padding: 0, color: MatterColors.label },
+  preview: { alignItems: "center", paddingTop: 20, paddingBottom: 12 },
+  // One row each: choices shrink to share a narrow sheet rather than wrap an orphan.
+  // Both rows span one centred width, so the shapes and colours share their outer edges.
+  choices: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 2,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 440,
+    paddingHorizontal: 10,
+    paddingBottom: 14,
+  },
+  chip: {
+    flex: 1,
+    maxWidth: CHIP,
+    aspectRatio: 1,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    borderWidth: 2,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swatchRing: {
+    flex: 1,
+    maxWidth: 36,
+    aspectRatio: 1,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swatch: {
+    width: "76%",
+    aspectRatio: 1,
+    borderRadius: 13,
+    // A full point, so the white swatch still has an edge on a white row.
+    borderWidth: 1,
+    borderColor: MatterColors.separator,
+  },
+});

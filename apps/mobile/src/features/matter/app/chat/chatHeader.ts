@@ -32,6 +32,8 @@ import {
   useMatterAttentionWaiting,
 } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
+import { useBotForChat } from "../api/matterBots";
+import { useBotChatTitle } from "../bots/BotChatTitle";
 import {
   useMatterNavigation,
   useMatterRootNavigation,
@@ -190,7 +192,38 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   };
   const showGit = gitMenu !== null && (gitStatus?.isRepo !== false || gitProps.tracksRepositories);
 
+  // A bot's chat leads its menu with the bot's own sheets.
+  const bot = useBotForChat(chat);
+  const botParams = bot === null ? null : { environmentId: bot.environmentId, botId: bot.bot.id };
   const more: AppBarMenuItem[] = [
+    ...(botParams !== null
+      ? [
+          {
+            id: "bot",
+            inline: true,
+            items: [
+              {
+                id: "bot-memory",
+                title: gt({ context: "a bot's memory files" })`Memory`,
+                icon: "brain",
+                onPress: () => root.navigate("BotMemory", botParams),
+              },
+              {
+                id: "bot-routines",
+                title: gt`Routines`,
+                icon: "calendar.badge.clock",
+                onPress: () => root.navigate("BotRoutines", botParams),
+              },
+              {
+                id: "bot-settings",
+                title: gt`Bot Settings`,
+                icon: "gearshape",
+                onPress: () => root.navigate("BotSettings", botParams),
+              },
+            ],
+          },
+        ]
+      : []),
     ...(waiting > 0
       ? [
           {
@@ -321,6 +354,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   // The vertical bar carries the toggle itself, so the bar keeps no room for the disc.
   const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
   const { title, subtitle, git, pullRequest, more, parent } = useChatBarModel(chat, placement);
+  const botTitle = useBotChatTitle(chat, subtitle);
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
   // as a split view's detail column pushes and pops inside itself.
@@ -399,6 +433,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             // The chat's ground under the bar's glass from the push on, not white until the view mounts.
             contentStyle: { backgroundColor: ground },
           }),
+      // A bot's title carries its own second line.
+      ...(botTitle === null ? {} : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
     if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
@@ -415,6 +451,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     tabletop,
     ground,
     back,
+    botTitle,
   ]);
 }
 
@@ -500,6 +537,7 @@ export function useOpeningChatBar(
   const compact = useCompactPageBar();
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
+  const botTitle = useBotChatTitle(chat, project?.title ?? "");
   if (chat === null) return null;
   const placeholder = (label: string, symbol: string) =>
     withNativeGlassHeaderItem({
@@ -511,6 +549,7 @@ export function useOpeningChatBar(
     });
   return {
     ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground, null),
+    ...(botTitle === null ? {} : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
     unstable_headerRightItems: () =>
       tabletop
         ? []
