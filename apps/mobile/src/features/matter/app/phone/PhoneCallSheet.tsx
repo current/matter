@@ -1,0 +1,584 @@
+import type {
+  NativeStackHeaderItem,
+  NativeStackNavigationOptions,
+} from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import { Keyboard, Pressable, type ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import * as Dialog from "../../../../components/ui/Dialog";
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { useEnvironmentScope } from "../../../../state/session";
+import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
+import { matterPhoneActions, useMachineCall, useMatterPhone } from "../api/matterPhone";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../navigation/matterRoutes";
+import { errorHaptic, successHaptic, tapHaptic } from "../ui/haptics";
+import { MButton } from "../ui/MButton";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MSection } from "../ui/MList";
+import { MGroupedScreen } from "../ui/MScreen";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, useMatterTint, useMatterTintFill, useUnderBarReach } from "../ui/tokens";
+import {
+  CallClock,
+  CallDisc,
+  CallTranscript,
+  describeCallError,
+  useOutcomeWords,
+  useStandingWords,
+} from "./CallParts";
+import { CallRecording } from "./CallRecording";
+import {
+  callElapsedMs,
+  callLengthMs,
+  callStanding,
+  callSummary,
+  formatCallClock,
+  formatPhoneNumber,
+  isCallOnLine,
+  transferTarget,
+  type MachineCall,
+} from "./phoneCalls";
+
+const FIELD_RADIUS = 22;
+const SEND = 32;
+const LINE = 32;
+const MAX_INPUT = 110;
+
+/**
+ * One call. On the line: where it stands, what it is for and the transcript as it is spoken, over
+ * the controls (a line to the assistant, Take Over, Hang Up). Once it ends, the same sheet is its
+ * record: how it went, the summary, the recording and the transcript.
+ */
+export function PhoneCallSheet() {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const tintFill = useMatterTintFill();
+  const { params } = useMatterRoute<MatterRootParamList, "PhoneCall">();
+  const entry = useMachineCall(params.environmentId, params.callId);
+  const loaded = useMatterPhone().loaded.has(params.environmentId);
+  const name = entry?.call.recipientName;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's title and Done are native bar items
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title: name ?? gt({ context: "title of a phone call's page" })`Call`,
+      unstable_headerRightItems: (): NativeStackHeaderItem[] => [
+        {
+          type: "button",
+          label: gt`Done`,
+          variant: "done",
+          tintColor: tintFill,
+          onPress: () => navigation.goBack(),
+        },
+      ],
+    });
+  }, [navigation, gt, tintFill, name]);
+  if (entry === null) {
+    return (
+      <MGroupedScreen>
+        {loaded ? (
+          <MEmptyState
+            symbol="phone.down"
+            title={gt`Call Not Found`}
+            description={gt`The machine that placed it no longer lists this call.`}
+          />
+        ) : null}
+      </MGroupedScreen>
+    );
+  }
+  return (
+    <>
+      <LiveBarSubtitle call={entry.call} />
+      {/* A call that ends becomes its record, from the top: how it went, then the rest. */}
+      <CallPage
+        key={`${entry.call.id}:${isCallOnLine(entry.call)}`}
+        entry={entry}
+        reply={params.reply === true}
+      />
+    </>
+  );
+}
+
+/**
+ * Under the name in the bar while the call is on the line: where it stands and its timer, as the
+ * Phone app heads a call. The transcript follows its end, so the page's own header scrolls away.
+ */
+function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
+  const navigation = useMatterNavigation();
+  const standing = useStandingWords();
+  const { call } = props;
+  const onLine = isCallOnLine(call);
+  const nowMs = useVisibleSecondClock(onLine && call.answeredAt !== null);
+  const elapsed = callElapsedMs(call, nowMs);
+  const words = standing(callStanding(call));
+  const subtitle = !onLine
+    ? undefined
+    : elapsed === null
+      ? words
+      : `${words} · ${formatCallClock(elapsed)}`;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's subtitle is a native bar item
+  useLayoutEffect(() => {
+    navigation.setOptions({ unstable_headerSubtitle: subtitle } as NativeStackNavigationOptions);
+  }, [navigation, subtitle]);
+  return null;
+}
+
+function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean }) {
+  const gt = useGT();
+  const insets = useSafeAreaInsets();
+  const reach = useUnderBarReach();
+  const { call } = props.entry;
+  const environmentId = props.entry.environmentId as EnvironmentId;
+  const onLine = isCallOnLine(call);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  // A live transcript opens at its end and follows it until the reader scrolls away.
+  const pinned = useRef(onLine);
+  const viewport = useRef(Number.POSITIVE_INFINITY);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  const summary = callSummary(call);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard is outside React: a reader following the transcript keeps its last turn in view when the keyboard takes the room
+  useEffect(() => {
+    let following = false;
+    const rising = Keyboard.addListener("keyboardWillShow", () => {
+      following = pinned.current;
+    });
+    const risen = Keyboard.addListener("keyboardDidShow", () => {
+      if (following) list.current?.scrollToEnd({ animated: true });
+    });
+    return () => {
+      rising.remove();
+      risen.remove();
+    };
+  }, []);
+  return (
+    <View style={styles.page}>
+      <NativeScrollView
+        ref={list}
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        style={[styles.page, reach.frame]}
+        contentContainerStyle={[
+          { paddingTop: 8, paddingBottom: onLine ? controlsHeight + 16 : 24 },
+          reach.content,
+        ]}
+        onLayout={(event) => {
+          viewport.current = event.nativeEvent.layout.height;
+        }}
+        onContentSizeChange={(_, height) => {
+          // Only once it overflows: scrolling a page that fits to its end pulls it under the bar.
+          if (onLine && pinned.current && height > viewport.current) {
+            list.current?.scrollToEnd({ animated: true });
+          }
+        }}
+        onScroll={(event) => {
+          const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
+          const fromEnd =
+            contentSize.height +
+            (contentInset?.bottom ?? 0) -
+            contentOffset.y -
+            layoutMeasurement.height;
+          pinned.current = fromEnd < 64;
+        }}
+        scrollEventThrottle={32}
+      >
+        {/* On the line the bar carries where the call stands and its timer. */}
+        {/* A finished call leads with how it went and what it reached; what it was for follows. */}
+        {onLine ? null : (
+          <MSection>
+            <CallHeader call={call} />
+            {summary || call.error ? (
+              <View style={styles.block}>
+                {summary ? <MText selectable>{summary}</MText> : null}
+                {call.error ? (
+                  <MText variant="footnote" color="red">
+                    {call.error}
+                  </MText>
+                ) : null}
+              </View>
+            ) : null}
+          </MSection>
+        )}
+        <MSection
+          header={gt({ context: "what a phone call is for" })`Purpose`}
+          footer={onLine ? formatPhoneNumber(call.to) : undefined}
+        >
+          <View style={styles.block}>
+            <MText>{call.objective}</MText>
+          </View>
+        </MSection>
+        {!onLine && call.hasRecording ? (
+          <MSection header={gt({ context: "a phone call's audio recording" })`Recording`}>
+            <CallRecording
+              environmentId={environmentId}
+              callId={call.id}
+              lengthMs={callLengthMs(call)}
+            />
+          </MSection>
+        ) : null}
+        <MSection
+          header={
+            onLine && call.status !== "taken-over"
+              ? gt({ context: "a phone call's transcript, as it is spoken" })`Live Transcript`
+              : gt({ context: "a phone call's transcript" })`Transcript`
+          }
+        >
+          <View style={styles.block}>
+            <CallTranscript call={call} />
+          </View>
+        </MSection>
+      </NativeScrollView>
+      {onLine ? (
+        <KeyboardStickyView
+          pointerEvents="box-none"
+          style={styles.dock}
+          offset={{ closed: 0, opened: Math.max(insets.bottom, 12) - 8 }}
+        >
+          <View
+            onLayout={(event) => setControlsHeight(Math.round(event.nativeEvent.layout.height))}
+            style={[styles.controls, { paddingBottom: Math.max(insets.bottom, 12) }]}
+          >
+            <CallControls entry={props.entry} reply={props.reply} />
+          </View>
+        </KeyboardStickyView>
+      ) : null}
+    </View>
+  );
+}
+
+/** A finished call's mark, how it went, how long it ran, the number and when. */
+function CallHeader(props: { readonly call: MachineCall["call"] }) {
+  const outcome = useOutcomeWords();
+  const { call } = props;
+  const when = new Date(call.createdAt).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return (
+    <View accessible style={styles.header}>
+      <CallDisc call={call} size={40} />
+      <View style={styles.headerText}>
+        <View style={styles.headerLine}>
+          <MText variant="headline" style={styles.shrink}>
+            {outcome(call)}
+          </MText>
+          <CallClock call={call} variant="subheadline" color="secondaryLabel" />
+        </View>
+        <MText variant="footnote" color="secondaryLabel">
+          {`${formatPhoneNumber(call.to)} · ${when}`}
+        </MText>
+      </View>
+    </View>
+  );
+}
+
+type Busy = "hangup" | "takeover" | "instruct" | null;
+
+function CallControls(props: { readonly entry: MachineCall; readonly reply: boolean }) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const tint = useMatterTint();
+  const tintFill = useMatterTintFill();
+  const { call } = props.entry;
+  const environmentId = props.entry.environmentId as EnvironmentId;
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [text, setText] = useState("");
+  const [typing, setTyping] = useState(false);
+  const asking = call.pendingQuestion !== null;
+  const withUser = call.status === "taken-over";
+  // Until someone answers there is no assistant to tell and nothing to hand over.
+  const answered = call.answeredAt !== null;
+  const ready = busy === null && text.trim().length > 0;
+
+  const run = (kind: Exclude<Busy, null>, action: () => Promise<void>, failure: string) => {
+    if (busy !== null) return Promise.resolve(false);
+    setBusy(kind);
+    return action().then(
+      () => {
+        setBusy(null);
+        return true;
+      },
+      (error: unknown) => {
+        setBusy(null);
+        errorHaptic();
+        Dialog.alert(failure, describeCallError(error, gt));
+        return false;
+      },
+    );
+  };
+  const send = () => {
+    if (!ready) return;
+    tapHaptic();
+    // Cleared at once; a line that didn't reach the assistant comes back.
+    const message = text.trim();
+    setText("");
+    void run(
+      "instruct",
+      () => matterPhoneActions.instruct(environmentId, call.id, message),
+      gt`Couldn’t Reach the Assistant`,
+    ).then((sent) => {
+      if (!sent) setText((current) => (current.length === 0 ? message : current));
+    });
+  };
+
+  const hangUp = useEffectEvent(() => {
+    tapHaptic();
+    void run(
+      "hangup",
+      () => matterPhoneActions.hangUp(environmentId, call.id),
+      gt`Couldn’t Hang Up`,
+    );
+  });
+  // Asks which phone will ring first: the server hands the call over the moment the transfer
+  // starts, whether or not that phone is answered.
+  const takeOver = () => {
+    if (busy !== null) return;
+    tapHaptic();
+    setBusy("takeover");
+    matterPhoneActions.takeOverNumber(environmentId, call.id).then(
+      (number) => {
+        setBusy(null);
+        if (number === null) {
+          Dialog.alert(
+            gt`Verify Your Number First`,
+            gt`To take over calls, verify your own number in Settings → Add-ons → Phone Calls on that machine.`,
+          );
+          return;
+        }
+        Dialog.confirm({
+          title: gt`Take Over This Call?`,
+          message: gt`Your phone at ${{ number: formatPhoneNumber(number) }} will ring. Answer it to join the call. The assistant leaves as soon as the transfer starts.`,
+          confirmText: gt({
+            context: "button: transfer a phone call to the user's phone",
+          })`Ring My Phone`,
+          onConfirm: () =>
+            void run(
+              "takeover",
+              () => matterPhoneActions.takeOver(environmentId, call.id),
+              gt`Couldn’t Take Over the Call`,
+            ).then((done) => done && successHaptic()),
+        });
+      },
+      (error: unknown) => {
+        setBusy(null);
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Take Over the Call`, describeCallError(error, gt));
+      },
+    );
+  };
+  // While the keyboard is up the reply has the room over it; Hang Up moves to the bar, away from Send.
+  const typingHangUp = canOperate && typing && !withUser && answered;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hang Up is a native bar item while typing
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      unstable_headerLeftItems: typingHangUp
+        ? (): NativeStackHeaderItem[] => [
+            {
+              type: "button",
+              label: gt({ context: "end a phone call" })`Hang Up`,
+              tintColor: MatterColors.red,
+              onPress: () => hangUp(),
+            },
+          ]
+        : undefined,
+    });
+    return () => navigation.setOptions({ unstable_headerLeftItems: undefined });
+  }, [navigation, gt, typingHangUp]);
+
+  if (!canOperate) {
+    return (
+      <MText variant="footnote" color="secondaryLabel" align="center">
+        {gt`This device can follow this machine’s calls but not control them.`}
+      </MText>
+    );
+  }
+  return (
+    <>
+      {asking ? (
+        <View accessible accessibilityRole="alert" style={styles.question}>
+          <MSymbol name="questionmark.bubble.fill" size={20} tintColor={MatterColors.orange} />
+          <View style={styles.questionText}>
+            <MText variant="footnote" weight="600">
+              {gt`The assistant asks`}
+            </MText>
+            <MText>{call.pendingQuestion}</MText>
+          </View>
+        </View>
+      ) : null}
+      {withUser ? (
+        <TransferNote number={transferTarget(call)} />
+      ) : !answered ? null : (
+        <View style={styles.field}>
+          <TextInput
+            value={text}
+            multiline
+            placeholder={asking ? gt`Answer the assistant` : gt`Tell the assistant something`}
+            placeholderTextColor={MatterColors.secondaryLabel}
+            autoFocus={props.reply}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            accessibilityLabel={
+              asking ? gt`Answer the assistant` : gt`Instruction for the assistant`
+            }
+            cursorColor={tint}
+            selectionColor={tint}
+            maxLength={2000}
+            onChangeText={setText}
+            allowFontScaling
+            style={[styles.input, { color: MatterColors.label }]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Send`}
+            accessibilityState={{ disabled: !ready, busy: busy === "instruct" }}
+            disabled={!ready}
+            hitSlop={6}
+            onPress={send}
+            style={[styles.send, { backgroundColor: ready ? tintFill : MatterColors.fill }]}
+          >
+            <MSymbol
+              name="arrow.up"
+              size={15}
+              weight="bold"
+              tintColor={ready ? MatterColors.white : MatterColors.tertiaryLabel}
+            />
+          </Pressable>
+        </View>
+      )}
+      {typingHangUp ? null : (
+        <View style={styles.buttons}>
+          {withUser || !answered ? null : (
+            <View style={styles.button}>
+              <MButton
+                title={gt({ context: "take over a phone call from the assistant" })`Take Over`}
+                icon="phone.arrow.right.fill"
+                variant="tinted"
+                loading={busy === "takeover"}
+                disabled={busy !== null}
+                accessibilityHint={gt`Rings your phone and hands you the call. The assistant leaves.`}
+                onPress={takeOver}
+              />
+            </View>
+          )}
+          <View style={styles.button}>
+            <MButton
+              title={gt({ context: "end a phone call" })`Hang Up`}
+              icon="phone.down.fill"
+              destructive
+              loading={busy === "hangup"}
+              disabled={busy !== null}
+              onPress={() => hangUp()}
+            />
+          </View>
+        </View>
+      )}
+    </>
+  );
+}
+
+/**
+ * After Take Over. The server marks the call handed over when the transfer starts, not when the
+ * user's phone is answered, so this says where to answer instead of claiming they are on it.
+ */
+function TransferNote(props: { readonly number: string | null }) {
+  const gt = useGT();
+  const number = props.number === null ? null : formatPhoneNumber(props.number);
+  return (
+    <View accessible accessibilityRole="alert" style={styles.question}>
+      <MSymbol name="phone.arrow.right.fill" size={20} tintColor={MatterColors.green} />
+      <View style={styles.questionText}>
+        <MText variant="footnote" weight="600">
+          {number === null ? gt`Answer your phone to join` : gt`Answer ${{ number }} to join`}
+        </MText>
+        <MText variant="footnote" color="secondaryLabel">
+          {gt`The call was transferred to your phone and the assistant has left. If you don’t answer, the call ends.`}
+        </MText>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: MatterColors.groupedBackground },
+  block: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  headerText: { flex: 1, minWidth: 0, gap: 1 },
+  headerLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  shrink: { flexShrink: 1 },
+  dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  // A toolbar's ground over the transcript scrolling under it.
+  controls: {
+    gap: 12,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    backgroundColor: MatterColors.groupedBackground,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: MatterColors.separator,
+  },
+  question: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: MatterColors.groupedCell,
+  },
+  questionText: { flex: 1, minWidth: 0, gap: 2 },
+  field: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    minHeight: FIELD_RADIUS * 2,
+    paddingLeft: 16,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: FIELD_RADIUS,
+    borderCurve: "continuous",
+    backgroundColor: MatterColors.groupedCell,
+  },
+  input: {
+    flex: 1,
+    fontSize: 17,
+    letterSpacing: -0.43,
+    lineHeight: 22,
+    paddingTop: 5,
+    paddingBottom: 5,
+    paddingHorizontal: 0,
+    minHeight: LINE,
+    maxHeight: MAX_INPUT,
+  },
+  send: {
+    width: SEND,
+    height: SEND,
+    borderRadius: SEND / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttons: { flexDirection: "row", gap: 12 },
+  button: { flex: 1, minWidth: 0 },
+});

@@ -1,0 +1,349 @@
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { useState } from "react";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
+
+import * as Dialog from "../../../../components/ui/Dialog";
+import { useEnvironmentScope } from "../../../../state/session";
+import { matterPhoneActions, useMatterPhone } from "../api/matterPhone";
+import { ComposerFold } from "../composer/ComposerFold";
+import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useOpenChat } from "../navigation/useOpenChat";
+import { GlassControl } from "../ui/GlassMaterial";
+import { errorHaptic, tapHaptic } from "../ui/haptics";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import {
+  MatterColors,
+  MatterSpace,
+  useAccessibilityTextSize,
+  useLayoutMargin,
+  useMatterTint,
+  useMatterTintFill,
+} from "../ui/tokens";
+import { CallClock, CallDisc, callColor, describeCallError, useStandingWords } from "./CallParts";
+import {
+  callStanding,
+  lastHeardLine,
+  liveCallElsewhere,
+  liveCallForThread,
+  type MachineCall,
+} from "./phoneCalls";
+
+const ROW_HEIGHT = 56;
+const PILL_HEIGHT = 36;
+const END_DISC = 36;
+const REPLY_HEIGHT = 32;
+
+type Shown =
+  | { readonly kind: "here"; readonly entry: MachineCall }
+  | { readonly kind: "elsewhere"; readonly entry: MachineCall };
+
+/**
+ * The live call, in the lane over a composer. In the chat that placed it, a row with who is being
+ * called, where the call stands, its timer and Hang Up, which opens the call. Everywhere else
+ * (`thread` null is Home), a small capsule that goes back to that chat. It folds in and out
+ * inside the dock's measured height and keeps the call drawn while it folds away.
+ */
+export function LiveCallLane(props: {
+  readonly thread: { readonly environmentId: string; readonly threadId: string } | null;
+}) {
+  const margin = useLayoutMargin();
+  const calls = useMatterPhone().calls;
+  const here = props.thread === null ? null : liveCallForThread(calls.values(), props.thread);
+  const elsewhere = here === null ? liveCallElsewhere(calls.values(), props.thread) : null;
+  const current: Shown | null =
+    here !== null
+      ? { kind: "here", entry: here }
+      : elsewhere !== null
+        ? { kind: "elsewhere", entry: elsewhere }
+        : null;
+  const [shown, setShown] = useState(current);
+  if (
+    current !== null &&
+    (shown === null || shown.kind !== current.kind || shown.entry !== current.entry)
+  ) {
+    setShown(current);
+  }
+  const content = current ?? shown;
+  return (
+    <ComposerFold open={current !== null} anchor="bottom">
+      {content === null ? null : (
+        <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
+          {content.kind === "here" ? (
+            <View style={styles.fill}>
+              <CallRow entry={content.entry} />
+            </View>
+          ) : (
+            <ReturnToCallPill entry={content.entry} />
+          )}
+        </View>
+      )}
+    </ComposerFold>
+  );
+}
+
+function CallRow(props: { readonly entry: MachineCall }) {
+  const gt = useGT();
+  const root = useMatterRootNavigation();
+  const words = useStandingWords();
+  const { environmentId, call } = props.entry;
+  const canOperate = useEnvironmentScope(
+    environmentId as EnvironmentId,
+    AuthOrchestrationOperateScope,
+  );
+  const tintFill = useMatterTintFill();
+  const largeText = useAccessibilityTextSize();
+  const [ending, setEnding] = useState(false);
+  const standing = callStanding(call);
+  const asking = standing === "asking";
+  const detail = asking ? call.pendingQuestion : lastHeardLine(call.transcript);
+  const status = words(standing);
+  const open = (reply: boolean) => {
+    Keyboard.dismiss();
+    root.navigate("PhoneCall", { environmentId, callId: call.id, ...(reply ? { reply } : {}) });
+  };
+  const hangUp = () => {
+    if (ending) return;
+    tapHaptic();
+    setEnding(true);
+    matterPhoneActions.hangUp(environmentId as EnvironmentId, call.id).then(
+      () => setEnding(false),
+      (error: unknown) => {
+        setEnding(false);
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Hang Up`, describeCallError(error, gt));
+      },
+    );
+  };
+  return (
+    <GlassControl radius={ROW_HEIGHT / 2} style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          asking
+            ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
+            : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`
+        }
+        accessibilityHint={
+          asking ? gt`Opens the call to reply` : gt`Opens the call and its live transcript`
+        }
+        accessibilityActions={
+          asking ? [{ name: "activate", label: gt`Reply to the assistant` }] : undefined
+        }
+        onAccessibilityAction={() => open(asking)}
+        onPress={() => open(asking)}
+        style={({ pressed }) => [styles.open, { opacity: pressed ? 0.55 : 1 }]}
+      >
+        <CallDisc call={call} size={36} />
+        <View style={styles.text}>
+          <View style={styles.titleLine}>
+            <MText
+              variant="subheadline"
+              weight="600"
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
+              style={styles.shrink}
+            >
+              {call.recipientName}
+            </MText>
+            <CallClock
+              call={call}
+              variant="footnote"
+              color="secondaryLabel"
+              maxFontSizeMultiplier={1.4}
+            />
+          </View>
+          {/* Status in label ink; the call's colour stays on its mark. A question gets two lines. */}
+          <MText
+            variant="footnote"
+            numberOfLines={asking || largeText ? 2 : 1}
+            maxFontSizeMultiplier={1.4}
+          >
+            <MText variant="footnote" weight="600">
+              {asking
+                ? gt({ context: "before the question a phone assistant asks" })`Asks:`
+                : status}
+            </MText>
+            {detail ? (
+              <MText
+                variant="footnote"
+                color={asking ? undefined : "secondaryLabel"}
+              >{`  ${detail}`}</MText>
+            ) : null}
+          </MText>
+        </View>
+        {asking && canOperate ? (
+          <View style={[styles.reply, { backgroundColor: tintFill }]}>
+            <MText
+              variant="subheadline"
+              weight="600"
+              maxFontSizeMultiplier={1.4}
+              style={{ color: MatterColors.white }}
+            >
+              {gt({ context: "button: reply to the phone assistant's question" })`Reply`}
+            </MText>
+          </View>
+        ) : null}
+      </Pressable>
+      {canOperate ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={ending ? gt`Hanging up…` : gt`Hang Up`}
+          accessibilityState={{ disabled: ending, busy: ending }}
+          disabled={ending}
+          onPress={hangUp}
+          style={({ pressed }) => [styles.endHit, { opacity: ending ? 0.4 : pressed ? 0.7 : 1 }]}
+        >
+          <View style={styles.end}>
+            <MSymbol name="phone.down.fill" size={16} tintColor={MatterColors.white} />
+          </View>
+        </Pressable>
+      ) : null}
+    </GlassControl>
+  );
+}
+
+/** Any chat but the call's, and Home: one tap back to the chat the call is in. */
+function ReturnToCallPill(props: { readonly entry: MachineCall }) {
+  const gt = useGT();
+  const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
+  const quietInk = useComposerQuietInk();
+  const tint = useMatterTint();
+  const words = useStandingWords();
+  const { environmentId, call } = props.entry;
+  const threadId = call.threadId;
+  if (threadId === null) return null;
+  const standing = callStanding(call);
+  const asking = standing === "asking";
+  const status = words(standing);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        asking
+          ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
+          : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`
+      }
+      accessibilityHint={asking ? gt`Opens the call to reply` : gt`Opens the chat the call is in`}
+      onPress={() => {
+        Keyboard.dismiss();
+        // A question opens the call itself, on the line to the assistant.
+        if (asking) root.navigate("PhoneCall", { environmentId, callId: call.id, reply: true });
+        else openChat({ environmentId, threadId });
+      }}
+      style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
+    >
+      <GlassControl radius={PILL_HEIGHT / 2} style={styles.pill}>
+        <MSymbol
+          name={asking ? "questionmark.bubble.fill" : "phone.fill"}
+          size={asking ? 15 : 13}
+          weight="medium"
+          tintColor={callColor(call)}
+        />
+        <MText
+          variant="subheadline"
+          weight="500"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.6}
+          style={styles.shrink}
+        >
+          {call.recipientName}
+        </MText>
+        {asking ? (
+          <MText
+            variant="subheadline"
+            weight="600"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.6}
+            style={{ color: tint }}
+          >
+            {gt({ context: "button: reply to the phone assistant's question" })`Reply`}
+          </MText>
+        ) : (
+          <>
+            {/* On the call needs no words; anything else (ringing, on hold, handed over) does. */}
+            {standing === "talking" ? null : (
+              <MText
+                variant="footnote"
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.6}
+                style={{ color: quietInk, marginTop: 1 }}
+              >
+                {status}
+              </MText>
+            )}
+            <CallClock
+              call={call}
+              variant="footnote"
+              maxFontSizeMultiplier={1.6}
+              style={{ color: quietInk, marginTop: 1 }}
+            />
+          </>
+        )}
+      </GlassControl>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  lane: { flexDirection: "row", paddingBottom: 8 },
+  fill: { flex: 1, minWidth: 0 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: ROW_HEIGHT,
+    paddingLeft: 10,
+    // The Hang Up disc sits 10pt in; its 44pt target takes the rest.
+    paddingRight: 10 - (MatterSpace.hit - END_DISC) / 2,
+    gap: 10 - (MatterSpace.hit - END_DISC) / 2,
+  },
+  open: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: ROW_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  endHit: {
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  text: { flex: 1, minWidth: 0, gap: 1, paddingVertical: 8 },
+  reply: {
+    minHeight: REPLY_HEIGHT,
+    paddingHorizontal: 13,
+    borderRadius: REPLY_HEIGHT / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  shrink: { flexShrink: 1 },
+  end: {
+    width: END_DISC,
+    height: END_DISC,
+    borderRadius: END_DISC / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: MatterColors.red,
+  },
+  // A 44pt target for the 36pt capsule: the lane's 8pt under it is part of the target.
+  pillHit: {
+    maxWidth: "100%",
+    paddingBottom: MatterSpace.hit - PILL_HEIGHT,
+    marginBottom: PILL_HEIGHT - MatterSpace.hit,
+  },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: PILL_HEIGHT,
+    paddingHorizontal: 14,
+    maxWidth: "100%",
+  },
+});

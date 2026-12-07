@@ -1,0 +1,220 @@
+import type { PhoneCall, ThreadId } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  applyCallAction,
+  callElapsedMs,
+  callLengthMs,
+  callStanding,
+  callSummary,
+  callsForBot,
+  createSseReader,
+  endedByHangUp,
+  formatCallClock,
+  formatPhoneNumber,
+  isCallOnLine,
+  lastHeardLine,
+  liveCallElsewhere,
+  liveCallForThread,
+  outcomeTone,
+  transcriptBlocks,
+  transferTarget,
+  type MachineCall,
+} from "./phoneCalls";
+
+const call = (patch: Partial<PhoneCall> = {}): PhoneCall => ({
+  id: "call-1",
+  threadId: "thread-1" as ThreadId,
+  botId: "bot-1",
+  to: "+16085550142",
+  recipientName: "Lakeside Dental",
+  objective: "Move the cleaning to next week",
+  callerId: "+16085550100",
+  engine: "gemini",
+  status: "in-progress",
+  createdAt: "2026-12-06T15:00:00.000Z",
+  answeredAt: "2026-12-06T15:00:10.000Z",
+  endedAt: null,
+  transcript: [],
+  pendingQuestion: null,
+  summary: null,
+  outcome: null,
+  hasRecording: false,
+  error: null,
+  ...patch,
+});
+
+const on = (environmentId: string, patch: Partial<PhoneCall> = {}): MachineCall => ({
+  environmentId,
+  call: call(patch),
+});
+
+describe("which call a surface shows", () => {
+  it("keeps a call on the line through Take Over until it ends", () => {
+    expect(isCallOnLine(call({ status: "ringing" }))).toBe(true);
+    expect(isCallOnLine(call({ status: "taken-over" }))).toBe(true);
+    expect(isCallOnLine(call({ status: "taken-over", endedAt: "2026-12-06T15:05:00.000Z" }))).toBe(
+      false,
+    );
+    expect(isCallOnLine(call({ status: "completed" }))).toBe(false);
+  });
+
+  it("shows a chat its own newest live call, on its own machine only", () => {
+    const calls = [
+      on("mac", { id: "old", createdAt: "2026-12-06T14:00:00.000Z" }),
+      on("mac", { id: "new", createdAt: "2026-12-06T15:00:00.000Z" }),
+      on("mac", { id: "done", status: "completed", createdAt: "2026-12-06T16:00:00.000Z" }),
+      on("vps", { id: "same-thread-other-machine", createdAt: "2026-12-06T17:00:00.000Z" }),
+    ];
+    const here = { environmentId: "mac", threadId: "thread-1" };
+    expect(liveCallForThread(calls, here)?.call.id).toBe("new");
+    expect(liveCallForThread(calls, { environmentId: "mac", threadId: "thread-2" })).toBeNull();
+  });
+
+  it("points everywhere else back at the live call, never from its own chat", () => {
+    const calls = [
+      on("mac"),
+      on("mac", { id: "no-chat", threadId: null, createdAt: "2026-12-06T18:00:00.000Z" }),
+    ];
+    expect(liveCallElsewhere(calls, null)?.call.id).toBe("call-1");
+    expect(liveCallElsewhere(calls, { environmentId: "mac", threadId: "thread-2" })?.call.id).toBe(
+      "call-1",
+    );
+    expect(liveCallElsewhere(calls, { environmentId: "mac", threadId: "thread-1" })).toBeNull();
+  });
+
+  it("lists a bot's calls newest first", () => {
+    const calls = [
+      on("mac", { id: "a", createdAt: "2026-12-01T10:00:00.000Z" }),
+      on("mac", { id: "b", createdAt: "2026-12-05T10:00:00.000Z" }),
+      on("mac", { id: "c", botId: "bot-2" }),
+      on("vps", { id: "d" }),
+    ];
+    expect(
+      callsForBot(calls, { environmentId: "mac", botId: "bot-1" }).map((entry) => entry.call.id),
+    ).toEqual(["b", "a"]);
+  });
+});
+
+describe("how a call reads", () => {
+  it("puts a waiting question and Take Over ahead of the line's status", () => {
+    expect(callStanding(call({ status: "dialing" }))).toBe("dialing");
+    expect(callStanding(call({ status: "on-hold" }))).toBe("on-hold");
+    expect(callStanding(call())).toBe("talking");
+    expect(callStanding(call({ status: "on-hold", pendingQuestion: "Tuesday or Friday?" }))).toBe(
+      "asking",
+    );
+    expect(callStanding(call({ status: "taken-over", pendingQuestion: "?" }))).toBe("with-you");
+  });
+
+  it("counts a call from its answer", () => {
+    expect(formatCallClock(7_000)).toBe("0:07");
+    expect(formatCallClock(725_900)).toBe("12:05");
+    expect(formatCallClock(3_723_000)).toBe("1:02:03");
+    expect(formatCallClock(Number.NaN)).toBe("0:00");
+    const now = Date.parse("2026-12-06T15:02:15.000Z");
+    expect(callElapsedMs(call({ answeredAt: null }), now)).toBeNull();
+    expect(callElapsedMs(call(), now)).toBe(125_000);
+    expect(callElapsedMs(call({ endedAt: "2026-12-06T15:01:10.000Z" }), now)).toBe(60_000);
+    expect(callLengthMs(call())).toBeNull();
+    expect(callLengthMs(call({ endedAt: "2026-12-06T15:01:10.000Z" }))).toBe(60_000);
+  });
+
+  it("formats US numbers and leaves the rest alone", () => {
+    expect(formatPhoneNumber("+16085550142")).toBe("(608) 555-0142");
+    expect(formatPhoneNumber("608-555-0142")).toBe("(608) 555-0142");
+    expect(formatPhoneNumber("+442079460958")).toBe("+442079460958");
+  });
+
+  it("tones an outcome by how the call went", () => {
+    const ended = (outcome: PhoneCall["outcome"]) => call({ status: "completed", outcome });
+    expect(outcomeTone(ended("success"))).toBe("green");
+    expect(outcomeTone(ended("partial"))).toBe("orange");
+    expect(outcomeTone(ended("failed"))).toBe("red");
+    expect(outcomeTone(ended("no-answer"))).toBe("gray");
+    expect(outcomeTone(ended(null))).toBe("gray");
+  });
+
+  it("says the user hung up instead of claiming progress", () => {
+    const hungUp = applyCallAction(call(), { type: "hangup" }, "2026-12-06T15:03:00.000Z");
+    expect(endedByHangUp(hungUp)).toBe(true);
+    expect(outcomeTone(hungUp)).toBe("gray");
+    expect(callSummary(hungUp)).toBeNull();
+    const partly = call({
+      status: "completed",
+      outcome: "partial",
+      summary: "Tires land Tuesday.",
+    });
+    expect(endedByHangUp(partly)).toBe(false);
+    expect(callSummary(partly)).toBe("Tires land Tuesday.");
+  });
+
+  it("reads the number Take Over rang from the transfer note", () => {
+    expect(transferTarget(call())).toBeNull();
+    const taken = applyCallAction(call(), { type: "takeover" }, "2026-12-06T15:03:00.000Z");
+    expect(taken.status).toBe("taken-over");
+    expect(transferTarget(taken)).toBe("+16085550100");
+  });
+});
+
+describe("transcript", () => {
+  const lines = [
+    { at: "1", speaker: "assistant", text: "Hi, this is Chris's virtual assistant." },
+    { at: "2", speaker: "assistant", text: "I'm calling about a cleaning." },
+    { at: "3", speaker: "system", text: "Pressed 2" },
+    { at: "4", speaker: "assistant", text: "Hello?" },
+    { at: "5", speaker: "other", text: " Lakeside Dental, this is Ana. " },
+    { at: "6", speaker: "other", text: "" },
+  ] as const;
+
+  it("reads a speaker's fragments as one turn and keeps notes between turns", () => {
+    expect(transcriptBlocks(lines).map((block) => [block.kind, block.text])).toEqual([
+      ["turn", "Hi, this is Chris's virtual assistant. I'm calling about a cleaning."],
+      ["note", "Pressed 2"],
+      ["turn", "Hello?"],
+      ["turn", "Lakeside Dental, this is Ana."],
+    ]);
+  });
+
+  it("previews the last thing said, or the last note before anyone speaks", () => {
+    expect(lastHeardLine(lines)).toBe("Lakeside Dental, this is Ana.");
+    expect(lastHeardLine([{ at: "1", speaker: "system", text: "On hold" }])).toBe("On hold");
+    expect(lastHeardLine([])).toBeNull();
+  });
+});
+
+describe("fixture controls", () => {
+  const now = "2026-12-06T15:03:00.000Z";
+
+  it("ends an answered call as partly done and an unanswered one as canceled", () => {
+    const ended = applyCallAction(call(), { type: "hangup" }, now);
+    expect(ended).toMatchObject({ status: "completed", endedAt: now, outcome: "partial" });
+    expect(ended.transcript.at(-1)?.text).toBe("You hung up.");
+    expect(
+      applyCallAction(call({ status: "ringing", answeredAt: null }), { type: "hangup" }, now),
+    ).toMatchObject({ status: "canceled", outcome: "canceled" });
+  });
+
+  it("hands the call over and answers the assistant's question", () => {
+    const asking = call({ pendingQuestion: "Tuesday or Friday?" });
+    expect(applyCallAction(asking, { type: "takeover" }, now)).toMatchObject({
+      status: "taken-over",
+      pendingQuestion: null,
+    });
+    const told = applyCallAction(asking, { type: "instruct", text: "Friday" }, now);
+    expect(told.pendingQuestion).toBeNull();
+    expect(told.transcript.at(-1)).toEqual({ at: now, speaker: "system", text: "You: Friday" });
+  });
+});
+
+describe("event stream", () => {
+  it("hands back each event's data across chunk boundaries", () => {
+    const seen: string[] = [];
+    const push = createSseReader((data) => seen.push(data));
+    push(': keepalive\n\ndata: {"a"');
+    push(':1}\n\ndata: {"b":2}\r\n\r\ndata: tail');
+    expect(seen).toEqual(['{"a":1}', '{"b":2}']);
+    push("\n\n");
+    expect(seen).toEqual(['{"a":1}', '{"b":2}', "tail"]);
+  });
+});

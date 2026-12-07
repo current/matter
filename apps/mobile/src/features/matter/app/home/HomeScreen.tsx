@@ -40,6 +40,7 @@ import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { useComposerRestPadding } from "../composer/ComposerCard";
+import { LiveCallLane } from "../phone/LiveCallLane";
 import { afterComposerFocusHandoff, handOffComposerFocus } from "../composer/composerFocusHandoff";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
@@ -430,6 +431,10 @@ function HomePage() {
           pointerEvents="box-none"
           style={[styles.composerDock, { left: -reach.left, right: -reach.right }, tabsStyle]}
         >
+          {/* Outside the composer's measured height, which a chat's dock opens with. */}
+          <View pointerEvents="box-none" style={[styles.composer, { maxWidth: column }]}>
+            <LiveCallLane thread={null} />
+          </View>
           <Animated.View
             style={[styles.composer, { maxWidth: column }, padStyle]}
             onLayout={(event) => {

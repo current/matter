@@ -39,6 +39,7 @@ import { WindowSafeArea } from "./navigation/WindowSafeArea";
 import { isSplitShellNow } from "./navigation/regularShell";
 import { pageOptions, sheetOptions, useLargeTitle } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
+import { phoneSheets } from "./phone/routes";
 import { pullRequestPages } from "./pullRequests/routes";
 import { SearchScreen } from "./search/SearchScreen";
 import { GlassSizeSettle } from "./ui/GlassSurface";
@@ -136,6 +137,7 @@ export function MatterApp() {
               options={sheetOptions(gt`Add Machine`)}
             />
             {botSheets(Root, gt)}
+            {phoneSheets(Root, gt)}
           </>
         ) : (
           <>
