@@ -170,6 +170,37 @@ html[data-matter-native]
   font-family: var(--font-mono);
   font-size: 11px;
 }
+/* Opens a description that runs past its two lines. Only such a row has one. */
+.mbc-more {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 2px;
+  /* A 24px target around a 16px line: the row keeps its own padding under it, and the text
+     stays on the rail with room for the focus ring. */
+  margin: 0 -4px -4px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  outline: none;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mbc-more:hover {
+  color: var(--foreground);
+}
+.mbc-more:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.mbc-more > svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 150ms;
+}
+.mbc-more[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
 /* The chosen rule reads at a glance: the raised segment gets an edge on both themes. */
 [data-matter-bot-connections] [data-slot="toggle"][data-pressed] {
   box-shadow:

@@ -7,6 +7,7 @@ import {
   mergeStored,
   mergeToolRule,
   modeCounts,
+  saveEffect,
   shownMode,
 } from "./matterBotConnections.logic";
 
@@ -70,7 +71,7 @@ describe("shownMode", () => {
     expect(shownMode(tool, undefined)).toBe("ask");
     expect(shownMode(tool, { phase: "saving", mode: "off" })).toBe("off");
     expect(shownMode(tool, { phase: "failed", mode: "off", message: "offline" })).toBe("ask");
-    expect(shownMode(tool, { phase: "saved", later: true })).toBe("ask");
+    expect(shownMode(tool, { phase: "saved", effect: "later" })).toBe("ask");
   });
 });
 
@@ -115,5 +116,46 @@ describe("answers that arrive out of order", () => {
     expect(merged.updatedAt).toBe(later);
     // A tool the answer no longer lists leaves the page as it was.
     expect(mergeToolRule(notes, { ...answer, tools: [] }, "add_note")).toBe(notes);
+  });
+});
+
+describe("saveEffect", () => {
+  const withRule = (tool: string, mode: "allow" | "ask" | "off"): MatterBotConnection => ({
+    ...notes,
+    tools: notes.tools.map((entry) => (entry.name === tool ? { ...entry, mode } : entry)),
+  });
+
+  it("a per-tool model gets every rule, at once or once its working session ends", () => {
+    expect(saveEffect(withRule("add_note", "allow"), "add_note", "ask", on, true, false)).toBe(
+      "now",
+    );
+    expect(saveEffect(withRule("add_note", "allow"), "add_note", "ask", on, true, true)).toBe(
+      "later",
+    );
+  });
+
+  it("a whole-server model only keeps Allow and Ask, even while it is working", () => {
+    const noneOff = withRule("clear_notes", "ask");
+    expect(saveEffect(noneOff, "add_note", "allow", on, false, true)).toBe("kept");
+    // The server is already left out by another Off rule: one more changes nothing.
+    expect(saveEffect(withRule("add_note", "off"), "add_note", "ask", on, false, true)).toBe(
+      "kept",
+    );
+  });
+
+  it("a whole-server model's access changes with the Off rule that leaves the server out", () => {
+    expect(saveEffect(notes, "clear_notes", "ask", on, false, false)).toBe("now");
+    expect(saveEffect(notes, "clear_notes", "ask", on, false, true)).toBe("later");
+    // The last Off rule is lifted: the server is back.
+    expect(saveEffect(withRule("clear_notes", "ask"), "clear_notes", "off", on, false, true)).toBe(
+      "later",
+    );
+  });
+
+  it("a rule for a server that is off or gone is only kept", () => {
+    expect(saveEffect(notes, "add_note", "allow", { ...on, enabled: false }, true, true)).toBe(
+      "kept",
+    );
+    expect(saveEffect(notes, "add_note", "allow", undefined, false, false)).toBe("kept");
   });
 });

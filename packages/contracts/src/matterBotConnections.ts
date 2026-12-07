@@ -1,5 +1,15 @@
 import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProviderDriverKind } from "./providerInstance.ts";
+
+/**
+ * Drivers whose sessions take a rule per tool (Claude permission rules, Codex per-tool
+ * config). Every other driver takes a server whole or not at all.
+ */
+export const MATTER_BOT_PER_TOOL_DRIVERS: ReadonlyArray<ProviderDriverKind> = [
+  ProviderDriverKind.make("claudeAgent"),
+  ProviderDriverKind.make("codex"),
+];
 
 /**
  * What a Matter Bot may do with one tool of a connected MCP server: run it

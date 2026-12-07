@@ -66,8 +66,40 @@ export type ToolSave =
   | { readonly phase: "saving"; readonly mode: MatterBotToolMode }
   /** The last confirmed rule is shown again; nobody knows whether `mode` was stored. */
   | { readonly phase: "failed"; readonly mode: MatterBotToolMode; readonly message: string }
-  /** `later`: a working session keeps the older rule until it ends. */
-  | { readonly phase: "saved"; readonly later: boolean };
+  | { readonly phase: "saved"; readonly effect: SaveEffect };
+
+/**
+ * What a stored rule does for the bot's chats: it applies from the next message (`now`), a
+ * working session keeps the older rule until it ends (`later`), or it is only kept, because
+ * the bot's model or the server's state leaves the bot's access as it was (`kept`).
+ */
+export type SaveEffect = "now" | "later" | "kept";
+
+/**
+ * The effect of one stored rule. `after` is the connection as the write left it and `from`
+ * the tool's rule before it. A whole-server model's access changes only when the write is
+ * the one that leaves the server out or lets it back in.
+ */
+export function saveEffect(
+  after: MatterBotConnection,
+  tool: string,
+  from: MatterBotToolMode,
+  server: MatterBotConnectionServer | undefined,
+  perTool: boolean,
+  sessionOnOlderRules: boolean,
+): SaveEffect {
+  const access = connectionAccess(after, server, perTool).kind;
+  const before: MatterBotConnection = {
+    ...after,
+    tools: after.tools.map((entry) => (entry.name === tool ? { ...entry, mode: from } : entry)),
+  };
+  const changed =
+    access === "rules" ||
+    ((access === "whole" || access === "blocked") &&
+      connectionAccess(before, server, perTool).kind !== access);
+  if (!changed) return "kept";
+  return sessionOnOlderRules ? "later" : "now";
+}
 
 export const saveKey = (server: string, tool: string) => `${server}\n${tool}`;
 
