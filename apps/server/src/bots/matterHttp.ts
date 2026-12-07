@@ -42,6 +42,7 @@ export const authenticate = Effect.fnUntraced(function* (
   for (const required of [scope, ...additional]) {
     if (!session.scopes.includes(required)) return yield* failEnvironmentScopeRequired(required);
   }
+  return session;
 });
 
 export const catchAuthErrors = <A, R>(

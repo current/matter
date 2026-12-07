@@ -29,7 +29,7 @@ export const check = Effect.gen(function* () {
       return false;
     const grant = ["delegate_task", "t3_thread_launch", "create_threads"].includes(target)
       ? "delegate"
-      : target.startsWith("preview_")
+      : target.startsWith("preview_") || target.startsWith("t3_preview_")
         ? "browser"
         : target.startsWith("matter_bot_email_")
           ? "email"

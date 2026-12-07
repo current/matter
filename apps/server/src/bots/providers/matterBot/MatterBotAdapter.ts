@@ -64,6 +64,7 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
                 avatar: bot.avatar,
                 handle: bot.handle,
                 activity: bot.activity,
+                ...(bot.signInSite ? { signInSite: bot.signInSite } : {}),
                 environmentId,
                 conversationUrl,
                 mainThreadId: bot.mainThreadId,

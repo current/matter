@@ -14,6 +14,7 @@ import {
   type OrchestrationV2ThreadShell,
   type MatterBotMessageResult,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as SqlClient from "effect/sql/SqlClient";
 import { readHealth } from "./matterBotHealth.ts";
 import * as Recall from "./matterBotRecall.ts";
@@ -85,20 +86,33 @@ const make = Effect.gen(function* () {
     yield* requireEnabled;
     return yield* store.get(id);
   });
-  const botForThread = Effect.fn("MatterBotService.botForThread")(function* (id: ThreadId) {
-    if (!(yield* enabled)) return null;
+  const ownerForThread = Effect.fn("MatterBotService.ownerForThread")(function* (id: ThreadId) {
     const bots = yield* store.list(true);
     const main = ownerOf(bots, id);
     if (main || !bots.length) return main;
     const shell = yield* threads.getThreadShell(id).pipe(Effect.mapError(threadError));
     return ownerOf(bots, id, shell?.lineage.rootThreadId);
   });
+  const botForThread = (id: ThreadId) =>
+    enabled.pipe(Effect.flatMap((on) => (on ? ownerForThread(id) : Effect.succeed(null))));
   const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
     const snapshot =
       bot.mainThreadId && bot.enabled
         ? yield* Effect.flatten(threads.readShellSnapshot({ familyOf: bot.mainThreadId }))
         : null;
-    return { ...bot, activity: activityOf(bot, snapshot?.threads ?? []) };
+    const [computer] =
+      bot.enabled && bot.grants.browser
+        ? yield* sql<{
+            site: string;
+          }>`SELECT site FROM matter_bot_computers WHERE bot_id=${bot.id} AND site IS NOT NULL`.pipe(
+            Effect.mapError(threadError),
+          )
+        : [];
+    return {
+      ...bot,
+      ...(computer ? { signInSite: computer.site } : {}),
+      activity: computer ? ("needs-you" as const) : activityOf(bot, snapshot?.threads ?? []),
+    };
   }, Effect.mapError(threadError));
   const list = Effect.fn("MatterBotService.list")(function* () {
     yield* requireEnabled;
@@ -427,6 +441,32 @@ const make = Effect.gen(function* () {
       );
     return true;
   });
+  const computerChanges = new Map<string, Deferred.Deferred<void>>();
+  const computerChanged = Effect.fn("MatterBotService.computerChanged")(function* (id: string) {
+    const signal = computerChanges.get(id);
+    computerChanges.delete(id);
+    if (signal) yield* Deferred.succeed(signal, undefined);
+  });
+  const computerHold = Effect.fn("MatterBotService.computerHold")(function* (id: string) {
+    const [hold] = yield* sql<{
+      controller: string | null;
+      site: string | null;
+    }>`SELECT controller, site FROM matter_bot_computers WHERE bot_id=${id} AND (site IS NOT NULL OR controller IS NOT NULL)`.pipe(
+      Effect.mapError(threadError),
+    );
+    return hold ?? null;
+  });
+  const awaitComputer = Effect.fn("MatterBotService.awaitComputer")(function* (id: string) {
+    while (true) {
+      const bot = yield* get(id);
+      if (!bot.enabled || !bot.grants.browser)
+        return yield* new MatterBotError({ reason: "forbidden" });
+      const signal = computerChanges.get(id) ?? Deferred.makeUnsafe<void>();
+      computerChanges.set(id, signal);
+      if (!(yield* computerHold(id))) return;
+      yield* Deferred.await(signal).pipe(Effect.timeoutOption("5 seconds"));
+    }
+  });
   const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
   return {
     /** The room coordinator; an effect so service mocks need not provide it. */
@@ -447,10 +487,16 @@ const make = Effect.gen(function* () {
     update,
     archive,
     botForThread,
+    ownerForThread,
+    ownsBrowserProfile: (profile: string) =>
+      store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,
     message,
     voiceWaiting,
     upkeepRefusesTool,
+    awaitComputer,
+    computerHold,
+    computerChanged,
     enabled,
     requireEnabled,
   };

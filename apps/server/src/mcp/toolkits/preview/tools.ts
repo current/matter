@@ -1,3 +1,4 @@
+import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import {
   BrowserNavigationTarget,
   OrchestratorMcpFailure,
@@ -31,6 +32,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 
 const dependencies = [
+  MatterBotService,
   McpInvocationContext.McpInvocationContext,
   ThreadManagementService.ThreadManagementService,
   PreviewAutomationBroker.PreviewAutomationBroker,

@@ -66,6 +66,9 @@ import * as MatterDelegationInstructions from "./matter/delegation/MatterDelegat
 import * as MatterDelegationQueue from "./matter/delegation/MatterDelegationQueue.ts";
 import * as VoiceTtsService from "./voiceAssistant/VoiceTtsService.ts";
 import { layerMatterAddonsAndBots } from "./bots/botsHttp.ts";
+import * as BotComputer from "./matter/bots/computer/BotComputer.ts";
+import * as BotEgressHttp from "./matter/bots/computer/egressHttp.ts";
+import * as BotComputerHttp from "./matter/bots/computer/botComputerHttp.ts";
 import * as MatterBotsHttp from "./matter/bots/matterBotsHttp.ts";
 import * as MatterBotEmailHttp from "./matter/bots/email/matterBotEmailHttp.ts";
 import * as MatterPhoneHttp from "./matter/phone/phoneHttp.ts";
@@ -966,6 +969,8 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     layerMatterAddonsAndBots.pipe(Layer.provide(MatterBotStore.layer)),
     MatterBotsHttp.layer,
+    BotComputerHttp.layer,
+    BotEgressHttp.layer,
     MatterBotEmailHttp.layer,
     MatterPhoneHttp.layer.pipe(Layer.provide(PhoneCallService.layerLive)),
     MatterBotConnectionsHttp.layer.pipe(
@@ -1025,6 +1030,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
     ),
   ),
+  Layer.provide(BotComputer.layer),
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
