@@ -1,4 +1,6 @@
 import type {
+  AddonId,
+  AddonListResponse,
   EnvironmentId,
   MatterBotGrants,
   MatterBotUpdateRequest,
@@ -8,8 +10,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
-import type { MatterApiConfig } from "../../../addons/matterApi";
-import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useProjects } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
@@ -26,14 +27,20 @@ import { MatterBotModelField } from "./MatterBotModelField";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
-import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
+import { MatterBotChannelSection } from "./MatterBotChannelSection";
+import {
+  bumpMatterBots,
+  matterBotErrorMessage,
+  matterBotsApi,
+  useMatterBotsQuery,
+} from "./matterBotsApi";
 
 const GRANTS: ReadonlyArray<{
   key: keyof MatterBotGrants;
   title: string | Msg;
   description: string | Msg;
   /** Listed only while this add-on is on. */
-  addon?: "matter-phone";
+  addon?: string;
 }> = [
   {
     key: "delegate",
@@ -70,6 +77,19 @@ const GRANTS: ReadonlyArray<{
     key: "slack",
     title: msg({ context: "bot permission" })`Post in Slack`,
     description: msg`Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.`,
+    addon: "matter-slack",
+  },
+  {
+    key: "telegram",
+    title: msg({ context: "bot permission" })`Post in Telegram`,
+    description: msg`Post in Telegram on its own. You approve every message first. Replies to Telegram messages need no approval.`,
+    addon: "matter-telegram",
+  },
+  {
+    key: "discord",
+    title: msg({ context: "bot permission" })`Post in Discord`,
+    description: msg`Post in Discord on its own. You approve every message first. Replies to Discord messages need no approval.`,
+    addon: "matter-discord",
   },
 ];
 
@@ -84,12 +104,21 @@ export function MatterBotSettings({
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
-  const phoneOn = useIsAddonEnabled("matter-phone");
+  // Add-ons live on the bot's host, which is not always the primary environment shown in Settings.
+  const [addonsReload, setAddonsReload] = useState(0);
+  const addons = useMatterBotsQuery(`addons:${environmentId}:${addonsReload}`, () =>
+    matterApiRequest<AddonListResponse>(config, "/api/mattr/addons"),
+  );
+  const hostAddonOn = (id: AddonId) =>
+    addons.data?.addons.some((entry) => entry.manifest.id === id && entry.state.enabled) === true;
+  const phoneOn = hostAddonOn("matter-phone");
   const m = useMessages();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const emailOn = useIsAddonEnabled("matter-email");
-  const slackOn = useIsAddonEnabled("matter-slack");
+  const emailOn = hostAddonOn("matter-email");
+  const slackOn = hostAddonOn("matter-slack");
+  const telegramOn = hostAddonOn("matter-telegram");
+  const discordOn = hostAddonOn("matter-discord");
   const host = useEnvironment(environmentId);
   const project = useProjects().find(
     (entry) => entry.environmentId === environmentId && entry.id === bot.projectId,
@@ -232,11 +261,28 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <SettingsSection title={gt`Permissions`}>
+            {addons.error !== null ? (
+              <SettingsRow
+                title={gt`Permissions unavailable`}
+                description={gt`The bot's host did not say which add-ons are on.`}
+                control={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddonsReload((value) => value + 1)}
+                  >
+                    <T>Retry</T>
+                  </Button>
+                }
+              />
+            ) : null}
             {GRANTS.filter(
               (grant) =>
                 (grant.key !== "email" || emailOn) &&
                 (grant.addon !== "matter-phone" || phoneOn) &&
-                (grant.key !== "slack" || slackOn),
+                (grant.key !== "slack" || slackOn) &&
+                (grant.key !== "telegram" || telegramOn) &&
+                (grant.key !== "discord" || discordOn),
             ).map((grant) => (
               <SettingsRow
                 key={grant.key}
@@ -259,6 +305,12 @@ export function MatterBotSettings({
           <MatterBotConnections config={config} bot={bot} />
           <MatterBotIMessageSection key={config.baseUrl + bot.id} config={config} id={bot.id} />
           {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
+          {telegramOn ? (
+            <MatterBotChannelSection config={config} bot={bot} channel="telegram" />
+          ) : null}
+          {discordOn ? (
+            <MatterBotChannelSection config={config} bot={bot} channel="discord" />
+          ) : null}
 
           <SettingsSection title={gt`Limits`}>
             <SettingsRow

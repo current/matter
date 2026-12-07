@@ -3,7 +3,9 @@ import {
   BotIcon,
   CloudIcon,
   MailIcon,
+  MessageCircleIcon,
   MessageSquareIcon,
+  SendIcon,
   MicIcon,
   PaletteIcon,
   PhoneIcon,
@@ -46,6 +48,22 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       "Talk to Matter Bots from Slack: mention the Slack app in a channel or DM it, and the bot answers in the thread or the DM.",
     ),
     Icon: MessageSquareIcon,
+    statusLabels: { connected: msg("On") },
+  },
+  "matter-telegram": {
+    title: msg("Bot Telegram"),
+    description: msg(
+      "Talk to Matter Bots from Telegram: on this machine, open one of its bots in Crew → Settings → Telegram, connect its token, and choose the senders it may answer.",
+    ),
+    Icon: SendIcon,
+    statusLabels: { connected: msg("On") },
+  },
+  "matter-discord": {
+    title: msg("Bot Discord"),
+    description: msg(
+      "Talk to Matter Bots from Discord: on this machine, open one of its bots in Crew → Settings → Discord, connect its token, and choose the senders it may answer.",
+    ),
+    Icon: MessageCircleIcon,
     statusLabels: { connected: msg("On") },
   },
   "devin-bot": {

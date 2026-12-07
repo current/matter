@@ -138,7 +138,10 @@ export function useMatterBotsRevision(): number {
 }
 
 /** A request keyed by its inputs: refetches when the key changes, keeps the last value meanwhile. */
-export function useMatterBotsQuery<A>(key: string | null, load: () => Promise<A>) {
+export function useMatterBotsQuery<A>(
+  key: string | null,
+  load: (signal: AbortSignal) => Promise<A>,
+) {
   const [state, setState] = useState<{ key: string | null; data: A | null; error: unknown }>({
     key: null,
     data: null,
@@ -149,13 +152,23 @@ export function useMatterBotsQuery<A>(key: string | null, load: () => Promise<A>
   useEffect(() => {
     if (key === null) return;
     let stale = false;
-    loadLatest().then(
+    const controller = new AbortController();
+    loadLatest(controller.signal).then(
       (data) => !stale && setState({ key, data, error: null }),
       (error: unknown) => !stale && setState((current) => ({ ...current, key, error })),
     );
     return () => {
       stale = true;
+      controller.abort();
     };
   }, [key]);
-  return { data: state.data, error: state.error, loading: key !== null && state.key !== key };
+  return {
+    data: state.data,
+    error: state.error,
+    loading: key !== null && state.key !== key,
+    /** Applies a successful mutation immediately; the keyed refresh replaces it when it lands. */
+    setData: (data: A) => {
+      if (key !== null) setState({ key, data, error: null });
+    },
+  };
 }
