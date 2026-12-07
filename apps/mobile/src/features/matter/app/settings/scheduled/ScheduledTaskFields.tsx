@@ -39,6 +39,8 @@ export function FieldRow(props: {
   readonly disabled?: boolean;
   readonly stacked?: boolean;
   readonly invalid?: boolean;
+  /** Wraps a long value (an address) onto more lines; Return still ends editing. */
+  readonly multiline?: boolean;
 }) {
   const tint = useMatterTint();
   return (
@@ -61,6 +63,9 @@ export function FieldRow(props: {
         autoCapitalize={props.autoCapitalize ?? "none"}
         autoCorrect={false}
         returnKeyType="done"
+        multiline={props.multiline}
+        submitBehavior={props.multiline ? "blurAndSubmit" : undefined}
+        scrollEnabled={props.multiline ? false : undefined}
         cursorColor={tint}
         selectionColor={tint}
         allowFontScaling

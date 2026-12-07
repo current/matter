@@ -23,11 +23,13 @@ export interface MachineRoom {
 
 interface RoomsState {
   readonly rooms: ReadonlyArray<MachineRoom>;
+  /** Archived rooms, newest first, which a room's Restore brings back. */
+  readonly archived: ReadonlyArray<MachineRoom>;
   /** Every machine asked has answered once. */
   readonly loaded: boolean;
 }
 
-let state: RoomsState = { rooms: [], loaded: false };
+let state: RoomsState = { rooms: [], archived: [], loaded: false };
 let machines: ReadonlyArray<EnvironmentId> = [];
 const listeners = new Set<() => void>();
 function setState(next: RoomsState) {
@@ -38,25 +40,35 @@ function setState(next: RoomsState) {
 /** Reads every bot-hosting machine's rooms again; a machine that fails keeps its last list. */
 async function refresh(): Promise<void> {
   const asked = machines;
-  const results = await Promise.allSettled(
-    asked.map((environmentId) =>
-      matterBotsRequest<{ rooms: ReadonlyArray<MatterBotRoom> }>(environmentId, {
-        method: "GET",
-        path: BASE,
-      }),
-    ),
-  );
+  const read = (path: string) =>
+    Promise.allSettled(
+      asked.map((environmentId) =>
+        matterBotsRequest<{ rooms: ReadonlyArray<MatterBotRoom> }>(environmentId, {
+          method: "GET",
+          path,
+        }),
+      ),
+    );
+  const [open, archived] = await Promise.all([read(BASE), read(`${BASE}?archived=1`)]);
   if (asked !== machines) return;
-  setState({
-    loaded: true,
-    rooms: asked.flatMap((environmentId, index) => {
+  const merge = (
+    results: typeof open,
+    last: ReadonlyArray<MachineRoom>,
+    keep: (room: MatterBotRoom) => boolean,
+  ) =>
+    asked.flatMap((environmentId, index) => {
       const result = results[index]!;
       if (result.status === "rejected")
-        return state.rooms.filter((entry) => entry.environmentId === environmentId);
-      return result.value.rooms
-        .filter((room) => room.archivedAt === null)
-        .map((room) => ({ environmentId, room }));
-    }),
+        return last.filter((entry) => entry.environmentId === environmentId);
+      return result.value.rooms.filter(keep).map((room) => ({ environmentId, room }));
+    });
+  setState({
+    loaded: true,
+    rooms: merge(open, state.rooms, (room) => room.archivedAt === null),
+    // A machine that predates the archived list answers with its open rooms, which are dropped.
+    archived: merge(archived, state.archived, (room) => room.archivedAt !== null).sort(
+      (left, right) => (right.room.archivedAt ?? "").localeCompare(left.room.archivedAt ?? ""),
+    ),
   });
 }
 
@@ -104,14 +116,34 @@ export const matterBotRoomsActions = {
     replaceRoom(environmentId, room);
     return room;
   },
+  /** Forced: every caller has asked first, and the server refuses a room with replies owed. */
   archive: async (environmentId: EnvironmentId, id: string) => {
-    await matterBotsRequest<{ ok: true }>(environmentId, { method: "DELETE", path: roomPath(id) });
+    await matterBotsRequest<{ ok: true }>(environmentId, {
+      method: "DELETE",
+      path: roomPath(id, "?force=1"),
+    });
     setState({
       ...state,
       rooms: state.rooms.filter(
         (entry) => !(entry.environmentId === environmentId && entry.room.id === id),
       ),
     });
+    // The archived list gains the room, with the date the machine gave it.
+    void refresh();
+  },
+  restore: async (environmentId: EnvironmentId, id: string) => {
+    const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/restore"),
+    });
+    setState({
+      ...state,
+      archived: state.archived.filter(
+        (entry) => !(entry.environmentId === environmentId && entry.room.id === id),
+      ),
+    });
+    replaceRoom(environmentId, room);
+    return room;
   },
   /** `clientNonce` makes a resend of the same message safe; keep it until the send succeeds. */
   send: (environmentId: EnvironmentId, id: string, text: string, clientNonce: string) =>
@@ -144,6 +176,7 @@ export function useLoadMatterBotRooms(environmentIds: ReadonlyArray<EnvironmentI
     setState({
       loaded: machines.length === 0 ? false : state.loaded,
       rooms: state.rooms.filter((entry) => machines.includes(entry.environmentId)),
+      archived: state.archived.filter((entry) => machines.includes(entry.environmentId)),
     });
     if (machines.length > 0) void refresh();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render

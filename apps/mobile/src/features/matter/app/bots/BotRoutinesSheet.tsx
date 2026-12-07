@@ -1,9 +1,10 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { ScheduledTask } from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import { formatNextScheduledTaskRun } from "../../../settings/scheduledTaskPresentation";
 import { matterBotsActions, useMachineBot } from "../api/matterBots";
 import {
@@ -22,8 +23,8 @@ import { useBotRequest } from "./useBotRequest";
 type Routine = Omit<ScheduledTask, "webhook">;
 
 /**
- * A bot's routines, as Reminders lists scheduled ones: what each does and when it next runs. The
- * bot keeps them itself, so changes are asked for in its chat.
+ * A bot's routines, as Reminders lists scheduled ones: what each does and when it next runs. A row
+ * opens the routine in the task editor; new ones are asked for in the bot's chat.
  */
 export function BotRoutinesSheet() {
   const gt = useGT();
@@ -56,6 +57,9 @@ export function BotRoutinesSheet() {
     entry !== null,
     `${params.environmentId}:${params.botId}`,
   );
+  const reload = useStableCallback(routines.reload);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the editor's sheet closes back onto this list, which reads its routines over HTTP
+  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
   if (routines.error !== null) {
     return (
       <MGroupedScreen>
@@ -88,7 +92,7 @@ export function BotRoutinesSheet() {
   }
   return (
     <MGroupedScreen>
-      <MSection footer={gt`To add or change a routine, ask ${{ name }} in its chat.`}>
+      <MSection footer={gt`To add a routine, ask ${{ name }} in its chat.`}>
         {routines.value.map((task) => {
           const schedule = describeSchedule(task as ScheduledTask, undefined, m, locale);
           const subtitle = !task.enabled
@@ -106,6 +110,12 @@ export function BotRoutinesSheet() {
                 name: task.lastRunStatus === "failed" ? "exclamationmark.triangle.fill" : "clock",
                 tile: task.lastRunStatus === "failed" ? MatterColors.red : MatterColors.indigo,
               }}
+              onPress={() =>
+                navigation.navigate("BotRoutine", {
+                  screen: "ScheduledTask",
+                  params: { environmentId: params.environmentId, taskId: task.id },
+                })
+              }
             />
           );
         })}
