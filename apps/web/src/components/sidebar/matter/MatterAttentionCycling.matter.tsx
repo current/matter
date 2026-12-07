@@ -24,14 +24,21 @@ let cycleAttention: (() => void) | null = null;
 export function openNextAttentionThread(
   model: Pick<MatterSidebarModel, "items" | "children" | "activeThreadKey" | "actions">,
   sort: Parameters<typeof matterAttentionQueue>[1]["sort"],
-  computers?: { ids: string[]; activePath: string; open: (id: string) => void },
+  computers?: {
+    ids: string[];
+    activePath: string;
+    computerTab: boolean;
+    open: (id: string) => void;
+  },
 ): void {
   const needsChildParents = parentsWithNeedsChild(indexChildrenByParent(model.children));
   const routes = new Map(
     computers?.ids.map((id) => ["/bots/matter/" + encodeURIComponent(id), id]),
   );
   const active =
-    computers && routes.has(computers.activePath) ? computers.activePath : model.activeThreadKey;
+    computers?.computerTab && routes.has(computers.activePath)
+      ? computers.activePath
+      : model.activeThreadKey;
   const queue = [
     ...routes.keys(),
     ...matterAttentionQueue(model.items, { needsChildParents, sort }),
@@ -58,13 +65,18 @@ export function MatterAttentionCycling() {
   const [sort] = useMatterTimelineSort();
   const { bots } = useCrewBots();
   const navigate = useNavigate();
-  const activePath = useLocation({ select: (location) => location.pathname });
+  const location = useLocation({
+    select: ({ pathname, searchStr }) => ({
+      activePath: pathname,
+      computerTab: new URLSearchParams(searchStr).get("tab") === "computer",
+    }),
+  });
   const cycle = useEffectEvent(() =>
     openNextAttentionThread(model, sort, {
       ids: bots
         .filter((bot) => bot.providerId === "matter" && bot.metadata["signInSite"])
         .map((bot) => bot.remoteBotId),
-      activePath,
+      ...location,
       open: (botId) =>
         void navigate({
           to: "/bots/matter/$botId",
