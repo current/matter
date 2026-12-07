@@ -1,0 +1,58 @@
+import * as Schema from "effect/Schema";
+import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+/**
+ * What a Matter Bot may do with one tool of a connected MCP server: run it
+ * without asking, ask on the approval card each time, or not see it at all.
+ */
+export const MatterBotToolMode = Schema.Literals(["allow", "ask", "off"]);
+export type MatterBotToolMode = typeof MatterBotToolMode.Type;
+
+const ToolName = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
+
+/** A tool as the server listed it when the connection was added or refreshed. */
+export const MatterBotConnectionTool = Schema.Struct({
+  name: ToolName,
+  title: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+  /** The server annotated it read-only (`readOnlyHint`). */
+  readOnly: Schema.Boolean,
+  mode: MatterBotToolMode,
+});
+export type MatterBotConnectionTool = typeof MatterBotConnectionTool.Type;
+
+/** One of the user's MCP servers granted to a bot. Tools it did not list ask first. */
+export const MatterBotConnection = Schema.Struct({
+  server: TrimmedNonEmptyString,
+  tools: Schema.Array(MatterBotConnectionTool),
+  /** Why the tool list is empty or stale, when listing failed. */
+  listError: Schema.NullOr(Schema.String),
+  updatedAt: Schema.String,
+});
+export type MatterBotConnection = typeof MatterBotConnection.Type;
+
+/** A server from the user's settings, as the bot's project sees it. */
+export const MatterBotConnectionServer = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  /** Its command line or URL, never a secret. */
+  summary: Schema.String,
+  /** Switched on in Settings (or the bot's project). An off server reaches no session. */
+  enabled: Schema.Boolean,
+});
+export type MatterBotConnectionServer = typeof MatterBotConnectionServer.Type;
+
+export const MatterBotConnectionsState = Schema.Struct({
+  connections: Schema.Array(MatterBotConnection),
+  servers: Schema.Array(MatterBotConnectionServer),
+  /**
+   * The bot's provider can switch single tools off and ask per tool. When
+   * false, a connection with any tool Off is left out of its sessions whole.
+   */
+  perTool: Schema.Boolean,
+});
+export type MatterBotConnectionsState = typeof MatterBotConnectionsState.Type;
+
+export const MatterBotConnectionUpdate = Schema.Struct({
+  tools: Schema.Record(ToolName, MatterBotToolMode),
+});
+export type MatterBotConnectionUpdate = typeof MatterBotConnectionUpdate.Type;

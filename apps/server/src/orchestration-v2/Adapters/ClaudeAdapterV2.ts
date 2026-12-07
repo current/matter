@@ -2960,6 +2960,7 @@ export function claudeMcpQueryOverrides(input: {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  const permissions = claudeToolModeRules(tools.servers);
   const mcpAllowedTools = input.readOnlySandbox
     ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS
     : [CLAUDE_T3_MCP_TOOL_WILDCARD];
@@ -2978,19 +2979,44 @@ export function claudeMcpQueryOverrides(input: {
         timeout: CLAUDE_T3_MCP_TOOL_TIMEOUT_MS,
       },
     },
-    ...(tools.disabledSkills.length === 0
+    ...(tools.disabledSkills.length === 0 && permissions === undefined
       ? {}
       : {
-          // The flag-settings layer outranks the user's and project's
-          // settings files, so an "off" here hides the skill from both the
-          // model and the slash menu whatever those files say.
           sdkSettings: {
-            skillOverrides: Object.fromEntries(
-              tools.disabledSkills.map((name) => [name, "off" as const]),
-            ),
+            // The flag-settings layer outranks the user's and project's
+            // settings files, so an "off" here hides the skill from both the
+            // model and the slash menu whatever those files say.
+            ...(tools.disabledSkills.length === 0
+              ? {}
+              : {
+                  skillOverrides: Object.fromEntries(
+                    tools.disabledSkills.map((name) => [name, "off" as const]),
+                  ),
+                }),
+            ...(permissions === undefined ? {} : { permissions }),
           },
         }),
   };
+}
+
+/**
+ * Per-tool rules (a Matter Bot's connections) as permission rules. Claude checks deny, then ask,
+ * then allow, across every settings source: a denied tool is removed from the model's tools and
+ * an ask reaches the approval card even in full access. Unnamed tools follow the permission mode.
+ */
+function claudeToolModeRules(
+  servers: ReadonlyArray<ResolvedMcpServer>,
+): { allow: string[]; ask: string[]; deny: string[] } | undefined {
+  const rules = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
+  let any = false;
+  for (const server of servers) {
+    for (const [tool, mode] of Object.entries(server.toolModes ?? {})) {
+      any = true;
+      const name = claudeMcpToolName(server.name, tool);
+      (mode === "allow" ? rules.allow : mode === "ask" ? rules.ask : rules.deny).push(name);
+    }
+  }
+  return any ? rules : undefined;
 }
 
 function claudeUserMcpServers(
@@ -4090,10 +4116,21 @@ function withThreadSkillSettings(
   thread: ClaudeSdkSettings | undefined,
 ): ClaudeSdkSettings | undefined {
   if (launch === undefined || thread === undefined) return launch ?? thread;
+  const permissions =
+    thread.permissions === undefined
+      ? launch.permissions
+      : {
+          ...launch.permissions,
+          ...thread.permissions,
+          allow: [...(launch.permissions?.allow ?? []), ...(thread.permissions.allow ?? [])],
+          ask: [...(launch.permissions?.ask ?? []), ...(thread.permissions.ask ?? [])],
+          deny: [...(launch.permissions?.deny ?? []), ...(thread.permissions.deny ?? [])],
+        };
   return {
     ...launch,
     ...thread,
     skillOverrides: { ...launch.skillOverrides, ...thread.skillOverrides },
+    ...(permissions === undefined ? {} : { permissions }),
   };
 }
 

@@ -63,6 +63,7 @@ import {
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
   environmentReferenceNames,
@@ -551,6 +552,7 @@ export const layerWithOptions = (
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+      const botConnections = yield* Effect.serviceOption(MatterBotConnections.MatterBotConnections);
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
       )(function* (threadId: ThreadId, tools: McpProviderSessionTools) {
@@ -798,8 +800,23 @@ export const layerWithOptions = (
                 const {
                   browser: browserToolsAvailable,
                   device: deviceToolsAvailable,
-                  tools,
+                  tools: userTools,
                 } = yield* agentAccessSettings(threadId);
+                // Matter Bots: a bot's sessions get only the connections it was granted.
+                const tools = Option.isNone(botConnections)
+                  ? userTools
+                  : yield* botConnections.value.restrict({
+                      threadId,
+                      rootThreadId: yield* projectionStore.getThread(threadId).pipe(
+                        Effect.map((thread) => thread.lineage.rootThreadId),
+                        Effect.orElseSucceed(() => undefined),
+                      ),
+                      driver: yield* registry.get(providerInstanceId).pipe(
+                        Effect.map((adapter) => adapter.driver),
+                        Effect.orElseSucceed(() => undefined),
+                      ),
+                      tools: userTools,
+                    });
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);

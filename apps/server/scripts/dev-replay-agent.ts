@@ -301,6 +301,21 @@ function runAgent(): void {
         const sessionId =
           message.method === "session/load" ? String(params.sessionId) : NodeCrypto.randomUUID();
         const cwd = typeof params.cwd === "string" ? params.cwd : process.cwd();
+        // Which MCP servers the session was given (names and commands only, never env or headers).
+        const sessionLog = process.env.T3_DEV_REPLAY_SESSION_LOG;
+        if (sessionLog) {
+          const servers = Array.isArray(params.mcpServers) ? params.mcpServers : [];
+          NodeFS.appendFileSync(
+            sessionLog,
+            `${JSON.stringify({
+              method: message.method,
+              mcpServers: servers.map((server: { name?: unknown; command?: unknown }) => ({
+                name: server.name,
+                command: server.command,
+              })),
+            })}\n`,
+          );
+        }
         sessions.set(sessionId, { cwd, model: SCENARIOS[0].id, promptCount: 0, cancel: undefined });
         return {
           ...(message.method === "session/new" ? { sessionId } : {}),

@@ -1,5 +1,5 @@
 import { AGENTMAIL_FREE_INBOX_LIMIT, type MatterBotEmailAccountInbox } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -157,7 +157,8 @@ export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {
                 console.agentmail.to
                 <ExternalLinkIcon className="size-3" aria-hidden />
               </a>
-              . The free plan has {AGENTMAIL_FREE_INBOX_LIMIT} inboxes and 100 emails a day.
+              . The free plan has <Var>{AGENTMAIL_FREE_INBOX_LIMIT}</Var> inboxes and 100 emails a
+              day.
             </T>
           </span>
         </form>

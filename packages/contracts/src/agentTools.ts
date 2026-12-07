@@ -150,6 +150,12 @@ export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
 export interface ResolvedMcpServer {
   readonly name: McpServerName;
   readonly transport: McpServerTransport;
+  /**
+   * Per-tool rules (a Matter Bot's connection): `allow` runs without asking,
+   * `ask` asks every time, `off` hides the tool. Tools not named ask.
+   * Absent: the provider's own approval rules apply to every tool.
+   */
+  readonly toolModes?: Readonly<Record<string, "allow" | "ask" | "off">>;
 }
 
 /** Variables as a provider needs them; a redacted value that never materialized is dropped. */
