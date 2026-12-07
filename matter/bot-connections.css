@@ -223,6 +223,19 @@ html[data-matter-native]
     margin-inline-start: 0;
     padding-inline-start: 0;
   }
+  /* A row's Refresh and Remove go under its name, on the text rail, so the state line above
+     keeps the row's width. */
+  .mbc-top {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .mbc-head {
+    flex-basis: 100%;
+  }
+  /* 44px is the rail; the Refresh glyph sits 5px inside its button. */
+  .mbc-actions {
+    margin-inline-start: 39px;
+  }
   /* The rule control stays beside the tool's name: tighter segments, not a second line. */
   .mbc-tool [data-slot="toggle"] {
     padding-inline: 7px;

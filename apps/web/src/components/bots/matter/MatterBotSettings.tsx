@@ -285,12 +285,7 @@ export function MatterBotSettings({
               title={gt`Retire bot`}
               description={gt`Its routines stop and it leaves Crew. Its chat and memory are kept.`}
               control={
-                <Button
-                  size="xs"
-                  variant="destructive-outline"
-                  data-mns-push=""
-                  onClick={() => void archive()}
-                >
+                <Button size="xs" variant="destructive-outline" onClick={() => void archive()}>
                   <T>Retire…</T>
                 </Button>
               }

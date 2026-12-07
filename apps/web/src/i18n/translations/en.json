@@ -23673,9 +23673,12 @@
   "2699ad7e760e5bb4": "Left out of new sessions",
   "53b662fae4c6403b": "Left out",
   "2530a90784b7dc70": "An Off rule blocks the whole server",
+  "c573ccba67602823": "Sign-in needed to list tools",
+  "3eb600b872fc288e": "Access granted",
   "130e48b971799ea9": "Access granted · Tools not listed",
   "dab18aafe2692cb7": "Whole server available in new sessions",
   "1c8bd738c95e5ec6": "Whole server available",
+  "f8e5edbd1c3f5976": ["Last list: ", ["rules"]],
   "91543595b61de612": "Showing the last list.",
   "cc3ce42ec6ceff64": "Until its tools are listed, every tool asks first.",
   "d4075b0ffcce035d": ["Until its tools are listed, they follow ", ["name"], "'s approval mode."],
@@ -23688,6 +23691,18 @@
     " to use ",
     ["title"],
     " and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ",
+    ["title"],
+    " MCP server, then try again."
+  ],
+  "9d74588754917fc3": [
+    ["title"],
+    " needs sign-in, so Matter can't list its tools again. ",
+    ["name"],
+    " can still sign in: message ",
+    ["name"],
+    " to use ",
+    ["title"],
+    " and choose Sign in on the notice in that chat. To refresh the list here, ask any chat to add an access token to the ",
     ["title"],
     " MCP server, then try again."
   ],
@@ -23758,6 +23773,13 @@
     ["providers"],
     ". Until then only Off matters: it leaves the whole server out."
   ],
+  "0dca2dddf14884ab": [
+    "Off on any tool leaves the whole ",
+    ["server"],
+    " server out of ",
+    ["name"],
+    "'s sessions."
+  ],
   "f408b63d066e5c91": ["Search ", ["server"], "'s tools"],
   "89188975538dc3ff": ["Search ", ["count"], " tools"],
   "4585a7e36831bc83": "Show tools by rule",
@@ -23776,6 +23798,10 @@
     ", the last confirmed rule; it may be out of date."
   ],
   "33f1faebd8fe0096": ["Retry ", ["wanted"]],
+  "d1cf7dd9755f8f83": "Saved · Whole server left out of new sessions",
+  "b324dbf09d640efd": "Saved · Whole server available in new sessions",
+  "5c7582d5fc4d8a9c": "Saved · Whole server left out",
+  "d029d596460dfcac": "Saved · Whole server available",
   "159d1099c4120790": "Couldn't load connections.",
   "8d5668e9bda5096e": "No connections yet",
   "884f1bb552eef7ed": "Connecting and listing its tools…",

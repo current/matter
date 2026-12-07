@@ -8,7 +8,12 @@ import {
   mergeToolRule,
   modeCounts,
   saveEffect,
+  saveKey,
+  settledLaterSaves,
   shownMode,
+  wholeServerChange,
+  withSaved,
+  type ToolSave,
 } from "./matterBotConnections.logic";
 
 const notes: MatterBotConnection = {
@@ -53,6 +58,24 @@ describe("connectionAccess", () => {
     expect(connectionAccess(signedOut, on, true).kind).toBe("rules");
     expect(saveEffect(signedOut, "add_note", "allow", on, false, false)).toBe("kept");
   });
+
+  it("tells a sign-in that only listing needs from the bot's access", () => {
+    const signedOut = { ...notes, listError: "401", listErrorKind: "sign_in" as const };
+    // Rules from an earlier list still hold; listing again is what needs the sign-in.
+    expect(connectionAccess(signedOut, on, true)).toEqual({ kind: "rules", listSignIn: true });
+    expect(connectionAccess({ ...signedOut, tools: [] }, on, true)).toEqual({
+      kind: "unlisted",
+      listSignIn: true,
+    });
+    // Any other listing failure, or none, is not a sign-in.
+    const timedOut = { ...notes, listError: "slow", listErrorKind: "timeout" as const };
+    expect(connectionAccess(timedOut, on, true)).toEqual({ kind: "rules", listSignIn: false });
+    expect(connectionAccess({ ...timedOut, tools: [] }, on, false)).toEqual({
+      kind: "unlisted",
+      listSignIn: false,
+    });
+    expect(connectionAccess(notes, on, true)).toEqual({ kind: "rules", listSignIn: false });
+  });
 });
 
 describe("filterTools", () => {
@@ -80,7 +103,7 @@ describe("shownMode", () => {
     expect(shownMode(tool, undefined)).toBe("ask");
     expect(shownMode(tool, { phase: "saving", mode: "off" })).toBe("off");
     expect(shownMode(tool, { phase: "failed", mode: "off", message: "offline" })).toBe("ask");
-    expect(shownMode(tool, { phase: "saved", effect: "later" })).toBe("ask");
+    expect(shownMode(tool, { phase: "saved", effect: "later", whole: null })).toBe("ask");
   });
 });
 
@@ -166,5 +189,78 @@ describe("saveEffect", () => {
       "kept",
     );
     expect(saveEffect(notes, "add_note", "allow", undefined, false, false)).toBe("kept");
+  });
+});
+
+describe("wholeServerChange", () => {
+  const noneOff: MatterBotConnection = {
+    ...notes,
+    tools: notes.tools.map((tool) => ({ ...tool, mode: "ask" })),
+  };
+
+  it("says which way the write moved a whole-server model's access", () => {
+    // The Off rule that leaves the server out, at once or after the working session.
+    expect(wholeServerChange(notes, on, false, "now")).toBe("out");
+    expect(wholeServerChange(notes, on, false, "later")).toBe("out");
+    // The last Off rule lifted.
+    expect(wholeServerChange(noneOff, on, false, "later")).toBe("in");
+  });
+
+  it("says nothing when the write left that access as it was, or the model takes rules", () => {
+    expect(wholeServerChange(notes, on, false, "kept")).toBeNull();
+    expect(wholeServerChange(notes, on, true, "now")).toBeNull();
+    expect(wholeServerChange(notes, undefined, false, "now")).toBeNull();
+  });
+});
+
+describe("settledLaterSaves", () => {
+  const later: ToolSave = { phase: "saved", effect: "later", whole: "out" };
+  const saves = new Map<string, ToolSave>([
+    [saveKey("notes", "clear_notes"), later],
+    [saveKey("linear", "list_issues"), later],
+    [saveKey("notes", "add_note"), { phase: "saved", effect: "now", whole: null }],
+    [saveKey("notes", "list_notes"), { phase: "saving", mode: "ask" }],
+  ]);
+
+  it("drops the notes of servers a working session no longer holds back", () => {
+    // The rule on notes was set back, so that session already runs what is saved.
+    expect(settledLaterSaves(saves, ["linear"])).toEqual([saveKey("notes", "clear_notes")]);
+    expect(settledLaterSaves(saves, [])).toEqual([
+      saveKey("notes", "clear_notes"),
+      saveKey("linear", "list_issues"),
+    ]);
+  });
+
+  it("keeps them while the session still has the older rules, and never matches by prefix", () => {
+    expect(settledLaterSaves(saves, ["notes", "linear"])).toEqual([]);
+    expect(settledLaterSaves(saves, ["note", "linear"])).toEqual([saveKey("notes", "clear_notes")]);
+  });
+});
+
+describe("withSaved", () => {
+  const cameBack: ToolSave = { phase: "saved", effect: "now", whole: "in" };
+  const leftOut: ToolSave = { phase: "saved", effect: "now", whole: "out" };
+  const plain: ToolSave = { phase: "saved", effect: "kept", whole: null };
+
+  it("lets only the last write that moved the server say so", () => {
+    const saves = new Map<string, ToolSave>([
+      [saveKey("notes", "clear_notes"), cameBack],
+      [saveKey("notes", "list_notes"), plain],
+      [saveKey("notes-archive", "clear_notes"), cameBack],
+    ]);
+    // Another tool set to Off: "Whole server available" on the first would now be false.
+    expect([...withSaved(saves, "notes", "add_note", leftOut)]).toEqual([
+      [saveKey("notes", "list_notes"), plain],
+      [saveKey("notes-archive", "clear_notes"), cameBack],
+      [saveKey("notes", "add_note"), leftOut],
+    ]);
+  });
+
+  it("leaves the others alone when the write did not move the server", () => {
+    const saves = new Map<string, ToolSave>([[saveKey("notes", "clear_notes"), leftOut]]);
+    expect([...withSaved(saves, "notes", "add_note", plain)]).toEqual([
+      [saveKey("notes", "clear_notes"), leftOut],
+      [saveKey("notes", "add_note"), plain],
+    ]);
   });
 });

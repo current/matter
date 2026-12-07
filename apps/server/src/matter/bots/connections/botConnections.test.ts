@@ -28,7 +28,12 @@ import {
   toolModeFor,
   unlistedToolsAsk,
 } from "./botConnectionPolicy.ts";
-import { makeBotSessionStamps, makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
+import {
+  accessKey,
+  makeBotSessionStamps,
+  makeOlderRulesSessions,
+  rulesKey,
+} from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
 import { isMcpProbeError, probeMcpTools } from "./probeMcpTools.ts";
 
@@ -273,12 +278,33 @@ describe("sessions on older rules", () => {
   const first = ProviderSessionId.make("provider-session-1");
   const second = ProviderSessionId.make("provider-session-2");
   const helper = ThreadId.make("thread-helper");
+  const withMode = (
+    connection: MatterBotConnection,
+    tool: string,
+    mode: "allow" | "ask" | "off",
+  ) => ({
+    ...connection,
+    tools: connection.tools.map((entry) => (entry.name === tool ? { ...entry, mode } : entry)),
+  });
+  /** Notes with nothing Off, so a whole-server driver gets it. */
+  const open = withMode(notes, "clear_notes", "ask");
+  const linear: MatterBotConnection = {
+    server: "linear",
+    tools: [{ name: "list_issues", readOnly: true, mode: "allow" }],
+    listError: null,
+    updatedAt: "2026-12-06T00:00:00.000Z",
+  };
   /** Sessions by id: working ones stay open when asked to close. */
   const fake = (state: Map<ProviderSessionId, "working" | "idle">) => {
     const stamps = makeBotSessionStamps();
+    // The bot's saved connections, which the next session reads.
+    const saved = new Map<string, MatterBotConnection>([
+      [open.server, open],
+      [linear.server, linear],
+    ]);
     /** A thread of the bot opens a session with the rules as they are now. */
-    const open = (threadId: ThreadId, id: ProviderSessionId, fresh = true) => {
-      stamps.reading(BOT, threadId);
+    const start = (threadId: ThreadId, id: ProviderSessionId, perTool = true, fresh = true) => {
+      stamps.reading(BOT, threadId, [...saved.values()], perTool);
       stamps.opened(threadId, id, fresh);
     };
     const older = makeOlderRulesSessions(stamps, {
@@ -286,7 +312,12 @@ describe("sessions on older rules", () => {
       closeIfIdle: (_botId, id) =>
         Effect.sync(() => (state.get(id) === "idle" ? state.delete(id) : false)),
     });
-    return { stamps, open, older };
+    /** Saves a connection's rules; true while a session still works on older ones. */
+    const change = (connection: MatterBotConnection) => {
+      saved.set(connection.server, connection);
+      return older.changed(BOT, connection.server, connection);
+    };
+    return { stamps, saved, start, older, change };
   };
 
   it("tells a rule change from a refresh that changed nothing", () => {
@@ -298,12 +329,26 @@ describe("sessions on older rules", () => {
     assert.notStrictEqual(rulesKey(notes), rulesKey(undefined));
   });
 
+  it("a whole-server driver's access is the server or nothing, a per-tool driver's its rules", () => {
+    assert.strictEqual(
+      accessKey(open, false),
+      accessKey(withMode(open, "add_note", "allow"), false),
+    );
+    assert.notStrictEqual(accessKey(open, false), accessKey(notes, false));
+    assert.strictEqual(accessKey(notes, false), accessKey(null, false));
+    assert.notStrictEqual(
+      accessKey(open, true),
+      accessKey(withMode(open, "add_note", "allow"), true),
+    );
+    assert.notStrictEqual(accessKey(notes, true), accessKey(null, true));
+  });
+
   it.effect("closes idle sessions at once and reports nothing left on older rules", () =>
     Effect.gen(function* () {
       const state = new Map([[first, "idle" as const]]);
-      const { open, older } = fake(state);
-      open(BOT_THREAD, first);
-      assert.isFalse(yield* older.changed(BOT));
+      const { start, older, change } = fake(state);
+      start(BOT_THREAD, first);
+      assert.isFalse(yield* change(notes));
       assert.isFalse(state.has(first));
       assert.isFalse(yield* older.pending(BOT));
     }),
@@ -315,11 +360,11 @@ describe("sessions on older rules", () => {
         [first, "working"],
         [second, "idle"],
       ]);
-      const { open, older } = fake(state);
-      open(BOT_THREAD, first);
+      const { start, older, change } = fake(state);
+      start(BOT_THREAD, first);
       // A helper thread of the bot has a session of its own.
-      open(helper, second);
-      assert.isTrue(yield* older.changed(BOT));
+      start(helper, second);
+      assert.isTrue(yield* change(notes));
       assert.deepStrictEqual([...state.keys()], [first]);
       assert.isTrue(yield* older.pending(BOT));
       // Another bot is not affected.
@@ -340,26 +385,77 @@ describe("sessions on older rules", () => {
   it.effect("a session on older rules stays marked until it reopens", () =>
     Effect.gen(function* () {
       const state = new Map([[first, "working" as const]]);
-      const { stamps, open, older } = fake(state);
-      open(BOT_THREAD, first);
+      const { stamps, start, older, change } = fake(state);
+      start(BOT_THREAD, first);
       assert.isFalse(stamps.isOlder(first));
-      assert.isTrue(yield* older.changed(BOT));
+      assert.isTrue(yield* change(notes));
       // The next turn's open sees this and closes the session before reusing it.
       assert.isTrue(stamps.isOlder(first));
-      open(BOT_THREAD, first);
+      start(BOT_THREAD, first);
       assert.isFalse(stamps.isOlder(first));
       assert.isFalse(yield* older.pending(BOT));
     }),
   );
 
+  it.effect("a rule set back while the session works leaves nothing pending", () =>
+    Effect.gen(function* () {
+      const state = new Map<ProviderSessionId, "working" | "idle">([
+        [first, "working"],
+        [second, "working"],
+      ]);
+      const { stamps, start, older, change } = fake(state);
+      start(BOT_THREAD, first, false);
+      start(helper, second, true);
+      // Off leaves notes out of the whole-server session's next one.
+      assert.isTrue(yield* change(notes));
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
+      // The original rule again: both sessions already run exactly that.
+      assert.isFalse(yield* change(open));
+      assert.isFalse(stamps.isOlder(first));
+      assert.isFalse(stamps.isOlder(second));
+      assert.isFalse(yield* older.pending(BOT));
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
+      // Still open: nothing closed them, and the next turn reuses them.
+      assert.deepStrictEqual([...state.keys()], [first, second]);
+      // Removing the connection and granting it again with the same rules is the same access too.
+      assert.isTrue(yield* older.changed(BOT, "notes", null));
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
+      assert.isFalse(yield* change(open));
+    }),
+  );
+
+  it("a server that never reached the session leaves nothing pending when its rule changes", () => {
+    const stamps = makeBotSessionStamps();
+    // notes is off in Settings: the session read no connection for it, and a change to its
+    // rules gives a session nothing either.
+    stamps.reading(BOT, BOT_THREAD, [], false);
+    stamps.opened(BOT_THREAD, first, true);
+    stamps.changed(BOT, "notes", null);
+    assert.isFalse(stamps.isOlder(first));
+    // Switched on since, a rule change reaches only the next session.
+    stamps.changed(BOT, "notes", open);
+    assert.isTrue(stamps.isOlder(first));
+  });
+
+  it("a session opened after a server was switched off is not older than its last change", () => {
+    const stamps = makeBotSessionStamps();
+    // A rule saved while notes was on, then notes switched off in Settings (no change is told).
+    stamps.changed(BOT, "notes", open);
+    stamps.reading(BOT, BOT_THREAD, [], false);
+    stamps.opened(BOT_THREAD, first, true);
+    assert.isFalse(stamps.isOlder(first));
+    assert.deepStrictEqual(stamps.older(BOT), []);
+  });
+
   it("rules read before a change count as older, and a joining thread never renews a session", () => {
-    const { stamps } = fake(new Map());
-    stamps.reading(BOT, BOT_THREAD);
-    stamps.changed(BOT);
+    const { stamps, saved } = fake(new Map());
+    stamps.reading(BOT, BOT_THREAD, [...saved.values()]);
+    saved.set("notes", notes);
+    stamps.changed(BOT, "notes", notes);
     stamps.opened(BOT_THREAD, first, true);
     assert.isTrue(stamps.isOlder(first));
     // A helper joins the same live session with the new rules: the session is still older.
-    stamps.reading(BOT, helper);
+    stamps.reading(BOT, helper, [...saved.values()]);
     stamps.opened(helper, first, false);
     assert.isTrue(stamps.isOlder(first));
     // A thread that is no bot's leaves no mark.
@@ -373,20 +469,18 @@ describe("sessions on older rules", () => {
         [first, "working" as const],
         [second, "working" as const],
       ]);
-      const { stamps, older } = fake(state);
-      stamps.reading(BOT, BOT_THREAD, false);
-      stamps.opened(BOT_THREAD, first, true);
+      const { stamps, start, change } = fake(state);
+      start(BOT_THREAD, first, false);
       // An Allow or Ask rule never reaches it.
-      assert.isFalse(yield* older.changed(BOT, false));
+      assert.isFalse(yield* change(withMode(open, "add_note", "allow")));
       assert.isFalse(stamps.isOlder(first));
       // A helper on a per-tool driver does get that rule.
-      stamps.reading(BOT, helper, true);
-      stamps.opened(helper, second, true);
-      assert.isTrue(yield* older.changed(BOT, false));
+      start(helper, second, true);
+      assert.isTrue(yield* change(open));
       assert.isFalse(stamps.isOlder(first));
       assert.isTrue(stamps.isOlder(second));
       // An Off rule that leaves a server out reaches both.
-      assert.isTrue(yield* older.changed(BOT, true));
+      assert.isTrue(yield* change(notes));
       assert.isTrue(stamps.isOlder(first));
     }),
   );
@@ -394,23 +488,19 @@ describe("sessions on older rules", () => {
   it.effect("names the servers whose change a working session has not seen", () =>
     Effect.gen(function* () {
       const state = new Map([[first, "working" as const]]);
-      const { stamps, older } = fake(state);
-      stamps.reading(BOT, BOT_THREAD, false);
-      stamps.opened(BOT_THREAD, first, true);
+      const { start, older, change } = fake(state);
+      start(BOT_THREAD, first, false);
       // An Ask rule on linear never reaches a whole-server session; an Off rule on notes does.
-      yield* older.changed(BOT, false, "linear");
+      yield* change(withMode(linear, "list_issues", "ask"));
       assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
-      yield* older.changed(BOT, true, "notes");
+      yield* change(notes);
       assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
-      // Lifting it again is one more change the session has not seen.
-      yield* older.changed(BOT, true, "notes");
-      yield* older.changed(BOT, true, "linear");
+      yield* change(withMode(linear, "list_issues", "off"));
       assert.deepStrictEqual(yield* older.pendingServers(BOT), ["linear", "notes"]);
       // Its next session starts from every change so far.
       state.delete(first);
       assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
-      stamps.reading(BOT, BOT_THREAD, false);
-      stamps.opened(BOT_THREAD, second, true);
+      start(BOT_THREAD, second, false);
       state.set(second, "working");
       assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
     }),
@@ -419,13 +509,13 @@ describe("sessions on older rules", () => {
   it.effect("a kept session that ended on its own no longer counts", () =>
     Effect.gen(function* () {
       const state = new Map([[first, "working" as const]]);
-      const { open, older } = fake(state);
-      open(BOT_THREAD, first);
-      assert.isTrue(yield* older.changed(BOT));
+      const { start, older, change } = fake(state);
+      start(BOT_THREAD, first);
+      assert.isTrue(yield* change(notes));
       state.delete(first);
       assert.isFalse(yield* older.pending(BOT));
       // A later change with no open session has nothing on older rules.
-      assert.isFalse(yield* older.changed(BOT));
+      assert.isFalse(yield* change(open));
     }),
   );
 });

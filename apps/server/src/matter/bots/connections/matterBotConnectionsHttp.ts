@@ -27,12 +27,7 @@ import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessi
 import * as ServerSettings from "../../../serverSettings.ts";
 import { mainThreadIdFor } from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
-import {
-  leftOutWhole,
-  mergeListedTools,
-  supportsPerToolModes,
-  unlistedToolsAsk,
-} from "./botConnectionPolicy.ts";
+import { mergeListedTools, supportsPerToolModes, unlistedToolsAsk } from "./botConnectionPolicy.ts";
 import { makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
 import { isMcpProbeError, McpProbeError, probeMcpTools } from "./probeMcpTools.ts";
@@ -87,19 +82,25 @@ export const layer = Layer.unwrap(
     yield* older.sweep.pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
 
     /**
-     * The bot's rules changed: closes its idle sessions, so its next message opens one with the
-     * new rules. Succeeds with whether a session is still working on the older ones.
+     * A connection's rules changed (`connection` null: it was removed): closes the bot's idle
+     * sessions, so its next message opens one with the new rules. Succeeds with whether a
+     * session is still working on older ones.
      */
-    const rulesChanged = (bot: MatterBot, server: string, servers = true) =>
-      older
-        .changed(bot.id, servers, server)
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
-              Effect.as(false),
-            ),
+    const rulesChanged = (bot: MatterBot, server: string, connection: MatterBotConnection | null) =>
+      // A server that is off or gone gives a session nothing, whatever rules are saved for it.
+      settingsService.getSettings.pipe(
+        Effect.map(
+          (settings) =>
+            resolveProjectSettings(settings, bot.projectId).settings.mcpServers[server]?.enabled ===
+            true,
+        ),
+        Effect.flatMap((reaches) => older.changed(bot.id, server, reaches ? connection : null)),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
+            Effect.as(false),
           ),
-        );
+        ),
+      );
 
     /** What a working session has not seen yet, for the page: whether any, and for which servers. */
     const olderRules = (bot: MatterBot, sessionOnOlderRules: boolean) =>
@@ -132,9 +133,6 @@ export const layer = Layer.unwrap(
         ...(yield* olderRules(bot, yield* older.pending(bot.id))),
       } satisfies MatterBotConnectionsState;
     });
-    /** Whether a whole-server driver gets the connection: null when there is none. */
-    const wholeAccess = (connection: MatterBotConnection | null | undefined) =>
-      connection === null || connection === undefined ? null : !leftOutWhole(connection);
     /**
      * A write's answer. A change to the rules closes the bot's idle sessions first; `before`
      * is the connection it replaced.
@@ -150,11 +148,7 @@ export const layer = Layer.unwrap(
           bot,
           rulesKey(before) === rulesKey(connection)
             ? yield* older.pending(bot.id)
-            : yield* rulesChanged(
-                bot,
-                connection.server,
-                wholeAccess(before) !== wholeAccess(connection),
-              ),
+            : yield* rulesChanged(bot, connection.server, connection),
         )),
       } satisfies MatterBotConnectionSaved;
     });
@@ -280,7 +274,7 @@ export const layer = Layer.unwrap(
       route("DELETE", `${base}/:server`, (bot, server) =>
         connections.remove(bot.id, server).pipe(
           Effect.mapError(storage),
-          Effect.andThen(rulesChanged(bot, server)),
+          Effect.andThen(rulesChanged(bot, server, null)),
           Effect.flatMap((still) => olderRules(bot, still)),
           Effect.map((olderRules) => json({ ok: true, ...olderRules })),
         ),

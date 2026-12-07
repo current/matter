@@ -25561,9 +25561,12 @@
   "2699ad7e760e5bb4": "Pomijany w nowych sesjach",
   "53b662fae4c6403b": "Pominięty",
   "2530a90784b7dc70": "Reguła Wyłączone blokuje cały serwer",
+  "c573ccba67602823": "Lista narzędzi wymaga logowania",
+  "3eb600b872fc288e": "Dostęp przyznany",
   "130e48b971799ea9": "Dostęp przyznany · Brak listy narzędzi",
   "dab18aafe2692cb7": "Cały serwer dostępny w nowych sesjach",
   "1c8bd738c95e5ec6": "Cały serwer dostępny",
+  "f8e5edbd1c3f5976": ["Ostatnia lista: ", ["rules"]],
   "91543595b61de612": "Wyświetlana jest ostatnia lista.",
   "cc3ce42ec6ceff64": "Dopóki jego narzędzia nie zostaną wylistowane, każde narzędzie najpierw pyta.",
   "d4075b0ffcce035d": [
@@ -25580,6 +25583,18 @@
     ", aby użyć ",
     ["title"],
     ", i wybierz Zaloguj się w powiadomieniu w tym czacie. Aby ustawić tutaj regułę dla każdego narzędzia, poproś w dowolnym czacie o dodanie tokena dostępu do serwera MCP ",
+    ["title"],
+    ", a potem spróbuj ponownie."
+  ],
+  "9d74588754917fc3": [
+    ["title"],
+    " wymaga logowania, więc Matter nie może ponownie wylistować jego narzędzi. ",
+    ["name"],
+    " nadal może się zalogować: napisz do ",
+    ["name"],
+    ", aby użyć ",
+    ["title"],
+    ", i wybierz Zaloguj się w powiadomieniu w tym czacie. Aby odświeżyć tutaj listę, poproś w dowolnym czacie o dodanie tokena dostępu do serwera MCP ",
     ["title"],
     ", a potem spróbuj ponownie."
   ],
@@ -25654,6 +25669,13 @@
     ["providers"],
     ". Do tego czasu liczy się tylko Wyłączone: pomija cały serwer."
   ],
+  "0dca2dddf14884ab": [
+    "Wyłączone przy dowolnym narzędziu pomija cały serwer ",
+    ["server"],
+    " w sesjach bota ",
+    ["name"],
+    "."
+  ],
   "f408b63d066e5c91": ["Szukaj w narzędziach ", ["server"]],
   "89188975538dc3ff": ["Szukaj w narzędziach (", ["count"], ")"],
   "4585a7e36831bc83": "Pokaż narzędzia według reguły",
@@ -25672,6 +25694,10 @@
     "; może być nieaktualna."
   ],
   "33f1faebd8fe0096": ["Ponów: ", ["wanted"]],
+  "d1cf7dd9755f8f83": "Zapisane · Cały serwer pomijany w nowych sesjach",
+  "b324dbf09d640efd": "Zapisane · Cały serwer dostępny w nowych sesjach",
+  "5c7582d5fc4d8a9c": "Zapisane · Cały serwer pominięty",
+  "d029d596460dfcac": "Zapisane · Cały serwer dostępny",
   "159d1099c4120790": "Nie udało się wczytać połączeń.",
   "8d5668e9bda5096e": "Brak połączeń",
   "884f1bb552eef7ed": "Łączenie i pobieranie listy narzędzi…",
@@ -26699,7 +26725,7 @@
   "78532b4110ca0b48": "Mixed borders · click to unify",
   "57f2b2ed413799bf": "Border color",
   "ce17a92b1d567fa6": "Sides",
-  "cc61c0e08d01bcfe": "All",
+  "cc61c0e08d01bcfe": "Wszystkie",
   "826afa8a42b1d550": "Border style",
   "7313b90e81b56d8a": "Dashed",
   "87225d3fe86e5b85": "Dotted",

@@ -6885,6 +6885,13 @@ it.effect(
         Effect.provide(ServerSettings.layerTest()),
       );
       const stamps = makeBotSessionStamps();
+      const notes = {
+        server: "notes",
+        tools: [],
+        listError: null,
+        updatedAt: "2026-12-06T00:00:00.000Z",
+      };
+      let granted: Array<typeof notes> = [];
       const botConnections = Layer.succeed(
         MatterBotConnections.MatterBotConnections,
         MatterBotConnections.MatterBotConnections.of({
@@ -6894,7 +6901,7 @@ it.effect(
           remove: () => Effect.void,
           restrict: (input) =>
             Effect.sync(() => {
-              stamps.reading("bot", input.threadId);
+              stamps.reading("bot", input.threadId, granted);
               return input.tools;
             }),
           sessionRules: stamps,
@@ -6926,7 +6933,8 @@ it.effect(
         assert.equal((yield* Ref.get(state)).openCount, 1);
 
         // The next turn must not start on the rules the session opened with.
-        stamps.changed("bot");
+        granted = [notes];
+        stamps.changed("bot", "notes", notes);
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 2);
         assert.equal((yield* Ref.get(state)).closeCount, 1);
