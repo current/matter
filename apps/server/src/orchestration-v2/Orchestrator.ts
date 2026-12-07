@@ -17705,7 +17705,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(plan.updateDelegatedCompletionOnlyRunId === undefined
           ? {}
           : { updateDelegatedCompletionOnlyRunId: plan.updateDelegatedCompletionOnlyRunId }),
-        ...(command.type === "message.dispatch" && command.refuseWhileRequestPending
+        // A held spoken message is checked again as it is sent on: a card raised since keeps it.
+        ...((command.type === "message.dispatch" ||
+          command.type === "queued-run.start" ||
+          command.type === "queued-message.promote-to-steer") &&
+        command.refuseWhileRequestPending
           ? {
               refuseWhileRequestPendingIn: {
                 threadId: command.threadId,

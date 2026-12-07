@@ -3441,6 +3441,9 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
 ]);
 export type OrchestrationV2DomainEventJson = typeof OrchestrationV2DomainEventJson.Type;
 
+/** What `refuseWhileRequestPending` carries when a held spoken message is sent on. */
+const HeldSendGuard = Schema.Struct({ clearedRemoteTaskIds: Schema.Array(NodeId) });
+
 export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.stop"),
@@ -3872,6 +3875,8 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     queuedRunId: RunId,
     targetRunId: RunId,
+    /** Sending a held spoken message on: refused as the message itself was, as this commits. */
+    refuseWhileRequestPending: Schema.optional(HeldSendGuard),
   }),
   Schema.Struct({
     type: Schema.Literal("queue.resume"),
@@ -3885,6 +3890,7 @@ export const OrchestrationV2Command = Schema.Union([
     runId: RunId,
     /** Lifts this run's hold alone; without it every held run of the queue is released. */
     only: Schema.optional(Schema.Literal(true)),
+    refuseWhileRequestPending: Schema.optional(HeldSendGuard),
   }),
   Schema.Struct({
     type: Schema.Literal("queued-run.reorder"),

@@ -318,6 +318,9 @@ it.effect(
       const settled: Array<{ readonly runId: string; readonly send: boolean }> = [];
       // The held message left the queue another way before the host came back for it.
       let heldMessageGone = false;
+      // A card raised here while the linked machines were read again, met as the words go on.
+      let raisedAsSentOn: EventSinkRequestPending | null = null;
+      const sentOnWith: Array<ReadonlyArray<string>> = [];
       const deps = Layer.mergeAll(
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
@@ -373,7 +376,17 @@ it.effect(
                 }),
               );
             }
-            settled.push({ runId: input.runId, send: input.send });
+            if (input.send && raisedAsSentOn) {
+              return Effect.fail(
+                new OrchestratorDispatchError({
+                  commandId: input.commandId,
+                  commandType: "queued-run.start",
+                  cause: raisedAsSentOn,
+                }),
+              );
+            }
+            settled.push({ runId: input.runId, send: input.send !== false });
+            if (input.send) sentOnWith.push(input.send.clearedRemoteTaskIds);
             return Effect.succeed(input.send ? "started" : "cancelled");
           },
         }),
@@ -609,6 +622,24 @@ it.effect(
         expect((yield* speak("and deploy")).delivery).toBe("started");
         expect(settled.at(-1)?.send).toBe(true);
         afterLinkedRead = null;
+        // Sent on under the commit's own check, with the tasks that read named as clear.
+        expect(sentOnWith.at(-1)).toEqual(["task-there"]);
+        // A helper here asks during that second read: the commit that sends the words on
+        // refuses them, they are taken back, and the refusal names that card.
+        linked = clear;
+        raisedAsSentOn = new EventSinkRequestPending({
+          kind: "question",
+          requestId: RuntimeRequestId.make("request:during-read"),
+          threadId: mainId,
+        });
+        const during = yield* Effect.flip(speak("and deploy"));
+        expect([during.reason, during.waitingOn, during.request?.id]).toEqual([
+          "request_waiting",
+          "question",
+          "request:during-read",
+        ]);
+        expect(settled.at(-1)?.send).toBe(false);
+        raisedAsSentOn = null;
         // Held words the user sent on by hand meanwhile are in the chat: reported as sent.
         linked = clear;
         afterHeldCommit = () => {

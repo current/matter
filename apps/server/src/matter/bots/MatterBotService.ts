@@ -8,6 +8,7 @@ import {
   type MatterBotActivity,
   type MatterBotCreateRequest,
   type MatterBotUpdateRequest,
+  type NodeId,
   type OrchestrationV2ThreadShell,
   type MatterBotMessageResult,
 } from "@t3tools/contracts";
@@ -164,6 +165,22 @@ const make = Effect.gen(function* () {
       archivedAt: DateTime.formatIso(yield* DateTime.now),
     });
   });
+  /** A commit the chat's own check refused, as Talk's refusal; any other failure as it is. */
+  const refusedAtCommit = (cause: unknown) => {
+    const refused = dispatchRefusedForRequest(cause);
+    if (refused === null) return threadError(cause);
+    return refused.kind === "unverified"
+      ? new MatterBotError({ reason: "request_unknown" })
+      : new MatterBotError({
+          reason: "request_waiting",
+          waitingOn: refused.kind,
+          ...(refused.requestId === undefined || refused.threadId === undefined
+            ? {}
+            : {
+                request: { id: refused.requestId, environmentId: null, threadId: refused.threadId },
+              }),
+        });
+  };
   /**
    * What keeps spoken words from the bot's chat right now, by the one rule (`requestWaitingIn`):
    * a request in it or in a chat it owns, here or on a linked machine. Else the linked tasks
@@ -314,34 +331,14 @@ const make = Effect.gen(function* () {
         creationSource: from === "user" ? "server" : "mcp",
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })
-      .pipe(
-        Effect.mapError((cause) => {
-          const refused = dispatchRefusedForRequest(cause);
-          if (refused === null) return threadError(cause);
-          return refused.kind === "unverified"
-            ? new MatterBotError({ reason: "request_unknown" })
-            : new MatterBotError({
-                reason: "request_waiting",
-                waitingOn: refused.kind,
-                ...(refused.requestId === undefined || refused.threadId === undefined
-                  ? {}
-                  : {
-                      request: {
-                        id: refused.requestId,
-                        environmentId: null,
-                        threadId: refused.threadId,
-                      },
-                    }),
-              });
-        }),
-      );
+      .pipe(Effect.mapError(refusedAtCommit));
     let delivery = sent.delivery;
     if (voice !== undefined && hold) {
       // The words are in the chat as of that commit, and no turn has them yet. Whatever a linked
       // task asked up to then still waits now or was answered on its card, so a read begun after
       // the commit sees every request the words must not pass. No clock of another machine is
       // compared: anything that waits at this read keeps the words back.
-      const settle = (send: boolean) =>
+      const settle = (send: false | { clearedRemoteTaskIds: ReadonlyArray<NodeId> }) =>
         threads.settleHeldMessage({ threadId, runId: sent.run.id, commandId, send });
       const after = yield* voiceWait(id, threadId, voice.linkedRequests).pipe(
         // The read itself failing says nothing is known to be clear.
@@ -358,11 +355,12 @@ const make = Effect.gen(function* () {
         );
         if (takenBack) return yield* after.refusal;
       } else {
-        delivery = yield* settle(true).pipe(
+        // Sent on under the commit's own check: a card raised here during that read keeps it.
+        delivery = yield* settle({ clearedRemoteTaskIds: after.clearedRemoteTaskIds ?? [] }).pipe(
           Effect.map((settled) => (settled === "cancelled" ? delivery : settled)),
           // It could not be sent on: it leaves the chat rather than wait there unseen.
           Effect.tapError(() => settle(false).pipe(Effect.ignore)),
-          Effect.mapError(threadError),
+          Effect.mapError(refusedAtCommit),
         );
       }
     }
