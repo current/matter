@@ -317,19 +317,29 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
    in the chat's reading column. */
 .mbr-scroll {
+  display: flex;
   min-height: 0;
   flex: 1;
+  flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .mbr-log {
   display: flex;
-  max-width: 760px;
+  width: 100%;
+  max-width: calc(var(--chat-content-max-width, 46rem) + 48px);
   flex-direction: column;
   margin: 0 auto;
   padding: 28px 24px 16px;
   list-style: none;
+}
+
+/* An empty room's welcome sits in the middle of the page, a little above centre. */
+.mbr-log[data-empty] {
+  flex: 1;
+  justify-content: center;
+  padding-bottom: 12vh;
 }
 
 .mbr-msg {
@@ -485,17 +495,12 @@ a.mbr-who:hover {
   text-underline-offset: 2px;
 }
 
-.mbr-note[data-tone="warning"] {
-  background: color-mix(in srgb, var(--warning, #c7782a) 12%, transparent);
-  color: color-mix(in srgb, var(--warning, #c7782a) 80%, var(--foreground));
-}
-
 .mbr-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 72px 24px 24px;
+  padding: 0 24px;
   text-align: center;
 }
 
@@ -512,20 +517,41 @@ a.mbr-who:hover {
   line-height: 1.5;
 }
 
-/* Composer: the chat composer's shelf and card, without its tray. */
+/* Composer: the chat composer's card alone; with no tray there is no shelf to hold. */
 .mbr-composer-wrap {
   flex: none;
   padding: 0 24px 18px;
 }
 
-.mbr-composer {
+.mbr-composer,
+.mbr-paused {
   position: relative;
-  max-width: 760px;
+  max-width: var(--chat-content-max-width, 46rem);
   margin: 0 auto;
-  padding: var(--mc-shelf-pad, 4px);
-  border-radius: var(--mc-radius-shelf, 17px);
-  background: var(--mc-shelf);
-  box-shadow: inset 0 0 0 1px var(--mc-shelf-line);
+}
+
+/* A paused room says what Continue and a new message each do, next to where the user types. */
+.mbr-paused {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--mc-radius-card, 13px);
+  background: color-mix(in srgb, var(--mk-warning) 12%, transparent);
+}
+
+.mbr-paused-text {
+  min-width: 0;
+  flex: 1;
+  color: color-mix(in srgb, var(--mk-warning) 80%, var(--foreground));
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* Amber words need the kit's darker ink on a light page. */
+:where(html:not(.dark)) .mbr-paused-text {
+  color: var(--mk-warning-ink);
 }
 
 .mbr-card {
@@ -556,7 +582,7 @@ a.mbr-who:hover {
 }
 
 .mbr-card textarea::placeholder {
-  color: var(--mc-placeholder);
+  color: var(--color-placeholder, var(--mc-placeholder));
 }
 
 .mbr-send {

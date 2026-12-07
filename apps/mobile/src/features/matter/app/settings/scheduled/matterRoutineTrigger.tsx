@@ -76,10 +76,12 @@ export function MatterRoutineTriggerSection(props: { readonly task: ScheduledTas
         {trigger.events.map((event) => (
           <MRow key={event} title={m(EVENT_LABELS[event])} />
         ))}
-        <MRow
-          title={gt`Projects`}
-          value={trigger.projectId === null ? gt`Any` : gt`This bot's project`}
-        />
+        {trigger.events.some((event) => event !== "email.received") ? (
+          <MRow
+            title={gt`Projects`}
+            value={trigger.projectId === null ? gt`Any` : gt`This bot's project`}
+          />
+        ) : null}
         {trigger.fromContains ? (
           <MRow title={gt`From Contains`} value={trigger.fromContains} />
         ) : null}

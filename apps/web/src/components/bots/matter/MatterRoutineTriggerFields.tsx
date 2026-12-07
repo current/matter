@@ -263,6 +263,8 @@ export function MatterEventFields({
   const messages = useMessages();
   const emailOn = useIsAddonEnabled("matter-email");
   const email = draft.events.has("email.received");
+  // Mail goes to the bot's own inbox, so the project filter means nothing to it.
+  const mailOnly = email && draft.events.size === 1;
   // Without Bot Email the bot has no inbox, so mail is offered only to a routine that already has it.
   const choices = MATTER_EVENT_LABELS.filter(
     ({ type }) => type !== "email.received" || emailOn || email,
@@ -322,17 +324,19 @@ export function MatterEventFields({
           </TriggerField>
         </div>
       ) : null}
-      <SwitchRow
-        id="matter-event-project"
-        label={<T>Only this bot's project</T>}
-        description={<T>Ignore chats in other projects.</T>}
-        checked={draft.projectOnly}
-        onCheckedChange={(projectOnly) => onChange((current) => ({ ...current, projectOnly }))}
-      />
+      {mailOnly ? null : (
+        <SwitchRow
+          id="matter-event-project"
+          label={<T>Only this bot's project</T>}
+          description={<T>Ignore chats in other projects.</T>}
+          checked={draft.projectOnly}
+          onCheckedChange={(projectOnly) => onChange((current) => ({ ...current, projectOnly }))}
+        />
+      )}
       <p className="text-xs text-muted-foreground">
         <T>
-          The event's details follow the prompt. The routine never fires on its own chat, and a run
-          an event started never starts another event routine.
+          The event's details follow the prompt. A chat's events never fire a routine in that chat,
+          and a run an event started never starts another event routine.
         </T>
       </p>
     </div>

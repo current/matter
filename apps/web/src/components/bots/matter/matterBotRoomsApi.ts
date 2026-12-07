@@ -72,6 +72,8 @@ export function usePolled<A>(
   key: string | null,
   load: () => Promise<A>,
   intervalMs: (value: A | null) => number,
+  /** A change reads again at once, keeping the last value meanwhile. */
+  refresh = 0,
 ) {
   const [state, setState] = useState<{ key: string | null; data: A | null; error: unknown }>({
     key: null,
@@ -117,7 +119,8 @@ export function usePolled<A>(
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [key]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- refresh only restarts the poll
+  }, [key, refresh]);
   return {
     data: state.key === key ? state.data : null,
     error: state.key === key ? state.error : null,

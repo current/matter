@@ -478,7 +478,7 @@ export const make = Effect.gen(function* () {
         .pipe(Effect.mapError(botError));
       // Same key every time, so a replay after a crash is a duplicate delivery to each routine.
       const excerpt = message.text.replace(/\s+/g, " ").trim();
-      yield* routineEvents.emit(
+      const refused = yield* routineEvents.emit(
         {
           type: "email.received",
           key: deliveryNonce(messageId),
@@ -500,6 +500,12 @@ export const make = Effect.gen(function* () {
         },
         message.timestamp,
       );
+      // A busy routine takes the mail on a later pass, so it is not recorded as delivered yet.
+      if (refused > 0)
+        return yield* new MatterBotEmailError({
+          reason: "storage",
+          detail: "An email routine was busy; the mail is tried again shortly.",
+        });
       yield* sql`INSERT OR IGNORE INTO matter_bot_email_delivered(message_id,bot_id,delivered_at) VALUES (${messageId},${bot.id},${new Date().toISOString()})`;
       yield* sql`UPDATE matter_bot_email_inboxes SET last_seen_at=${message.timestamp} WHERE inbox_id=${inboxId} AND (last_seen_at IS NULL OR last_seen_at<${message.timestamp})`;
       return true;
@@ -518,6 +524,13 @@ export const make = Effect.gen(function* () {
     const live = yield* store.list().pipe(Effect.mapError(botError));
     return rows.filter((r) => live.some((b) => b.id === r.bot_id && b.enabled));
   });
+
+  /** Set when a delivery failed; the open connection catches up again on its next check. */
+  let retryPending = false;
+  const noteFailure = (cause: unknown) =>
+    Effect.sync(() => {
+      retryPending = true;
+    }).pipe(Effect.andThen(Effect.logWarning("Could not deliver a bot email", { cause })));
 
   /** Lists each inbox's received mail since its newest delivery and delivers what was missed. */
   const catchUp = Effect.fn("MatterBotEmail.catchUp")(function* () {
@@ -542,7 +555,12 @@ export const make = Effect.gen(function* () {
           ...(pageToken ? { pageToken } : {}),
         });
         for (const m of result.messages)
-          if (m.timestamp >= row.attached_at && (yield* deliver(row.inbox_id, m.message_id)))
+          if (
+            m.timestamp >= row.attached_at &&
+            (yield* deliver(row.inbox_id, m.message_id).pipe(
+              Effect.catchCause((cause) => noteFailure(cause).pipe(Effect.as(false))),
+            ))
+          )
             delivered++;
         if (!result.nextPageToken) break;
         pageToken = result.nextPageToken;
@@ -557,7 +575,7 @@ export const make = Effect.gen(function* () {
     if (event === "error") yield* Effect.logWarning("AgentMail WebSocket error event");
     if (event === null || event === "error") return;
     yield* deliver(event.inboxId, event.messageId, event.message).pipe(
-      Effect.catchCause((cause) => Effect.logWarning("Could not deliver a bot email", { cause })),
+      Effect.catchCause(noteFailure),
     );
   });
 
@@ -600,6 +618,10 @@ export const make = Effect.gen(function* () {
           while (true) {
             yield* Effect.sleep("30 seconds");
             if (!samePlan(current, yield* plan)) return;
+            if (retryPending) {
+              retryPending = false;
+              yield* catchUp().pipe(Effect.catchCause(noteFailure));
+            }
           }
         });
         yield* Effect.raceFirst(read, changed);

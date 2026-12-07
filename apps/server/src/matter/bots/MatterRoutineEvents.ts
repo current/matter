@@ -246,11 +246,13 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** Fires every matching routine; returns how many were busy or failed and can take it later. */
   const deliver = Effect.fn("MatterRoutineEvents.deliver")(function* (
     event: MatterEvent,
     occurredAt: string,
   ) {
     const matching = (yield* routines).filter((routine) => routineMatches(routine, event));
+    let refused = 0;
     for (const routine of matching) {
       const bodyText = toJson({ event: event.type, occurredAt, ...event.payload });
       const result = yield* tasks
@@ -267,12 +269,14 @@ const make = Effect.gen(function* () {
           matterEvent: true,
         })
         .pipe(Effect.orElseSucceed(() => null));
-      if (result && result._tag !== "accepted" && result._tag !== "disabled")
+      if (!result || result._tag === "rate_limited") refused += 1;
+      if (!result || (result._tag !== "accepted" && result._tag !== "disabled"))
         yield* Effect.logWarning("Matter routine event was not delivered", {
           taskId: routine.taskId,
-          outcome: result._tag,
+          outcome: result?._tag ?? "error",
         });
     }
+    return refused;
   });
 
   const RELEVANT = new Set<string>([

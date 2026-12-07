@@ -9,7 +9,7 @@ import type {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { randomUUID } from "../../../lib/utils";
@@ -75,9 +75,10 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const room = usePolled(
-    config ? `${roomId}:${refresh}` : null,
+    config ? roomId : null,
     () => matterBotRoomsApi.detail(config!, roomId),
     (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
+    refresh,
   );
   const bots = usePolled(
     config ? "bots" : null,
@@ -157,13 +158,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
           {gt`Bot messages since your last message. The room pauses at ${{ max: detail.room.maxMessages }}.`}
         </TooltipPopup>
       </Tooltip>
-      {detail.room.state === "paused" ? (
-        <Button size="xs" onClick={() => void act("continue")} data-matter-room-continue="">
-          <PlayIcon />
-          <T>Continue</T>
-        </Button>
-      ) : null}
-      {detail.room.inFlight > 0 || detail.room.held > 0 ? (
+      {detail.room.inFlight > 0 && detail.room.state !== "paused" ? (
         <Button
           size="xs"
           variant="outline"
@@ -216,6 +211,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
           <RoomComposer
             config={config}
             room={detail.room}
+            held={uniqueBots(detail.deliveries.filter((d) => d.state === "held"))}
+            allBots={bots.data ?? []}
+            onAct={(action) => void act(action)}
             members={members}
             onSent={(message) => {
               setOptimistic((list) => [...list, message]);
@@ -257,7 +255,6 @@ function RoomTranscript({
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
-  const held = uniqueBots(detail.deliveries.filter((d) => d.state === "held"));
   const unanswered = detail.deliveries.filter(
     (d) => d.state === "interrupted" || d.state === "failed",
   );
@@ -278,7 +275,12 @@ function RoomTranscript({
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
       }}
     >
-      <ol className="mbr-log" aria-label={gt`Room transcript`} aria-live="polite">
+      <ol
+        className="mbr-log"
+        aria-label={gt`Room transcript`}
+        aria-live="polite"
+        data-empty={messages.length === 0 || undefined}
+      >
         {messages.length === 0 ? (
           <li className="mbr-empty">
             {members.length ? <MatterBotRoomFaces bots={members} size={44} /> : null}
@@ -355,11 +357,6 @@ function RoomTranscript({
             </li>
           ) : null;
         })}
-        {detail.room.state === "paused" && held.length > 0 ? (
-          <li className="mbr-note" data-tone="warning">
-            {gt`Paused at the room's limit. Continue lets ${{ names: handlesOf(held, allBots) }} answer.`}
-          </li>
-        ) : null}
         {detail.room.state === "stopped" ? (
           <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
         ) : null}
@@ -434,15 +431,22 @@ const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
 function RoomComposer({
   config,
   room,
+  held,
+  allBots,
+  onAct,
   members,
   onSent,
 }: {
   config: MatterApiConfig;
   room: MatterBotRoom;
+  held: readonly string[];
+  allBots: Bot[];
+  onAct: (action: "continue" | "stop") => void;
   members: Bot[];
   onSent: (message: MatterBotRoomMessage) => void;
 }) {
   const gt = useGT();
+  const listId = useId();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [caret, setCaret] = useState(0);
@@ -496,7 +500,7 @@ function RoomComposer({
         setHighlight((h) => (h + step + options.length) % options.length);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
         event.preventDefault();
         complete(options[Math.min(highlight, options.length - 1)]!.handle);
         return;
@@ -513,8 +517,32 @@ function RoomComposer({
     }
   };
   const canSend = !sending && text.trim() !== "";
+  const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
+  const paused = room.state === "paused";
   return (
     <div className="mbr-composer-wrap">
+      {paused ? (
+        <div className="mbr-paused" role="status" data-matter-room-paused="">
+          <span className="mbr-paused-text">
+            {held.length > 0
+              ? gt`Paused at the room's limit. Continue lets ${{ names: handlesOf(held, allBots) }} answer; a new message replaces their turn.`
+              : gt`Paused at the room's limit.`}
+          </span>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => onAct("stop")}
+            data-matter-room-stop=""
+          >
+            <SquareIcon />
+            <T>Stop all</T>
+          </Button>
+          <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
+            <PlayIcon />
+            <T>Continue</T>
+          </Button>
+        </div>
+      ) : null}
       <form
         className="mbr-composer"
         onSubmit={(event) => {
@@ -523,14 +551,15 @@ function RoomComposer({
         }}
       >
         {options.length > 0 ? (
-          <ul className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
+          <ul id={listId} className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
             {options.map((option, index) => (
               <li
                 key={option.id}
+                id={`${listId}-${option.id}`}
                 role="option"
-                aria-selected={index === Math.min(highlight, options.length - 1)}
+                aria-selected={index === active}
                 className="mk-row"
-                data-selected={index === Math.min(highlight, options.length - 1) || undefined}
+                data-selected={index === active || undefined}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   complete(option.handle);
@@ -559,10 +588,16 @@ function RoomComposer({
             rows={1}
             autoFocus
             aria-label={gt`Message the room`}
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            aria-controls={active >= 0 ? listId : undefined}
+            aria-activedescendant={active >= 0 ? `${listId}-${options[active]!.id}` : undefined}
             placeholder={
               room.state === "stopped"
                 ? gt`Send a message to start the room again`
-                : gt`Message everyone, or @mention a bot`
+                : paused
+                  ? gt`A new message replaces the waiting replies`
+                  : gt`Message everyone, or @mention a bot`
             }
             onChange={(event) => {
               setText(event.target.value);
