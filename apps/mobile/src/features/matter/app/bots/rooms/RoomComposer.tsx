@@ -68,7 +68,11 @@ export function RoomComposer(props: {
   const body = text.trim();
   const routing = roomDraftRouting(body, props.members, props.retired);
   const { active, paused, unknown, nobody } = routing;
-  const options = nobody ? [] : mentionOptions(mentionQuery(text, caret), active, gt`Everyone`);
+  // "Everyone" is only true while every member can receive.
+  const skips = paused.length > 0 || props.retired > 0;
+  const options = nobody
+    ? []
+    : mentionOptions(mentionQuery(text, caret), active, skips ? gt`All active bots` : gt`Everyone`);
   const names = routing.recipients.map((bot) => bot.name).join(", ");
   const skipped = [
     paused.length > 0 ? gt`Paused: ${{ names: paused.map((bot) => bot.name).join(", ") }}` : null,
@@ -276,7 +280,9 @@ export function RoomComposer(props: {
                   ? gt`Message the room`
                   : props.stopped
                     ? gt`Message to start the room again`
-                    : gt`Message, or @mention a bot`
+                    : skips
+                      ? gt`Message the room`
+                      : gt`Message, or @mention a bot`
               }
               placeholderTextColor={MatterColors.placeholder}
               accessibilityLabel={gt`Message the room`}

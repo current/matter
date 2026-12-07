@@ -604,7 +604,7 @@ function RoomLog(props: {
         <MText variant="subheadline" color="secondaryLabel" style={styles.center}>
           {room.archivedAt !== null
             ? gt`Nothing was said here before the room was archived.`
-            : gt`Everyone hears a message without a mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
+            : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
         </MText>
       </View>
     );

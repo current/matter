@@ -46,7 +46,7 @@ export function RoomFields(props: {
     <>
       <MSection
         header={gt`Choose 2 to 6 Bots`}
-        footer={gt`Everyone hears a message without a mention; @handle asks one bot, and bots hand work to each other the same way.`}
+        footer={gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way.`}
       >
         {props.bots.map((bot) => {
           const checked = draft.memberIds.includes(bot.id);
