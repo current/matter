@@ -104,7 +104,11 @@ import {
   type ChatPendingMessage,
   type ChatRow,
 } from "./chatTranscriptRows";
-import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
+import {
+  PageContentWidthContext,
+  ShellChromeContext,
+  ShellSideInsetsContext,
+} from "../navigation/shellChrome";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
@@ -268,10 +272,15 @@ export function ChatTranscript({
   const barReach = useBarReach();
   const lead = barReach.left + barReach.right;
   const barInset = useBarInset();
-  // The window's size until the transcript lays out: a phone's chat is as wide as its window.
+  // The page's size until the transcript lays out: the window less the sides the shell keeps clear
+  // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
+  const sides = use(ShellSideInsetsContext);
   const [viewport, setViewport] = useState(() => {
     const window = Dimensions.get("window");
-    return { width: Math.round(window.width), height: Math.round(window.height) };
+    return {
+      width: Math.round(window.width - sides.left - sides.right),
+      height: Math.round(window.height),
+    };
   });
   // Beside the Duo's sidebar the page sets its rows' width in the render that folds or unfolds it,
   // a layout event before the transcript measures it, so they rewrap in that same commit.
@@ -391,7 +400,11 @@ export function ChatTranscript({
   }
   const [drawn, setDrawn] = useState(false);
   const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
-  const drewLoading = drawn && loading;
+  // The first page draws once the cached thread has loaded: its rows, or the spinner or empty
+  // state standing in for them.
+  const drawable = rows.length > 0 || status !== "empty";
+  // A loading page is drawable (it shows the spinner), and the drawer starts back once it commits.
+  const drewLoading = loading && (drawn || drawable);
   // Rows that load while the drawer slides back over the spinner this page drew wait for it to
   // close: mounting them would stall the slide halfway. They join, in place, once it has.
   const drawerOffset = use(ShellChromeContext)?.drawer?.offset ?? null;
@@ -500,25 +513,26 @@ export function ChatTranscript({
       requestAnimationFrame(() => requestAnimationFrame(() => runOnJS(setOnScreen)(true)));
     })();
   }, []);
-  // The first page draws once the cached thread has loaded: its rows, or the spinner or empty
-  // state standing in for them.
-  const drawable = rows.length > 0 || status !== "empty";
   const [growing, setGrowing] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits for UIKit to have mounted and drawn the first page
+  const drawnKey = chatOpeningKey(thread.environmentId, thread.threadId);
+  const signaled = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer and Home the first page is committed, then waits for UIKit to have mounted and drawn it
   useLayoutEffect(() => {
     if (!drawable || drawn) return;
+    // Whoever waits starts on the UI thread once this commit has mounted (the drawer's slide in the
+    // next frame), not once the JS thread is through the work the chat's mount sets off: its
+    // effects, the closing chat's teardown and the data that follows the open.
+    if (signaled.current !== drawnKey) {
+      signaled.current = drawnKey;
+      chatPageDrawn(drawnKey);
+    }
     afterCommitMount(() =>
       runOnUI(() => {
         "worklet";
         requestAnimationFrame(() => runOnJS(setDrawn)(true));
       })(),
     );
-  }, [drawable, drawn]);
-  const drawnKey = chatOpeningKey(thread.environmentId, thread.threadId);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the drawer the first page has drawn
-  useEffect(() => {
-    if (drawn) chatPageDrawn(drawnKey);
-  }, [drawn, drawnKey]);
+  }, [drawable, drawn, drawnKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
     if (!drawn || holdsRows) return;
