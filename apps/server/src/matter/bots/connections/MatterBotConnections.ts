@@ -94,7 +94,8 @@ export const make = Effect.gen(function* () {
   }) {
     const botId = botIdForThread(input.threadId, input.rootThreadId);
     if (botId === null) return input.tools;
-    sessionRules.reading(botId, input.threadId);
+    const perTool = supportsPerToolModes(input.driver);
+    sessionRules.reading(botId, input.threadId, perTool);
     const connections = yield* list(botId).pipe(
       Effect.tapError((cause) =>
         Effect.logWarning("Could not read a bot's connections; withholding its MCP servers.", {
@@ -105,7 +106,7 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => []),
     );
     return agentTools(
-      restrictBotServers(input.tools.servers, connections, supportsPerToolModes(input.driver)),
+      restrictBotServers(input.tools.servers, connections, perTool),
       input.tools.disabledSkills,
     );
   });
