@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   ThreadId,
   type EnvironmentId,
+  type MatterBot,
   type MatterBotRoomMessage,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -147,4 +148,25 @@ export function roomAudienceNames(
     else names.push(name);
   }
   return { names, former };
+}
+
+export type RoomAvailability = "active" | "paused" | "retired";
+
+type RosterBot = Pick<MatterBot, "id" | "enabled" | "archivedAt">;
+
+/**
+ * A room's members in their saved order, each with whether a message can reach it. A member in
+ * neither list was retired before the retired bots were read: it has no face yet, only the word.
+ */
+export function roomRoster<B extends RosterBot>(
+  memberIds: readonly string[],
+  bots: readonly B[],
+  retired: readonly B[],
+): { id: string; bot: B | null; availability: RoomAvailability }[] {
+  return memberIds.map((id) => {
+    const bot = bots.find((b) => b.id === id) ?? retired.find((b) => b.id === id) ?? null;
+    const availability: RoomAvailability =
+      !bot || bot.archivedAt ? "retired" : bot.enabled ? "active" : "paused";
+    return { id, bot, availability };
+  });
 }
