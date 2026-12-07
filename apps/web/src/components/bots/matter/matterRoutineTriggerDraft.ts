@@ -75,7 +75,8 @@ export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDra
         : "",
     jsonPath:
       trigger?.type === "watch" && trigger.extract.kind === "json" ? trigger.extract.path : "",
-    events: new Set(trigger?.type === "event" ? trigger.events : ["thread.completed"]),
+    // A new event routine starts with nothing picked, so it never fires on an event nobody chose.
+    events: new Set(trigger?.type === "event" ? trigger.events : []),
     projectOnly: trigger?.type === "event" ? trigger.projectId !== null : false,
     emailFrom: (trigger?.type === "event" && trigger.fromContains) || "",
     emailSubject: (trigger?.type === "event" && trigger.subjectContains) || "",

@@ -92,10 +92,15 @@ it.effect(
       let bot = scout;
       const sends: { nonce: string; text: string; from: string }[] = [];
       const emitted: RoutineEvents.MatterEvent[] = [];
+      let busy = false;
       const deps = Layer.mergeAll(
         fakeApi(state),
         Layer.mock(RoutineEvents.MatterRoutineEventBus)({
-          emit: (event) => Effect.sync(() => void emitted.push(event)),
+          emit: (event) =>
+            Effect.sync(() => {
+              emitted.push(event);
+              return busy ? 1 : 0;
+            }),
         }),
         Layer.mock(Service.MatterBotService)({
           message: (_id, text, from, nonce) =>
@@ -183,6 +188,19 @@ it.effect(
       expect(yield* restarted.catchUp()).toBe(1);
       expect(new Set(sends.map((s) => s.nonce)).size).toBe(4);
       expect(emitted.map((e) => e.key)).toEqual(sends.map((s) => s.nonce));
+
+      // A busy email routine leaves the mail undelivered, so the next pass offers it again
+      // under the same keys (the chat post and the routine run both dedupe on them).
+      busy = true;
+      state.messages.push(mail("m5", at(13)));
+      expect(yield* restarted.catchUp()).toBe(0);
+      busy = false;
+      expect(yield* restarted.catchUp()).toBe(1);
+      expect(emitted.slice(-2).map((e) => e.key)).toEqual([
+        sends.at(-1)!.nonce,
+        sends.at(-1)!.nonce,
+      ]);
+      expect(sends.at(-2)!.nonce).toBe(sends.at(-1)!.nonce);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
