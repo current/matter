@@ -492,6 +492,9 @@ interface ServerTab {
   readonly actionTimeline: Array<PreviewAutomationActionEvent>;
   readonly control: SessionControl;
   agentOperating: boolean;
+  computerNavigation?:
+    | { action: symbol; url: string; download: PromiseWithResolvers<void> }
+    | undefined;
   fileChooserIntercepted: boolean;
   readonly onFileChooser: (chooser: FileChooser) => void;
 
@@ -738,6 +741,7 @@ const CLIPBOARD_SCRIPT = `(() => {
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const computers = Option.getOrUndefined(yield* Effect.serviceOption(BotComputer));
+  const computerActions = new Map<string, symbol>();
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
@@ -1342,6 +1346,30 @@ const make = Effect.gen(function* () {
     }
   };
 
+  // Playwright can reject goto just before emitting the download. Keep the matching
+  // navigation claim until Chromium delivers the event or the bounded wait expires.
+  const computerNavigation = async <T>(tab: ServerTab, url: string, start: () => Promise<T>) => {
+    const action = tab.computerId && computerActions.get(tab.computerId);
+    if (!action) return start();
+    const target = new URL(url);
+    target.hash = "";
+    const claim = { action, url: target.href, download: Promise.withResolvers<void>() };
+    tab.computerNavigation = claim;
+    try {
+      return await start();
+    } catch (cause) {
+      if (cause instanceof Error && cause.message.includes("Download is starting"))
+        await withinDeadline(
+          ABORTED_NAVIGATION_DOWNLOAD_WAIT_MS,
+          claim.download.promise,
+          constVoid,
+        );
+      throw cause;
+    } finally {
+      if (tab.computerNavigation === claim) tab.computerNavigation = undefined;
+    }
+  };
+
   const setUpTab = async (
     snapshot: PreviewSessionSnapshot,
     opened: Array<() => Promise<void>>,
@@ -1549,7 +1577,26 @@ const make = Effect.gen(function* () {
       frame(): unknown;
     }) => appLinkUrl(request.url()) === null && isMainFrameNavigation(request);
     const navigationGenerations = new WeakMap<object, number>();
+    const actingOnComputer = () => bot && tab.agentOperating && computerActions.has(bot.id);
+    const currentNavigation = () => {
+      const claim = tab.computerNavigation;
+      return claim && bot && computerActions.get(bot.id) === claim.action ? claim : undefined;
+    };
+    const computerRequests = new WeakSet<object>();
+    const networkUrl = (url: string) =>
+      computer ? (URL.parse(url)?.origin ?? "") : ServerBrowserPage.withoutDataPayload(url);
     page.on("request", (request) => {
+      if (computer) {
+        const from = request.redirectedFrom();
+        const claim = currentNavigation();
+        const owned = from
+          ? computerRequests.has(from)
+          : actingOnComputer() || (claim?.url === request.url() && isMainFrameNavigation(request));
+        if (!owned) return;
+        computerRequests.add(request);
+        if (from && claim && from.url() === claim.url && isMainFrameNavigation(request))
+          claim.url = request.url();
+      }
       if (appLinkUrl(request.url()) !== null && isMainFrameNavigation(request)) {
         // A redirect into an app link ends the navigation that led there.
         const redirectedFrom = request.redirectedFrom();
@@ -1609,10 +1656,10 @@ const make = Effect.gen(function* () {
     // An adopted popup's frames may have loaded before the tab listened.
     if (adopted && !computer) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
     page.on("requestfailed", (request) => {
-      if (computer && !tab.agentOperating) return;
+      if (computer && !computerRequests.has(request)) return;
       const errorText = request.failure()?.errorText ?? "";
       pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(request.url()),
+        url: networkUrl(request.url()),
         method: request.method(),
         status: null,
         failed: true,
@@ -1650,23 +1697,24 @@ const make = Effect.gen(function* () {
       report(tab, { _tag: "LoadFailed", url, title: "", code, description });
     });
     page.on("response", (response) => {
-      if (computer && !tab.agentOperating) return;
+      if (computer && !computerRequests.has(response.request())) return;
       pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(response.url()),
+        url: networkUrl(response.url()),
         method: response.request().method(),
         status: response.status(),
         failed: false,
         timestamp: new Date().toISOString(),
       });
     });
-    page.on("console", (message) => {
-      if (computer && !tab.agentOperating) return;
-      pushBounded(tab.consoleEntries, {
-        level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-        timestamp: new Date().toISOString(),
+    // Console messages carry no reliable initiating request across a private handoff.
+    if (!computer)
+      page.on("console", (message) => {
+        pushBounded(tab.consoleEntries, {
+          level: message.type(),
+          text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
+          timestamp: new Date().toISOString(),
+        });
       });
-    });
     page.on("dialog", (dialog) => {
       // Closing is already decided, so an unsaved-changes guard must not keep the page open.
       if (tab.closing && dialog.type() === "beforeunload") {
@@ -1684,7 +1732,10 @@ const make = Effect.gen(function* () {
       broadcastControl(tab);
     });
     page.on("download", (download) => {
-      if (!computer || tab.agentOperating) void saveDownload(tab, download);
+      const claim = currentNavigation();
+      const direct = claim?.url === download.url();
+      if (!computer || direct || actingOnComputer()) void saveDownload(tab, download);
+      if (direct) claim?.download.resolve();
     });
     updateFileChooserInterception(tab);
     // A bot's Chromium desktop already shows its popups. Only shared previews publish new tabs.
@@ -1716,9 +1767,10 @@ const make = Effect.gen(function* () {
       const options = { waitUntil: "commit", timeout: NAVIGATION_TIMEOUT_MS } as const;
       const url = snapshot.navStatus.url;
       tab.initialNavigation = settleOnAuth(tab, () =>
-        ((desktop || adopted || restored) && page.url() === url
-          ? page.reload(options)
-          : page.goto(url, options)
+        computerNavigation(tab, url, () =>
+          (desktop || adopted || restored) && page.url() === url
+            ? page.reload(options)
+            : page.goto(url, options),
         ).catch((cause: unknown) => {
           throw ServerBrowserPage.toOperationError(cause, NAVIGATION_TIMEOUT_MS);
         }),
@@ -2418,10 +2470,10 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const withinStatusDeadline = <A>(read: Promise<A>, late: () => A): Promise<A> => {
+  const withinDeadline = <A>(timeoutMs: number, read: Promise<A>, late: () => A): Promise<A> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<A>((resolve) => {
-      timer = setTimeout(() => resolve(late()), STATUS_READ_MS);
+      timer = setTimeout(() => resolve(late()), timeoutMs);
     });
     return Promise.race([read, deadline]).finally(() => clearTimeout(timer));
   };
@@ -2447,11 +2499,12 @@ const make = Effect.gen(function* () {
     const [viewport, title] = await Promise.all([
       // A late measurement still lands in desktopViewport for the next status.
       tab.desktop
-        ? withinStatusDeadline(desktopStatusViewport(tab), () => tab.desktopViewport)
+        ? withinDeadline(STATUS_READ_MS, desktopStatusViewport(tab), () => tab.desktopViewport)
         : tab.page.viewportSize(),
       statusUrl === null || tab.dialog
         ? null
-        : withinStatusDeadline(
+        : withinDeadline(
+            STATUS_READ_MS,
             tab.page.title().catch(() => ""),
             () => "",
           ).then((title) => title || null),
@@ -2525,7 +2578,9 @@ const make = Effect.gen(function* () {
     const remaining = () => Math.max(1, timeout - (performance.now() - startedAt));
     await leaveBusyPage(tab, tab.cdp, timeout / 2);
     const navigation = settleOnAuth(tab, () =>
-      tab.page.goto(url, { timeout: remaining(), waitUntil: "commit" }),
+      computerNavigation(tab, url, () =>
+        tab.page.goto(url, { timeout: remaining(), waitUntil: "commit" }),
+      ),
     );
     if (readiness === "none") {
       tab.control.track(navigation);
@@ -3363,7 +3418,19 @@ const make = Effect.gen(function* () {
       [...tabs.values()].some((tab) => tab.threadId === request.threadId && tab.computerId)
     )
       return yield* new BrowserControlInterrupted({ message: "The bot's computer is disabled." });
-    return yield* bot && computers ? computers.run(bot, action) : action;
+    if (!bot || !computers) return yield* action;
+    if (READ_OPERATIONS.has(request.operation)) return yield* computers.run(bot, action);
+    return yield* computers.run(
+      bot,
+      Effect.acquireUseRelease(
+        Effect.sync(() => computerActions.set(bot.id, Symbol())),
+        () => action,
+        () =>
+          Effect.sync(() => {
+            computerActions.delete(bot.id);
+          }),
+      ),
+    );
   });
   const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
     executeRequest(request).pipe(
