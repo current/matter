@@ -49,6 +49,11 @@ function activityOf(
   if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
   return "idle";
 }
+/** What memory upkeep may call of this host's MCP tools. */
+export const UPKEEP_TOOLS: ReadonlySet<string> = new Set([
+  "matter_bot_memory_read",
+  "matter_bot_memory_write",
+]);
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
 const modelFor = (bot: MatterBot) => ({
@@ -381,6 +386,32 @@ const make = Effect.gen(function* () {
     };
     return result;
   });
+  /**
+   * Memory upkeep (an `unattended` run) may only use the memory tools: a tool the provider runs
+   * without asking, such as one of this host's MCP tools, is refused, and journaled.
+   */
+  const upkeepRefusesTool = Effect.fn("MatterBotService.upkeepRefusesTool")(function* (
+    threadId: ThreadId,
+    tool: string,
+  ) {
+    if (UPKEEP_TOOLS.has(tool)) return false;
+    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
+    if (!shell?.activeRunId) return false;
+    const { runs } = yield* threads
+      .getThreadRecords(threadId, ["runs"], { runIds: [shell.activeRunId] })
+      .pipe(Effect.mapError(threadError));
+    const run = runs.find((candidate) => candidate.id === shell.activeRunId);
+    if (run?.unattended !== true) return false;
+    const bot = yield* botForThread(threadId);
+    if (bot)
+      yield* store.appendJournal(
+        bot.id,
+        DateTime.formatIso(yield* DateTime.now).slice(0, 10),
+        `<!-- upkeep-refused:${run.id}:${tool} -->`,
+        `Memory upkeep was refused ${tool} (it only writes memory).`,
+      );
+    return true;
+  });
   const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
   return {
     /** The room coordinator; an effect so service mocks need not provide it. */
@@ -396,6 +427,7 @@ const make = Effect.gen(function* () {
     ensureMainThread,
     message,
     voiceWaiting,
+    upkeepRefusesTool,
     enabled,
     requireEnabled,
   };

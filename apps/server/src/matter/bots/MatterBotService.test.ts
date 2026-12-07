@@ -26,6 +26,7 @@ import * as Folders from "../../project/ManagedProjectFolders.ts";
 import type { LinkedRequests } from "../../peer/RemoteDelegation.ts";
 import { requestWaitingIn } from "../requestWaiting.ts";
 import * as Bots from "./MatterBotService.ts";
+import * as Store from "./MatterBotStore.ts";
 
 it.effect(
   "creates one canonical thread, resolves its descendants and reuses the same message receipt on retry",
@@ -180,6 +181,69 @@ it.effect("removes a bot whose chat failed to launch, so no bot is left without 
       };
       expect((yield* Effect.flip(bots.create(input))).reason).toBe("thread");
       expect(yield* bots.list()).toEqual([]);
+    }).pipe(Effect.provide(services));
+  }),
+);
+
+it.effect("memory upkeep may use only its memory tools, and a refused one is journaled", () =>
+  Effect.gen(function* () {
+    const projectId = ProjectId.make("vm");
+    let unattended = true;
+    const deps = Layer.mergeAll(
+      Addons.layer,
+      Layer.mock(Folders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        ensureScratchProject: Effect.succeed({ projectId }),
+      }),
+      Layer.mock(Launch.ThreadLaunchService)({
+        launch: (input) =>
+          Effect.succeed({
+            threadId: input.threadId!,
+            projection: idleThreadProjection(liveThreadShell(input.threadId!)),
+            resumed: false,
+          }),
+      }),
+      Layer.mock(Threads.ThreadManagementService)({
+        getThreadShell: (id) =>
+          Effect.succeed({
+            ...liveThreadShell(id, { activeRunId: RunId.make("run:upkeep") }),
+            projectId,
+          }),
+        getThreadRecords: (() =>
+          Effect.sync(() => ({
+            runs: [{ id: RunId.make("run:upkeep"), ...(unattended ? { unattended: true } : {}) }],
+          }))) as never,
+      }),
+    );
+    const services = Layer.merge(Bots.layer, Store.layer).pipe(
+      Layer.provideMerge(deps),
+      Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-upkeep-tools-" })),
+      Layer.provide(NodeServices.layer),
+      Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+    );
+    yield* Effect.gen(function* () {
+      yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      const bots = yield* Bots.MatterBotService;
+      const bot = yield* bots.create({
+        name: "Scout",
+        rolePrompt: "Review releases",
+        avatar: { kind: "mascot", shape: 2, color: "cyan" },
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        model: "test",
+      });
+      const thread = bot.mainThreadId!;
+      expect(yield* bots.upkeepRefusesTool(thread, "matter_bot_memory_write")).toBe(false);
+      expect(yield* bots.upkeepRefusesTool(thread, "matter_bot_memory_read")).toBe(false);
+      expect(yield* bots.upkeepRefusesTool(thread, "schedule_task")).toBe(true);
+      const today = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
+      const journal = yield* (yield* Store.MatterBotStore).readMemory(
+        bot.id,
+        `journal/${today}.md`,
+      );
+      expect(JSON.stringify(journal)).toContain("Memory upkeep was refused schedule_task");
+      // The bot's own turns use what its mode allows.
+      unattended = false;
+      expect(yield* bots.upkeepRefusesTool(thread, "schedule_task")).toBe(false);
     }).pipe(Effect.provide(services));
   }),
 );

@@ -81,13 +81,14 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
         }
         return roster;
       });
-      // A request raised or answered changes Needs you at once, as in the chat, not at the next
-      // poll (up to 30 s while nothing works).
+      // A request or proposed plan raised or answered changes Needs you at once, as in the chat,
+      // not at the next poll (up to 30 s while nothing works).
       yield* events.latestSequence().pipe(
-        Effect.flatMap((latest) =>
-          events
-            .stream({ afterSequence: latest, eventType: "runtime-request.updated" })
-            .pipe(Stream.runForEach(() => refresh.pipe(Effect.ignore))),
+        Effect.flatMap((afterSequence) =>
+          Stream.merge(
+            events.stream({ afterSequence, eventType: "runtime-request.updated" }),
+            events.stream({ afterSequence, eventType: "plan.updated" }),
+          ).pipe(Stream.runForEach(() => refresh.pipe(Effect.ignore))),
         ),
         Effect.ignore,
         Effect.forkScoped,

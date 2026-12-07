@@ -13,6 +13,20 @@ export const check = Effect.gen(function* () {
     readonly target: string;
     readonly method: string;
   }) {
+    if (method !== "tools/call") return true;
+    const thread = Option.getOrUndefined(
+      yield* Effect.serviceOption(Invocation.McpInvocationContext),
+    )?.thread;
+    if (!thread) return true;
+    // Memory upkeep may only use its memory tools (tool_call's own call is checked here too).
+    if (
+      target !== "tool_search" &&
+      target !== "tool_call" &&
+      (yield* bots
+        .upkeepRefusesTool(thread.threadId, target)
+        .pipe(Effect.orElseSucceed(() => true)))
+    )
+      return false;
     const grant = ["delegate_task", "t3_thread_launch", "create_threads"].includes(target)
       ? "delegate"
       : target.startsWith("preview_")
@@ -24,11 +38,7 @@ export const check = Effect.gen(function* () {
             : target.startsWith("matter_bot_slack_")
               ? "slack"
               : null;
-    if (!grant || method !== "tools/call") return true;
-    const thread = Option.getOrUndefined(
-      yield* Effect.serviceOption(Invocation.McpInvocationContext),
-    )?.thread;
-    if (!thread) return true;
+    if (!grant) return true;
     return yield* bots.botForThread(thread.threadId).pipe(
       Effect.map((bot) => bot === null || (bot.enabled && bot.grants[grant] === true)),
       Effect.orElseSucceed(() => false),

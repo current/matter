@@ -19,6 +19,7 @@ import {
   buildVoiceSpeakOptions,
   clearVoiceAssistantHistory as clearHistory,
   confirmsSpokenInterruption,
+  echoRemainder,
   withoutEcho,
   getVoiceAssistantState,
   hasSustainedSpeech,
@@ -1139,6 +1140,11 @@ describe("voice barge-in guard", () => {
     expect(withoutEcho("Could you check the tests pass.", speaking)).toBe("Could you check");
     expect(withoutEcho("file", speaking)).toBe("file");
     expect(withoutEcho("How's it going?", speaking)).toBe("How's it going?");
+    // A command word left after the echo cuts the reply but is sent as no message; words said
+    // without its echo go as said.
+    expect(echoRemainder("the read me file stop", speaking)).toBe("");
+    expect(echoRemainder("the read me file, run them again", speaking)).toBe("run them again");
+    expect(echoRemainder("wait", "please wait here")).toBe("wait");
   });
 
   it("rejects short transients but accepts sustained speech in captured audio", () => {
@@ -1290,6 +1296,18 @@ describe("voice barge-in guard", () => {
     await vi.waitFor(() =>
       expect(harness.utterances).toEqual(["how is the build", "what about the tests"]),
     );
+  });
+
+  it("a command word past the reply's echo cuts it, and is sent as no message", async () => {
+    const harness = startStreamedReply({ flux: true });
+    await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
+    const reply = await harness.speakFirstTurn(() =>
+      harness.flux().onFinalTranscript("how is the build", 0),
+    );
+    harness.flux().onFinalTranscript("a long answer wait", 0);
+    expect(reply.stop).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(getVoiceAssistantState().speaking).toBe(false));
+    expect(harness.utterances).toEqual(["how is the build"]);
   });
 
   it('a single "stop" interrupts at once', async () => {
