@@ -24,6 +24,7 @@ import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotModelField } from "./MatterBotModelField";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
+import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
 import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
@@ -256,6 +257,7 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <MatterBotConnections config={config} bot={bot} />
+          <MatterBotIMessageSection key={config.baseUrl + bot.id} config={config} id={bot.id} />
           {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
 
           <SettingsSection title={gt`Limits`}>

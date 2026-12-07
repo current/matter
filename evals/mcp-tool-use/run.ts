@@ -73,6 +73,7 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
+import { toolkit as MatterBotIMessageToolkit } from "../../apps/server/src/mcp/toolkits/matterBotIMessage/tools.ts";
 import { MatterBotsToolkit } from "../../apps/server/src/mcp/toolkits/matterBots/tools.ts";
 import { GrokBotToolkit } from "../../apps/server/src/mcp/toolkits/grokBot/tools.ts";
 import { matterDesignPrimer } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
@@ -544,7 +545,10 @@ const designSourceTools: ReadonlyArray<Tool.Any> = [
   ).values(),
 ];
 // Grok Bot's tools, listed only while its add-on is on (`setup.grokBot`).
-const matterBotsSourceTools: ReadonlyArray<Tool.Any> = Object.values(MatterBotsToolkit.tools);
+const matterBotsSourceTools: ReadonlyArray<Tool.Any> = [
+  ...Object.values(MatterBotsToolkit.tools),
+  ...Object.values(MatterBotIMessageToolkit.tools),
+];
 const grokBotSourceTools: ReadonlyArray<Tool.Any> = Object.values(GrokBotToolkit.tools);
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
