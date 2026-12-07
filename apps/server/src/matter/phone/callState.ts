@@ -1,4 +1,4 @@
-import type { PhoneCallOutcome, PhoneCallStatus } from "@t3tools/contracts";
+import type { PhoneCallOutcome, PhoneCallStatus, PhoneTransferState } from "@t3tools/contracts";
 
 /** What moves a call along: the provider's status callbacks, the media stream and the agent. */
 export type PhoneCallEvent =
@@ -58,8 +58,10 @@ export function fallbackOutcome(input: {
   readonly providerStatus: string | null;
   readonly answered: boolean;
   readonly tookOver: boolean;
+  readonly hungUp: boolean;
 }): PhoneCallOutcome {
   if (input.tookOver) return "taken-over";
+  if (input.hungUp) return input.answered ? "user-hung-up" : "canceled";
   if (input.providerStatus === "busy") return "busy";
   if (input.providerStatus === "no-answer" || (!input.answered && input.status === "completed"))
     return "no-answer";
@@ -67,3 +69,28 @@ export function fallbackOutcome(input: {
   if (input.status === "failed") return "failed";
   return "partial";
 }
+
+/**
+ * What the dialed leg's status says of a transfer to the user's phone: the `<Dial>` action's
+ * `DialCallStatus` or the leg's own `CallStatus`. Null while it still rings.
+ */
+export function transferStateFor(status: string): Exclude<PhoneTransferState, "ringing"> | null {
+  switch (status.toLowerCase()) {
+    case "answered":
+    case "in-progress":
+    case "completed":
+      return "answered";
+    case "busy":
+    case "no-answer":
+    case "canceled":
+      return "no-answer";
+    case "failed":
+      return "failed";
+    default:
+      return null;
+  }
+}
+
+/** A transfer settles once: the leg's later statuses (its end) don't undo an answer. */
+export const nextTransferState = (current: PhoneTransferState, status: string) =>
+  current === "ringing" ? (transferStateFor(status) ?? current) : current;

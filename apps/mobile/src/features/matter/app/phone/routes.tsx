@@ -31,7 +31,12 @@ export function phoneSheets<ParamList extends ParamListBase & PhoneSheetsParamLi
       key="PhoneCall"
       name="PhoneCall"
       component={PhoneCallSheet}
-      options={full(gt({ context: "title of a phone call's page" })`Call`)}
+      options={{
+        ...full(gt({ context: "title of a phone call's page" })`Call`),
+        // A live transcript always sits under this bar, which holds two lines on the line: the
+        // hard edge keeps them readable where the soft one lets the transcript show through.
+        scrollEdgeEffects: { top: "hard", bottom: "hidden", left: "hidden", right: "hidden" },
+      }}
     />,
     <Stack.Screen
       key="BotCalls"

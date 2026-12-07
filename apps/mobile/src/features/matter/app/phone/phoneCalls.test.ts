@@ -6,10 +6,8 @@ import {
   callElapsedMs,
   callLengthMs,
   callStanding,
-  callSummary,
   callsForBot,
   createSseReader,
-  endedByHangUp,
   formatCallClock,
   formatPhoneNumber,
   isCallOnLine,
@@ -18,7 +16,6 @@ import {
   liveCallForThread,
   outcomeTone,
   transcriptBlocks,
-  transferTarget,
   type MachineCall,
 } from "./phoneCalls";
 
@@ -104,7 +101,21 @@ describe("how a call reads", () => {
     expect(callStanding(call({ status: "on-hold", pendingQuestion: "Tuesday or Friday?" }))).toBe(
       "asking",
     );
-    expect(callStanding(call({ status: "taken-over", pendingQuestion: "?" }))).toBe("with-you");
+  });
+
+  it("says whether the user's phone rang, answered or missed a transfer", () => {
+    const taken = (state?: NonNullable<PhoneCall["transfer"]>["state"]) =>
+      call({
+        status: "taken-over",
+        pendingQuestion: "?",
+        ...(state ? { transfer: { to: "+16085550100", state } } : {}),
+      });
+    expect(callStanding(taken("ringing"))).toBe("ringing-you");
+    expect(callStanding(taken("answered"))).toBe("with-you");
+    expect(callStanding(taken("no-answer"))).toBe("not-answered");
+    expect(callStanding(taken("failed"))).toBe("not-answered");
+    // A machine on an older Matter doesn't say: handed over, answer unknown.
+    expect(callStanding(taken())).toBe("transferred");
   });
 
   it("counts a call from its answer", () => {
@@ -135,25 +146,23 @@ describe("how a call reads", () => {
     expect(outcomeTone(ended(null))).toBe("gray");
   });
 
-  it("says the user hung up instead of claiming progress", () => {
+  it("files a call the user hung up as theirs, not as progress", () => {
     const hungUp = applyCallAction(call(), { type: "hangup" }, "2026-12-06T15:03:00.000Z");
-    expect(endedByHangUp(hungUp)).toBe(true);
+    expect(hungUp.outcome).toBe("user-hung-up");
     expect(outcomeTone(hungUp)).toBe("gray");
-    expect(callSummary(hungUp)).toBeNull();
-    const partly = call({
-      status: "completed",
-      outcome: "partial",
-      summary: "Tires land Tuesday.",
-    });
-    expect(endedByHangUp(partly)).toBe(false);
-    expect(callSummary(partly)).toBe("Tires land Tuesday.");
   });
 
-  it("reads the number Take Over rang from the transfer note", () => {
-    expect(transferTarget(call())).toBeNull();
-    const taken = applyCallAction(call(), { type: "takeover" }, "2026-12-06T15:03:00.000Z");
-    expect(taken.status).toBe("taken-over");
-    expect(transferTarget(taken)).toBe("+16085550100");
+  it("marks a transfer nobody answered as a lost call", () => {
+    const ended = (state: NonNullable<PhoneCall["transfer"]>["state"]) =>
+      call({
+        status: "completed",
+        outcome: "taken-over",
+        transfer: { to: "+16085550100", state },
+      });
+    expect(outcomeTone(ended("answered"))).toBe("gray");
+    expect(outcomeTone(ended("no-answer"))).toBe("orange");
+    expect(outcomeTone(ended("failed"))).toBe("red");
+    expect(outcomeTone(call({ status: "completed", outcome: "taken-over" }))).toBe("gray");
   });
 });
 
@@ -186,9 +195,9 @@ describe("transcript", () => {
 describe("fixture controls", () => {
   const now = "2026-12-06T15:03:00.000Z";
 
-  it("ends an answered call as partly done and an unanswered one as canceled", () => {
+  it("ends an answered call as hung up by the user and an unanswered one as canceled", () => {
     const ended = applyCallAction(call(), { type: "hangup" }, now);
-    expect(ended).toMatchObject({ status: "completed", endedAt: now, outcome: "partial" });
+    expect(ended).toMatchObject({ status: "completed", endedAt: now, outcome: "user-hung-up" });
     expect(ended.transcript.at(-1)?.text).toBe("You hung up.");
     expect(
       applyCallAction(call({ status: "ringing", answeredAt: null }), { type: "hangup" }, now),
@@ -197,10 +206,13 @@ describe("fixture controls", () => {
 
   it("hands the call over and answers the assistant's question", () => {
     const asking = call({ pendingQuestion: "Tuesday or Friday?" });
-    expect(applyCallAction(asking, { type: "takeover" }, now)).toMatchObject({
+    const taken = applyCallAction(asking, { type: "takeover" }, now);
+    expect(taken).toMatchObject({
       status: "taken-over",
       pendingQuestion: null,
+      transfer: { to: "+16085550100", state: "ringing" },
     });
+    expect(applyCallAction(taken, { type: "hangup" }, now).outcome).toBe("taken-over");
     const told = applyCallAction(asking, { type: "instruct", text: "Friday" }, now);
     expect(told.pendingQuestion).toBeNull();
     expect(told.transcript.at(-1)).toEqual({ at: now, speaker: "system", text: "You: Friday" });

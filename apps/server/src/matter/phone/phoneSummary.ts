@@ -28,7 +28,11 @@ export function callSummaryPrompt(call: PhoneCall): string {
     )
     .join("\n");
   return [
-    `An AI assistant phoned ${call.recipientName} (${call.to}) for the user. The other side hung up before the assistant ended the call.`,
+    `An AI assistant phoned ${call.recipientName} (${call.to}) for the user. ${
+      call.outcome === "user-hung-up"
+        ? "The user hung up the call from their app"
+        : "The other side hung up"
+    } before the assistant ended the call.`,
     `The call's goal: ${call.objective}`,
     "",
     "Transcript (lines in parentheses are events or the assistant's notes):",

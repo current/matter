@@ -5,19 +5,29 @@ import { StyleSheet, View, type ColorValue } from "react-native";
 
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { isMatterBotsRequestError } from "../api/matterBots";
+import { useComposerQuietInk } from "../composer/ComposerRow";
 import { MSymbol } from "../ui/MSymbol";
 import { MText, type MTextProps } from "../ui/MText";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import {
   callElapsedMs,
   callStanding,
-  endedByHangUp,
   formatCallClock,
+  formatPhoneNumber,
   isCallOnLine,
   outcomeTone,
   transcriptBlocks,
   type CallStanding,
 } from "./phoneCalls";
+
+/**
+ * A call's small secondary words (when, how long, notes), in the composer's grey: at least 4.5:1
+ * on a cell and on glass in light and dark, where `secondaryLabel` is 3.5:1 on a white cell.
+ */
+export function CallQuietText(props: MTextProps) {
+  const ink = useComposerQuietInk();
+  return <MText {...props} style={[props.style, { color: ink }]} />;
+}
 
 /** Where a call on the line stands, in words. */
 export function useStandingWords(): (standing: CallStanding) => string {
@@ -34,19 +44,49 @@ export function useStandingWords(): (standing: CallStanding) => string {
         return gt({
           context: "the assistant on a phone call asks the user",
         })`Has a question for you`;
-      case "with-you":
+      case "transferred":
         return gt({ context: "the user took over a phone call" })`Transferred to your phone`;
+      case "ringing-you":
+        return gt({
+          context: "a phone call being transferred: the user's own phone rings",
+        })`Ringing your phone…`;
+      case "with-you":
+        return gt({ context: "the user answered a transferred phone call" })`You’re on the call`;
+      case "not-answered":
+        return gt({
+          context: "the user's phone did not answer a transferred call",
+        })`Your phone wasn’t answered`;
       case "talking":
         return gt({ context: "a phone call in progress" })`On the call`;
     }
   };
 }
 
-/** How a finished call went, in words. */
-export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transcript">) => string {
+/**
+ * What a handed-over call's row says beside where it stands: which phone to answer, or that the
+ * assistant is gone. Null when the call is still the assistant's, and where the standing's own
+ * words leave no room for more on one line.
+ */
+export function useTransferDetail(): (
+  call: Pick<PhoneCall, "status" | "pendingQuestion" | "transfer">,
+) => string | null {
   const gt = useGT();
   return (call) => {
-    if (endedByHangUp(call)) return gt({ context: "phone call outcome" })`You hung up`;
+    switch (callStanding(call)) {
+      case "ringing-you":
+        return call.transfer ? formatPhoneNumber(call.transfer.to) : null;
+      case "with-you":
+        return gt`The assistant has left`;
+      default:
+        return null;
+    }
+  };
+}
+
+/** How a finished call went, in words. */
+export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transfer">) => string {
+  const gt = useGT();
+  return (call) => {
     switch (call.outcome) {
       case "success":
         return gt({ context: "phone call outcome" })`Done`;
@@ -62,8 +102,21 @@ export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transcrip
         return gt({ context: "phone call outcome" })`Voicemail`;
       case "canceled":
         return gt({ context: "phone call outcome" })`Canceled`;
+      case "user-hung-up":
+        return gt({ context: "phone call outcome" })`You hung up`;
       case "taken-over":
-        return gt({ context: "phone call outcome" })`You took over`;
+        switch (call.transfer?.state) {
+          case "answered":
+            return gt({ context: "phone call outcome" })`You took over`;
+          case "no-answer":
+            return gt({
+              context: "phone call outcome: the user's phone did not answer the transfer",
+            })`Transfer not answered`;
+          case "failed":
+            return gt({ context: "phone call outcome" })`Transfer failed`;
+          default:
+            return gt({ context: "phone call outcome" })`Transferred to you`;
+        }
       case null:
         return gt({ context: "phone call outcome" })`Ended`;
     }
@@ -80,13 +133,24 @@ const TONES = {
 /** The call's colour: green on the line, orange while it waits on the user, then its outcome's. */
 export function callColor(call: PhoneCall): ColorValue {
   if (!isCallOnLine(call)) return TONES[outcomeTone(call)];
-  return callStanding(call) === "asking" ? MatterColors.orange : MatterColors.green;
+  const standing = callStanding(call);
+  return standing === "asking" || standing === "not-answered"
+    ? MatterColors.orange
+    : MatterColors.green;
 }
 
 /** The call's glyph, so a list of calls reads by shape as well as colour. */
 export function callGlyph(call: PhoneCall): SFSymbol {
-  if (isCallOnLine(call)) return callStanding(call) === "asking" ? "questionmark" : "phone.fill";
-  if (endedByHangUp(call)) return "phone.down.fill";
+  if (isCallOnLine(call)) {
+    const standing = callStanding(call);
+    return standing === "asking"
+      ? "questionmark"
+      : standing === "not-answered"
+        ? "phone.arrow.down.left.fill"
+        : standing === "ringing-you" || standing === "transferred"
+          ? "phone.arrow.right.fill"
+          : "phone.fill";
+  }
   switch (call.outcome) {
     case "success":
       return "checkmark";
@@ -97,7 +161,11 @@ export function callGlyph(call: PhoneCall): SFSymbol {
     case "voicemail":
       return "recordingtape";
     case "taken-over":
-      return "phone.arrow.right.fill";
+      return call.transfer?.state === "no-answer"
+        ? "phone.arrow.down.left.fill"
+        : call.transfer?.state === "failed"
+          ? "xmark"
+          : "phone.arrow.right.fill";
     default:
       return "phone.down.fill";
   }
@@ -149,33 +217,34 @@ export function CallClock(props: { readonly call: PhoneCall } & Omit<MTextProps,
 export function CallTranscript(props: { readonly call: PhoneCall }) {
   const gt = useGT();
   const tint = useMatterTint();
+  const quietInk = useComposerQuietInk();
   const { call } = props;
   const blocks = transcriptBlocks(call.transcript);
   if (blocks.length === 0) {
     return (
-      <MText color="secondaryLabel">
+      <CallQuietText>
         {!isCallOnLine(call)
           ? gt`Nothing was said on this call.`
           : call.answeredAt === null
             ? gt`Waiting for an answer…`
             : gt`Listening…`}
-      </MText>
+      </CallQuietText>
     );
   }
   return (
     <View style={styles.transcript}>
       {blocks.map((block) =>
         block.kind === "note" ? (
-          <MText key={block.key} variant="footnote" color="secondaryLabel">
+          <CallQuietText key={block.key} variant="footnote">
             {block.text}
-          </MText>
+          </CallQuietText>
         ) : (
           <View key={block.key} style={styles.turn}>
             <MText
               variant="footnote"
               weight="600"
               accessibilityRole="header"
-              style={{ color: block.speaker === "assistant" ? tint : MatterColors.secondaryLabel }}
+              style={{ color: block.speaker === "assistant" ? tint : quietInk }}
             >
               {block.speaker === "assistant"
                 ? gt({ context: "the voice assistant speaking on a phone call" })`Assistant`

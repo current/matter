@@ -33,8 +33,21 @@ export const PhoneCallOutcome = Schema.Literals([
   "voicemail",
   "canceled",
   "taken-over",
+  /** The user ended an answered call from Matter. */
+  "user-hung-up",
 ]);
 export type PhoneCallOutcome = typeof PhoneCallOutcome.Type;
+
+/** Whether the user's phone picked up after Take over; "ringing" until the provider says. */
+export const PhoneTransferState = Schema.Literals(["ringing", "answered", "no-answer", "failed"]);
+export type PhoneTransferState = typeof PhoneTransferState.Type;
+
+export const PhoneCallTransfer = Schema.Struct({
+  /** The number Take over rang. */
+  to: Schema.String,
+  state: PhoneTransferState,
+});
+export type PhoneCallTransfer = typeof PhoneCallTransfer.Type;
 
 export const PhoneTranscriptLine = Schema.Struct({
   at: Schema.String,
@@ -64,6 +77,8 @@ export const PhoneCall = Schema.Struct({
   outcome: Schema.NullOr(PhoneCallOutcome),
   hasRecording: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
+  /** Set by Take over; absent on calls never handed to the user and on older records. */
+  transfer: Schema.optionalKey(PhoneCallTransfer),
 });
 export type PhoneCall = typeof PhoneCall.Type;
 
@@ -201,4 +216,10 @@ export function checkPhoneNumber(
     return { ok: false, reason: "premium" };
   if (/^\d11$/.test(area) || /^\d11$/.test(exchange)) return { ok: false, reason: "shortCode" };
   return { ok: true, e164: `+1${national}` };
+}
+
+/** "+16085550142" as "(608) 555-0142"; anything that isn't a US number stays as it is. */
+export function formatPhoneNumber(number: string): string {
+  const match = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(number.replace(/[\s().-]/g, ""));
+  return match ? `(${match[1]}) ${match[2]}-${match[3]}` : number;
 }

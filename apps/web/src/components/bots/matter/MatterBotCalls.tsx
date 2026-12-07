@@ -1,5 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import type { PhoneCall, PhoneCallOutcome } from "@t3tools/contracts";
+import {
+  formatPhoneNumber,
+  type PhoneCall,
+  type PhoneCallOutcome,
+  type PhoneTransferState,
+} from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -25,13 +30,37 @@ const OUTCOME_LABELS: Record<PhoneCallOutcome, string | Msg> = {
   busy: msg({ context: "phone call outcome" })`Busy`,
   voicemail: msg({ context: "phone call outcome" })`Voicemail`,
   canceled: msg({ context: "phone call outcome" })`Canceled`,
-  "taken-over": msg({ context: "phone call outcome" })`You took over`,
+  "taken-over": msg({ context: "phone call outcome" })`Transferred to you`,
+  "user-hung-up": msg({ context: "phone call outcome" })`You hung up`,
 };
 
 const OUTCOME_TONES: Partial<Record<PhoneCallOutcome, string>> = {
   success: "success",
   partial: "warning",
   failed: "danger",
+};
+
+/** After Take over: whether the user's phone was answered, when the call's record says. */
+const TRANSFER_LABELS: Partial<Record<PhoneTransferState, string | Msg>> = {
+  answered: msg({ context: "phone call outcome" })`You took over`,
+  "no-answer": msg({
+    context: "phone call outcome: the user's phone did not answer the transfer",
+  })`Transfer not answered`,
+  failed: msg({ context: "phone call outcome" })`Transfer failed`,
+};
+
+const TRANSFER_TONES: Partial<Record<PhoneTransferState, string>> = {
+  "no-answer": "warning",
+  failed: "danger",
+};
+
+/** A finished call's pill: its outcome, and for a call the user took over, how the transfer went. */
+const outcomePill = (call: PhoneCall & { readonly outcome: PhoneCallOutcome }) => {
+  const transfer = call.outcome === "taken-over" ? call.transfer?.state : undefined;
+  return {
+    label: (transfer && TRANSFER_LABELS[transfer]) ?? OUTCOME_LABELS[call.outcome],
+    tone: transfer ? TRANSFER_TONES[transfer] : OUTCOME_TONES[call.outcome],
+  };
 };
 
 const duration = (call: PhoneCall) => {
@@ -112,6 +141,7 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
   const hasDetails = call.transcript.length > 0 || call.hasRecording;
   // An unfinished call that is no longer on the line (Matter restarted mid-call) reads Ended.
   const live = isPhoneCallOnLine(call);
+  const pill = call.outcome === null ? null : outcomePill({ ...call, outcome: call.outcome });
   const when = new Date(call.createdAt).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -136,15 +166,15 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
         )}
         <span className="truncate font-medium text-sm">{call.recipientName}</span>
         <span className="min-w-0 truncate text-muted-foreground text-xs tabular-nums">
-          {[call.to, when, length].filter(Boolean).join(" · ")}
+          {[formatPhoneNumber(call.to), when, length].filter(Boolean).join(" · ")}
         </span>
         <span
           className="mk-pill ms-auto shrink-0"
           data-dot=""
-          data-tone={call.outcome ? OUTCOME_TONES[call.outcome] : live ? "accent" : undefined}
+          data-tone={pill ? pill.tone : live ? "accent" : undefined}
         >
-          {call.outcome
-            ? m(OUTCOME_LABELS[call.outcome])
+          {pill
+            ? m(pill.label)
             : live
               ? gt({ context: "phone call outcome" })`Live`
               : gt({ context: "phone call outcome" })`Ended`}

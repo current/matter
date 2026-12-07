@@ -14,12 +14,11 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
-import { CallDisc, useOutcomeWords, useStandingWords } from "./CallParts";
+import { MatterColors, useAccessibilityTextSize, useMatterTintFill } from "../ui/tokens";
+import { CallDisc, CallQuietText, useOutcomeWords, useStandingWords } from "./CallParts";
 import {
   callLengthMs,
   callStanding,
-  callSummary,
   callsForBot,
   formatCallClock,
   isCallOnLine,
@@ -110,6 +109,8 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
   const standing = useStandingWords();
   const outcome = useOutcomeWords();
   const onTextLayout = useMatterRowTextEdge();
+  // At the accessibility sizes the name takes the row's width and a second line; the day joins the time.
+  const largeText = useAccessibilityTextSize();
   const { call } = props.entry;
   const onLine = isCallOnLine(call);
   const placed = new Date(call.createdAt);
@@ -120,7 +121,7 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
   const facts = [time, length === null ? null : formatCallClock(length)]
     .filter(Boolean)
     .join(" · ");
-  const detail = callSummary(call) ?? call.error;
+  const detail = call.summary ?? call.error;
   return (
     <Pressable
       accessibilityRole="button"
@@ -133,23 +134,27 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
       <CallDisc call={call} size={29} />
       <View style={styles.text} onLayout={onTextLayout}>
         <View style={styles.titleLine}>
-          <MText numberOfLines={1} style={styles.name}>
+          <MText numberOfLines={largeText ? 2 : 1} style={styles.name}>
             {call.recipientName}
           </MText>
-          <MText variant="subheadline" color="secondaryLabel" numberOfLines={1}>
-            {day}
-          </MText>
+          {largeText ? null : (
+            <CallQuietText variant="subheadline" numberOfLines={1}>
+              {day}
+            </CallQuietText>
+          )}
         </View>
         <MText variant="subheadline">
           <MText variant="subheadline" weight="600">
             {state}
           </MText>
-          <MText variant="subheadline" color="secondaryLabel">{`  ${facts}`}</MText>
+          <CallQuietText variant="subheadline">
+            {`  ${largeText ? `${day}, ${facts}` : facts}`}
+          </CallQuietText>
         </MText>
         {detail ? (
-          <MText variant="subheadline" color="secondaryLabel" numberOfLines={2}>
+          <CallQuietText variant="subheadline" numberOfLines={2}>
             {detail}
-          </MText>
+          </CallQuietText>
         ) : null}
       </View>
       <MChevron />
