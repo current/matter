@@ -117,7 +117,10 @@ export const make = Effect.gen(function* () {
         })
         .pipe(Effect.ignore);
     }
-  }).pipe(Effect.ignore);
+  }).pipe(
+    Effect.tapError((cause) => Effect.logWarning("matter-bot.stranded-holds.unread", { cause })),
+    Effect.ignore,
+  );
   return takeBackStrandedHolds.pipe(
     Effect.andThen(follow().pipe(Effect.retry(Schedule.spaced("5 seconds")))),
   );

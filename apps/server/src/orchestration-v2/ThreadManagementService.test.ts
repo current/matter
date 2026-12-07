@@ -33,6 +33,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
+import { EventSinkRequestPending } from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -129,6 +130,99 @@ const layerDispatchChokepointTest =
       Layer.provide(settingsLayer),
       Layer.provideMerge(layerReceiptsTest),
     );
+
+it.effect(
+  "settles a held spoken message as the chat stands when it is sent on or taken back",
+  () => {
+    const threadId = ThreadId.make("thread:thread-management:held");
+    const held = RunId.make("run:held");
+    const going = {
+      id: RunId.make("run:going"),
+      ordinal: 1,
+      status: "running",
+      activeAttemptId: "a",
+    };
+    let heldStatus = "queued";
+    let refuse: "steer" | "cancel" | "steer-for-request" | null = null;
+    const dispatched: Array<string> = [];
+    const layerTest = ThreadManagementService.layer.pipe(
+      Layer.provide(Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({})),
+      Layer.provide(
+        Layer.mock(Orchestrator.OrchestratorV2)({
+          getThreadRecords: () =>
+            Effect.succeed({
+              thread: {
+                id: threadId,
+                projectId: ProjectId.make("project:thread-management:held"),
+                deletedAt: null,
+                modelSelection: {
+                  instanceId: ProviderInstanceId.make("codex_work"),
+                  model: "test",
+                },
+              },
+              runs: [going, { id: held, ordinal: 2, status: heldStatus, activeAttemptId: null }],
+              providerTurns: [{ runAttemptId: "a", status: "running" }],
+            } as unknown as OrchestrationV2ThreadProjection),
+          dispatch: (command) => {
+            dispatched.push(command.type);
+            const fail = (cause: unknown) =>
+              Effect.fail(
+                new Orchestrator.OrchestratorDispatchError({
+                  commandId: command.commandId,
+                  commandType: command.type,
+                  cause,
+                }),
+              );
+            if (command.type === "queued-message.promote-to-steer") {
+              if (refuse === "steer") return fail("The turn just ended.");
+              if (refuse === "steer-for-request") {
+                return fail(new EventSinkRequestPending({ kind: "approval" }));
+              }
+            }
+            if (command.type === "queued-run.cancel" && refuse === "cancel")
+              return fail("not queued");
+            return Effect.succeed({ sequence: 1, storedEvents: [] } as never);
+          },
+        }),
+      ),
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provideMerge(layerReceiptsTest),
+    );
+    return Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const settle = (name: string, send: boolean) =>
+        threads.settleHeldMessage({
+          threadId,
+          runId: held,
+          commandId: CommandId.make(`command:held:${name}`),
+          send: send && { clearedRemoteTaskIds: [] },
+        });
+      // Sent on: it steers the turn that goes; a turn that can't take it leaves it its own turn.
+      expect(yield* settle("steer", true)).toBe("steered");
+      refuse = "steer";
+      expect(yield* settle("start", true)).toBe("queued");
+      expect(dispatched.splice(0)).toEqual([
+        "queued-message.promote-to-steer",
+        "queued-message.promote-to-steer",
+        "queued-run.start",
+      ]);
+      // A card raised since refuses the steer as it commits: no turn of its own is tried.
+      refuse = "steer-for-request";
+      const refused = yield* Effect.flip(settle("refused", true));
+      expect(Orchestrator.dispatchRefusedForRequest(refused)?.kind).toBe("approval");
+      expect(dispatched.splice(0)).toEqual(["queued-message.promote-to-steer"]);
+      // Taken back. One the user removed from the queue meanwhile is as cancelled; one the user
+      // sent on by hand is in the chat, so taking it back fails.
+      refuse = null;
+      expect(yield* settle("cancel", false)).toBe("cancelled");
+      refuse = "cancel";
+      heldStatus = "cancelled";
+      expect(yield* settle("removed", false)).toBe("cancelled");
+      heldStatus = "running";
+      yield* Effect.flip(settle("sent-by-hand", false));
+    }).pipe(Effect.provide(layerTest));
+  },
+);
 
 it.effect(
   "the dispatch chokepoint refuses a continuation message.dispatch on a project-disabled instance before reaching the orchestrator",
