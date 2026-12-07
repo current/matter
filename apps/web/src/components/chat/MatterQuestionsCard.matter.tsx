@@ -233,6 +233,7 @@ export function MatterQuestionsCard({
   return (
     <section
       data-matter-questions=""
+      data-request-id={prompt.requestId}
       dir={promptDirection}
       aria-label={asker ? gt`Questions from ${{ title: asker.title }}` : gt`Questions`}
       aria-busy={isResponding || undefined}

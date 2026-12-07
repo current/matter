@@ -19,13 +19,21 @@ export type VoiceRelayOutcome =
   | { readonly kind: "timeout"; readonly settled: Promise<void> };
 
 /**
- * A request the agent's chat shows that waits on you: its own, or one of its subagents'. `id` is
- * null while only the chat's summary knows of it (the request itself has yet to load).
+ * A request that waits on you in the agent's chat: its own, or one of its subagents'. `id` is
+ * null while only a summary knows of it (the request itself has yet to load). `asker` is the chat
+ * that asks when that is known and is not the agent's own: a subagent's, maybe on another machine.
  */
 export interface VoiceRelayRequest {
   readonly kind: "approval" | "question";
   readonly id: string | null;
+  readonly asker: { readonly environmentId: string; readonly threadId: string } | null;
 }
+
+/**
+ * Why the agent's host kept spoken words out: a request waits there (which this client may not
+ * have heard of yet), or it could not tell, because a machine the agent has work on did not answer.
+ */
+export type VoiceRelayRefusal = VoiceRelayRequest | { readonly kind: "unreachable" };
 
 /**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter
@@ -40,8 +48,7 @@ export interface VoiceThreadRelay {
   /**
    * Sends the user's words into the chat. Resolves once they are sent, with the agent's answer
    * still to come: `outcome` follows the agent's run (across approvals and questions) and resolves
-   * null when aborted. `refused` instead when the agent's host kept the words out because a
-   * request waits there, which this client may not have heard of yet.
+   * null when aborted. `refused` instead when the agent's host kept the words out.
    */
   readonly send: (
     text: string,
@@ -51,13 +58,15 @@ export interface VoiceThreadRelay {
     },
   ) => Promise<
     | { readonly outcome: Promise<VoiceRelayOutcome | null> }
-    | { readonly refused: "approval" | "question" }
+    | { readonly refused: VoiceRelayRefusal }
   >;
   /**
    * The newest request the agent's chat waits on you for right now, its subagents' included.
    * Null for nothing.
    */
   readonly waiting: () => VoiceRelayRequest | null;
+  /** The ids of every request that waits there right now, as far as they have loaded. */
+  readonly waitingIds: () => ReadonlyArray<string>;
   /** Calls back whenever `waiting` may answer differently, until the returned cleanup runs. */
   readonly watchWaiting: (onChange: () => void) => () => void;
   /** Brings the agent's chat on screen (the page may show another tab), for Show. */

@@ -59,6 +59,8 @@ export class MatterApiError extends Schema.TaggedError<MatterApiError>()("Matter
   code: Schema.String,
   detail: Schema.UndefinedOr(Schema.String),
   message: Schema.String,
+  /** The error's whole JSON body, for the errors that say more than a code and a detail. */
+  body: Schema.optional(Schema.Unknown),
 }) {}
 
 export async function matterApiRequest<A>(
@@ -92,6 +94,7 @@ export async function matterApiRequest<A>(
       code,
       detail,
       message: detail ? `${code}: ${detail}` : code,
+      body,
     });
   }
   return (await response.json()) as A;

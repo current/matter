@@ -123,13 +123,36 @@ export const MatterBotMessageRequest = Schema.Struct({
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   clientNonce: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
   /**
-   * `voice`: the words were spoken (Talk). The host refuses them (409 `request_waiting`, with
-   * `detail` naming an `approval` or a `question`) while the bot's chat or a chat it owns waits on
-   * a request, since voice never decides one. Absent: typed, and sent as before.
+   * `voice`: the words were spoken (Talk). The host refuses them with a `MatterBotVoiceRefusal`
+   * (409) while the bot's chat or a chat it owns waits on a request, since voice never decides
+   * one. Absent: typed, and sent as before.
    */
   source: Schema.optionalKey(Schema.Literal("voice")),
 });
 export type MatterBotMessageRequest = typeof MatterBotMessageRequest.Type;
+/** The request a spoken message was refused for, and the chat that asks. */
+export const MatterBotVoiceRefusalRequest = Schema.Struct({
+  /** Null when its host could not name it: a linked environment that is older, or unreachable. */
+  id: Schema.NullOr(Schema.String),
+  /** Null: the bot's own host. Else the linked environment the asking chat lives in. */
+  environmentId: Schema.NullOr(Schema.String),
+  threadId: Schema.String,
+  /** A linked environment's name, as its link shows it. */
+  label: Schema.optional(Schema.String),
+});
+export type MatterBotVoiceRefusalRequest = typeof MatterBotVoiceRefusalRequest.Type;
+/**
+ * Why a spoken message was not sent. `request_waiting`: a request waits (`detail` says which
+ * kind, `request` which one). `request_unknown`: a task of the bot's runs in a linked
+ * environment that did not answer, so the host cannot tell whether it waits on one (`request`
+ * names that chat when known); the host refuses rather than send words past a card it can't see.
+ */
+export const MatterBotVoiceRefusal = Schema.Struct({
+  error: Schema.Literals(["request_waiting", "request_unknown"]),
+  detail: Schema.optional(Schema.Literals(["approval", "question"])),
+  request: Schema.optional(MatterBotVoiceRefusalRequest),
+});
+export type MatterBotVoiceRefusal = typeof MatterBotVoiceRefusal.Type;
 export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,

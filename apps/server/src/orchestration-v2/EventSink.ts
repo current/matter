@@ -14,6 +14,7 @@ import {
   type ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
+import { ownedThreadIds, requestWaitingIn } from "../matter/requestWaiting.ts";
 import { prepareDeletionFence } from "./DelegationDeletionFence.ts";
 import * as ProviderCommitBatch from "./ProviderCommitBatch.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
@@ -69,10 +70,18 @@ export class EventSinkStreamError extends Schema.TaggedError<EventSinkStreamErro
   }
 }
 
-/** A command refused as it commits: the thread, or a chat it owns, waits on a request. */
+/**
+ * A command refused as it commits: the thread, or a chat it owns, waits on a request.
+ * `unverified`: it has an open task in a linked environment that nothing read as clear.
+ */
 export class EventSinkRequestPending extends Schema.TaggedError<EventSinkRequestPending>()(
   "EventSinkRequestPending",
-  { kind: Schema.Literals(["approval", "question"]) },
+  {
+    kind: Schema.Literals(["approval", "question", "unverified"]),
+    /** The request that waits and the chat that asks; absent when `unverified`. */
+    requestId: Schema.optional(RuntimeRequestId),
+    threadId: Schema.optional(ThreadId),
+  },
 ) {}
 
 export const EventSinkV2Error = Schema.Union([EventSinkWriteError, EventSinkStreamError]);
@@ -229,11 +238,14 @@ export interface EventSinkV2Shape {
     /** Like writeWithEffects' updateDelegatedCompletionOnly, for this run's run.updated only. */
     readonly updateDelegatedCompletionOnlyRunId?: RunId;
     /**
-     * Fails, committing nothing and with an EventSinkRequestPending cause, while this thread or a
-     * chat it owns (a subagent, side chat or workflow step, at any depth) waits on a request.
-     * Checked in the transaction, so a request recorded at any moment before the commit counts.
+     * Fails with EventSinkRequestPending, committing nothing, while this thread or a chat it owns
+     * waits on a request (`requestWaitingIn`), checked in the transaction. A task open in a linked
+     * environment cannot be seen here: any the sender did not read as clear refuses as `unverified`.
      */
-    readonly refuseWhileRequestPendingIn?: ThreadId;
+    readonly refuseWhileRequestPendingIn?: {
+      readonly threadId: ThreadId;
+      readonly clearedRemoteTaskIds: ReadonlyArray<NodeId>;
+    };
   }) => Effect.Effect<
     {
       readonly receipt: CommandReceiptStore.CommandReceiptV2;
@@ -868,30 +880,24 @@ const layerBase: Layer.Layer<
           }
 
           if (input.refuseWhileRequestPendingIn !== undefined) {
-            const pending = yield* sql<{ readonly kind: string }>`
-              WITH RECURSIVE owned(thread_id) AS (
-                SELECT ${input.refuseWhileRequestPendingIn}
-                UNION
-                SELECT t.thread_id FROM orchestration_v2_projection_threads t
-                JOIN owned ON CASE WHEN json_valid(t.payload_json)
-                  THEN json_extract(t.payload_json, '$.lineage.parentThreadId') END = owned.thread_id
-                WHERE t.deleted_at IS NULL AND (
-                  json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
-                  OR json_extract(t.payload_json, '$.lineage.sideChat') = 1
-                  OR json_extract(t.payload_json, '$.lineage.workflowStep') = 1
-                )
-              )
-              SELECT kind FROM orchestration_v2_projection_runtime_requests
-              WHERE status = 'pending' AND kind <> 'auth_refresh'
-                AND thread_id IN (SELECT thread_id FROM owned)
-              ORDER BY kind = 'user_input'
-              LIMIT 1
+            const guard = input.refuseWhileRequestPendingIn;
+            const family = yield* Effect.flatten(
+              projectionStore.readShellSnapshot({ familyOf: guard.threadId }),
+            );
+            const waiting = requestWaitingIn(guard.threadId, family.threads);
+            if (waiting !== null) return yield* new EventSinkRequestPending(waiting);
+            const owned = [...ownedThreadIds(guard.threadId, family.threads)];
+            const linked = yield* sql<{ readonly subagent_id: string }>`
+              SELECT subagent_id FROM orchestration_v2_projection_subagents
+              WHERE origin = 'app_owned'
+                AND child_thread_id IS NULL
+                AND json_type(payload_json, '$.remoteChild') = 'object'
+                AND json_type(payload_json, '$.result') = 'null'
+                AND thread_id IN ${sql.in(owned)}
             `;
-            const kind = pending[0]?.kind;
-            if (kind !== undefined) {
-              return yield* new EventSinkRequestPending({
-                kind: kind === "user_input" ? "question" : "approval",
-              });
+            const cleared = new Set<string>(guard.clearedRemoteTaskIds);
+            if (linked.some((task) => !cleared.has(task.subagent_id))) {
+              return yield* new EventSinkRequestPending({ kind: "unverified" });
             }
           }
 

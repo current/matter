@@ -72,7 +72,38 @@ export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>
   },
 );
 
+/**
+ * How long a linked environment has to say whether a task there waits on the user. Past it the
+ * task counts as unreachable: a bot's Talk then keeps the spoken words back rather than guess.
+ */
+const REQUEST_READ_TIMEOUT = Duration.seconds(3);
+
 type ThreadScope = McpInvocationContext.McpThreadInvocationScope;
+
+/** A task's thread in a linked environment, as a bot's Talk names it. */
+export interface LinkedTaskThread {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  /** The environment's name, as its link shows it. */
+  readonly label: string;
+}
+
+/** What the open tasks of some threads wait on the user for in their linked environments. */
+export interface LinkedRequests {
+  /** The open tasks read there as waiting on nothing. */
+  readonly clearedTaskIds: ReadonlyArray<NodeId>;
+  /** One that asks. An environment too old to name its request gives the count alone (`null`). */
+  readonly waiting:
+    | (LinkedTaskThread & {
+        readonly kind: "approval" | "question";
+        readonly requestId: string | null;
+        /** The chat there that asks: the task's thread, or one it owns. */
+        readonly askingThreadId: ThreadId;
+      })
+    | null;
+  /** One whose environment did not answer, so whether it asks is not known. */
+  readonly unreachable: LinkedTaskThread | null;
+}
 
 /** `orchestrator_capabilities` there. Its toolkit imports this module, so it is described here. */
 const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
@@ -132,6 +163,14 @@ export class RemoteDelegation extends Context.Service<
       scope: ThreadScope,
       task: OrchestrationV2Subagent,
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | null>;
+    /**
+     * What the tasks these threads have open in linked environments wait on the user for, read
+     * there now. The host records such a task without a child thread, so its requests are in no
+     * table here. One that cannot be read in time is `unreachable`, never assumed clear.
+     */
+    readonly requestsWaiting: (
+      parentThreadIds: ReadonlySet<ThreadId>,
+    ) => Effect.Effect<LinkedRequests>;
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
@@ -1103,6 +1142,88 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => null),
   );
 
+  const requestsWaiting: RemoteDelegation["Service"]["requestsWaiting"] = Effect.fn(
+    "RemoteDelegation.requestsWaiting",
+  )(function* (parentThreadIds) {
+    // A list that cannot be read names no task as clear, so the send's own check as it commits
+    // still refuses for any task open then.
+    const open = yield* projections.getOpenRemoteDelegatedTasks.pipe(
+      Effect.map((tasks) => tasks.filter((task) => parentThreadIds.has(task.parentThreadId))),
+      Effect.orElseSucceed(() => []),
+    );
+    const read = yield* Effect.forEach(
+      open,
+      ({ parentThreadId, taskId }) =>
+        Effect.gen(function* () {
+          const { thread, task } = yield* readTask(parentThreadId, taskId);
+          const remote = task?.remoteChild;
+          // It has its result (only a stop there is still owed): nothing there asks for it.
+          if (task === undefined || remote === undefined || task.result !== null) return null;
+          const there: LinkedTaskThread = {
+            environmentId: remote.environmentId,
+            threadId: remote.threadId,
+            label: remote.label,
+          };
+          const detail = yield* forwarding
+            .readThread(
+              followScope(
+                { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
+                remote,
+              ),
+              remote.environmentId,
+              { threadId: remote.threadId, limit: 1, runLimit: 1 },
+            )
+            .pipe(
+              Effect.map((result) => result.thread),
+              Effect.timeoutOption(REQUEST_READ_TIMEOUT),
+              Effect.map(Option.getOrUndefined),
+              Effect.orElseSucceed(() => undefined),
+            );
+          if (detail === undefined) return { taskId, unreachable: there };
+          const asks = detail.requestWaiting;
+          if (asks === undefined) {
+            // An environment that predates `requestWaiting` says only how many requests are open.
+            return detail.pendingRequestCount === 0
+              ? { taskId }
+              : {
+                  taskId,
+                  waiting: {
+                    ...there,
+                    kind: "approval" as const,
+                    requestId: null,
+                    askingThreadId: remote.threadId,
+                  },
+                };
+          }
+          return asks === null
+            ? { taskId }
+            : {
+                taskId,
+                waiting: {
+                  ...there,
+                  kind: asks.kind,
+                  requestId: asks.requestId,
+                  askingThreadId: asks.threadId,
+                },
+              };
+        }).pipe(
+          // A task that cannot even be read here is not known to be clear.
+          Effect.catchCause(() => Effect.succeed({ taskId, unreachable: undefined })),
+        ),
+      { concurrency: "unbounded" },
+    );
+    const tasks = read.filter((task) => task !== null);
+    const unread = tasks.find((task) => "unreachable" in task);
+    return {
+      clearedTaskIds: tasks.flatMap((task) =>
+        "waiting" in task || "unreachable" in task ? [] : [task.taskId],
+      ),
+      waiting: tasks.flatMap((task) => ("waiting" in task ? [task.waiting] : []))[0] ?? null,
+      unreachable:
+        unread === undefined || !("unreachable" in unread) ? null : (unread.unreachable ?? null),
+    } satisfies LinkedRequests;
+  });
+
   const start: RemoteDelegation["Service"]["start"] = () =>
     forkParked(
       Effect.gen(function* () {
@@ -1129,7 +1250,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, requestsWaiting, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

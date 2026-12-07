@@ -234,9 +234,31 @@ function VoiceChatOrb(props: {
   // Scrolled away from the chat's end, the orb steps out of the turns' way: it docks, small, into
   // its line, as a tab on the composer's top edge. Its room stays, so nothing you read moves.
   const docked = useChatRunsUnderOrb(props.inFlow && !leaving ? root : null);
+  // The orb and its line's button are drawn anew as they dock and undock. Whichever held the
+  // keyboard focus keeps it; the orb takes it from Scroll to end, which goes away.
+  const [wasDocked, setWasDocked] = useState(docked);
+  const [refocus, setRefocus] = useState<{ readonly control: "orb" | "action" } | null>(null);
+  if (docked !== wasDocked) {
+    setWasDocked(docked);
+    const held = root?.contains(document.activeElement) ? document.activeElement : null;
+    setRefocus(
+      held ? { control: held.closest("[data-voice-exception]") ? "action" : "orb" } : null,
+    );
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keyboard focus lives in the DOM, and the control that held it was replaced by this render
+  useLayoutEffect(() => {
+    if (!refocus || !root) return;
+    const orbButton = root.querySelector<HTMLElement>("[data-voice-orb-button]");
+    const target =
+      refocus.control === "action"
+        ? (root.querySelector<HTMLElement>("[data-voice-exception] button") ?? orbButton)
+        : orbButton;
+    target?.focus({ preventScroll: true });
+  }, [refocus, root]);
   const orb = (size: number) => (
     <button
       type="button"
+      data-voice-orb-button
       aria-label={orbAction.label}
       onClick={orbAction.run}
       className="pointer-events-auto shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"

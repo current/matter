@@ -260,11 +260,11 @@ const isDispatchError = Schema.is(OrchestratorDispatchError);
 const isEventSinkWriteError = Schema.is(EventSinkWriteError);
 const isRequestPending = Schema.is(EventSinkRequestPending);
 
-/** The request a message marked `refuseWhileRequestPending` was refused for, if it was. */
-export function dispatchRefusedForRequest(error: unknown): "approval" | "question" | null {
+/** What a message marked `refuseWhileRequestPending` was refused for, if it was. */
+export function dispatchRefusedForRequest(error: unknown): EventSinkRequestPending | null {
   if (!isDispatchError(error)) return null;
   const cause = isEventSinkWriteError(error.cause) ? error.cause.cause : error.cause;
-  return isRequestPending(cause) ? cause.kind : null;
+  return isRequestPending(cause) ? cause : null;
 }
 
 export class OrchestratorThreadAlreadyExistsError extends Schema.TaggedError<OrchestratorThreadAlreadyExistsError>()(
@@ -7709,6 +7709,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandType: command.type,
         cause: new EventSinkRequestPending({
           kind: pendingRequest.kind === "user_input" ? "question" : "approval",
+          requestId: pendingRequest.id,
+          threadId: command.threadId,
         }),
       });
     }
@@ -17669,7 +17671,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { updateDelegatedCompletionOnlyRunId: plan.updateDelegatedCompletionOnlyRunId }),
         ...(command.type === "message.dispatch" && command.refuseWhileRequestPending
-          ? { refuseWhileRequestPendingIn: command.threadId }
+          ? {
+              refuseWhileRequestPendingIn: {
+                threadId: command.threadId,
+                clearedRemoteTaskIds: command.refuseWhileRequestPending.clearedRemoteTaskIds,
+              },
+            }
           : {}),
       })
       .pipe(

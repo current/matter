@@ -2,7 +2,6 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as DateTime from "effect/DateTime";
 import {
   CommandId,
-  isListedThreadLineage,
   MessageId,
   ThreadId,
   type MatterBot,
@@ -21,6 +20,8 @@ import * as Folders from "../../project/ManagedProjectFolders.ts";
 import { dispatchRefusedForRequest } from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import type { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
+import { ownedThreadIds, requestWaitingIn } from "../requestWaiting.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Rooms from "./MatterBotRooms.ts";
@@ -46,47 +47,6 @@ function activityOf(
     return "waiting";
   if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
   return "idle";
-}
-/** The run a thread works in right now; older shells omit the field, so its status stands in. */
-const runIsLive = (thread: OrchestrationV2ThreadShell) =>
-  thread.activityRunStatus !== undefined
-    ? thread.activityRunStatus !== null
-    : ["preparing", "starting", "running", "waiting"].includes(thread.status);
-/**
- * What a bot waits on the user for: a request in its main chat, or in a chat shown inside it at
- * any depth (subagents, side chats, workflow steps) whose run still goes; an approval before a
- * question. A fork is the user's own chat, and a child whose run ended no longer asks.
- */
-export function botRequestWaiting(
-  mainThreadId: ThreadId,
-  family: readonly OrchestrationV2ThreadShell[],
-): "approval" | "question" | null {
-  const owned = new Set<ThreadId>([mainThreadId]);
-  // Parents come before their children in no particular order, so sweep until nothing is added.
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const thread of family) {
-      const parent = thread.lineage.parentThreadId;
-      if (
-        owned.has(thread.id) ||
-        parent === null ||
-        !owned.has(parent) ||
-        isListedThreadLineage(thread.lineage)
-      )
-        continue;
-      owned.add(thread.id);
-      grew = true;
-    }
-  }
-  let waiting: "approval" | "question" | null = null;
-  for (const thread of family) {
-    const kind = thread.pendingRuntimeRequest?.kind;
-    if (kind === undefined || kind === "auth_refresh" || !owned.has(thread.id)) continue;
-    if (thread.id !== mainThreadId && !runIsLive(thread)) continue;
-    if (kind !== "user_input") return "approval";
-    waiting = "question";
-  }
-  return waiting;
 }
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
@@ -209,8 +169,11 @@ const make = Effect.gen(function* () {
     text: string,
     from: "user" | "upkeep" | "email" | "slack" | { threadId: ThreadId; label: string },
     nonce?: string,
-    /** `voice`: spoken in Talk, and refused while the bot waits on a request. */
-    source?: "voice",
+    /**
+     * Set for words spoken in Talk, which are refused while the bot waits on a request.
+     * `linkedRequests` reads what the bot's tasks in linked environments wait on.
+     */
+    voice?: { readonly linkedRequests: RemoteDelegation["Service"]["requestsWaiting"] },
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
@@ -219,21 +182,62 @@ const make = Effect.gen(function* () {
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
-    // raised, and those of the bot's subagents.
-    const refuseIfWaiting = Effect.gen(function* () {
+    // raised, and those of the bot's subagents, here and in linked environments.
+    const clearedRemoteTaskIds = yield* Effect.gen(function* () {
+      if (voice === undefined) return undefined;
       const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
         Effect.mapError(threadError),
       );
-      const waitingOn = botRequestWaiting(threadId, family.threads);
-      if (waitingOn) return yield* new MatterBotError({ reason: "request_waiting", waitingOn });
+      const waiting = requestWaitingIn(threadId, family.threads);
+      if (waiting) {
+        return yield* new MatterBotError({
+          reason: "request_waiting",
+          waitingOn: waiting.kind,
+          request: { id: waiting.requestId, environmentId: null, threadId: waiting.threadId },
+        });
+      }
+      // A task delegated to another machine asks there. That machine is read now; one that does
+      // not answer is not assumed clear: the words are refused, since sending them past a card
+      // nobody here can see is the one thing Talk must never do, and typing still works.
+      const linked = yield* voice.linkedRequests(ownedThreadIds(threadId, family.threads));
+      if (linked.waiting) {
+        return yield* new MatterBotError({
+          reason: "request_waiting",
+          waitingOn: linked.waiting.kind,
+          request: {
+            id: linked.waiting.requestId,
+            environmentId: linked.waiting.environmentId,
+            threadId: linked.waiting.askingThreadId,
+            label: linked.waiting.label,
+          },
+        });
+      }
+      if (linked.unreachable) {
+        yield* Effect.logWarning("matter-bot.voice-refused.linked-unreachable", {
+          botId: id,
+          environmentId: linked.unreachable.environmentId,
+          threadId: linked.unreachable.threadId,
+        });
+        return yield* new MatterBotError({
+          reason: "request_unknown",
+          request: {
+            id: null,
+            environmentId: linked.unreachable.environmentId,
+            threadId: linked.unreachable.threadId,
+            label: linked.unreachable.label,
+          },
+        });
+      }
+      return linked.clearedTaskIds;
     });
-    if (source === "voice") yield* refuseIfWaiting;
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
-        // The bot's chat checks again as the message commits, its subagents' requests included,
-        // so a request raised since still refuses it.
-        ...(source === "voice" ? { refuseWhileRequestPending: true as const } : {}),
+        // The bot's chat checks again as the message commits, by the same rule, so a request
+        // raised since still refuses it, and so does a linked task that was not read as clear.
+        ...(clearedRemoteTaskIds === undefined
+          ? {}
+          : { refuseWhileRequestPending: { clearedRemoteTaskIds } }),
         threadId,
         projectId: shell.projectId,
         modelSelection: modelFor(bot),
@@ -254,10 +258,23 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.mapError((cause) => {
-          const waitingOn = dispatchRefusedForRequest(cause);
-          return waitingOn
-            ? new MatterBotError({ reason: "request_waiting", waitingOn })
-            : threadError(cause);
+          const refused = dispatchRefusedForRequest(cause);
+          if (refused === null) return threadError(cause);
+          return refused.kind === "unverified"
+            ? new MatterBotError({ reason: "request_unknown" })
+            : new MatterBotError({
+                reason: "request_waiting",
+                waitingOn: refused.kind,
+                ...(refused.requestId === undefined || refused.threadId === undefined
+                  ? {}
+                  : {
+                      request: {
+                        id: refused.requestId,
+                        environmentId: null,
+                        threadId: refused.threadId,
+                      },
+                    }),
+              });
         }),
       );
     // Typed as the contract's result, where the id is optional, so other callers' fakes still fit.

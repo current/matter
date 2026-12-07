@@ -28,13 +28,15 @@ import { MatterVoiceModeIcon } from "../../chat/MatterComposerParts.matter";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
+  botTalkRefusal,
   matterBotTalkVoice,
   readBotTalkBaseline,
   readBotTalkWaiting,
+  readBotTalkWaitingIds,
   waitForBotTalkReply,
   watchBotTalkWaiting,
 } from "./matterBotTalkReply";
-import { matterBotRequestWaiting, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
+import { matterBotVoiceRefusal, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 
 export interface MatterBotTalk {
   readonly environmentId: EnvironmentId;
@@ -77,9 +79,9 @@ export function useMatterBotTalk(
         sent = await matterBotsApi.message(config, bot.id, text, "voice");
       } catch (error) {
         // The bot's host knows of a request before this client does, and of its subagents'.
-        const refused = matterBotRequestWaiting(error);
-        if (refused === null) throw error;
-        return { refused };
+        const refusal = matterBotVoiceRefusal(error);
+        if (refusal === null) throw error;
+        return { refused: botTalkRefusal(refusal, ref) };
       }
       return {
         outcome: waitForBotTalkReply(
@@ -138,6 +140,7 @@ export function useMatterBotTalk(
       voiceNote,
       apiConfig,
       waiting: () => readBotTalkWaiting({ environmentId, threadId }),
+      waitingIds: () => readBotTalkWaitingIds({ environmentId, threadId }),
       watchWaiting: (onChange) => watchBotTalkWaiting({ environmentId, threadId }, onChange),
       openChat: () => showChat(),
       send: (text, options) => send(text, options),

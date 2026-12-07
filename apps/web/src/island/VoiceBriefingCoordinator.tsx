@@ -65,13 +65,23 @@ function truncateBriefingText(text: string, maxLength: number): string {
   return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
-function extractLatestAssistantMessage(
-  projection: OrchestrationV2ThreadProjection | null,
+/**
+ * The thread's latest assistant message. With `runId` (null for a thread whose run is unknown),
+ * only that run's: what a run that failed said itself, never an earlier run's answer.
+ */
+export function extractLatestAssistantMessage(
+  projection: Pick<OrchestrationV2ThreadProjection, "messages"> | null,
+  runId?: string | null,
 ): string | null {
-  if (!projection) return null;
+  if (!projection || runId === null) return null;
   for (let i = projection.messages.length - 1; i >= 0; i -= 1) {
     const message = projection.messages[i];
-    if (message && message.role === "assistant" && message.text.trim()) {
+    if (
+      message &&
+      message.role === "assistant" &&
+      message.text.trim() &&
+      (runId === undefined || message.runId === runId)
+    ) {
       return truncateBriefingText(message.text, 360);
     }
   }
@@ -124,7 +134,12 @@ function buildBriefingRequest(
   const detailState = appAtomRegistry.get(environmentThreadDetails.stateAtom(ref));
   const projection = Option.getOrNull(detailState.data);
   const pendingRequests = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(ref));
-  const latestAssistantMessage = extractLatestAssistantMessage(projection);
+  // A failed run is briefed with its own words only: the last answer in the chat may be an
+  // earlier run's, which says nothing about this failure.
+  const latestAssistantMessage =
+    briefingKind === "failed"
+      ? extractLatestAssistantMessage(projection, state.thread.latestRun?.runId ?? null)
+      : extractLatestAssistantMessage(projection);
   const projectTitle = resolveProjectTitle(environmentId, state.raw.projectId);
   const threadTitle = state.thread.title || "Untitled thread";
 

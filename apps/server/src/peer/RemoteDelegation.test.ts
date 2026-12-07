@@ -149,6 +149,8 @@ interface BoxThread {
   readonly laterFinished: Deferred.Deferred<void>;
   /** While set, reading the thread there waits: completed once a read starts, released by `releaseRead`. */
   readonly holdRead: Ref.Ref<boolean>;
+  /** A request waits on the user in the thread there. */
+  readonly asking: Ref.Ref<boolean>;
   readonly readStarted: Deferred.Deferred<void>;
   readonly releaseRead: Deferred.Deferred<void>;
   readonly holdFirstStop: Ref.Ref<boolean>;
@@ -195,6 +197,7 @@ const makeBoxThread = Effect.gen(function* () {
     finished: yield* Deferred.make<void>(),
     laterFinished: yield* Deferred.make<void>(),
     holdRead: yield* Ref.make(false),
+    asking: yield* Ref.make(false),
     readStarted: yield* Deferred.make<void>(),
     releaseRead: yield* Deferred.make<void>(),
     holdFirstStop: yield* Ref.make(false),
@@ -281,10 +284,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
       const model = yield* Ref.get(thread.executedModel);
       const sent = yield* Ref.get(thread.sent);
       const laterEnded = yield* Deferred.isDone(thread.laterFinished);
+      const asking = yield* Ref.get(thread.asking);
       return shell === null
         ? (null as never)
         : {
             ...idleThreadProjection(shell),
+            runtimeRequests: (asking ? [{ status: "pending" }] : []) as never,
             runs: runless
               ? []
               : [
@@ -573,6 +578,9 @@ const boxToolkitLayer = (thread: BoxThread) => {
       there(mocked.getThreadRecords(args[0]), (real) => real.getThreadRecords(...args))) as never,
     getRunCount: (threadId) =>
       there(mocked.getRunCount(threadId), (real) => real.getRunCount(threadId)),
+    // Only the real orchestration marks its thread as delegated, which is what reads its family.
+    readShellSnapshot: (input) =>
+      there(Effect.die("unused"), (real) => real.readShellSnapshot(input)),
     waitForThread: (input) =>
       there(mocked.waitForThread(input), (real) => real.waitForThread(input)),
     getTimelinePage: (threadId, options) =>
@@ -3100,6 +3108,62 @@ it.effect("cancelling a queued follow-up task there cancels only its own run", (
       });
       const resumed = yield* box_.orchestrator.getThreadProjection(remoteId);
       expect(resumed.runs.find((run) => run.id === queuedSent.runId)?.status).toBe("cancelled");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("says whether a task on the box waits on the user, and never takes silence for no", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const delegated = yield* delegateToBox(a);
+      const parents = new Set([parentThreadId]);
+      const there = {
+        environmentId: box.environmentId,
+        threadId: delegated.remoteChild.threadId,
+        label: "Box",
+      };
+
+      // Nothing waits there: the task is named clear, so the send may pass it as it commits.
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+        clearedTaskIds: [delegated.taskId],
+        waiting: null,
+        unreachable: null,
+      });
+      // Another chat's tasks are not this one's.
+      expect(yield* a.remote.requestsWaiting(new Set([ThreadId.make("thread:other")]))).toEqual({
+        clearedTaskIds: [],
+        waiting: null,
+        unreachable: null,
+      });
+
+      // A request waits there. This box predates `requestWaiting`, so its count stands in.
+      yield* Ref.set(thread.asking, true);
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+        clearedTaskIds: [],
+        waiting: { ...there, kind: "approval", requestId: null, askingThreadId: there.threadId },
+        unreachable: null,
+      });
+
+      // The box does not answer in time: unknown, which is not clear.
+      yield* Ref.set(thread.holdRead, true);
+      const unread = yield* a.remote.requestsWaiting(parents).pipe(Effect.forkScoped);
+      yield* Deferred.await(thread.readStarted);
+      yield* TestClock.adjust("3 seconds");
+      expect(yield* Fiber.join(unread)).toEqual({
+        clearedTaskIds: [],
+        waiting: null,
+        unreachable: there,
+      });
+      yield* Deferred.succeed(thread.releaseRead, undefined);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

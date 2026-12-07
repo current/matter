@@ -12,7 +12,7 @@ type CardState = "unmounted" | "far" | "on-screen";
 /** A chat whose card the test moves about, as the timeline does when scrolled far from it. */
 function chat(initial: CardState, options: { atEnd?: boolean; noButton?: boolean } = {}) {
   const watchers = new Set<() => void>();
-  const state = { card: initial, scrolls: 0, jumps: 0, revealed: 0 };
+  const state = { card: initial, scrolls: 0, jumps: 0, revealed: 0, missing: 0 };
   const changed = () => {
     for (const watcher of Array.from(watchers)) watcher();
   };
@@ -36,6 +36,9 @@ function chat(initial: CardState, options: { atEnd?: boolean; noButton?: boolean
     },
     reveal: () => {
       state.revealed += 1;
+    },
+    missing: () => {
+      state.missing += 1;
     },
     watch: (onChange: () => void) => {
       watchers.add(onChange);
@@ -152,6 +155,24 @@ describe("showRequestCard", () => {
     vi.advanceTimersByTime(SHOW_REQUEST_CARD_WAIT_MS);
     expect(stuck.state.revealed).toBe(1);
     expect(stuck.watchers.size).toBe(0);
+  });
+
+  it("goes to where the card can be answered when the chat never renders it", () => {
+    // Another card may be up in the chat: only the one Talk names counts, and it isn't here.
+    const page = chat("unmounted", { atEnd: true });
+    showRequestCard(page);
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_WAIT_MS - 1);
+    expect(page.state).toMatchObject({ revealed: 0, missing: 0 });
+    vi.advanceTimersByTime(1);
+    expect(page.state).toMatchObject({ revealed: 0, missing: 1 });
+    expect(page.watchers.size).toBe(0);
+
+    // A card that renders in time is revealed, and nothing else opens.
+    const shown = chat("unmounted");
+    showRequestCard(shown);
+    shown.move("on-screen");
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_WAIT_MS);
+    expect(shown.state).toMatchObject({ revealed: 1, missing: 0 });
   });
 
   it("lets a new Show replace one still waiting", () => {

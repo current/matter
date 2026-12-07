@@ -3,6 +3,7 @@ import * as NodeSqlite from "node:sqlite";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  EnvironmentId,
   MessageId,
   EventId,
   NodeId,
@@ -2880,7 +2881,7 @@ const spokenSend = (threadId: ThreadId, name: string) => ({
   text: "go ahead",
   attachments: [],
   dispatchMode: { type: "start_immediately" as const },
-  refuseWhileRequestPending: true as const,
+  refuseWhileRequestPending: { clearedRemoteTaskIds: [] as NodeId[] },
   createdBy: "user" as const,
   creationSource: "web" as const,
 });
@@ -2930,6 +2931,36 @@ const raiseRequest = (threadId: ThreadId, name: string, kind: "command" | "user_
     });
   });
 
+/** Gives the thread a run that still goes, or one that failed: only a live one's chat asks. */
+const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed") =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    yield* projections.apply({
+      id: EventId.make(`run-${name}-${status}`),
+      type: status === "running" ? "run.created" : "run.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: RunId.make(`run:${name}`),
+        threadId,
+        ordinal: 1,
+        providerInstanceId: instanceId,
+        modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make(`message:run-${name}`),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status,
+        requestedAt: now,
+        startedAt: now,
+        completedAt: status === "running" ? null : now,
+        checkpointId: null,
+        contextHandoffId: null,
+      },
+    });
+  });
+
 it.effect("refuses a message marked so while the thread waits on a request, as it takes it", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -2939,7 +2970,12 @@ it.effect("refuses a message marked so while the thread waits on a request, as i
     yield* raiseRequest(threadId, "spoken-past-approval", "command");
     const send = spokenSend(threadId, "spoken-past-approval");
     const error = yield* Effect.flip(orchestrator.dispatch(send));
-    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error), "approval");
+    const refused = Orchestrator.dispatchRefusedForRequest(error);
+    // The refusal names the request and the chat that asks, so Talk can show that card.
+    assert.deepStrictEqual(
+      [refused?.kind, refused?.requestId, refused?.threadId],
+      ["approval", "request:spoken-past-approval", threadId],
+    );
     const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
     assert.isFalse(messages.some((message) => message.id === send.messageId));
   }).pipe(Effect.provide(layerTest)),
@@ -2958,17 +2994,25 @@ it.effect("refuses a message marked so, as it commits, while a chat the thread o
     yield* createSpokenThread(forkId, "spoken-past-child-fork");
     // A subagent of the thread, and a fork of it: the fork is the user's own chat.
     yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
-      '$.lineage.parentThreadId', ${threadId}, '$.lineage.relationshipToParent', 'subagent')
+      '$.lineage.rootThreadId', ${threadId}, '$.lineage.parentThreadId', ${threadId},
+      '$.lineage.relationshipToParent', 'subagent')
       WHERE thread_id = ${childId}`;
     yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
-      '$.lineage.parentThreadId', ${threadId}) WHERE thread_id = ${forkId}`;
+      '$.lineage.rootThreadId', ${threadId}, '$.lineage.parentThreadId', ${threadId})
+      WHERE thread_id = ${forkId}`;
+    yield* giveRun(forkId, "spoken-past-child-fork", "running");
     yield* raiseRequest(forkId, "spoken-past-child-fork", "command");
     yield* orchestrator.dispatch(spokenSend(threadId, "spoken-past-child-fork"));
 
+    yield* giveRun(childId, "spoken-past-child-sub", "running");
     yield* raiseRequest(childId, "spoken-past-child-sub", "user_input");
     const send = spokenSend(threadId, "spoken-past-child-sub");
     const error = yield* Effect.flip(orchestrator.dispatch(send));
-    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error), "question");
+    const refused = Orchestrator.dispatchRefusedForRequest(error);
+    assert.deepStrictEqual(
+      [refused?.kind, refused?.requestId, refused?.threadId],
+      ["question", "request:spoken-past-child-sub", childId],
+    );
     const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
     assert.isFalse(messages.some((message) => message.id === send.messageId));
     // Nothing of it was kept, so the same command can go once the question is answered.
@@ -2976,6 +3020,105 @@ it.effect("refuses a message marked so, as it commits, while a chat the thread o
       yield* sql`SELECT 1 FROM orchestration_v2_command_receipts WHERE command_id = ${send.commandId}`,
       0,
     );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("takes a message marked so past a request its subagent's ended run left behind", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = ThreadId.make("thread:spoken-past-stale");
+    const childId = ThreadId.make("thread:spoken-past-stale-sub");
+    yield* createSpokenThread(threadId, "spoken-past-stale");
+    yield* createSpokenThread(childId, "spoken-past-stale-sub");
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
+      '$.lineage.rootThreadId', ${threadId}, '$.lineage.parentThreadId', ${threadId},
+      '$.lineage.relationshipToParent', 'subagent')
+      WHERE thread_id = ${childId}`;
+    yield* giveRun(childId, "spoken-past-stale-sub", "running");
+    yield* raiseRequest(childId, "spoken-past-stale-sub", "command");
+    const error = yield* Effect.flip(
+      orchestrator.dispatch(spokenSend(threadId, "spoken-past-stale-live")),
+    );
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error)?.kind, "approval");
+
+    // The subagent's run fails with its approval never answered: the row stays pending, its
+    // card is shown nowhere, and nothing waits on it, so spoken words go to the bot again.
+    yield* giveRun(childId, "spoken-past-stale-sub", "failed");
+    const pending = yield* sql`SELECT 1 FROM orchestration_v2_projection_runtime_requests
+      WHERE thread_id = ${childId} AND status = 'pending'`;
+    assert.lengthOf(pending, 1);
+    const send = spokenSend(threadId, "spoken-past-stale-ended");
+    yield* orchestrator.dispatch(send);
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isTrue(messages.some((message) => message.id === send.messageId));
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("refuses a message marked so while a task in a linked environment is unread", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = ThreadId.make("thread:spoken-past-linked");
+    yield* createSpokenThread(threadId, "spoken-past-linked");
+    // A task delegated to a linked environment has no child thread here, so its requests are in
+    // no table of this host: the sender reads them there and names the tasks it found clear.
+    const now = yield* DateTime.now;
+    const linkedTask = (id: string, result: string | null) =>
+      projections.apply({
+        id: EventId.make(`event:${id}`),
+        type: "subagent.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: NodeId.make(id),
+          threadId,
+          runId: null,
+          parentNodeId: NodeId.make("node:spoken-past-linked"),
+          origin: "app_owned",
+          createdBy: "agent",
+          driver: ProviderDriverKind.make("remote"),
+          providerInstanceId: instanceId,
+          providerThreadId: null,
+          childThreadId: null,
+          remoteChild: {
+            environmentId: EnvironmentId.make("env:there"),
+            threadId: ThreadId.make("thread:there"),
+            label: "Studio",
+          },
+          nativeTaskRef: null,
+          prompt: "Check the build there",
+          title: null,
+          model: null,
+          status: result === null ? "running" : "completed",
+          result,
+          startedAt: now,
+          completedAt: result === null ? null : now,
+          updatedAt: now,
+        },
+      });
+    yield* linkedTask("task:linked-done", "Done.");
+    yield* orchestrator.dispatch(spokenSend(threadId, "spoken-past-linked-done"));
+
+    yield* linkedTask("task:linked-open", null);
+    const unread = spokenSend(threadId, "spoken-past-linked-unread");
+    const error = yield* Effect.flip(orchestrator.dispatch(unread));
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error)?.kind, "unverified");
+    assert.lengthOf(
+      yield* sql`SELECT 1 FROM orchestration_v2_command_receipts WHERE command_id = ${unread.commandId}`,
+      0,
+    );
+
+    // Read there as waiting on nothing: the words go to the bot.
+    const read = {
+      ...spokenSend(threadId, "spoken-past-linked-read"),
+      refuseWhileRequestPending: { clearedRemoteTaskIds: [NodeId.make("task:linked-open")] },
+    };
+    yield* orchestrator.dispatch(read);
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isTrue(messages.some((message) => message.id === read.messageId));
   }).pipe(Effect.provide(layerTest)),
 );
 

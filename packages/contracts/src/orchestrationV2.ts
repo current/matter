@@ -3780,8 +3780,14 @@ export const OrchestrationV2Command = Schema.Union([
     usageLimitRecoveryRequestId: Schema.optional(CommandId),
     deliveryIntent: Schema.optional(Schema.Literals(["auto", "steer", "restart"])),
     explicitQueue: Schema.optional(Schema.Literal(true)),
-    /** Refused while the thread waits on an approval or a question: a spoken bot message. */
-    refuseWhileRequestPending: Schema.optional(Schema.Literal(true)),
+    /**
+     * Refused while the thread, or a chat it owns, waits on an approval or a question: a spoken
+     * bot message. Its open tasks in linked environments ask there, so the sender names the ones
+     * it read as clear; any other one refuses the message too.
+     */
+    refuseWhileRequestPending: Schema.optional(
+      Schema.Struct({ clearedRemoteTaskIds: Schema.Array(NodeId) }),
+    ),
     delegatedCompletion: Schema.optional(
       Schema.Struct({
         parentRunId: RunId,
