@@ -215,6 +215,12 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
               threadId: ThreadId.make(thread.threadId),
               label: thread.label ?? "",
             },
+            // Two machines away: read through the machine between, or its task leads there.
+            between: thread.via && {
+              environmentId: EnvironmentId.make(thread.via.environmentId),
+              threadId: ThreadId.make(thread.via.threadId),
+              label: thread.via.label ?? "",
+            },
             navigate,
           }),
         );

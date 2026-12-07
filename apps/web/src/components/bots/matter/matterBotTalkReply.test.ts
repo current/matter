@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";
 import {
+  askBotTalkHost,
+  BOT_TALK_HOST_ASK_MS,
   BOT_TALK_HOST_WAITING_POLL_MS,
   BOT_TALK_HOST_WAIT_POLL_MS,
   BOT_TALK_LATE_ANSWER_MS,
@@ -12,14 +14,17 @@ import {
   botTalkProgress,
   botTalkRefusal,
   botTalkReply,
+  botTalkRequests,
   botTalkWaiting,
   type BotTalkRuns,
   followBotTalkHostWait,
   followBotTalkReply,
   matterBotTalkVoice,
+  noteBotTalkRequestsResolved,
   readBotTalkWaiting,
   readBotTalkWaitingIds,
   beginBotTalkHostRead,
+  watchBotTalkWaiting,
 } from "./matterBotTalkReply";
 
 type Shell = Parameters<typeof botTalkReply>[1];
@@ -157,6 +162,84 @@ describe("botTalkWaiting", () => {
   });
 });
 
+describe("botTalkRequests", () => {
+  type Chat = Parameters<typeof botTalkRequests>[0];
+  const thread = { environmentId: "env-1", threadId: "child" } as never;
+  /** A subagent's chat: what its summary says, and when the run it works in began. */
+  const child = (fields: {
+    approvals?: boolean;
+    question?: string;
+    started?: string | null;
+  }): Chat["children"][number] =>
+    ({
+      environmentId: "env-1",
+      id: "child",
+      hasPendingApprovals: fields.approvals ?? false,
+      hasPendingUserInput: fields.question !== undefined,
+      pendingUserInputAt: fields.question ?? null,
+      runtime: fields.started === null ? null : { activityStartedAt: fields.started },
+    }) as never;
+  const approval = (requestId: string, createdAt: string) => ({
+    thread,
+    approval: { requestId, createdAt },
+  });
+  const question = (requestId: string, createdAt: string) => ({
+    thread,
+    userInput: { requestId, createdAt },
+  });
+  const read = (chat: Partial<Chat>) =>
+    botTalkWaiting(
+      botTalkRequests({
+        own: null,
+        shell: null,
+        children: [],
+        childApprovals: [],
+        childQuestions: [],
+        ...chat,
+      }),
+    );
+
+  it("counts a subagent's request only for the run that raised it", () => {
+    const stale = approval("req-old", "2026-01-01T10:00:00.000Z");
+    // Its run still goes: the approval waits, as its summary alone already said.
+    const first = child({ approvals: true, started: "2026-01-01T09:59:00.000Z" });
+    expect(read({ children: [first] })).toEqual({ kind: "approval", id: null, asker: null });
+    expect(read({ children: [first], childApprovals: [stale] })?.id).toBe("req-old");
+    // That run failed and a new one goes in the chat: what it left behind waits on nobody.
+    const second = child({ approvals: true, started: "2026-01-01T10:05:00.000Z" });
+    expect(read({ children: [second], childApprovals: [stale] })).toBeNull();
+    // Nor does the roll-up on the bot's chat, which names no chat, bring it back.
+    expect(
+      read({
+        shell: { pendingSubagentRequest: "approval" } as never,
+        children: [second],
+        childApprovals: [stale],
+      }),
+    ).toBeNull();
+    // One the new run raised does, beside the stale one.
+    expect(
+      read({
+        children: [second],
+        childApprovals: [stale, approval("req-new", "2026-01-01T10:06:00.000Z")],
+      }),
+    ).toEqual({ kind: "approval", id: "req-new", asker: thread });
+  });
+
+  it("judges a subagent's question the same way, and counts what it cannot date", () => {
+    const old = "2026-01-01T10:00:00.000Z";
+    const again = child({ question: old, started: "2026-01-01T10:05:00.000Z" });
+    expect(read({ children: [again], childQuestions: [question("ask-old", old)] })).toBeNull();
+    const live = child({ question: old, started: "2026-01-01T09:00:00.000Z" });
+    expect(read({ children: [live], childQuestions: [question("ask-old", old)] })?.id).toBe(
+      "ask-old",
+    );
+    // A run whose start the app doesn't know, and a roll-up with no asking chat known.
+    const undated = child({ approvals: true, started: null });
+    expect(read({ children: [undated], childApprovals: [approval("req", old)] })?.id).toBe("req");
+    expect(read({ shell: { pendingSubagentRequest: "approval" } as never })?.kind).toBe("approval");
+  });
+});
+
 describe("followBotTalkHostWait", () => {
   const ref = { environmentId: "env-1", threadId: "host-wait-thread" } as never;
   const there = {
@@ -225,6 +308,83 @@ describe("followBotTalkHostWait", () => {
     expect(read).toHaveBeenCalledTimes(6);
   });
 
+  it("holds a request its own host refused words for until the app shows it or the host says it is gone", async () => {
+    const here = {
+      error: "request_waiting",
+      detail: "question",
+      request: { id: "ask-here", environmentId: null, threadId: "host-wait-thread" },
+    } as const;
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: here });
+    cleanups.push(followBotTalkHostWait(ref, () => answer()));
+    await vi.advanceTimersByTimeAsync(0);
+    // A poll alone holds nothing for the bot's own host: the app shows that card itself.
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // Words the host refused are ahead of the app: the request is known at once, by its id.
+    const changed = vi.fn();
+    const off = watchBotTalkWaiting(ref, changed);
+    beginBotTalkHostRead(ref)(here, true);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(readBotTalkWaiting(ref)).toEqual({ kind: "question", id: "ask-here", asker: null });
+    expect(readBotTalkWaitingIds(ref)).toEqual(["ask-here"]);
+    // The host still names it: it stays. Once the host names nothing, it is gone.
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)?.id).toBe("ask-here");
+    answer = async () => ({ waiting: null });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    off();
+  });
+
+  it("lets go of a linked request the moment this app sees it answered", async () => {
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: there });
+    cleanups.push(followBotTalkHostWait(ref, () => answer()));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    const resolved = (threadId: string, pending: string[]) =>
+      noteBotTalkRequestsResolved({
+        environmentId: "env-2",
+        threadId,
+        pendingRequestIds: pending,
+        unansweredRequestIds: [],
+      } as never);
+    // Another chat there, and the asking chat while the request still waits, change nothing.
+    resolved("thread-other", []);
+    resolved("thread-there", ["req-there"]);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // A read of the host is out as the card is answered in this app: the card is gone at once,
+    // and what the host says of it, then or later, is older than the answer.
+    const slow = beginBotTalkHostRead(ref);
+    resolved("thread-there", []);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    slow(there);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // Another request there is news.
+    answer = async () => ({
+      waiting: { ...there, request: { ...there.request, id: "req-next" } },
+    });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-next");
+  });
+
+  it("asks the host at once when the wait on an answer is about to give up", async () => {
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
+    const read = vi.fn(() => answer());
+    cleanups.push(followBotTalkHostWait(ref, read));
+    await vi.advanceTimersByTimeAsync(0);
+    answer = async () => ({ waiting: there });
+    await askBotTalkHost(ref);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // A host that does not answer is not waited on for long.
+    answer = () => new Promise(() => {});
+    let asked = false;
+    void askBotTalkHost(ref).then(() => (asked = true));
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_ASK_MS);
+    expect(asked).toBe(true);
+  });
+
   it("stops asking a host too old to say", async () => {
     const read = vi.fn(async () => undefined);
     cleanups.push(followBotTalkHostWait(ref, read));
@@ -278,6 +438,24 @@ describe("botTalkRefusal", () => {
     });
   });
 
+  it("names a chat two machines away, and the task on the machine between", () => {
+    const via = { environmentId: "env-2", threadId: "task-there", label: "Studio" };
+    expect(
+      botTalkRefusal(
+        {
+          error: "request_waiting",
+          detail: "question",
+          request: { id: "ask-far", environmentId: "env-3", threadId: "far", label: "Lab", via },
+        },
+        ref,
+      ),
+    ).toEqual({
+      kind: "question",
+      id: "ask-far",
+      asker: { environmentId: "env-3", threadId: "far", label: "Lab", via },
+    });
+  });
+
   it("takes a host too old to name the request, and one that could not tell", () => {
     expect(botTalkRefusal({ error: "request_waiting", detail: "question" }, ref)).toEqual({
       kind: "question",
@@ -322,6 +500,23 @@ describe("botTalkReply with run ids", () => {
       answer(5, "Routine report", { runId: "run-3" }),
     ];
     expect(reply(items, routine, baseline)).toBe("All green.");
+  });
+
+  it("speaks its own run's answer though the routine that started since waits on a card", () => {
+    const routine = shell({ runId: "run-3", active: true, approvals: true });
+    const items = [
+      sent,
+      own(3, "All green."),
+      item(4, { type: "user_message", text: "routine", runId: "run-3" }),
+    ];
+    expect(reply(items, routine, baseline)).toBe("All green.");
+    // Until its own run's record says it ended, the card may be that run's: keep waiting.
+    expect(reply(items, routine, baseline, [{ id: "run-3", status: "running" }])).toBe(undefined);
+  });
+
+  it("waits while its own run waits on a card", () => {
+    const waiting = shell({ runId: "run-2", status: "waiting", active: true, approvals: true });
+    expect(reply([sent, own(3, "I'll check that.")], waiting, baseline)).toBe(undefined);
   });
 
   it("never speaks a failed run's progress note once a routine has started since", () => {
@@ -674,6 +869,63 @@ describe("followBotTalkReply", () => {
     expect(settled).toBe(true);
     // Nothing more is reported of a wait that already gave up.
     expect(wait.progress).toEqual(["working"]);
+  });
+
+  it("asks what waits out of sight before it gives up, and waits on a request raised since", async () => {
+    const source = chat([sent], shell({ active: true }));
+    // A linked machine's request reaches the chat only when its host is asked.
+    let raised = false;
+    const recheck = vi.fn(async () => {
+      if (raised) source.wait("approval");
+    });
+    const progress: string[] = [];
+    let outcome: VoiceRelayOutcome | null | undefined;
+    void followBotTalkReply(
+      { ...source, recheck },
+      baseline,
+      new AbortController().signal,
+      (next) => progress.push(next),
+    ).then((result) => (outcome = result));
+    raised = true;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    // The cutoff asked, heard of the request, and did not say the bot still works.
+    expect(recheck).toHaveBeenCalledTimes(1);
+    expect(outcome).toBeUndefined();
+    expect(progress).toEqual(["working", "approval"]);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(outcome).toBeUndefined();
+    // Answered: the bot's time was already up, so it is asked again and the wait ends.
+    raised = false;
+    source.wait(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recheck).toHaveBeenCalledTimes(2);
+    expect(outcome?.kind).toBe("timeout");
+  });
+
+  it("gives up as before when asking fails, and not at all once the run ended meanwhile", async () => {
+    const source = chat([sent], shell({ active: true }));
+    let outcome: VoiceRelayOutcome | null | undefined;
+    const follow = (recheck: () => Promise<void>) =>
+      void followBotTalkReply({ ...source, recheck }, baseline, new AbortController().signal).then(
+        (result) => (outcome = result),
+      );
+    follow(() => Promise.reject(new Error("offline")));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(outcome?.kind).toBe("timeout");
+
+    outcome = undefined;
+    const ended = chat([sent], shell({ active: true }));
+    void followBotTalkReply(
+      {
+        ...ended,
+        recheck: async () =>
+          ended.set([sent, own(3, "Done.", { phase: "final_answer" })], shell({})),
+      },
+      baseline,
+      new AbortController().signal,
+    ).then((result) => (outcome = result));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(outcome).toEqual({ kind: "reply", text: "Done." });
   });
 
   it("stops the clock while a subagent's card waits, and runs it on from there after", async () => {

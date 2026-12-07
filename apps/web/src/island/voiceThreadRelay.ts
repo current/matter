@@ -31,6 +31,15 @@ export interface VoiceRelayRequest {
     readonly threadId: string;
     /** A linked machine's name, as the agent's host calls it. */
     readonly label?: string;
+    /**
+     * Set when that chat is further than one link from the agent's host: the agent's task on
+     * the machine between, which holds the link on to it.
+     */
+    readonly via?: {
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly label?: string | undefined;
+    };
   } | null;
 }
 

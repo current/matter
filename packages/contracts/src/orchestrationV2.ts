@@ -905,6 +905,11 @@ export const OrchestrationV2Run = Schema.Struct({
   status: OrchestrationV2RunStatus,
   queuePosition: Schema.optional(Schema.NullOr(PositiveInt)),
   queueHeld: Schema.optional(Schema.Boolean),
+  /**
+   * Held for a spoken bot message alone, until its sender has read the bot's linked tasks: the
+   * hold neither spreads to messages queued after it nor lifts when the user sends one.
+   */
+  voiceHold: Schema.optional(Schema.Literal(true)),
   /** The sender asked for a separate turn; it is not an ordering barrier for a later auto send. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
@@ -3786,7 +3791,15 @@ export const OrchestrationV2Command = Schema.Union([
      * it read as clear; any other one refuses the message too.
      */
     refuseWhileRequestPending: Schema.optional(
-      Schema.Struct({ clearedRemoteTaskIds: Schema.Array(NodeId) }),
+      Schema.Struct({
+        clearedRemoteTaskIds: Schema.Array(NodeId),
+        /**
+         * Commits the message as a held queued run (`voiceHold`) instead of starting its turn:
+         * the sender reads the linked tasks again after this commit, then sends the run on
+         * (`queued-run.start` with `only`, or a steer) or cancels it.
+         */
+        hold: Schema.optional(Schema.Literal(true)),
+      }),
     ),
     delegatedCompletion: Schema.optional(
       Schema.Struct({
@@ -3870,6 +3883,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     runId: RunId,
+    /** Lifts this run's hold alone; without it every held run of the queue is released. */
+    only: Schema.optional(Schema.Literal(true)),
   }),
   Schema.Struct({
     type: Schema.Literal("queued-run.reorder"),

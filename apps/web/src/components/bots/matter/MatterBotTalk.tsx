@@ -90,8 +90,9 @@ export function useMatterBotTalk(
         // The bot's host knows of a request before this client does, and of its subagents'.
         const refusal = matterBotVoiceRefusal(error);
         if (refusal === null) throw error;
-        // A request on a linked machine shows nowhere in this app: Talk holds what the host said.
-        hostSaid(refusal);
+        // The host knows of it before this app shows its card, and one on a linked machine shows
+        // nowhere here: Talk holds what the host said, so Show leads to it at once.
+        hostSaid(refusal, true);
         return { refused: botTalkRefusal(refusal, ref) };
       }
       // The host took the words, so nothing waits on a linked machine.

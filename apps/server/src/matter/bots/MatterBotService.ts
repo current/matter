@@ -177,7 +177,16 @@ const make = Effect.gen(function* () {
     const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
       Effect.mapError(threadError),
     );
-    const waiting = requestWaitingIn(threadId, family.threads);
+    const owned = ownedThreadIds(threadId, family.threads);
+    // Each request by the run that raised it; unreadable, the chats' summaries stand in.
+    const requests = yield* threads
+      .readPendingRequests([...owned])
+      .pipe(Effect.orElseSucceed(() => undefined));
+    const waiting = requestWaitingIn(
+      threadId,
+      family.threads,
+      requests === undefined ? {} : { requests },
+    );
     if (waiting) {
       return {
         refusal: new MatterBotError({
@@ -190,7 +199,7 @@ const make = Effect.gen(function* () {
     // A task delegated to another machine asks there. That machine is read now; one that does
     // not answer, or cannot say, is not assumed clear: the words are refused, since sending them
     // past a card nobody here can see is the one thing Talk must never do, and typing still works.
-    const linked = yield* linkedRequests(ownedThreadIds(threadId, family.threads));
+    const linked = yield* linkedRequests(owned);
     if (linked.waiting) {
       return {
         refusal: new MatterBotError({
@@ -198,9 +207,19 @@ const make = Effect.gen(function* () {
           waitingOn: linked.waiting.kind,
           request: {
             id: linked.waiting.requestId,
-            environmentId: linked.waiting.environmentId,
+            environmentId: (linked.waiting.asker ?? linked.waiting).environmentId,
             threadId: linked.waiting.askingThreadId,
-            label: linked.waiting.label,
+            label: (linked.waiting.asker ?? linked.waiting).label,
+            // Further than one link away: the task between, whose machine links on to it.
+            ...(linked.waiting.asker === undefined
+              ? {}
+              : {
+                  via: {
+                    environmentId: linked.waiting.environmentId,
+                    threadId: linked.waiting.threadId,
+                    label: linked.waiting.label,
+                  },
+                }),
           },
         }),
       };
@@ -261,6 +280,9 @@ const make = Effect.gen(function* () {
     const wait = voice ? yield* voiceWait(id, threadId, voice.linkedRequests) : undefined;
     if (wait?.refusal) return yield* wait.refusal;
     const clearedRemoteTaskIds = wait?.clearedRemoteTaskIds;
+    // A linked machine cannot be read in the commit, so with tasks open there the words commit
+    // held, starting no turn, and those machines are read again after it (below).
+    const hold = clearedRemoteTaskIds !== undefined && clearedRemoteTaskIds.length > 0;
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
@@ -268,7 +290,12 @@ const make = Effect.gen(function* () {
         // raised since still refuses it, and so does a linked task that was not read as clear.
         ...(clearedRemoteTaskIds === undefined
           ? {}
-          : { refuseWhileRequestPending: { clearedRemoteTaskIds } }),
+          : {
+              refuseWhileRequestPending: {
+                clearedRemoteTaskIds,
+                ...(hold ? { hold: true as const } : {}),
+              },
+            }),
         threadId,
         projectId: shell.projectId,
         modelSelection: modelFor(bot),
@@ -308,10 +335,41 @@ const make = Effect.gen(function* () {
               });
         }),
       );
+    let delivery = sent.delivery;
+    if (voice !== undefined && hold) {
+      // The words are in the chat as of that commit, and no turn has them yet. Whatever a linked
+      // task asked up to then still waits now or was answered on its card, so a read begun after
+      // the commit sees every request the words must not pass. No clock of another machine is
+      // compared: anything that waits at this read keeps the words back.
+      const settle = (send: boolean) =>
+        threads.settleHeldMessage({ threadId, runId: sent.run.id, commandId, send });
+      const after = yield* voiceWait(id, threadId, voice.linkedRequests).pipe(
+        // The read itself failing says nothing is known to be clear.
+        Effect.catch((cause) =>
+          Effect.succeed({ refusal: cause, clearedRemoteTaskIds: undefined }),
+        ),
+      );
+      if (after.refusal) {
+        // Taken back out of the chat: Not sent. One that left the hold another way meanwhile
+        // (sent from the chat's queue by hand) is sent, and is reported so.
+        const takenBack = yield* settle(false).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        if (takenBack) return yield* after.refusal;
+      } else {
+        delivery = yield* settle(true).pipe(
+          Effect.map((settled) => (settled === "cancelled" ? delivery : settled)),
+          // It could not be sent on: it leaves the chat rather than wait there unseen.
+          Effect.tapError(() => settle(false).pipe(Effect.ignore)),
+          Effect.mapError(threadError),
+        );
+      }
+    }
     // Typed as the contract's result, where the id is optional, so other callers' fakes still fit.
     const result: MatterBotMessageResult = {
       threadId,
-      delivery: sent.delivery,
+      delivery,
       messageId: sent.message.id,
     };
     return result;

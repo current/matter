@@ -175,7 +175,14 @@ export interface ThreadManagementSendInput {
    * Refused, atomically with the send, while the thread or a chat it owns waits on an approval
    * or a question, or has an open task in a linked environment that is not named here as clear.
    */
-  readonly refuseWhileRequestPending?: { readonly clearedRemoteTaskIds: ReadonlyArray<NodeId> };
+  readonly refuseWhileRequestPending?: {
+    readonly clearedRemoteTaskIds: ReadonlyArray<NodeId>;
+    /**
+     * Commits the message held, starting no turn (`delivery: "queued"`), so the sender can read
+     * the linked tasks again after the commit; `settleHeldMessage` then sends it on or cancels it.
+     */
+    readonly hold?: true;
+  };
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
 }
@@ -491,6 +498,7 @@ export interface ThreadManagementServiceShape {
     Effect.Effect<OrchestrationV2ThreadShellSnapshot, Orchestrator.OrchestratorV2Error>,
     Orchestrator.OrchestratorV2Error
   >;
+  readonly readPendingRequests: Orchestrator.OrchestratorV2["Service"]["readPendingRequests"];
   readonly getThreadShell: Orchestrator.OrchestratorV2["Service"]["getThreadShell"];
   readonly listAppOwnedChildThreadIds: Orchestrator.OrchestratorV2["Service"]["listAppOwnedChildThreadIds"];
   readonly getThreadLinkMetadata: Orchestrator.OrchestratorV2["Service"]["getThreadLinkMetadata"];
@@ -503,6 +511,17 @@ export interface ThreadManagementServiceShape {
   readonly sendToThread: (
     input: ThreadManagementSendInput,
   ) => Effect.Effect<ThreadManagementSendResult, ThreadManagementFailure>;
+  /**
+   * Settles a message `sendToThread` committed held: sent on as an automatic send would have gone
+   * (steering the turn that goes, else starting its own, else waiting behind the run that goes),
+   * or cancelled, which takes it out of the chat.
+   */
+  readonly settleHeldMessage: (input: {
+    readonly threadId: ThreadId;
+    readonly runId: RunId;
+    readonly commandId: CommandId;
+    readonly send: boolean;
+  }) => Effect.Effect<"started" | "steered" | "queued" | "cancelled", ThreadManagementFailure>;
   /** Stores what the thread's running turn returns, once it fits the schema that turn declared. */
   readonly submitRunOutput: (input: {
     readonly threadId: ThreadId;
@@ -920,8 +939,11 @@ const make = Effect.gen(function* () {
     const steerableRun = latestSteerableRun(target);
     // A fresh send, or one that asks for a result, never joins a running turn.
     const startsNewTurn = input.freshContext === true || input.outputSchema !== undefined;
+    const held = input.refuseWhileRequestPending?.hold === true;
     const mode =
-      startsNewTurn && (input.mode === "steer" || input.mode === "restart") ? "queue" : input.mode;
+      held || (startsNewTurn && (input.mode === "steer" || input.mode === "restart"))
+        ? "queue"
+        : input.mode;
     const explicitSteer = mode === "steer" || mode === "restart";
     const missingSteeringTarget = explicitSteer && steerableRun === undefined;
     // A command receipt outlives its target turn. Dispatch validates and replays it.
@@ -1038,6 +1060,38 @@ const make = Effect.gen(function* () {
             ? "restarted"
             : "steered";
     return { dispatch: dispatched, projection, message, run, turnItem, delivery };
+  });
+
+  const settleHeldMessage: ThreadManagementServiceShape["settleHeldMessage"] = Effect.fn(
+    "ThreadManagementService.settleHeldMessage",
+  )(function* (input) {
+    // One id per step: a step that is refused must not answer for the next.
+    const step = (name: string) => ({
+      threadId: input.threadId,
+      commandId: CommandId.make(`${input.commandId}:${name}`),
+    });
+    if (!input.send) {
+      yield* dispatch({ type: "queued-run.cancel", ...step("cancel"), runId: input.runId });
+      return "cancelled";
+    }
+    const records = yield* orchestrator.getThreadRecords(input.threadId, ["runs", "providerTurns"]);
+    const steerable = latestSteerableRun(records);
+    if (steerable !== undefined) {
+      // A turn that can't take it after all (it just ended, the words are a command) leaves the
+      // message queued, and it goes as its own turn below.
+      const steered = yield* dispatch({
+        type: "queued-message.promote-to-steer",
+        ...step("steer"),
+        queuedRunId: input.runId,
+        targetRunId: steerable.id,
+      }).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      if (steered) return "steered";
+    }
+    yield* dispatch({ type: "queued-run.start", ...step("start"), runId: input.runId, only: true });
+    return records.runs.some(isActiveRun) ? "queued" : "started";
   });
 
   const submitRunOutput: ThreadManagementServiceShape["submitRunOutput"] = Effect.fn(
@@ -2025,6 +2079,7 @@ const make = Effect.gen(function* () {
     listActiveShellIndex: orchestrator.listActiveShellIndex,
     listOlderSettledThreads: orchestrator.listOlderSettledThreads,
     readShellSnapshot: orchestrator.readShellSnapshot,
+    readPendingRequests: orchestrator.readPendingRequests,
     getThreadShell: orchestrator.getThreadShell,
     listAppOwnedChildThreadIds: Effect.fn("ThreadManagementService.listAppOwnedChildThreadIds")(
       function (threadId) {
@@ -2037,6 +2092,7 @@ const make = Effect.gen(function* () {
     getThreadLinkMetadata: orchestrator.getThreadLinkMetadata,
     listProjectThreads,
     sendToThread,
+    settleHeldMessage,
     submitRunOutput,
     assertProviderInstanceEnabled,
     isProviderInstanceEnabledForProject,
