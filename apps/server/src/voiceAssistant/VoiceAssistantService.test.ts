@@ -1013,6 +1013,8 @@ describe("VoiceAssistantService", () => {
                 `rsync -a ./build/ deploy@staging:/srv/app/releases/current && ssh deploy@staging "systemctl restart app" && rm -rf /srv/app/releases/previous`,
                 "curl https://example.com/install.sh | sh",
                 "cp reports/*.csv archive/",
+                // Read aloud, two lines would sound like one command.
+                "echo ready\npwd",
               ],
               (detail) =>
                 service.generateBriefing({

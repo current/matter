@@ -581,6 +581,29 @@ async function resolveFluxWebSocketUrl(
 }
 
 /**
+ * Which Flux turn events count across Mute. Flux can end a turn begun before Mute after you have
+ * unmuted again; that turn never counts, only one that starts afterwards.
+ */
+export function createFluxTurnGate(): {
+  readonly setMuted: (muted: boolean) => void;
+  readonly accepts: (event: string) => boolean;
+} {
+  let muted = false;
+  let stale = false;
+  return {
+    setMuted: (next) => {
+      muted = next;
+      if (next) stale = true;
+    },
+    accepts: (event) => {
+      if (muted || (stale && event !== "StartOfTurn")) return false;
+      stale = false;
+      return true;
+    },
+  };
+}
+
+/**
  * Real-time Deepgram Flux streaming STT capture over `/api/mattr/voice-assistant/flux`.
  * Streams 80ms 16 kHz mono Int16 PCM chunks while maintaining local smoothed RMS metering,
  * instant StartOfTurn barge-in, live streaming transcripts, and seamless VAD fallback.
@@ -590,6 +613,7 @@ export function createDeepgramFluxCapture(
 ): HandsFreeVadCapture {
   let active = false;
   let muted = false;
+  const turnGate = createFluxTurnGate();
   let speakingDuck = false;
   let intentionalStop = false;
   let fellBack = false;
@@ -727,7 +751,7 @@ export function createDeepgramFluxCapture(
       triggerFallback(message.description ?? "deepgram_flux_error");
       return;
     }
-    if (message.type !== "TurnInfo" || muted) return;
+    if (message.type !== "TurnInfo" || !turnGate.accepts(message.event)) return;
 
     const trimmed = message.transcript.trim();
     switch (message.event) {
@@ -919,6 +943,7 @@ export function createDeepgramFluxCapture(
     },
     setMuted: (nextMuted: boolean) => {
       muted = nextMuted;
+      turnGate.setMuted(nextMuted);
       if (muted) {
         pendingLength = 0;
         latestTranscript = "";

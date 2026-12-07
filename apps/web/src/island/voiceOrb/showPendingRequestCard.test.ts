@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  SHOW_REQUEST_CARD_REST_MS,
   SHOW_REQUEST_CARD_SETTLE_MS,
   SHOW_REQUEST_CARD_WAIT_MS,
   showRequestCard,
@@ -9,9 +10,9 @@ import {
 type CardState = "unmounted" | "far" | "on-screen";
 
 /** A chat whose card the test moves about, as the timeline does when scrolled far from it. */
-function chat(initial: CardState, options: { atEnd?: boolean } = {}) {
+function chat(initial: CardState, options: { atEnd?: boolean; noButton?: boolean } = {}) {
   const watchers = new Set<() => void>();
-  const state = { card: initial, scrolls: 0, revealed: 0 };
+  const state = { card: initial, scrolls: 0, jumps: 0, revealed: 0 };
   const changed = () => {
     for (const watcher of Array.from(watchers)) watcher();
   };
@@ -26,8 +27,11 @@ function chat(initial: CardState, options: { atEnd?: boolean } = {}) {
     findCard: () => (state.card === "unmounted" ? null : "card"),
     onScreen: () => state.card === "on-screen",
     scrollToEnd: () => {
+      if (!options.atEnd && !options.noButton) state.scrolls += 1;
+    },
+    jumpToEnd: () => {
       if (options.atEnd) return false;
-      state.scrolls += 1;
+      state.jumps += 1;
       return true;
     },
     reveal: () => {
@@ -60,10 +64,11 @@ describe("showRequestCard", () => {
     showRequestCard(page);
     expect(page.state).toMatchObject({ scrolls: 1, revealed: 0 });
     // A long chat takes its time to scroll; rows that aren't the card render on the way.
-    vi.advanceTimersByTime(1500);
-    page.move();
-    vi.advanceTimersByTime(1000);
-    expect(page.state.revealed).toBe(0);
+    for (let i = 0; i < 12; i += 1) {
+      vi.advanceTimersByTime(200);
+      page.move();
+    }
+    expect(page.state).toMatchObject({ jumps: 0, revealed: 0 });
     // The card renders below the fold first, then scrolls on screen.
     page.move("far");
     vi.advanceTimersByTime(SHOW_REQUEST_CARD_SETTLE_MS * 2);
@@ -104,8 +109,33 @@ describe("showRequestCard", () => {
   it("reveals the card as it stands when the chat has no further to go", () => {
     const page = chat("far", { atEnd: true });
     showRequestCard(page);
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_REST_MS);
     expect(page.state.revealed).toBe(1);
     expect(page.watchers.size).toBe(0);
+  });
+
+  it("goes to the end itself when the chat offers no way there, as during Find", () => {
+    const page = chat("unmounted", { noButton: true });
+    showRequestCard(page);
+    expect(page.state).toMatchObject({ scrolls: 0, jumps: 0 });
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_REST_MS);
+    expect(page.state.jumps).toBe(1);
+    // The rows at the end render, the card among them.
+    page.move("on-screen");
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_SETTLE_MS);
+    expect(page.state.revealed).toBe(1);
+    expect(page.watchers.size).toBe(0);
+  });
+
+  it("goes on to the end when the chat's own scroll stops short of the card", () => {
+    const page = chat("unmounted");
+    showRequestCard(page);
+    page.move();
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_REST_MS);
+    expect(page.state).toMatchObject({ scrolls: 1, jumps: 1, revealed: 0 });
+    page.move("far");
+    vi.advanceTimersByTime(SHOW_REQUEST_CARD_REST_MS);
+    expect(page.state.revealed).toBe(1);
   });
 
   it("gives up when the card never renders, and still reveals one that never came on screen", () => {

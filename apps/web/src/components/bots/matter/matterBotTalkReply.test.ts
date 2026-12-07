@@ -331,9 +331,16 @@ describe("followBotTalkReply", () => {
   });
 
   it("stops waiting on a reply whose stream stalled after the run ended", async () => {
-    const source = chat([sent, own(3, "All gr", { streaming: true })], shell({}));
+    const stalled = own(3, "All gr", { streaming: true });
+    const source = chat([sent, stalled], shell({}));
     const wait = follow(source);
-    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS);
+    // Another run writing into the chat meanwhile doesn't keep the wait for this reply open.
+    for (let position = 4; position < 8; position += 1) {
+      await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS / 4 - 1);
+      source.set([...source.read().items, answer(position, "routine", { runId: "run-3" })]);
+    }
+    expect(wait.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(4);
     expect(wait.outcome()).toEqual({ kind: "missing", stopped: false });
   });
 

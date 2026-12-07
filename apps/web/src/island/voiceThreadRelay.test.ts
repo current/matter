@@ -664,6 +664,140 @@ describe("voice thread relay (a bot's Talk)", () => {
     clock.mockRestore();
   });
 
+  /** A bridge whose microphone and transcripts the test drives by hand. */
+  function handMic(input: {
+    spoken: VoiceSpeakRequest[];
+    executeClientAction: () => void;
+    workspace: VoiceWorkspaceContext;
+    player?: ReturnType<typeof heldPlayer>["player"];
+  }) {
+    const hand: {
+      mic: { onSpeechStart: () => void; onUtterance: (pcm: Float32Array, rate: 16000) => void };
+      transcribed: Array<(text: string) => void>;
+    } = { mic: { onSpeechStart: () => {}, onUtterance: () => {} }, transcribed: [] };
+    registerHostBridge({
+      getWorkspaceContext: () => input.workspace,
+      executeClientAction: input.executeClientAction,
+      transcribePcm: () => new Promise<string>((resolve) => hand.transcribed.push(resolve)),
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      canTranscribe: () => true,
+      createTtsPlayer: () =>
+        input.player ?? {
+          speak: async (request) => {
+            input.spoken.push(request);
+            return "ended";
+          },
+          stop: vi.fn(),
+          isSpeaking: () => false,
+        },
+      createVadCapture: (options) => {
+        hand.mic = options;
+        let active = false;
+        return {
+          start: async () => {
+            active = true;
+          },
+          stop: () => {
+            active = false;
+          },
+          setMuted: vi.fn(),
+          setSpeakingDuck: vi.fn(),
+          isActive: () => active,
+        };
+      },
+    });
+    return hand;
+  }
+  const clip = () => new Float32Array(16000).fill(0.3, 3200);
+
+  it("doesn't let words you start next lend their moment to ones said over the briefing", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    const held = heldPlayer(spoken);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    const hand = handMic({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      player: held.player,
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    // "Approve" is said over the briefing's last words, and its text is slow to come back.
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000);
+    held.end();
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+    // Well after the cue you start saying "wait": that is a new utterance, with its own moment.
+    clock.mockReturnValue(5_000);
+    hand.mic.onSpeechStart();
+    hand.transcribed[0]!("approve");
+    await settle();
+    expect(executeClientAction).not.toHaveBeenCalled();
+    clock.mockRestore();
+  });
+
+  it("leaves a request of more than one line to its card", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    const script = "echo ready\npwd";
+    connect({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot", script)] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    // Read with its line break as a space, the two commands would sound like one.
+    for (const detail of [script, "echo ready pwd"]) {
+      submitQuickBriefing(
+        { ...approvalBriefing, detail },
+        { environmentId: "env-1", threadId: "bot-thread", requestId: "req-bot" },
+      );
+      await settle();
+      expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+      await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+      expect(executeClientAction).not.toHaveBeenCalled();
+    }
+    expect(spoken[0]?.text).toBe("Rex needs approval. Approve or decline it in the chat.");
+  });
+
+  it("still reads out a request that arrived while muted words were being transcribed", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({
+      spoken,
+      executeClientAction: vi.fn(),
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000);
+    // The request comes in while those words are transcribed; its briefing waits its turn.
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(spoken).toEqual([]);
+    toggleVoiceAssistantMute();
+    hand.transcribed[0]!("how is it going");
+    await settle();
+    expect(spoken.at(-1)?.text).toContain("Rex needs approval");
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+  });
+
   it("reads out a request that arrived while it was telling you to use the chat", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     const held = heldPlayer(spoken);

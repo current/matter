@@ -1156,7 +1156,11 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
       };
     }
     const detail = said || "run a command";
-    if (req.talk && speechLeftOut(req.detail ?? "", detail)) {
+    // Read aloud, a line break is a pause at most: two commands would sound like one.
+    if (
+      req.talk &&
+      (/[\r\n]/.test((req.detail ?? "").trim()) || speechLeftOut(req.detail ?? "", detail))
+    ) {
       // What was cut can change what is being approved, so this one is answered on its card.
       return {
         spokenText: `Heads up: ${threadName} wants permission to ${detail}, and there is more on its card. Approve or decline it in the chat.`,
