@@ -1138,16 +1138,25 @@ export function confirmsSpokenInterruption(text: string, speaking = ""): boolean
   return !echoesSpeech(text, speaking);
 }
 
-/** The text last said aloud, for telling its echo from someone speaking over it. */
+/** The text being said aloud, for telling its echo from someone speaking over it. */
 let spokenAloud = "";
 /** When that speech stopped (epoch ms): Flux can finish an echo's text only after it. */
 let spokenAloudEndedAt = 0;
-/** How long the words of speech that ended still count as its echo, as the next speech starts. */
+/** What was said just before, whose echo may trail into the next speech, until `echoCarryUntil`. */
+let spokenBefore = "";
+let echoCarryUntil = 0;
+/** How long speech that ended still counts as echo, from when it ended. */
 const ECHO_CARRY_MS = 3_000;
 
-/** The text about to be said aloud, after what was said just before, whose echo may trail. */
 function startSpeakingAloud(text: string): void {
-  spokenAloud = Date.now() - spokenAloudEndedAt < ECHO_CARRY_MS ? `${spokenAloud} ${text}` : text;
+  spokenBefore = spokenAloud;
+  echoCarryUntil = spokenAloudEndedAt + ECHO_CARRY_MS;
+  spokenAloud = text;
+}
+
+/** What words heard now may be the echo of. */
+function echoSource(): string {
+  return Date.now() < echoCarryUntil ? `${spokenBefore} ${spokenAloud}` : spokenAloud;
 }
 
 const SUSTAINED_SPEECH_MS = 420;
@@ -2149,7 +2158,7 @@ async function startHandsFree(): Promise<void> {
     onLiveTranscript: (transcript) => {
       if (!state.handsFreeActive || state.muted) return;
       if (replyGuardActive()) {
-        if (!confirmsSpokenInterruption(transcript, spokenAloud)) {
+        if (!confirmsSpokenInterruption(transcript, echoSource())) {
           if (transcript.trim()) holdReply(FALSE_INTERRUPTION_MS);
           return;
         }
@@ -2168,12 +2177,12 @@ async function startHandsFree(): Promise<void> {
       if (!state.handsFreeActive || state.muted) return;
       const trimmed = transcript.trim();
       if (replyGuardActive()) {
-        if (!confirmsSpokenInterruption(trimmed, spokenAloud)) {
+        if (!confirmsSpokenInterruption(trimmed, echoSource())) {
           releaseReplyHold();
           return;
         }
         bargeInVoiceAssistant();
-      } else if (startedAt < spokenAloudEndedAt && echoesSpeech(trimmed, spokenAloud)) {
+      } else if (startedAt < spokenAloudEndedAt && echoesSpeech(trimmed, echoSource())) {
         // Begun while the reply was spoken, and all of it the reply's words: its echo, whose
         // text came only after the reply ended.
         emit({ phase: "listening", statusLabel: null, liveTranscript: "" });
@@ -2976,6 +2985,8 @@ export function resetVoiceAssistantStoreForTests(): void {
   userSpeaking = false;
   spokenAloud = "";
   spokenAloudEndedAt = 0;
+  spokenBefore = "";
+  echoCarryUntil = 0;
   turnStreamUnsupported = false;
   talkWatch?.off();
   talkWatch = null;
