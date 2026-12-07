@@ -1,6 +1,6 @@
 import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { OrchestrationV2AppThread, RunId } from "@t3tools/contracts";
+import type { MessageId, OrchestrationV2AppThread, RunId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -25,6 +25,7 @@ export const makeTurnContext = Effect.gen(function* () {
   return Effect.fn("MatterBot.turnContext")(function* (
     thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
     runId: RunId,
+    messageId?: MessageId,
   ) {
     if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) return [];
     const bot = ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId);
@@ -40,7 +41,19 @@ export const makeTurnContext = Effect.gen(function* () {
       if (rows.length === 0) return yield* new Store.MatterBotError({ reason: "limit" });
     }
     const paths = yield* store.listMemory(bot.id);
-    const journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
+    let journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
+    const upkeepPrefix = `matter-bot:${bot.id}:upkeep:`;
+    const upkeepSource = messageId?.startsWith(upkeepPrefix)
+      ? messageId.slice(upkeepPrefix.length)
+      : undefined;
+    if (upkeepSource !== undefined && sql) {
+      // A queued upkeep can start after the next UTC day's journal already exists.
+      const [source] = yield* sql<{ stamp: string }>`
+        SELECT COALESCE(completed_at, requested_at) AS stamp FROM orchestration_v2_projection_runs
+        WHERE run_id = ${upkeepSource}
+      `.pipe(Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })));
+      if (source) journal = `journal/${source.stamp.slice(0, 10)}.md`;
+    }
     const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
     const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
     const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
@@ -50,7 +63,14 @@ export const makeTurnContext = Effect.gen(function* () {
       clip(identity, 1800),
       clip(memory, 4400),
       clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150),
-      clip(recent, 1750, true),
+      ...(journal
+        ? [
+            upkeepSource !== undefined
+              ? `Read the journal for this upkeep with matter_bot_memory_read: ${journal}`
+              : journal,
+            clip(recent, 1750, true),
+          ]
+        : []),
       "</matter_bot>",
     ].join("\n");
     return [{ key: `matter_bot_${bot.id}`, text }];

@@ -66,7 +66,8 @@ export const MatterBotsToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_memory_read", {
     ...shared,
-    description: "Read a Markdown file in your own bot's memory. Use its sha256 when saving edits.",
+    description:
+      "Read a Markdown file in your own bot's memory. Daily journals use journal/YYYY-MM-DD.md (UTC). Use the file's sha256 when saving edits.",
     parameters: Schema.Struct({ path: TrimmedNonEmptyString }),
     success: Schema.Struct({ file: MatterBotMemoryFile, content: Schema.String }),
   })
