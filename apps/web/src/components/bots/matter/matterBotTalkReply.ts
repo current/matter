@@ -4,12 +4,13 @@ import {
   type PendingThreadRequests,
   type ThreadRequestsResolved,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type {
-  MatterBotActivity,
-  MatterBotVoiceRefusal,
-  MatterVoiceList,
-  OrchestrationV2ProjectedTurnItem,
-  ScopedThreadRef,
+import {
+  MATTER_BOT_UPKEEP_PROMPT,
+  type MatterBotActivity,
+  type MatterBotVoiceRefusal,
+  type MatterVoiceList,
+  type OrchestrationV2ProjectedTurnItem,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
@@ -338,8 +339,8 @@ function raisedInRun(
 const UPKEEP_MESSAGE = /^matter-bot:[^:]+:upkeep:/;
 
 /**
- * Whether the run that goes in the bot's chat is its host's memory upkeep, with no message of
- * the user's steered into it. Its host declines whatever such a run asks approval for, so an
+ * Whether the run that goes in the bot's chat is its host's memory upkeep: its own message, as
+ * loaded, still says only what upkeep sends, and no message of the user's is steered into it. Its host declines whatever such a run asks approval for, so an
  * approval seen there is no card to answer. (Should a decline fail, the host still refuses the
  * words and names the request, and Talk holds that.)
  */
@@ -350,9 +351,15 @@ export function botTalkUpkeepRuns(
 ): boolean {
   const run = activeRunId === null ? undefined : runs?.find((entry) => entry.id === activeRunId);
   if (run === undefined || !UPKEEP_MESSAGE.test(run.userMessageId)) return false;
-  return !items.some(
-    ({ item }) =>
-      item.type === "user_message" && item.runId === run.id && item.messageId !== run.userMessageId,
+  const messages = items.filter(
+    ({ item }) => item.type === "user_message" && item.runId === run.id,
+  );
+  const [own] = messages;
+  return (
+    messages.length === 1 &&
+    own?.item.type === "user_message" &&
+    own.item.messageId === run.userMessageId &&
+    own.item.text === MATTER_BOT_UPKEEP_PROMPT
   );
 }
 

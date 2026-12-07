@@ -1,4 +1,7 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import {
+  MATTER_BOT_UPKEEP_PROMPT,
+  type OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";
@@ -337,11 +340,15 @@ describe("botTalkUpkeepRuns", () => {
     { id: "run-ask", userMessageId: "matter-bot:bot-1:voice:abc" },
     { id: "run-upkeep", userMessageId: "matter-bot:bot-1:upkeep:run-ask" },
   ];
-  const message = (runId: string, messageId: string) =>
-    item(1, { type: "user_message", runId, messageId, text: "" });
-  it("is the run memory upkeep started, until anyone steers it", () => {
+  const message = (runId: string, messageId: string, text = MATTER_BOT_UPKEEP_PROMPT) =>
+    item(1, { type: "user_message", runId, messageId, text });
+  it("is the run memory upkeep started, until anyone steers or edits it", () => {
     const own = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask");
     expect(botTalkUpkeepRuns("run-upkeep", runs, [own])).toBe(true);
+    // Its message not loaded yet, or edited into other work while it queued: the user's.
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [])).toBe(false);
+    const edited = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask", "Deploy to prod.");
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [edited])).toBe(false);
     // A run someone asked for, no run, and a chat whose runs are not here yet.
     expect(botTalkUpkeepRuns("run-ask", runs, [])).toBe(false);
     expect(botTalkUpkeepRuns(null, runs, [])).toBe(false);
