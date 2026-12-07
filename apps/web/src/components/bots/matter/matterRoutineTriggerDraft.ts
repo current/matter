@@ -20,6 +20,9 @@ export interface MatterTriggerDraft {
   readonly jsonPath: string;
   readonly events: ReadonlySet<MatterRoutineEventType>;
   readonly projectOnly: boolean;
+  /** email.received filters; empty matches any mail. */
+  readonly emailFrom: string;
+  readonly emailSubject: string;
   readonly bearer: boolean;
   /** Write-only: empty keeps the token stored on the server. */
   readonly bearerSecret: string;
@@ -53,6 +56,11 @@ export const MATTER_EVENT_LABELS: ReadonlyArray<{
     label: msg`A pull request changes state`,
     hint: msg`Checks, review, draft or merge state of a pull request a chat tracks.`,
   },
+  {
+    type: "email.received",
+    label: msg`An email arrives`,
+    hint: msg`Mail to this bot's own inbox.`,
+  },
 ];
 
 export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDraft {
@@ -69,6 +77,8 @@ export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDra
       trigger?.type === "watch" && trigger.extract.kind === "json" ? trigger.extract.path : "",
     events: new Set(trigger?.type === "event" ? trigger.events : ["thread.completed"]),
     projectOnly: trigger?.type === "event" ? trigger.projectId !== null : false,
+    emailFrom: (trigger?.type === "event" && trigger.fromContains) || "",
+    emailSubject: (trigger?.type === "event" && trigger.subjectContains) || "",
     bearer: trigger?.type === "webhook" ? trigger.bearer : false,
     bearerSecret: "",
     replayProtection: trigger?.type === "webhook" ? trigger.replayProtection : true,
@@ -126,10 +136,15 @@ export function matterTriggerFromDraft(
     };
   }
   if (draft.kind === "event") {
+    const email = draft.events.has("email.received");
+    const from = email ? draft.emailFrom.trim() : "";
+    const subject = email ? draft.emailSubject.trim() : "";
     return {
       type: "event",
       events: [...draft.events],
       projectId: draft.projectOnly ? botProjectId : null,
+      ...(from ? { fromContains: from } : {}),
+      ...(subject ? { subjectContains: subject } : {}),
     };
   }
   if (scheduleType !== "webhook") return null;

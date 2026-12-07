@@ -359,10 +359,6 @@ const layerNativeBots = MatterBotService.layer.pipe(
     ),
   ),
 );
-// One instance, so the mail watcher runs once; HTTP routes and agent tools share it.
-const layerNativeBotEmail = MatterBotEmail.layer.pipe(
-  Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotStore.layer, MatterBotAddons.layer)),
-);
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
   Layer.provide(layerNativeBots),
   Layer.provide(
@@ -371,6 +367,28 @@ const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
       layerThreadManagementProvided,
       layerManagedProjectFoldersProvided,
       layerSecretRequestsProvided,
+    ),
+  ),
+);
+// One instance, so the event follower runs once; the mail watcher shares it.
+const layerMatterRoutineEventsProvided = MatterRoutineEvents.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerScheduledTaskProvided,
+      layerThreadManagementProvided,
+      layerNativeBots,
+      layerEventSink,
+    ),
+  ),
+);
+// One instance, so the mail watcher runs once; HTTP routes and agent tools share it.
+const layerNativeBotEmail = MatterBotEmail.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerNativeBots,
+      MatterBotStore.layer,
+      MatterBotAddons.layer,
+      layerMatterRoutineEventsProvided,
     ),
   ),
 );
@@ -473,16 +491,7 @@ export const layerProduction = Layer.mergeAll(
   layerThreadLaunchProvided,
   layerThreadImportProvided,
   layerScheduledTaskProvided,
-  MatterRoutineEvents.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        layerScheduledTaskProvided,
-        layerThreadManagementProvided,
-        layerNativeBots,
-        layerEventSink,
-      ),
-    ),
-  ),
+  layerMatterRoutineEventsProvided,
   layerWorkflowsProvided,
   layerThreadWorkspaceServiceProvided,
   layerSecretRequestsProvided,

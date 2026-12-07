@@ -22,6 +22,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as Service from "../MatterBotService.ts";
+import * as RoutineEvents from "../MatterRoutineEvents.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Api from "./AgentMailApi.ts";
 import { MatterBotEmailError } from "./AgentMailApi.ts";
@@ -32,6 +33,8 @@ const KEY_FILE = "matter-email-secrets.json";
 const CATCH_UP_OVERLAP_MS = 60 * 60 * 1000;
 const CATCH_UP_PAGES = 10;
 const MAX_TEXT = 12_000;
+/** An email routine's prompt gets this much of the body. */
+const EXCERPT = 500;
 
 const isEmailError = Schema.is(MatterBotEmailError);
 const storage = (cause: unknown) =>
@@ -122,6 +125,7 @@ export const make = Effect.gen(function* () {
   const bots = yield* Service.MatterBotService;
   const store = yield* Store.MatterBotStore;
   const addons = yield* Addons.AddonConfigService;
+  const routineEvents = yield* RoutineEvents.MatterRoutineEventBus;
   const keyFile = NodePath.join((yield* ServerConfig.ServerConfig).stateDir, KEY_FILE);
   const deliverLock = yield* Semaphore.make(1);
   const inboxLock = yield* Semaphore.make(1);
@@ -464,7 +468,7 @@ export const make = Effect.gen(function* () {
       );
       if (message.direction !== "received") return false;
       // The command id repeats for the same message, so a crash before the receipt below can't post twice.
-      yield* bots
+      const { threadId } = yield* bots
         .message(
           bot.id,
           emailDeliveryText(row.address, message, bot.grants.email === true),
@@ -472,6 +476,30 @@ export const make = Effect.gen(function* () {
           deliveryNonce(messageId),
         )
         .pipe(Effect.mapError(botError));
+      // Same key every time, so a replay after a crash is a duplicate delivery to each routine.
+      const excerpt = message.text.replace(/\s+/g, " ").trim();
+      yield* routineEvents.emit(
+        {
+          type: "email.received",
+          key: deliveryNonce(messageId),
+          threadId,
+          sourceThreadId: null,
+          projectId: null,
+          email: { from: message.from, subject: message.subject },
+          payload: {
+            bot: { id: bot.id, handle: bot.handle, name: bot.name },
+            inbox: row.address,
+            email: {
+              messageId: message.messageId,
+              from: message.from,
+              subject: message.subject || "(no subject)",
+              excerpt:
+                excerpt.length > EXCERPT ? `${excerpt.slice(0, EXCERPT)}…` : excerpt || "(empty)",
+            },
+          },
+        },
+        message.timestamp,
+      );
       yield* sql`INSERT OR IGNORE INTO matter_bot_email_delivered(message_id,bot_id,delivered_at) VALUES (${messageId},${bot.id},${new Date().toISOString()})`;
       yield* sql`UPDATE matter_bot_email_inboxes SET last_seen_at=${message.timestamp} WHERE inbox_id=${inboxId} AND (last_seen_at IS NULL OR last_seen_at<${message.timestamp})`;
       return true;

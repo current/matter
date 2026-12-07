@@ -8,6 +8,7 @@ import * as Config from "../../../config.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Service from "../MatterBotService.ts";
+import * as RoutineEvents from "../MatterRoutineEvents.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Api from "./AgentMailApi.ts";
 import * as Email from "./MatterBotEmailService.ts";
@@ -90,8 +91,12 @@ it.effect(
       const state = { inboxes: [] as Api.AgentMailInbox[], messages: [] as Api.AgentMailMessage[] };
       let bot = scout;
       const sends: { nonce: string; text: string; from: string }[] = [];
+      const emitted: RoutineEvents.MatterEvent[] = [];
       const deps = Layer.mergeAll(
         fakeApi(state),
+        Layer.mock(RoutineEvents.MatterRoutineEventBus)({
+          emit: (event) => Effect.sync(() => void emitted.push(event)),
+        }),
         Layer.mock(Service.MatterBotService)({
           message: (_id, text, from, nonce) =>
             Effect.sync(() => {
@@ -128,6 +133,20 @@ it.effect(
       expect(sends[0]!.text).toContain("Subject: Hello m1");
       expect(sends[0]!.text).toContain("notes.pdf (2 KB)");
       expect(sends[0]!.text).toContain("<email_body>\nBody of m1\n</email_body>");
+      // Each delivered mail also fires the bot's email routines, in the chat it went to.
+      expect(emitted).toHaveLength(2);
+      expect(emitted[0]).toMatchObject({
+        type: "email.received",
+        key: sends[0]!.nonce,
+        threadId: "main",
+        sourceThreadId: null,
+        email: { from: "Ada <ada@example.test>", subject: "Hello m1" },
+        payload: {
+          bot: { id: scout.id, handle: "scout" },
+          inbox: "scout@agentmail.to",
+          email: { from: "Ada <ada@example.test>", subject: "Hello m1", excerpt: "Body of m1" },
+        },
+      });
 
       // The live event for a message the catch-up already delivered changes nothing.
       yield* email.onFrame(
@@ -144,15 +163,17 @@ it.effect(
       const restarted = yield* start;
       expect(yield* restarted.catchUp()).toBe(0);
 
-      state.messages.push(mail("m3", at(9)));
+      // A fake AgentMail event that carries the whole message; a long body reaches the routine as a short excerpt.
+      const long = { ...mail("m3", at(9)), text: `Line one\n\n${"word ".repeat(400)}` };
+      state.messages.push(long);
       yield* restarted.onFrame(
-        JSON.stringify({
-          type: "event",
-          event_type: "message.received",
-          message: { inbox_id: inbox.inboxId, message_id: "<m3@mail.test>" },
-        }),
+        JSON.stringify({ type: "event", event_type: "message.received", message: long }),
       );
       expect(sends).toHaveLength(3);
+      const excerpt = (emitted[2]!.payload.email as { excerpt: string }).excerpt;
+      expect(excerpt.startsWith("Line one word word")).toBe(true);
+      expect(excerpt.length).toBe(501);
+      expect(excerpt.endsWith("…")).toBe(true);
 
       // A paused bot's mail waits for the catch-up after it is turned back on.
       bot = { ...bot, enabled: false };
@@ -161,6 +182,7 @@ it.effect(
       bot = { ...bot, enabled: true };
       expect(yield* restarted.catchUp()).toBe(1);
       expect(new Set(sends.map((s) => s.nonce)).size).toBe(4);
+      expect(emitted.map((e) => e.key)).toEqual(sends.map((s) => s.nonce));
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -187,6 +209,7 @@ it.effect(
       const deps = Layer.mergeAll(
         fakeApi(state),
         Layer.mock(Service.MatterBotService)({}),
+        Layer.mock(RoutineEvents.MatterRoutineEventBus)({}),
         Layer.mock(Store.MatterBotStore)({
           get: (id) => Effect.succeed(bots.find((b) => b.id === id)!),
           list: () => Effect.succeed(bots),

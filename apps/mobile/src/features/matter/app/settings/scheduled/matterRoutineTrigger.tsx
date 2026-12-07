@@ -10,6 +10,7 @@ const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
   "thread.needs_input": msg("A thread needs input"),
   "bot.message": msg("A bot gets a message from another bot"),
   "pull_request.changed": msg("A pull request changes state"),
+  "email.received": msg("An email arrives"),
 };
 
 function hostOf(url: string) {
@@ -79,6 +80,12 @@ export function MatterRoutineTriggerSection(props: { readonly task: ScheduledTas
           title={gt`Projects`}
           value={trigger.projectId === null ? gt`Any` : gt`This bot's project`}
         />
+        {trigger.fromContains ? (
+          <MRow title={gt`From Contains`} value={trigger.fromContains} />
+        ) : null}
+        {trigger.subjectContains ? (
+          <MRow title={gt`Subject Contains`} value={trigger.subjectContains} />
+        ) : null}
       </MSection>
     );
   }
