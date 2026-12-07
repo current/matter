@@ -1,11 +1,12 @@
 import type { EnvironmentId, IMessageEnrollment, IMessageSettings } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   matterApiRequest,
   useMatterApiConfig,
   type MatterApiConfig,
 } from "../../../addons/matterApi";
+import { requestConfirmDialog } from "../../../confirmDialog";
 import { useEnvironments } from "../../../state/environments";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
@@ -20,6 +21,7 @@ const post = <A,>(config: MatterApiConfig, path: string, body: unknown = {}) =>
 
 export function MatterBotIMessageSection({ config, id }: { config: MatterApiConfig; id: string }) {
   const gt = useGT();
+  const handlesHelp = useId();
   const path = `/api/mattr/native-bots/${encodeURIComponent(id)}/imessage`;
   const load = useMatterBotsQuery(config.baseUrl + path, () =>
     matterApiRequest<IMessageSettings>(config, path),
@@ -77,6 +79,24 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
     setEditing(false);
     await check();
   };
+  const disconnect = async () => {
+    const message = `${gt`Disconnect iMessage?`}\n${gt`This bot will stop receiving and sending iMessages. To reconnect, choose a Mac and enter the allowed handles again.`}`;
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (!confirmed) return;
+    await perform(async () => {
+      setSaved(await post<IMessageSettings>(config, path, { channel: null }));
+      setEditing(false);
+      setPermissions(null);
+    });
+  };
+  const permissionSummary = !permissions
+    ? gt`Matter needs Full Disk Access to read new messages and Automation to send them.`
+    : permissions.disk && permissions.automation
+      ? gt`Two permissions need attention on the bridge Mac.`
+      : permissions.disk || permissions.automation
+        ? gt`One permission needs attention on the bridge Mac.`
+        : gt`Full Disk Access and Automation are available.`;
   const problem = error ?? (load.error ? matterBotErrorMessage(load.error) : current?.error);
   return (
     <SettingsSection title={gt`iMessage`}>
@@ -128,11 +148,19 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
           />
           <SettingsRow
             title={gt`Allowed handles`}
-            description={gt`Enter one phone number with country code or email address per line. For group chats, include everyone.`}
+            description={
+              <span id={handlesHelp}>
+                <T>
+                  Enter one phone number with country code or email address per line. For group
+                  chats, include everyone.
+                </T>
+              </span>
+            }
           >
             <Textarea
               className="mt-2 min-h-16"
               aria-label={gt`Allowed handles`}
+              aria-describedby={handlesHelp}
               value={draftHandles}
               disabled={busy}
               onChange={(e) => setDraftHandles(e.target.value)}
@@ -144,15 +172,9 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
                 variant="destructive-outline"
                 size="sm"
                 disabled={busy}
-                onClick={() =>
-                  void perform(async () => {
-                    setSaved(await post<IMessageSettings>(config, path, { channel: null }));
-                    setEditing(false);
-                    setPermissions(null);
-                  })
-                }
+                onClick={() => void disconnect()}
               >
-                <T>Disconnect</T>
+                <T>Disconnect…</T>
               </Button>
             )}
             <Button
@@ -181,9 +203,9 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
         <SettingsRow
           title={gt`Mac permissions`}
           description={
-            permissions && !permissions.disk && !permissions.automation
-              ? gt`Full Disk Access and Automation are available.`
-              : gt`Matter needs Full Disk Access to read new messages and Automation to send them.`
+            <span role="status" aria-atomic="true">
+              {permissionSummary}
+            </span>
           }
           control={
             <Button
@@ -192,7 +214,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
               disabled={busy || !selected || !mac}
               onClick={() => void perform(check)}
             >
-              <T>Check access</T>
+              {permissions ? gt`Check again` : gt`Check access`}
             </Button>
           }
         />
@@ -215,7 +237,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
                     })
                   }
                 >
-                  <T>Open System Settings</T>
+                  {pane === "disk" ? gt`Open Full Disk Access` : gt`Open Automation`}
                 </Button>
               }
             />

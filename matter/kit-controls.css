@@ -8,7 +8,7 @@
   --mk-field-line: color-mix(in srgb, var(--foreground) 13%, transparent);
   --mk-field-line-hover: color-mix(in srgb, var(--foreground) 21%, transparent);
   --mk-field-bg: color-mix(in srgb, var(--card) 72%, transparent);
-  --mk-field-focus: color-mix(in srgb, var(--mk-accent) 62%, transparent);
+  --mk-field-focus: color-mix(in srgb, var(--mk-accent) 85%, var(--foreground));
   --mk-field-ring: color-mix(in srgb, var(--mk-accent) 20%, transparent);
   --mk-field-danger-ring: color-mix(in srgb, var(--mk-danger) 16%, transparent);
   --mk-check-line: color-mix(in srgb, var(--foreground) 24%, transparent);
@@ -72,7 +72,9 @@
     textarea:focus-visible
   ) {
   border-color: var(--mk-field-focus);
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
+  box-shadow:
+    0 0 0 1px var(--mk-field-focus),
+    0 0 0 3px var(--mk-field-ring);
 }
 
 :is(
@@ -200,7 +202,9 @@ html[data-matter-native]
 
 [data-slot="select-trigger"]:not(.border-transparent):focus-visible {
   border-color: var(--mk-field-focus);
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
+  box-shadow:
+    0 0 0 1px var(--mk-field-focus),
+    0 0 0 3px var(--mk-field-ring);
 }
 
 [data-slot="select-trigger"]:not(.border-transparent)[aria-invalid="true"] {
@@ -319,7 +323,9 @@ html[data-matter-native]
 
 :is([data-slot="checkbox"], [data-slot="radio"]):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
+  box-shadow:
+    0 0 0 1px var(--mk-field-focus),
+    0 0 0 3px var(--mk-field-ring);
 }
 
 :is([data-slot="checkbox"], [data-slot="radio"])[aria-invalid="true"] {
