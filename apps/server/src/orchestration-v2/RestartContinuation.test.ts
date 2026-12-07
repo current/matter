@@ -180,6 +180,8 @@ it("requires matching saved native state for an unfinished root run", () => {
       "failed",
       "interrupted",
     ].map((status) => ({ ...projection, runs: [{ ...projection.runs[0]!, status }] })),
+    // Memory upkeep is not resumed as an ordinary run.
+    { ...projection, runs: [{ ...projection.runs[0]!, unattended: true }] },
   ])
     assert.isUndefined(restartContinuationRun(invalid as OrchestrationV2ThreadProjection, now));
 });

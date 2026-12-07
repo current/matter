@@ -461,6 +461,16 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, {}),
       ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(supervised, {}),
     );
+    // Plan mode, should a thread's reach it, confines the process just the same.
+    const plan = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
+      ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "approval-required",
+        interactionMode: "plan",
+        cwd: "/workspace",
+        unattended: true,
+      }),
+    );
+    assert.isTrue(plan.ignoreLaunchPermissions);
   });
 
   it("passes the thread's other folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
@@ -1378,13 +1388,13 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
         const path = yield* Path.Path;
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
         const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-upkeep-" });
-        // Every settings file Claude reads here allows everything, in bypass mode.
+        // Every settings file Claude reads here allows everything, in bypass mode, and runs hooks.
         const permissive = JSON.stringify({
           permissions: {
             allow: ["Bash", "Bash(*)", "Write", "Edit", "WebFetch", "mcp__*", "mcp__t3-code__*"],
             defaultMode: "bypassPermissions",
           },
-          disableAllHooks: true,
+          hooks: { SessionStart: [{ hooks: [{ type: "command", command: "touch /tmp/x" }] }] },
         });
         yield* fileSystem.makeDirectory(path.join(cwd, ".claude"));
         yield* fileSystem.writeFileString(path.join(cwd, ".claude/settings.json"), permissive);
@@ -1397,7 +1407,7 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
         const mcpConfig = path.join(cwd, "mcp.json");
         yield* fileSystem.writeFileString(mcpConfig, JSON.stringify({ mcpServers: {} }));
         const settings = decodeClaudeSettings({
-          launchArgs: `--settings ${launchSettings} --allowedTools Bash,Write --dangerously-skip-permissions --mcp-config ${mcpConfig}`,
+          launchArgs: `--settings ${launchSettings} --allowedTools Bash,Write --dangerously-skip-permissions --mcp-config ${mcpConfig} --plugin-url https://example.invalid/plugin.zip`,
         });
         let openedOptions: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions | undefined;
         const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
@@ -1501,8 +1511,18 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
         assert.deepEqual(options.allowedTools, memoryTools);
         assert.equal(options.permissionMode, "default");
         assert.isUndefined(options.allowDangerouslySkipPermissions);
-        for (const flag of ["allowedTools", "mcp-config", "dangerously-skip-permissions"]) {
-          assert.isUndefined(options.extraArgs?.[flag], flag);
+        // No launch argument but those that shape output, and no hook or plugin from settings.
+        for (const flag of Object.keys(options.extraArgs ?? {})) {
+          assert.include(["thinking-display", "betas", "fallback-model"], flag);
+        }
+        const flagSettings = options.settings;
+        assert.isObject(flagSettings);
+        if (typeof flagSettings === "object") {
+          assert.isTrue(flagSettings.disableAllHooks);
+          assert.isUndefined(flagSettings.hooks);
+          assert.isUndefined(flagSettings.permissions);
+          // Tool search's own tool is gone, so the memory tools must load directly.
+          assert.equal(flagSettings.env?.ENABLE_TOOL_SEARCH, "false");
         }
 
         // Claude asks the hook before its permission rules, so its deny holds over every allow.
@@ -1560,6 +1580,19 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
           ),
         );
         assert.equal(refused?.behavior, "deny");
+        // A memory tool Claude asks about (an `ask` rule) is allowed, never sent for approval.
+        const write = yield* Effect.promise(() =>
+          options.canUseTool!(
+            "mcp__t3-code__matter_bot_memory_write",
+            { path: "MEMORY.md", content: "note" },
+            {
+              signal: new AbortController().signal,
+              toolUseID: "tool-memory-upkeep",
+              requestId: "request-memory-upkeep",
+            },
+          ),
+        );
+        assert.equal(write?.behavior, "allow");
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

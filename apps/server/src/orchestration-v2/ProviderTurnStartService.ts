@@ -204,14 +204,17 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
 
 const CUT_TURN_SETTLED = "cut-turn-settled";
 
-/** The modes a run starts in: the thread's, except that an `unattended` run is supervised. */
+/**
+ * The modes a run starts in: the thread's, except that an `unattended` run is supervised and in
+ * the default interaction mode (Plan or Goal mode would hand it to the user or keep it going).
+ */
 const runModesFor = (
   thread: Pick<OrchestrationV2AppThread, "runtimeMode" | "interactionMode">,
   run: Pick<OrchestrationV2Run, "unattended">,
-) => ({
-  runtimeMode: run.unattended === true ? ("approval-required" as const) : thread.runtimeMode,
-  interactionMode: thread.interactionMode,
-});
+) =>
+  run.unattended === true
+    ? { runtimeMode: "approval-required" as const, interactionMode: "default" as const }
+    : { runtimeMode: thread.runtimeMode, interactionMode: thread.interactionMode };
 
 /**
  * The latest cancelled or interrupted turn when no adapter said whether it kept the request. Later

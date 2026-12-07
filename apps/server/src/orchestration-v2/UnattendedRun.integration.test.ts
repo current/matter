@@ -43,7 +43,10 @@ interface StartedTurn {
 }
 
 const withOrchestrator = <A, E, R>(
-  runtimeMode: "full-access" | "auto-accept-edits",
+  modes:
+    | "full-access"
+    | "auto-accept-edits"
+    | { readonly runtimeMode: "full-access"; readonly interactionMode: "plan" },
   body: (harness: {
     readonly turns: Array<StartedTurn>;
     readonly responses: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput>;
@@ -148,8 +151,8 @@ const withOrchestrator = <A, E, R>(
         projectId: ProjectId.make("project:unattended"),
         title: "Bot",
         modelSelection,
-        runtimeMode,
-        interactionMode: "default",
+        runtimeMode: typeof modes === "string" ? modes : modes.runtimeMode,
+        interactionMode: typeof modes === "string" ? "default" : modes.interactionMode,
         branch: null,
         worktreePath: cwd,
         createdBy: "user",
@@ -316,6 +319,18 @@ it.live.each(["full-access", "auto-accept-edits"] as const)(
         assert.equal(responses.length, 1);
       }),
     ),
+);
+
+it.live("an unattended turn of a chat in Plan mode runs in the default mode", () =>
+  withOrchestrator({ runtimeMode: "full-access", interactionMode: "plan" }, ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      const upkeep = turns[0]!;
+      assert.equal(upkeep.turn.runtimePolicy.runtimeMode, "approval-required");
+      assert.equal(upkeep.turn.runtimePolicy.interactionMode, "default");
+      assert.equal(upkeep.turn.runtimePolicy.unattended, true);
+    }),
+  ),
 );
 
 it.live("a client cannot start an unattended turn", () =>
