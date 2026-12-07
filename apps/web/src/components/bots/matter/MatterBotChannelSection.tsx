@@ -171,7 +171,7 @@ export function MatterBotChannelSection({
       />
       {current?.detail ? (
         <p
-          role="status"
+          role={current.state === "connected" ? "status" : "alert"}
           className={`px-3 pb-2 text-xs sm:px-4 ${
             current.state === "connected"
               ? "text-warning-foreground"

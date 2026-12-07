@@ -121,6 +121,7 @@ export interface ChannelCoreConfig {
 interface SecretEntry {
   readonly token: string;
   readonly hookSecret: string;
+  readonly accountId?: string;
 }
 interface SettingsRow {
   bot_id: string;
@@ -274,6 +275,9 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
                           typeof entry.hookSecret === "string" && entry.hookSecret
                             ? entry.hookSecret
                             : NodeCrypto.randomBytes(24).toString("hex"),
+                        ...(typeof entry.accountId === "string" && entry.accountId
+                          ? { accountId: entry.accountId }
+                          : {}),
                       },
                     ],
                   ]
@@ -416,6 +420,7 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         secrets[botId] = {
           token,
           hookSecret: secrets[botId]?.hookSecret ?? NodeCrypto.randomBytes(24).toString("hex"),
+          accountId: account.id,
         };
         yield* writeSecrets(secrets);
         yield* sql`INSERT INTO ${settingsTable}(bot_id,allowlist,account_id,account_username,account_name,updated_at) VALUES (${botId},'[]',${account.id},${account.username},${account.name},${new Date().toISOString()}) ON CONFLICT(bot_id) DO UPDATE SET account_id=excluded.account_id, account_username=excluded.account_username, account_name=excluded.account_name, updated_at=excluded.updated_at`.pipe(
@@ -425,6 +430,8 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           ...current,
           [botId]: { state: "connecting" as const, account, detail: null },
         }));
+        signatures.delete(botId);
+        yield* FiberMap.remove(connections, botId).pipe(Effect.ignore);
         yield* sync();
         yield* Queue.offer(wake, undefined);
         return yield* status(botId);
@@ -605,21 +612,12 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           yield* sql`UPDATE ${eventsTable} SET state='replied' WHERE event_id=${row.event_id}`;
           return false;
         }
-        const [secrets, settings, runtime] = yield* Effect.all([
-          readSecrets,
-          settingsRow(row.bot_id),
-          Ref.get(links),
-        ]);
-        const currentAccountId = runtime[row.bot_id]?.account?.id ?? settings?.account_id ?? null;
-        if (
-          row.external_account_id &&
-          (!currentAccountId || currentAccountId !== row.external_account_id)
-        ) {
+        const secret = (yield* readSecrets)[row.bot_id];
+        if (!secret) {
           yield* sql`UPDATE ${eventsTable} SET state='reply_failed' WHERE event_id=${row.event_id}`;
           return false;
         }
-        const secret = secrets[row.bot_id];
-        if (!secret) {
+        if (row.external_account_id && secret.accountId !== row.external_account_id) {
           yield* sql`UPDATE ${eventsTable} SET state='reply_failed' WHERE event_id=${row.event_id}`;
           return false;
         }

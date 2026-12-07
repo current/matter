@@ -27,6 +27,9 @@ export const layer = Layer.unwrap(
         if (!authentication.success) return json({ error: "unauthorized" }, 401);
         const update = yield* request.json.pipe(Effect.option);
         if (update._tag === "None" || typeof update.value !== "object") return INVALID_REQUEST;
+        const current = yield* Effect.result(telegram.status(params.id ?? ""));
+        if (current._tag === "Failure") return json({ error: "processing_failed" }, 500);
+        if (!current.success.webhookUrl) return json({ error: "webhook_unavailable" }, 503);
         const received = yield* Effect.result(
           telegram.receiveWebhook(params.id ?? "", presented, update.value as TelegramUpdate),
         );

@@ -164,9 +164,10 @@ const connectDiscordGateway = Effect.fn("MatterBotDiscord.gateway")(function* (i
             typeof frame === "string" ? frame : decoder.decode(frame),
           );
           if (!parsed) continue;
+          const messageCreate = parsed.op === 0 && parsed.t === "MESSAGE_CREATE";
           if (typeof parsed.s === "number") {
             yield* Ref.set(sequence, parsed.s);
-            if (currentSession) {
+            if (currentSession && !messageCreate) {
               const next = { ...currentSession, sequence: parsed.s };
               yield* noteSession(next);
             }
@@ -241,16 +242,13 @@ const connectDiscordGateway = Effect.fn("MatterBotDiscord.gateway")(function* (i
           }
           if (parsed.t !== "MESSAGE_CREATE") continue;
           const inbound = discordInbound(parsed.d as DiscordMessagePayload, input.account.id);
-          if (inbound)
-            yield* input
-              .inbound(inbound)
-              .pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("Could not record a Discord message", { cause }).pipe(
-                    Effect.as(false),
-                  ),
-                ),
-              );
+          if (inbound) yield* input.inbound(inbound);
+          // A resumable sequence advances only after deliberate handling or durable recording.
+          // Otherwise the reconnect resumes earlier and Discord redelivers the message.
+          if (typeof parsed.s === "number" && currentSession) {
+            const next = { ...currentSession, sequence: parsed.s };
+            yield* noteSession(next);
+          }
         }
     }),
   ).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor));
