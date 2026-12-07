@@ -105,7 +105,11 @@ import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import * as IMessageTools from "./toolkits/matterBotIMessage/tools.ts";
 import * as IMessageHandlers from "./toolkits/matterBotIMessage/handlers.ts";
 import * as MatterBotSlackHandlers from "./toolkits/matterBotSlack/handlers.ts";
+import * as MatterBotTelegramHandlers from "./toolkits/matterBotTelegram/handlers.ts";
+import * as MatterBotDiscordHandlers from "./toolkits/matterBotDiscord/handlers.ts";
 import { MatterBotSlackToolkit } from "./toolkits/matterBotSlack/tools.ts";
+import { MatterBotTelegramToolkit } from "./toolkits/matterBotTelegram/tools.ts";
+import { MatterBotDiscordToolkit } from "./toolkits/matterBotDiscord/tools.ts";
 import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
 import { MatterPhoneToolkit } from "./toolkits/matterPhone/tools.ts";
@@ -2099,6 +2103,32 @@ export const layer = layerMcpTransport(
         McpServer.visibility(
           Effect.gen(function* () {
             return MatterBotSlackHandlers.toolVisible(yield* AddonConfigService.AddonConfigService);
+          }),
+        ).layer,
+      ),
+      Layer.provide(AddonConfigService.layer),
+    ),
+    // Bot Telegram tools: listed only while matter-bots and matter-telegram are both on.
+    toolkitRegistration(MatterBotTelegramToolkit, MatterBotTelegramHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            return MatterBotTelegramHandlers.toolVisible(
+              yield* AddonConfigService.AddonConfigService,
+            );
+          }),
+        ).layer,
+      ),
+      Layer.provide(AddonConfigService.layer),
+    ),
+    // Bot Discord tools: listed only while matter-bots and matter-discord are both on.
+    toolkitRegistration(MatterBotDiscordToolkit, MatterBotDiscordHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            return MatterBotDiscordHandlers.toolVisible(
+              yield* AddonConfigService.AddonConfigService,
+            );
           }),
         ).layer,
       ),
