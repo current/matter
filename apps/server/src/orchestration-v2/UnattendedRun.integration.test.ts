@@ -333,6 +333,41 @@ it.live("an unattended turn of a chat in Plan mode runs in the default mode", ()
   ),
 );
 
+it.live("words sent to a chat during its upkeep wait for a turn of their own", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      // Asked to steer, the message is queued: upkeep's process may use only the memory tools.
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("steer"),
+        threadId,
+        messageId: MessageId.make("message:steer"),
+        text: "check whether the worktree is clean",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        deliveryIntent: "steer",
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      const queued = runs.find((run) => run.userMessageId === "message:steer");
+      assert.equal(queued?.status, "queued");
+      assert.isUndefined(queued?.unattended);
+      assert.lengthOf(turns, 1);
+
+      // Once upkeep ends, the words start the chat's own turn, in its own mode.
+      const next = yield* turnRunning();
+      yield* endTurn(turns[0]!);
+      yield* Fiber.join(next);
+      assert.equal(turns[1]?.turn.runtimePolicy.runtimeMode, "full-access");
+      assert.isUndefined(turns[1]?.turn.runtimePolicy.unattended);
+    }),
+  ),
+);
+
 it.live("a client cannot start an unattended turn", () =>
   withOrchestrator("full-access", ({ turns, responses, threadId }) =>
     Effect.gen(function* () {

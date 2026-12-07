@@ -360,6 +360,7 @@ const layerNativeBots = MatterBotService.layer.pipe(
       layerThreadLaunchProvided,
       layerThreadManagementProvided,
       layerManagedProjectFoldersProvided,
+      layerEventSink,
     ),
   ),
 );

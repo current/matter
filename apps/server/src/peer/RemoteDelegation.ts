@@ -200,9 +200,9 @@ export class RemoteDelegation extends Context.Service<
     ) => Effect.Effect<LinkedRequests>;
     /**
      * Emits each time a task's machine reports a change in what waits there, so a reader of
-     * `requestsWaiting` learns of it without asking again.
+     * `requestsWaiting` learns of it without asking again; subscribed once this has run.
      */
-    readonly reportChanges: Stream.Stream<void>;
+    readonly reportChanges: Effect.Effect<Stream.Stream<void>, never, Scope.Scope>;
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
@@ -1356,6 +1356,7 @@ const make = Effect.gen(function* () {
           };
           // Its machine reports what waits there as it changes: what it last said stands.
           if (live !== null && options?.fresh !== true) return classify(live.requestWaiting);
+          const readFrom = yield* Clock.currentTimeMillis;
           const detail = yield* forwarding
             .readThread(
               followScope(
@@ -1388,10 +1389,12 @@ const make = Effect.gen(function* () {
                   },
                 };
           }
-          // A report that something waits, heard as this read went out, still counts.
+          // A report that something waits, heard as this read went out, still counts; one heard
+          // before the read is older than its answer.
           const reported = reports.get(taskId);
           return asks === null &&
             reported !== undefined &&
+            reported.heardAt >= readFrom &&
             reported.requestWaiting !== null &&
             reported.requestWaiting.kind !== "unknown"
             ? classify(reported.requestWaiting)
@@ -1450,7 +1453,7 @@ const make = Effect.gen(function* () {
     cancel,
     runStatus,
     requestsWaiting,
-    reportChanges: Stream.fromPubSub(reportChanged),
+    reportChanges: PubSub.subscribe(reportChanged).pipe(Effect.map(Stream.fromSubscription)),
     start,
   });
 });

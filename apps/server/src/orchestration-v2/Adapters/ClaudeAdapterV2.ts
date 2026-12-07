@@ -1,5 +1,6 @@
 import {
   claudeUpkeepAllows,
+  CLAUDE_MANAGED_MCP_PATH,
   confineClaudeUpkeepQuery,
   UPKEEP_REFUSAL,
 } from "../../matter/bots/claudeUpkeepGuard.ts";
@@ -2652,6 +2653,8 @@ export function makeClaudeQueryOptions(input: {
    * apply, and the process is confined to the memory tools whatever Claude's settings allow.
    */
   readonly ignoreLaunchPermissions?: boolean;
+  /** An admin's managed-mcp.json is on this host (see `CLAUDE_MANAGED_MCP_PATH`). */
+  readonly managedMcp?: boolean;
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
@@ -2841,7 +2844,7 @@ export function makeClaudeQueryOptions(input: {
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
   const withCwd = input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
   return input.ignoreLaunchPermissions
-    ? confineClaudeUpkeepQuery(withCwd, CLAUDE_T3_MCP_SERVER)
+    ? confineClaudeUpkeepQuery(withCwd, CLAUDE_T3_MCP_SERVER, input.managedMcp === true)
     : withCwd;
 }
 
@@ -14661,7 +14664,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.ignoreLaunchPermissions === undefined
               ? {}
-              : { ignoreLaunchPermissions: true }),
+              : {
+                  ignoreLaunchPermissions: true,
+                  managedMcp: yield* fileSystem
+                    .exists(CLAUDE_MANAGED_MCP_PATH[yield* HostProcess.Platform] ?? "")
+                    .pipe(Effect.orElseSucceed(() => false)),
+                }),
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}
               : {

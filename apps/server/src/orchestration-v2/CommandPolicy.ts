@@ -145,6 +145,9 @@ export function resolveMessageDispatchIntent(
   if (targetMessage !== undefined && isNativeMaintenanceCommand(targetMessage)) {
     return { type: "queue_after_active" };
   }
+  // Memory upkeep's process may use only the memory tools: the user's words wait for a turn of
+  // their own.
+  if (target?.unattended === true) return { type: "queue_after_active" };
   // A provider that can neither steer nor restart its turn takes the message after the turn.
   const turns =
     target === undefined || !isActiveRun(target)

@@ -272,10 +272,20 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Stream.withSpan("PeerThreadRelay.subscribe"));
 
+  /** The link as it stands: unlinked or linked again since, a report sent over the old one ends. */
+  const linkedSince = (environmentId: PeerLinkThreadInput["environmentId"]) =>
+    links.get(environmentId).pipe(
+      Effect.map(Option.map((link) => DateTime.toEpochMillis(link.linkedAt))),
+      Effect.orElseSucceed(() => Option.none<number>()),
+    );
+
   const subscribeRequests: PeerThreadRelay["Service"]["subscribeRequests"] = (input) =>
     Stream.unwrap(
-      open(input, PEER_LINK_REQUESTS_STREAM_ROUTE, {}, "linkRequestReports").pipe(
-        Effect.map(({ label, response }) =>
+      Effect.zip(
+        linkedSince(input.environmentId),
+        open(input, PEER_LINK_REQUESTS_STREAM_ROUTE, {}, "linkRequestReports"),
+      ).pipe(
+        Effect.map(([since, { label, response }]) =>
           response.stream.pipe(
             Stream.timeoutOrElse({
               duration: SILENT_REPORT_TIMEOUT,
@@ -287,6 +297,22 @@ const make = Effect.gen(function* () {
               const report = decodeRequestReport(event.data);
               return Option.isSome(report) ? Result.succeed(report.value) : Result.failVoid;
             }),
+            // Reports come every few seconds, so an unlink is heard within one.
+            Stream.mapEffect((report) =>
+              linkedSince(input.environmentId).pipe(
+                Effect.flatMap((now) =>
+                  Option.isSome(since) && Option.isSome(now) && now.value === since.value
+                    ? Effect.succeed(report)
+                    : Effect.fail(
+                        new PeerLinkThreadReadError({
+                          reason: "unknown_link",
+                          label,
+                          message: "This environment is no longer linked the way it was.",
+                        }),
+                      ),
+                ),
+              ),
+            ),
             Stream.mapError((error) =>
               error._tag === "PeerLinkThreadReadError" ? error : unreachable(label, error),
             ),

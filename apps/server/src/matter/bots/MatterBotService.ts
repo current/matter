@@ -26,14 +26,15 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
 import { dispatchRefusedForRequest } from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import type { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
+import { requestNudges } from "../../peer/requestNudges.ts";
 import { ownedThreadIds, requestWaitingIn } from "../requestWaiting.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
@@ -77,6 +78,7 @@ const make = Effect.gen(function* () {
   const addons = yield* Addons.AddonConfigService;
   const launch = yield* Launch.ThreadLaunchService;
   const threads = yield* Threads.ThreadManagementService;
+  const events = yield* EventSink.EventSinkV2;
   const folders = yield* Folders.ManagedProjectFolders;
   const sql = yield* SqlClient.SqlClient;
   const mainLock = yield* Semaphore.make(1);
@@ -320,27 +322,15 @@ const make = Effect.gen(function* () {
     return yield* Effect.scoped(
       Effect.gen(function* () {
         // Listening before the first look, so a change between the two is not missed.
-        const nudged = yield* Queue.sliding<void>(1);
-        yield* Stream.mergeAll(
-          [
-            linked.reportChanges,
-            threads.streamDomainEvents.pipe(
-              Stream.filter(
-                ({ type }) =>
-                  type === "runtime-request.updated" ||
-                  type === "run.updated" ||
-                  type === "subagent.updated",
-              ),
-              Stream.map(() => undefined),
-              Stream.catchCause(() => Stream.never),
-            ),
-            Stream.tick(VOICE_WAIT_RECHECK).pipe(Stream.drop(1)),
-          ],
-          { concurrency: "unbounded" },
-        ).pipe(
-          Stream.runForEach(() => Queue.offer(nudged, undefined)),
-          Effect.forkScoped({ startImmediately: true }),
-        );
+        const nudged = yield* requestNudges({
+          events,
+          reportChanges: linked.reportChanges,
+          affects: ({ type }) =>
+            type === "runtime-request.updated" ||
+            type === "run.updated" ||
+            type === "subagent.updated",
+          recheck: VOICE_WAIT_RECHECK,
+        });
         const deadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(VOICE_WAIT_HOLD);
         let refusal = yield* voiceWaiting(id, linked.requestsWaiting);
         while (voiceWaitVersion(refusal) === after) {
@@ -582,18 +572,11 @@ const make = Effect.gen(function* () {
 const VOICE_WAIT_HOLD = Duration.seconds(25);
 const VOICE_WAIT_RECHECK = Duration.seconds(5);
 const VOICE_WAIT_SETTLE = Duration.millis(50);
-/** A short name for what `voiceWaiting` said, so Talk can ask to hear only of a change. */
-export const voiceWaitVersion = (refusal: MatterBotError | null) => {
-  const said = JSON.stringify(
+/** What `voiceWaiting` said, in full, so Talk can ask to hear only of a change. */
+export const voiceWaitVersion = (refusal: MatterBotError | null) =>
+  JSON.stringify(
     refusal === null ? null : [refusal.reason, refusal.waitingOn ?? null, refusal.request ?? null],
   );
-  // FNV-1a: short, and the same on every host.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < said.length; index += 1) {
-    hash = Math.imul(hash ^ said.charCodeAt(index), 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
-};
 /** The command and message id of a message to a bot; its run's userMessageId names it. */
 export const botCommandId = (id: string, nonce: string) =>
   CommandId.make(`matter-bot:${id}:${nonce}`);
