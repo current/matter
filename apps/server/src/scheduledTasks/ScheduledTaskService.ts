@@ -1,5 +1,6 @@
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
+import * as MatterRoutineTriggers from "../matter/bots/matterRoutineTriggers.ts";
 import {
   CommandId,
   MessageId,
@@ -159,6 +160,8 @@ export interface WebhookTriggerRequest extends WebhookRequest {
   readonly body: Uint8Array;
   readonly relayDeliveryId?: string;
   readonly receivedAt?: string;
+  /** Matter: sent by Matter's own event triggers, which nothing outside can call. */
+  readonly matterEvent?: true;
 }
 
 export type WebhookDeliveryOutcome =
@@ -226,7 +229,7 @@ function resolveThreadMode(
   return stored === "new_thread" && input.threadId != null ? "continue" : stored;
 }
 
-interface ScheduledTaskRow {
+interface ScheduledTaskRow extends MatterBotDatabase.RoutineColumns {
   readonly task_id: string;
   readonly title: string;
   readonly prompt: string;
@@ -429,6 +432,7 @@ const decodeRow = Effect.fnUntraced(
       projectId: row.project_id,
       threadId: row.thread_id,
       ...(row.matter_bot_id ? { botId: row.matter_bot_id } : {}),
+      ...MatterBotDatabase.decodeRoutineColumns(row),
       threadMode: row.thread_mode,
       workspaceStrategy,
       modelSelection,
@@ -463,7 +467,7 @@ export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(funct
 ) {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<ScheduledTaskRow>`
-    SELECT scheduled_tasks.*, ${MatterBotDatabase.routineBotId(sql)} FROM scheduled_tasks
+    SELECT scheduled_tasks.*, ${MatterBotDatabase.routineColumns(sql)} FROM scheduled_tasks
     WHERE enabled = 1 AND next_run_at IS NOT NULL
       AND next_run_at <= ${iso(now)} AND last_run_status <> 'running'
     ORDER BY next_run_at ASC, task_id ASC
@@ -501,6 +505,7 @@ export const layer = Layer.effect(
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const botRoutines = yield* makeRoutineAccess;
+    const routineTriggers = yield* MatterRoutineTriggers.makeRoutineTriggers;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
@@ -568,7 +573,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
-        ${MatterBotDatabase.routineBotId(sql)},
+        ${MatterBotDatabase.routineColumns(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -611,7 +616,7 @@ export const layer = Layer.effect(
         schedule_json,
         project_id,
         thread_id,
-        ${MatterBotDatabase.routineBotId(sql)},
+        ${MatterBotDatabase.routineColumns(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -682,6 +687,8 @@ export const layer = Layer.effect(
         readonly secret: string | null;
         readonly secretChanged: boolean;
       },
+      /** Matter: the trigger's bearer token; undefined keeps the stored one. */
+      matterSecret?: string | null,
     ) =>
       sql<{ task_id: string }>`
         INSERT INTO scheduled_tasks (
@@ -780,7 +787,7 @@ export const layer = Layer.effect(
         RETURNING task_id
       `.pipe(
         Effect.tap((rows) =>
-          rows.length ? MatterBotDatabase.saveRoutineBinding(sql, task) : Effect.void,
+          rows.length ? MatterBotDatabase.saveRoutineBinding(sql, task, matterSecret) : Effect.void,
         ),
         sql.withTransaction,
         Effect.mapError((cause) =>
@@ -1127,6 +1134,27 @@ export const layer = Layer.effect(
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
+        const watch = yield* routineTriggers
+          .beforeRun(active, trigger, DateTime.toEpochMillis(startedAt))
+          .pipe(
+            Effect.mapError((cause) =>
+              taskError("Could not check the watched page.", { taskId: active.id, cause }),
+            ),
+          );
+        if (watch.kind === "fail") return yield* taskError(watch.message, { taskId: active.id });
+        if (watch.kind === "skip") {
+          const next =
+            watch.delayMs === null
+              ? nextRunAt(active, startedAt)
+              : iso(DateTime.add(startedAt, { milliseconds: watch.delayMs }));
+          yield* sql`UPDATE scheduled_tasks SET next_run_at=${next} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt}`.pipe(
+            Effect.mapError((cause) =>
+              taskError("Could not reschedule the watch.", { taskId: active.id, cause }),
+            ),
+          );
+          yield* notifyChanged;
+          return { task: active, threadId: null, dispatchFailed: false };
+        }
         // Reject queued deliveries after pause, same-id recreation or trigger changes.
         if (webhook !== undefined) {
           const reason =
@@ -1166,7 +1194,7 @@ export const layer = Layer.effect(
             : `${active.id}:webhook:${webhook.deliveryId}`;
         const commandId = CommandId.make(`scheduled-task:${fireKey}`);
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
-        const prompt = webhook?.prompt ?? active.prompt;
+        const prompt = webhook?.prompt ?? (watch.kind === "run" ? watch.prompt : active.prompt);
         const threadMode = scheduledTaskThreadMode(active);
 
         // A bound thread can move to another project (No project to a project) while
@@ -1708,6 +1736,21 @@ export const layer = Layer.effect(
         input.projectId,
         input.workspaceStrategy,
       );
+      const matter = yield* routineTriggers
+        .resolve(
+          input,
+          existingTask,
+          schedule,
+          existingTask?.matterTrigger?.type === "webhook" &&
+            existingTask.matterTrigger.hasBearerSecret,
+        )
+        .pipe(
+          Effect.mapError((reason) =>
+            typeof reason === "string"
+              ? taskError(reason, { taskId: id })
+              : taskError("Could not save the routine trigger.", { taskId: id, cause: reason }),
+          ),
+        );
       const scheduleUnchanged =
         existingTask !== null &&
         existingTask.enabled === input.enabled &&
@@ -1724,6 +1767,7 @@ export const layer = Layer.effect(
         threadId,
         threadMode,
         ...(botId ? { botId } : {}),
+        ...(matter.trigger ? { matterTrigger: matter.trigger } : {}),
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
@@ -1746,6 +1790,7 @@ export const layer = Layer.effect(
         scheduleUnchanged ? existingTask.schedule : null,
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
         webhook,
+        matter.secret,
       );
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };
@@ -2336,6 +2381,9 @@ export const layer = Layer.effect(
       yield* Effect.annotateCurrentSpan({ "scheduled_task.id": task.id });
       const schedule = task.schedule;
       if (schedule.type !== "webhook") return yield* notFound;
+      // Matter: an event routine answers only Matter's own events, and those reach nothing else.
+      if ((task.matterTrigger?.type === "event") !== (request.matterEvent === true))
+        return yield* notFound;
 
       const now = yield* localNow;
       // Anyone can reach the tunnel directly and set the relay's header, so
@@ -2364,13 +2412,18 @@ export const layer = Layer.effect(
       // held on the relay, so it must give up its claim or the next pass
       // would treat it as already delivered.
       let claimAcquired = false;
+      let matterReplay: string | null = null;
       const releaseClaim = <A>(result: A) =>
-        !claimAcquired || request.relayDeliveryId === undefined
-          ? Effect.succeed(result)
-          : sql`
+        routineTriggers.releaseReplay(task.id, matterReplay).pipe(
+          Effect.andThen(
+            !claimAcquired || request.relayDeliveryId === undefined
+              ? Effect.succeed(result)
+              : sql`
                 DELETE FROM scheduled_task_webhook_relay_deliveries
                 WHERE relay_delivery_id = ${request.relayDeliveryId}
-              `.pipe(Effect.ignore, Effect.as(result));
+              `.pipe(Effect.ignore, Effect.as(result)),
+          ),
+        );
       // From the claim until the run is forked nothing may interrupt: a
       // request dropped in between (the relay hangs up after its timeout)
       // would leave a claimed delivery that never runs, or a queue slot that
@@ -2465,6 +2518,28 @@ export const layer = Layer.effect(
             yield* observe("expired");
             return { _tag: "expired" as const };
           }
+          const matterAdmission = yield* routineTriggers
+            .admitWebhook(task, request, DateTime.toEpochMillis(now))
+            .pipe(
+              Effect.mapError((cause) =>
+                taskError("Could not check the webhook request.", { taskId: task.id, cause }),
+              ),
+            );
+          if (matterAdmission.outcome === "rejected") {
+            yield* log("rejected_signature");
+            yield* observe("rejected_signature");
+            return { _tag: "rejected_signature" as const };
+          }
+          if (matterAdmission.outcome === "duplicate") {
+            yield* log("duplicate", { signatureVerified: true });
+            yield* observe("duplicate");
+            return yield* releaseClaim({
+              _tag: "accepted" as const,
+              deliveryId,
+              outcome: "duplicate" as const,
+            });
+          }
+          matterReplay = matterAdmission.fingerprint;
 
           const refundRejectionSlot = Ref.update(webhookRejectedRateWindows, (windows) => {
             const current = windows.get(task.id);
@@ -2586,7 +2661,11 @@ export const layer = Layer.effect(
             Effect.map((bytes) => Buffer.from(bytes).toString("hex")),
             Effect.mapError((cause) => taskError("Could not generate frame id.", { cause })),
           );
-          const rendered = renderWebhookPrompt(task.prompt, request, frameId);
+          const rendered = renderWebhookPrompt(
+            MatterRoutineTriggers.routinePromptTemplate(task),
+            request,
+            frameId,
+          );
           // Providers trim the prompt before checking, so whitespace around
           // it is free.
           if (rendered.prompt.trim().length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {

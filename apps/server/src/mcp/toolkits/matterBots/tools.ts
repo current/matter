@@ -5,7 +5,10 @@ import {
   MatterBotMemoryFile,
   MatterBotMessageResult,
   MatterBotMemoryWriteRequest,
+  MatterRoutineTriggerInput,
   OrchestratorMcpFailure,
+  ScheduledTask,
+  ScheduledTaskUpsertSchedule,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -13,7 +16,16 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+/** A routine a bot proposes for itself; the user approves this exact value. */
+export const MatterBotRoutineCreateRequest = Schema.Struct({
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  prompt: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
+  schedule: ScheduledTaskUpsertSchedule,
+  /** A watch needs an interval schedule; an event routine a webhook schedule with no signature. */
+  matterTrigger: Schema.optionalKey(MatterRoutineTriggerInput),
+});
 const shared = {
   failure: OrchestratorMcpFailure,
   failureMode: "return" as const,
@@ -71,5 +83,13 @@ export const MatterBotsToolkit = Toolkit.make(
       "Hatch a Matter Bot after the user approves its identity, model and grants. Requires your bot's createBots grant.",
     parameters: MatterBotCreateRequest,
     success: Schema.Struct({ bot: MatterBot }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_routine_create", {
+    ...shared,
+    dependencies: [...shared.dependencies, Tasks.ScheduledTaskService],
+    description:
+      "Propose a routine that runs in your own bot's chat: on a schedule, when a watched page or JSON value changes (interval schedule plus a watch trigger, 15 minutes at least), on a Matter event (webhook schedule without a signature plus an event trigger), or on an authenticated webhook. The user approves the exact proposal.",
+    parameters: MatterBotRoutineCreateRequest,
+    success: Schema.Struct({ task: ScheduledTask }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
 );
