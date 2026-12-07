@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import {
@@ -27,6 +28,7 @@ import {
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
+import { chatRunsUnderOrb, dockTimeline } from "./voiceOrbDock";
 
 const TITLE_PREFIX = /^● .*? · /;
 
@@ -90,6 +92,42 @@ function usePrefersReducedMotion(): boolean {
 
 const ORB_FADE_MS = 150;
 const ORB_COLLAPSE_MS = 200;
+const ORB_SIZE = 84;
+const DOCKED_ORB_SIZE = 28;
+
+/**
+ * True while chat content runs into the room `root` (the orb) stands in: the chat is scrolled
+ * away from its end. Read a frame after each change, once the timeline has followed its own end.
+ */
+function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
+  const [under, setUnder] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the timeline's scroll position and layout, which live in the DOM
+  useEffect(() => {
+    const scroller = root
+      ?.closest("[data-chat-canvas]")
+      ?.querySelector<HTMLElement>(".messages-timeline-scroll");
+    if (!root || !scroller) return;
+    let frame = 0;
+    const schedule = () => {
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setUnder(chatRunsUnderOrb(dockTimeline(scroller), root.getBoundingClientRect().top));
+      });
+    };
+    schedule();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    // A reply that grows while the chat stays put moves its end without a scroll.
+    const content = scroller.firstElementChild;
+    const unobserve = observeResize(content ? [scroller, content] : scroller, schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", schedule);
+      unobserve();
+    };
+  }, [root]);
+  return under && root !== null;
+}
 
 /** Keeps the orb mounted while it leaves, unless Reduce Motion asks it to go at once. */
 export function useVoiceChatOrbPresence(open: boolean): "open" | "leaving" | "gone" {
@@ -172,10 +210,34 @@ function VoiceChatOrb(props: {
         ? { label: gt`Pause listening`, run: toggleVoiceAssistantHandsFree }
         : { label: gt`Resume listening`, run: toggleVoiceAssistantHandsFree };
   const leaving = props.leaving;
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  // Scrolled away from the chat's end, the orb steps out of the turns' way: it docks, small, into
+  // its line, on a strip the chat ends above. Its room stays, so nothing you read moves.
+  const docked = useChatRunsUnderOrb(props.inFlow && !leaving ? root : null);
+  const orb = (size: number) => (
+    <button
+      type="button"
+      aria-label={orbAction.label}
+      onClick={orbAction.run}
+      className="pointer-events-auto shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
+    >
+      <span className={cn("flex", presence === "paused" && PAUSED_ORB)}>
+        <VoiceOrb
+          style={orbStyle}
+          state={voiceOrbState(view)}
+          level={view.level}
+          still={leaving || presence === "paused"}
+          size={size}
+        />
+      </span>
+    </button>
+  );
   return (
     <div
+      ref={setRoot}
       data-voice-chat-orb
       data-voice-state={view.state}
+      data-voice-docked={docked ? "" : undefined}
       inert={leaving}
       className={cn(
         "pointer-events-none grid transition-[grid-template-rows] duration-200 ease-out",
@@ -190,24 +252,19 @@ function VoiceChatOrb(props: {
           collapsing && "overflow-hidden",
         )}
       >
-        <button
-          type="button"
-          aria-label={orbAction.label}
-          onClick={orbAction.run}
-          className="pointer-events-auto cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <span className={cn("flex", presence === "paused" && PAUSED_ORB)}>
-            <VoiceOrb
-              style={orbStyle}
-              state={voiceOrbState(view)}
-              level={view.level}
-              still={leaving || presence === "paused"}
-              size={84}
-            />
-          </span>
-        </button>
+        <div className="flex shrink-0" style={{ height: ORB_SIZE }}>
+          {docked ? null : orb(ORB_SIZE)}
+        </div>
         {/* A fixed room under the orb for the label or the line a state adds, so neither moves it. */}
-        <div className="relative flex h-11 w-full shrink-0 items-center justify-center">
+        <div
+          data-voice-orb-line
+          className={cn(
+            "relative flex h-11 w-full shrink-0 items-center justify-center gap-2",
+            docked &&
+              "bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-background before:to-transparent",
+          )}
+        >
+          {docked ? orb(DOCKED_ORB_SIZE) : null}
           {exception && !leaving ? (
             <VoiceExceptionLine
               exception={exception}

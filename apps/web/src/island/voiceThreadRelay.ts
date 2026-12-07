@@ -2,15 +2,20 @@ import { useSyncExternalStore } from "react";
 
 import type { VoiceTtsApiConfig } from "./voiceModeAudio";
 
-/** Where the agent stands while Talk waits on its answer. */
-export type VoiceRelayProgress = "working" | "approval" | "question";
+/**
+ * Where the agent stands while Talk waits on its answer: at work, waiting on you, or (`answer`)
+ * done with its run while the answer has yet to reach the chat.
+ */
+export type VoiceRelayProgress = "working" | "approval" | "question" | "answer";
 
 /**
- * How a wait for the agent's answer ended: its words (null for none), or Talk stopped waiting on
- * a run still going, where `settled` resolves once that run ends (never, if the wait is aborted).
+ * How a wait for the agent's answer ended: its words (null for none); no answer reached the chat
+ * after its run ended (`stopped` when the run failed or was interrupted); or Talk stopped waiting
+ * on a run still going, where `settled` resolves once that run ends (never, if the wait is aborted).
  */
 export type VoiceRelayOutcome =
   | { readonly kind: "reply"; readonly text: string | null }
+  | { readonly kind: "missing"; readonly stopped: boolean }
   | { readonly kind: "timeout"; readonly settled: Promise<void> };
 
 /**

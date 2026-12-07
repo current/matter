@@ -91,10 +91,11 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
     readonly stage: "reading" | "ready";
   } | null;
   /**
-   * What a bot's Talk leaves on the orb's line after it spoke it: the reply was code, or the bot
-   * is still working past the wait. Stays until the next words, or until that run ends.
+   * What a bot's Talk leaves on the orb's line after it spoke it: the reply was code, the run
+   * ended with no answer to read out (`missing`, or `stopped` when it failed or was interrupted),
+   * or the bot is still working past the wait. Stays a moment, or (`timeout`) until that run ends.
    */
-  readonly relayNotice: "code" | "timeout" | null;
+  readonly relayNotice: "code" | "missing" | "stopped" | "timeout" | null;
 }
 
 export interface VoiceAssistantHostBridge {
@@ -550,7 +551,7 @@ function setAnnouncedApproval(
   emit({ approvalBriefing: requestId === null ? null : { requestId, stage } });
 }
 
-const RELAY_CODE_NOTICE_MS = 6000;
+const RELAY_NOTICE_MS = 6000;
 let relayNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 function setRelayNotice(
@@ -560,9 +561,12 @@ function setRelayNotice(
   if (relayNoticeWatch !== watch) relayNoticeWatch?.abort();
   relayNoticeWatch = watch;
   if (relayNoticeTimer !== null) clearTimeout(relayNoticeTimer);
-  // "The code is in the chat." is said once and then makes room for "Listening" again.
+  // "The code is in the chat." is said once and then makes room for "Listening" again; only the
+  // timeout's line stays, until its run ends.
   relayNoticeTimer =
-    notice === "code" ? setTimeout(() => setRelayNotice(null), RELAY_CODE_NOTICE_MS) : null;
+    notice === null || notice === "timeout"
+      ? null
+      : setTimeout(() => setRelayNotice(null), RELAY_NOTICE_MS);
   if (state.relayNotice !== notice) emit({ relayNotice: notice });
 }
 
@@ -670,8 +674,11 @@ function ensureTtsPlayer(): VoiceTtsPlayer {
 }
 
 function idlePhaseForMode(): IslandVoiceAssistantState["phase"] {
-  // Waiting on a bot that works, the orb keeps thinking between everything else it says.
-  if (relayWatch !== null && state.relayStatus === "working") return "thinking";
+  // Waiting on a bot that works, or on its answer to land, the orb keeps thinking between
+  // everything else it says.
+  if (relayWatch !== null && (state.relayStatus === "working" || state.relayStatus === "answer")) {
+    return "thinking";
+  }
   return state.handsFreeActive ? "listening" : "idle";
 }
 
@@ -2554,9 +2561,16 @@ export function relayNoticeText(
   notice: NonNullable<VoiceAssistantStoreState["relayNotice"]>,
   name: string,
 ): string {
-  return notice === "code"
-    ? m(msg("The code is in the chat."))
-    : m(msg`Still working. ${{ name }}'s answer will appear in the chat.`);
+  switch (notice) {
+    case "code":
+      return m(msg("The code is in the chat."));
+    case "missing":
+      return m(msg`No answer from ${{ name }} to read out. Check the chat.`);
+    case "stopped":
+      return m(msg`${{ name }} stopped before answering. Check the chat.`);
+    case "timeout":
+      return m(msg`Still working. ${{ name }}'s answer will appear in the chat.`);
+  }
 }
 
 /** Speaks for the bot between its answers (a short update, a timeout), in its voice. */
@@ -2677,6 +2691,13 @@ async function finishRelayWatch(
         if (relayNoticeWatch === controller) setRelayNotice(null);
       });
       await speakForRelay(relay, relayNoticeText("timeout", relay.name));
+      return;
+    }
+    if (result.kind === "missing") {
+      // A progress note is not the answer: Talk says there is none to read rather than read one.
+      const notice = result.stopped ? "stopped" : "missing";
+      setRelayNotice(notice);
+      await speakForRelay(relay, relayNoticeText(notice, relay.name));
       return;
     }
     const reply = result.text?.trim() ?? "";

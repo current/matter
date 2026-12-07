@@ -1,11 +1,15 @@
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";
 import {
+  BOT_TALK_LATE_ANSWER_MS,
+  BOT_TALK_STOPPED_WAIT_MS,
   botChatActivity,
   botTalkBaseline,
   botTalkProgress,
   botTalkReply,
+  followBotTalkReply,
   matterBotTalkVoice,
 } from "./matterBotTalkReply";
 
@@ -162,6 +166,23 @@ describe("botTalkReply", () => {
     expect(botTalkReply([...before, said(2, "hi")], shell({}), baseline)).toBeNull();
   });
 
+  it("never takes a progress note for the answer", () => {
+    const asked = [...before, said(2, "how is it going")];
+    // Marked as commentary by its model.
+    const commentary = [...asked, answer(3, "Let me look.", { phase: "commentary" })];
+    expect(botTalkReply(commentary, shell({}), baseline)).toBeNull();
+    // Unmarked, but the run went on working after it.
+    const worked = [...asked, answer(3, "Let me look."), item(4, { type: "command_execution" })];
+    expect(botTalkReply(worked, shell({}), baseline)).toBeNull();
+    // The last words of a run that failed or was interrupted.
+    const cut = [...asked, answer(3, "I'll deploy it now.")];
+    expect(botTalkReply(cut, shell({ status: "failed" }), baseline)).toBeNull();
+    expect(botTalkReply(cut, shell({ status: "interrupted" }), baseline)).toBeNull();
+    // What follows an answer without being work leaves it the answer.
+    const closed = [...asked, answer(3, "All green."), item(4, { type: "checkpoint" })];
+    expect(botTalkReply(closed, shell({}), baseline)).toBe("All green.");
+  });
+
   it("keeps waiting across an approval, then speaks the run's answer", () => {
     const items = [...before, said(2, "deploy it")];
     const waiting = shell({ active: true, approvals: true });
@@ -182,5 +203,142 @@ describe("botTalkReply", () => {
   it("waits for a message queued behind a run that just ended", () => {
     const busy = botTalkBaseline(before, shell({ runId: "run-1", active: true }));
     expect(botTalkReply(before, shell({ runId: "run-1" }), busy)).toBeUndefined();
+  });
+});
+
+describe("followBotTalkReply", () => {
+  const baseline = { position: 1, runId: "run-1", busy: false, messageId: "msg-talk" };
+  const sent = item(2, { type: "user_message", messageId: "msg-talk", runId: "run-2" });
+  const own = (position: number, text: string, extra: Record<string, unknown> = {}) =>
+    answer(position, text, { runId: "run-2", ...extra });
+  const work = (position: number) => item(position, { type: "command_execution", runId: "run-2" });
+
+  /** A bot's chat the test moves along by hand. */
+  function chat(items: OrchestrationV2ProjectedTurnItem[], initial: Shell) {
+    const listeners = new Set<() => void>();
+    let now = { items, shell: initial };
+    return {
+      read: () => now,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      set: (next: OrchestrationV2ProjectedTurnItem[], nextShell: Shell = now.shell) => {
+        now = { items: next, shell: nextShell };
+        for (const listener of listeners) listener();
+      },
+      listeners,
+    };
+  }
+
+  function follow(source: ReturnType<typeof chat>, signal = new AbortController().signal) {
+    const progress: string[] = [];
+    let outcome: VoiceRelayOutcome | null | undefined;
+    void followBotTalkReply(source, baseline, signal, (next) => progress.push(next)).then(
+      (result) => {
+        outcome = result;
+      },
+    );
+    return { progress, outcome: () => outcome };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("speaks a final answer that lands long after the run was reported ended", async () => {
+    const source = chat(
+      [sent, own(3, "Let me look.", { phase: "commentary" })],
+      shell({ active: true }),
+    );
+    const wait = follow(source);
+    expect(wait.progress).toEqual(["working"]);
+    // The run is reported ended, and its answer has not reached the chat.
+    source.set(source.read().items, shell({}));
+    expect(wait.progress).toEqual(["working", "answer"]);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(wait.outcome()).toBeUndefined();
+    source.set([...source.read().items, own(4, "All green.", { phase: "final_answer" })]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
+    expect(source.listeners.size).toBe(0);
+  });
+
+  it("waits for the late answer of a model that marks none, not its progress note", async () => {
+    const source = chat([sent, own(3, "Let me look."), work(4)], shell({}));
+    const wait = follow(source);
+    expect(wait.progress).toEqual(["answer"]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(wait.outcome()).toBeUndefined();
+    source.set([...source.read().items, own(5, "All green.")]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
+  });
+
+  it("waits out a reply that is still streaming in after the run ended", async () => {
+    const source = chat([sent, own(3, "All gr", { streaming: true })], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS * 2);
+    expect(wait.outcome()).toBeUndefined();
+    source.set([sent, own(3, "All green.")]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
+  });
+
+  it("says no answer came once the wait for one is over, never the progress note", async () => {
+    const source = chat([sent, own(3, "Let me look."), work(4)], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS - 1);
+    expect(wait.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.outcome()).toEqual({ kind: "missing", stopped: false });
+    expect(source.listeners.size).toBe(0);
+  });
+
+  it("gives a run that stopped only a short wait, then says it stopped", async () => {
+    const source = chat([sent, own(3, "I'll deploy it now.")], shell({ status: "failed" }));
+    const wait = follow(source);
+    expect(wait.progress).toEqual(["answer"]);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_STOPPED_WAIT_MS);
+    expect(wait.outcome()).toEqual({ kind: "missing", stopped: true });
+  });
+
+  it("stops waiting on the answer when the run goes on after all", async () => {
+    const source = chat([sent, own(3, "Let me look.", { phase: "commentary" })], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS - 1000);
+    // An approval was asked for: the bound on a late answer no longer runs.
+    source.set(source.read().items, shell({ active: true, approvals: true }));
+    expect(wait.progress).toEqual(["answer", "approval"]);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS);
+    expect(wait.outcome()).toBeUndefined();
+  });
+
+  it("ends without an outcome when aborted, and lets go of the chat", async () => {
+    const source = chat([sent], shell({ active: true }));
+    const abort = new AbortController();
+    const wait = follow(source, abort.signal);
+    abort.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wait.outcome()).toBeNull();
+    expect(source.listeners.size).toBe(0);
+  });
+
+  it("times out on a bot still working, then says when that run ended", async () => {
+    const source = chat([sent], shell({ active: true }));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const outcome = wait.outcome();
+    expect(outcome?.kind).toBe("timeout");
+    let settled = false;
+    if (outcome?.kind === "timeout") void outcome.settled.then(() => (settled = true));
+    source.set([sent, own(3, "Done.", { phase: "final_answer" })], shell({}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(true);
+    // Nothing more is reported of a wait that already gave up.
+    expect(wait.progress).toEqual(["working"]);
   });
 });
