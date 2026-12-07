@@ -1,3 +1,4 @@
+import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -62,6 +63,7 @@ it.effect.each([
     );
     const tab = yield* manager.open({ threadId, url: "http://localhost:3000" });
     const layerDependencies = Layer.mergeAll(
+      Layer.mock(MatterBotService)({ ownerForThread: () => Effect.succeed(null) }),
       PreviewAutomationBroker.layer.pipe(
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),

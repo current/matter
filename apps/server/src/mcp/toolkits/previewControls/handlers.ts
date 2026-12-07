@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import * as Preview from "../../../preview/Manager.ts";
 import { requireThreadMcpCapability } from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -27,12 +28,24 @@ export const layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
   t3_preview_close: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { scope, manager } = yield* access;
+      const bots = yield* MatterBotService;
+      const owner = yield* bots
+        .ownerForThread(scope.thread.threadId)
+        .pipe(Effect.mapError(unavailable));
+      if (owner) yield* bots.awaitComputer(owner.id).pipe(Effect.mapError(unavailable));
       const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
       if (
+        owner !== null ||
         sessions.some((session) => session.tabId === input.tabId && session.runtime === "server")
       ) {
         const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
-        yield* broker.invoke({ scope, operation: "close", input: {}, tabId: input.tabId });
+        yield* broker.invoke({
+          scope,
+          ...(owner ? { serverOnly: true } : {}),
+          operation: "close",
+          input: {},
+          tabId: input.tabId,
+        });
         return {};
       }
       yield* manager

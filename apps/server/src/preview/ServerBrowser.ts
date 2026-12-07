@@ -95,6 +95,8 @@ import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
+import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
+import { signInSite } from "../matter/bots/computer/login.ts";
 import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
@@ -493,6 +495,7 @@ interface ServerTab {
   fileChooserIntercepted: boolean;
   readonly onFileChooser: (chooser: FileChooser) => void;
 
+  readonly computerId: string | undefined;
   readonly isolatedContext: boolean;
 
   readonly desktop: { readonly close: () => Promise<void> } | null;
@@ -734,6 +737,7 @@ const CLIPBOARD_SCRIPT = `(() => {
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
+  const computers = Option.getOrUndefined(yield* Effect.serviceOption(BotComputer));
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
@@ -1340,8 +1344,21 @@ const make = Effect.gen(function* () {
   ): Promise<ServerTab> => {
     const adopted = adoptedPages.get(tabKey(snapshot.threadId, snapshot.tabId));
     adoptedPages.delete(tabKey(snapshot.threadId, snapshot.tabId));
+    const bot = computers ? await runPromise(computers.forThread(snapshot.threadId)) : null;
+    if (
+      !bot &&
+      computers &&
+      snapshot.profileId?.startsWith("bot-") &&
+      (await runPromise(computers.ownsProfile(snapshot.profileId)))
+    ) {
+      throw new Error("Open the bot’s Computer tab to use this profile.");
+    }
+    const computer =
+      bot && computers
+        ? await runPromise(computers.allowed(bot.id).pipe(Effect.flatMap(computers.desktop)))
+        : null;
     const desktop =
-      adopted === undefined && (await desktopRenders(snapshot))
+      !computer && adopted === undefined && (await desktopRenders(snapshot))
         ? await connectDesktop(snapshot)
         : null;
     if (desktop) opened.push(desktop.close);
@@ -1356,6 +1373,7 @@ const make = Effect.gen(function* () {
       );
     }
     const isolatedContext =
+      !computer &&
       adopted === undefined &&
       desktop === null &&
       ((snapshot.automationOwner !== undefined && snapshot.profileId === undefined) ||
@@ -1363,6 +1381,7 @@ const make = Effect.gen(function* () {
     const context =
       adopted?.page.context() ??
       desktop?.page.context() ??
+      computer?.context ??
       (await contexts.contextFor(
         snapshot.profileId ?? "default",
         isolatedContext ? tabKey(snapshot.threadId, snapshot.tabId) : undefined,
@@ -1370,7 +1389,13 @@ const make = Effect.gen(function* () {
     if (isolatedContext) opened.push(() => context.close());
     if (adopted?.page.isClosed()) throw new Error("The popup closed before it opened.");
     if (!desktop) await prepareContext(context);
-    const page = adopted?.page ?? desktop?.page ?? (await context.newPage());
+    const restored =
+      computer &&
+      context
+        .pages()
+        .find((candidate) => ![...tabs.values()].some((tab) => tab.page === candidate));
+    const page = adopted?.page ?? desktop?.page ?? restored ?? (await context.newPage());
+    if (computer) await page.bringToFront();
     if (!desktop) opened.push(() => page.close());
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
@@ -1403,8 +1428,9 @@ const make = Effect.gen(function* () {
           .catch(constVoid);
       },
       isolatedContext,
+      computerId: bot?.id,
       desktop: desktop === null ? null : { close: desktop.close },
-      profileId: snapshot.profileId,
+      profileId: bot ? `bot-${bot.handle}` : snapshot.profileId,
       openerTabId: adopted?.openerTabId,
       downloads: [],
       fileChooser: null,
@@ -1446,16 +1472,33 @@ const make = Effect.gen(function* () {
       captureLock: Promise.resolve(),
       capturing: 0,
     };
-    if (!desktop)
+    if (!desktop && !computer)
       cdp.on("Fetch.authRequired", (event) =>
         requestAuth(tab, event.requestId, event.authChallenge),
       );
+    if (computer && bot && computers) {
+      page.on("domcontentloaded", () => {
+        void signInSite(page)
+          .then((site) => (site ? runPromise(computers.signIn(bot.id, site)) : undefined))
+          .catch(constVoid);
+      });
+      page.on("response", (response) => {
+        if (
+          response.status() !== 401 ||
+          !response.request().isNavigationRequest() ||
+          !response.headers()["www-authenticate"]
+        )
+          return;
+        const hostname = URL.parse(response.url())?.hostname;
+        if (hostname) void runPromise(computers.signIn(bot.id, hostname)).catch(constVoid);
+      });
+    }
     // Desktop tabs keep the desktop shell's own handling of HTTP auth.
-    await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop });
+    await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop && !computer });
     // The desktop's page is already a normal browser. A popup's first request
     // precedes this override, so its Sec-CH-UA brands still name HeadlessChrome.
-    if (!desktop) await presentAsChrome(cdp, host);
-    if (!desktop) await recordCopies(cdp);
+    if (!desktop && !computer) await presentAsChrome(cdp, host);
+    if (!desktop && !computer) await recordCopies(cdp);
     if (!desktop) {
       await page.setViewportSize(fixedViewportSize(tab.setting) ?? UNATTACHED_FILL_VIEWPORT);
     }
@@ -1663,7 +1706,7 @@ const make = Effect.gen(function* () {
       const options = { waitUntil: "commit", timeout: NAVIGATION_TIMEOUT_MS } as const;
       const url = snapshot.navStatus.url;
       tab.initialNavigation = settleOnAuth(tab, () =>
-        ((desktop || adopted) && page.url() === url
+        ((desktop || adopted || restored) && page.url() === url
           ? page.reload(options)
           : page.goto(url, options)
         ).catch((cause: unknown) => {
@@ -2859,6 +2902,7 @@ const make = Effect.gen(function* () {
   const runOperation = async (
     request: PreviewAutomationRequest,
     deadlineMs: number,
+    botHandle?: string,
   ): Promise<unknown> => {
     const input = request.input;
     switch (request.operation) {
@@ -2920,7 +2964,11 @@ const make = Effect.gen(function* () {
             ? found
             : undefined;
         const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
-        const profileId = existing ? undefined : resolveOpenProfile(open.profileId);
+        const profileId = existing
+          ? undefined
+          : botHandle
+            ? `bot-${botHandle}`
+            : resolveOpenProfile(open.profileId);
         if (!existing) closeIdleAgentTabs();
         const tab =
           existing ??
@@ -2978,7 +3026,7 @@ const make = Effect.gen(function* () {
             }
             const reveal = open.open ?? open.show;
             let shown: Promise<void> | undefined;
-            if (reveal !== false) {
+            if (!botHandle && reveal !== false) {
               await runPromise(
                 manager.requestReveal({
                   threadId: tab.threadId,
@@ -3279,20 +3327,35 @@ const make = Effect.gen(function* () {
       case "waitFor":
         return ServerBrowserPage.waitFor(tab.page, input as PreviewAutomationWaitForInput);
       case "recordingStart": {
+        if (tab.computerId)
+          throw new Error(
+            "Continuous recording is unavailable on a bot computer that can be taken over for sign-in.",
+          );
         const recording = await startRecording(tab);
         return { tabId: tab.tabId, recording: true, startedAt: recording.startedAt };
       }
     }
   };
 
-  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
-    Effect.tryPromise({
-      try: () =>
-        runOperation(request, performance.now() + request.timeoutMs).finally(() =>
-          markUsed(request),
-        ),
+  const executeRequest = Effect.fn("ServerBrowser.executeRequest")(function* (
+    request: PreviewAutomationRequest,
+  ) {
+    const deadline = performance.now() + request.timeoutMs;
+    const bot = computers ? yield* computers.forThread(request.threadId) : null;
+    const action = Effect.tryPromise({
+      try: () => runOperation(request, deadline, bot?.handle).finally(() => markUsed(request)),
       catch: ServerBrowserPage.toOperationError,
-    }).pipe(
+    });
+    if (
+      !bot &&
+      [...tabs.values()].some((tab) => tab.threadId === request.threadId && tab.computerId)
+    )
+      return yield* new BrowserControlInterrupted({ message: "The bot's computer is disabled." });
+    return yield* bot && computers ? computers.run(bot, action) : action;
+  });
+  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
+    executeRequest(request).pipe(
+      Effect.mapError(ServerBrowserPage.toOperationError),
       Effect.match({
         onSuccess: (result) => ({ ok: true as const, result }),
         onFailure: (error) => ({
@@ -3650,6 +3713,10 @@ const make = Effect.gen(function* () {
     "ServerBrowser.attachViewer",
   )(function* (input) {
     const tab = yield* findTab(input.threadId, input.tabId);
+    if (tab.computerId)
+      return yield* new ServerBrowserLaunchError({
+        cause: new Error("Open Computer on the bot's page."),
+      });
     const output = yield* Queue.make<ServerBrowserViewerOutput>({
       capacity: VIEWER_OUTPUT_LIMIT,
       strategy: "dropping",

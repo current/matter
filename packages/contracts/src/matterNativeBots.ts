@@ -206,6 +206,7 @@ export type MatterBotHealth = typeof MatterBotHealth.Type;
 export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,
+  signInSite: Schema.optionalKey(Schema.String),
 });
 export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
 export const MatterBotMessageResult = Schema.Struct({
@@ -215,3 +216,30 @@ export const MatterBotMessageResult = Schema.Struct({
   messageId: Schema.optionalKey(MessageId),
 });
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
+
+export const MatterBotComputerState = Schema.Struct({
+  egress: Schema.NullOr(Schema.String),
+  peers: Schema.Array(Schema.Struct({ environmentId: Schema.String, label: Schema.String })),
+  controller: Schema.Literals(["bot", "you", "another-device"]),
+  site: Schema.NullOr(Schema.String),
+});
+export type MatterBotComputerState = typeof MatterBotComputerState.Type;
+
+export function matterBotComputerViewerUrl(
+  origin: string,
+  bot: string,
+  ticket: string,
+  input: boolean,
+  keyboard: string,
+  enter: string,
+) {
+  const viewer = new URL("/api/mattr/bot-computer-view/viewer", origin);
+  viewer.hash = new URLSearchParams({
+    bot,
+    ticket,
+    input: input ? "1" : "0",
+    keyboard,
+    enter,
+  }).toString();
+  return viewer.href;
+}

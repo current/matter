@@ -1,3 +1,4 @@
+import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Record from "effect/Record";
@@ -57,22 +58,48 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
   tabId?: PreviewTabId,
 ): Effect.fn.Return<
   { result: A; toolIcon?: ToolActivityIcon },
-  import("@t3tools/contracts").PreviewAutomationError,
-  McpInvocationContext.McpInvocationContext | PreviewAutomationBroker.PreviewAutomationBroker
+  import("@t3tools/contracts").PreviewAutomationError | OrchestratorMcpFailure,
+  | McpInvocationContext.McpInvocationContext
+  | PreviewAutomationBroker.PreviewAutomationBroker
+  | MatterBotService
 > {
   const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
+  const bots = yield* MatterBotService;
+  const unavailable = () =>
+    new OrchestratorMcpFailure({
+      code: "orchestration_error",
+      message: "The bot's computer is unavailable.",
+    });
+  const bot = yield* bots.ownerForThread(scope.thread.threadId).pipe(Effect.mapError(unavailable));
+  if (bot && operation === "status") {
+    const hold = yield* bots.computerHold(bot.id).pipe(Effect.mapError(unavailable));
+    if (hold)
+      return yield* new OrchestratorMcpFailure({
+        code: "orchestration_error",
+        message: hold.site
+          ? `Sign in needed on ${hold.site}. Browser actions wait until the user gives back control.`
+          : "A person is using this bot’s computer. Browser actions wait until they give back control.",
+      });
+  }
+  const serverOnly = bot !== null;
+  const wait = bot ? bots.awaitComputer(bot.id).pipe(Effect.mapError(unavailable)) : Effect.void;
+  yield* wait;
   let targetTabId = tabId;
-  const result = yield* broker.invoke<A>({
-    onTargetTab: (resolvedTabId) => {
-      targetTabId = resolvedTabId;
-    },
-    scope,
-    operation,
-    input,
-    ...(timeoutMs === undefined ? {} : { timeoutMs }),
-    ...(tabId === undefined ? {} : { tabId }),
-  });
+  const result = yield* broker
+    .invoke<A>({
+      onTargetTab: (resolvedTabId) => {
+        targetTabId = resolvedTabId;
+      },
+      scope,
+      serverOnly,
+      operation,
+      input,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(tabId === undefined ? {} : { tabId }),
+    })
+    .pipe(Effect.tapError(() => wait));
+  yield* wait;
   if (["status", "open", "navigate", "snapshot"].includes(operation)) return { result };
   const statusTabId =
     (operation !== "evaluate" && typeof result === "object" && result !== null
@@ -81,6 +108,7 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
   const page = yield* broker
     .invoke<PreviewAutomationStatus>({
       scope,
+      serverOnly,
       operation: "status",
       input: {},
       timeoutMs: 500,
