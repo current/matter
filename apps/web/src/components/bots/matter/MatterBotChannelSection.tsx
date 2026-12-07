@@ -170,7 +170,14 @@ export function MatterBotChannelSection({
         }
       />
       {current?.detail ? (
-        <p role="alert" className="px-3 pb-2 text-xs text-destructive-foreground sm:px-4">
+        <p
+          role="status"
+          className={`px-3 pb-2 text-xs sm:px-4 ${
+            current.state === "connected"
+              ? "text-warning-foreground"
+              : "text-destructive-foreground"
+          }`}
+        >
           {current.detail}
         </p>
       ) : null}
@@ -193,7 +200,7 @@ export function MatterBotChannelSection({
       {channel === "telegram" ? (
         <SettingsRow
           title={gt`Telegram webhook`}
-          description={gt`The public HTTPS base address of this Matter host. Leave it empty for long polling; set it only when Telegram can reach that address.`}
+          description={gt`The public HTTPS base address of this Matter host. Leave it empty for long polling; save one before connecting only when Telegram can reach that address.`}
           control={
             <label className="flex w-full max-w-lg flex-col gap-1 text-xs font-medium text-muted-foreground">
               <T>Webhook URL (optional)</T>

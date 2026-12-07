@@ -73,12 +73,26 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
           ? `Telegram could not deliver ${pending} webhook ${pending === 1 ? "update" : "updates"}: ${info.last_error_message.slice(0, 160)}`
           : null;
       };
-      let detail = webhookDetail(yield* api.getWebhookInfo(plan.token));
+      const firstChecked = yield* Effect.result(api.getWebhookInfo(plan.token));
+      let detail = firstChecked._tag === "Success" ? webhookDetail(firstChecked.success) : null;
       yield* handlers.connected(plan.botId, me, detail);
-      // Keep a light check alive in webhook mode; ingress itself arrives on the HTTP route.
+      let checkFailures = firstChecked._tag === "Failure" ? 1 : 0;
+      // Keep a light check alive in webhook mode; ingress itself arrives on the HTTP route. A
+      // failed check is not a failed webhook connection, so it retries here rather than cycling.
       while (true) {
         yield* Effect.sleep("30 seconds");
-        const nextDetail = webhookDetail(yield* api.getWebhookInfo(plan.token));
+        const checked = yield* Effect.result(api.getWebhookInfo(plan.token));
+        if (checked._tag === "Failure") {
+          checkFailures += 1;
+          if (checkFailures < 3) continue;
+          if (detail !== null) continue;
+          detail =
+            "Telegram webhook delivery can't be checked right now; the last known state is unchanged.";
+          yield* handlers.connected(plan.botId, me, detail);
+          continue;
+        }
+        checkFailures = 0;
+        const nextDetail = webhookDetail(checked.success);
         if (nextDetail === detail) continue;
         detail = nextDetail;
         yield* handlers.connected(plan.botId, me, detail);
@@ -93,18 +107,12 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
       for (const update of updates) {
         const normalized = telegramInbound(update);
         if (normalized && typeof update.update_id === "number")
-          yield* handlers
-            .inbound(plan.botId, {
-              ...normalized,
-              eventId: `update:${update.update_id}`,
-            })
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("Could not record a Telegram message", { cause }).pipe(
-                  Effect.as(false),
-                ),
-              ),
-            );
+          // A recording failure escapes before the next offset acknowledges the update. The
+          // supervised reconnect then receives it again, and durable ingress dedups it.
+          yield* handlers.inbound(plan.botId, {
+            ...normalized,
+            eventId: `update:${update.update_id}`,
+          });
       }
       offset = nextTelegramOffset(updates, offset);
     }
