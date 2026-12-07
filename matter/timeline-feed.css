@@ -47,6 +47,11 @@
   padding-top: 10px;
 }
 
+/* Crew leads the list; it lines up with the thread rows and section labels. */
+.mts.mlf .mfs-crew {
+  padding: 0 8px;
+}
+
 .mts.mlf .mlf-sec .mts-fold {
   gap: 6px;
 }

@@ -412,7 +412,6 @@ button.mfs-lab[data-menu-open] {
 /* Crew. */
 .mfs-crew {
   flex: none;
-  margin-top: auto;
 }
 
 .mfs-av {

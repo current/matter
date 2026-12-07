@@ -1264,6 +1264,7 @@ export function MatterTimelineSidebar({
       </div>
 
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
+        <MatterCrew crew={crew} nowMs={nowMs} />
         {needsElsewhere > 0 ? (
           <button
             type="button"
@@ -1359,7 +1360,6 @@ export function MatterTimelineSidebar({
             ) : null}
           </div>
         ) : null}
-        <MatterCrew crew={crew} nowMs={nowMs} />
       </div>
 
       <div className="mfs-notices">
