@@ -769,29 +769,43 @@ function RoomTranscript({
           })}
           {answering.map((botId) => {
             const bot = botFor(botId);
-            return bot ? (
+            if (!bot) return null;
+            // A bot stopped on an approval or a question isn't typing: its turn waits in its chat.
+            const blocked = bot.activity === "needs-you";
+            return (
               <li key={`typing:${botId}`} className="mbr-msg" data-typing="">
                 <span className="mbr-av">
                   <MatterBotAvatar
                     avatar={bot.avatar}
                     identity={bot.id}
-                    activity="working"
+                    activity={blocked ? "needs-you" : "working"}
                     size={26}
                   />
                 </span>
                 <div className="mbr-body">
-                  <span className="mbr-who" aria-hidden>
+                  <span className="mbr-who" aria-hidden={!blocked}>
                     {bot.name}
                   </span>
-                  <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
-                  <span className="mbr-dots" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </span>
+                  {blocked ? (
+                    <span className="mbr-to" data-missed="" data-matter-room-needs-you="">
+                      {gt`Needs you before it can answer.`}{" "}
+                      <Link to="/bots/matter/$botId" params={{ botId: bot.id }}>
+                        {gt`Open ${{ name: bot.name }}'s chat`}
+                      </Link>
+                    </span>
+                  ) : (
+                    <>
+                      <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
+                      <span className="mbr-dots" aria-hidden>
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    </>
+                  )}
                 </div>
               </li>
-            ) : null;
+            );
           })}
         </ol>
       </div>
@@ -979,6 +993,8 @@ function RoomComposer({
   });
   /** The text a send was held back for because it mentions no member; sending it again goes. */
   const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  /** The "not sent" toast of the last try; a send that goes through takes it down. */
+  const notSentRef = useRef<ReturnType<typeof toastManager.add> | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const caretPlaced = useRef(false);
   const query = roomMentionQuery(text, caret, dismissed);
@@ -1054,7 +1070,8 @@ function RoomComposer({
           const waiting = isMatterBotRepliesWaiting(error);
           const stale = waiting || isMatterBotConflict(error);
           if (stale) onStale();
-          toastManager.add({
+          if (notSentRef.current !== null) toastManager.close(notSentRef.current);
+          notSentRef.current = toastManager.add({
             type: "error",
             title: waiting
               ? gt`Not sent: replies are waiting`
@@ -1072,6 +1089,8 @@ function RoomComposer({
       );
     roomSends.set(sendKey, false);
     if (sent) {
+      if (notSentRef.current !== null) toastManager.close(notSentRef.current);
+      notSentRef.current = null;
       roomSends.sent(sendKey);
       // Only the text that was sent is cleared; anything typed since stays.
       if ((readComposerDraftPrompt(draftRef) ?? "").trim() === body) setText("");
