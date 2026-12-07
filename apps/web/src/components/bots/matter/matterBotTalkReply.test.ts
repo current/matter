@@ -1,7 +1,13 @@
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botTalkBaseline, botTalkReply } from "./matterBotTalkReply";
+import {
+  botChatActivity,
+  botTalkBaseline,
+  botTalkProgress,
+  botTalkReply,
+  matterBotTalkVoice,
+} from "./matterBotTalkReply";
 
 type Shell = Parameters<typeof botTalkReply>[1];
 
@@ -28,6 +34,29 @@ function shell(input: {
     hasPendingUserInput: false,
   } as unknown as Shell;
 }
+
+describe("botChatActivity", () => {
+  it("follows the bot's chat while it works or waits on you", () => {
+    expect(botChatActivity(shell({ active: true }), "idle")).toBe("working");
+    expect(botChatActivity(shell({ active: true, approvals: true }), "working")).toBe("needs-you");
+    expect(botChatActivity(shell({}), "working")).toBe("idle");
+    expect(botChatActivity(shell({}), "failed")).toBe("failed");
+    expect(botChatActivity(null, "working")).toBe("working");
+    expect(botChatActivity(shell({ active: true }), "offline")).toBe("offline");
+  });
+});
+
+describe("matterBotTalkVoice", () => {
+  const list = (available: boolean) => ({ voices: [], selectedVoiceId: "v", available });
+  it("keeps the bot's voice only where its host can speak it", () => {
+    expect(matterBotTalkVoice("BotVoice", list(true))).toEqual({
+      voice: "BotVoice",
+      unavailable: false,
+    });
+    expect(matterBotTalkVoice("BotVoice", list(false))).toEqual({ voice: null, unavailable: true });
+    expect(matterBotTalkVoice(null, list(false))).toEqual({ voice: null, unavailable: false });
+  });
+});
 
 describe("botTalkReply", () => {
   const before = [said(0, "earlier"), answer(1, "earlier answer")];
@@ -63,9 +92,18 @@ describe("botTalkReply", () => {
     expect(botTalkReply(items, shell({}), baseline)).toBeUndefined();
   });
 
-  it("says nothing for a run with no text, or one that needs the user", () => {
+  it("says nothing for a run with no text", () => {
     expect(botTalkReply([...before, said(2, "hi")], shell({}), baseline)).toBeNull();
-    expect(botTalkReply(before, shell({ approvals: true }), baseline)).toBeNull();
+  });
+
+  it("keeps waiting across an approval, then speaks the run's answer", () => {
+    const items = [...before, said(2, "deploy it")];
+    const waiting = shell({ active: true, approvals: true });
+    expect(botTalkReply(items, waiting, baseline)).toBeUndefined();
+    expect(botTalkProgress(waiting)).toBe("approval");
+    const resumed = shell({ active: true });
+    expect(botTalkProgress(resumed)).toBe("working");
+    expect(botTalkReply([...items, answer(3, "Deployed.")], shell({}), baseline)).toBe("Deployed.");
   });
 
   it("follows a message that steered a running turn", () => {

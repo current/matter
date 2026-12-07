@@ -28,14 +28,20 @@ export function MatterBotVoiceField({
   const list = useMatterBotsQuery("voices", () =>
     matterApiRequest<MatterVoiceList>(config, MATTER_VOICE_VOICES_PATH),
   ).data;
-  const ttsProvider = useIslandSettings().voiceAssistant.ttsProvider;
+  const voiceMode = useIslandSettings().voiceAssistant;
   const voices = list?.voices ?? [];
+  // The list comes from the bot's host, which is also where Talk speaks: its key decides.
   const unavailable = list !== null && !list.available;
-  // Voice Mode's own voice is an ElevenLabs one only when it speaks through ElevenLabs.
-  const fallback =
-    ttsProvider === "elevenlabs" || (ttsProvider === "auto" && !unavailable)
-      ? voices.find((voice) => voice.id === list?.selectedVoiceId)
-      : undefined;
+  // Voice Mode's own voice as Talk will play it there: the voice this window sends when it picks
+  // ElevenLabs, else the host's saved one when the host speaks through ElevenLabs.
+  const fallbackId = unavailable
+    ? null
+    : voiceMode.ttsProvider === "elevenlabs"
+      ? voiceMode.elevenlabsCustomVoiceId || voiceMode.elevenlabsVoice
+      : voiceMode.ttsProvider === "auto"
+        ? (list?.selectedVoiceId ?? null)
+        : null;
+  const fallback = voices.find((voice) => voice.id === fallbackId);
   const chosen = voices.find((voice) => voice.id === value);
   const defaultLabel = fallback
     ? gt`Voice Mode's voice (${{ name: fallback.name }})`
@@ -45,8 +51,10 @@ export function MatterBotVoiceField({
   return (
     <div className="flex items-center gap-1.5" data-matter-bot-voice="">
       {unavailable ? (
-        <span className="text-muted-foreground text-xs">
-          {gt`Add an ElevenLabs key in Settings → Voice to choose one.`}
+        <span className="text-muted-foreground text-xs" data-matter-bot-voice-note="">
+          {value
+            ? gt`Its own voice needs an ElevenLabs key where it runs.`
+            : gt`Add an ElevenLabs key in Settings → Voice to choose one.`}
         </span>
       ) : null}
       {/* Keyed by clip: choosing another voice remounts it, which stops a sample still playing. */}
@@ -57,7 +65,10 @@ export function MatterBotVoiceField({
         onValueChange={(next) => onChange(next === DEFAULT || next === null ? null : next)}
       >
         <SelectTrigger size="sm" aria-label={gt`Voice`} className="min-w-44">
-          <SelectValue>{chosen?.name ?? (value ? value : defaultLabel)}</SelectValue>
+          {/* Without a key there, Talk speaks in Voice Mode's voice, so the field says so. */}
+          <SelectValue>
+            {chosen?.name ?? (value && !unavailable ? value : defaultLabel)}
+          </SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>
           <SelectItem value={DEFAULT}>{defaultLabel}</SelectItem>

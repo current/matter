@@ -32,7 +32,12 @@ import {
 } from "./voiceNativeRuntime";
 import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
-import { voiceThreadRelay, type VoiceThreadRelay } from "./voiceThreadRelay";
+import {
+  voiceThreadRelay,
+  type VoiceRelayOutcome,
+  type VoiceRelayProgress,
+  type VoiceThreadRelay,
+} from "./voiceThreadRelay";
 import { toastManager } from "../components/ui/toast";
 import {
   createDeepgramFluxCapture,
@@ -71,6 +76,12 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   readonly pendingLaunch: boolean;
   /** The user paused listening in an open session (not a muted one, and not one still starting). */
   readonly paused: boolean;
+  /** The microphone is opening: no words are heard yet, so the session shows Connecting. */
+  readonly connecting: boolean;
+  /** No speech-to-text works here (no Deepgram key, no on-device or server speech). */
+  readonly voiceInputMissing: boolean;
+  /** Where a bot's Talk stands while it waits on the bot's answer; null when it isn't waiting. */
+  readonly relayStatus: VoiceRelayProgress | null;
 }
 
 export interface VoiceAssistantHostBridge {
@@ -86,6 +97,8 @@ export interface VoiceAssistantHostBridge {
   readonly createFluxCapture?: typeof createDeepgramFluxCapture;
   readonly createTtsPlayer?: typeof createVoiceTtsPlayer;
   readonly createChunkPlayer?: (options: VoiceChunkPlayerOptions) => VoiceChunkPlayer;
+  /** Whether any speech-to-text works here; null while that is still unknown. */
+  readonly canTranscribe?: () => boolean | null;
 }
 
 export type FastPathIntent =
@@ -305,6 +318,9 @@ function createInitialState(): VoiceAssistantStoreState {
     interrupted: false,
     pendingLaunch: false,
     paused: false,
+    connecting: false,
+    voiceInputMissing: false,
+    relayStatus: null,
   };
 }
 
@@ -411,8 +427,16 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
   }
 }
 
+/** The chat a briefing is about, and the request it announces, if it announces one. */
+export interface VoiceBriefingTarget {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly requestId: string | null;
+}
+
 interface QueuedBriefing {
   readonly request: VoiceBriefingRequest;
+  readonly target: VoiceBriefingTarget | null;
   readonly priority: number;
   readonly sequence: number;
 }
@@ -433,6 +457,14 @@ let briefingQueue: QueuedBriefing[] = [];
 let activeReply: VoiceChunkPlayer | null = null;
 let replyHoldTimer: ReturnType<typeof setTimeout> | null = null;
 let turnStreamUnsupported = false;
+// A bot's Talk: the wait on the bot's answer to the last words sent, which outlives the turn so
+// approvals, briefings and new words can be heard meanwhile.
+let relayWatch: AbortController | null = null;
+let relayUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+// The approval request a briefing last read out: in a bot's Talk, "approve" answers only that one.
+let announcedApproval: VoiceBriefingTarget | null = null;
+// A bot's Talk cues "ready" once the microphone is live, not when the session opens.
+let openCueDeferred = false;
 
 function emit(patch: Partial<VoiceAssistantStoreState>): void {
   state = { ...state, ...patch };
@@ -496,6 +528,12 @@ export function getVoiceFetch(): typeof fetch {
   return getFetchImpl();
 }
 
+/** Speech comes from the bot's host during its Talk, where its voice was chosen and previewed. */
+function speechApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig {
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  return relay?.apiConfig ?? getApiConfig();
+}
+
 function getFetchImpl(): typeof fetch {
   return hostBridge?.fetchImpl ?? fetch;
 }
@@ -504,7 +542,7 @@ function ensureTtsPlayer(): VoiceTtsPlayer {
   if (ttsPlayer) return ttsPlayer;
   const factory = hostBridge?.createTtsPlayer ?? createVoiceTtsPlayer;
   ttsPlayer = factory({
-    getApiConfig,
+    getApiConfig: speechApiConfig,
     fetchImpl: getFetchImpl(),
     onOutputLevel: (level) => {
       if (state.outputLevel === level) return;
@@ -521,6 +559,8 @@ function ensureTtsPlayer(): VoiceTtsPlayer {
 }
 
 function idlePhaseForMode(): IslandVoiceAssistantState["phase"] {
+  // Waiting on a bot that works, the orb keeps thinking between everything else it says.
+  if (relayWatch !== null && state.relayStatus === "working") return "thinking";
   return state.handsFreeActive ? "listening" : "idle";
 }
 
@@ -1187,6 +1227,9 @@ async function drainBriefingQueue(): Promise<void> {
       role: "briefing",
       text: briefingResponse.spokenText,
     });
+    if (nextItem.request.kind === "approval" && nextItem.target?.requestId) {
+      announcedApproval = nextItem.target;
+    }
     emit({
       activeBriefingLabel: briefingResponse.shortLabel,
       lastReply: briefingResponse.spokenText,
@@ -1516,6 +1559,12 @@ export function openThreadVoiceMode(
   const switchingScope =
     state.scopedThread?.environmentId !== scope.environmentId ||
     state.scopedThread?.threadId !== scope.threadId;
+  const relay = voiceThreadRelay(scope);
+  // Every way into a bot's Talk passes here, so a paused bot can't be talked to from any of them.
+  if (relay?.blocked && !(wasOpen && !switchingScope)) {
+    toastManager.add({ type: "info", title: relay.blocked });
+    return;
+  }
   // A bot's Talk and Voice Mode run on different pipelines, so moving between them starts over.
   if (
     switchingScope &&
@@ -1539,8 +1588,13 @@ export function openThreadVoiceMode(
         }
       : {}),
   });
+  if (relay && !wasOpen && relay.voiceNote) {
+    toastManager.add({ type: "info", title: relay.voiceNote });
+  }
   if (!wasOpen) {
-    playMatterAudioCue("voice-mode-open");
+    // Talk's ready cue waits for the microphone: before that, words would go unheard.
+    if (relay && options?.autoStartHandsFree !== false) openCueDeferred = true;
+    else playMatterAudioCue("voice-mode-open");
   }
   requestAutoStart(options);
 }
@@ -1643,6 +1697,15 @@ export function toggleVoiceAssistantMute(): void {
   emit({ muted: true, paused: false, inputLevel: 0, liveTranscript: "" });
 }
 
+/** The microphone is open and heard: the session stops Connecting, and Talk cues it's ready. */
+function captureLive(): void {
+  if (state.connecting) emit({ connecting: false });
+  if (openCueDeferred) {
+    openCueDeferred = false;
+    playMatterAudioCue("voice-mode-open");
+  }
+}
+
 async function startVadCapture(): Promise<void> {
   const factory = hostBridge?.createVadCapture ?? createHandsFreeVadCapture;
   vadCapture?.stop();
@@ -1676,6 +1739,7 @@ async function startVadCapture(): Promise<void> {
       vadCapture = null;
       emit({
         handsFreeActive: false,
+        connecting: false,
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
@@ -1689,12 +1753,15 @@ async function startVadCapture(): Promise<void> {
     await capture.start();
     if (vadCapture !== capture) {
       capture.stop();
+    } else if (capture.isActive()) {
+      captureLive();
     }
   } catch (error) {
     if (vadCapture === capture) {
       vadCapture = null;
       emit({
         handsFreeActive: false,
+        connecting: false,
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
@@ -1727,6 +1794,11 @@ async function startHandsFree(): Promise<void> {
 
   const playOpenCue = !state.sessionOpen;
   vadCapture?.stop();
+  if (hostBridge?.canTranscribe?.() === false) {
+    openCueDeferred = false;
+    emit({ voiceInputMissing: true, connecting: false, handsFreeActive: false, phase: "idle" });
+    return;
+  }
   emit({
     handsFreeActive: true,
     muted: false,
@@ -1737,6 +1809,8 @@ async function startHandsFree(): Promise<void> {
     statusLabel: m(msg("Listening...")),
     error: null,
     micBlocked: false,
+    voiceInputMissing: false,
+    connecting: true,
   });
   if (playOpenCue) {
     playMatterAudioCue("voice-mode-open");
@@ -1815,6 +1889,7 @@ async function startHandsFree(): Promise<void> {
       }
       emit({
         handsFreeActive: false,
+        connecting: false,
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
@@ -1828,12 +1903,15 @@ async function startHandsFree(): Promise<void> {
     await capture.start();
     if (vadCapture !== capture) {
       capture.stop();
+    } else if (capture.isActive()) {
+      captureLive();
     }
   } catch (error) {
     if (vadCapture === capture) {
       vadCapture = null;
       emit({
         handsFreeActive: false,
+        connecting: false,
         inputLevel: 0,
         phase: "error",
         statusLabel: null,
@@ -1864,6 +1942,9 @@ function stopHandsFree(options?: { readonly silent?: boolean }): void {
   activeTurnCounter += 1;
   activeTurnRunning = false;
   activeBriefingRunning = false;
+  endRelayWatch();
+  announcedApproval = null;
+  openCueDeferred = false;
 
   const nextMode =
     state.mode === "voice-mode" ? getIslandSettings().voiceAssistant.defaultMode : state.mode;
@@ -1881,6 +1962,8 @@ function stopHandsFree(options?: { readonly silent?: boolean }): void {
     phase: "idle",
     statusLabel: null,
     activeBriefingLabel: null,
+    connecting: false,
+    relayStatus: null,
   });
   if (playCloseCue) {
     playMatterAudioCue("voice-mode-close");
@@ -1974,15 +2057,9 @@ export async function submitVoiceAssistantUtterance(
   const effectiveMode: VoiceAssistantInteractionMode =
     options?.modeOverride ?? (state.handsFreeActive ? "voice-mode" : state.mode);
   const relay = voiceThreadRelay(state.scopedThread);
-  // Talking to a bot, "yes" answers only that bot's own approval, never another chat's.
+  // Talking to a bot, "approve" answers only the request it just heard read out, in its own chat.
   const fastPathContext = relay
-    ? {
-        pendingApprovals: context.pendingApprovals.filter(
-          (approval) =>
-            approval.environmentId === state.scopedThread?.environmentId &&
-            approval.threadId === state.scopedThread?.threadId,
-        ),
-      }
+    ? { pendingApprovals: announcedApprovals(context.pendingApprovals, state.scopedThread) }
     : context;
 
   const fastPath =
@@ -2019,16 +2096,18 @@ export async function submitVoiceAssistantUtterance(
       };
     }
 
-    appendTurn({ role: "user", text: utterance });
+    // In a bot's Talk the card in its chat shows the answer; no voice bubbles join its messages.
+    appendTurn({ role: "user", text: utterance, ...(relay ? { relayed: true as const } : {}) });
     emit({
       phase: "acting",
-      liveTranscript: utterance,
+      liveTranscript: relay ? "" : utterance,
       statusLabel: m(msg("Applying approval...")),
       error: null,
     });
 
     try {
       await hostBridge?.executeClientAction(fastPath.action);
+      announcedApproval = null;
       if (turnId !== activeTurnCounter) return null;
 
       const toolResult: VoiceAssistantToolResult = {
@@ -2051,6 +2130,7 @@ export async function submitVoiceAssistantUtterance(
         role: "assistant",
         text: fastPath.displayReply,
         toolResults: [toolResult],
+        ...(relay ? { relayed: true as const } : {}),
       });
       emit({
         lastReply: fastPath.displayReply,
@@ -2061,7 +2141,7 @@ export async function submitVoiceAssistantUtterance(
       if (
         shouldSpeakReply(fastPath.spokenReply, "approval", effectiveMode, options?.speakOverride)
       ) {
-        await speakText(fastPath.spokenReply);
+        await speakText(fastPath.spokenReply, relay?.voice ?? null);
       }
       if (turnId !== activeTurnCounter) return syntheticResponse;
 
@@ -2185,58 +2265,234 @@ export async function submitVoiceAssistantUtterance(
   }
 }
 
-/** A bot's Talk: the words go into its chat as a message, and its reply is spoken in its voice. */
+/** How long a bot works in silence before Talk says it is still on it. */
+export const RELAY_UPDATE_MS = 8_000;
+/** A spoken section of a long answer stays under the server's cap on one clip. */
+const SPEECH_SECTION_CHARS = 1_000;
+/** Sections read aloud before the rest is left to the chat. */
+const SPEECH_SECTIONS = 4;
+
+/**
+ * A long answer split for speaking: sections that end on sentences, each under the server's cap
+ * on one clip, so a barge-in can stop between them; past a few, the rest stays in the chat.
+ */
+export function speechSections(
+  text: string,
+  maxChars = SPEECH_SECTION_CHARS,
+  maxSections = SPEECH_SECTIONS,
+): { readonly sections: ReadonlyArray<string>; readonly more: boolean } {
+  // Code is read on screen, never aloud.
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sentences = plain.match(/[^.!?]+(?:[.!?]+["')\]]*|$)\s*/g) ?? [];
+  const sections: string[] = [];
+  let current = "";
+  const push = () => {
+    if (current.trim()) sections.push(current.trim());
+    current = "";
+  };
+  for (const sentence of sentences) {
+    if (current && current.length + sentence.length > maxChars) push();
+    if (sentence.length <= maxChars) {
+      current += sentence;
+      continue;
+    }
+    // One sentence longer than a section: cut it between words.
+    for (const word of sentence.split(" ")) {
+      if (current && current.length + word.length + 1 > maxChars) push();
+      current += `${word} `;
+    }
+  }
+  push();
+  return { sections: sections.slice(0, maxSections), more: sections.length > maxSections };
+}
+
+function endRelayWatch(): void {
+  if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
+  relayUpdateTimer = null;
+  relayWatch?.abort();
+  relayWatch = null;
+}
+
+function setRelayProgress(progress: VoiceRelayProgress): void {
+  emit({ relayStatus: progress });
+  // Between other speech, the orb follows the bot: thinking while it works, listening for you.
+  if (!state.speaking && !activeTurnRunning && !activeBriefingRunning) {
+    if (state.phase === "thinking" || state.phase === "listening" || state.phase === "idle") {
+      emit({ phase: idlePhaseForMode() });
+    }
+  }
+}
+
+/** Speaks for the bot between its answers (a short update, a timeout), in its voice. */
+async function speakForRelay(relay: VoiceThreadRelay, text: string): Promise<void> {
+  appendTurn({ role: "briefing", text });
+  emit({ lastReply: text });
+  await speakText(text, relay.voice);
+  if (!state.speaking) emit({ phase: idlePhaseForMode() });
+}
+
+/** A bot's Talk: the words go into its chat as a message, and its answer is spoken in its voice. */
 async function submitRelayedUtterance(
   relay: VoiceThreadRelay,
   utterance: string,
   turnId: number,
 ): Promise<VoiceAssistantTurnResponse | null> {
+  // New words to the bot replace the wait on its answer to the last ones.
+  endRelayWatch();
   appendTurn({ role: "user", text: utterance, relayed: true });
   const enteredThinking = state.phase !== "thinking";
   // The words are a message in the chat now, so the growing bubble goes.
-  emit({ phase: "thinking", liveTranscript: "", statusLabel: m(msg("Thinking...")), error: null });
+  emit({
+    phase: "thinking",
+    liveTranscript: "",
+    statusLabel: null,
+    error: null,
+    relayStatus: "working",
+  });
   if (enteredThinking) playMatterAudioCue("voice-mode-thinking");
 
   const controller = new AbortController();
   activeAbortController = controller;
   const isCurrent = () => turnId === activeTurnCounter && !controller.signal.aborted;
+  let outcome: Promise<VoiceRelayOutcome | null>;
   try {
-    const reply = (await relay.send(utterance, controller.signal))?.trim() ?? "";
-    if (!isCurrent()) return null;
-    if (reply) {
-      appendTurn({ role: "assistant", text: reply, relayed: true });
-      emit({ lastReply: reply, lastToolResults: [], statusLabel: null, error: null });
-      await speakText(reply, relay.voice);
-    }
-    if (!isCurrent()) return null;
-    emit({ phase: idlePhaseForMode(), statusLabel: null });
-    return {
-      route: "direct-reply",
-      spokenReply: reply,
-      displayReply: reply,
-      expectFollowUp: false,
-      toolResults: [],
-      clientActions: [],
-    };
+    ({ outcome } = await relay.send(utterance, {
+      signal: controller.signal,
+      onProgress: (progress) => {
+        if (relayWatch === controller) setRelayProgress(progress);
+      },
+    }));
   } catch (error) {
     if (!isCurrent()) return null;
     const message =
       error instanceof Error && error.message ? error.message : m(msg("The message wasn't sent."));
-    emit({ phase: "error", statusLabel: null, error: message });
+    emit({ phase: "error", statusLabel: null, error: message, relayStatus: null });
     return null;
+  } finally {
+    if (activeAbortController === controller) activeAbortController = null;
+    if (turnId === activeTurnCounter) activeTurnRunning = false;
+  }
+  if (!isCurrent()) {
+    controller.abort();
+    return null;
+  }
+  // Sent: the turn is over, and the wait runs on beside whatever is said next.
+  relayWatch = controller;
+  relayUpdateTimer = setTimeout(() => {
+    relayUpdateTimer = null;
+    if (
+      relayWatch !== controller ||
+      state.relayStatus !== "working" ||
+      state.speaking ||
+      userSpeaking ||
+      activeTurnRunning ||
+      activeBriefingRunning
+    ) {
+      return;
+    }
+    void speakForRelay(relay, m(msg("Still working on it.")));
+  }, RELAY_UPDATE_MS);
+  void finishRelayWatch(relay, outcome, controller);
+  void drainBriefingQueue();
+  return {
+    route: "direct-reply",
+    spokenReply: "",
+    displayReply: "",
+    expectFollowUp: false,
+    toolResults: [],
+    clientActions: [],
+  };
+}
+
+/** Speaks the bot's answer once its run ends, section by section, or says where it will land. */
+async function finishRelayWatch(
+  relay: VoiceThreadRelay,
+  outcome: Promise<VoiceRelayOutcome | null>,
+  controller: AbortController,
+): Promise<void> {
+  const result = await outcome;
+  if (result === null || relayWatch !== controller || controller.signal.aborted) return;
+  if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
+  relayUpdateTimer = null;
+  relayWatch = null;
+  emit({ relayStatus: null });
+  // The answer outranks a briefing still playing; new words or End stop it in turn.
+  if (activeBriefingRunning) activeAbortController?.abort();
+  ttsPlayer?.stop();
+  const turnId = ++activeTurnCounter;
+  activeTurnRunning = true;
+  activeBriefingRunning = false;
+  activeAbortController = controller;
+  const isCurrent = () => turnId === activeTurnCounter && !controller.signal.aborted;
+  try {
+    if (result.kind === "timeout") {
+      await speakForRelay(
+        relay,
+        m(msg`Still working. ${{ name: relay.name }}'s answer will appear in the chat.`),
+      );
+      return;
+    }
+    const reply = result.text?.trim() ?? "";
+    if (!reply) return;
+    appendTurn({ role: "assistant", text: reply, relayed: true });
+    emit({ lastReply: reply, lastToolResults: [], statusLabel: null, error: null });
+    const { sections, more } = speechSections(reply);
+    for (const section of sections) {
+      if (!isCurrent()) return;
+      await speakText(section, relay.voice);
+    }
+    if (more && isCurrent()) await speakText(m(msg("The rest is in the chat.")), relay.voice);
   } finally {
     if (activeAbortController === controller) activeAbortController = null;
     if (turnId === activeTurnCounter) {
       activeTurnRunning = false;
+      if (!state.speaking) emit({ phase: idlePhaseForMode(), statusLabel: null });
       void drainBriefingQueue();
     }
   }
 }
 
-export function submitQuickBriefing(req: VoiceBriefingRequest): void {
-  // Talking to a bot, its replies are spoken as they finish; a finished-run briefing would interrupt.
-  if (req.kind === "completed" && state.sessionOpen && voiceThreadRelay(state.scopedThread)) return;
+/**
+ * The pending approvals a spoken "approve" may answer in a bot's Talk: only the one a briefing
+ * read out, and only in the bot's own chat.
+ */
+function announcedApprovals<
+  T extends { environmentId: string; threadId: string; requestId: string },
+>(
+  approvals: ReadonlyArray<T>,
+  scope: { readonly environmentId: string; readonly threadId: string } | null,
+): ReadonlyArray<T> {
+  const announced = announcedApproval;
+  if (!announced || !scope) return [];
+  if (announced.environmentId !== scope.environmentId || announced.threadId !== scope.threadId) {
+    return [];
+  }
+  return approvals.filter(
+    (approval) =>
+      approval.environmentId === announced.environmentId &&
+      approval.threadId === announced.threadId &&
+      approval.requestId === announced.requestId,
+  );
+}
+
+/**
+ * Queues a spoken briefing. In a bot's Talk only the bot's own chat is briefed, and not when its
+ * run finishes (Talk speaks that answer itself).
+ */
+export function submitQuickBriefing(
+  req: VoiceBriefingRequest,
+  target: VoiceBriefingTarget | null = null,
+): void {
+  const talk = state.sessionOpen ? state.scopedThread : null;
+  if (talk && voiceThreadRelay(talk)) {
+    if (req.kind === "completed") return;
+    if (target?.environmentId !== talk.environmentId || target.threadId !== talk.threadId) return;
+  }
   const entry: QueuedBriefing = {
+    target,
     request: req,
     priority: BRIEFING_PRIORITY[req.kind] ?? 1,
     sequence: ++briefingSequence,
@@ -2259,6 +2515,7 @@ export function resetVoiceAssistantStoreForTests(): void {
   nativeStopSentAt = Number.NEGATIVE_INFINITY;
   briefingQueue = [];
   briefingSequence = 0;
+  announcedApproval = null;
   turnSequence = 0;
   activeTurnCounter = 0;
   activeTurnRunning = false;

@@ -713,6 +713,8 @@ export function MatterIslandHost() {
   const [stateRevision, setStateRevision] = useState(0);
   const [liveWatch, setLiveWatch] = useState("");
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
+  // Whether the Deepgram probe has answered, so "no speech-to-text" is never said too early.
+  const [deepgramProbed, setDeepgramProbed] = useState(false);
 
   const deepgramAvailableRef = useRef(deepgramAvailable);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps Deepgram availability fresh for Island IPC actions
@@ -1296,6 +1298,7 @@ export function MatterIslandHost() {
         const info = (await response.json()) as Partial<VoiceAvailableTtsInfo>;
         if (!disposed) {
           setDeepgramAvailable(info.deepgramAvailable === true);
+          setDeepgramProbed(true);
         }
       } catch {
         // Ignore transient probe errors when server is starting or offline.
@@ -1385,9 +1388,18 @@ export function MatterIslandHost() {
     return result.text.trim();
   });
 
+  /** Any speech-to-text here: Deepgram, on-device Apple Speech, or the chosen speech engine. */
+  const canTranscribe = useStableCallback((): boolean | null => {
+    if (deepgramAvailable || speech.available) return true;
+    if (speechDestination.cloudProvider || speechDestination.device) return true;
+    if (window.desktopBridge?.appleSpeech && readAppleSpeechLocales().length > 0) return true;
+    return deepgramProbed ? false : null;
+  });
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers live host callbacks into the VoiceAssistantStore
   useEffect(() => {
     return registerHostBridge({
+      canTranscribe,
       getWorkspaceContext: buildWorkspaceContext,
       getRoutedThread,
       executeClientAction: executeAssistantClientAction,
@@ -1402,6 +1414,7 @@ export function MatterIslandHost() {
     transcribePcm,
     getApiBaseUrlAndHeaders,
     voiceMicrophone,
+    canTranscribe,
   ]);
 
   // Keep voice refs fresh for IPC action handler

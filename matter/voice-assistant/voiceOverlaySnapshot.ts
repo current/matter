@@ -6,7 +6,8 @@ export type VoiceExceptionActionId =
   | "open-mic-settings"
   | "cancel-launch"
   | "review-approval"
-  | "resume";
+  | "resume"
+  | "open-voice-settings";
 
 export interface VoiceException {
   readonly tone: "danger" | "warning" | "neutral";

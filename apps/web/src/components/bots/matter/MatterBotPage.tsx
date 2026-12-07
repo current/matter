@@ -35,6 +35,7 @@ import { useMatterBotModelLabel } from "./MatterBotModelField";
 import { MatterBotRoutines } from "./MatterBotRoutines";
 import { MatterBotSettings } from "./MatterBotSettings";
 import { MatterBotTalkButton, useMatterBotTalk } from "./MatterBotTalk";
+import { botChatActivity } from "./matterBotTalkReply";
 import {
   matterBotErrorMessage,
   matterBotsApi,
@@ -91,8 +92,11 @@ export function MatterBotPage({
   );
   const live = useLiveBot(hostId === primaryId ? config : null, botId);
   const bot = query.data;
-  const activity = live?.activity ?? bot?.activity ?? "idle";
   const mainThreadId = live?.mainThreadId ?? bot?.mainThreadId ?? null;
+  const mainShell = useQuietThreadShell(
+    hostId && mainThreadId ? { environmentId: hostId, threadId: mainThreadId } : null,
+  );
+  const activity = botChatActivity(mainShell, live?.activity ?? bot?.activity ?? "idle");
   const host = useEnvironment(hostId);
   const modelLabel = useMatterBotModelLabel(hostId, bot);
   const emailOn = useIsAddonEnabled("matter-email");

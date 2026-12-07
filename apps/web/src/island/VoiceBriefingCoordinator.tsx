@@ -35,7 +35,13 @@ import type {
   VoiceBriefingRequest,
 } from "../../../../matter/voice-assistant/types";
 import { getIslandSettings, useIslandSettings } from "./islandSettingsStore";
-import { submitQuickBriefing, useVoiceAssistantState } from "./voiceAssistantStore";
+import {
+  getVoiceAssistantState,
+  submitQuickBriefing,
+  useVoiceAssistantState,
+  type VoiceBriefingTarget,
+} from "./voiceAssistantStore";
+import { voiceThreadRelay } from "./voiceThreadRelay";
 
 const COMPLETION_COALESCE_MS = 2_500;
 
@@ -155,6 +161,20 @@ function buildBriefingRequest(
   };
 }
 
+/** The request a briefing reads out, from the same source the voice context's approvals use. */
+function briefingRequestId(
+  environmentId: EnvironmentId,
+  state: ObservedThreadState,
+  briefingKind: VoiceBriefingKind,
+): string | null {
+  if (briefingKind !== "approval" && briefingKind !== "question") return null;
+  const pending = appAtomRegistry.get(
+    environmentThreadDetails.pendingRequestsAtom({ environmentId, threadId: state.thread.id }),
+  );
+  const request = briefingKind === "approval" ? pending?.approvals[0] : pending?.userInputs[0];
+  return request?.requestId ?? state.requestId;
+}
+
 /**
  * Headless coordinator that watches connected environments for newly completed,
  * failed, limited, or attention-seeking threads and dispatches proactive voice
@@ -173,7 +193,10 @@ export function VoiceBriefingCoordinator() {
     if (!active) return;
 
     const watched = new Map<EnvironmentId, WatchedEnvironment>();
-    let pendingCompletions: VoiceBriefingRequest[] = [];
+    let pendingCompletions: Array<{
+      readonly request: VoiceBriefingRequest;
+      readonly target: VoiceBriefingTarget;
+    }> = [];
     let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const flushCompletions = () => {
@@ -186,14 +209,17 @@ export function VoiceBriefingCoordinator() {
       pendingCompletions = [];
       const first = batch[0]!;
       if (batch.length === 1) {
-        submitQuickBriefing({ ...first, count: 1 });
+        submitQuickBriefing({ ...first.request, count: 1 }, first.target);
         return;
       }
-      submitQuickBriefing({
-        ...first,
-        count: batch.length,
-        extraTitles: batch.slice(1).map((item) => item.threadTitle),
-      });
+      submitQuickBriefing(
+        {
+          ...first.request,
+          count: batch.length,
+          extraTitles: batch.slice(1).map((item) => item.request.threadTitle),
+        },
+        first.target,
+      );
     };
 
     const handleThreadEvent = (
@@ -203,6 +229,16 @@ export function VoiceBriefingCoordinator() {
     ) => {
       const hiddenKeys = appAtomRegistry.get(environmentThreadShells.hiddenThreadKeysAtom);
       if (hiddenKeys.has(threadKey({ environmentId, threadId: state.thread.id }))) return;
+      // In a bot's Talk only the bot's own chat speaks up; other chats wait for the Inbox.
+      const { sessionOpen, scopedThread } = getVoiceAssistantState();
+      const talk = sessionOpen ? scopedThread : null;
+      if (
+        talk &&
+        voiceThreadRelay(talk) &&
+        (talk.environmentId !== environmentId || talk.threadId !== state.thread.id)
+      ) {
+        return;
+      }
 
       const briefingKind = resolveBriefingKind(kind, state.status);
       if (!briefingKind) return;
@@ -216,15 +252,20 @@ export function VoiceBriefingCoordinator() {
       }
 
       const request = buildBriefingRequest(environmentId, state, briefingKind);
+      const target: VoiceBriefingTarget = {
+        environmentId,
+        threadId: state.thread.id,
+        requestId: briefingRequestId(environmentId, state, briefingKind),
+      };
       if (briefingKind === "completed") {
-        pendingCompletions.push(request);
+        pendingCompletions.push({ request, target });
         if (coalesceTimer === null) {
           coalesceTimer = setTimeout(flushCompletions, COMPLETION_COALESCE_MS);
         }
         return;
       }
 
-      submitQuickBriefing(request);
+      submitQuickBriefing(request, target);
     };
 
     const observeThreads = (

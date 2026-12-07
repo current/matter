@@ -1,26 +1,40 @@
-import type { EnvironmentId, MatterBotWithActivity, ThreadId } from "@t3tools/contracts";
+import {
+  MATTER_VOICE_VOICES_PATH,
+  type EnvironmentId,
+  type MatterBotWithActivity,
+  type MatterVoiceList,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 
-import type { MatterApiConfig } from "../../../addons/matterApi";
+import {
+  matterApiRequest,
+  matterFetchCredentials,
+  type MatterApiConfig,
+} from "../../../addons/matterApi";
 import {
   getVoiceAssistantState,
   openThreadVoiceMode,
   setVoiceModeOpen,
   useVoiceAssistantSelector,
 } from "../../../island/voiceAssistantStore";
-import { registerVoiceThreadRelay } from "../../../island/voiceThreadRelay";
+import {
+  registerVoiceThreadRelay,
+  type VoiceRelayProgress,
+} from "../../../island/voiceThreadRelay";
 import { MatterVoiceModeIcon } from "../../chat/MatterComposerParts.matter";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
-import { readBotTalkBaseline, waitForBotTalkReply } from "./matterBotTalkReply";
-import { matterBotsApi } from "./matterBotsApi";
+import { matterBotTalkVoice, readBotTalkBaseline, waitForBotTalkReply } from "./matterBotTalkReply";
+import { matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 
 export interface MatterBotTalk {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly name: string;
-  readonly enabled: boolean;
+  /** Why Talk can't start (a paused bot); the composer's Voice Mode hears the same answer. */
+  readonly blocked: string | null;
   readonly active: boolean;
 }
 
@@ -40,15 +54,40 @@ export function useMatterBotTalk(
       state.scopedThread?.environmentId === environmentId &&
       state.scopedThread?.threadId === threadId,
   );
-  const send = useEffectEvent(async (text: string, signal: AbortSignal) => {
-    if (!config || !bot || !environmentId || !threadId) return null;
-    const ref = { environmentId, threadId };
-    const baseline = readBotTalkBaseline(ref);
-    await matterBotsApi.message(config, bot.id, text);
-    return waitForBotTalkReply(ref, baseline, signal);
-  });
+  const gt = useGT();
+  const send = useEffectEvent(
+    async (
+      text: string,
+      options: { signal: AbortSignal; onProgress: (progress: VoiceRelayProgress) => void },
+    ) => {
+      if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
+      const ref = { environmentId, threadId };
+      const baseline = readBotTalkBaseline(ref);
+      await matterBotsApi.message(config, bot.id, text);
+      return { outcome: waitForBotTalkReply(ref, baseline, options.signal, options.onProgress) };
+    },
+  );
   const botId = bot?.id ?? null;
-  const voice = bot?.voice ?? null;
+  const name = bot?.name ?? "";
+  const blocked =
+    bot && (!bot.enabled || bot.archivedAt !== null)
+      ? gt`${{ name }} is paused. Turn it back on in Settings → Limits → Active to talk.`
+      : null;
+  // The bot's voice lives on its host: what's offered, previewed and spoken all come from there.
+  const voices = useMatterBotsQuery(config && bot?.voice ? `voices:${config.baseUrl}` : null, () =>
+    matterApiRequest<MatterVoiceList>(config!, MATTER_VOICE_VOICES_PATH),
+  ).data;
+  const spoken = matterBotTalkVoice(bot?.voice ?? null, voices);
+  const voiceNote = spoken.unavailable
+    ? gt`${{ name }}'s voice isn't set up where it runs, so Talk speaks in Voice Mode's voice.`
+    : null;
+  const apiConfig = config
+    ? {
+        baseUrl: config.baseUrl,
+        headers: config.headers,
+        credentials: matterFetchCredentials(config.headers),
+      }
+    : null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends a Talk still running here when the bot's page closes, so the mic never outlives it
   useEffect(() => {
@@ -68,19 +107,17 @@ export function useMatterBotTalk(
   useEffect(() => {
     if (!botId || !environmentId || !threadId) return;
     return registerVoiceThreadRelay(environmentId, threadId, {
-      voice,
-      send: (text, signal) => send(text, signal),
+      name,
+      blocked,
+      voice: spoken.voice,
+      voiceNote,
+      apiConfig,
+      send: (text, options) => send(text, options),
     });
-  }, [botId, environmentId, threadId, voice]);
+  }, [botId, environmentId, threadId, name, blocked, spoken.voice, voiceNote, apiConfig]);
 
   if (!bot || !environmentId || !threadId) return null;
-  return {
-    environmentId,
-    threadId,
-    name: bot.name,
-    enabled: bot.enabled && bot.archivedAt === null,
-    active,
-  };
+  return { environmentId, threadId, name: bot.name, blocked, active };
 }
 
 /** Starts Talk, and ends it while it runs. */
@@ -94,9 +131,9 @@ export function MatterBotTalkButton({
   const gt = useGT();
   // A paused bot can't start a talk, yet one already running can always be ended. Kept focusable
   // rather than disabled, so the hint shows on hover and keyboard focus.
-  const blocked = !talk.enabled && !talk.active;
+  const blocked = talk.blocked !== null && !talk.active;
   const tip = blocked
-    ? gt`Turn ${{ name: talk.name }} back on in Settings to talk.`
+    ? talk.blocked
     : talk.active
       ? gt`End the conversation`
       : gt`Talk with ${{ name: talk.name }} hands-free`;

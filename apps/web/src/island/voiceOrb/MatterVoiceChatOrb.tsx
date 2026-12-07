@@ -20,6 +20,7 @@ import {
   useRunVoiceExceptionAction,
   useVoiceException,
   useVoicePresenceLabel,
+  useVoiceRelayLabel,
   voicePresence,
 } from "./useVoiceOverlaySnapshot";
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
@@ -144,11 +145,13 @@ function VoiceChatOrb(props: {
   }, [adopt, thread]);
   const runAction = useRunVoiceExceptionAction(view);
   const presence = voicePresence(state, view);
-  const label = useVoicePresenceLabel(presence, stateLabel);
+  const presenceLabel = useVoicePresenceLabel(presence, stateLabel);
+  const label = useVoiceRelayLabel(view, presenceLabel);
   useVoiceTabTitle(props.leaving ? null : label);
   // The orb says most states by itself; these need words, and under Reduce Motion every one does.
   const showLabel =
     reducedMotion ||
+    label !== presenceLabel ||
     presence === "starting" ||
     view.muted ||
     (view.mode === "ptt" && view.state === "listening");
