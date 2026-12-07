@@ -43,6 +43,7 @@ import { useComposerRestPadding } from "../composer/ComposerCard";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
+import { LiveCallLane } from "../phone/LiveCallLane";
 import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useChatGround } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
@@ -255,6 +256,7 @@ export function ChatComposerDock(props: {
               />
             </Animated.View>
           ) : null}
+          <LiveCallLane thread={thread} />
           <ChatWorkPill
             environmentId={thread.environmentId}
             threadId={thread.threadId}

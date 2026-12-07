@@ -23,7 +23,7 @@ const AVATAR = 40;
 const GUTTER = 12;
 const DOT = 9;
 
-export type BotRowAction = "open" | "memory" | "routines" | "settings";
+export type BotRowAction = "open" | "memory" | "routines" | "calls" | "settings";
 
 /** Line two's words for a state that needs saying; null shows the bot's role. */
 export function useBotStateWords(
@@ -85,6 +85,17 @@ export function BotRow(props: {
   const menu = [
     { id: "memory", title: gt`Memory`, image: "brain", imageColor },
     { id: "routines", title: gt`Routines`, image: "calendar.badge.clock", imageColor },
+    // Only bots allowed to place calls; the sheet says when the add-on is off.
+    ...(bot.grants.phoneCalls === true
+      ? [
+          {
+            id: "calls",
+            title: gt({ context: "a bot's phone calls" })`Calls`,
+            image: "phone",
+            imageColor,
+          },
+        ]
+      : []),
     { id: "settings", title: gt`Bot Settings`, image: "gearshape", imageColor },
   ];
   const act = (id: string) => props.onAction(props.entry, id as BotRowAction);

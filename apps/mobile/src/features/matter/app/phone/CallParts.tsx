@@ -1,0 +1,218 @@
+import type { PhoneCall } from "@t3tools/contracts";
+import type { SFSymbol } from "expo-symbols";
+import { useGT } from "gt-react-native";
+import { StyleSheet, View, type ColorValue } from "react-native";
+
+import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
+import { isMatterBotsRequestError } from "../api/matterBots";
+import { MSymbol } from "../ui/MSymbol";
+import { MText, type MTextProps } from "../ui/MText";
+import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import {
+  callElapsedMs,
+  callStanding,
+  endedByHangUp,
+  formatCallClock,
+  isCallOnLine,
+  outcomeTone,
+  transcriptBlocks,
+  type CallStanding,
+} from "./phoneCalls";
+
+/** Where a call on the line stands, in words. */
+export function useStandingWords(): (standing: CallStanding) => string {
+  const gt = useGT();
+  return (standing) => {
+    switch (standing) {
+      case "dialing":
+        return gt({ context: "a phone call being placed" })`Calling…`;
+      case "ringing":
+        return gt({ context: "a phone call ringing" })`Ringing…`;
+      case "on-hold":
+        return gt({ context: "a phone call on hold" })`On hold`;
+      case "asking":
+        return gt({
+          context: "the assistant on a phone call asks the user",
+        })`Has a question for you`;
+      case "with-you":
+        return gt({ context: "the user took over a phone call" })`Transferred to your phone`;
+      case "talking":
+        return gt({ context: "a phone call in progress" })`On the call`;
+    }
+  };
+}
+
+/** How a finished call went, in words. */
+export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transcript">) => string {
+  const gt = useGT();
+  return (call) => {
+    if (endedByHangUp(call)) return gt({ context: "phone call outcome" })`You hung up`;
+    switch (call.outcome) {
+      case "success":
+        return gt({ context: "phone call outcome" })`Done`;
+      case "partial":
+        return gt({ context: "phone call outcome" })`Partly done`;
+      case "failed":
+        return gt({ context: "phone call outcome" })`Failed`;
+      case "no-answer":
+        return gt({ context: "phone call outcome" })`No answer`;
+      case "busy":
+        return gt({ context: "phone call outcome" })`Busy`;
+      case "voicemail":
+        return gt({ context: "phone call outcome" })`Voicemail`;
+      case "canceled":
+        return gt({ context: "phone call outcome" })`Canceled`;
+      case "taken-over":
+        return gt({ context: "phone call outcome" })`You took over`;
+      case null:
+        return gt({ context: "phone call outcome" })`Ended`;
+    }
+  };
+}
+
+const TONES = {
+  green: MatterColors.green,
+  orange: MatterColors.orange,
+  red: MatterColors.red,
+  gray: MatterColors.gray,
+} as const;
+
+/** The call's colour: green on the line, orange while it waits on the user, then its outcome's. */
+export function callColor(call: PhoneCall): ColorValue {
+  if (!isCallOnLine(call)) return TONES[outcomeTone(call)];
+  return callStanding(call) === "asking" ? MatterColors.orange : MatterColors.green;
+}
+
+/** The call's glyph, so a list of calls reads by shape as well as colour. */
+export function callGlyph(call: PhoneCall): SFSymbol {
+  if (isCallOnLine(call)) return callStanding(call) === "asking" ? "questionmark" : "phone.fill";
+  if (endedByHangUp(call)) return "phone.down.fill";
+  switch (call.outcome) {
+    case "success":
+      return "checkmark";
+    case "partial":
+      return "exclamationmark";
+    case "failed":
+      return "xmark";
+    case "voicemail":
+      return "recordingtape";
+    case "taken-over":
+      return "phone.arrow.right.fill";
+    default:
+      return "phone.down.fill";
+  }
+}
+
+/** The call's mark: a white glyph on its colour, as the Phone app marks a call. */
+export function CallDisc(props: { readonly call: PhoneCall; readonly size: number }) {
+  const scale = Math.min(1.4, useMatterGlyphScale());
+  const size = Math.round(props.size * scale);
+  return (
+    <View
+      style={[
+        styles.disc,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: callColor(props.call),
+        },
+      ]}
+    >
+      <MSymbol
+        name={callGlyph(props.call)}
+        size={Math.round(size * 0.46)}
+        weight="semibold"
+        tintColor={MatterColors.white}
+      />
+    </View>
+  );
+}
+
+/** Counts from the answer, ticking alone so what holds it doesn't render every second. */
+export function CallClock(props: { readonly call: PhoneCall } & Omit<MTextProps, "children">) {
+  const { call, ...text } = props;
+  const nowMs = useVisibleSecondClock(call.endedAt === null && call.answeredAt !== null);
+  const elapsed = callElapsedMs(call, nowMs);
+  if (elapsed === null) return null;
+  return (
+    <MText tabular numberOfLines={1} {...text}>
+      {formatCallClock(elapsed)}
+    </MText>
+  );
+}
+
+/**
+ * The conversation as Notes sets a call's transcript: each speaker's name over what they said,
+ * with the keys pressed, holds and the user's instructions as quiet lines between.
+ */
+export function CallTranscript(props: { readonly call: PhoneCall }) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const { call } = props;
+  const blocks = transcriptBlocks(call.transcript);
+  if (blocks.length === 0) {
+    return (
+      <MText color="secondaryLabel">
+        {!isCallOnLine(call)
+          ? gt`Nothing was said on this call.`
+          : call.answeredAt === null
+            ? gt`Waiting for an answer…`
+            : gt`Listening…`}
+      </MText>
+    );
+  }
+  return (
+    <View style={styles.transcript}>
+      {blocks.map((block) =>
+        block.kind === "note" ? (
+          <MText key={block.key} variant="footnote" color="secondaryLabel">
+            {block.text}
+          </MText>
+        ) : (
+          <View key={block.key} style={styles.turn}>
+            <MText
+              variant="footnote"
+              weight="600"
+              accessibilityRole="header"
+              style={{ color: block.speaker === "assistant" ? tint : MatterColors.secondaryLabel }}
+            >
+              {block.speaker === "assistant"
+                ? gt({ context: "the voice assistant speaking on a phone call" })`Assistant`
+                : call.recipientName}
+            </MText>
+            <MText selectable>{block.text}</MText>
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+/** Why a call's control failed, in words; the server's codes are `PhoneError` reasons. */
+export function describeCallError(error: unknown, gt: ReturnType<typeof useGT>): string {
+  if (isMatterBotsRequestError(error)) {
+    switch (error.code) {
+      case "not_live":
+        return gt`The call has already ended, or nobody has answered yet.`;
+      case "not_found":
+        return gt`The machine no longer has this call.`;
+      case "not_configured":
+        return gt`To take over calls, verify your own number in Settings → Add-ons → Phone Calls on that machine.`;
+      case "provider":
+        return gt`The phone service didn’t accept that. Try again.`;
+      case "disabled":
+        return gt`Phone Calls is turned off on that machine.`;
+    }
+    if (error.status === 403)
+      return gt`This device isn’t allowed to control calls on that machine.`;
+    return gt`Something went wrong. Try again.`;
+  }
+  return gt`The machine couldn’t be reached.`;
+}
+
+const styles = StyleSheet.create({
+  disc: { alignItems: "center", justifyContent: "center" },
+  transcript: { gap: 14 },
+  turn: { gap: 2 },
+});

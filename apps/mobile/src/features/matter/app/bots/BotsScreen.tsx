@@ -138,6 +138,8 @@ export function BotsScreen() {
         return root.navigate("BotMemory", params);
       case "routines":
         return root.navigate("BotRoutines", params);
+      case "calls":
+        return root.navigate("BotCalls", params);
       case "settings":
         return root.navigate("BotSettings", params);
     }

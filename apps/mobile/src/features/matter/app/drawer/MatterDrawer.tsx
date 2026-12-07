@@ -65,6 +65,7 @@ import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
+import { SidebarCallButton } from "../phone/SidebarCallButton";
 import { NeedsYouMenu } from "../ui/NeedsYouMenu";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
@@ -444,6 +445,7 @@ export function MatterDrawer() {
           {/* Paints nothing itself, so only `collapsable` keeps the view its fade lands on. */}
           <Animated.View collapsable={false} style={[styles.fill, rowsFade]}>
             <SidebarHeader top={chrome.barTop} edge={edge} trailing={trailing} titleRef={title}>
+              <SidebarCallButton />
               {barHoldsSearch ? null : (
                 <SidebarIconButton
                   icon="magnifyingglass"

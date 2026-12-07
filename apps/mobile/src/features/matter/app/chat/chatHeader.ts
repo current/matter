@@ -225,6 +225,16 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                     },
                   ]
                 : []),
+              ...(bot?.bot.grants.phoneCalls === true
+                ? [
+                    {
+                      id: "bot-calls",
+                      title: gt({ context: "a bot's phone calls" })`Calls`,
+                      icon: "phone",
+                      onPress: () => root.navigate("BotCalls", botParams),
+                    },
+                  ]
+                : []),
               {
                 id: "bot-settings",
                 title: gt`Bot Settings`,
