@@ -82,6 +82,7 @@ import type {
   FileChooser,
   Frame,
   Page,
+  Request as BrowserRequest,
 } from "playwright-core";
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
@@ -493,7 +494,12 @@ interface ServerTab {
   readonly control: SessionControl;
   agentOperating: boolean;
   computerNavigation?:
-    | { action: symbol; url: string; download: PromiseWithResolvers<void> }
+    | {
+        action: symbol;
+        url: string;
+        request?: BrowserRequest;
+        download: PromiseWithResolvers<void>;
+      }
     | undefined;
   fileChooserIntercepted: boolean;
   readonly onFileChooser: (chooser: FileChooser) => void;
@@ -1358,12 +1364,15 @@ const make = Effect.gen(function* () {
     try {
       return await start();
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes("Download is starting"))
-        await withinDeadline(
+      tab.loading = false;
+      if (cause instanceof Error && /Download is starting|net::ERR_ABORTED/.test(cause.message)) {
+        const downloaded = await withinDeadline(
           ABORTED_NAVIGATION_DOWNLOAD_WAIT_MS,
-          claim.download.promise,
-          constVoid,
+          claim.download.promise.then(() => true),
+          () => false,
         );
+        if (downloaded) throw new Error("Download is starting", { cause });
+      }
       throw cause;
     } finally {
       if (tab.computerNavigation === claim) tab.computerNavigation = undefined;
@@ -1582,20 +1591,19 @@ const make = Effect.gen(function* () {
       const claim = tab.computerNavigation;
       return claim && bot && computerActions.get(bot.id) === claim.action ? claim : undefined;
     };
-    const computerRequests = new WeakSet<object>();
-    const networkUrl = (url: string) =>
-      computer ? (URL.parse(url)?.origin ?? "") : ServerBrowserPage.withoutDataPayload(url);
     page.on("request", (request) => {
       if (computer) {
-        const from = request.redirectedFrom();
+        // A human request may reach Playwright during the next bot action. Only follow the
+        // explicit main-frame navigation to match its download, never retain passive diagnostics.
         const claim = currentNavigation();
-        const owned = from
-          ? computerRequests.has(from)
-          : actingOnComputer() || (claim?.url === request.url() && isMainFrameNavigation(request));
-        if (!owned) return;
-        computerRequests.add(request);
-        if (from && claim && from.url() === claim.url && isMainFrameNavigation(request))
-          claim.url = request.url();
+        if (claim && isMainFrameNavigation(request)) {
+          const from = request.redirectedFrom();
+          if (claim.request ? from === claim.request : !from && request.url() === claim.url) {
+            claim.request = request;
+            claim.url = request.url();
+          }
+        }
+        return;
       }
       if (appLinkUrl(request.url()) !== null && isMainFrameNavigation(request)) {
         // A redirect into an app link ends the navigation that led there.
@@ -1656,10 +1664,10 @@ const make = Effect.gen(function* () {
     // An adopted popup's frames may have loaded before the tab listened.
     if (adopted && !computer) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
     page.on("requestfailed", (request) => {
-      if (computer && !computerRequests.has(request)) return;
+      if (computer) return;
       const errorText = request.failure()?.errorText ?? "";
       pushBounded(tab.networkEntries, {
-        url: networkUrl(request.url()),
+        url: ServerBrowserPage.withoutDataPayload(request.url()),
         method: request.method(),
         status: null,
         failed: true,
@@ -1697,9 +1705,9 @@ const make = Effect.gen(function* () {
       report(tab, { _tag: "LoadFailed", url, title: "", code, description });
     });
     page.on("response", (response) => {
-      if (computer && !computerRequests.has(response.request())) return;
+      if (computer) return;
       pushBounded(tab.networkEntries, {
-        url: networkUrl(response.url()),
+        url: ServerBrowserPage.withoutDataPayload(response.url()),
         method: response.request().method(),
         status: response.status(),
         failed: false,
