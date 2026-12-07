@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it, vi } from "@effect/vitest";
-import { MATTER_PHONE_ADDON_ID, type PhoneCall } from "@t3tools/contracts";
+import { MATTER_PHONE_ADDON_ID, ThreadId, type PhoneCall } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -67,12 +67,20 @@ const fakeSignalWire = (port: number) => {
     own: null as { status: string; end_time?: string } | null,
     /** How many of those asks fail first, as an outage would. */
     ownFailures: 0,
+    /** How many of its answers leave the end time out first. */
+    ownTimeless: 0,
     /** The calls those asks named, in order. */
     asked: [] as string[],
+    /** How often the provider was asked for the dialed leg. */
+    legAsks: 0,
     /** Each GET of the leg list, in order; the last one repeats. */
     legs: [] as Array<string | null>,
     /** The SID the call's leg callbacks name as their parent. */
     parentSid: SID,
+    /** The provider can't be asked about legs, as in an outage. */
+    legDown: false,
+    /** How many hang-up requests fail first. */
+    hangupFailures: 0,
   };
   const stall = (signal: AbortSignal | null | undefined) =>
     new Promise<never>((_resolve, reject) =>
@@ -88,6 +96,8 @@ const fakeSignalWire = (port: number) => {
       return Response.json({ sid: SID, status: "queued" }, { status: 201 });
     }
     if (url.includes("ParentCallSid=")) {
+      if (state.legDown) return Response.json({ message: "Unavailable" }, { status: 503 });
+      state.legAsks += 1;
       const leg = state.legs.length > 1 ? state.legs.shift()! : (state.legs[0] ?? state.leg);
       const parent = new URL(url).searchParams.get("ParentCallSid");
       return Response.json({
@@ -103,6 +113,10 @@ const fakeSignalWire = (port: number) => {
         state.ownFailures -= 1;
         return Response.json({ message: "Unavailable" }, { status: 503 });
       }
+      if (state.own && state.ownTimeless > 0) {
+        state.ownTimeless -= 1;
+        return Response.json({ sid: SID, status: state.own.status });
+      }
       return state.own
         ? Response.json({ sid: SID, ...state.own })
         : Response.json({ message: "Unavailable" }, { status: 503 });
@@ -115,7 +129,10 @@ const fakeSignalWire = (port: number) => {
     if (form.get("Status") === "completed") {
       state.hangupsAsked += 1;
       if (state.stallHangup) return stall(init?.signal);
-      if (state.failHangup) return Response.json({ message: "Unavailable" }, { status: 503 });
+      if (state.failHangup || state.hangupFailures > 0) {
+        state.hangupFailures -= 1;
+        return Response.json({ message: "Unavailable" }, { status: 503 });
+      }
       state.hangups += 1;
     }
     return Response.json({ sid: SID, status: "in-progress" });
@@ -168,6 +185,30 @@ const scriptedEngine = (_engine: unknown, options: PhoneEngineOptions): PhoneVoi
   };
 };
 
+/** What the service posted to calling threads, and how many posts fail first. */
+const thread = {
+  posts: [] as Array<{ readonly id: string; readonly text: string }>,
+  failures: 0,
+  /** Every send asked for, repeats and failures included. */
+  sends: 0,
+};
+const THREAD = ThreadId.make("thread-1");
+const threadsMock = Layer.mock(ThreadManagementService.ThreadManagementService)({
+  getThreadShell: (id) => Effect.succeed({ id, projectId: "project-1", deletedAt: null } as never),
+  sendToThread: (input) =>
+    Effect.suspend(() => {
+      thread.sends += 1;
+      if (thread.failures > 0) {
+        thread.failures -= 1;
+        return Effect.die("The thread can't be reached.");
+      }
+      // A command already taken is the same message, as the orchestrator's receipts make it.
+      if (!thread.posts.some((post) => post.id === input.commandId))
+        thread.posts.push({ id: input.commandId, text: input.text });
+      return Effect.succeed({} as never);
+    }),
+});
+
 const service = (port: number) =>
   // Short waits (a leg's late callback, a stalled provider, the next ask after a restart), so
   // nothing unsettled holds a test up.
@@ -175,13 +216,14 @@ const service = (port: number) =>
     legGraceMs: 200,
     requestMs: 300,
     reconcileDelayMs: () => 50,
+    segmentCheckMs: () => 100,
     makeEngine: scriptedEngine,
   }).pipe(
     Layer.provideMerge(AddonConfigService.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(VoiceTtsService.VoiceTtsService)({}),
-        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        threadsMock,
         Layer.mock(TextGeneration.TextGeneration)({}),
         Layer.mock(ServerSettings.ServerSettingsService)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
@@ -228,8 +270,12 @@ const withAnsweredCall = <A, E>(
     readonly until: Effect.Success<ReturnType<typeof watch>>;
     readonly stateDir: string;
   }) => Effect.Effect<A, E, never>,
+  input: Phone.PlaceCallInput = CALL,
 ) =>
   Effect.gen(function* () {
+    thread.posts.length = 0;
+    thread.failures = 0;
+    thread.sends = 0;
     const port = yield* Effect.promise(freePort);
     const provider = fakeSignalWire(port);
     const layer = service(port).pipe(Layer.provideMerge(home()));
@@ -237,7 +283,7 @@ const withAnsweredCall = <A, E>(
       const { stateDir } = yield* ServerConfig.ServerConfig;
       yield* configure(port);
       const phone = yield* Phone.PhoneCallService;
-      const placed = yield* phone.place(CALL);
+      const placed = yield* phone.place(input);
       yield* provider.webhook("status", { CallSid: SID, CallStatus: "in-progress" });
       const call = yield* phone.get(placed.id);
       expect(call.status).toBe("in-progress");
@@ -355,9 +401,9 @@ it.live("the leg's callback still counts when it arrives after the call's own en
   withAnsweredCall(({ phone, call, provider, until }) =>
     Effect.gen(function* () {
       yield* phone.takeOver(call.id);
-      // The other side hangs up; the provider reports the call's end before the leg's, and its
-      // call list still shows the leg ringing.
-      provider.state.leg = "ringing";
+      // The other side hangs up; the provider reports the call's end before the leg's, and
+      // can't be asked about the leg just then.
+      provider.state.legDown = true;
       yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
       const ended = yield* until((current) => current.endedAt !== null);
       expect(ended.transfer?.state).toBe("ringing");
@@ -377,11 +423,11 @@ it.live("the leg's callback still counts when it arrives after the call's own en
   ),
 );
 
-it.live("a leg the provider still calls ringing leaves the transfer unsettled, not missed", () =>
+it.live("a leg the provider can't be asked about leaves the transfer unsettled, not missed", () =>
   withAnsweredCall(({ phone, call, provider, until }) =>
     Effect.gen(function* () {
       yield* phone.takeOver(call.id);
-      provider.state.leg = "ringing";
+      provider.state.legDown = true;
       yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
       const ended = yield* until((current) => current.endedAt !== null);
       expect(ended).toMatchObject({
@@ -389,6 +435,71 @@ it.live("a leg the provider still calls ringing leaves the transfer unsettled, n
         summary: "The call was transferred to your phone.",
         transfer: { state: "ringing" },
       });
+    }),
+  ),
+);
+
+it.live(
+  "the first segment's end doesn't file a call that goes on under the redirect's new segment",
+  () =>
+    withAnsweredCall(({ phone, call, provider, until }) =>
+      Effect.gen(function* () {
+        yield* phone.takeOver(call.id);
+        // SignalWire's order isn't promised: the first segment says `completed` while the
+        // user is talking on the segment the redirect started.
+        provider.state.leg = "in-progress";
+        yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        const held = yield* until((current) => current.transfer?.state === "answered");
+        expect(held).toMatchObject({ status: "taken-over", endedAt: null, outcome: null });
+        // Still on the line after the provider was asked again.
+        const asks = provider.state.legAsks;
+        yield* Effect.promise(() =>
+          expect.poll(() => provider.state.legAsks).toBeGreaterThan(asks),
+        );
+        expect(yield* phone.get(call.id)).toMatchObject({ status: "taken-over", endedAt: null });
+        // The new segment's own end files it.
+        yield* provider.webhook("status", { CallSid: "CA-segment-2", CallStatus: "completed" });
+        const ended = yield* until((current) => current.endedAt !== null);
+        expect(ended).toMatchObject({
+          status: "completed",
+          outcome: "taken-over",
+          transfer: { state: "answered" },
+        });
+      }),
+    ),
+);
+
+it.live(
+  "a call held past its first segment's end is filed once the provider lists the leg over",
+  () =>
+    withAnsweredCall(({ phone, call, provider, until }) =>
+      Effect.gen(function* () {
+        yield* phone.takeOver(call.id);
+        // Up on the first ask, over by a later one; no callback ever says so.
+        provider.state.legs = ["in-progress", "in-progress", "completed"];
+        yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        const ended = yield* until((current) => current.endedAt !== null);
+        expect(ended).toMatchObject({ outcome: "taken-over", transfer: { state: "answered" } });
+      }),
+    ),
+);
+
+it.live("a held call is filed at once by the dial's action", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.gen(function* () {
+      yield* phone.takeOver(call.id);
+      provider.state.leg = "in-progress";
+      yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+      yield* until((current) => current.transfer?.state === "answered");
+      // The user hangs up their phone: the dial's action comes under the new segment's SID.
+      const action = yield* provider.webhook("transfer", {
+        CallSid: "CA-segment-2",
+        DialCallSid: "CA-leg",
+        DialCallStatus: "completed",
+      });
+      expect(action.body).toContain("<Hangup/>");
+      const ended = yield* until((current) => current.endedAt !== null);
+      expect(ended).toMatchObject({ status: "completed", outcome: "taken-over" });
     }),
   ),
 );
@@ -933,11 +1044,14 @@ it.live("a redirect the provider never answers holds filing only to its deadline
         const taking = yield* Effect.forkScoped(Effect.flip(phone.takeOver(call.id)));
         yield* redirectAsked(provider);
         yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        const heard = yield* DateTime.now;
         // Filed once the request's deadline (300 ms here, inside `until`'s 5 s) has passed.
         const ended = yield* until((current) => current.outcome !== null);
         // By what is known: no leg rang.
         expect(ended.outcome).toBe("partial");
         expect(ended.transfer).toBeUndefined();
+        // It ended when the provider said so: the wait for the redirect isn't time on the call.
+        expect(ended.endedAt! <= DateTime.formatIso(heard)).toBe(true);
         expect((yield* Fiber.join(taking)).reason).toBe("provider");
       }),
     ),
@@ -949,7 +1063,8 @@ it.live("a redirect the provider never answered still counts once it lists the l
     Effect.scoped(
       Effect.gen(function* () {
         provider.state.stallRedirect = true;
-        provider.state.leg = "in-progress";
+        // Picked up, and over with the call.
+        provider.state.leg = "completed";
         const taking = yield* Effect.forkScoped(Effect.flip(phone.takeOver(call.id)));
         yield* redirectAsked(provider);
         yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
@@ -991,9 +1106,15 @@ const savedCall = (patch: Partial<PhoneCall> & { readonly id: string }) => ({
 const afterRestart = <A, E>(
   calls: ReadonlyArray<unknown>,
   setup: (provider: ReturnType<typeof fakeSignalWire>) => void,
-  run: (phone: Phone.PhoneCallService["Service"]) => Effect.Effect<A, E, Scope.Scope>,
+  run: (
+    phone: Phone.PhoneCallService["Service"],
+    stateDir: string,
+  ) => Effect.Effect<A, E, Scope.Scope>,
 ) =>
   Effect.gen(function* () {
+    thread.posts.length = 0;
+    thread.failures = 0;
+    thread.sends = 0;
     const { stateDir } = yield* ServerConfig.ServerConfig;
     const port = yield* Effect.promise(freePort);
     const provider = fakeSignalWire(port);
@@ -1016,7 +1137,7 @@ const afterRestart = <A, E>(
       );
     });
     return yield* Effect.gen(function* () {
-      return yield* run(yield* Phone.PhoneCallService);
+      return yield* run(yield* Phone.PhoneCallService, stateDir);
     }).pipe(Effect.scoped, Effect.provide(service(port)));
   }).pipe(Effect.provide(home()), Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
 
@@ -1141,3 +1262,379 @@ it("the thread's result names an agent's hang-up and keeps what happened on the 
   );
   expect(message).toContain("(The agent hung up.)");
 });
+
+/** What the service saved of a call, private fields included. */
+const savedRecord = (stateDir: string, id: string) => async () => {
+  const { calls } = JSON.parse(
+    await NodeFSP.readFile(NodePath.join(stateDir, "matter-phone-calls.json"), "utf8"),
+  ) as { calls: ReadonlyArray<Record<string, unknown>> };
+  return calls.find((saved) => saved.id === id);
+};
+const postIds = () => thread.posts.map((post) => post.id);
+/** The call placed from a chat, which is owed its result. */
+const THREAD_CALL = { ...CALL, threadId: THREAD };
+
+it.live("a call's thread gets its result once, and the record says it was told", () =>
+  withAnsweredCall(
+    ({ call, provider, until, stateDir }) =>
+      Effect.gen(function* () {
+        // Owed from the moment it is placed, so a restart mid-call knows.
+        yield* Effect.promise(() =>
+          expect.poll(savedRecord(stateDir, call.id)).toMatchObject({ resultPosted: false }),
+        );
+        // The thread can't take it at first.
+        thread.failures = 2;
+        yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        yield* until((current) => current.outcome !== null);
+        yield* Effect.promise(() =>
+          expect.poll(postIds).toEqual([`matter-phone:result:${call.id}`]),
+        );
+        expect(thread.posts[0]!.text).toContain("ended: partial");
+        yield* Effect.promise(() =>
+          expect
+            .poll(savedRecord(stateDir, call.id))
+            .toMatchObject({ resultPosted: "partial:none" }),
+        );
+      }),
+    THREAD_CALL,
+  ),
+);
+
+it.live("a restart posts the results earlier launches still owed their threads, each once", () =>
+  Effect.gen(function* () {
+    thread.posts.length = 0;
+    thread.failures = 0;
+    thread.sends = 0;
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const port = yield* Effect.promise(freePort);
+    fakeSignalWire(port);
+    const filed = {
+      threadId: THREAD,
+      status: "completed" as const,
+      endedAt: RECENT,
+      outcome: "success" as const,
+      summary: "Moved the cleaning to Tuesday at 3.",
+    };
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(
+        NodePath.join(stateDir, "matter-phone-calls.json"),
+        JSON.stringify({
+          calls: [
+            // On the line when Matter stopped.
+            { ...savedCall({ id: "cut-off", threadId: THREAD }), resultPosted: false },
+            // The same, saved by a Matter from before results were tracked.
+            savedCall({ id: "cut-off-older", threadId: THREAD }),
+            // Over at the provider, and Matter stopped before filing it.
+            {
+              ...savedCall({ id: "unfiled", threadId: THREAD, status: "completed" }),
+              resultPosted: false,
+            },
+            // Filed, and Matter stopped before its thread heard.
+            { ...savedCall({ id: "filed", ...filed }), resultPosted: false, hungUpByAgent: true },
+            // Told already, and one from before results were tracked: neither is posted again.
+            { ...savedCall({ id: "told", ...filed }), resultPosted: "success:none" },
+            savedCall({ id: "older", ...filed }),
+            // No thread to tell.
+            savedCall({ id: "bot-call" }),
+          ],
+        }),
+      ),
+    );
+    const owed = ["cut-off", "cut-off-older", "filed", "unfiled"].map(
+      (id) => `matter-phone:result:${id}`,
+    );
+    yield* Effect.gen(function* () {
+      const phone = yield* Phone.PhoneCallService;
+      yield* Effect.promise(() => expect.poll(() => postIds().toSorted()).toEqual(owed));
+      const text = (id: string) =>
+        thread.posts.find((post) => post.id === `matter-phone:result:${id}`)!.text;
+      expect(text("cut-off")).toContain("Problem: Matter restarted during the call.");
+      expect(text("filed")).toContain("ended: success, hung up by the agent (phone_call_hangup)");
+      // Filed on the way back up, so the thread isn't told of half a record.
+      expect(yield* phone.get("unfiled")).toMatchObject({
+        outcome: "partial",
+        endedAt: RECENT,
+        summary: "The call ended before the assistant finished.",
+      });
+      expect(text("unfiled")).toContain("ended: partial");
+      // A cut-off call has no outcome on its record, and its message names none.
+      expect(text("cut-off")).toContain("ended: cut off");
+      yield* Effect.promise(() =>
+        expect
+          .poll(savedRecord(stateDir, "unfiled"))
+          .toMatchObject({ resultPosted: "partial:none" }),
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(savedRecord(stateDir, "cut-off"))
+          .toMatchObject({ resultPosted: "failed:none" }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(service(port)));
+    // The next launch owes nothing.
+    yield* Effect.gen(function* () {
+      yield* Phone.PhoneCallService;
+      const sends = thread.sends;
+      // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- proves no send follows; nothing marks a post that never happens.
+      yield* Effect.sleep("300 millis");
+      expect(thread.sends).toBe(sends);
+      expect(postIds().toSorted()).toEqual(owed);
+    }).pipe(Effect.scoped, Effect.provide(service(port)));
+  }).pipe(Effect.provide(home()), Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
+it.live(
+  "a leg's callback after an unanswered redirect's call was filed makes the record a handover",
+  () =>
+    withAnsweredCall(
+      ({ phone, call, provider, until, stateDir }) =>
+        Effect.gen(function* () {
+          const hooks = yield* engineOf(provider);
+          provider.state.stallRedirect = true;
+          expect((yield* Effect.flip(phone.takeOver(call.id))).reason).toBe("provider");
+          // Unresolved, and saved as that: a restart would still ask.
+          yield* Effect.promise(() =>
+            expect
+              .poll(savedRecord(stateDir, call.id))
+              .toMatchObject({ lostRedirectTo: USER_PHONE }),
+          );
+          // The provider lists no leg, so the assistant's goodbye ends and files the call.
+          hooks.onEndCall("Moved the cleaning to Tuesday at 3.", "success");
+          yield* Effect.promise(() => expect.poll(() => provider.state.hangups).toBe(1));
+          yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+          const filed = yield* until((current) => current.outcome !== null);
+          expect(filed).toMatchObject({ outcome: "success" });
+          expect(filed.transfer).toBeUndefined();
+          // The redirect had rung the user's phone after all: its leg's callback trails the call.
+          const late = yield* provider.webhook("transfer", {
+            CallSid: "CA-leg",
+            ParentCallSid: SID,
+            CallStatus: "completed",
+          });
+          expect(late.status).toBe(204);
+          const corrected = yield* until((current) => current.outcome === "taken-over");
+          expect(corrected).toMatchObject({
+            status: "completed",
+            transfer: { to: USER_PHONE, state: "answered" },
+            summary: "Moved the cleaning to Tuesday at 3. The call was connected to your phone.",
+          });
+          expect(corrected.transcript.slice(-2).map((line) => line.text)).toEqual([
+            "Transferred to you at (608) 555-0100.",
+            "Your phone picked up.",
+          ]);
+          // Its thread hears of the call once, as the handover it was.
+          yield* Effect.promise(() =>
+            expect.poll(postIds).toEqual([`matter-phone:result:${call.id}`]),
+          );
+          expect(thread.posts[0]!.text).toContain("ended: taken-over");
+          yield* Effect.promise(() =>
+            expect.poll(savedRecord(stateDir, call.id)).toMatchObject({ lostRedirectTo: null }),
+          );
+        }),
+      THREAD_CALL,
+    ),
+);
+
+it.live(
+  "a handover the provider confirms only after the result was posted corrects the record and tells the thread",
+  () =>
+    withAnsweredCall(
+      ({ phone, call, provider, until }) =>
+        Effect.gen(function* () {
+          provider.state.stallRedirect = true;
+          // The provider can't be asked about the leg while the call ends and is filed.
+          provider.state.legDown = true;
+          yield* Effect.flip(phone.takeOver(call.id));
+          yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+          yield* until((current) => current.outcome === "partial");
+          const result = `matter-phone:result:${call.id}`;
+          yield* Effect.promise(() => expect.poll(postIds).toEqual([result]));
+          expect(thread.posts[0]!.text).toContain("ended: partial");
+          // It is back, and lists the leg the redirect dialed.
+          provider.state.leg = "completed";
+          provider.state.legDown = false;
+          const corrected = yield* until((current) => current.outcome === "taken-over");
+          expect(corrected).toMatchObject({ transfer: { to: USER_PHONE, state: "answered" } });
+          // One short follow-up, so the chat and the agent don't keep the older result.
+          const update = `matter-phone:update:${call.id}:taken-over:answered`;
+          yield* Effect.promise(() => expect.poll(postIds).toEqual([result, update]));
+          expect(thread.posts[1]!.text).toContain("it is now filed as taken-over");
+          expect(thread.posts[1]!.text).toContain("The call was connected to your phone.");
+          const sends = thread.sends;
+          // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- proves no send follows; nothing marks a post that never happens.
+          yield* Effect.sleep("200 millis");
+          expect(thread.sends).toBe(sends);
+          expect(postIds()).toHaveLength(2);
+        }),
+      THREAD_CALL,
+    ),
+);
+
+it.live("a transfer the provider settles after the result was posted is told to the thread", () =>
+  withAnsweredCall(
+    ({ phone, call, provider, until }) =>
+      Effect.gen(function* () {
+        yield* phone.takeOver(call.id);
+        provider.state.legDown = true;
+        yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        yield* until((current) => current.endedAt !== null);
+        const result = `matter-phone:result:${call.id}`;
+        yield* Effect.promise(() => expect.poll(postIds).toEqual([result]));
+        expect(thread.posts[0]!.text).toContain("The call was transferred to your phone.");
+        provider.state.leg = "failed";
+        provider.state.legDown = false;
+        yield* until((current) => current.transfer?.state === "failed");
+        yield* Effect.promise(() =>
+          expect
+            .poll(postIds)
+            .toEqual([result, `matter-phone:update:${call.id}:taken-over:failed`]),
+        );
+        expect(thread.posts[1]!.text).toContain("The call couldn't be transferred to your phone.");
+      }),
+    THREAD_CALL,
+  ),
+);
+
+it.live("an unanswered redirect saved unsettled is settled from the provider after a restart", () =>
+  afterRestart(
+    [
+      {
+        ...savedCall({
+          id: "rang",
+          threadId: THREAD,
+          status: "completed",
+          endedAt: RECENT,
+          outcome: "success",
+          summary: "Moved the cleaning to Tuesday at 3.",
+        }),
+        lostRedirectTo: USER_PHONE,
+        resultPosted: "success:none",
+      },
+      {
+        ...savedCall({
+          id: "never-rang",
+          status: "completed",
+          endedAt: RECENT,
+          outcome: "partial",
+          summary: "The call ended before the assistant finished.",
+        }),
+        // The provider lists no leg under this call.
+        callSid: "CA-other",
+        lostRedirectTo: USER_PHONE,
+      },
+    ],
+    (provider) => {
+      provider.state.leg = "completed";
+    },
+    (phone, stateDir) =>
+      Effect.gen(function* () {
+        const until = yield* watch(phone, "rang");
+        const corrected = yield* until((current) => current.outcome === "taken-over");
+        expect(corrected).toMatchObject({
+          transfer: { to: USER_PHONE, state: "answered" },
+          summary: "Moved the cleaning to Tuesday at 3. The call was connected to your phone.",
+        });
+        yield* Effect.promise(() =>
+          expect.poll(postIds).toEqual(["matter-phone:update:rang:taken-over:answered"]),
+        );
+        // Asked and answered: the redirect never rang the phone, and the call stays as filed.
+        yield* Effect.promise(() =>
+          expect
+            .poll(savedRecord(stateDir, "never-rang"))
+            .toMatchObject({ lostRedirectTo: null, outcome: "partial" }),
+        );
+        expect((yield* phone.get("never-rang")).transfer).toBeUndefined();
+      }),
+  ),
+);
+
+it.live(
+  "a provider that calls a cut-off call over without an end time is asked again, then its last activity stands",
+  () => {
+    const spoke = DateTime.formatIso(minutesBefore(2));
+    let asked: ReadonlyArray<string> = [];
+    return afterRestart(
+      [
+        savedCall({
+          id: "cut-off",
+          createdAt: DateTime.formatIso(minutesBefore(4)),
+          answeredAt: DateTime.formatIso(minutesBefore(3)),
+          transcript: [{ at: spoke, speaker: "other", text: "One moment please." }],
+        }),
+      ],
+      (provider) => {
+        asked = provider.state.asked;
+        provider.state.own = { status: "completed" };
+      },
+      (_phone, stateDir) =>
+        Effect.gen(function* () {
+          // Settled for good on the call's last activity, not left pending or provisional.
+          yield* Effect.promise(() =>
+            expect
+              .poll(savedRecord(stateDir, "cut-off"))
+              .toMatchObject({ endTimePending: false, endedAt: spoke }),
+          );
+          expect(asked).toHaveLength(3);
+        }),
+    );
+  },
+);
+
+it.live("an end time the provider fills in a moment later is still taken", () => {
+  const providerEnd = DateTime.startOf(minutesBefore(1), "second");
+  return afterRestart(
+    [
+      savedCall({
+        id: "cut-off",
+        createdAt: DateTime.formatIso(minutesBefore(4)),
+        answeredAt: DateTime.formatIso(minutesBefore(3)),
+      }),
+    ],
+    (provider) => {
+      // Over, by its first two answers, with no end time yet.
+      provider.state.ownTimeless = 2;
+      provider.state.own = {
+        status: "completed",
+        end_time: DateTime.toDateUtc(providerEnd).toUTCString(),
+      };
+    },
+    (phone) =>
+      Effect.gen(function* () {
+        const until = yield* watch(phone, "cut-off");
+        const settled = yield* until(
+          (current) => current.endedAt === DateTime.formatIso(providerEnd),
+        );
+        expect(settled.status).toBe("failed");
+      }),
+  );
+});
+
+it.live("the assistant's goodbye hang-up is asked a second time when the provider refuses it", () =>
+  withAnsweredCall(({ phone, call, provider }) =>
+    Effect.gen(function* () {
+      const hooks = yield* engineOf(provider);
+      provider.state.hangupFailures = 1;
+      hooks.onEndCall("Moved the cleaning to Tuesday at 3.", "success");
+      yield* Effect.promise(() => expect.poll(() => provider.state.hangups).toBe(1));
+      expect(provider.state.hangupsAsked).toBe(2);
+      expect((yield* phone.get(call.id)).error).toBeNull();
+    }),
+  ),
+);
+
+it.live("a goodbye hang-up the provider refuses twice is said on the call, which stays live", () =>
+  withAnsweredCall(({ call, provider, until }) =>
+    Effect.gen(function* () {
+      const hooks = yield* engineOf(provider);
+      provider.state.failHangup = true;
+      hooks.onEndCall("Moved the cleaning to Tuesday at 3.", "success");
+      const stuck = yield* until((current) => current.error !== null);
+      expect(provider.state.hangupsAsked).toBe(2);
+      expect(provider.state.hangups).toBe(0);
+      // The other side is still connected: the user is told, and can hang up from Matter.
+      expect(stuck.status).toBe("in-progress");
+      expect(stuck.error).toContain("its hang-up didn't reach the phone provider");
+      expect(stuck.transcript.at(-1)).toMatchObject({ speaker: "system", text: stuck.error });
+      expect(call.id).toBe(stuck.id);
+    }),
+  ),
+);

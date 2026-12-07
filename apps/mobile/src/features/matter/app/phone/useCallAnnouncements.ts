@@ -5,7 +5,7 @@ import { AccessibilityInfo } from "react-native";
 
 import { useMatterPhone } from "../api/matterPhone";
 import { useOutcomeWords, useStandingWords } from "./CallParts";
-import { callAnnouncement, callStanding } from "./phoneCalls";
+import { callAnnouncement, callStanding, isCallCutOff } from "./phoneCalls";
 
 /**
  * Tells VoiceOver how every call moves on (answered, a transfer's result, its end) wherever its
@@ -26,17 +26,23 @@ export function useCallAnnouncements() {
       if (kind === null) return;
       const name = call.recipientName;
       AccessibilityInfo.announceForAccessibility(
-        kind === "ended"
-          ? gt({
-              context: "read by VoiceOver when a phone call ends, then how it went",
-            })`Call with ${{ name }} ended: ${{ outcome: outcome(call) }}`
-          : callStanding(call) === "talking"
+        kind === "ended" && isCallCutOff(call)
+          ? // No outcome to word: what cut it off is all there is to say.
+            gt({
+              context:
+                "read by VoiceOver when a phone call was cut off, then the reason as the machine gave it",
+            })`Call with ${{ name }} was cut off. ${{ reason: call.error ?? "" }}`
+          : kind === "ended"
             ? gt({
-                context: "read by VoiceOver when the business a call rang picks up",
-              })`${{ name }} answered`
-            : gt({
-                context: "read by VoiceOver when a phone call moves on, then where it stands",
-              })`Call with ${{ name }}: ${{ status: standing(callStanding(call)) }}`,
+                context: "read by VoiceOver when a phone call ends, then how it went",
+              })`Call with ${{ name }} ended: ${{ outcome: outcome(call) }}`
+            : callStanding(call) === "talking"
+              ? gt({
+                  context: "read by VoiceOver when the business a call rang picks up",
+                })`${{ name }} answered`
+              : gt({
+                  context: "read by VoiceOver when a phone call moves on, then where it stands",
+                })`Call with ${{ name }}: ${{ status: standing(callStanding(call)) }}`,
       );
     });
   }, [calls, gt, outcome, standing]);

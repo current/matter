@@ -214,10 +214,20 @@ async function readEvents(environmentId: EnvironmentId, response: Response, sign
   }
 }
 
+/** The machine's whole list, as it answers now. */
+async function readCalls(environmentId: EnvironmentId, signal: AbortSignal) {
+  const { calls } = await matterBotsRequest<{ calls: ReadonlyArray<PhoneCall> }>(environmentId, {
+    method: "GET",
+    path: `${BASE}/calls`,
+  });
+  if (!signal.aborted) replaceMachine(environmentId, calls);
+}
+
 /**
  * Keeps one machine's calls current: its event stream, then its list (the stream has no replay,
- * so the other order loses a change made between them), each update kept only if newer; again
- * whenever the stream drops, at once while a call is on the line.
+ * so the other order loses a change made between them); again whenever the stream drops. A
+ * stream that can't open doesn't take the calls with it: the list is read on its own each time,
+ * and the machine counts as unreachable only while the list can't be read either.
  */
 async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
   let failures = 0;
@@ -225,23 +235,24 @@ async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
     let events: Response | null = null;
     try {
       events = await open(environmentId, `${BASE}/events`, "text/event-stream", signal);
-      const { calls } = await matterBotsRequest<{ calls: ReadonlyArray<PhoneCall> }>(
-        environmentId,
-        { method: "GET", path: `${BASE}/calls` },
-      );
+      await readCalls(environmentId, signal);
       if (signal.aborted) return;
-      replaceMachine(environmentId, calls);
       failures = 0;
       await readEvents(environmentId, events, signal);
     } catch {
       failures += 1;
-      if (!signal.aborted && !state.unreachable.has(environmentId))
-        setState({ ...state, unreachable: new Set([...state.unreachable, environmentId]) });
     } finally {
       // A stream the list's failure left unread is closed, not left open on the machine.
       if (events?.body && !events.body.locked) void events.body.cancel().catch(() => {});
     }
     if (signal.aborted) return;
+    const listed = await readCalls(environmentId, signal).then(
+      () => true,
+      () => false,
+    );
+    if (signal.aborted) return;
+    if (!listed && !state.unreachable.has(environmentId))
+      setState({ ...state, unreachable: new Set([...state.unreachable, environmentId]) });
     await sleep(
       hasLiveCall(environmentId) ? LIVE_RETRY_MS : Math.min(30_000, 1_000 * 2 ** failures),
       signal,

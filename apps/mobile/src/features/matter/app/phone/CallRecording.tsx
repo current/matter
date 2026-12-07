@@ -86,7 +86,7 @@ export function CallRecording(props: {
         />
         <View style={styles.times}>
           {failed ? (
-            <MText variant="caption1" color="red">
+            <MText variant="caption1" color="errorInk">
               {gt`The recording couldn’t be loaded. Tap Play to try again.`}
             </MText>
           ) : (

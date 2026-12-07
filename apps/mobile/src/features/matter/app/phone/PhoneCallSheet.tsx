@@ -255,7 +255,7 @@ function CallPage(props: {
               <View style={styles.block}>
                 {summary ? <MText selectable>{summary}</MText> : null}
                 {call.error ? (
-                  <MText variant="footnote" color="red">
+                  <MText variant="footnote" color="errorInk">
                     {call.error}
                   </MText>
                 ) : null}
