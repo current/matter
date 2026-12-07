@@ -2872,6 +2872,66 @@ it.effect("keeps a snooze when a live question is cancelled or an approval is an
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("refuses a message marked so while the thread waits on a request, as it takes it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const threadId = ThreadId.make("thread:spoken-past-approval");
+    const sessionId = ProviderSessionId.make("session:spoken-past-approval");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-spoken-past-approval"),
+      threadId,
+      projectId: ProjectId.make("project:spoken-past-approval"),
+      title: "Bot",
+      modelSelection,
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* projections.apply({
+      id: EventId.make("request-spoken-past-approval"),
+      type: "runtime-request.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: RuntimeRequestId.make("request:spoken-past-approval"),
+        nodeId: NodeId.make("node:spoken-past-approval"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command",
+        status: "pending",
+        responseCapability: { type: "live", providerSessionId: sessionId },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    });
+    const messageId = MessageId.make("message:spoken-past-approval");
+    const exit = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("send-spoken-past-approval"),
+        threadId,
+        messageId,
+        text: "go ahead",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        refuseWhileRequestPending: true,
+        createdBy: "user",
+        creationSource: "web",
+      }),
+    );
+    assert.isTrue(Exit.isFailure(exit));
+    if (Exit.isFailure(exit)) assert.include(String(exit.cause), "request_pending");
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isFalse(messages.some((message) => message.id === messageId));
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("dispatch records the command outcome and its duration", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

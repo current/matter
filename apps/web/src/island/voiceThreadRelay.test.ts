@@ -386,6 +386,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     const hand: {
       mic: {
         onSpeechStart: () => void;
+        onSpeechEnd?: () => void;
         onUtterance: (pcm: Float32Array, rate: 16000, startedAt: number) => void;
       };
       transcribed: Array<(text: string) => void>;
@@ -460,19 +461,24 @@ describe("voice thread relay (a bot's Talk)", () => {
         relay({ ...bot, ...liveRequests({ kind: "question", id: "ask-1" }) }),
       ),
     );
-    openThreadVoiceMode(BOT_THREAD);
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await settle();
     await submitVoiceAssistantUtterance("production", { modeOverride: "voice-mode" });
+    await settle();
     expect(bot.send).not.toHaveBeenCalled();
-    expect(spoken.map((request) => request.text)).toContain(
+    // Said when Talk opened, and once more for the words said to it.
+    expect(spoken.map((request) => request.text)).toEqual([
       "Rex asked you something. Answer on its card.",
-    );
+      "Rex asked you something. Answer on its card.",
+    ]);
     // The words stay in the chat, marked unsent, rather than vanish.
-    expect(getVoiceAssistantState().recentTurns.at(-2)).toMatchObject({
-      role: "user",
-      text: "production",
-      unsent: true,
-    });
+    expect(getVoiceAssistantState().recentTurns.find((turn) => turn.role === "user")).toMatchObject(
+      {
+        role: "user",
+        text: "production",
+        unsent: true,
+      },
+    );
   });
 
   it("says a card already waiting when Talk opens", async () => {
@@ -585,11 +591,12 @@ describe("voice thread relay (a bot's Talk)", () => {
     const hand = handMic({ spoken: [] });
     const bot = replying({ kind: "reply", text: null });
     const requests = liveRequests({ kind: "question", id: "ask-1" });
+    const begun = 1_000_000;
+    vi.setSystemTime(begun - 1000);
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
     openThreadVoiceMode(BOT_THREAD);
     await settle();
     // "Production" is said to the question, and its option is clicked before the text is back.
-    const begun = 1_000_000;
     vi.setSystemTime(begun + 500);
     hand.mic.onSpeechStart();
     hand.mic.onUtterance(clip(), 16000, begun);
@@ -610,6 +617,128 @@ describe("voice thread relay (a bot's Talk)", () => {
     await settle();
     expect(bot.send).toHaveBeenCalledTimes(1);
     expect(bot.send.mock.calls[0]![0]).toBe("ship it");
+  });
+
+  it("sends words begun before a card came, though it came and went while they were heard", async () => {
+    const hand = handMic({ spoken: [] });
+    const bot = replying({ kind: "reply", text: null });
+    const requests = liveRequests();
+    const begun = 1_000_000;
+    vi.setSystemTime(begun - 1000);
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000, begun);
+    vi.setSystemTime(begun + 200);
+    requests.set({ kind: "approval", id: "req-bot" });
+    vi.setSystemTime(begun + 300);
+    requests.set(null);
+    hand.transcribed[0]!("how is the build");
+    await settle();
+    expect(bot.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops words said to a card even when the bot's relay registers again meanwhile", async () => {
+    const hand = handMic({ spoken: [] });
+    const bot = replying({ kind: "reply", text: null });
+    const requests = liveRequests({ kind: "approval", id: "req-bot" });
+    const begun = 1_000_000;
+    vi.setSystemTime(begun - 1000);
+    const off = registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests }));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000, begun);
+    vi.setSystemTime(begun + 500);
+    requests.set(null);
+    // The bot's page re-renders (its voice changed) before the words' text is back.
+    off();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
+    hand.transcribed[0]!("yes ship it");
+    await settle();
+    expect(bot.send).not.toHaveBeenCalled();
+  });
+
+  it("drops words whose rough start may fall while a card was up", async () => {
+    connect({ spoken: [] });
+    const bot = replying({ kind: "reply", text: null });
+    const requests = liveRequests({ kind: "question", id: "ask-1" });
+    const begun = 1_000_000;
+    vi.setSystemTime(begun - 2000);
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await settle();
+    vi.setSystemTime(begun - 1000);
+    requests.set(null);
+    // Flux heard a quiet "production" start at `begun`; it may have begun up to 1.5 s before.
+    vi.setSystemTime(begun + 1500);
+    await submitVoiceAssistantUtterance("production", {
+      modeOverride: "voice-mode",
+      startedAt: begun,
+      earliestStart: begun - 1500,
+    });
+    expect(bot.send).not.toHaveBeenCalled();
+  });
+
+  it("says a card's line once when it came while you spoke to it", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    requests.set({ kind: "approval", id: "req-bot" });
+    hand.mic.onUtterance(clip(), 16000, 0);
+    hand.transcribed[0]!("approve it");
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+  });
+
+  it("says a card's line once a sound too short for words has ended", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    requests.set({ kind: "approval", id: "req-bot" });
+    await settle();
+    expect(spoken).toEqual([]);
+    hand.mic.onSpeechEnd?.();
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+  });
+
+  it("stops a card's line when the card is answered before it is heard", async () => {
+    const stop = vi.fn();
+    let heard: (playback: VoicePlayback) => void = () => {};
+    registerHostBridge({
+      getWorkspaceContext: () => context(),
+      executeClientAction: vi.fn(),
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      createTtsPlayer: () => ({
+        speak: () => new Promise<VoicePlayback>((resolve) => (heard = resolve)),
+        stop: () => {
+          stop();
+          heard("stopped");
+        },
+        isSpeaking: () => false,
+      }),
+    });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await settle();
+    requests.set({ kind: "approval", id: "req-bot" });
+    await settle();
+    // Its sound is still on the way when the card is approved.
+    requests.set(null);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   it("still reads out a request that arrived while muted words were being transcribed", async () => {

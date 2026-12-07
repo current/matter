@@ -29,6 +29,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   return (
     <section
       data-matter-child-approval=""
+      data-request-id={approval.requestId}
       aria-label={gt`Approval from ${{ title: entry.title }}`}
       className="rounded-lg border border-border bg-background p-2.5 text-xs"
     >

@@ -1,4 +1,4 @@
-import { getVoiceAssistantState } from "../voiceAssistantStore";
+import { getVoiceAssistantState, talkWaitingRequestId } from "../voiceAssistantStore";
 import { voiceThreadRelay } from "../voiceThreadRelay";
 
 /** The chat as Show sees it: what it renders now, and how to move it. */
@@ -93,11 +93,23 @@ export function showRequestCard<Card>(
  * mounted, and its cards are not it.
  */
 const chatIn = (chat: () => ParentNode | null): RequestCardChat<HTMLElement> => ({
-  // Only a request still waiting counts: an answered one further up the chat is history.
-  findCard: () =>
-    [...(chat()?.querySelectorAll<HTMLElement>("[data-pending-approval]") ?? [])].at(-1) ??
-    chat()?.querySelector<HTMLElement>("[data-matter-questions]") ??
-    null,
+  // The request Talk names, wherever the chat shows it (a subagent's in its own card or the
+  // Whisper Pill); else the last one waiting, as an answered one further up the chat is history.
+  findCard: () => {
+    const root = chat();
+    const id = talkWaitingRequestId();
+    const questions = root?.querySelector<HTMLElement>("[data-matter-questions]") ?? null;
+    if (questions && getVoiceAssistantState().relayWaiting === "question") return questions;
+    return (
+      (id ? root?.querySelector<HTMLElement>(`[data-request-id="${CSS.escape(id)}"]`) : null) ??
+      [
+        ...(root?.querySelectorAll<HTMLElement>(
+          "[data-pending-approval], [data-matter-child-approval], [data-matter-live-line][data-request-id]",
+        ) ?? []),
+      ].at(-1) ??
+      questions
+    );
+  },
   onScreen: (card) => {
     const rect = card.getBoundingClientRect();
     const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();

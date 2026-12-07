@@ -615,7 +615,12 @@ function LiveApprovalLine(props: {
       : undefined,
   ].filter((note): note is string => note !== undefined && note.length > 0);
   return (
-    <li data-matter-live-line data-needs="" aria-label={gt`Approval from ${{ title }}`}>
+    <li
+      data-matter-live-line
+      data-needs=""
+      data-request-id={approval.requestId}
+      aria-label={gt`Approval from ${{ title }}`}
+    >
       <div data-matter-live-line-main>
         <LiveAgentGlyph
           row={props.row}

@@ -62,6 +62,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       aria-label={m(label)}
       data-v2-item-type="approval_request"
       data-pending-approval=""
+      data-request-id={approval.requestId}
       wrapLabel
       icon={
         <ToolActivityIconView

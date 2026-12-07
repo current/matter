@@ -216,19 +216,23 @@ const make = Effect.gen(function* () {
     const threadId = yield* ensureMainThread(id);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
-    if (source === "voice") {
-      // Voice never decides a request, and words sent past one would queue behind it or steer the
-      // run that asked. The client checks too, but only this host sees a request the moment it is
-      // raised, and those of the bot's subagents.
+    // Voice never decides a request, and words sent past one would queue behind it or steer the
+    // run that asked. The client checks too, but only this host sees a request the moment it is
+    // raised, and those of the bot's subagents.
+    const refuseIfWaiting = Effect.gen(function* () {
       const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
         Effect.mapError(threadError),
       );
       const waitingOn = botRequestWaiting(threadId, family.threads);
       if (waitingOn) return yield* new MatterBotError({ reason: "request_waiting", waitingOn });
-    }
+    });
+    if (source === "voice") yield* refuseIfWaiting;
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
+        // The bot's own chat checks again as it takes the message, so a request raised since
+        // still refuses it; the failure is then told apart by looking once more.
+        ...(source === "voice" ? { refuseWhileRequestPending: true as const } : {}),
         threadId,
         projectId: shell.projectId,
         modelSelection: modelFor(bot),
@@ -247,7 +251,13 @@ const make = Effect.gen(function* () {
         creationSource: from === "user" ? "server" : "mcp",
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })
-      .pipe(Effect.mapError(threadError));
+      .pipe(
+        Effect.catch((cause) =>
+          (source === "voice" ? refuseIfWaiting : Effect.void).pipe(
+            Effect.andThen(Effect.fail(threadError(cause))),
+          ),
+        ),
+      );
     // Typed as the contract's result, where the id is optional, so other callers' fakes still fit.
     const result: MatterBotMessageResult = {
       threadId,
