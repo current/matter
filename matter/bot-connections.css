@@ -5,9 +5,11 @@
 [data-matter-bot-connections] {
   --mbc-tile: color-mix(in srgb, var(--foreground) 6%, transparent);
   --mbc-line: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --mbc-warning: var(--mk-warning-ink);
 }
 .dark [data-matter-bot-connections] {
   --mbc-tile: rgb(255 255 255 / 8%);
+  --mbc-warning: var(--mk-warning);
 }
 
 .mbc-tile {
@@ -34,25 +36,139 @@
 }
 
 .mbc-counts,
-.mbc-note {
+.mbc-note,
+.mbc-copy,
+.mbc-steps {
   color: var(--muted-foreground);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.mbc-counts {
+  margin-top: 1px;
+}
+.mbc-copy,
+.mbc-steps,
+.mbc-note {
+  line-height: 1.5;
+}
+.mbc-copy,
+.mbc-steps {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+/* The setup steps: numbered, on the text rail. */
+.mbc-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline-start: 1.4em;
+  list-style: decimal;
+}
+.mbc-steps > li::marker {
+  color: color-mix(in srgb, var(--foreground) 46%, transparent);
+}
 
+/* What is wrong with a connection and how to fix it: the glyph carries the warning, the words
+   stay readable ink. */
 .mbc-warning {
   padding-inline-start: 44px;
-  color: var(--warning-foreground, var(--warning));
+  color: color-mix(in srgb, var(--foreground) 74%, transparent);
+  line-height: 1.5;
+}
+.mbc-warning > svg {
+  margin-top: 2px;
+  color: var(--mk-warning);
+}
+.mbc-warning p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+/* The command or address to check: one line, however long. */
+.mbc-where {
+  display: block;
+  overflow: hidden;
+  max-width: 62ch;
+  margin-top: 3px;
+  padding: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Right-to-left only to put the ellipsis at the start; the text inside stays as written. */
+  direction: rtl;
+  text-align: left;
+}
+
+/* The section's live region is always there to be announced from; empty, the first row under
+   it is the card's first and takes no divider. */
+[data-matter-bot-connections] [data-slot="settings-group"] > .mbc-live:empty + *,
+html[data-matter-native]
+  [data-mla-settings]
+  [data-matter-bot-connections]
+  [data-slot="settings-group"].rounded-xl
+  > .mbc-live:empty
+  + * {
+  border-top-width: 0;
+  background-image: none;
 }
 
 /* The tool list sits on the text rail, under the server's name rather than its tile. */
-.mbc-tools {
+.mbc-panel {
+  overflow: hidden;
   margin-inline-start: 44px;
   border: 1px solid var(--mbc-line);
   border-radius: 10px;
 }
+.mbc-panel > * + * {
+  border-top: 1px solid var(--mbc-line);
+}
+/* What the rules below mean here: saved, and not what the bot's chats get. */
+.mbc-panel-note {
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mbc-panel-note > svg {
+  margin-top: 2px;
+}
+.mbc-panel-note p {
+  max-width: 64ch;
+  text-wrap: pretty;
+}
+.mbc-panel-note strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+/* Saved rules that change nothing now sit back a step; the chosen segment stays readable. */
+.mbc-panel[data-mbc-saved-only] .mbc-tool-name {
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+}
+
+.mbc-n {
+  margin-inline-start: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long list scrolls inside the panel, under its search and filter. */
+.mbc-tools {
+  max-height: min(60vh, 432px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .mbc-tool + .mbc-tool {
   border-top: 1px solid var(--mbc-line);
+}
+.mbc-tool-name {
+  overflow-wrap: anywhere;
+}
+.mbc-tool-id {
+  margin-inline-start: 6px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 /* The chosen rule reads at a glance: the raised segment gets an edge on both themes. */
 [data-matter-bot-connections] [data-slot="toggle"][data-pressed] {
@@ -61,15 +177,71 @@
     0 1px 2px rgb(0 0 0 / 8%);
   font-weight: 500;
 }
+/* A save failed: the rule shown is the last confirmed one, and nobody has checked it since. */
+[data-matter-bot-connections] [data-mbc-unverified] {
+  outline: 1px dashed var(--mbc-warning);
+  outline-offset: 1px;
+}
 .mbc-readonly {
   color: var(--foreground);
   opacity: 0.72;
 }
 
+/* What became of a tool's last change, under its row. Empty until there is something to say. */
+.mbc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mbc-status:not(:empty) {
+  margin-top: 6px;
+}
+.mbc-status > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.mbc-status[data-phase="failed"] {
+  align-items: flex-start;
+  color: var(--mbc-warning);
+}
+.mbc-status[data-phase="failed"] > svg {
+  margin-top: 2px;
+}
+/* A quick save never flashes "Saving…": it shows only when the answer is slow. */
+.mbc-status-late {
+  animation: mbc-late 1ms 400ms both;
+}
+@keyframes mbc-late {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 520px) {
-  .mbc-tools,
+  .mbc-panel,
   .mbc-warning {
     margin-inline-start: 0;
     padding-inline-start: 0;
+  }
+  /* The rule control stays beside the tool's name: tighter segments, not a second line. */
+  .mbc-tool [data-slot="toggle"] {
+    padding-inline: 7px;
+  }
+  /* The tool's own name goes under its title, so neither breaks mid-phrase. */
+  .mbc-tool-id {
+    display: block;
+    margin-inline-start: 0;
+  }
+  /* A row's state is read whole: it wraps instead of ending in an ellipsis. */
+  .mbc-counts {
+    flex-wrap: wrap;
+  }
+  .mbc-counts > .truncate {
+    overflow: visible;
+    white-space: normal;
   }
 }

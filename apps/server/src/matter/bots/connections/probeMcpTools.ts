@@ -1,12 +1,22 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalTimers:off -- A short-lived promise-based MCP client: spawn a stdio server or POST to an HTTP one.
 import * as NodeChildProcess from "node:child_process";
 import {
+  MatterBotConnectionListFailure,
   mcpServerVariableRecord,
   type MatterBotConnectionTool,
   type McpServerTransport,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 export type ListedTool = Omit<MatterBotConnectionTool, "mode">;
+
+/** A listing that failed, with the kind that tells the user what to fix. */
+export class McpProbeError extends Schema.TaggedError<McpProbeError>()("McpProbeError", {
+  kind: MatterBotConnectionListFailure,
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+export const isMcpProbeError = Schema.is(McpProbeError);
 
 const TIMEOUT_MS = 20_000;
 const MAX_PAGES = 20;
@@ -79,8 +89,20 @@ async function listStdio(
   let buffer = "";
   let nextId = 1;
   const exited = new Promise<never>((_, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code) => reject(new Error(`The server exited (${code ?? "signal"}).`)));
+    child.once("error", (cause) =>
+      reject(
+        new McpProbeError({
+          kind: "stopped",
+          message: `Its command could not start (${cause.message}).`,
+          cause,
+        }),
+      ),
+    );
+    child.once("exit", (code) =>
+      reject(
+        new McpProbeError({ kind: "stopped", message: `The server exited (${code ?? "signal"}).` }),
+      ),
+    );
   });
   exited.catch(() => undefined);
   child.stdout.setEncoding("utf8");
@@ -137,10 +159,29 @@ async function listHttp(
         ...(session === null ? {} : { "mcp-session-id": session }),
       },
       body: JSON.stringify(body),
+    }).catch((cause: unknown) => {
+      throw new McpProbeError({
+        kind: "unreachable",
+        message: "The server could not be reached.",
+        cause,
+      });
     });
-    if (response.status === 401 || response.status === 403)
-      throw new Error("The server needs sign-in, so its tools could not be listed.");
-    if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+    if (response.status === 401)
+      throw new McpProbeError({
+        kind: "sign_in",
+        message: "The server needs sign-in, so its tools could not be listed.",
+      });
+    // Signed in or not, the server refuses this: signing in again would change nothing.
+    if (response.status === 403)
+      throw new McpProbeError({
+        kind: "failed",
+        message: "The server refused access (HTTP 403).",
+      });
+    if (!response.ok)
+      throw new McpProbeError({
+        kind: "unreachable",
+        message: `The server answered ${response.status}.`,
+      });
     session = response.headers.get("mcp-session-id") ?? session;
     return response;
   };
@@ -172,19 +213,34 @@ async function listHttp(
   });
 }
 
-/** The server's tools, from a short-lived connection that is closed afterwards. */
-export async function probeMcpTools(transport: McpServerTransport): Promise<ListedTool[]> {
+/**
+ * The server's tools, from a short-lived connection that is closed afterwards. Rejects with a
+ * `McpProbeError`.
+ */
+export async function probeMcpTools(
+  transport: McpServerTransport,
+  timeoutMs = TIMEOUT_MS,
+): Promise<ListedTool[]> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return transport.type === "stdio"
       ? await listStdio(transport, controller.signal)
       : await listHttp(transport, controller.signal);
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error("The server did not answer in time.", { cause: error });
+      throw new McpProbeError({
+        kind: "timeout",
+        message: "The server did not answer in time.",
+        cause: error,
+      });
     }
-    throw error;
+    if (isMcpProbeError(error)) throw error;
+    throw new McpProbeError({
+      kind: "failed",
+      message: error instanceof Error ? error.message : "Listing failed.",
+      cause: error,
+    });
   } finally {
     clearTimeout(timer);
   }

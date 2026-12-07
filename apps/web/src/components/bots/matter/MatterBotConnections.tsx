@@ -1,6 +1,7 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-connections.css, which loads outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` and `mk-*` classes come from the fork stylesheets matter/bot-connections.css and matter/kit.css, which load outside Tailwind. */
 import type {
   MatterBotConnection,
+  MatterBotConnectionSaved,
   MatterBotConnectionServer,
   MatterBotConnectionTool,
   MatterBotToolMode,
@@ -8,31 +9,57 @@ import type {
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
+  CheckIcon,
   ChevronRightIcon,
+  ClockIcon,
   InfoIcon,
   LoaderCircleIcon,
   PlugIcon,
   PlusIcon,
   RotateCwIcon,
+  SearchIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { cn } from "../../../lib/utils";
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { toastManager } from "../../ui/toast";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
+import {
+  connectionAccess,
+  FILTER_FROM_TOOLS,
+  filterTools,
+  mergeStored,
+  mergeToolRule,
+  modeCounts,
+  saveKey,
+  shownMode,
+  toolLabel,
+  TOOL_MODES,
+  type ToolFilter,
+  type ToolSave,
+} from "./matterBotConnections.logic";
 import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { matterBotErrorMessage, useMatterBotsQuery } from "./matterBotsApi";
 
-const MODES: ReadonlyArray<MatterBotToolMode> = ["allow", "ask", "off"];
-type Pending = "add" | "refresh" | "remove" | "save";
+type Pending = "add" | "refresh" | "remove";
+/** How long a plain "Saved" stays beside a tool. */
+const SAVED_NOTE_MS = 4000;
+const OLDER_RULES_POLL_MS = 5000;
+
+function useModeNames(): Record<MatterBotToolMode, string> {
+  const gt = useGT();
+  return { allow: gt`Allow`, ask: gt`Ask`, off: gt`Off` };
+}
 
 /**
  * The user's MCP servers this bot may use, and per tool whether it runs freely, asks on the
@@ -46,19 +73,26 @@ export function MatterBotConnections({
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
+  const name = bot.name;
   const [reloads, setReloads] = useState(0);
   // Keyed on the model's instance: whether it can enforce single-tool rules depends on it.
   const loaded = useMatterBotsQuery(
     `${bot.id}:connections:${bot.providerInstanceId}:${reloads}`,
     () => matterBotConnectionsApi.state(config, bot.id),
   );
-  // Answers from writes until the next full read replaces them.
+  // Answers from writes until the next full read replaces them. Only what the server confirmed.
   const [local, setLocal] = useState<{ base: unknown; connections: MatterBotConnection[] } | null>(
     null,
   );
-  // One action at a time per server; its controls wait until it ends.
+  const [olderAnswer, setOlderAnswer] = useState<{ base: unknown; value: boolean } | null>(null);
+  // One add, refresh or removal at a time per server.
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
+  // Rule changes by tool. A tool being sent holds the choice made meanwhile, sent next.
+  const [saves, setSaves] = useState<ReadonlyMap<string, ToolSave>>(new Map());
+  const sending = useRef(new Map<string, MatterBotToolMode | null>());
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // Bumped by a row's "Show Off rules": its tool list reopens on that filter.
+  const [offRules, setOffRules] = useState<ReadonlyMap<string, number>>(new Map());
   const addButton = useRef<HTMLButtonElement>(null);
   const state = loaded.data;
   const connections =
@@ -68,18 +102,39 @@ export function MatterBotConnections({
     (server) => !connections.some((connection) => connection.server === server.name),
   );
   const perTool = state?.perTool ?? true;
+  // A session opened before the last change is still working, so it has the older rules.
+  const sessionOnOlderRules =
+    olderAnswer !== null && olderAnswer.base === state
+      ? olderAnswer.value
+      : (state?.sessionOnOlderRules ?? false);
+
+  const heard = (answer: { readonly sessionOnOlderRules?: boolean }) =>
+    setOlderAnswer({ base: state, value: answer.sessionOnOlderRules === true });
+  const recheckOlder = useEffectEvent(() =>
+    matterBotConnectionsApi.state(config, bot.id).then(heard, () => undefined),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the bot's host until its working session ends, which no event reports to this page
+  useEffect(() => {
+    if (!sessionOnOlderRules) return;
+    const timer = window.setInterval(() => void recheckOlder(), OLDER_RULES_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [sessionOnOlderRules]);
 
   // Applied to the newest list, so answers that arrive together all land.
-  const replace = (next: MatterBotConnection | null, server: string) =>
+  const change = (
+    server: string,
+    next: (current: MatterBotConnection | undefined) => MatterBotConnection | null,
+  ) =>
     setLocal((previous) => {
       const current =
         previous !== null && previous.base === state
           ? previous.connections
           : [...(state?.connections ?? [])];
       const rest = current.filter((entry) => entry.server !== server);
+      const entry = next(current.find((candidate) => candidate.server === server));
       return {
         base: state,
-        connections: (next === null ? rest : [...rest, next]).toSorted((left, right) =>
+        connections: (entry === null ? rest : [...rest, entry]).toSorted((left, right) =>
           left.server.localeCompare(right.server),
         ),
       };
@@ -104,45 +159,82 @@ export function MatterBotConnections({
       )
       .finally(() => mark(server, null));
   };
+  const stored = (server: string, answer: MatterBotConnectionSaved) => {
+    change(server, (current) => mergeStored(current, answer.connection));
+    heard(answer);
+  };
   const add = (server: string) =>
     run(server, "add", gt`Could not connect ${{ server }}`, async () => {
-      replace(await matterBotConnectionsApi.add(config, bot.id, server), server);
+      stored(server, await matterBotConnectionsApi.add(config, bot.id, server));
       setOpen((current) => new Set(current).add(server));
     });
   const refresh = (server: string) =>
     run(server, "refresh", gt`Could not refresh ${{ server }}`, async () => {
-      replace(await matterBotConnectionsApi.refresh(config, bot.id, server), server);
+      stored(server, await matterBotConnectionsApi.refresh(config, bot.id, server));
     });
   const remove = async (server: string) => {
-    const message = `${gt`Remove ${{ server }} from ${{ name: bot.name }}?`}\n${gt`Its chats lose this server, and its tool rules are forgotten.`}`;
+    const message = `${gt`Remove ${{ server }} from ${{ name }}?`}\n${gt`${{ name }} loses this server, and its tool rules are forgotten.`}`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
     await run(server, "remove", gt`Could not remove ${{ server }}`, async () => {
-      await matterBotConnectionsApi.remove(config, bot.id, server);
-      replace(null, server);
+      heard(await matterBotConnectionsApi.remove(config, bot.id, server));
+      change(server, () => null);
       // The row and its focused button are gone; focus moves to the section's action.
       addButton.current?.focus();
     });
   };
-  const setMode = (connection: MatterBotConnection, tool: string, mode: MatterBotToolMode) => {
-    if (pending.has(connection.server)) return;
-    replace(
-      {
-        ...connection,
-        tools: connection.tools.map((entry) => (entry.name === tool ? { ...entry, mode } : entry)),
+
+  const note = (key: string, save: ToolSave | null) =>
+    setSaves((current) => {
+      const next = new Map(current);
+      if (save === null) next.delete(key);
+      else next.set(key, save);
+      return next;
+    });
+  const setMode = (server: string, tool: string, mode: MatterBotToolMode) => {
+    if (pending.get(server) === "remove") return;
+    const key = saveKey(server, tool);
+    note(key, { phase: "saving", mode });
+    // One request per tool at a time: a choice made meanwhile is sent after it, and the same
+    // choice again (a held key, a double click) sends nothing.
+    if (sending.current.has(key)) {
+      sending.current.set(key, mode);
+      return;
+    }
+    sending.current.set(key, null);
+    const settled = (finish: () => void) => {
+      const next = sending.current.get(key) ?? null;
+      sending.current.delete(key);
+      if (next !== null && next !== mode) setMode(server, tool, next);
+      else finish();
+    };
+    matterBotConnectionsApi.setModes(config, bot.id, server, { [tool]: mode }).then(
+      (answer) => {
+        // Only this tool's rule: another tool's answer may be older or newer than this one.
+        change(server, (current) =>
+          current === undefined ? null : mergeToolRule(current, answer.connection, tool),
+        );
+        heard(answer);
+        settled(() => {
+          const save: ToolSave = { phase: "saved", later: answer.sessionOnOlderRules === true };
+          note(key, save);
+          if (save.later) return;
+          window.setTimeout(
+            () =>
+              setSaves((current) => {
+                if (current.get(key) !== save) return current;
+                const next = new Map(current);
+                next.delete(key);
+                return next;
+              }),
+            SAVED_NOTE_MS,
+          );
+        });
       },
-      connection.server,
-    );
-    void run(connection.server, "save", gt`Could not save ${{ tool }}`, () =>
-      matterBotConnectionsApi
-        .setModes(config, bot.id, connection.server, { [tool]: mode })
-        .then((saved) => replace(saved, connection.server))
-        .catch((error: unknown) => {
-          // A failed save shows the stored rule again.
-          setReloads((count) => count + 1);
-          throw error;
-        }),
+      (error: unknown) =>
+        // The control goes back to the last rule the server confirmed.
+        settled(() => note(key, { phase: "failed", mode, message: matterBotErrorMessage(error) })),
     );
   };
   const toggle = (server: string) =>
@@ -151,51 +243,10 @@ export function MatterBotConnections({
       if (!next.delete(server)) next.add(server);
       return next;
     });
-
-  const addMenu = (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button
-            ref={addButton}
-            size="xs"
-            variant="outline"
-            disabled={state === null}
-            data-mbc-add=""
-          />
-        }
-      >
-        <PlusIcon />
-        <T>Add</T>
-      </MenuTrigger>
-      <MenuPopup align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        {unconnected.length === 0 ? (
-          <MenuItem disabled>
-            {servers.length === 0 ? (
-              <T>No MCP servers on this computer yet</T>
-            ) : (
-              <T>Every MCP server is connected</T>
-            )}
-          </MenuItem>
-        ) : (
-          unconnected.map((server) => (
-            <MenuItem
-              key={server.name}
-              disabled={!server.enabled || pending.has(server.name)}
-              onClick={() => void add(server.name)}
-            >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate">{server.name}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {server.enabled ? server.summary : gt`Off in your MCP settings`}
-                </span>
-              </span>
-            </MenuItem>
-          ))
-        )}
-      </MenuPopup>
-    </Menu>
-  );
+  const showOffRules = (server: string) => {
+    setOpen((current) => new Set(current).add(server));
+    setOffRules((current) => new Map(current).set(server, (current.get(server) ?? 0) + 1));
+  };
 
   const adding = [...pending]
     .filter(
@@ -203,10 +254,29 @@ export function MatterBotConnections({
         action === "add" && !connections.some((connection) => connection.server === server),
     )
     .map(([server]) => server);
+  const empty = state !== null && connections.length === 0 && adding.length === 0;
+  const eligible = unconnected.filter((server) => server.enabled);
+  const addMenu = (label: string, variant: "outline" | "default") => (
+    <AddConnectionMenu
+      label={label}
+      variant={variant}
+      buttonRef={addButton}
+      disabled={state === null}
+      servers={unconnected}
+      none={servers.length === 0}
+      busy={(server) => pending.has(server)}
+      onAdd={(server) => void add(server)}
+    />
+  );
 
   return (
-    <SettingsSection title={gt`Connections`} headerAction={addMenu} data-matter-bot-connections="">
-      <div role="status" className="contents">
+    <SettingsSection
+      title={gt`Connections`}
+      headerAction={empty ? undefined : addMenu(gt`Add`, "outline")}
+      data-matter-bot-connections=""
+    >
+      {/* Always mounted, so what appears in it is announced. Empty, it draws no divider. */}
+      <div role="status" className="mbc-live">
         {loaded.error ? (
           <div className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
@@ -226,50 +296,79 @@ export function MatterBotConnections({
             <T>Loading…</T>
           </p>
         ) : null}
+        {sessionOnOlderRules ? (
+          <p className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4" data-mbc-older="">
+            <ClockIcon className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {gt`${{ name }} is working now and keeps the rules that session started with. Changes here apply to its new sessions, from its next message after this work ends.`}
+            </span>
+          </p>
+        ) : null}
       </div>
-      {state !== null && connections.length === 0 && adding.length === 0 ? (
-        <div className="flex items-start gap-3 px-3 py-3 sm:px-4">
+      {empty ? (
+        <div className="flex items-start gap-3 px-3 py-3.5 sm:px-4" data-mbc-empty="">
           <span className="mbc-tile" aria-hidden>
             <PlugIcon />
           </span>
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0 flex-1">
             <h3 className="text-sm font-medium">
-              <T>No connections</T>
+              <T>No connections yet</T>
             </h3>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {servers.length === 0 ? (
-                <T>
-                  Its chats get none of your MCP servers. There are none on this computer yet; ask
-                  any chat to add one.
-                </T>
-              ) : (
-                <T>Its chats get none of your MCP servers until you add one here.</T>
-              )}
-            </p>
+            {eligible.length > 0 ? (
+              <>
+                <p className="mbc-copy mt-0.5">
+                  {gt`${{ name }} starts without access to your connected apps. Add an MCP server to choose what ${{ name }} can use.`}
+                </p>
+                <div className="mt-2.5">{addMenu(gt`Add connection`, "default")}</div>
+              </>
+            ) : (
+              <>
+                <p className="mbc-copy mt-0.5">
+                  {servers.length === 0
+                    ? gt`${{ name }} starts without access to your connected apps, and this computer has no MCP servers yet.`
+                    : gt`${{ name }} starts without access to your connected apps, and your MCP servers (${{ servers: servers.map((server) => server.name).join(", ") }}) are turned off.`}
+                </p>
+                <ol className="mbc-steps mt-2">
+                  <li>
+                    {servers.length === 0
+                      ? gt`In any chat, ask Matter to add one, for example “Add the Linear MCP server”. Matter saves it for this computer.`
+                      : gt`In any chat, ask Matter to turn one on, for example “Turn on the ${{ server: servers[0]?.name ?? "" }} MCP server”.`}
+                  </li>
+                  <li>{gt`Come back here and connect it to ${{ name }}.`}</li>
+                </ol>
+                <Button
+                  ref={addButton}
+                  className="mt-2.5"
+                  size="xs"
+                  variant="outline"
+                  disabled={loaded.loading}
+                  onClick={() => setReloads((count) => count + 1)}
+                >
+                  <RotateCwIcon className={cn(loaded.loading && "animate-spin")} />
+                  <T>Check again</T>
+                </Button>
+              </>
+            )}
           </div>
         </div>
-      ) : null}
-      {state !== null && !perTool && connections.length > 0 ? (
-        <p className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4">
-          <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
-          <T>
-            This bot's model can't set rules for single tools. A connected server's tools follow the
-            bot's own approval mode, and a server with any tool set to Off is left out of its chats.
-          </T>
-        </p>
       ) : null}
       {connections.map((connection) => (
         <ConnectionRow
           key={connection.server}
+          name={name}
           connection={connection}
           server={servers.find((server) => server.name === connection.server)}
           perTool={perTool}
           open={open.has(connection.server)}
+          offRules={offRules.get(connection.server) ?? 0}
           pending={pending.get(connection.server)}
+          saves={saves}
+          sessionOnOlderRules={sessionOnOlderRules}
           onToggle={() => toggle(connection.server)}
+          onShowOffRules={() => showOffRules(connection.server)}
           onRefresh={() => void refresh(connection.server)}
           onRemove={() => void remove(connection.server)}
-          onMode={(tool, mode) => setMode(connection, tool, mode)}
+          onMode={(tool, mode) => setMode(connection.server, tool, mode)}
         />
       ))}
       {adding.map((server) => (
@@ -293,61 +392,229 @@ export function MatterBotConnections({
   );
 }
 
+function AddConnectionMenu({
+  label,
+  variant,
+  buttonRef,
+  disabled,
+  servers,
+  none,
+  busy,
+  onAdd,
+}: {
+  label: string;
+  variant: "outline" | "default";
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  disabled: boolean;
+  /** The servers not connected yet. */
+  servers: ReadonlyArray<MatterBotConnectionServer>;
+  /** This computer has no MCP servers at all. */
+  none: boolean;
+  busy: (server: string) => boolean;
+  onAdd: (server: string) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button ref={buttonRef} size="xs" variant={variant} disabled={disabled} data-mbc-add="" />
+        }
+      >
+        <PlusIcon />
+        {label}
+      </MenuTrigger>
+      <MenuPopup
+        align={variant === "default" ? "start" : "end"}
+        className="w-72 max-w-[calc(100vw-2rem)]"
+      >
+        {servers.length === 0 ? (
+          <MenuItem disabled>
+            {none ? (
+              <T>No MCP servers on this computer yet</T>
+            ) : (
+              <T>Every MCP server is connected</T>
+            )}
+          </MenuItem>
+        ) : (
+          servers.map((server) => (
+            <MenuItem
+              key={server.name}
+              disabled={!server.enabled || busy(server.name)}
+              onClick={() => onAdd(server.name)}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{server.name}</span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {server.enabled ? server.summary : gt`Turned off in your MCP servers`}
+                </span>
+              </span>
+            </MenuItem>
+          ))
+        )}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+/** Up to three tools by name, then how many more. */
+function useToolList() {
+  const gt = useGT();
+  return (tools: ReadonlyArray<MatterBotConnectionTool>) => {
+    const names = tools.slice(0, 3).map(toolLabel).join(", ");
+    return tools.length > 3 ? gt`${{ names }} and ${{ count: tools.length - 3 }} more` : names;
+  };
+}
+
 function ConnectionRow({
+  name,
   connection,
   server,
   perTool,
   open,
+  offRules,
   pending,
+  saves,
+  sessionOnOlderRules,
   onToggle,
+  onShowOffRules,
   onRefresh,
   onRemove,
   onMode,
 }: {
+  name: string;
   connection: MatterBotConnection;
   server: MatterBotConnectionServer | undefined;
   perTool: boolean;
   open: boolean;
+  /** How often "Show Off rules" was chosen; each time reopens the tool list on that filter. */
+  offRules: number;
   pending: Pending | undefined;
+  saves: ReadonlyMap<string, ToolSave>;
+  sessionOnOlderRules: boolean;
   onToggle: () => void;
+  onShowOffRules: () => void;
   onRefresh: () => void;
   onRemove: () => void;
   onMode: (tool: string, mode: MatterBotToolMode) => void;
 }) {
   const gt = useGT();
-  const counts = MODES.map(
-    (mode) => connection.tools.filter((tool) => tool.mode === mode).length,
-  ) as [number, number, number];
-  const panelId = `mbc-tools-${connection.server}`;
-  const usable = server !== undefined && server.enabled;
-  const warning =
-    server === undefined
-      ? gt`No longer in your MCP servers, so its chats don't get it.`
-      : !server.enabled
-        ? gt`Off in your MCP settings, so its chats don't get it.`
-        : connection.listError === null
-          ? null
-          : connection.tools.length > 0
-            ? gt`Couldn't refresh its tools: ${{ error: connection.listError }} Showing the last list.`
-            : gt`Couldn't list its tools: ${{ error: connection.listError }} Refresh to try again.`;
-  const summary = !perTool ? (
-    counts[2] > 0 ? (
-      <T>Left out of its chats: a tool is Off</T>
-    ) : (
-      <T>In its chats</T>
-    )
-  ) : connection.tools.length === 0 ? (
-    <T>No tools listed</T>
-  ) : (
-    <>
-      <T>Allow</T> {counts[0]} · <T>Ask</T> {counts[1]} · <T>Off</T> {counts[2]}
-    </>
-  );
+  const listTools = useToolList();
+  const panelId = useId();
+  const title = connection.server;
+  // What the controls show: the rule being sent, else the last one the server confirmed.
+  const shown: MatterBotConnection = {
+    ...connection,
+    tools: connection.tools.map((tool) => ({
+      ...tool,
+      mode: shownMode(tool, saves.get(saveKey(title, tool.name))),
+    })),
+  };
+  // The row states what the server confirmed, never a rule still being sent.
+  const access = connectionAccess(connection, server, perTool);
+  const counts = modeCounts(connection.tools);
+  const rules = `${gt`Allow`} ${counts.allow} · ${gt`Ask`} ${counts.ask} · ${gt`Off`} ${counts.off}`;
+  const summary = ((): { state: string | null; detail: string } => {
+    switch (access.kind) {
+      case "missing":
+        return { state: gt`Not available`, detail: gt`Removed from your MCP servers` };
+      case "disabled":
+        return { state: gt`Not available`, detail: gt`Turned off in your MCP servers` };
+      case "blocked":
+        return { state: gt`Left out`, detail: gt`An Off rule blocks the whole server` };
+      case "unlisted":
+        return { state: null, detail: gt`Access granted · Tools unavailable` };
+      case "whole":
+        return { state: null, detail: gt`Whole server available` };
+      case "rules":
+        return { state: null, detail: rules };
+    }
+  })();
+  interface Fix {
+    text: string;
+    /** The command or address to check, on its own line. */
+    where?: string;
+    retry?: boolean;
+    offRules?: boolean;
+  }
+  const listFix = ((): Fix | null => {
+    if (connection.listError === null) return null;
+    const where = server?.summary;
+    const stale = connection.tools.length > 0 ? ` ${gt`Showing the last list.`}` : "";
+    const unlisted =
+      connection.tools.length > 0
+        ? ""
+        : ` ${perTool ? gt`Until its tools are listed, every tool asks first.` : gt`Until its tools are listed, they follow ${{ name }}'s approval mode.`}`;
+    const step = (text: string, showWhere = true, until = unlisted): Fix => ({
+      text: `${text}${until}${stale}`,
+      ...(showWhere && where !== undefined ? { where } : {}),
+      retry: true,
+    });
+    switch (connection.listErrorKind) {
+      case "sign_in":
+        // Only Claude and Codex sign in from a chat, and that sign-in stays with them: listing
+        // here needs a token in the server's own settings.
+        return perTool
+          ? step(
+              gt`${{ title }} needs sign-in, so Matter can't list its tools. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
+              false,
+            )
+          : step(
+              gt`${{ title }} needs sign-in, and ${{ name }}'s model can't sign in from a chat, so ${{ name }} can't use it yet. Ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
+              false,
+              "",
+            );
+      case "timeout":
+        return step(
+          gt`${{ title }} didn't answer within 20 seconds. Check that it is running, then try again.`,
+        );
+      case "stopped":
+        return step(
+          gt`${{ title }}'s command stopped before it listed its tools. Check that it runs on this computer, then try again.`,
+        );
+      case "unreachable":
+        return step(
+          gt`${{ title }} couldn't be reached. Check its address and your network, then try again.`,
+        );
+      default:
+        return step(
+          gt`Couldn't list ${{ title }}'s tools: ${{ error: connection.listError }}`,
+          false,
+        );
+    }
+  })();
+  const short = connection.tools.length <= FILTER_FROM_TOOLS;
+  const fixes = ((): Fix[] => {
+    if (access.kind === "missing")
+      return [
+        {
+          text: gt`${{ name }} can't use ${{ title }}: it is no longer in your MCP servers. Ask any chat to add the ${{ title }} MCP server again, or remove this connection.`,
+        },
+      ];
+    if (access.kind === "disabled")
+      return [
+        {
+          text: gt`${{ name }} can't use ${{ title }} while it is turned off. Ask any chat to turn on the ${{ title }} MCP server.`,
+        },
+      ];
+    const blocked: Fix[] =
+      access.kind === "blocked"
+        ? [
+            {
+              text: gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Off now: ${{ tools: listTools(access.by) }}.`,
+              // A short list that is already open shows its Off rules.
+              offRules: !(open && short),
+            },
+          ]
+        : [];
+    return listFix === null ? blocked : [...blocked, listFix];
+  })();
   return (
     <div
       data-slot="settings-row"
       className="mbc-row px-3 py-3 sm:px-4"
       data-open={open || undefined}
+      data-mbc-access={access.kind}
     >
       <div className="flex items-center gap-3">
         <button
@@ -361,8 +628,15 @@ function ConnectionRow({
             <PlugIcon />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{connection.server}</span>
-            <span className="mbc-counts block">{summary}</span>
+            <span className="block truncate text-sm font-medium">{title}</span>
+            <span className="mbc-counts flex min-w-0 items-center gap-1.5">
+              {summary.state === null ? null : (
+                <span className="mk-pill" data-dot="" data-tone="warning">
+                  {summary.state}
+                </span>
+              )}
+              <span className="truncate">{summary.detail}</span>
+            </span>
           </span>
           <ChevronRightIcon
             aria-hidden
@@ -372,27 +646,30 @@ function ConnectionRow({
             )}
           />
         </button>
-        <SharedTooltipTrigger
-          label={gt`Refresh tools`}
-          render={
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Refresh tools for ${{ server: connection.server }}`}
-              disabled={pending !== undefined || !usable}
-              onClick={onRefresh}
-            >
-              <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
-            </Button>
-          }
-        />
+        {access.kind === "missing" || access.kind === "disabled" ? null : (
+          <SharedTooltipTrigger
+            label={gt`Refresh tools`}
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={gt`Refresh tools for ${{ server: title }}`}
+                aria-busy={pending === "refresh" || undefined}
+                disabled={pending === "remove"}
+                onClick={onRefresh}
+              >
+                <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
+              </Button>
+            }
+          />
+        )}
         <SharedTooltipTrigger
           label={gt`Remove`}
           render={
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt`Remove ${{ server: connection.server }}`}
+              aria-label={gt`Remove ${{ server: title }}`}
               disabled={pending !== undefined}
               onClick={onRemove}
             >
@@ -401,82 +678,349 @@ function ConnectionRow({
           }
         />
       </div>
-      {warning ? (
-        <p className="mbc-warning mt-2 flex items-start gap-2 text-xs">
+      {fixes.map((fix) => (
+        <div key={fix.text} className="mbc-warning mt-2 flex items-start gap-2 text-xs">
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span>{warning}</span>
-        </p>
-      ) : null}
+          <div className="min-w-0 flex-1">
+            <p>{fix.text}</p>
+            {fix.where ? (
+              <code className="mbc-where">
+                {/* Cut at the start when long: a command's last words name the server. */}
+                <bdo dir="ltr">{fix.where}</bdo>
+              </code>
+            ) : null}
+            {fix.retry || fix.offRules ? (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {fix.retry ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    aria-busy={pending === "refresh" || undefined}
+                    onClick={onRefresh}
+                  >
+                    <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
+                    <T>Try again</T>
+                  </Button>
+                ) : null}
+                {fix.offRules ? (
+                  <Button size="xs" variant="outline" onClick={onShowOffRules}>
+                    <T>Show Off rules</T>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ))}
       {open ? (
-        <ul
+        <ToolsPanel
+          key={offRules}
           id={panelId}
-          className="mbc-tools mt-3"
-          aria-label={gt`Tools`}
-          aria-busy={pending !== undefined || undefined}
-        >
-          {connection.tools.length === 0 ? (
-            <li className="mbc-note px-3 py-2.5">
-              <T>No tools listed yet.</T>
-            </li>
-          ) : (
-            connection.tools.map((tool) => (
-              <ToolRow
-                key={tool.name}
-                tool={tool}
-                disabled={pending !== undefined}
-                onMode={(mode) => onMode(tool.name, mode)}
-              />
-            ))
-          )}
-        </ul>
+          initialFilter={offRules > 0 && !short ? "off" : "all"}
+          name={name}
+          server={title}
+          tools={shown.tools}
+          confirmed={connection.tools}
+          available={access.kind !== "missing" && access.kind !== "disabled"}
+          blocked={access.kind === "blocked"}
+          perTool={perTool}
+          saves={saves}
+          sessionOnOlderRules={sessionOnOlderRules}
+          onMode={onMode}
+        />
       ) : null}
+    </div>
+  );
+}
+
+function ToolsPanel({
+  id,
+  initialFilter,
+  name,
+  server,
+  tools,
+  confirmed,
+  available,
+  blocked,
+  perTool,
+  saves,
+  sessionOnOlderRules,
+  onMode,
+}: {
+  id: string;
+  initialFilter: ToolFilter;
+  name: string;
+  server: string;
+  /** With the rule each control shows. */
+  tools: ReadonlyArray<MatterBotConnectionTool>;
+  /** With the last rule the server confirmed. */
+  confirmed: ReadonlyArray<MatterBotConnectionTool>;
+  /** The server is in the user's MCP servers and on. */
+  available: boolean;
+  /** The row above already says an Off rule leaves the server out, and why. */
+  blocked: boolean;
+  perTool: boolean;
+  saves: ReadonlyMap<string, ToolSave>;
+  sessionOnOlderRules: boolean;
+  onMode: (tool: string, mode: MatterBotToolMode) => void;
+}) {
+  const gt = useGT();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ToolFilter>(initialFilter);
+  // A tool changed under the current filter stays listed while the focus is in its row, so
+  // the control in use never disappears.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const searchable = tools.length > FILTER_FROM_TOOLS;
+  // The filter counts what the search found, so a count is the length of its list.
+  const found = filterTools(tools, searchable ? query : "", "all");
+  const counts = modeCounts(found);
+  const matching = new Set(
+    found.filter((tool) => filter === "all" || tool.mode === filter).map((tool) => tool.name),
+  );
+  const listed = tools.filter((tool) => matching.has(tool.name) || kept.has(tool.name));
+  const refilter = (next: () => void) => {
+    next();
+    setKept(new Set());
+  };
+  const count = (label: string, total: number) => (
+    <>
+      {label} <span className="mbc-n">{total}</span>
+    </>
+  );
+  const heading = !available
+    ? {
+        title: gt`Saved rules`,
+        text: gt`Kept for when ${{ server }} is available again. They change nothing until then.`,
+      }
+    : perTool || tools.length === 0
+      ? null
+      : {
+          title: gt`Saved for Claude and Codex`,
+          text: blocked
+            ? gt`These rules apply when ${{ name }} runs on Claude or Codex.`
+            : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on Claude or Codex. Until then only Off matters: it leaves the whole server out.`,
+        };
+  return (
+    <div id={id} className="mbc-panel mt-3" data-mbc-saved-only={heading === null ? undefined : ""}>
+      {heading ? (
+        <div className="mbc-panel-note flex items-start gap-2 px-3 py-2.5">
+          <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
+          <p>
+            <strong className="block">{heading.title}</strong>
+            {heading.text}
+          </p>
+        </div>
+      ) : null}
+      {tools.length === 0 ? (
+        <p className="mbc-note px-3 py-2.5">
+          <T>No tools listed yet.</T>
+        </p>
+      ) : (
+        <>
+          {searchable ? (
+            <div className="mbc-toolbar flex flex-wrap items-center gap-2 px-3 py-2">
+              <InputGroup className="min-w-36 flex-1 basis-44">
+                <InputGroupAddon>
+                  <SearchIcon aria-hidden className="size-3.5" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  size="sm"
+                  value={query}
+                  aria-label={gt`Search ${{ server }}'s tools`}
+                  placeholder={gt`Search ${{ count: tools.length }} tools`}
+                  onChange={(event) => refilter(() => setQuery(event.currentTarget.value))}
+                  onKeyDown={(event) => {
+                    // Esc clears the search first; an empty field lets it through.
+                    if (event.key !== "Escape" || query === "") return;
+                    event.stopPropagation();
+                    refilter(() => setQuery(""));
+                  }}
+                />
+              </InputGroup>
+              <MatterSegmented
+                label={gt`Show tools by rule`}
+                value={filter}
+                onChange={(next) => refilter(() => setFilter(next))}
+                options={[
+                  { value: "all", label: count(gt`All`, found.length) },
+                  { value: "allow", label: count(gt`Allow`, counts.allow) },
+                  { value: "ask", label: count(gt`Ask`, counts.ask) },
+                  { value: "off", label: count(gt`Off`, counts.off) },
+                ]}
+              />
+            </div>
+          ) : null}
+          {listed.length === 0 ? (
+            <div className="mbc-note flex flex-wrap items-center gap-2 px-3 py-3" role="status">
+              <span>
+                {query.trim() === ""
+                  ? gt`No tools with this rule.`
+                  : filter === "all"
+                    ? gt`No tools match “${{ query: query.trim() }}”.`
+                    : gt`No tools match “${{ query: query.trim() }}” with this rule.`}
+              </span>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  refilter(() => {
+                    setQuery("");
+                    setFilter("all");
+                  })
+                }
+              >
+                <T>Show all</T>
+              </Button>
+            </div>
+          ) : (
+            <ul className="mbc-tools" aria-label={gt`${{ server }}'s tools`}>
+              {listed.map((tool) => {
+                const save = saves.get(saveKey(server, tool.name));
+                return (
+                  <ToolRow
+                    key={tool.name}
+                    tool={tool}
+                    confirmed={
+                      confirmed.find((entry) => entry.name === tool.name)?.mode ?? tool.mode
+                    }
+                    save={save}
+                    sessionOnOlderRules={sessionOnOlderRules}
+                    onMode={(mode) => {
+                      setKept((current) => new Set(current).add(tool.name));
+                      onMode(tool.name, mode);
+                    }}
+                    onLeave={() =>
+                      setKept((current) => {
+                        if (!current.has(tool.name)) return current;
+                        const next = new Set(current);
+                        next.delete(tool.name);
+                        return next;
+                      })
+                    }
+                  />
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
 function ToolRow({
   tool,
-  disabled,
+  confirmed,
+  save,
+  sessionOnOlderRules,
   onMode,
+  onLeave,
 }: {
+  /** With the rule its control shows. */
   tool: MatterBotConnectionTool;
-  disabled: boolean;
+  /** The last rule the server confirmed. */
+  confirmed: MatterBotToolMode;
+  save: ToolSave | undefined;
+  sessionOnOlderRules: boolean;
   onMode: (mode: MatterBotToolMode) => void;
+  /** The focus left this row. */
+  onLeave: () => void;
 }) {
   const gt = useGT();
-  const label = tool.title ?? tool.name;
+  const modes = useModeNames();
+  const statusId = useId();
+  const row = useRef<HTMLLIElement>(null);
+  const label = toolLabel(tool);
+  const failed = save?.phase === "failed" ? save : null;
+  const later = save?.phase === "saved" && save.later && sessionOnOlderRules;
   return (
-    <li className="mbc-tool flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
-      <div className="min-w-40 flex-1">
-        <p className="text-sm break-words">{label}</p>
-        {tool.description || tool.readOnly ? (
-          <p className="text-muted-foreground line-clamp-2 text-xs">
-            {tool.readOnly ? <span className="mbc-readonly">{gt`Read-only`}</span> : null}
-            {tool.readOnly && tool.description ? " · " : null}
-            {tool.description}
+    <li
+      ref={row}
+      className="mbc-tool px-3 py-2"
+      data-mbc-save={save?.phase}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onLeave();
+      }}
+    >
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="mbc-tool-name text-sm">
+            {label}
+            {/* The name agents call it by, which search also matches. */}
+            {tool.title ? <code className="mbc-tool-id">{tool.name}</code> : null}
           </p>
+          {tool.description || tool.readOnly ? (
+            <p className="text-muted-foreground line-clamp-2 text-xs">
+              {tool.readOnly ? <span className="mbc-readonly">{gt`Read-only`}</span> : null}
+              {tool.readOnly && tool.description ? " · " : null}
+              {tool.description}
+            </p>
+          ) : null}
+        </div>
+        <ToggleGroup
+          className="shrink-0"
+          aria-label={gt`${{ tool: label }} permission`}
+          aria-describedby={statusId}
+          aria-busy={save?.phase === "saving" || undefined}
+          value={[tool.mode]}
+          onValueChange={(next) => {
+            // After a failed save, choosing the rule shown asks the server to confirm it.
+            const mode = next[0] ?? (failed ? tool.mode : undefined);
+            if (mode !== "allow" && mode !== "ask" && mode !== "off") return;
+            // Otherwise choosing the rule already shown sends nothing.
+            if (mode !== tool.mode || failed) onMode(mode);
+          }}
+          data-mbc-mode={tool.mode}
+          data-mbc-unverified={failed ? "" : undefined}
+        >
+          <Toggle value="allow">{modes.allow}</Toggle>
+          <Toggle value="ask">{modes.ask}</Toggle>
+          <Toggle value="off">{modes.off}</Toggle>
+        </ToggleGroup>
+      </div>
+      {/* Always mounted, so a screen reader hears the result where the focus already is. */}
+      <div id={statusId} role="status" className="mbc-status" data-phase={save?.phase}>
+        {save?.phase === "saving" ? (
+          <span className="mbc-status-late">
+            <T>Saving…</T>
+          </span>
+        ) : failed ? (
+          <>
+            <TriangleAlertIcon aria-hidden />
+            <span className="min-w-0 flex-1">
+              {gt`Couldn't save ${{ wanted: modes[failed.mode] }}. Showing ${{ confirmed: modes[confirmed] }}, the last confirmed rule; it may be out of date.`}
+            </span>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                // This button goes away with the retry: the focus moves to the rule being sent.
+                row.current
+                  ?.querySelectorAll<HTMLElement>('[data-slot="toggle"]')
+                  [TOOL_MODES.indexOf(failed.mode)]?.focus();
+                onMode(failed.mode);
+              }}
+            >
+              {gt`Retry ${{ wanted: modes[failed.mode] }}`}
+            </Button>
+          </>
+        ) : later ? (
+          <>
+            <ClockIcon aria-hidden />
+            <span>
+              <T>Saved · Applies to new sessions</T>
+            </span>
+          </>
+        ) : save?.phase === "saved" && !save.later ? (
+          <>
+            <CheckIcon aria-hidden />
+            <span>
+              <T>Saved</T>
+            </span>
+          </>
         ) : null}
       </div>
-      <ToggleGroup
-        aria-label={gt`${{ tool: label }} permission`}
-        value={[tool.mode]}
-        disabled={disabled}
-        onValueChange={(next) => {
-          const mode = next[0];
-          if (mode === "allow" || mode === "ask" || mode === "off") onMode(mode);
-        }}
-        data-mbc-mode={tool.mode}
-      >
-        <Toggle value="allow">
-          <T>Allow</T>
-        </Toggle>
-        <Toggle value="ask">
-          <T>Ask</T>
-        </Toggle>
-        <Toggle value="off">
-          <T>Off</T>
-        </Toggle>
-      </ToggleGroup>
     </li>
   );
 }
