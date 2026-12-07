@@ -8,14 +8,21 @@ import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
 } from "@t3tools/client-runtime/state/context-window";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { PhoneCall, ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
-import { isPhoneCallOnLine, usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
+import {
+  isPhoneCallOnLine,
+  requestOpenPhoneCall,
+  usePhoneCallSync,
+  usePhoneCalls,
+  usePhoneCallsLoad,
+} from "../../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
@@ -36,6 +43,7 @@ import {
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
 import { AgentElapsed } from "../../chat/AgentElapsed";
+import { usePhoneCallStatusText } from "../../chat/MatterPhoneCallRow.matter";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
 import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
@@ -304,48 +312,160 @@ function HostItem() {
   );
 }
 
-/** A phone call on the line anywhere in Matter: who, and for how long; opens its thread. */
+/** Asking calls first, then the newest. */
+const byAttention = (a: PhoneCall, b: PhoneCall) =>
+  Number(b.pendingQuestion !== null) - Number(a.pendingQuestion !== null) ||
+  b.createdAt.localeCompare(a.createdAt);
+
+function CallElapsed({ call }: { call: PhoneCall }) {
+  if (call.answeredAt === null) return null;
+  return (
+    <span className="msb-q msb-call-time">
+      <AgentElapsed
+        agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
+        compact
+      />
+    </span>
+  );
+}
+
+/**
+ * Phone calls on the line anywhere in Matter. One call: who, and for how long; opens its thread.
+ * Several: how many (and how many ask you something), opening a list of them.
+ */
 function PhoneCallItem() {
   const gt = useGT();
   const navigate = useNavigate();
   const enabled = useIsAddonEnabled("matter-phone");
   const environmentId = usePrimaryEnvironmentId();
+  const [open, setOpen] = useState(false);
+  const reconnecting = usePhoneCallsLoad() === "error";
   usePhoneCallSync(useMatterApiConfig(), enabled);
-  const live = [...usePhoneCalls().values()].filter(isPhoneCallOnLine);
-  const call = live.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const live = [...usePhoneCalls().values()].filter(isPhoneCallOnLine).toSorted(byAttention);
+  const call = live[0];
   if (!enabled || !call || !environmentId) return null;
-  const threadId = call.threadId;
-  const asking = call.pendingQuestion !== null;
+  // Every waiting question, so a new one changes the text and is read out. Portalled to the body:
+  // native Settings hides the bar, and a question must still be heard there.
+  const announce = createPortal(
+    <span className="sr-only" role="status">
+      {live
+        .filter((entry) => entry.pendingQuestion !== null)
+        .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map(
+          (entry) =>
+            gt`The call to ${{ name: entry.recipientName }} asks: ${{ question: entry.pendingQuestion }}`,
+        )
+        .join(" ")}
+    </span>,
+    document.body,
+  );
+  const openThread = (target: PhoneCall) => {
+    setOpen(false);
+    requestOpenPhoneCall(target.id);
+    if (target.threadId)
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(scopeThreadRef(environmentId, target.threadId)),
+      });
+  };
+  if (live.length === 1)
+    return (
+      <>
+        <SingleCallItem call={call} onOpen={() => openThread(call)} />
+        {announce}
+      </>
+    );
+  // While reconnecting the questions may be stale; each row says "Reconnecting…" instead.
+  const asking = reconnecting ? 0 : live.filter((c) => c.pendingQuestion !== null).length;
+  const count = live.length;
+  const label = reconnecting
+    ? gt`${{ count }} calls live, reconnecting. Show them`
+    : asking > 0
+      ? gt`${{ count }} calls live, ${{ asking }} asking you something. Show them`
+      : gt`${{ count }} calls live. Show them`;
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <MatterTip label={label} side="top">
+          <PopoverTrigger render={<button type="button" className="msb-i" aria-label={label} />}>
+            <PhoneIcon aria-hidden data-matter-statusbar-call="" />
+            <span className="msb-t">{gt`${{ count }} calls`}</span>
+            {reconnecting ? (
+              <span className="msb-t msb-q msb-call-time">{gt`Reconnecting…`}</span>
+            ) : asking > 0 ? (
+              <span className="msb-t msb-call-asks">{gt`${{ asking }} asks you`}</span>
+            ) : null}
+          </PopoverTrigger>
+        </MatterTip>
+        <PopoverPopup
+          side="top"
+          align="start"
+          sideOffset={6}
+          padding="none"
+          aria-label={gt`Live calls`}
+        >
+          <ul className="msb-pop msb-calls" aria-label={gt`Live calls`}>
+            {live.map((entry) => (
+              <li key={entry.id}>
+                <LiveCallListRow call={entry} onOpen={() => openThread(entry)} />
+              </li>
+            ))}
+          </ul>
+        </PopoverPopup>
+      </Popover>
+      {announce}
+    </>
+  );
+}
+
+/** One live call: who, then where it stands unless it is simply on the call, then how long. */
+function SingleCallItem({ call, onOpen }: { call: PhoneCall; onOpen: () => void }) {
+  const gt = useGT();
+  const status = usePhoneCallStatusText(call);
+  const reconnecting = usePhoneCallsLoad() === "error";
+  const asking = call.pendingQuestion !== null && !reconnecting;
+  const state = asking
+    ? gt`Asks you`
+    : call.status === "in-progress" && !reconnecting
+      ? null
+      : status;
   return (
     <Item
-      label={
-        asking
-          ? gt`The call to ${{ name: call.recipientName }} asks you something. Open its thread`
-          : live.length > 1
-            ? gt`${{ count: live.length }} calls live. Open the call to ${{ name: call.recipientName }}`
-            : gt`On a call with ${{ name: call.recipientName }}. Open its thread`
-      }
-      onClick={() => {
-        if (threadId)
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
-          });
-      }}
+      label={gt`${{ name: call.recipientName }}, ${{ status: asking ? gt`asks you something` : status }}. Open its thread`}
+      onClick={onOpen}
     >
       <PhoneIcon aria-hidden data-matter-statusbar-call="" />
-      <span className="msb-t" data-tone={asking ? "warn" : undefined}>
-        {asking ? gt`Call asks you` : call.recipientName}
-      </span>
-      {call.answeredAt === null ? null : (
-        <span className="msb-q">
-          <AgentElapsed
-            agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
-            compact
-          />
+      <span className="msb-t">{call.recipientName}</span>
+      {state ? (
+        <span className={asking ? "msb-t msb-call-asks" : "msb-t msb-q msb-call-time"}>
+          {state}
         </span>
-      )}
+      ) : null}
+      <CallElapsed call={call} />
     </Item>
+  );
+}
+
+function LiveCallListRow({ call, onOpen }: { call: PhoneCall; onOpen: () => void }) {
+  const gt = useGT();
+  const status = usePhoneCallStatusText(call);
+  const reconnecting = usePhoneCallsLoad() === "error";
+  const asking = call.pendingQuestion !== null && !reconnecting;
+  return (
+    <button
+      type="button"
+      className="msb-call"
+      disabled={call.threadId === null}
+      aria-label={gt`${{ name: call.recipientName }}, ${{ status: asking ? gt`asks you something` : status }}. Open its thread`}
+      onClick={onOpen}
+    >
+      <PhoneIcon aria-hidden data-matter-statusbar-call="" />
+      <span className="msb-call-name">{call.recipientName}</span>
+      <span className="msb-call-status" data-tone={asking ? "warn" : undefined}>
+        {asking ? gt`Asks you` : status}
+      </span>
+      <CallElapsed call={call} />
+    </button>
   );
 }
 

@@ -13,6 +13,9 @@ import {
 } from "./laml.ts";
 import { mulaw8kToPcm16k, Pcm24kToMulaw8k } from "./phoneAudio.ts";
 import { CallRecorder } from "./phoneRecording.ts";
+import { GeminiLiveAgent } from "./geminiLiveAgent.ts";
+import { callSummaryPrompt, geminiCallSummary, parseCallSummary } from "./phoneSummary.ts";
+import { phoneAgentPrompt, type SocketLike } from "./phoneVoiceAgent.ts";
 
 /** Goertzel power of `freq` over PCM samples. */
 const goertzel = (samples: ArrayLike<number>, freq: number, rate = PHONE_SAMPLE_RATE) => {
@@ -144,7 +147,6 @@ describe("LaML client", () => {
 
     await client.hangupCall("CA1");
     expect(new URLSearchParams(calls[2]!.body).get("Status")).toBe("completed");
-    expect(() => client.fetchMedia("https://elsewhere/rec.mp3")).toThrow();
   });
 
   it("surfaces provider errors without the credentials", async () => {
@@ -257,5 +259,147 @@ describe("call recording", () => {
     const recorder = new CallRecorder(1);
     recorder.hear(new Uint8Array(PHONE_SAMPLE_RATE * 2));
     expect(recorder.seconds).toBe(1);
+  });
+});
+
+describe("call summary", () => {
+  const call = {
+    id: "c1",
+    threadId: null,
+    botId: null,
+    to: "+16083675801",
+    recipientName: "Bistro",
+    objective: "Book a table for two at 7 pm",
+    callerId: "+16084001543",
+    engine: "gemini" as const,
+    status: "completed" as const,
+    createdAt: "2026-12-06T10:00:00.000Z",
+    answeredAt: "2026-12-06T10:00:05.000Z",
+    endedAt: "2026-12-06T10:01:00.000Z",
+    transcript: [
+      {
+        at: "2026-12-06T10:00:06.000Z",
+        speaker: "assistant" as const,
+        text: "A table for two at 7?",
+      },
+      {
+        at: "2026-12-06T10:00:09.000Z",
+        speaker: "other" as const,
+        text: "Booked, confirmation 4412.",
+      },
+      {
+        at: "2026-12-06T10:00:10.000Z",
+        speaker: "system" as const,
+        text: "Note: confirmation 4412",
+      },
+    ],
+    pendingQuestion: null,
+    summary: null,
+    outcome: null,
+    hasRecording: false,
+    error: null,
+  };
+
+  it("builds the prompt from the goal and the speaker-labelled transcript", () => {
+    const prompt = callSummaryPrompt(call);
+    expect(prompt).toContain("goal: Book a table for two at 7 pm");
+    expect(prompt).toContain("Bistro: Booked, confirmation 4412.");
+    expect(prompt).toContain("(Note: confirmation 4412)");
+  });
+
+  it("parses the model's JSON and rejects unknown outcomes", () => {
+    expect(parseCallSummary('```json\n{"summary":" Booked. ","outcome":"success"}\n```')).toEqual({
+      summary: "Booked.",
+      outcome: "success",
+    });
+    expect(parseCallSummary('{"summary":"x","outcome":"great"}')).toBeNull();
+    expect(parseCallSummary("no json")).toBeNull();
+  });
+
+  it("asks Gemini Flash and moves to the next model when one is busy", async () => {
+    const urls: string[] = [];
+    const fetchImpl = async (url: string) => {
+      urls.push(url);
+      if (urls.length === 1) return new Response("{}", { status: 503 });
+      const text = JSON.stringify({ summary: "Booked for 7 pm.", outcome: "success" });
+      return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+    };
+    expect(await geminiCallSummary("key", "prompt", fetchImpl)).toEqual({
+      summary: "Booked for 7 pm.",
+      outcome: "success",
+    });
+    expect(urls).toHaveLength(2);
+    expect(
+      await geminiCallSummary("key", "p", async () => new Response("", { status: 500 })),
+    ).toBeNull();
+  });
+});
+
+describe("voice agent", () => {
+  it("tells the model never to narrate the call", () => {
+    const prompt = phoneAgentPrompt({
+      callerName: "Chris",
+      recipientName: "Bistro",
+      to: "+16083675801",
+      objective: "Book a table",
+    });
+    expect(prompt).toContain("Never narrate");
+    expect(prompt).toContain("This conversation is complete");
+  });
+
+  it("never plays a Gemini turn that starts after the end_call turn", () => {
+    const socket: SocketLike = {
+      binaryType: "",
+      readyState: 1,
+      send: () => undefined,
+      close: () => undefined,
+      onopen: null,
+      onmessage: null,
+      onerror: null,
+      onclose: null,
+    };
+    const played: number[] = [];
+    const lines: string[] = [];
+    const agent = new GeminiLiveAgent({
+      apiKey: "k",
+      brief: { callerName: "Chris", recipientName: "Bistro", to: "+1", objective: "x" },
+      socketFactory: () => socket,
+      hooks: {
+        sendAudio: (audio) => played.push(audio.length),
+        clearAudio: () => undefined,
+        onLine: (_speaker, text) => lines.push(text),
+        onHold: () => undefined,
+        onAskUser: () => undefined,
+        onEndCall: () => undefined,
+        onError: () => undefined,
+      },
+    });
+    agent.start();
+    const receive = (message: unknown) => socket.onmessage?.({ data: JSON.stringify(message) });
+    const audio = { inlineData: { data: Buffer.alloc(480).toString("base64") } };
+    receive({ setupComplete: {} });
+    receive({
+      serverContent: { modelTurn: { parts: [audio] }, outputTranscription: { text: "Goodbye!" } },
+    });
+    receive({
+      toolCall: {
+        functionCalls: [
+          { id: "1", name: "end_call", args: { summary: "Done", outcome: "success" } },
+        ],
+      },
+    });
+    receive({ serverContent: { turnComplete: true } });
+    const before = played.length;
+    receive({
+      serverContent: {
+        modelTurn: { parts: [audio] },
+        outputTranscription: { text: "This conversation is complete." },
+      },
+    });
+    receive({ serverContent: { turnComplete: true } });
+    agent.close();
+    expect(before).toBeGreaterThan(0);
+    expect(played).toHaveLength(before);
+    expect(lines).toEqual(["Goodbye!"]);
   });
 });

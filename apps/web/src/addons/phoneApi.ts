@@ -80,13 +80,18 @@ export async function fetchPhoneRecording(config: MatterApiConfig, id: string) {
 }
 
 let calls: ReadonlyMap<string, PhoneCall> = new Map();
+/** "ready" while the event stream is current; "error" while the server can't be reached. */
+let callsLoad: "loading" | "ready" | "error" = "loading";
 const listeners = new Set<() => void>();
+const notify = () => {
+  for (const listener of listeners) listener();
+};
 
 function upsert(call: PhoneCall) {
   const next = new Map(calls);
   next.set(call.id, call);
   calls = next;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 const subscribe = (listener: () => void) => {
@@ -99,6 +104,35 @@ export function usePhoneCalls(): ReadonlyMap<string, PhoneCall> {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+const loadSnapshot = () => callsLoad;
+
+/** "loading" until the server's call list first arrives. */
+export function usePhoneCallsLoad(): "loading" | "ready" | "error" {
+  return useSyncExternalStore(subscribe, loadSnapshot, loadSnapshot);
+}
+
+/** A status-bar request to open a call's row; kept until the row mounts after navigating. */
+let pendingOpen: string | null = null;
+const openListeners = new Set<(id: string) => void>();
+
+export function requestOpenPhoneCall(id: string) {
+  pendingOpen = id;
+  for (const listener of openListeners) listener(id);
+}
+
+export function onPhoneCallOpenRequest(id: string, open: () => void) {
+  const handle = (target: string) => {
+    if (target !== id) return;
+    pendingOpen = null;
+    open();
+  };
+  if (pendingOpen !== null) handle(pendingOpen);
+  openListeners.add(handle);
+  return () => {
+    openListeners.delete(handle);
+  };
+}
+
 async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
   const { calls: initial } = await matterApiRequest<{ readonly calls: ReadonlyArray<PhoneCall> }>(
     config,
@@ -106,13 +140,15 @@ async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
     { signal },
   );
   calls = new Map(initial.map((call) => [call.id, call]));
-  for (const listener of listeners) listener();
+  notify();
   const response = await fetch(`${config.baseUrl}${BASE}/events`, {
     headers: { ...config.headers, accept: "text/event-stream" },
     credentials: matterFetchCredentials(config.headers),
     signal,
   });
   if (!response.ok || !response.body) throw new Error(`events_${response.status}`);
+  callsLoad = "ready";
+  notify();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   while (true) {
@@ -153,7 +189,13 @@ export function usePhoneCallSync(config: MatterApiConfig | null, enabled: boolea
             await readEvents(config, current.signal);
             failures = 0;
           } catch {
-            if (current.signal.aborted) return;
+            // Retried below, like a stream that ended.
+          }
+          if (current.signal.aborted) return;
+          // However the stream ended, calls read "Reconnecting…" until a new one opens.
+          if (callsLoad !== "error") {
+            callsLoad = "error";
+            notify();
           }
           failures += 1;
           await new Promise((resolve) =>

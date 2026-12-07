@@ -5,10 +5,17 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
-import { fetchPhoneRecording, usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
+import {
+  isPhoneCallOnLine,
+  fetchPhoneRecording,
+  usePhoneCallSync,
+  usePhoneCalls,
+  usePhoneCallsLoad,
+} from "../../../addons/phoneApi";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
+import { Skeleton } from "../../ui/skeleton";
 
 const OUTCOME_LABELS: Record<PhoneCallOutcome, string | Msg> = {
   success: msg({ context: "phone call outcome" })`Done`,
@@ -40,6 +47,7 @@ const duration = (call: PhoneCall) => {
 export function MatterBotCalls({ config, botId }: { config: MatterApiConfig; botId: string }) {
   const gt = useGT();
   usePhoneCallSync(config, true);
+  const load = usePhoneCallsLoad();
   const calls = [...usePhoneCalls().values()]
     .filter((call) => call.botId === botId)
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -48,7 +56,26 @@ export function MatterBotCalls({ config, botId }: { config: MatterApiConfig; bot
       <div className="topbar-scroll-fade flex-1 overflow-y-auto" data-settings-page-scroll="">
         <WorkspacePageContainer width="readable" className="gap-8">
           <SettingsSection title={gt`Calls`}>
-            {calls.length === 0 ? (
+            {calls.length === 0 && load === "loading" ? (
+              <ul
+                className="flex flex-col divide-y divide-border"
+                aria-busy="true"
+                aria-label={gt`Loading calls`}
+              >
+                {[0, 1, 2].map((row) => (
+                  <li key={row} className="flex items-center gap-2 px-4 py-3.5">
+                    <Skeleton className="size-3.5" />
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-3 w-40" />
+                    <Skeleton shape="pill" className="ms-auto h-5 w-14" />
+                  </li>
+                ))}
+              </ul>
+            ) : calls.length === 0 && load === "error" ? (
+              <p className="px-4 py-3 text-muted-foreground text-sm" role="status">
+                <T>Calls couldn't be loaded. Matter keeps trying in the background.</T>
+              </p>
+            ) : calls.length === 0 ? (
               <p className="px-4 py-3 text-muted-foreground text-sm">
                 <T>
                   No calls yet. Calls this bot places appear here with their transcript and
@@ -56,11 +83,18 @@ export function MatterBotCalls({ config, botId }: { config: MatterApiConfig; bot
                 </T>
               </p>
             ) : (
-              <ul className="flex flex-col divide-y divide-border" data-matter-bot-calls="">
-                {calls.map((call) => (
-                  <CallRow key={call.id} config={config} call={call} />
-                ))}
-              </ul>
+              <>
+                {load === "error" ? (
+                  <p className="px-4 pt-3 text-muted-foreground text-xs" role="status">
+                    <T>Reconnecting… These calls may be out of date.</T>
+                  </p>
+                ) : null}
+                <ul className="flex flex-col divide-y divide-border" data-matter-bot-calls="">
+                  {calls.map((call) => (
+                    <CallRow key={call.id} config={config} call={call} />
+                  ))}
+                </ul>
+              </>
             )}
           </SettingsSection>
         </WorkspacePageContainer>
@@ -74,6 +108,10 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
   const m = useMessages();
   const [open, setOpen] = useState(false);
   const length = duration(call);
+  // Nothing to open on a call that left no transcript or recording (no answer, busy).
+  const hasDetails = call.transcript.length > 0 || call.hasRecording;
+  // An unfinished call that is no longer on the line (Matter restarted mid-call) reads Ended.
+  const live = isPhoneCallOnLine(call);
   const when = new Date(call.createdAt).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -84,11 +122,14 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
     <li className="flex flex-col gap-2 px-4 py-3" data-matter-bot-call={call.id}>
       <button
         type="button"
-        className="flex min-w-0 items-baseline gap-2 text-start"
-        aria-expanded={open}
+        className="flex min-w-0 items-baseline gap-2 text-start disabled:cursor-default"
+        aria-expanded={hasDetails ? open : undefined}
+        disabled={!hasDetails}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? (
+        {!hasDetails ? (
+          <span aria-hidden className="size-3.5 shrink-0" />
+        ) : open ? (
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 self-center opacity-60" />
         ) : (
           <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 self-center opacity-60" />
@@ -100,16 +141,18 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
         <span
           className="mk-pill ms-auto shrink-0"
           data-dot=""
-          data-tone={call.outcome ? OUTCOME_TONES[call.outcome] : "accent"}
+          data-tone={call.outcome ? OUTCOME_TONES[call.outcome] : live ? "accent" : undefined}
         >
           {call.outcome
             ? m(OUTCOME_LABELS[call.outcome])
-            : gt({ context: "phone call outcome" })`Live`}
+            : live
+              ? gt({ context: "phone call outcome" })`Live`
+              : gt({ context: "phone call outcome" })`Ended`}
         </span>
       </button>
       {call.summary ? <p className="text-sm">{call.summary}</p> : null}
       {call.error ? <p className="text-destructive-foreground text-xs">{call.error}</p> : null}
-      {open ? (
+      {open && hasDetails ? (
         <div className="flex flex-col gap-3">
           {call.hasRecording ? <Recording config={config} callId={call.id} /> : null}
           <ol className="flex flex-col gap-1 text-xs" aria-label={gt`Transcript`}>
@@ -117,11 +160,14 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
               // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
               <li key={`${line.at}-${index}`} className="flex gap-2">
                 <span className="w-24 shrink-0 truncate text-muted-foreground">
-                  {line.speaker === "assistant"
-                    ? gt`Assistant`
-                    : line.speaker === "other"
-                      ? call.recipientName
-                      : ""}
+                  {/* A speaker's name leads each turn, as in the live row. */}
+                  {call.transcript[index - 1]?.speaker === line.speaker
+                    ? ""
+                    : line.speaker === "assistant"
+                      ? gt`Assistant`
+                      : line.speaker === "other"
+                        ? call.recipientName
+                        : ""}
                 </span>
                 <span className={line.speaker === "system" ? "text-muted-foreground" : undefined}>
                   {line.text}
@@ -162,7 +208,12 @@ function Recording({ config, callId }: { config: MatterApiConfig; callId: string
         <T>The recording couldn't be loaded.</T>
       </p>
     );
-  if (url === null) return null;
+  if (url === null)
+    return (
+      <p className="text-muted-foreground text-xs" role="status">
+        <T>Loading recording…</T>
+      </p>
+    );
   return (
     <div className="flex items-center gap-2">
       <audio controls src={url} className="h-8 min-w-0 flex-1" aria-label={gt`Call recording`} />

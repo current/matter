@@ -1,16 +1,18 @@
 import type { PhoneCall, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PhoneIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useMatterApiConfig } from "../../addons/matterApi";
 import {
   hangUpPhoneCall,
   instructPhoneCall,
   isPhoneCallOnLine,
+  onPhoneCallOpenRequest,
   takeOverPhoneCall,
   usePhoneCallSync,
   usePhoneCalls,
+  usePhoneCallsLoad,
 } from "../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { toastManager } from "../ui/toast";
@@ -37,8 +39,11 @@ function followNewest(line: HTMLLIElement | null) {
   if (list && list.dataset.follow !== "false") list.scrollTop = list.scrollHeight;
 }
 
-function useStatusText(call: PhoneCall): string {
+/** Where a live call stands, in a word or two (the row and the status bar share it). */
+export function usePhoneCallStatusText(call: PhoneCall): string {
   const gt = useGT();
+  // The stream dropped: the last status may be stale until it reconnects.
+  if (usePhoneCallsLoad() === "error") return gt`Reconnecting…`;
   switch (call.status) {
     case "dialing":
       return gt`Dialing`;
@@ -72,21 +77,40 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
   const gt = useGT();
   const config = useMatterApiConfig();
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the row when the status bar picks this call
+  useEffect(
+    () =>
+      onPhoneCallOpenRequest(call.id, () => {
+        setOpen(true);
+        toggle.current?.focus();
+      }),
+    [call.id],
+  );
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<"hangup" | "takeover" | "instruct" | null>(null);
-  const status = useStatusText(call);
+  const status = usePhoneCallStatusText(call);
   const lines = call.transcript;
   const last = lines.findLast((line) => line.speaker !== "system") ?? lines.at(-1) ?? null;
   const asking = call.pendingQuestion !== null;
+  // While reconnecting, the question may already be gone; the header says so instead.
+  const reconnecting = usePhoneCallsLoad() === "error";
   const expanded = open || asking;
   const onLine = call.status !== "taken-over";
+  // Instructions and Take over need someone on the line; until then only Hang up works.
+  const answered = call.answeredAt !== null;
+  const questionId = useId();
 
   const act = async (kind: "hangup" | "takeover" | "instruct", run: () => Promise<unknown>) => {
     if (busy !== null) return;
     setBusy(kind);
     try {
       await run();
-      if (kind === "instruct") setDraft("");
+      if (kind === "instruct") {
+        setDraft("");
+        // Answering clears the question; stay open so the focused field doesn't vanish.
+        setOpen(true);
+      }
     } catch (cause) {
       toastManager.add({
         type: "error",
@@ -105,7 +129,10 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
-    if (config === null || !text) return;
+    // A reply sent while reconnecting could answer a question the call has moved past; the draft waits.
+    if (config === null || !text || reconnecting) return;
+    // Pin the row open first: the answer clears the question, which would fold it under the field.
+    setOpen(true);
     void act("instruct", () => instructPhoneCall(config, call.id, text));
   };
 
@@ -131,10 +158,12 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
     >
       <div data-matter-phone-head>
         <button
+          ref={toggle}
           type="button"
           data-matter-phone-toggle
           aria-expanded={expanded}
           // A waiting question keeps the row open until it is answered.
+          aria-disabled={asking || undefined}
           onClick={() => {
             if (!asking) setOpen((value) => !value);
           }}
@@ -143,8 +172,8 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
             <PhoneIcon />
           </span>
           <span data-matter-live-line-title>{call.recipientName}</span>
-          <span data-matter-phone-status data-tone={asking ? "needs" : undefined}>
-            {asking ? <T>Asks you</T> : status}
+          <span data-matter-phone-status data-tone={asking && !reconnecting ? "needs" : undefined}>
+            {asking && !reconnecting ? <T>Asks you</T> : status}
           </span>
           {!expanded && last !== null ? (
             <span data-matter-live-line-step aria-hidden>
@@ -161,74 +190,81 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
       </div>
       {expanded ? (
         <div data-matter-phone-body>
-          <ol
-            data-matter-phone-transcript
-            aria-label={gt`Live transcript`}
-            onScroll={(event) => {
-              const list = event.currentTarget;
-              list.dataset.follow = String(
-                list.scrollHeight - list.scrollTop - list.clientHeight < 24,
-              );
-            }}
-          >
-            {lines.length === 0 ? (
-              <li data-speaker="system">
-                {call.status === "dialing" || call.status === "ringing" ? (
-                  <T>Waiting for an answer…</T>
-                ) : (
-                  <T>Listening…</T>
-                )}
-              </li>
-            ) : (
-              lines.map((line, index) => {
-                // A speaker's name leads each run of their lines, not every fragment.
-                const previous = lines.slice(0, index).findLast((l) => l.speaker !== "system");
-                const showWho = line.speaker !== "system" && previous?.speaker !== line.speaker;
-                return (
-                  <li
-                    // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
-                    key={`${line.at}-${index}`}
-                    ref={index === lines.length - 1 ? followNewest : undefined}
-                    data-speaker={line.speaker}
-                    data-run-start={showWho || undefined}
-                  >
-                    {line.speaker === "system" ? null : (
-                      <span data-matter-phone-who aria-hidden={!showWho || undefined}>
-                        {showWho ? (
-                          line.speaker === "assistant" ? (
-                            <T>Assistant</T>
-                          ) : (
-                            call.recipientName
-                          )
-                        ) : null}
-                      </span>
-                    )}
-                    <span>{line.text}</span>
-                  </li>
+          {/* Before anyone answers there is nothing to read; the footer says it is waiting. */}
+          {answered || lines.length > 0 ? (
+            <ol
+              data-matter-phone-transcript
+              aria-label={gt`Live transcript`}
+              onScroll={(event) => {
+                const list = event.currentTarget;
+                list.dataset.follow = String(
+                  list.scrollHeight - list.scrollTop - list.clientHeight < 24,
                 );
-              })
-            )}
-          </ol>
+                // Fades the top edge while earlier lines sit above it.
+                list.dataset.scrolled = String(list.scrollTop > 0);
+              }}
+            >
+              {lines.length === 0 ? (
+                <li data-speaker="system">
+                  <T>Listening…</T>
+                </li>
+              ) : (
+                lines.map((line, index) => {
+                  // A speaker's name leads each run of their lines; an event between lines starts a new run.
+                  const showWho =
+                    line.speaker !== "system" && lines[index - 1]?.speaker !== line.speaker;
+                  return (
+                    <li
+                      // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
+                      key={`${line.at}-${index}`}
+                      ref={index === lines.length - 1 ? followNewest : undefined}
+                      data-speaker={line.speaker}
+                      data-run-start={showWho || undefined}
+                    >
+                      {line.speaker === "system" ? null : (
+                        <span data-matter-phone-who aria-hidden={!showWho || undefined}>
+                          {showWho ? (
+                            line.speaker === "assistant" ? (
+                              <T>Assistant</T>
+                            ) : (
+                              call.recipientName
+                            )
+                          ) : null}
+                        </span>
+                      )}
+                      <span>{line.text}</span>
+                    </li>
+                  );
+                })
+              )}
+            </ol>
+          ) : null}
           {asking ? (
-            <p data-matter-phone-question role="status">
+            <p data-matter-phone-question id={questionId}>
               {call.pendingQuestion}
             </p>
           ) : null}
           <div data-matter-phone-actions>
-            {onLine ? (
+            {!answered ? (
+              <span data-matter-phone-note>
+                <T>Waiting for an answer…</T>
+              </span>
+            ) : onLine ? (
               <form data-matter-phone-instruct onSubmit={submit}>
                 <input
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={asking ? gt`Answer the assistant` : gt`Tell the assistant something`}
                   aria-label={asking ? gt`Answer the assistant` : gt`Instruction for the assistant`}
-                  disabled={busy === "instruct"}
+                  aria-describedby={asking ? questionId : undefined}
+                  // Read-only, not disabled, while sending: a disabled field drops keyboard focus.
+                  readOnly={busy === "instruct"}
                   maxLength={2000}
                 />
                 <button
                   type="submit"
                   data-matter-phone-send
-                  disabled={!draft.trim() || busy !== null}
+                  disabled={!draft.trim() || busy !== null || reconnecting}
                 >
                   <T>Send</T>
                 </button>
@@ -238,7 +274,7 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
                 <T>You're on the call. The assistant has left.</T>
               </span>
             )}
-            {onLine ? (
+            {answered && onLine ? (
               <button
                 type="button"
                 data-matter-phone-takeover

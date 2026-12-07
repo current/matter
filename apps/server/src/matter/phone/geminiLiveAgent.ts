@@ -97,6 +97,8 @@ export class GeminiLiveAgent extends PhoneAgentBase {
   private resumeHandle: string | null = null;
   private modelIndex = 0;
   private reconnecting = false;
+  /** The turn that called end_call is over: anything the model says after it is never played. */
+  private silentAfterEnd = false;
   private readonly downsampler = new Pcm24kToMulaw8k();
   private readonly heard = new FragmentBuffer(
     (text) => this.options.hooks.onLine("other", text),
@@ -236,6 +238,7 @@ export class GeminiLiveAgent extends PhoneAgentBase {
     }
     const content = message.serverContent;
     if (!content) return;
+    if (this.silentAfterEnd) return;
     if (content.inputTranscription?.text) {
       this.heard.add(String(content.inputTranscription.text));
     }
@@ -262,6 +265,7 @@ export class GeminiLiveAgent extends PhoneAgentBase {
     if (content.turnComplete) {
       this.said.flush();
       if (this.speaking) this.agentAudioDone();
+      if (this.endRequest) this.silentAfterEnd = true;
     }
   }
 }

@@ -41,6 +41,7 @@ export function phoneAgentPrompt(brief: PhoneCallBrief): string {
     "How to behave:",
     `- The first time a real person speaks to you, open with: "Hi, this is ${name}'s virtual assistant calling." Mention that the call may be recorded if they ask, and never pretend to be human or to be ${name}.`,
     "- Speak like a polite, efficient person on the phone: one or two short sentences per turn. No lists, no markdown, no emojis. Read numbers digit by digit.",
+    '- Everything you say aloud is heard by the person on the line. Say only what you would say to them. Never narrate or comment on the call, your actions or your functions: never say things like "This conversation is complete", "Ending the call", "I\'ll wait", "Pressing 1" or "Noted".',
     "- Phone menus: when a recording lists options, call press_keys with the digit that gets closest to the goal. Don't speak to menus.",
     "- Hold music, silence, ringing, 'please hold', 'your call is important to us' or any recording that isn't a menu: call wait and say nothing at all. Keep calling wait until a live person speaks to you directly.",
     "- Never invent facts you weren't given (account numbers, dates of birth, addresses, payment details). If you need one, call ask_user and tell the person you're checking; keep the line open and continue when the answer arrives as an instruction.",
@@ -48,7 +49,7 @@ export function phoneAgentPrompt(brief: PhoneCallBrief): string {
     "- Use transfer_note to record anything the user will want later: confirmation numbers, names, prices, dates, next steps.",
     "- If you are transferred, briefly restate who you are and why you're calling.",
     "- If you reach voicemail, leave a short message with the purpose of the call, then end the call with outcome voicemail.",
-    "- When the goal is done or clearly can't be done, thank them, say goodbye, then call end_call with a short summary and the outcome.",
+    "- When the goal is done or clearly can't be done, thank them, say goodbye, then call end_call with a short summary and the outcome. After your goodbye, say nothing more.",
     "- Messages marked as a private instruction come from the user, not from the person on the line. Follow them from your next turn and never read them aloud verbatim.",
   ]
     .filter((line) => line !== "")
@@ -318,7 +319,7 @@ export abstract class PhoneAgentBase implements PhoneVoiceEngine {
         this.endRequest = { summary: text("summary") || "Call ended.", outcome };
         // Let the goodbye finish playing: hang up after its audio ends, or 6 s at most.
         this.restartEndTimer(this.speaking ? 8000 : this.remainingPlaybackMs() + 1500);
-        return "Hanging up after your goodbye.";
+        return "The call is ending. Say nothing more.";
       }
       default:
         return "Unknown function.";
