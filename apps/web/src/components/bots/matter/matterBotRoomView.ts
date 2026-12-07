@@ -1,0 +1,150 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  ThreadId,
+  type EnvironmentId,
+  type MatterBotRoomMessage,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+
+/**
+ * Where a room's unsent message lives in the chat composer's draft store: one draft per room
+ * per host, so it survives a switch to another room or chat and goes when its host does.
+ */
+export function matterBotRoomDraftRef(
+  environmentId: EnvironmentId,
+  roomId: string,
+): ScopedThreadRef {
+  return scopeThreadRef(environmentId, ThreadId.make(`matter-room:${roomId}`));
+}
+
+const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
+
+/** The field as it was when Escape closed the mention suggestions. */
+export interface RoomMentionDismissal {
+  readonly text: string;
+  readonly caret: number;
+}
+
+/**
+ * The handle being typed at the caret, lowercased ("" right after the @), or undefined when
+ * there is none or Escape dismissed it. A dismissal holds until the text or the caret changes.
+ */
+export function roomMentionQuery(
+  text: string,
+  caret: number,
+  dismissed: RoomMentionDismissal | null,
+): string | undefined {
+  if (dismissed && dismissed.text === text && dismissed.caret === caret) return undefined;
+  return MENTION_AT_CARET.exec(text.slice(0, caret))?.[1]?.toLowerCase();
+}
+
+/**
+ * A dismissal ends at the first change of the text or the caret, so coming back to the same
+ * spot later (Left then Right, a letter typed then deleted) shows the suggestions again.
+ */
+export function roomMentionDismissalAfter(
+  dismissed: RoomMentionDismissal | null,
+  text: string,
+  caret: number,
+): RoomMentionDismissal | null {
+  return dismissed && dismissed.text === text && dismissed.caret === caret ? dismissed : null;
+}
+
+/**
+ * The field after a suggestion is accepted: the whole handle under the caret is replaced, also
+ * the part after it, and the caret lands after one space.
+ */
+export function completeRoomMention(text: string, caret: number, handle: string) {
+  const start = text.slice(0, caret).replace(/@[a-z0-9-]*$/i, "");
+  const rest = text.slice(caret).replace(/^[a-z0-9-]*/i, "");
+  const before = `${start}@${handle} `;
+  return { text: before + rest.replace(/^ /, ""), caret: before.length };
+}
+
+const sendsOnTheirWay = new Set<string>();
+const sendAttempts = new Map<string, { message: string; nonce: string }>();
+const sendListeners = new Set<() => void>();
+
+/**
+ * Rooms with a send on its way, by host and room. It lives outside the page so the guard
+ * against sending the same draft twice holds when the user leaves the room and comes back.
+ */
+export const roomSends = {
+  has: (key: string) => sendsOnTheirWay.has(key),
+  set(key: string, sending: boolean) {
+    if (sending) sendsOnTheirWay.add(key);
+    else sendsOnTheirWay.delete(key);
+    for (const listener of sendListeners) listener();
+  },
+  /**
+   * The nonce for a send: the last one again while the same text goes to the same bots, so the
+   * server recognises a retry of a send whose answer never came back.
+   */
+  nonce(key: string, text: string, recipients: readonly string[], fresh: () => string) {
+    const message = JSON.stringify([text, recipients]);
+    const last = sendAttempts.get(key);
+    if (last?.message === message) return last.nonce;
+    const nonce = fresh();
+    sendAttempts.set(key, { message, nonce });
+    return nonce;
+  },
+  /** The send was saved: the next one is a new message, even with the same words. */
+  sent(key: string) {
+    sendAttempts.delete(key);
+  },
+  subscribe(listener: () => void) {
+    sendListeners.add(listener);
+    return () => {
+      sendListeners.delete(listener);
+    };
+  },
+};
+
+type RoomReply = Pick<MatterBotRoomMessage, "id" | "speaker" | "parentId">;
+
+/**
+ * The message a bot's reply answers, when the transcript no longer makes that plain: something
+ * other than another answer to the same message sits between the two. Null when the reply
+ * follows its source, or when the source is older than the messages loaded.
+ */
+export function roomReplySource<M extends RoomReply>(messages: readonly M[], index: number) {
+  const reply = messages[index];
+  if (!reply || reply.speaker === "user" || !reply.parentId) return null;
+  let apart = false;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const message = messages[i]!;
+    if (message.id === reply.parentId) return apart ? message : null;
+    if (message.parentId !== reply.parentId) apart = true;
+  }
+  return null;
+}
+
+/**
+ * Who a past message of the user's was routed to, from its saved recipients. Null when that is
+ * exactly the room's members now: a message everyone here heard needs no line.
+ */
+export function roomMessageAudience(
+  recipients: readonly string[],
+  memberIds: readonly string[],
+): readonly string[] | null {
+  if (recipients.length === 0) return null;
+  const members = new Set(memberIds);
+  const everyone =
+    new Set(recipients).size === members.size && recipients.every((id) => members.has(id));
+  return everyone ? null : recipients;
+}
+
+/** The names behind saved bot ids, in order, and how many no longer resolve to a bot. */
+export function roomAudienceNames(
+  ids: readonly string[],
+  nameOf: (id: string) => string | undefined,
+): { names: string[]; former: number } {
+  const names: string[] = [];
+  let former = 0;
+  for (const id of new Set(ids)) {
+    const name = nameOf(id);
+    if (name === undefined) former += 1;
+    else names.push(name);
+  }
+  return { names, former };
+}

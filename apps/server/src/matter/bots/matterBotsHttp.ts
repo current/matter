@@ -74,7 +74,12 @@ export const layer = Layer.unwrap(
         }).pipe(catchAuthErrors),
       );
     return Layer.mergeAll(
-      route("GET", "", () => bots.list().pipe(Effect.map((bots) => json({ bots })))),
+      route("GET", "", () =>
+        Effect.gen(function* () {
+          const archived = (yield* readQuery).get("archived") === "1";
+          return json({ bots: yield* archived ? bots.retired() : bots.list() });
+        }),
+      ),
       route("POST", "", () =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotCreateRequest);

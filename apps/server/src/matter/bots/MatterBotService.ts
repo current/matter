@@ -88,6 +88,11 @@ const make = Effect.gen(function* () {
     yield* requireEnabled;
     return yield* Effect.forEach(yield* store.list(), withActivity);
   });
+  /** Retired bots, so a room can still name who spoke or was sent a message. */
+  const retired = Effect.fn("MatterBotService.retired")(function* () {
+    yield* requireEnabled;
+    return (yield* store.list(true)).filter((bot) => bot.archivedAt !== null);
+  });
   const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
     const bot = yield* get(id);
     if (bot.mainThreadId) return bot.mainThreadId;
@@ -196,6 +201,7 @@ const make = Effect.gen(function* () {
     rooms: Effect.succeed(rooms),
     get,
     list,
+    retired,
     withActivity,
     create,
     update,
