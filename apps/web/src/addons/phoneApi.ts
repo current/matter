@@ -1,9 +1,10 @@
-import type {
-  PhoneCall,
-  PhoneCallEvent,
-  PhoneFunnelStatus,
-  PhoneSettingsPatch,
-  PhoneSettingsResponse,
+import {
+  isPhoneCallLive,
+  type PhoneCall,
+  type PhoneCallEvent,
+  type PhoneFunnelStatus,
+  type PhoneSettingsPatch,
+  type PhoneSettingsResponse,
 } from "@t3tools/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -12,6 +13,10 @@ import { matterApiRequest, matterFetchCredentials, type MatterApiConfig } from "
 /** Client for `/api/mattr/phone/*` and a live store of calls, fed by the server's event stream. */
 
 const BASE = "/api/mattr/phone";
+
+/** Still on the line: live with the assistant, or with the user after Take over. */
+export const isPhoneCallOnLine = (call: PhoneCall) =>
+  isPhoneCallLive(call) || (call.status === "taken-over" && call.endedAt === null);
 
 export const getPhoneSettings = (config: MatterApiConfig, signal?: AbortSignal) =>
   matterApiRequest<PhoneSettingsResponse>(config, `${BASE}/settings`, signal ? { signal } : {});

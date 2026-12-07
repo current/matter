@@ -162,13 +162,20 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
 
   const engineKeyMissing =
     settings.engine === "gemini" ? !state.geminiConfigured : !state.deepgramConfigured;
-  const ready =
-    state.tokenConfigured &&
-    settings.accountId !== "" &&
-    settings.fromNumber !== "" &&
-    (settings.provider === "twilio" || settings.space !== "") &&
-    !engineKeyMissing &&
-    settings.consentAcceptedAt !== null;
+  // The first thing still missing, named so the status line says what to do next.
+  const missing =
+    settings.consentAcceptedAt === null
+      ? gt`Accept the terms below`
+      : settings.accountId === "" ||
+          !state.tokenConfigured ||
+          (settings.provider === "signalwire" && settings.space === "")
+        ? gt`Add your ${{ provider: PROVIDER_NAMES[settings.provider] }} account`
+        : settings.fromNumber === ""
+          ? gt`Choose the number calls come from`
+          : engineKeyMissing
+            ? gt`Add the voice key`
+            : null;
+  const ready = missing === null;
 
   return (
     <div className="flex flex-col gap-5 pb-3 text-sm" data-phone-settings="">
@@ -182,9 +189,9 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           className={cn("size-1.5 shrink-0 rounded-full", ready ? "bg-success" : "bg-warning")}
         />
         {ready ? (
-          <T>Agents can place calls. Each call asks you first.</T>
+          <T>Agents can place calls.</T>
         ) : (
-          <T>Finish the setup below before agents can place calls.</T>
+          gt`${{ step: missing }} before agents can place calls.`
         )}
       </p>
 
@@ -351,7 +358,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
               onCommit={(callerName) => void save({ callerName: callerName.trim() })}
             />
           </Field>
-          <Field label={<T>Hang up after (minutes)</T>}>
+          <Field label={<T>Hang up after (minutes)</T>} hint={<T>1 to 60</T>}>
             <DraftInput
               size="sm"
               inputMode="numeric"
@@ -543,6 +550,10 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
         ) : verify.verificationId !== null ? (
           <p className="text-xs text-muted-foreground" role="status">
             <T>Enter the code the provider sent to that number.</T>
+          </p>
+        ) : !state.tokenConfigured ? (
+          <p className="text-xs text-muted-foreground">
+            <T>Add your account's token above to verify numbers.</T>
           </p>
         ) : null}
       </section>

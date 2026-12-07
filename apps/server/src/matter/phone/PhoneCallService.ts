@@ -724,7 +724,7 @@ const make = Effect.gen(function* () {
             postToThread(
               entry.call.threadId,
               `ask:${entry.call.id}:${entry.call.transcript.length}`,
-              `The phone call to ${entry.call.recipientName} needs an answer (call ${entry.call.id}): ${question}\n\nAnswer with phone_call_instruct, or use Send instruction on the call card. The assistant is keeping the line open.`,
+              `The phone call to ${entry.call.recipientName} needs an answer (call ${entry.call.id}): ${question}\n\nAnswer with phone_call_instruct, or the user answers in the call row above the composer. The assistant is keeping the line open.`,
             );
         },
         onEndCall: (summary, outcome) => {

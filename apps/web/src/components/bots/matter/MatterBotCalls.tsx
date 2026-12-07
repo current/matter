@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
 import type { PhoneCall, PhoneCallOutcome } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -87,8 +88,13 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
+        {open ? (
+          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 self-center opacity-60" />
+        ) : (
+          <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 self-center opacity-60" />
+        )}
         <span className="truncate font-medium text-sm">{call.recipientName}</span>
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+        <span className="min-w-0 truncate text-muted-foreground text-xs tabular-nums">
           {[call.to, when, length].filter(Boolean).join(" · ")}
         </span>
         <span
@@ -102,6 +108,7 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
         </span>
       </button>
       {call.summary ? <p className="text-sm">{call.summary}</p> : null}
+      {call.error ? <p className="text-destructive-foreground text-xs">{call.error}</p> : null}
       {open ? (
         <div className="flex flex-col gap-3">
           {call.hasRecording ? <Recording config={config} callId={call.id} /> : null}

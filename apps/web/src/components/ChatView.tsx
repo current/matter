@@ -4210,7 +4210,7 @@ export default function ChatView(props: ChatViewProps) {
                               backgroundWork={matterBackgroundWork}
                             />
                           ) : null}
-                          {embedded ? null : <MatterThreadPhoneCall threadId={activeThread.id} />}
+                          <MatterThreadPhoneCall threadId={activeThread.id} />
                         </MatterSmoothHeight>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
