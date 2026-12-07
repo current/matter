@@ -104,6 +104,7 @@ import {
 import { MatterSentReplyHeader, MatterUserReplyButton } from "./MatterComposerReplyBar.matter";
 import { extractLeadingReplyReference } from "./matterMessageReply.matter";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { MatterPhoneResultLink } from "./MatterPhoneResultLink.matter";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -283,6 +284,7 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
         <ModelSwitchRow environmentId={ctx.activeThreadEnvironmentId} modelSwitch={modelSwitch} />
       ) : null}
       <UserMessageContent row={row} />
+      <MatterPhoneResultLink messageId={row.message.id} />
     </>
   );
 }

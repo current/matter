@@ -57,8 +57,7 @@ const callAction = (config: MatterApiConfig, id: string, action: string, body?: 
     { method: "POST", body: body ?? {} },
   ).then(({ call }) => {
     // The event stream may already have shown something newer than this reply.
-    const shown = calls.get(call.id);
-    if (!shown || !isPhoneCallBehind(call, shown)) upsert(call);
+    upsertNewer(call);
     return call;
   });
 
@@ -90,7 +89,15 @@ const notify = () => {
   for (const listener of listeners) listener();
 };
 
-function upsert(call: PhoneCall) {
+/** `call` unless the store already shows something newer of it (`isPhoneCallBehind`). */
+const newest = (call: PhoneCall) => {
+  const shown = calls.get(call.id);
+  return shown && isPhoneCallBehind(call, shown) ? shown : call;
+};
+
+/** An update from the stream or an action's reply; one older than what is shown is dropped. */
+function upsertNewer(call: PhoneCall) {
+  if (newest(call) !== call) return;
   const next = new Map(calls);
   next.set(call.id, call);
   calls = next;
@@ -136,20 +143,27 @@ export function onPhoneCallOpenRequest(id: string, open: () => void) {
   };
 }
 
+/**
+ * The event stream opens before the list is read: it has no replay, so a call that ended between
+ * the two would otherwise look live until the next refresh. (A server that opens the stream with
+ * what changed recently covers the same gap.) Each update is kept only if it is newer.
+ */
 async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
-  const { calls: initial } = await matterApiRequest<{ readonly calls: ReadonlyArray<PhoneCall> }>(
-    config,
-    `${BASE}/calls`,
-    { signal },
-  );
-  calls = new Map(initial.map((call) => [call.id, call]));
-  notify();
   const response = await fetch(`${config.baseUrl}${BASE}/events`, {
     headers: { ...config.headers, accept: "text/event-stream" },
     credentials: matterFetchCredentials(config.headers),
     signal,
   });
   if (!response.ok || !response.body) throw new Error(`events_${response.status}`);
+  const { calls: initial } = await matterApiRequest<{ readonly calls: ReadonlyArray<PhoneCall> }>(
+    config,
+    `${BASE}/calls`,
+    { signal },
+  ).catch((error: unknown) => {
+    void response.body?.cancel().catch(() => {});
+    throw error;
+  });
+  calls = new Map(initial.map((call) => [call.id, newest(call)]));
   callsLoad = "ready";
   notify();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -168,7 +182,7 @@ async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
         .join("\n");
       buffer = buffer.slice(boundary + 2);
       boundary = buffer.indexOf("\n\n");
-      if (data) upsert((JSON.parse(data) as PhoneCallEvent).call);
+      if (data) upsertNewer((JSON.parse(data) as PhoneCallEvent).call);
     }
   }
 }

@@ -115,6 +115,30 @@ export function callStanding(
   return "talking";
 }
 
+/** Over, with something to say about how it went (an outcome, or what cut it off). */
+const isCallSettled = (call: PhoneCall) =>
+  !isCallOnLine(call) && (call.outcome !== null || call.error !== null);
+
+/**
+ * What VoiceOver hears as a call moves on, wherever its focus is: the other side answering, how
+ * a transfer to the user's phone went, and the call's end. Nothing for a call first seen (a list
+ * read on launch), nor for steps the sidebar already speaks (a question) or that come and go
+ * (holds).
+ */
+export function callAnnouncement(
+  before: PhoneCall | undefined,
+  after: PhoneCall,
+): "standing" | "ended" | null {
+  if (before === undefined) return null;
+  if (isCallSettled(after)) return isCallSettled(before) ? null : "ended";
+  if (!isCallOnLine(after)) return null;
+  const was = callStanding(before);
+  const is = callStanding(after);
+  if (was === is) return null;
+  if (is === "talking") return was === "dialing" || was === "ringing" ? "standing" : null;
+  return is === "with-you" || is === "not-answered" || is === "transfer-failed" ? "standing" : null;
+}
+
 /** "0:07", "12:05", "1:02:03": a call's length as the Phone app counts it. */
 export function formatCallClock(durationMs: number): string {
   const total = Number.isFinite(durationMs) ? Math.max(0, Math.floor(durationMs / 1000)) : 0;

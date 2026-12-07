@@ -14,6 +14,7 @@ import { useMatterDesignMachines } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";
 import { useLoadMatterBots, useMatterBotsMachines } from "../api/matterBots";
 import { useLoadMatterPhone, useMatterPhoneMachines } from "../api/matterPhone";
+import { useCallAnnouncements } from "../phone/useCallAnnouncements";
 import { botsPage, MatterBotsTab } from "../bots/routes";
 import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
@@ -176,6 +177,7 @@ export function MatterShell() {
   const bots = useMatterBotsMachines();
   useLoadMatterBots(bots.machines);
   useLoadMatterPhone(useMatterPhoneMachines());
+  useCallAnnouncements();
   const mode = useMatterNavigationMode();
   const needsYou = useMatterNeedsYouCount();
   const wide = isRegularShell(useWindowDimensions());

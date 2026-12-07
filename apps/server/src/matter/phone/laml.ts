@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off nodeBuiltinImport:off extendsNativeError:off -- Small REST client at the adapter boundary; the call session drives it from callbacks.
+// @effect-diagnostics globalFetch:off globalDate:off nodeBuiltinImport:off extendsNativeError:off -- Small REST client at the adapter boundary; the call session drives it from callbacks.
 import * as NodeCrypto from "node:crypto";
 
 import type { PhoneProvider } from "@t3tools/contracts";
@@ -18,15 +18,30 @@ export interface LamlCredentials {
 export interface LamlCall {
   readonly sid: string;
   readonly status: string;
+  /** When the provider ended the call, as an ISO time; null while it is on or when it won't say. */
+  readonly endTime: string | null;
 }
 
-class LamlError extends Error {
+/** `status` is the provider's HTTP status; 0 when it never answered (a stall, a dropped line). */
+export class LamlError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
   }
 }
+
+/** The provider never answered, so whether it took the request is unknown. */
+export const isLamlUnanswered = (error: unknown) =>
+  error instanceof LamlError && error.status === 0;
+
+/** How long one request to the provider may take before the call's state moves on without it. */
+export const LAML_REQUEST_MS = 10_000;
+/**
+ * Placing a call waits longer: without the SID the reply carries, a call the provider placed
+ * anyway could be neither followed nor hung up.
+ */
+const PLACE_CALL_MS = 60_000;
 
 function lamlBaseUrl(credentials: Pick<LamlCredentials, "provider" | "space" | "accountId">) {
   const account = encodeURIComponent(credentials.accountId);
@@ -46,7 +61,11 @@ export function formBody(params: Record<string, string | ReadonlyArray<string>>)
   return form.toString();
 }
 
-export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = fetch) {
+export function makeLamlClient(
+  credentials: LamlCredentials,
+  fetchImpl: Fetch = fetch,
+  requestMs = LAML_REQUEST_MS,
+) {
   const base = lamlBaseUrl(credentials);
   const authorization = `Basic ${Buffer.from(`${credentials.accountId}:${credentials.token}`).toString("base64")}`;
 
@@ -54,7 +73,10 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
     method: "GET" | "POST",
     path: string,
     params?: Record<string, string | ReadonlyArray<string>>,
+    deadlineMs = requestMs,
   ): Promise<Record<string, unknown>> => {
+    // A deadline of Matter's own: a provider that stalls must not hold a call's filing back.
+    const signal = AbortSignal.timeout(deadlineMs);
     const response = await fetchImpl(`${base}${path}`, {
       method,
       headers: {
@@ -63,8 +85,21 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
         ...(params ? { "content-type": "application/x-www-form-urlencoded" } : {}),
       },
       ...(params ? { body: formBody(params) } : {}),
+      signal,
+    }).catch((error: unknown) => {
+      throw new LamlError(
+        signal.aborted
+          ? "The phone provider didn't answer in time."
+          : `The phone provider couldn't be reached (${error instanceof Error ? error.message : "network error"}).`.slice(
+              0,
+              300,
+            ),
+        0,
+      );
     });
     const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    // Cut off mid-reply: what the provider did is as unknown as if it never answered.
+    if (signal.aborted) throw new LamlError("The phone provider didn't answer in time.", 0);
     if (!response.ok) {
       // Provider messages never echo credentials; keep them short for transcripts and logs.
       const message = typeof body.message === "string" ? body.message : `${method} ${path} failed`;
@@ -73,10 +108,15 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
     return body;
   };
 
-  const toCall = (body: Record<string, unknown>): LamlCall => ({
-    sid: String(body.sid ?? ""),
-    status: String(body.status ?? ""),
-  });
+  const toCall = (body: Record<string, unknown>): LamlCall => {
+    // LaML dates are RFC 2822 ("Mon, 07 Dec 2026 15:02:00 +0000").
+    const ended = typeof body.end_time === "string" ? Date.parse(body.end_time) : Number.NaN;
+    return {
+      sid: String(body.sid ?? ""),
+      status: String(body.status ?? ""),
+      endTime: Number.isFinite(ended) ? new Date(ended).toISOString() : null,
+    };
+  };
 
   return {
     createCall: async (input: {
@@ -88,19 +128,24 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
       readonly record: boolean;
     }) =>
       toCall(
-        await request("POST", "/Calls.json", {
-          To: input.to,
-          From: input.from,
-          Url: input.url,
-          Method: "POST",
-          StatusCallback: input.statusCallback,
-          StatusCallbackMethod: "POST",
-          // A repeated field: SignalWire refuses Twilio's space-separated form.
-          StatusCallbackEvent: ["initiated", "ringing", "answered", "completed"],
-          Timeout: "30",
-          TimeLimit: String(input.timeLimitSeconds),
-          ...(input.record ? { Record: "true" } : {}),
-        }),
+        await request(
+          "POST",
+          "/Calls.json",
+          {
+            To: input.to,
+            From: input.from,
+            Url: input.url,
+            Method: "POST",
+            StatusCallback: input.statusCallback,
+            StatusCallbackMethod: "POST",
+            // A repeated field: SignalWire refuses Twilio's space-separated form.
+            StatusCallbackEvent: ["initiated", "ringing", "answered", "completed"],
+            Timeout: "30",
+            TimeLimit: String(input.timeLimitSeconds),
+            ...(input.record ? { Record: "true" } : {}),
+          },
+          PLACE_CALL_MS,
+        ),
       ),
     /** Replaces what the live call is doing with new LaML (ends the media stream). */
     redirectCall: async (sid: string, twiml: string) =>
@@ -111,15 +156,15 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
       ),
     getCall: async (sid: string) =>
       toCall(await request("GET", `/Calls/${encodeURIComponent(sid)}.json`)),
-    /** The status of the leg a `<Dial>` on this call rang; null when it dialed none. */
-    dialedCallStatus: async (parentSid: string): Promise<string | null> => {
+    /** The leg a `<Dial>` on this call rang; null when it dialed none. */
+    dialedCall: async (parentSid: string): Promise<LamlCall | null> => {
       const body = await request(
         "GET",
         `/Calls.json?ParentCallSid=${encodeURIComponent(parentSid)}`,
       );
       const legs = Array.isArray(body.calls) ? (body.calls as Array<Record<string, unknown>>) : [];
       const leg = legs.find((call) => call.parent_call_sid === parentSid);
-      return typeof leg?.status === "string" ? leg.status : null;
+      return typeof leg?.status === "string" ? toCall(leg) : null;
     },
   };
 }

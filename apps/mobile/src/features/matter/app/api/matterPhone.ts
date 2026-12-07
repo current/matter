@@ -150,6 +150,17 @@ function upsert(environmentId: EnvironmentId, call: PhoneCall) {
   setState({ ...state, calls });
 }
 
+/** `call` unless the store already shows something newer of it (`isPhoneCallBehind`). */
+function newest(environmentId: EnvironmentId, call: PhoneCall): MachineCall {
+  const shown = state.calls.get(callKey(environmentId, call.id));
+  return shown && isPhoneCallBehind(call, shown.call) ? shown : { environmentId, call };
+}
+
+/** An update from the stream or an action's reply; one older than what is shown is dropped. */
+function upsertNewer(environmentId: EnvironmentId, call: PhoneCall) {
+  if (newest(environmentId, call).call === call) upsert(environmentId, call);
+}
+
 /** A machine's whole list, as it answered; calls the development fixture holds stay. */
 function replaceMachine(environmentId: EnvironmentId, list: ReadonlyArray<PhoneCall>) {
   const calls = new Map(
@@ -157,7 +168,7 @@ function replaceMachine(environmentId: EnvironmentId, list: ReadonlyArray<PhoneC
       ([, entry]) => entry.environmentId !== environmentId || isFixtureCall(entry.call.id),
     ),
   );
-  for (const call of list) calls.set(callKey(environmentId, call.id), { environmentId, call });
+  for (const call of list) calls.set(callKey(environmentId, call.id), newest(environmentId, call));
   const unreachable = new Set(state.unreachable);
   unreachable.delete(environmentId);
   setState({ ...state, calls, loaded: new Set([...state.loaded, environmentId]), unreachable });
@@ -180,8 +191,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 /** Reads the machine's event stream until it ends or `signal` aborts. */
-async function readEvents(environmentId: EnvironmentId, signal: AbortSignal) {
-  const response = await open(environmentId, `${BASE}/events`, "text/event-stream", signal);
+async function readEvents(environmentId: EnvironmentId, response: Response, signal: AbortSignal) {
   const reader = response.body?.getReader();
   if (!reader) return;
   const cancel = () => void reader.cancel().catch(() => {});
@@ -189,7 +199,7 @@ async function readEvents(environmentId: EnvironmentId, signal: AbortSignal) {
   const decoder = new TextDecoder();
   const push = createSseReader((data) => {
     const event = JSON.parse(data) as PhoneCallEvent;
-    if (event.type === "call") upsert(environmentId, event.call);
+    if (event.type === "call") upsertNewer(environmentId, event.call);
   });
   try {
     for (;;) {
@@ -203,14 +213,16 @@ async function readEvents(environmentId: EnvironmentId, signal: AbortSignal) {
 }
 
 /**
- * Keeps one machine's calls current: its list, then its event stream, again whenever the stream
- * drops. With a call on the line it comes back at once, so a route that can't hold a stream open
- * still follows the call.
+ * Keeps one machine's calls current: its event stream, then its list (the stream has no replay,
+ * so the other order loses a change made between them), each update kept only if newer; again
+ * whenever the stream drops, at once while a call is on the line.
  */
 async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
   let failures = 0;
   while (!signal.aborted) {
+    let events: Response | null = null;
     try {
+      events = await open(environmentId, `${BASE}/events`, "text/event-stream", signal);
       const { calls } = await matterBotsRequest<{ calls: ReadonlyArray<PhoneCall> }>(
         environmentId,
         { method: "GET", path: `${BASE}/calls` },
@@ -218,11 +230,14 @@ async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
       if (signal.aborted) return;
       replaceMachine(environmentId, calls);
       failures = 0;
-      await readEvents(environmentId, signal);
+      await readEvents(environmentId, events, signal);
     } catch {
       failures += 1;
       if (!signal.aborted && !state.unreachable.has(environmentId))
         setState({ ...state, unreachable: new Set([...state.unreachable, environmentId]) });
+    } finally {
+      // A stream the list's failure left unread is closed, not left open on the machine.
+      if (events?.body && !events.body.locked) void events.body.cancel().catch(() => {});
     }
     if (signal.aborted) return;
     await sleep(
@@ -247,8 +262,7 @@ async function act(environmentId: EnvironmentId, id: string, action: CallAction)
     body: action.type === "instruct" ? { text: action.text } : {},
   });
   // The event stream may already have shown something newer than this reply.
-  const shown = state.calls.get(callKey(environmentId, id));
-  if (!shown || !isPhoneCallBehind(call, shown.call)) upsert(environmentId, call);
+  upsertNewer(environmentId, call);
 }
 
 export const matterPhoneActions = {

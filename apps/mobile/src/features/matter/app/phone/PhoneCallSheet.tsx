@@ -15,6 +15,8 @@ import {
   type ComponentRef,
 } from "react";
 import {
+  AccessibilityInfo,
+  findNodeHandle,
   Keyboard,
   Pressable,
   type ScrollView,
@@ -84,6 +86,8 @@ export function PhoneCallSheet() {
   const entry = useMachineCall(params.environmentId, params.callId);
   const loaded = useMatterPhone().loaded.has(params.environmentId);
   const name = entry?.call.recipientName;
+  // Opened on the line: when it ends, VoiceOver moves to the record's header, not the bar.
+  const [openedLive] = useState(() => entry !== null && isCallOnLine(entry.call));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's title and Done are native bar items
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -120,6 +124,7 @@ export function PhoneCallSheet() {
         key={`${entry.call.id}:${isCallOnLine(entry.call)}`}
         entry={entry}
         reply={params.reply === true}
+        becameRecord={openedLive && !isCallOnLine(entry.call)}
       />
     </>
   );
@@ -158,7 +163,12 @@ function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
   return null;
 }
 
-function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean }) {
+function CallPage(props: {
+  readonly entry: MachineCall;
+  readonly reply: boolean;
+  /** The live sheet just turned into the call's record. */
+  readonly becameRecord: boolean;
+}) {
   const gt = useGT();
   // The section labels and the called number are small text on the page's grey: the quiet ink
   // holds 4.5:1 there, where `secondaryLabel` is 3.3:1 in light.
@@ -240,7 +250,7 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
         {/* A finished call leads with how it went and what it reached; what it was for follows. */}
         {onLine ? null : (
           <MSection>
-            <CallHeader call={call} />
+            <CallHeader call={call} focus={props.becameRecord} />
             {summary || call.error ? (
               <View style={styles.block}>
                 {summary ? <MText selectable>{summary}</MText> : null}
@@ -306,10 +316,22 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
 }
 
 /** A finished call's mark, how it went, how long it ran, the number and when. */
-function CallHeader(props: { readonly call: MachineCall["call"] }) {
+function CallHeader(props: { readonly call: MachineCall["call"]; readonly focus: boolean }) {
   const outcome = useOutcomeWords();
   const quietInk = useComposerQuietInk();
   const { call } = props;
+  const header = useRef<ComponentRef<typeof View>>(null);
+  const { focus } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, a native system, to how the call went
+  useEffect(() => {
+    if (!focus) return;
+    // After the page has mounted, or the move lands on a view still joining the window.
+    const timer = setTimeout(() => {
+      const node = findNodeHandle(header.current);
+      if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [focus]);
   const when = new Date(call.createdAt).toLocaleString([], {
     month: "short",
     day: "numeric",
@@ -317,7 +339,7 @@ function CallHeader(props: { readonly call: MachineCall["call"] }) {
     minute: "2-digit",
   });
   return (
-    <View accessible style={styles.header}>
+    <View ref={header} accessible style={styles.header}>
       <CallDisc call={call} size={40} />
       <View style={styles.headerText}>
         <View style={styles.headerLine}>

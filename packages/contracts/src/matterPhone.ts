@@ -82,6 +82,11 @@ export const PhoneCall = Schema.Struct({
    * ("partial", or "canceled" before an answer), so this is what says who ended it.
    */
   endedBy: Schema.optionalKey(Schema.Literal("user")),
+  /**
+   * When the server last changed anything on the call (its recording included), later on every
+   * change. Absent from servers and records older than the field.
+   */
+  updatedAt: Schema.optionalKey(Schema.String),
 });
 export type PhoneCall = typeof PhoneCall.Type;
 
@@ -89,17 +94,22 @@ export type PhoneCall = typeof PhoneCall.Type;
 export const isPhoneCallHungUpByUser = (call: Pick<PhoneCall, "outcome" | "endedBy">) =>
   call.endedBy === "user" && call.outcome === "partial";
 
+type PhoneCallPicture = Pick<
+  PhoneCall,
+  "endedAt" | "summary" | "transcript" | "hasRecording" | "updatedAt"
+>;
+
 /**
- * Whether `next` is an older picture of the call than `current`: an action's reply that left the
- * server before an update the event stream already delivered. Transcripts only grow, and a call
- * once ended stays ended, so either running behind gives it away.
+ * Whether `next` (an action's reply, a call list) is older than `current`, which the event stream
+ * delivered. The server's `updatedAt` decides; without it, a transcript only grows, a recording
+ * stays and an ended call stays ended.
  */
-export function isPhoneCallBehind(
-  next: Pick<PhoneCall, "endedAt" | "summary" | "transcript">,
-  current: Pick<PhoneCall, "endedAt" | "summary" | "transcript">,
-): boolean {
+export function isPhoneCallBehind(next: PhoneCallPicture, current: PhoneCallPicture): boolean {
+  if (next.updatedAt !== undefined && current.updatedAt !== undefined)
+    return next.updatedAt < current.updatedAt;
   if (current.endedAt !== null && next.endedAt === null) return true;
   if (current.summary !== null && next.summary === null && next.endedAt !== null) return true;
+  if (current.hasRecording && !next.hasRecording) return true;
   const nextLast = next.transcript.at(-1)?.at ?? "";
   const currentLast = current.transcript.at(-1)?.at ?? "";
   return (
@@ -107,6 +117,15 @@ export function isPhoneCallBehind(
     (nextLast === currentLast && next.transcript.length < current.transcript.length)
   );
 }
+
+/** The thread message a finished call is reported in: `matter-phone:result:<call id>`. */
+const PHONE_RESULT_MESSAGE_PREFIX = "matter-phone:result:";
+export const phoneResultMessageId = (callId: string) => `${PHONE_RESULT_MESSAGE_PREFIX}${callId}`;
+/** The call a thread message reports, or null for any other message. */
+export const phoneResultCallId = (messageId: string): string | null =>
+  messageId.startsWith(PHONE_RESULT_MESSAGE_PREFIX)
+    ? messageId.slice(PHONE_RESULT_MESSAGE_PREFIX.length) || null
+    : null;
 
 export const isPhoneCallLive = (call: Pick<PhoneCall, "status">) =>
   call.status === "dialing" ||
