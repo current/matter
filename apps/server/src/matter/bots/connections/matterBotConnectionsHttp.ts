@@ -89,9 +89,9 @@ export const layer = Layer.unwrap(
      * The bot's rules changed: closes its idle sessions, so its next message opens one with the
      * new rules. Succeeds with whether a session is still working on the older ones.
      */
-    const rulesChanged = (bot: MatterBot, servers = true) =>
+    const rulesChanged = (bot: MatterBot, server: string, servers = true) =>
       older
-        .changed(bot.id, servers)
+        .changed(bot.id, servers, server)
         .pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
@@ -99,6 +99,12 @@ export const layer = Layer.unwrap(
             ),
           ),
         );
+
+    /** What a working session has not seen yet, for the page: whether any, and for which servers. */
+    const olderRules = (bot: MatterBot, sessionOnOlderRules: boolean) =>
+      (sessionOnOlderRules ? older.pendingServers(bot.id) : Effect.succeed([])).pipe(
+        Effect.map((serversOnOlderRules) => ({ sessionOnOlderRules, serversOnOlderRules })),
+      );
 
     const projectServers = (bot: MatterBot) =>
       settingsService.getSettings.pipe(
@@ -122,7 +128,7 @@ export const layer = Layer.unwrap(
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         perTool: supportsPerToolModes(driver ?? bot.providerInstanceId),
         unlistedToolsAsk: unlistedToolsAsk(driver ?? bot.providerInstanceId),
-        sessionOnOlderRules: yield* older.pending(bot.id),
+        ...(yield* olderRules(bot, yield* older.pending(bot.id))),
       } satisfies MatterBotConnectionsState;
     });
     /** Whether a whole-server driver gets the connection: null when there is none. */
@@ -139,10 +145,16 @@ export const layer = Layer.unwrap(
     ) {
       return {
         connection,
-        sessionOnOlderRules:
+        ...(yield* olderRules(
+          bot,
           rulesKey(before) === rulesKey(connection)
             ? yield* older.pending(bot.id)
-            : yield* rulesChanged(bot, wholeAccess(before) !== wholeAccess(connection)),
+            : yield* rulesChanged(
+                bot,
+                connection.server,
+                wholeAccess(before) !== wholeAccess(connection),
+              ),
+        )),
       } satisfies MatterBotConnectionSaved;
     });
     /** Lists the server's tools now; a failure keeps the grant and the tools it had. */
@@ -267,8 +279,9 @@ export const layer = Layer.unwrap(
       route("DELETE", `${base}/:server`, (bot, server) =>
         connections.remove(bot.id, server).pipe(
           Effect.mapError(storage),
-          Effect.andThen(rulesChanged(bot)),
-          Effect.map((sessionOnOlderRules) => json({ ok: true, sessionOnOlderRules })),
+          Effect.andThen(rulesChanged(bot, server)),
+          Effect.flatMap((still) => olderRules(bot, still)),
+          Effect.map((olderRules) => json({ ok: true, ...olderRules })),
         ),
       ),
     );

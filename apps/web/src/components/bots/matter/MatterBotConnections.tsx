@@ -99,7 +99,11 @@ export function MatterBotConnections({
   const [local, setLocal] = useState<{ base: unknown; connections: MatterBotConnection[] } | null>(
     null,
   );
-  const [olderAnswer, setOlderAnswer] = useState<{ base: unknown; value: boolean } | null>(null);
+  const [olderAnswer, setOlderAnswer] = useState<{
+    base: unknown;
+    value: boolean;
+    servers: ReadonlyArray<string>;
+  } | null>(null);
   // One add, refresh or removal at a time per server.
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
   // Rule changes by tool. A tool being sent holds the choice made meanwhile, sent next.
@@ -118,14 +122,26 @@ export function MatterBotConnections({
   );
   const perTool = state?.perTool ?? true;
   const unlistedAsk = state?.unlistedToolsAsk ?? false;
-  // A session opened before the last change is still working, so it has the older rules.
-  const sessionOnOlderRules =
+  // A session opened before the last change is still working, so it has the older rules:
+  // `servers` are the connections whose change it has not seen.
+  const older =
     olderAnswer !== null && olderAnswer.base === state
-      ? olderAnswer.value
-      : (state?.sessionOnOlderRules ?? false);
+      ? olderAnswer
+      : {
+          value: state?.sessionOnOlderRules ?? false,
+          servers: state?.serversOnOlderRules ?? [],
+        };
+  const sessionOnOlderRules = older.value;
 
-  const heard = (answer: { readonly sessionOnOlderRules?: boolean }) =>
-    setOlderAnswer({ base: state, value: answer.sessionOnOlderRules === true });
+  const heard = (answer: {
+    readonly sessionOnOlderRules?: boolean;
+    readonly serversOnOlderRules?: ReadonlyArray<string>;
+  }) =>
+    setOlderAnswer({
+      base: state,
+      value: answer.sessionOnOlderRules === true,
+      servers: answer.serversOnOlderRules ?? [],
+    });
   const recheckOlder = useEffectEvent(() =>
     matterBotConnectionsApi.state(config, bot.id).then(heard, () => undefined),
   );
@@ -254,7 +270,7 @@ export function MatterBotConnections({
               from,
               servers.find((entry) => entry.name === server),
               perTool,
-              answer.sessionOnOlderRules === true,
+              answer.serversOnOlderRules?.includes(server) === true,
             ),
           };
           note(key, save);
@@ -342,7 +358,7 @@ export function MatterBotConnections({
           <p className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4" data-mbc-older="">
             <ClockIcon className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {gt`${{ name }} is working now and keeps the rules that session started with. Changes here apply to its new sessions, from its next message after this work ends.`}
+              {gt`${{ name }} is working now. Changes here apply from its next message after this work ends.`}
             </span>
           </p>
         ) : null}
@@ -406,7 +422,7 @@ export function MatterBotConnections({
           offRules={offRules.get(connection.server) ?? 0}
           pending={pending.get(connection.server)}
           saves={saves}
-          sessionOnOlderRules={sessionOnOlderRules}
+          sessionOnOlderRules={sessionOnOlderRules && older.servers.includes(connection.server)}
           onToggle={() => toggle(connection.server)}
           onShowOffRules={() => showOffRules(connection.server)}
           onRefresh={() => void refresh(connection.server)}
@@ -500,6 +516,15 @@ function AddConnectionMenu({
   );
 }
 
+/**
+ * A fix's buttons leave once the fix worked or its tool list opened: the focus they held goes
+ * to the row's heading, not to the page.
+ */
+const handFocusToRow = (actions: HTMLElement | null) => () => {
+  if (actions?.contains(document.activeElement))
+    actions.closest(".mbc-row")?.querySelector<HTMLElement>(".mbc-head")?.focus();
+};
+
 /** Up to three tools by name, then how many more. */
 function useToolList() {
   const gt = useGT();
@@ -537,6 +562,7 @@ function ConnectionRow({
   offRules: number;
   pending: Pending | undefined;
   saves: ReadonlyMap<string, ToolSave>;
+  /** A session that is still working has not seen this connection's last change. */
   sessionOnOlderRules: boolean;
   onToggle: () => void;
   onShowOffRules: () => void;
@@ -566,25 +592,23 @@ function ConnectionRow({
         return { state: gt`Not available`, detail: gt`Removed from your MCP servers` };
       case "disabled":
         return { state: gt`Not available`, detail: gt`Turned off in your MCP servers` };
+      case "signIn":
+        return { state: gt`Not available`, detail: gt`Needs sign-in` };
+      // The session working now opened before the change: what the row says starts after it.
       case "blocked":
         return {
-          state: gt`Left out`,
-          // The session working now opened before the change and still has the server.
-          detail: sessionOnOlderRules
-            ? gt`An Off rule blocks the whole server in new sessions`
-            : gt`An Off rule blocks the whole server`,
+          state: sessionOnOlderRules ? gt`Left out of new sessions` : gt`Left out`,
+          detail: gt`An Off rule blocks the whole server`,
         };
       case "unlisted":
+        return { state: null, detail: gt`Access granted · Tools not listed` };
+      case "whole":
         return {
           state: null,
-          // A model that can't sign in from a chat has no way to use the server yet.
-          detail:
-            connection.listErrorKind === "sign_in" && !perTool
-              ? gt`Needs sign-in · Tools not listed`
-              : gt`Access granted · Tools not listed`,
+          detail: sessionOnOlderRules
+            ? gt`Whole server available in new sessions`
+            : gt`Whole server available`,
         };
-      case "whole":
-        return { state: null, detail: gt`Whole server available` };
       case "rules":
         return { state: null, detail: rules };
     }
@@ -660,9 +684,7 @@ function ConnectionRow({
       access.kind === "blocked"
         ? [
             {
-              text: sessionOnOlderRules
-                ? gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out of new sessions. The session working now keeps the access it started with. Set to Off: ${{ tools: listTools(access.by) }}.`
-                : gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Set to Off: ${{ tools: listTools(access.by) }}.`,
+              text: gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Set to Off: ${{ tools: listTools(access.by) }}.`,
               // A short list that is already open shows its Off rules.
               offRules: !(open && short),
             },
@@ -746,7 +768,7 @@ function ConnectionRow({
             <p>{fix.text}</p>
             {fix.where ? <code className="mbc-where">{fix.where}</code> : null}
             {fix.retry || fix.offRules ? (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div ref={handFocusToRow} className="mt-1.5 flex flex-wrap gap-1.5">
                 {fix.retry ? (
                   <Button
                     size="xs"
@@ -777,7 +799,9 @@ function ConnectionRow({
           server={title}
           tools={shown.tools}
           confirmed={connection.tools}
-          available={access.kind !== "missing" && access.kind !== "disabled"}
+          available={
+            access.kind !== "missing" && access.kind !== "disabled" && access.kind !== "signIn"
+          }
           blocked={access.kind === "blocked"}
           perTool={perTool}
           saves={saves}
@@ -811,7 +835,7 @@ function ToolsPanel({
   tools: ReadonlyArray<MatterBotConnectionTool>;
   /** With the last rule the server confirmed. */
   confirmed: ReadonlyArray<MatterBotConnectionTool>;
-  /** The server is in the user's MCP servers and on. */
+  /** The bot's model can reach the server: it is in the user's MCP servers, on and signed in. */
   available: boolean;
   /** The row above already says an Off rule leaves the server out, and why. */
   blocked: boolean;
@@ -844,19 +868,22 @@ function ToolsPanel({
       {label} <span className="mbc-n">{total}</span>
     </>
   );
-  const heading = !available
-    ? {
-        title: gt`Saved rules`,
-        text: gt`Kept for when ${{ server }} is available again. They change nothing until then.`,
-      }
-    : perTool || tools.length === 0
+  const heading =
+    tools.length === 0
       ? null
-      : {
-          title: gt`Saved for ${{ providers: providers.all }}`,
-          text: blocked
-            ? gt`These rules apply when ${{ name }} runs on ${{ providers: providers.any }}.`
-            : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on ${{ providers: providers.any }}. Until then only Off matters: it leaves the whole server out.`,
-        };
+      : !available
+        ? {
+            title: gt`Saved rules`,
+            text: gt`Kept for when ${{ server }} is available again. They change nothing until then.`,
+          }
+        : perTool
+          ? null
+          : {
+              title: gt`Saved for ${{ providers: providers.all }}`,
+              text: blocked
+                ? gt`These rules apply when ${{ name }} runs on ${{ providers: providers.any }}.`
+                : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on ${{ providers: providers.any }}. Until then only Off matters: it leaves the whole server out.`,
+            };
   // What a save says when it changed nothing for this model: who the rule is kept for.
   const keptNote =
     available && !perTool ? gt`Saved for ${{ providers: providers.all }}` : gt`Saved`;
@@ -1030,7 +1057,10 @@ function ToolRow({
             <p
               ref={watchText}
               id={textId}
-              className={cn("text-muted-foreground text-xs", !details && "line-clamp-2")}
+              className={cn(
+                "text-muted-foreground wrap-anywhere text-xs",
+                !details && "line-clamp-2",
+              )}
             >
               {tool.readOnly ? <span className="mbc-readonly">{gt`Read-only`}</span> : null}
               {tool.readOnly && tool.description ? " · " : null}

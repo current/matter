@@ -391,6 +391,31 @@ describe("sessions on older rules", () => {
     }),
   );
 
+  it.effect("names the servers whose change a working session has not seen", () =>
+    Effect.gen(function* () {
+      const state = new Map([[first, "working" as const]]);
+      const { stamps, older } = fake(state);
+      stamps.reading(BOT, BOT_THREAD, false);
+      stamps.opened(BOT_THREAD, first, true);
+      // An Ask rule on linear never reaches a whole-server session; an Off rule on notes does.
+      yield* older.changed(BOT, false, "linear");
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
+      yield* older.changed(BOT, true, "notes");
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
+      // Lifting it again is one more change the session has not seen.
+      yield* older.changed(BOT, true, "notes");
+      yield* older.changed(BOT, true, "linear");
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), ["linear", "notes"]);
+      // Its next session starts from every change so far.
+      state.delete(first);
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
+      stamps.reading(BOT, BOT_THREAD, false);
+      stamps.opened(BOT_THREAD, second, true);
+      state.set(second, "working");
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), []);
+    }),
+  );
+
   it.effect("a kept session that ended on its own no longer counts", () =>
     Effect.gen(function* () {
       const state = new Map([[first, "working" as const]]);

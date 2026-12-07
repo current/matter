@@ -36,7 +36,11 @@ export const matterBotConnectionsApi = {
       body: { tools },
     }),
   remove: (config: MatterApiConfig, id: string, server: string) =>
-    matterApiRequest<{ ok: true; sessionOnOlderRules?: boolean }>(config, path(id, server), {
+    matterApiRequest<{
+      ok: true;
+      sessionOnOlderRules?: boolean;
+      serversOnOlderRules?: ReadonlyArray<string>;
+    }>(config, path(id, server), {
       method: "DELETE",
     }),
 };

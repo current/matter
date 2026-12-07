@@ -44,6 +44,15 @@ describe("connectionAccess", () => {
     // A stale list still has rules to show.
     expect(connectionAccess({ ...notes, listError: "x" }, on, true).kind).toBe("rules");
   });
+
+  it("puts a sign-in a whole-server model can't do before the tools listed earlier", () => {
+    const signedOut = { ...notes, listError: "401", listErrorKind: "sign_in" as const };
+    expect(connectionAccess(signedOut, on, false).kind).toBe("signIn");
+    expect(connectionAccess({ ...signedOut, tools: [] }, on, false).kind).toBe("signIn");
+    // Claude and Codex sign in from a chat and keep the rules.
+    expect(connectionAccess(signedOut, on, true).kind).toBe("rules");
+    expect(saveEffect(signedOut, "add_note", "allow", on, false, false)).toBe("kept");
+  });
 });
 
 describe("filterTools", () => {
