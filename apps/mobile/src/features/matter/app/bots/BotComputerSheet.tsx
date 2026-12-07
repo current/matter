@@ -5,19 +5,20 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
-import { ActivityIndicator, AppState, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { matterBotsRequest, botComputerOrigin, useMachineBot } from "../api/matterBots";
 import { useMatterRoute, type MatterRootParamList } from "../navigation/matterRoutes";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import { MText } from "../ui/MText";
 import { MRow, MSection } from "../ui/MList";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, useMatterTint } from "../ui/tokens";
 import { useBotRequest } from "./useBotRequest";
 import { describeBotError } from "./botErrors";
 
 export function BotComputerSheet() {
   const gt = useGT();
+  const tint = useMatterTint();
   const { params } = useMatterRoute<MatterRootParamList, "BotComputer">();
   const host = EnvironmentId.make(params.environmentId);
   const bot = useMachineBot(host, params.botId)?.bot;
@@ -93,29 +94,35 @@ export function BotComputerSheet() {
         {state && (
           <MRow
             title={
-              state.controller === "another-device"
-                ? gt`Watching`
-                : state.controller === "bot"
-                  ? gt`Take control`
-                  : gt`Give back`
-            }
-            action={state.controller !== "another-device"}
-            accessory="none"
-            disabled={pending}
-            {...(state.controller !== "another-device"
-              ? { onPress: () => void change({ take: state.controller === "bot" }) }
-              : {})}
-            subtitle={
               state.controller === "you"
                 ? gt`You’re in control`
                 : state.controller === "another-device"
                   ? gt`Another device is in control`
                   : gt`${{ name: bot?.name ?? state.botName ?? gt`Bot` }} is in control`
             }
+            {...(state.site ? { subtitle: gt`Sign in needed on ${{ site: state.site }}` } : {})}
+            accessory={
+              state.controller === "another-device" ? (
+                <MText variant="subheadline" color="secondaryLabel">{gt`Watching`}</MText>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={pending}
+                  style={({ pressed }) => ({
+                    minHeight: 44,
+                    justifyContent: "center",
+                    paddingHorizontal: 6,
+                    opacity: pressed || pending ? 0.5 : 1,
+                  })}
+                  onPress={() => void change({ take: state.controller === "bot" })}
+                >
+                  <MText variant="subheadline" weight="600" style={{ color: tint }}>
+                    {state.controller === "bot" ? gt`Take control` : gt`Give back`}
+                  </MText>
+                </Pressable>
+              )
+            }
           />
-        )}
-        {state?.site && (
-          <MRow title={gt`Sign in needed on ${{ site: state.site }}`} accessory="none" />
         )}
         {lost || view.error || error ? (
           <MRow

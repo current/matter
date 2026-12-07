@@ -298,12 +298,22 @@ function CrewBotRow({
         aria-label={`${bot.name}, ${needsYou ? need : m(BOT_ACTIVITY_LABELS[bot.status])}`}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
+        style={site ? { height: "auto", minHeight: 40 } : undefined}
       >
         <span className="mfs-av">
           <BotAvatar bot={bot} size={18} activity={bot.status} still />
         </span>
-        <span className="mfs-t">{bot.name}</span>
-        {status}
+        {site ? (
+          <span className="min-w-0 flex-1 py-1 leading-tight">
+            <span className="block truncate">{bot.name}</span>
+            <span className="mfs-need block truncate">{need}</span>
+          </span>
+        ) : (
+          <>
+            <span className="mfs-t">{bot.name}</span>
+            {status}
+          </>
+        )}
       </Link>
     </li>
   );

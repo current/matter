@@ -1,4 +1,3 @@
-import { openWaitingComputer } from "../app/bots/openWaitingComputer";
 import { useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -8,7 +7,7 @@ import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorksp
 import type { ThreadGitMenuProps } from "../../threads/ThreadGitControls";
 import {
   matterThreadDetail,
-  readMatterNextAttention,
+  jumpToMatterAttention,
   useMatterAttentionWaiting,
 } from "../attention/useNextAttention";
 import { withMatterThreadMenuItems } from "./matterThreadHeaderMenu";
@@ -46,8 +45,7 @@ export function useMatterThreadHeader(
             title: gt`Next that needs you (${{ count: waiting }})`,
             icon: "bell.badge",
             onPress: () => {
-              if (openWaitingComputer()) return;
-              const { next } = readMatterNextAttention(target);
+              const { next } = jumpToMatterAttention(target);
               if (next !== null) selectDetail(matterThreadDetail(next));
             },
           },

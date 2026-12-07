@@ -1,4 +1,3 @@
-import { openWaitingComputer } from "../bots/openWaitingComputer";
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenu,
@@ -28,10 +27,7 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitMenuProps,
 } from "../../../threads/ThreadGitControls";
-import {
-  readMatterNextAttention,
-  useMatterAttentionWaiting,
-} from "../../attention/useNextAttention";
+import { jumpToMatterAttention, useMatterAttentionWaiting } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
 import { useBotForChat } from "../api/matterBots";
 import { useBotChatTitle } from "../bots/BotChatTitle";
@@ -263,8 +259,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             title: gt`Next That Needs You (${{ count: waiting }})`,
             icon: "bell.badge",
             onPress: () => {
-              if (openWaitingComputer()) return;
-              const { next } = readMatterNextAttention(target);
+              const { next } = jumpToMatterAttention(target);
               if (next === null) return;
               // Not the shell's opener: it changes with the drawer's every move, and with it the
               // bar's items, which UIKit would rebuild each time.

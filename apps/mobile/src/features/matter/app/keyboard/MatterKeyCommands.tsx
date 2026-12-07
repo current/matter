@@ -1,4 +1,3 @@
-import { openWaitingComputer } from "../bots/openWaitingComputer";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { StackActions, useNavigationState } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -15,7 +14,7 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import type { GitActionProgress } from "../../../../state/use-vcs-action-state";
 import type { HardwareKeyboardCommand } from "../../../keyboard/hardwareKeyboardCommands";
 import { GitActionProgressOverlay } from "../../../threads/GitActionProgressOverlay";
-import { readMatterNextAttention } from "../../attention/useNextAttention";
+import { jumpToMatterAttention } from "../../attention/useNextAttention";
 import { chatKey } from "../navigation/chatPlacement";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import type { ChatParams } from "../navigation/matterRoutes";
@@ -149,8 +148,8 @@ export function MatterKeyCommands(props: PropsWithChildren) {
         chrome.toggleSidebar();
         return;
       case "nextAttention": {
-        if (openWaitingComputer()) return;
-        const { next, empty } = readMatterNextAttention(scopedRef(chrome.chat));
+        const { next, empty, computer } = jumpToMatterAttention(scopedRef(chrome.chat));
+        if (computer) return;
         if (next === null) {
           showFeedback(empty ? gt`Nothing needs you` : gt`Nothing else needs you`);
           return;

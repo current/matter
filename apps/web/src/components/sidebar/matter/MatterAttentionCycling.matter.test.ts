@@ -82,6 +82,20 @@ describe("openNextAttentionThread", () => {
     expect(state.openThread).toHaveBeenCalledWith(done);
   });
 
+  it("cycles between waiting computers and chats, including from the last computer", () => {
+    const state = model([asking], null);
+    const open = vi.fn();
+    const computers = { ids: ["scout", "hatch"], activePath: "/home", open };
+    openNextAttentionThread(state, "updated", computers);
+    expect(open).toHaveBeenLastCalledWith("scout");
+    openNextAttentionThread(state, "updated", { ...computers, activePath: "/bots/matter/scout" });
+    expect(open).toHaveBeenLastCalledWith("hatch");
+    openNextAttentionThread(state, "updated", { ...computers, activePath: "/bots/matter/hatch" });
+    expect(state.openThread).toHaveBeenCalledWith(asking);
+    openNextAttentionThread({ ...state, activeThreadKey: asking.key }, "updated", computers);
+    expect(open).toHaveBeenLastCalledWith("scout");
+  });
+
   it("says so when nothing waits", () => {
     const add = vi.spyOn(toastManager, "add");
     const state = model([item("quiet")], null);
