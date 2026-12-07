@@ -21,11 +21,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const upstreamSchema = sql`SELECT type,name,sql FROM sqlite_schema WHERE tbl_name NOT GLOB 'matter_bot_*' ORDER BY type,name`;
+      const upstreamSchema = sql`SELECT type,name,sql FROM sqlite_schema WHERE tbl_name NOT GLOB 'matter_bot_*' AND tbl_name NOT GLOB 'matter_routine_*' ORDER BY type,name`;
       const migrationHistory = sql`SELECT * FROM effect_sql_migrations ORDER BY migration_id`;
       const before = yield* upstreamSchema;
       const migrations = yield* migrationHistory;
-      expect(yield* sql`SELECT name FROM sqlite_schema WHERE name GLOB 'matter_bot_*'`).toEqual([]);
+      expect(
+        yield* sql`SELECT name FROM sqlite_schema WHERE name GLOB 'matter_bot_*' OR name GLOB 'matter_routine_*'`,
+      ).toEqual([]);
       const start = Effect.void.pipe(Effect.provide(Layer.fresh(Database.layer)));
       yield* start;
       yield* sql`INSERT INTO matter_bot_router(id,cursor) VALUES(1,42)`;

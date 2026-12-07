@@ -1,6 +1,7 @@
 import type { ScheduledTask } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 export const layer = Layer.effectDiscard(
@@ -14,16 +15,82 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_finished_runs (bot_id TEXT NOT NULL, run_id TEXT PRIMARY KEY, upkeep INTEGER NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_finished_runs_by_bot ON matter_bot_finished_runs(bot_id,upkeep)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
+        // Routine triggers layered on a scheduled task's own schedule.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
+        // `target` is the URL and extract the value came from; a new target starts a new baseline.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, target TEXT NOT NULL, value TEXT, etag TEXT, last_modified TEXT, checked_at TEXT, changed_at TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_webhook_replays (task_id TEXT NOT NULL, fingerprint TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY(task_id,fingerprint))`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
       }),
     );
   }),
 );
 
-export const routineBotId = (sql: SqlClient.SqlClient) =>
-  sql`(SELECT bot_id FROM matter_bot_routines WHERE task_id = scheduled_tasks.task_id) AS matter_bot_id`;
+/** Fork columns for a `scheduled_tasks` select. */
+export const routineColumns = (sql: SqlClient.SqlClient) =>
+  sql`(SELECT bot_id FROM matter_bot_routines WHERE task_id = scheduled_tasks.task_id) AS matter_bot_id,
+      (SELECT trigger_json FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_json,
+      (SELECT secret IS NOT NULL FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_secret,
+      (SELECT json_object('checkedAt',checked_at,'changedAt',changed_at,'preview',substr(value,1,280),'failures',failures,'error',error)
+        FROM matter_routine_watch WHERE task_id = scheduled_tasks.task_id) AS matter_watch_json`;
 
-export const saveRoutineBinding = (sql: SqlClient.SqlClient, task: ScheduledTask) =>
-  task.botId
-    ? sql`INSERT INTO matter_bot_routines(task_id,bot_id) VALUES(${task.id},${task.botId})
-          ON CONFLICT(task_id) DO UPDATE SET bot_id=excluded.bot_id`
-    : sql`DELETE FROM matter_bot_routines WHERE task_id=${task.id}`;
+export interface RoutineColumns {
+  readonly matter_trigger_json?: string | null;
+  readonly matter_trigger_secret?: number | null;
+  readonly matter_watch_json?: string | null;
+}
+
+const parse = (text: string | null | undefined): unknown => {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** Task fields from the fork columns; the task schema validates them. */
+export const decodeRoutineColumns = (row: RoutineColumns) => {
+  const trigger = parse(row.matter_trigger_json) as Record<string, unknown> | undefined;
+  const watch = parse(row.matter_watch_json);
+  return {
+    ...(trigger
+      ? {
+          matterTrigger:
+            trigger.type === "webhook"
+              ? { ...trigger, hasBearerSecret: row.matter_trigger_secret === 1 }
+              : trigger,
+        }
+      : {}),
+    ...(watch && trigger?.type === "watch" ? { matterWatch: watch } : {}),
+  };
+};
+
+const encodeTrigger = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+/** `secret` undefined keeps the stored one. */
+export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBinding")(function* (
+  sql: SqlClient.SqlClient,
+  task: ScheduledTask,
+  secret?: string | null,
+) {
+  if (task.botId)
+    yield* sql`INSERT INTO matter_bot_routines(task_id,bot_id) VALUES(${task.id},${task.botId})
+          ON CONFLICT(task_id) DO UPDATE SET bot_id=excluded.bot_id`;
+  else yield* sql`DELETE FROM matter_bot_routines WHERE task_id=${task.id}`;
+  const trigger = task.matterTrigger;
+  if (!trigger) {
+    yield* sql`DELETE FROM matter_routine_triggers WHERE task_id=${task.id}`;
+    yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id}`;
+    return;
+  }
+  const stored =
+    trigger.type === "webhook" ? (({ hasBearerSecret: _, ...rest }) => rest)(trigger) : trigger;
+  const json = encodeTrigger(stored);
+  yield* sql`INSERT INTO matter_routine_triggers(task_id,trigger_json,secret) VALUES(${task.id},${json},${secret ?? null})
+      ON CONFLICT(task_id) DO UPDATE SET trigger_json=excluded.trigger_json,
+        secret=CASE WHEN ${secret === undefined ? 1 : 0}=1 THEN matter_routine_triggers.secret ELSE excluded.secret END`;
+  if (trigger.type !== "watch")
+    yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id}`;
+});

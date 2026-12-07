@@ -1,6 +1,7 @@
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotService from "../matter/bots/MatterBotService.ts";
+import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
@@ -466,6 +467,16 @@ export const layerProduction = Layer.mergeAll(
   layerThreadLaunchProvided,
   layerThreadImportProvided,
   layerScheduledTaskProvided,
+  MatterRoutineEvents.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerScheduledTaskProvided,
+        layerThreadManagementProvided,
+        layerNativeBots,
+        layerEventSink,
+      ),
+    ),
+  ),
   layerWorkflowsProvided,
   layerThreadWorkspaceServiceProvided,
   layerSecretRequestsProvided,

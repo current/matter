@@ -13,6 +13,7 @@ import * as Stream from "effect/Stream";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
@@ -56,6 +57,9 @@ it.effect(
               content: botId,
             }),
         }),
+        Layer.mock(Tasks.ScheduledTaskService)({
+          upsert: () => Effect.die("A routine was saved without approval."),
+        }),
         Layer.mock(Service.MatterBotService)({
           botForThread: () => Effect.succeed(owner),
           requireEnabled: Effect.suspend(() =>
@@ -70,6 +74,7 @@ it.effect(
           | Service.MatterBotService
           | Invocation.McpInvocationContext
           | Threads.ThreadManagementService
+          | Tasks.ScheduledTaskService
         >();
         const read = toolkit.handle("matter_bot_memory_read", { path: "MEMORY.md" }).pipe(
           Stream.unwrap,
@@ -97,6 +102,28 @@ it.effect(
         });
         owner = { ...owner, grants: { ...owner.grants, createBots: true } };
         expect(yield* hatch).toMatchObject({
+          code: "capability_denied",
+          message: expect.stringContaining("approval"),
+        });
+        // A routine proposal saves nothing until the user approves it.
+        const routine = toolkit
+          .handle("matter_bot_routine_create", {
+            title: "Watch releases",
+            prompt: "Sum up what changed.",
+            schedule: { type: "interval", everyMs: 30 * 60_000 },
+            matterTrigger: {
+              type: "watch",
+              url: "https://example.com/releases",
+              extract: { kind: "page" },
+            },
+          })
+          .pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.map((parts) => parts.at(-1)?.result),
+            Effect.provide(deps),
+          );
+        expect(yield* routine).toMatchObject({
           code: "capability_denied",
           message: expect.stringContaining("approval"),
         });

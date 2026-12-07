@@ -10,6 +10,11 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import {
+  MatterRoutineTrigger,
+  MatterRoutineTriggerInput,
+  MatterRoutineWatchState,
+} from "./matterRoutineTriggers.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2Actor,
@@ -260,6 +265,9 @@ export const ScheduledTask = Schema.Struct({
   projectId: ProjectId,
   threadId: Schema.NullOr(ThreadId),
   botId: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  /** Matter: a watch, event or webhook option layered on the schedule. */
+  matterTrigger: Schema.optionalKey(MatterRoutineTrigger),
+  matterWatch: Schema.optionalKey(MatterRoutineWatchState),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,
@@ -308,6 +316,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   unbindThread: Schema.optional(Schema.Boolean),
   /** Omitted preserves a bot binding on edit. Null detaches the routine from its bot. */
   botId: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  /** Matter: omitted keeps the stored trigger, null removes it. */
+  matterTrigger: Schema.optionalKey(Schema.NullOr(MatterRoutineTriggerInput)),
   /** Omitted: keep the stored mode, or derive it from `threadId` for a new or rebound task. */
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,

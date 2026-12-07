@@ -1,15 +1,17 @@
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
-import { MatterBotCreateRequest, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { CommandId, MatterBotCreateRequest, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
+import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
-import { MatterBotsToolkit } from "./tools.ts";
+import { MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
 
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -39,6 +41,23 @@ const own = caller.pipe(
       : Effect.fail(deny("This operation requires a bot-owned thread.")),
   ),
 );
+/** Asks the user in the calling thread to approve `proposal` exactly; fails until they do. */
+const approve = Effect.fn("MatterBots.approve")(function* (
+  key: string,
+  state: string,
+  message: string,
+  refused: string,
+) {
+  const { thread } = yield* own;
+  const sessions = Option.getOrUndefined(
+    yield* Effect.serviceOption(Input.McpClientInput),
+  )?.sessions;
+  if (!sessions || !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId)))
+    return yield* deny("This provider cannot show an approval in the calling thread.");
+  const answer = yield* Input.askApproval({ key, state, message });
+  if (answer !== "accepted")
+    return yield* deny(answer === "asked" ? "Waiting for your approval." : refused);
+});
 export const layer = Access.toLayer(MatterBotsToolkit, {
   matter_bot_list: Access.reads(() =>
     Effect.gen(function* () {
@@ -121,6 +140,57 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
           .create(input, { environmentId, threadId: thread.threadId })
           .pipe(Effect.mapError(failure)),
       };
+    }),
+  ),
+  matter_bot_routine_create: Access.writes((input) =>
+    Effect.gen(function* () {
+      const { bot, thread, service } = yield* own;
+      const proposal = yield* Schema.encodeEffect(
+        fromJsonStringPretty(MatterBotRoutineCreateRequest),
+      )(input).pipe(Effect.mapError(() => deny("Invalid routine proposal.")));
+      const state = `matter-bot-routine-create/${bot.id}/${thread.threadId}/${proposal}`;
+      yield* approve(
+        "matter_bot_routine_create",
+        state,
+        `Allow @${bot.handle} to add this routine to its chat?\n\n${proposal}`,
+        "A routine needs user approval.",
+      );
+      const current = yield* own;
+      if (current.bot.id !== bot.id) return yield* deny("The calling bot changed.");
+      const mainThreadId = yield* service.ensureMainThread(bot.id).pipe(Effect.mapError(failure));
+      const shell = yield* (yield* Threads.ThreadManagementService)
+        .getThreadShell(mainThreadId)
+        .pipe(Effect.mapError(() => deny("The bot's chat is unavailable.")));
+      if (!shell) return yield* deny("The bot's chat is unavailable.");
+      // One approval makes one routine, however often the tool call is replayed.
+      const digest = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode(state)),
+      );
+      const key = Buffer.from(digest).toString("hex").slice(0, 32);
+      const { task } = yield* (yield* Tasks.ScheduledTaskService)
+        .upsert({
+          commandId: CommandId.make(`matter-bot-routine:${key}`),
+          title: input.title,
+          prompt: input.prompt,
+          enabled: true,
+          schedule: input.schedule,
+          projectId: shell.projectId,
+          botId: bot.id,
+          ...(input.matterTrigger ? { matterTrigger: input.matterTrigger } : {}),
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: bot.providerInstanceId, model: bot.model },
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          createdBy: "agent",
+          creationSource: "mcp",
+        })
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({ code: "invalid_request", message: error.message }),
+          ),
+        );
+      return { task };
     }),
   ),
 });

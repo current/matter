@@ -82,6 +82,7 @@ export * from "./clientRpcPermissions.ts";
 export * from "./matterAddons.ts";
 export * from "./matterBots.ts";
 export * from "./matterNativeBots.ts";
+export * from "./matterRoutineTriggers.ts";
 export * from "./matterClaudeCloud.ts";
 export * from "./matterTasks.ts";
 export * from "./matterDesign/index.ts";

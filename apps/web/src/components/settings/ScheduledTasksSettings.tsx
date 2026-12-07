@@ -115,6 +115,19 @@ import {
   type WorkspaceMode,
 } from "./scheduledTasksSettings.logic";
 import { Label } from "../ui/label";
+import {
+  MatterEventFields,
+  MatterRoutineTriggerKindPicker,
+  MatterWatchFields,
+  MatterWebhookOptions,
+  useMatterRoutineLabel,
+} from "../bots/matter/MatterRoutineTriggerFields";
+import {
+  matterTriggerDraft,
+  matterTriggerError,
+  matterTriggerFromDraft,
+  watchIntervalMinutes,
+} from "../bots/matter/matterRoutineTriggerDraft";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuSeparator } from "../ui/menu";
 import { ToggleGroup, Toggle } from "../ui/toggle-group";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "../ui/empty";
@@ -823,6 +836,7 @@ export function ScheduledTaskRow({
   const [busy, setBusy] = useState(false);
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const isWebhook = task.schedule.type === "webhook";
+  const matterLabel = useMatterRoutineLabel(task);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -866,14 +880,15 @@ export function ScheduledTaskRow({
       status={
         <div className="flex flex-wrap items-center gap-2">
           <span>
-            {scheduleLabel(
-              task.schedule,
-              timestampFormat,
-              timeZone,
-              task.nextRunAt,
-              messages,
-              locale,
-            )}{" "}
+            {matterLabel ??
+              scheduleLabel(
+                task.schedule,
+                timestampFormat,
+                timeZone,
+                task.nextRunAt,
+                messages,
+                locale,
+              )}{" "}
             ·{" "}
             {task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
@@ -1567,6 +1582,7 @@ function ScheduledTaskEditorForm({
             projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
           },
   );
+  const [matter, setMatter] = useState(() => matterTriggerDraft(task));
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = scopedProjects
     .filter(
@@ -1677,6 +1693,17 @@ function ScheduledTaskEditorForm({
       for (const error of scheduleDraftErrors(draft)) reportFailure(error.title, error.description);
       return;
     }
+    const matterError = bot
+      ? matterTriggerError(
+          matter,
+          draft.intervalMinutes,
+          liveTask?.matterTrigger?.type === "webhook" && liveTask.matterTrigger.hasBearerSecret,
+        )
+      : null;
+    if (matterError !== null) {
+      reportFailure(gt`Routine trigger is incomplete`, messages(matterError));
+      return;
+    }
     if (
       schedule.type === "webhook" &&
       schedule.signature &&
@@ -1733,7 +1760,16 @@ function ScheduledTaskEditorForm({
         draft.runtimeMode,
       interactionMode: draft.interactionMode,
       creationSource: "web",
-      ...(bot ? { botId: bot.id } : {}),
+      ...(bot
+        ? {
+            botId: bot.id,
+            matterTrigger: matterTriggerFromDraft(
+              matter,
+              schedule.type,
+              bot.projectId as ProjectId,
+            ),
+          }
+        : {}),
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
@@ -2046,7 +2082,48 @@ function ScheduledTaskEditorForm({
             </div>
           </Field>
 
-          <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
+          {bot ? (
+            <div data-mns-form-block="" className="space-y-3">
+              <MatterRoutineTriggerKindPicker
+                value={matter.kind}
+                onChange={(kind) => {
+                  setMatter((current) => ({ ...current, kind }));
+                  setDraft((current) =>
+                    kind === "watch"
+                      ? {
+                          ...current,
+                          scheduleMode: "interval",
+                          intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
+                        }
+                      : kind === "event"
+                        ? { ...current, scheduleMode: "webhook", signatureEnabled: false }
+                        : current,
+                  );
+                }}
+              />
+              {matter.kind === "watch" ? (
+                <MatterWatchFields
+                  draft={matter}
+                  onChange={setMatter}
+                  intervalMinutes={draft.intervalMinutes}
+                  onIntervalChange={(intervalMinutes) =>
+                    setDraft((current) => ({ ...current, intervalMinutes }))
+                  }
+                  watch={liveTask?.matterWatch}
+                  Relative={ScheduledRelativeLabel}
+                />
+              ) : matter.kind === "event" ? (
+                <MatterEventFields draft={matter} onChange={setMatter} />
+              ) : null}
+            </div>
+          ) : null}
+          {/* A watch or event routine sets its own schedule above. */}
+          <div
+            data-mns-form-block=""
+            data-mns-schedule=""
+            className="space-y-3"
+            hidden={bot !== undefined && matter.kind !== "schedule"}
+          >
             {task?.schedule.type === "interval" &&
             task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
               <p className="text-sm text-muted-foreground" role="status">
@@ -2297,6 +2374,16 @@ function ScheduledTaskEditorForm({
                       />
                     </Field>
                   </div>
+                ) : null}
+                {bot ? (
+                  <MatterWebhookOptions
+                    draft={matter}
+                    onChange={setMatter}
+                    hasStoredBearer={
+                      liveTask?.matterTrigger?.type === "webhook" &&
+                      liveTask.matterTrigger.hasBearerSecret
+                    }
+                  />
                 ) : null}
               </div>
             ) : draft.scheduleMode === "once" ? (

@@ -4,6 +4,7 @@ import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
+import { describeMatterTrigger } from "./matterRoutineTrigger";
 
 export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 export const WEEKDAYS = [1, 2, 3, 4, 5] as const;
@@ -77,6 +78,8 @@ export function describeSchedule(
   resolve: MessageResolver,
   locale: string,
 ): string {
+  const matter = describeMatterTrigger(task, resolve);
+  if (matter !== null) return matter;
   if (task.schedule.type === "webhook") return resolve(msg("On webhook"));
   if (task.schedule.type === "once") {
     const runAt = new Date(task.schedule.runAt);

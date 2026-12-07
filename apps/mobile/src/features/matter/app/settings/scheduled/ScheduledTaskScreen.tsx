@@ -78,6 +78,7 @@ import { MCheckRow, MMenuRow, MNoteRow, MSegmentedRow } from "../kit/MSettingsRo
 import type { ScheduledTaskSheetParamList } from "./routes";
 import { DateRow, FieldRow, Footer, PromptRow, RepeatRow } from "./ScheduledTaskFields";
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
+import { MatterRoutineTriggerSection } from "./matterRoutineTrigger";
 import {
   THREAD_MODE_LABELS,
   THREAD_MODES,
@@ -752,6 +753,10 @@ function TaskForm(props: {
             />
           ) : null}
         </MSection>
+
+        <MatterRoutineTriggerSection
+          task={tasks.data ? (liveTask(draft.task?.id) ?? draft.task) : draft.task}
+        />
 
         <MSection
           header={gt({ context: "noun, section heading" })`Schedule`}
