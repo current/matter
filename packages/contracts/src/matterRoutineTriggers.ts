@@ -39,8 +39,11 @@ export const MatterRoutineEventType = Schema.Literals([
   "thread.needs_input",
   "bot.message",
   "pull_request.changed",
+  "email.received",
 ]);
 export type MatterRoutineEventType = typeof MatterRoutineEventType.Type;
+
+const EmailFilter = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
 
 /** Runs on a webhook schedule that only Matter itself can call. */
 export const MatterRoutineEventTrigger = Schema.Struct({
@@ -48,6 +51,10 @@ export const MatterRoutineEventTrigger = Schema.Struct({
   events: Schema.Array(MatterRoutineEventType).check(Schema.isMinLength(1)),
   /** Only threads in this project. Null: any project. */
   projectId: Schema.NullOr(ProjectId),
+  /** email.received: only mail whose From contains this, ignoring case. */
+  fromContains: Schema.optional(EmailFilter),
+  /** email.received: only mail whose subject contains this, ignoring case. */
+  subjectContains: Schema.optional(EmailFilter),
 });
 export type MatterRoutineEventTrigger = typeof MatterRoutineEventTrigger.Type;
 

@@ -5,6 +5,7 @@ import {
   type ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,6 +31,8 @@ export interface MatterEvent {
   /** The thread that caused it, which a routine running there ignores. */
   readonly sourceThreadId: ThreadId | null;
   readonly projectId: string | null;
+  /** email.received: what a routine's From and subject filters read. */
+  readonly email?: { readonly from: string; readonly subject: string };
   readonly payload: Record<string, unknown>;
 }
 
@@ -45,9 +48,21 @@ const Json = Schema.fromJsonString(Schema.Unknown);
 const toJson = Schema.encodeSync(Json);
 const fromJson = Schema.decodeUnknownSync(Json);
 
+const contains = (text: string, part: string | undefined) =>
+  part === undefined || text.toLowerCase().includes(part.toLowerCase());
+
 /** Whether an event routine takes this event. */
 export function routineMatches(routine: EventRoutine, event: MatterEvent): boolean {
   if (!routine.trigger.events.includes(event.type)) return false;
+  // Mail reaches only the routines in the chat of the bot whose inbox got it.
+  if (event.type === "email.received")
+    return (
+      event.email !== undefined &&
+      routine.threadId !== null &&
+      routine.threadId === event.threadId &&
+      contains(event.email.from, routine.trigger.fromContains) &&
+      contains(event.email.subject, routine.trigger.subjectContains)
+    );
   if (routine.threadId !== null && routine.threadId === event.sourceThreadId) return false;
   if (routine.trigger.projectId !== null && routine.trigger.projectId !== event.projectId)
     return false;
@@ -297,10 +312,20 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return follow.pipe(Effect.retry(Schedule.spaced("5 seconds")));
+  return { emit: deliver, follow: follow.pipe(Effect.retry(Schedule.spaced("5 seconds"))) };
 });
 
+/** Fires the event routines that match an event from outside the orchestration stream. */
+export class MatterRoutineEventBus extends Context.Service<
+  MatterRoutineEventBus,
+  { readonly emit: Effect.Success<typeof make>["emit"] }
+>()("t3/matter/bots/MatterRoutineEvents/MatterRoutineEventBus") {}
+
 /** Follows Matter's own events and fires the event routines that match. */
-export const layer = Layer.effectDiscard(
-  make.pipe(Effect.flatMap((follow) => Effect.forkScoped(follow))),
+export const layer = Layer.effect(
+  MatterRoutineEventBus,
+  make.pipe(
+    Effect.tap(({ follow }) => Effect.forkScoped(follow)),
+    Effect.map(({ emit }) => ({ emit })),
+  ),
 );

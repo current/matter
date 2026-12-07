@@ -2,6 +2,7 @@ import type { MatterRoutineWatchState, ScheduledTask } from "@t3tools/contracts"
 import { T, useGT, useMessages } from "gt-react";
 import type { ComponentType, ReactNode } from "react";
 
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { Checkbox } from "../../ui/checkbox";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
@@ -258,11 +259,18 @@ export function MatterEventFields({
   draft: MatterTriggerDraft;
   onChange: Change;
 }) {
+  const gt = useGT();
   const messages = useMessages();
+  const emailOn = useIsAddonEnabled("matter-email");
+  const email = draft.events.has("email.received");
+  // Without Bot Email the bot has no inbox, so mail is offered only to a routine that already has it.
+  const choices = MATTER_EVENT_LABELS.filter(
+    ({ type }) => type !== "email.received" || emailOn || email,
+  );
   return (
     <div className="space-y-3">
       <div className="space-y-2" role="group">
-        {MATTER_EVENT_LABELS.map(({ type, label, hint }) => (
+        {choices.map(({ type, label, hint }) => (
           <label key={type} className="flex cursor-pointer items-start gap-3">
             <Checkbox
               className="mt-0.5"
@@ -283,6 +291,37 @@ export function MatterEventFields({
           </label>
         ))}
       </div>
+      {email ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TriggerField label={gt`From contains`} hint={gt`Optional`} htmlFor="matter-email-from">
+            <Input
+              id="matter-email-from"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="billing@example.com"
+              value={draft.emailFrom}
+              onChange={(event) =>
+                onChange((current) => ({ ...current, emailFrom: event.target.value }))
+              }
+            />
+          </TriggerField>
+          <TriggerField
+            label={gt`Subject contains`}
+            hint={gt`Optional`}
+            htmlFor="matter-email-subject"
+          >
+            <Input
+              id="matter-email-subject"
+              autoComplete="off"
+              placeholder={gt`Invoice`}
+              value={draft.emailSubject}
+              onChange={(event) =>
+                onChange((current) => ({ ...current, emailSubject: event.target.value }))
+              }
+            />
+          </TriggerField>
+        </div>
+      ) : null}
       <SwitchRow
         id="matter-event-project"
         label={<T>Only this bot's project</T>}
