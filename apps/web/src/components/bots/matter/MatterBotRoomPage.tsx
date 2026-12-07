@@ -104,6 +104,8 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
     const bot = bots.data?.find((b) => b.id === id);
     return bot ? [bot] : [];
   });
+  // The members the server routes to: a paused or retired bot is skipped, so the composer skips it too.
+  const active = members.filter((bot) => bot.enabled && !bot.archivedAt);
   const state = useRoomState(detail?.room);
   const reload = () => {
     bumpMatterBotRooms();
@@ -232,7 +234,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             )}
             allBots={bots.data ?? []}
             onAct={(action) => void act(action)}
-            members={members}
+            members={active}
             onSent={(message) => {
               setOptimistic((list) => [...list, message]);
               reload();
@@ -511,6 +513,7 @@ function RoomComposer({
   const recipients = matterBotRoomRecipients("user", body, members);
   const { unknown } = matterBotRoomMentions(body, members);
   const warned = unknown.length > 0 && warnedFor === body;
+  const toEveryone = recipients.length >= members.length;
   const complete = (handle: string) => {
     const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
     const next = before + text.slice(caret);
@@ -586,11 +589,13 @@ function RoomComposer({
       id: "mention",
       variant: "warning",
       icon: <AtSignIcon />,
-      title: gt`No member is called ${{ handles: unknown.map((h) => `@${h}`).join(", ") }}`,
-      description: gt`Press Enter again to send it to everyone, or fix the handle.`,
+      title: gt`${{ handles: unknown.map((h) => `@${h}`).join(", ") }} won't get this`,
+      description: toEveryone
+        ? gt`Press Enter again to send it to everyone, or fix the handle.`
+        : gt`Press Enter again to send it to ${{ names: namesOf(recipients, members) }} only, or fix the handle.`,
       actions: (
         <Button size="xs" variant="ghost" onClick={() => void send(true)}>
-          <T>Send to everyone</T>
+          {toEveryone ? <T>Send to everyone</T> : <T>Send anyway</T>}
         </Button>
       ),
     });
@@ -605,10 +610,13 @@ function RoomComposer({
       title: byReplies
         ? gt`Paused at Replies per send (${{ max: room.maxMessages }})`
         : gt`Paused at Rounds per send (${{ max: room.maxRounds }})`,
+      // While a reply is drafted, the placeholder that warned about it is gone; the notice says it instead.
       description:
-        held.length > 0
-          ? gt`Continue lets ${{ names: handlesOf(held, allBots) }} answer.`
-          : undefined,
+        body !== ""
+          ? gt`Sending replaces the waiting replies.`
+          : held.length > 0
+            ? gt`Waiting: ${{ names: namesOf(held, allBots) }}. Continue starts a new count.`
+            : undefined,
       actions: (
         <>
           <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
@@ -703,9 +711,7 @@ function RoomComposer({
             data-warning={unknown.length > 0 || undefined}
             hidden={body === ""}
           >
-            {recipients.length >= members.length
-              ? gt`To: everyone`
-              : gt`To: ${{ names: namesOf(recipients, members) }}`}
+            {toEveryone ? gt`To: everyone` : gt`To: ${{ names: namesOf(recipients, members) }}`}
           </span>
           <button
             type="submit"
