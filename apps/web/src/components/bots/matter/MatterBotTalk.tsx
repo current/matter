@@ -30,6 +30,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
   beginBotTalkHostRead,
   botTalkRefusal,
+  botTalkSawResolved,
   followBotTalkHostWait,
   matterBotTalkVoice,
   readBotTalkBaseline,
@@ -93,7 +94,11 @@ export function useMatterBotTalk(
         // The host knows of it before this app shows its card, and one on a linked machine shows
         // nowhere here: Talk holds what the host said, so Show leads to it at once.
         hostSaid(refusal, true);
-        return { refused: botTalkRefusal(refusal, ref) };
+        const refused = botTalkRefusal(refusal, ref);
+        // One this app saw answered, wherever it was shown: Talk has no card to send you to.
+        return refused.kind !== "unreachable" && botTalkSawResolved(ref, refused.id)
+          ? { refused: { ...refused, answered: true as const } }
+          : { refused };
       }
       // The host took the words, so nothing waits on a linked machine.
       hostSaid(null);

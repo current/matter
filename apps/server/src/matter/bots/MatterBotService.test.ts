@@ -120,6 +120,13 @@ it.effect(
           text: "From @reviewer\n\nreview",
         });
         expect(sent[1]).toEqual(sent[0]);
+        // Only memory upkeep sends as memory upkeep: nobody else's message takes its id, by
+        // which the host declines what that run asks approval for.
+        for (const from of ["user", { threadId: child, label: "@reviewer" }] as const)
+          expect(
+            (yield* Effect.flip(bots.message(bot.id, "do it", from, "upkeep:forged"))).reason,
+          ).toBe("invalid_request");
+        expect(sent).toHaveLength(2);
         expect(yield* bots.retired()).toEqual([]);
         yield* bots.archive(bot.id);
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");
@@ -573,14 +580,14 @@ it.effect(
           unreachable: null,
         };
         // With a task open there the words commit held, starting no turn, and that machine is
-        // read again after the commit: still clear, so the held message is sent on.
+        // read twice more after the commit: clear both times, so the held message is sent on.
         linkedAskedFor.length = 0;
         expect((yield* speak("ship it")).delivery).toBe("started");
         expect(sent[2]?.refuseWhileRequestPending).toEqual({
           clearedRemoteTaskIds: ["task-there"],
           hold: true,
         });
-        expect(linkedAskedFor).toHaveLength(2);
+        expect(linkedAskedFor).toHaveLength(3);
         expect(settled).toEqual([{ runId: `run:${sent[2]!.messageId}`, send: true }]);
 
         // The race, in each order. The task asks after it was read and before the words commit:
@@ -612,12 +619,34 @@ it.effect(
         expect((yield* Effect.flip(speak("and deploy"))).waitingOn).toBe("approval");
         expect(settled.at(-1)?.send).toBe(false);
         family = [family[0]!, { ...family[1]!, pendingRuntimeRequest: null }];
-        // The task asks only after the read that followed the commit: the words were in the
-        // chat before the request was, so they go, as after any send.
+        // Two machines, one slow. The quick one answers clear and then asks while the slow one
+        // is still read (the read after the commit ends only when both have answered): the last
+        // read of them all sees it, and the words are taken back.
         afterHeldCommit = null;
         let reads = 0;
         afterLinkedRead = () => {
           if ((reads += 1) === 2) linked = asking;
+        };
+        linkedAskedFor.length = 0;
+        const slow = yield* Effect.flip(speak("and deploy"));
+        expect([slow.reason, slow.request?.id]).toEqual(["request_waiting", "request:late"]);
+        expect(linkedAskedFor).toHaveLength(3);
+        expect(settled.at(-1)?.send).toBe(false);
+        // A machine stops answering by the last read: unknown, so they are taken back too.
+        linked = clear;
+        reads = 0;
+        afterLinkedRead = () => {
+          if ((reads += 1) === 2)
+            linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: there };
+        };
+        expect((yield* Effect.flip(speak("and deploy"))).reason).toBe("request_unknown");
+        expect(settled.at(-1)?.send).toBe(false);
+        // The task asks only after the last read: the words were in the chat, with every
+        // machine read clear twice, before the request was. They go, as after any send.
+        linked = clear;
+        reads = 0;
+        afterLinkedRead = () => {
+          if ((reads += 1) === 3) linked = asking;
         };
         expect((yield* speak("and deploy")).delivery).toBe("started");
         expect(settled.at(-1)?.send).toBe(true);

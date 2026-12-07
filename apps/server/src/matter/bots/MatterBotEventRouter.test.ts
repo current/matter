@@ -72,8 +72,10 @@ it.effect(
         takenBack: unknown[] = [];
       const deps = Layer.mergeAll(
         Layer.mock(Events.EventSinkV2)({
+          latestSequence: () => Effect.succeed(15),
           stream: (input) => {
             const after = input?.afterSequence ?? 0;
+            if (input?.eventType !== "run.updated") return Stream.empty;
             from.push(after);
             return Stream.fromIterable(records.filter((r) => r.sequence > after));
           },
@@ -126,5 +128,133 @@ it.effect(
       expect(journal).toHaveLength(2);
       expect(journal[0]).toContain("t3-thread://v2/host/thread");
       expect(sends).toEqual(["upkeep:two"]);
+    }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
+);
+
+function asks(
+  sequence: number,
+  id: string,
+  nodeId: string,
+  kind: "command" | "mcp-elicitation" | "user_input" = "command",
+  threadId = "matter-bot-scout",
+): OrchestrationV2StoredEvent {
+  return {
+    sequence,
+    commandId: null,
+    event: decodeEvent({
+      type: "runtime-request.updated",
+      id: "event-" + sequence,
+      threadId,
+      occurredAt: stamp,
+      payload: {
+        id,
+        nodeId,
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind,
+        status: "pending",
+        responseCapability: { type: "live", providerSessionId: "session", supportsFeedback: true },
+        createdAt: stamp,
+        resolvedAt: null,
+      },
+    }),
+  };
+}
+it.effect(
+  "declines what memory upkeep asks approval for, journals it, and leaves every other request to the user",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const run = (id: string, threadId: string, userMessageId: string) =>
+        sql`INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+          VALUES (${id}, ${threadId}, ${id.length}, 'codex', 'running', ${stamp}, ${JSON.stringify({ userMessageId })})`;
+      const node = (id: string, runId: string, threadId = "matter-bot-scout") =>
+        sql`INSERT INTO orchestration_v2_projection_nodes
+          (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)
+          VALUES (${id}, ${threadId}, ${runId}, ${id}, 'tool', 'waiting', '{}')`;
+      const said = (id: string, runId: string, messageId: string) =>
+        sql`INSERT INTO orchestration_v2_projection_turn_items
+          (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+          VALUES (${id}, 'matter-bot-scout', ${runId}, ${id.length}, 'user_message', 'completed', ${stamp}, ${JSON.stringify({ messageId })})`;
+      // Upkeep's own run, with only its own message in it.
+      yield* run("run:upkeep", "matter-bot-scout", "matter-bot:scout:upkeep:run:5");
+      yield* node("node:upkeep", "run:upkeep");
+      yield* said("item:upkeep", "run:upkeep", "matter-bot:scout:upkeep:run:5");
+      // An upkeep run the user steered: it works for them too.
+      yield* run("run:steered", "matter-bot-scout", "matter-bot:scout:upkeep:run:10");
+      yield* node("node:steered", "run:steered");
+      yield* said("item:steered", "run:steered", "matter-bot:scout:upkeep:run:10");
+      yield* said("item:steer", "run:steered", "matter-bot:scout:typed");
+      // A turn the user asked for, and a chat that is not the bot's own carrying upkeep's name.
+      yield* run("run:asked", "matter-bot-scout", "matter-bot:scout:typed-2");
+      yield* node("node:asked", "run:asked");
+      yield* run("run:elsewhere", "thread:other", "matter-bot:scout:upkeep:run:15");
+      yield* node("node:elsewhere", "run:elsewhere", "thread:other");
+      const records = [
+        asks(21, "request:upkeep", "node:upkeep"),
+        asks(22, "request:upkeep-mail", "node:upkeep", "mcp-elicitation"),
+        asks(23, "request:upkeep-question", "node:upkeep", "user_input"),
+        asks(24, "request:steered", "node:steered"),
+        asks(25, "request:asked", "node:asked"),
+        asks(26, "request:elsewhere", "node:elsewhere", "command", "thread:other"),
+      ];
+      const dispatched: unknown[] = [];
+      const journal: string[] = [];
+      const deps = Layer.mergeAll(
+        Layer.mock(Events.EventSinkV2)({
+          latestSequence: () => Effect.succeed(20),
+          stream: (input) =>
+            input?.eventType === "runtime-request.updated"
+              ? Stream.fromIterable(records.filter((r) => r.sequence > (input.afterSequence ?? 0)))
+              : Stream.empty,
+        }),
+        Layer.mock(Service.MatterBotService)({
+          botForThread: (threadId) =>
+            Effect.succeed(
+              threadId === "matter-bot-scout"
+                ? ({
+                    id: "scout",
+                    name: "Scout",
+                    enabled: true,
+                    mainThreadId: threadId,
+                  } as MatterBot)
+                : null,
+            ),
+        }),
+        Layer.mock(Store.MatterBotStore)({
+          appendJournal: (_id, _day, marker, line) =>
+            Effect.sync(() => {
+              journal.push(`${line} ${marker}`);
+            }),
+        }),
+        Layer.mock(Threads.ThreadManagementService)({
+          dispatch: (command) =>
+            Effect.sync(() => {
+              dispatched.push(command);
+              return {} as never;
+            }),
+        }),
+        Layer.succeed(Env.ServerEnvironmentIdentity, {
+          getEnvironmentId: Effect.succeed(EnvironmentId.make("host")),
+        }),
+        Layer.mock(Addons.AddonConfigService)({ manifests: [] }),
+      );
+      yield* yield* Router.make.pipe(Effect.provide(deps));
+      // Only ever a decline, and only of upkeep's own approvals: its question, the steered
+      // run's request, the user's turn and the other chat are left as they are.
+      expect(dispatched).toEqual(
+        ["request:upkeep", "request:upkeep-mail"].map((requestId) => ({
+          type: "runtime-request.respond",
+          commandId: `matter-bot:upkeep-decline:${requestId}`,
+          threadId: "matter-bot-scout",
+          requestId,
+          decision: "decline",
+          feedback: expect.stringContaining("Memory upkeep runs unattended"),
+        })),
+      );
+      expect(journal).toHaveLength(2);
+      expect(journal[0]).toContain("skipped a step that needed approval");
+      expect(journal[0]).toContain("upkeep-declined:request:upkeep");
     }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );

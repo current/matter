@@ -100,6 +100,11 @@ export function openThreadOnLinkedEnvironment(input: {
   /** The thread on the machine between, when `thread` is two links from `viaEnvironmentId`. */
   readonly between?: LinkedThreadRef | undefined;
   readonly navigate: ReturnType<typeof useNavigate>;
+  /** Told when `between` opened in place of `thread`, which no machine this client is on reads. */
+  readonly onOpenedBetween?: (route: {
+    readonly thread: LinkedThreadRef;
+    readonly between: LinkedThreadRef;
+  }) => void;
 }): void {
   const { thread, between, navigate } = input;
   const connectedTo = (environmentId: EnvironmentId) =>
@@ -119,6 +124,9 @@ export function openThreadOnLinkedEnvironment(input: {
       ),
     });
     return;
+  }
+  if (route.leadsTo !== undefined) {
+    input.onOpenedBetween?.({ thread: route.leadsTo, between: route.thread });
   }
   const own = appAtomRegistry.get(
     environmentPresentations.presentationAtom(route.thread.environmentId),
@@ -144,14 +152,20 @@ interface LinkedThreadRef {
 
 /**
  * Which thread opens, and through which machine (null: in place, on this client's own
- * connection), for a thread `viaEnvironmentId` names on a linked machine.
+ * connection), for a thread `viaEnvironmentId` names on a linked machine. `leadsTo` is set when
+ * the thread between opens instead: no read chains across two links, so the caller says where
+ * the thread asked for is.
  */
 export function linkedThreadRoute(input: {
   readonly viaEnvironmentId: EnvironmentId;
   readonly thread: LinkedThreadRef;
   readonly between?: LinkedThreadRef | undefined;
   readonly connectedTo: (environmentId: EnvironmentId) => boolean;
-}): { readonly thread: LinkedThreadRef; readonly viaEnvironmentId: EnvironmentId | null } {
+}): {
+  readonly thread: LinkedThreadRef;
+  readonly viaEnvironmentId: EnvironmentId | null;
+  readonly leadsTo?: LinkedThreadRef;
+} {
   const { thread, between, viaEnvironmentId, connectedTo } = input;
   if (thread.environmentId === viaEnvironmentId || connectedTo(thread.environmentId)) {
     return { thread, viaEnvironmentId: null };
@@ -161,7 +175,7 @@ export function linkedThreadRoute(input: {
   if (connectedTo(between.environmentId)) {
     return { thread, viaEnvironmentId: between.environmentId };
   }
-  return { thread: between, viaEnvironmentId };
+  return { thread: between, viaEnvironmentId, leadsTo: thread };
 }
 
 type TabKey = readonly [

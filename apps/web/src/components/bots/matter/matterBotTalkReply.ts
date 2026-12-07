@@ -314,7 +314,7 @@ const waitingAtoms = (ref: ScopedThreadRef) =>
 type AskingChild = Pick<
   EnvironmentThreadShell,
   "environmentId" | "id" | "hasPendingApprovals" | "hasPendingUserInput" | "runtime"
-> & { readonly pendingUserInputAt?: string | null };
+> & { readonly pendingUserInputAt?: string | null; readonly pendingApprovalAt?: string | null };
 
 /**
  * Whether a request is its chat's current run's. A request belongs to the run that raised it: one
@@ -334,8 +334,32 @@ function raisedInRun(
   return Number.isNaN(at) || Number.isNaN(from) || at >= from;
 }
 
+/** Memory upkeep's message, by the id the bot's host gives it. */
+const UPKEEP_MESSAGE = /^matter-bot:[^:]+:upkeep:/;
+
+/**
+ * Whether the run that goes in the bot's chat is its host's memory upkeep, with no message of
+ * the user's steered into it. Its host declines whatever such a run asks approval for, so an
+ * approval seen there is no card to answer. (Should a decline fail, the host still refuses the
+ * words and names the request, and Talk holds that.)
+ */
+export function botTalkUpkeepRuns(
+  activeRunId: string | null,
+  runs: ReadonlyArray<{ readonly id: string; readonly userMessageId: string }> | null,
+  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+): boolean {
+  const run = activeRunId === null ? undefined : runs?.find((entry) => entry.id === activeRunId);
+  if (run === undefined || !UPKEEP_MESSAGE.test(run.userMessageId)) return false;
+  return !items.some(
+    ({ item }) =>
+      item.type === "user_message" && item.runId === run.id && item.messageId !== run.userMessageId,
+  );
+}
+
 /** What the app holds of a bot's chat and the chats under it that ask. */
 export interface BotTalkChatRequests {
+  /** The chat's run is memory upkeep's own: its host answers the approvals it asks for. */
+  readonly upkeep?: boolean;
   readonly own: PendingThreadRequests | null;
   readonly shell: Pick<
     EnvironmentThreadShell,
@@ -373,17 +397,24 @@ function liveChildRequests(chat: BotTalkChatRequests) {
   };
 }
 
+/** The chat's own requests that wait on you: none of memory upkeep's approvals. */
+const ownRequests = (chat: BotTalkChatRequests): PendingThreadRequests | null =>
+  chat.own !== null && chat.upkeep === true ? { ...chat.own, approvals: [] } : chat.own;
+
 /** What the bot's chat shows that waits on you, its subagents' requests included. */
 export function botTalkRequests(chat: BotTalkChatRequests): BotTalkRequests {
-  const { own, shell, children } = chat;
+  const { shell, children } = chat;
+  const own = ownRequests(chat);
+  const ownApproval = chat.upkeep !== true && shell?.hasPendingApprovals === true;
   const live = liveChildRequests(chat);
-  // A chat's summary says a request waits before it loads. Once its requests are here they
-  // decide: a chat that holds only what an earlier run left behind asks nothing.
+  // A chat's summary says a request waits before it loads, and when the one it names was
+  // raised: an approval an earlier run left behind asks nothing, loaded or not (reopening a chat
+  // used to keep words back until it had loaded). Once its requests are here they decide.
   const asksApproval = (child: AskingChild) => {
     if (!child.hasPendingApprovals) return false;
     const loaded = chat.childApprovals.filter((entry) => sameChat(child, entry.thread));
     return loaded.length === 0
-      ? raisedInRun(child, null)
+      ? raisedInRun(child, child.pendingApprovalAt)
       : loaded.some((entry) => raisedInRun(child, entry.approval.createdAt));
   };
   const asksQuestion = (child: AskingChild) =>
@@ -401,7 +432,7 @@ export function botTalkRequests(chat: BotTalkChatRequests): BotTalkRequests {
       ? own.userInputs
       : live.questions.map(({ userInput, thread }) => ({ ...userInput, asker: thread })),
     summary: [
-      ...(shell?.hasPendingApprovals ||
+      ...(ownApproval ||
       children.some(asksApproval) ||
       rolledUp(
         "approval",
@@ -425,9 +456,15 @@ export function botTalkRequests(chat: BotTalkChatRequests): BotTalkRequests {
 function readBotTalkChat(ref: ScopedThreadRef): BotTalkChatRequests {
   const [ownAtom, childApprovalsAtom, childQuestionsAtom, shellAtom, childrenAtom] =
     waitingAtoms(ref);
+  const shell = appAtomRegistry.get(shellAtom);
   return {
+    upkeep: botTalkUpkeepRuns(
+      shell?.runtime?.activeRunId ?? null,
+      appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection.runs ?? null,
+      appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(ref)),
+    ),
     own: appAtomRegistry.get(ownAtom),
-    shell: appAtomRegistry.get(shellAtom),
+    shell,
     children: appAtomRegistry.get(childrenAtom),
     childApprovals: appAtomRegistry.get(childApprovalsAtom),
     childQuestions: appAtomRegistry.get(childQuestionsAtom),
@@ -439,9 +476,10 @@ function readShownIds(ref: ScopedThreadRef): ReadonlyArray<string> {
   const chat = readBotTalkChat(ref);
   const live = liveChildRequests(chat);
   // Every question counts, also a subagent's the composer holds back behind the chat's own.
+  const own = ownRequests(chat);
   return [
-    ...(chat.own?.approvals ?? []),
-    ...(chat.own?.userInputs ?? []),
+    ...(own?.approvals ?? []),
+    ...(own?.userInputs ?? []),
     ...live.approvals.map(({ approval }) => approval),
     ...live.questions.map(({ userInput }) => userInput),
   ].map((entry): string => entry.requestId);
@@ -465,10 +503,20 @@ interface HostFollow {
   applied: number;
   /** Requests this app saw answered: the host's word that one still waits is older than that. */
   readonly resolved: Set<string>;
-  /** Asks the host now, outside its turn. */
-  readonly ask: () => Promise<void>;
+  /**
+   * Asks the host now, outside its turn. `named` holds a request it names on its own machine
+   * too, as a refusal does: the caller is about to speak for the bot and must know of it now.
+   */
+  readonly ask: (named?: boolean) => Promise<void>;
 }
 const hostFollows = new Map<string, HostFollow>();
+/**
+ * By chat, the request the host named in refusing words just spoken. Talk's line is about that
+ * request, so it is the one Talk names (and Show leads to) for as long as it waits, though the
+ * app shows another beside it or loads a newer one later; once it is answered, the next one is
+ * named in its turn.
+ */
+const refusedFor = new Map<string, VoiceRelayRequest>();
 /** By thread, the requests that still waited when it last announced them. */
 const lastPending = new Map<string, ReadonlyArray<string>>();
 let hostReads = 0;
@@ -494,16 +542,29 @@ function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null, r
       (request.id !== null &&
         (refused || last?.id === request.id) &&
         !readShownIds(ref).includes(request.id)));
-  const next = kept ? request : null;
+  // Words were just refused for it (or the host was asked by name): the request Talk names
+  // from here on, whether its card is in the app yet or not.
+  let named = false;
   if (
+    refused &&
+    request !== null &&
+    request.id !== null &&
+    !hostFollows.get(key)?.resolved.has(request.id)
+  ) {
+    named = refusedFor.get(key)?.id !== request.id;
+    refusedFor.set(key, request);
+  }
+  const next = kept ? request : null;
+  const same =
     last?.kind === next?.kind &&
     last?.id === next?.id &&
     last?.asker?.environmentId === next?.asker?.environmentId &&
-    last?.asker?.threadId === next?.asker?.threadId
-  )
-    return;
-  if (next === null) hostWaits.delete(key);
-  else hostWaits.set(key, next);
+    last?.asker?.threadId === next?.asker?.threadId;
+  if (same && !named) return;
+  if (!same) {
+    if (next === null) hostWaits.delete(key);
+    else hostWaits.set(key, next);
+  }
   for (const listener of hostWaitListeners) listener();
 }
 
@@ -567,13 +628,13 @@ export function followBotTalkHostWait(
   const key = hostWaitKey(ref);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let tooOld = false;
-  const ask = async () => {
+  const ask = async (named = false) => {
     if (tooOld) return;
     const apply = beginBotTalkHostRead(ref);
     const answer = await read().catch(() => null);
     if (hostFollows.get(key) !== follow) return;
     if (answer === undefined) tooOld = true;
-    else if (answer !== null) apply(answer.waiting);
+    else if (answer !== null) apply(answer.waiting, named);
   };
   const follow: HostFollow = { ref, applied: 0, resolved: new Set(), ask };
   hostFollows.set(key, follow);
@@ -600,19 +661,22 @@ export function followBotTalkHostWait(
     if (hostFollows.get(key) === follow) hostFollows.delete(key);
     if (timer !== null) clearTimeout(timer);
     offs.forEach((off) => off());
+    refusedFor.delete(key);
     setHostWait(ref, null);
   };
 }
 
 /**
- * Asks the bot's host once more what waits on linked machines, where a Talk follows it: what it
- * says is known before this resolves. Gives up after `BOT_TALK_HOST_ASK_MS`.
+ * Asks the bot's host once more what waits, where a Talk follows it: what it says is known
+ * before this resolves, a request on the host's own machine included (one raised since the app
+ * last heard would otherwise be missed until its card loads, and Talk would say the bot still
+ * works). Gives up after `BOT_TALK_HOST_ASK_MS`.
  */
 export function askBotTalkHost(ref: ScopedThreadRef): Promise<void> {
   const follow = hostFollows.get(hostWaitKey(ref));
   if (follow === undefined) return Promise.resolve();
   return Promise.race([
-    follow.ask(),
+    follow.ask(true),
     new Promise<void>((resolve) => setTimeout(resolve, BOT_TALK_HOST_ASK_MS)),
   ]);
 }
@@ -635,10 +699,31 @@ export function botTalkWaitingNamed(
  * app shows, else what the bot's host says waits where the app does not show it.
  */
 export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
-  return botTalkWaitingNamed(
-    botTalkWaiting(botTalkRequests(readBotTalkChat(ref))),
-    hostWaits.get(hostWaitKey(ref)) ?? null,
+  const key = hostWaitKey(ref);
+  const held = hostWaits.get(key) ?? null;
+  const refused = botTalkRefusedRequest(refusedFor.get(key) ?? null, readShownIds(ref), held);
+  return (
+    refused ?? botTalkWaitingNamed(botTalkWaiting(botTalkRequests(readBotTalkChat(ref))), held)
   );
+}
+
+/**
+ * The request a refusal named, while it still waits: the app shows it, or the host's word of
+ * it is held. Null once it was answered, so what else waits is named instead.
+ */
+export function botTalkRefusedRequest(
+  refused: VoiceRelayRequest | null,
+  shown: ReadonlyArray<string>,
+  held: VoiceRelayRequest | null,
+): VoiceRelayRequest | null {
+  const id = refused?.id;
+  if (!refused || !id) return null;
+  return shown.includes(id) || held?.id === id ? refused : null;
+}
+
+/** Whether this app saw the request answered, in the Talk that follows the bot's host now. */
+export function botTalkSawResolved(ref: ScopedThreadRef, requestId: string | null): boolean {
+  return requestId !== null && hostFollows.get(hostWaitKey(ref))?.resolved.has(requestId) === true;
 }
 
 /** The ids of every request the bot's chat waits on you for right now, as far as they loaded. */
@@ -695,8 +780,9 @@ export interface BotTalkChat {
   };
   readonly subscribe: (onChange: () => void) => () => void;
   /**
-   * Learns anew what waits where only the bot's host can see (a linked machine): `read` and
-   * `subscribe` have heard of it once this resolves. Absent where nothing is out of the app's sight.
+   * Learns anew what waits from the bot's host, which hears of a request before the app does
+   * and alone sees a linked machine's: `read` and `subscribe` have heard of it once this
+   * resolves. Absent where nothing is out of the app's sight.
    */
   readonly recheck?: () => Promise<void>;
 }
@@ -804,9 +890,9 @@ export function followBotTalkReply(
     const timeOut = () => {
       timer = null;
       workLeft = 0;
-      // A request on a linked machine is known only as of the last time its host was asked. It
-      // is asked once more: one raised since stops the clock (`check` hears of it) instead of
-      // Talk saying the bot still works.
+      // What waits is known only as of the last time the bot's host was heard. It is asked once
+      // more: a request raised since, there or on a linked machine, stops the clock (`check`
+      // hears of it) instead of Talk saying the bot still works.
       if (chat.recheck === undefined) return expire();
       void chat.recheck().then(expire, expire);
     };

@@ -261,7 +261,9 @@ function VoiceChatOrb(props: {
       data-voice-orb-button
       aria-label={orbAction.label}
       onClick={orbAction.run}
-      className="pointer-events-auto shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
+      // The focus ring is drawn over the orb, which would cover one of the button's own, and in
+      // two tones: the text colour against the bar, and the bar's colour against the orb.
+      className="pointer-events-auto relative shrink-0 cursor-pointer rounded-full outline-none transition-opacity duration-150 ease-out after:pointer-events-none after:absolute after:inset-0 after:rounded-full focus-visible:after:ring-2 focus-visible:after:ring-foreground focus-visible:after:ring-inset focus-visible:after:outline-1 focus-visible:after:-outline-offset-3 focus-visible:after:outline-background starting:opacity-0 motion-reduce:transition-none"
     >
       <span className={cn("flex", presence === "paused" && PAUSED_ORB)}>
         <VoiceOrb
