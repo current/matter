@@ -830,7 +830,7 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
         numberOfLines={lines}
         style={styles.flexText}
       >
-        {label} · {steps}
+        {label}
       </MText>
       <DisclosureChevron open={group.open} />
     </Pressable>
