@@ -28,6 +28,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { BotFleetHealth } from "./BotFleetHealth";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
@@ -42,6 +43,7 @@ export function BotsScreen() {
   const openChat = useOpenChat();
   const roster = useMatterBots();
   const shells = useThreadShells();
+  const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   // Rooms live on the machines that host bots; a room needs two bots on one machine.
   const hosts = [...new Set(roster.bots.map((entry) => entry.environmentId))];
@@ -146,6 +148,7 @@ export function BotsScreen() {
   });
 
   const refresh = () => {
+    setGeneration((n) => n + 1);
     setRefreshing(true);
     void Promise.allSettled([matterBotsActions.refresh(), matterBotRoomsActions.refresh()]).finally(
       () => setRefreshing(false),
@@ -248,6 +251,14 @@ export function BotsScreen() {
           ) : null}
         </MSection>
       ) : null}
+      {roster.machines.map((machine) => (
+        <BotFleetHealth
+          key={machine.environmentId}
+          environmentId={machine.environmentId}
+          label={machine.label}
+          generation={generation}
+        />
+      ))}
       {roster.failed.length > 0 && roster.bots.length > 0 ? (
         <MSection
           footer={gt`Couldn’t reach ${{ machines: roster.failed.join(", ") }}. Bots there show as they last were.`}

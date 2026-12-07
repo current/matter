@@ -30,6 +30,7 @@ import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { MatterBotCalls } from "./MatterBotCalls";
+import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
 import { MatterBotRoutines } from "./MatterBotRoutines";
@@ -43,7 +44,14 @@ import {
   useMatterBotsRevision,
 } from "./matterBotsApi";
 
-export type MatterBotTab = "chat" | "memory" | "email" | "routines" | "calls" | "settings";
+export type MatterBotTab =
+  | "chat"
+  | "memory"
+  | "email"
+  | "routines"
+  | "calls"
+  | "settings"
+  | "health";
 
 const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
@@ -51,6 +59,7 @@ const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "email", label: msg({ context: "bot page tab" })`Email` },
   { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
   { id: "calls", label: msg({ context: "bot page tab" })`Calls` },
+  { id: "health", label: msg({ context: "bot page tab" })`Health` },
   { id: "settings", label: msg({ context: "bot page tab" })`Settings` },
 ];
 
@@ -75,10 +84,12 @@ export function MatterBotPage({
   botId,
   environmentId,
   tab,
+  memoryFile,
 }: {
   botId: string;
   environmentId: EnvironmentId | null;
   tab: MatterBotTab;
+  memoryFile?: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -124,7 +135,7 @@ export function MatterBotPage({
       {bot ? (
         <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
       ) : null}
-      <WorkspaceBreadcrumbText className="font-medium">{name}</WorkspaceBreadcrumbText>
+      <WorkspaceBreadcrumbText className="shrink-0 font-medium">{name}</WorkspaceBreadcrumbText>
       {bot ? (
         <>
           <span className="truncate text-muted-foreground text-xs" data-matter-bot-meta="">
@@ -175,7 +186,9 @@ export function MatterBotPage({
 
   return (
     <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
-      {!config || !hostId ? (
+      {shownTab === "health" && hostId ? (
+        <MatterBotFleetHealth environmentId={hostId} />
+      ) : !config || !hostId ? (
         <BotPageMessage title={gt`Connecting…`} />
       ) : query.error && !bot ? (
         <BotPageMessage
@@ -188,7 +201,7 @@ export function MatterBotPage({
           <Spinner />
         </div>
       ) : shownTab === "memory" ? (
-        <MatterBotMemory config={config} bot={bot} />
+        <MatterBotMemory key={memoryFile} initialFile={memoryFile} config={config} bot={bot} />
       ) : shownTab === "email" ? (
         <MatterBotEmail config={config} bot={bot} />
       ) : shownTab === "routines" ? (

@@ -11,24 +11,26 @@ import { SidebarInset } from "../components/ui/sidebar";
 interface MatterBotSearch {
   /** The bot's host, when it is not the primary environment. */
   readonly environmentId?: EnvironmentId | undefined;
+  readonly file?: string;
   readonly tab?: Exclude<MatterBotTab, "chat"> | undefined;
 }
 
-const TABS = new Set(["memory", "email", "routines", "calls", "settings"]);
+const TABS = new Set(["memory", "email", "routines", "calls", "settings", "health"]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
-  const { environmentId, tab } = search;
+  const { environmentId, tab, file } = search;
   return {
     ...(typeof environmentId === "string" && environmentId.trim() !== ""
       ? { environmentId: environmentId as EnvironmentId }
       : {}),
+    ...(tab === "memory" && typeof file === "string" ? { file } : {}),
     ...(typeof tab === "string" && TABS.has(tab) ? { tab: tab as MatterBotSearch["tab"] } : {}),
   };
 }
 
 function MatterBotRoute() {
   const { botId } = Route.useParams();
-  const { environmentId, tab } = Route.useSearch();
+  const { environmentId, tab, file } = Route.useSearch();
   // A disabled add-on's route renders a pointer to Settings and loads nothing.
   if (!useIsAddonEnabled("matter-bots")) return <MatterBotsDisabled />;
   return (
@@ -36,6 +38,7 @@ function MatterBotRoute() {
       key={`${environmentId ?? ""}:${botId}`}
       botId={botId}
       environmentId={environmentId ?? null}
+      memoryFile={file}
       tab={tab ?? "chat"}
     />
   );

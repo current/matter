@@ -10,6 +10,8 @@ import type {
   MatterBotEmailMessageSummary,
   MatterBotEmailStatus,
   MatterBotMemoryFile,
+  MatterBotRecallHit,
+  MatterBotHealth,
   MatterBotMemoryWriteRequest,
   MatterBotUpdateRequest,
   MatterBotWithActivity,
@@ -258,6 +260,21 @@ export const matterBotsActions = {
     replaceBot(environmentId, bot);
     return bot;
   },
+  health: (env: EnvironmentId) =>
+    send<{ health: MatterBotHealth[] }>(env, { method: "GET", path: BOTS_PATH + "/health" }).then(
+      (r) => r.health,
+    ),
+  recall: (env: EnvironmentId, id: string, query: string) =>
+    send<{ hits: MatterBotRecallHit[] }>(env, {
+      method: "GET",
+      path: botPath(id) + "/recall?q=" + encodeURIComponent(query),
+    }).then((r) => r.hits),
+  forget: (env: EnvironmentId, id: string, { source, part, version }: MatterBotRecallHit) =>
+    send(env, {
+      method: "POST",
+      path: botPath(id) + "/recall/forget",
+      body: { source, part, version },
+    }),
   memoryList: (environmentId: EnvironmentId, id: string) =>
     send<{ files: ReadonlyArray<MatterBotMemoryFile> }>(environmentId, {
       method: "GET",

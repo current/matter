@@ -4,6 +4,7 @@ import { FileTextIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
+import { MatterBotRecall } from "./MatterBotRecall";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { cn } from "../../../lib/utils";
@@ -55,8 +56,10 @@ interface Doc {
 export function MatterBotMemory({
   config,
   bot,
+  initialFile,
 }: {
   config: MatterApiConfig;
+  initialFile?: string | undefined;
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
@@ -66,7 +69,7 @@ export function MatterBotMemory({
     matterBotsApi.memoryFiles(config, bot.id),
   );
   const list = files.data ?? [];
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialFile ?? null);
   const path = picked ?? list.find((file) => file.path === "MEMORY.md")?.path ?? list[0]?.path;
   const [reloads, setReloads] = useState(0);
   // An edit is kept per path; until there is one, the file shows as the host last read it.
@@ -196,6 +199,16 @@ export function MatterBotMemory({
             <PlusIcon />
           </Button>
         </div>
+        <MatterBotRecall
+          config={config}
+          botId={bot.id}
+          onOpenFile={open}
+          confirmDiscard={confirmDiscard}
+          onForget={() => {
+            reload();
+            bumpMatterBots();
+          }}
+        />
         {creating !== null ? (
           <form
             className="px-2 pb-2"

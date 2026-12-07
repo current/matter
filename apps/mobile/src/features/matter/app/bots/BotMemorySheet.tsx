@@ -1,5 +1,5 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import type { MatterBotMemoryFile } from "@t3tools/contracts";
+import type { EnvironmentId, MatterBotMemoryFile } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, TextInput, View } from "react-native";
@@ -19,6 +19,7 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
+import { BotMemorySearch } from "./BotMemorySearch";
 import { useBotRequest } from "./useBotRequest";
 
 type Navigation = ReturnType<typeof useMatterNavigation>;
@@ -52,6 +53,9 @@ export function BotMemorySheet() {
   return (
     <MemoryFileList
       navigation={navigation}
+      environmentId={entry.environmentId}
+      botId={params.botId}
+      refresh={files.reload}
       name={entry.bot.name}
       files={files.value}
       error={files.error}
@@ -63,6 +67,9 @@ export function BotMemorySheet() {
 function MemoryFileList(props: {
   readonly navigation: Navigation;
   readonly name: string;
+  readonly environmentId: EnvironmentId;
+  readonly botId: string;
+  readonly refresh: () => void;
   readonly files: ReadonlyArray<MatterBotMemoryFile> | null;
   readonly error: unknown;
   readonly onOpen: (path: string) => void;
@@ -119,7 +126,13 @@ function MemoryFileList(props: {
     right.updatedAt.localeCompare(left.updatedAt),
   );
   return (
-    <MGroupedScreen>
+    <MGroupedScreen keyboard>
+      <BotMemorySearch
+        onOpenFile={props.onOpen}
+        environmentId={props.environmentId}
+        botId={props.botId}
+        refresh={props.refresh}
+      />
       <MSection
         footer={gt`${{ name: props.name }} reads these at the start of every run. Edits here are its memory too.`}
       >
