@@ -153,6 +153,7 @@ export interface MRowProps {
   readonly onPress?: () => void;
   readonly accessibilityHint?: string;
   readonly subtitleLines?: number;
+  readonly detailColor?: "secondaryLabel" | "secondaryInk";
 }
 
 /**
@@ -236,14 +237,20 @@ export function MRow(props: MRowProps) {
       <View style={styles.text} onLayout={onTextLayout}>
         <MText style={{ color: titleColor }}>{props.title}</MText>
         {props.subtitle ? (
-          <MText variant="footnote" color="secondaryLabel" numberOfLines={props.subtitleLines}>
+          <MText
+            variant="footnote"
+            color={props.detailColor ?? "secondaryLabel"}
+            numberOfLines={props.subtitleLines}
+          >
             {props.subtitle}
           </MText>
         ) : null}
-        {props.value && stackValue ? <MText color="secondaryLabel">{props.value}</MText> : null}
+        {props.value && stackValue ? (
+          <MText color={props.detailColor ?? "secondaryLabel"}>{props.value}</MText>
+        ) : null}
       </View>
       {props.value && !stackValue ? (
-        <MText color="secondaryLabel" numberOfLines={1} style={styles.value}>
+        <MText color={props.detailColor ?? "secondaryLabel"} numberOfLines={1} style={styles.value}>
           {props.value}
         </MText>
       ) : null}

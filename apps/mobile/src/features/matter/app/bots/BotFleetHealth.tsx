@@ -5,6 +5,7 @@ import { useState } from "react";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { matterBotsActions, isMatterBotsUnreachable } from "../api/matterBots";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { MatterColors } from "../ui/tokens";
 import { MRow, MSection } from "../ui/MList";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
@@ -27,27 +28,35 @@ export function BotFleetHealth({
   );
   return (
     <>
-      <MSection header={gt`Fleet health`}>
+      <MSection captionInk={MatterColors.secondaryInk} header={gt`Fleet health`}>
         <MRow
+          detailColor="secondaryInk"
           title={label}
+          subtitle={expanded && health.value ? gt`Reachable` : undefined}
           value={expanded ? gt`Hide` : gt`Show`}
           onPress={() => setExpanded(!expanded)}
         />
       </MSection>
       {expanded &&
         (health.value ? (
-          health.value.map((bot) => (
-            <HealthRows
-              key={bot.botId}
-              bot={bot}
-              environmentId={environmentId}
-              host={label}
-              reload={health.reload}
-            />
-          ))
+          health.value.length === 0 ? (
+            <MSection>
+              <MRow title={gt`No bots on this host`} />
+            </MSection>
+          ) : (
+            health.value.map((bot) => (
+              <HealthRows
+                key={bot.botId}
+                bot={bot}
+                environmentId={environmentId}
+                reload={health.reload}
+              />
+            ))
+          )
         ) : (
           <MSection>
             <MRow
+              detailColor="secondaryInk"
               title={
                 health.error
                   ? isMatterBotsUnreachable(health.error)
@@ -66,12 +75,10 @@ export function BotFleetHealth({
 function HealthRows({
   bot,
   environmentId,
-  host,
   reload,
 }: {
   bot: MatterBotHealth;
   environmentId: EnvironmentId;
-  host: string;
   reload: () => void;
 }) {
   const gt = useGT();
@@ -79,15 +86,20 @@ function HealthRows({
   const cap = bot.cap;
   return (
     <>
-      <MSection header={bot.name}>
-        <MRow title={host} value={gt`Reachable`} />
+      <MSection captionInk={MatterColors.secondaryInk} header={bot.name}>
         <MRow
+          detailColor="secondaryInk"
           title={gt`Last run`}
           subtitle={bot.lastRun ? new Date(bot.lastRun.at).toLocaleString() : undefined}
           value={bot.lastRun ? runOutcome(bot.lastRun.outcome, gt) : gt`No runs yet`}
         />
-        <MRow title={gt`Failures in 24 hours`} value={String(bot.failures24h)} />
         <MRow
+          detailColor="secondaryInk"
+          title={gt`Failures in 24 hours`}
+          value={String(bot.failures24h)}
+        />
+        <MRow
+          detailColor="secondaryInk"
           title={gt`Turns today (UTC)`}
           value={
             cap === null
@@ -95,9 +107,14 @@ function HealthRows({
               : gt`${{ count: bot.turns }} of ${{ cap }}`
           }
         />
-        <MRow title={gt`Waiting for usage reset`} value={String(bot.parked.length)} />
+        <MRow
+          detailColor="secondaryInk"
+          title={gt`Waiting for usage reset`}
+          value={String(bot.parked.length)}
+        />
         {bot.parked.map((r) => (
           <MRow
+            detailColor="secondaryInk"
             key={r.id}
             title={r.title}
             subtitle={gt`Resumes ${{ time: new Date(r.resume).toLocaleString() }}`}
@@ -105,10 +122,11 @@ function HealthRows({
         ))}
       </MSection>
       {bot.suggestions.length > 0 && (
-        <MSection header={gt`Suggestions`}>
+        <MSection captionInk={MatterColors.secondaryInk} header={gt`Suggestions`}>
           {bot.suggestions.map((s) =>
             s.kind === "routine" ? (
               <MRow
+                detailColor="secondaryInk"
                 key={s.id}
                 title={gt`Review paused routine`}
                 subtitle={s.title}
@@ -121,14 +139,15 @@ function HealthRows({
               />
             ) : (
               <MRow
+                detailColor="secondaryInk"
                 key="cap"
                 title={gt`Raise the daily cap`}
-                subtitle={gt`Allow one more turn per day`}
+                subtitle={gt`${{ name: bot.name }} reached its daily cap of ${{ cap: cap ?? 0 }} turns.`}
                 onPress={() => {
                   if (cap === null) return;
                   Dialog.confirm({
                     title: gt`Raise the daily cap?`,
-                    message: gt`Allow ${{ name: bot.name }} up to ${{ count: cap + 1 }} turns per day.`,
+                    message: gt`Raise the daily cap for ${{ name: bot.name }} from ${{ cap }} to ${{ next: cap + 1 }} turns?`,
                     cancelText: gt`Cancel`,
                     confirmText: gt`Raise Cap`,
                     onConfirm: () =>

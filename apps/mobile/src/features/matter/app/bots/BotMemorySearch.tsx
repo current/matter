@@ -3,8 +3,9 @@ import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
-import { TextInput } from "react-native";
+import { useDebouncedValue } from "../../../../state/queries";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, TextInput } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { matterBotsActions } from "../api/matterBots";
 import { MSection, MRow } from "../ui/MList";
@@ -26,18 +27,41 @@ export function BotMemorySearch({
   const gt = useGT();
   const openChat = useOpenLinkedChat();
   const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState("");
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const normalized = draft.trim();
+  const query = useDebouncedValue(normalized, 220);
+  const [attempt, setAttempt] = useState(0);
   const hits = useBotRequest(
     () => matterBotsActions.recall(environmentId, botId, query),
     Boolean(query),
-    JSON.stringify([botId, query]),
+    JSON.stringify([environmentId, botId, query, attempt]),
   );
+  const current = normalized && normalized === query;
+  const status = !normalized
+    ? ""
+    : !current
+      ? gt`Searching…`
+      : hits.error
+        ? describeBotError(hits.error, gt)
+        : hits.value
+          ? hits.value.length
+            ? gt`Found ${{ count: hits.value.length }} entries`
+            : gt`No matching entries`
+          : gt`Searching…`;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announce the remote search to VoiceOver even when focus stays in the field
+  useEffect(() => {
+    if (status) AccessibilityInfo.announceForAccessibility(status);
+  }, [status]);
   const forget = (hit: MatterBotRecallHit) =>
     Dialog.confirm({
       title: gt`Forget this entry?`,
-      message: hit.source.startsWith("message/")
-        ? gt`The original message stays in its chat.`
-        : gt`This removes the line from ${{ file: hit.source }}.`,
+      message:
+        (hit.source.startsWith("message/")
+          ? gt`The original message stays in its chat.`
+          : gt`This removes the line from ${{ file: hit.source }}.`) +
+        "\n\n“" +
+        hit.snippet +
+        "”",
       destructive: true,
       confirmText: gt`Forget`,
       cancelText: gt`Cancel`,
@@ -45,34 +69,34 @@ export function BotMemorySearch({
         matterBotsActions
           .forget(environmentId, botId, hit)
           .then(() => {
-            hits.reload();
+            setAttempt((n) => n + 1);
+            input.current?.focus();
             refresh();
           })
           .catch((e) => Dialog.alert(gt`Couldn’t Forget Entry`, describeBotError(e, gt))),
     });
   return (
-    <MSection header={gt`Search memory`}>
+    <MSection captionInk={MatterColors.secondaryInk} header={gt`Search memory`}>
       <TextInput
+        ref={input}
         accessibilityLabel={gt`Search files and chats`}
         placeholder={gt`Search files and chats`}
-        placeholderTextColor={MatterColors.placeholder}
+        placeholderTextColor={MatterColors.secondaryInk}
         style={{ minHeight: 48, paddingHorizontal: 16, color: MatterColors.label, fontSize: 17 }}
         maxLength={2000}
         returnKeyType="search"
-        clearButtonMode="while-editing"
+        clearButtonMode="always"
         value={draft}
-        onChangeText={(v) => {
-          setDraft(v);
-          if (!v) setQuery("");
-        }}
-        onSubmitEditing={() => setQuery(draft.trim())}
+        onChangeText={setDraft}
+        onSubmitEditing={() => setAttempt((n) => n + 1)}
       />
-      {query ? (
+      {current ? (
         hits.value ? (
           hits.value.length ? (
             hits.value.map((hit) => (
               <MRow
                 key={hit.source + ":" + hit.part}
+                detailColor="secondaryInk"
                 title={hit.snippet}
                 subtitle={hit.source.startsWith("message/") ? gt`Chat message` : hit.source}
                 onPress={() => {
@@ -85,6 +109,7 @@ export function BotMemorySearch({
                     variant="plain"
                     size="small"
                     title={gt`Forget`}
+                    accessibilityLabel={gt`Forget “${{ passage: hit.snippet }}”`}
                     onPress={() => forget(hit)}
                   />
                 }
@@ -93,8 +118,15 @@ export function BotMemorySearch({
           ) : (
             <MRow title={gt`No matching entries`} />
           )
+        ) : hits.error ? (
+          <MRow
+            detailColor="secondaryInk"
+            title={gt`Retry`}
+            subtitle={status}
+            onPress={() => setAttempt((n) => n + 1)}
+          />
         ) : (
-          <MRow title={hits.error ? describeBotError(hits.error, gt) : gt`Searching…`} />
+          <MRow title={status} />
         )
       ) : null}
     </MSection>
