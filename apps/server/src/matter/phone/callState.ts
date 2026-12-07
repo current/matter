@@ -58,10 +58,11 @@ export function fallbackOutcome(input: {
   readonly providerStatus: string | null;
   readonly answered: boolean;
   readonly tookOver: boolean;
+  /** The user ended it from Matter: a cancel before an answer, otherwise still "partial". */
   readonly hungUp: boolean;
 }): PhoneCallOutcome {
   if (input.tookOver) return "taken-over";
-  if (input.hungUp) return input.answered ? "user-hung-up" : "canceled";
+  if (input.hungUp && !input.answered) return "canceled";
   if (input.providerStatus === "busy") return "busy";
   if (input.providerStatus === "no-answer" || (!input.answered && input.status === "completed"))
     return "no-answer";
@@ -90,7 +91,3 @@ export function transferStateFor(status: string): Exclude<PhoneTransferState, "r
       return null;
   }
 }
-
-/** A transfer settles once: the leg's later statuses (its end) don't undo an answer. */
-export const nextTransferState = (current: PhoneTransferState, status: string) =>
-  current === "ringing" ? (transferStateFor(status) ?? current) : current;

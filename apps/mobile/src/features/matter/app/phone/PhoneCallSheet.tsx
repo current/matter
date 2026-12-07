@@ -158,6 +158,9 @@ function LiveBarSubtitle(props: { readonly call: MachineCall["call"] }) {
 
 function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean }) {
   const gt = useGT();
+  // The section labels and the called number are small text on the page's grey: the quiet ink
+  // holds 4.5:1 there, where `secondaryLabel` is 3.3:1 in light.
+  const captionInk = useComposerQuietInk();
   const insets = useSafeAreaInsets();
   // A sheet's bar gives no height to read; its inline bar is the system's 56pt.
   const barHeight = use(HeaderHeightContext) ?? insets.top + SHEET_BAR_HEIGHT;
@@ -249,6 +252,7 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
           </MSection>
         )}
         <MSection
+          captionInk={captionInk}
           header={gt({ context: "what a phone call is for" })`Purpose`}
           footer={onLine ? formatPhoneNumber(call.to) : undefined}
         >
@@ -257,7 +261,10 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
           </View>
         </MSection>
         {!onLine && call.hasRecording ? (
-          <MSection header={gt({ context: "a phone call's audio recording" })`Recording`}>
+          <MSection
+            captionInk={captionInk}
+            header={gt({ context: "a phone call's audio recording" })`Recording`}
+          >
             <CallRecording
               environmentId={environmentId}
               callId={call.id}
@@ -266,6 +273,7 @@ function CallPage(props: { readonly entry: MachineCall; readonly reply: boolean 
           </MSection>
         ) : null}
         <MSection
+          captionInk={captionInk}
           header={
             onLine && call.status !== "taken-over"
               ? gt({ context: "a phone call's transcript, as it is spoken" })`Live Transcript`
@@ -530,8 +538,9 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
 
 /**
  * After Take Over, by what the machine heard of the user's phone: it rings (where to answer), it
- * was answered (they are on the call), or it wasn't and the call is ending. A machine that doesn't
- * report the transfer only says where to answer.
+ * picked up (which a voicemail does too, so this never says the user is on the call), or it
+ * didn't and the call is ending. A machine that doesn't report the transfer only says where to
+ * answer.
  */
 function TransferNote(props: { readonly call: MachineCall["call"] }) {
   const gt = useGT();
@@ -544,19 +553,22 @@ function TransferNote(props: { readonly call: MachineCall["call"] }) {
       ? {
           symbol: "phone.fill" as const,
           tint: MatterColors.green,
-          title: gt`You’re on the call`,
+          title: gt`Connected to your phone`,
           detail:
             number === null
-              ? gt`The assistant has left. Hang up on your phone, or here.`
-              : gt`You answered at ${{ number }} and the assistant has left. Hang up on your phone, or here.`,
+              ? gt`Your phone picked up and the assistant has left. If it went to voicemail, hang up here.`
+              : gt`${{ number }} picked up and the assistant has left. If it went to voicemail, hang up here.`,
         }
-      : standing === "not-answered"
+      : standing === "not-answered" || standing === "transfer-failed"
         ? {
-            symbol: "phone.arrow.down.left.fill" as const,
-            tint: MatterColors.orange,
+            symbol:
+              standing === "transfer-failed"
+                ? ("xmark" as const)
+                : ("phone.arrow.down.left.fill" as const),
+            tint: standing === "transfer-failed" ? MatterColors.red : MatterColors.orange,
             title:
-              props.call.transfer?.state === "failed"
-                ? gt`The transfer didn’t go through`
+              standing === "transfer-failed"
+                ? gt`Couldn’t reach your phone`
                 : gt`Your phone wasn’t answered`,
             detail: gt`The assistant had already left, so the call is ending.`,
           }

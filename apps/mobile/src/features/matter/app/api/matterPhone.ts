@@ -113,11 +113,21 @@ interface PhoneState {
   readonly calls: ReadonlyMap<string, MachineCall>;
   /** Machines with Phone Calls on. */
   readonly machines: ReadonlyArray<EnvironmentId>;
+  /** Machines that have said which add-ons they have on: only these can have Phone Calls off. */
+  readonly answered: ReadonlySet<string>;
+  /** The add-ons are still being asked for. */
+  readonly asking: boolean;
   /** Those that have answered with their calls at least once. */
   readonly loaded: ReadonlySet<string>;
 }
 
-let state: PhoneState = { calls: new Map(), machines: [], loaded: new Set() };
+let state: PhoneState = {
+  calls: new Map(),
+  machines: [],
+  answered: new Set(),
+  asking: true,
+  loaded: new Set(),
+};
 const listeners = new Set<() => void>();
 function setState(next: PhoneState) {
   state = next;
@@ -262,30 +272,44 @@ export const matterPhoneActions = {
   },
 };
 
-/** Connected machines with the Phone Calls add-on on, from `/api/mattr/addons`. */
+/**
+ * Connected machines' answer to `/api/mattr/addons`: which have the Phone Calls add-on on, which
+ * have answered at all, and whether the question is still out.
+ */
 export function useMatterPhoneMachines(reloadKey = 0) {
-  const { machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
-  return machines.filter((machine) =>
-    machine.value.addons.some(
-      (addon) => addon.manifest.id === MATTER_PHONE_ADDON_ID && addon.state.enabled,
-    ),
-  );
+  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
+  return {
+    loading,
+    answered: machines.map((machine) => machine.environmentId),
+    on: machines
+      .filter((machine) =>
+        machine.value.addons.some(
+          (addon) => addon.manifest.id === MATTER_PHONE_ADDON_ID && addon.state.enabled,
+        ),
+      )
+      .map((machine) => machine.environmentId),
+  };
 }
 
 /**
  * Keeps the calls store on the machines that place calls, while the app is in front. The shell
  * mounts it once, so every chat's call row, the live-call pill and a bot's Calls read one store.
  */
-export function useLoadMatterPhone(
-  machines: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
-) {
-  const key = machines.map((machine) => machine.environmentId).join(",");
-  const current = useEffectEvent(() => machines.map((machine) => machine.environmentId));
+export function useLoadMatterPhone(addons: ReturnType<typeof useMatterPhoneMachines>) {
+  const key = addons.on.join(",");
+  const current = useEffectEvent(() => addons.on);
+  const answeredKey = addons.answered.join(",");
+  const asking = addons.loading;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the calls store is outside React; a bot's Calls reads from it whether a machine has answered
+  useEffect(() => {
+    setState({ ...state, answered: new Set(answeredKey.split(",").filter(Boolean)), asking });
+  }, [answeredKey, asking]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds each machine's call event stream open while the app is in front
   useEffect(() => {
     const ids = current();
     const known = new Set<string>(ids);
     setState({
+      ...state,
       machines: ids,
       calls: new Map([...state.calls].filter(([, entry]) => known.has(entry.environmentId))),
       loaded: new Set([...state.loaded].filter((id) => known.has(id))),

@@ -113,7 +113,7 @@ describe("how a call reads", () => {
     expect(callStanding(taken("ringing"))).toBe("ringing-you");
     expect(callStanding(taken("answered"))).toBe("with-you");
     expect(callStanding(taken("no-answer"))).toBe("not-answered");
-    expect(callStanding(taken("failed"))).toBe("not-answered");
+    expect(callStanding(taken("failed"))).toBe("transfer-failed");
     // A machine on an older Matter doesn't say: handed over, answer unknown.
     expect(callStanding(taken())).toBe("transferred");
   });
@@ -148,8 +148,10 @@ describe("how a call reads", () => {
 
   it("files a call the user hung up as theirs, not as progress", () => {
     const hungUp = applyCallAction(call(), { type: "hangup" }, "2026-12-06T15:03:00.000Z");
-    expect(hungUp.outcome).toBe("user-hung-up");
+    // "partial" on the wire, which older clients know; `endedBy` is what says it was the user.
+    expect(hungUp).toMatchObject({ outcome: "partial", endedBy: "user" });
     expect(outcomeTone(hungUp)).toBe("gray");
+    expect(outcomeTone({ ...hungUp, endedBy: undefined })).toBe("orange");
   });
 
   it("marks a transfer nobody answered as a lost call", () => {
@@ -197,7 +199,12 @@ describe("fixture controls", () => {
 
   it("ends an answered call as hung up by the user and an unanswered one as canceled", () => {
     const ended = applyCallAction(call(), { type: "hangup" }, now);
-    expect(ended).toMatchObject({ status: "completed", endedAt: now, outcome: "user-hung-up" });
+    expect(ended).toMatchObject({
+      status: "completed",
+      endedAt: now,
+      outcome: "partial",
+      endedBy: "user",
+    });
     expect(ended.transcript.at(-1)?.text).toBe("You hung up.");
     expect(
       applyCallAction(call({ status: "ringing", answeredAt: null }), { type: "hangup" }, now),

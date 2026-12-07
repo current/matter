@@ -29,7 +29,7 @@ import {
   callColor,
   describeCallError,
   useStandingWords,
-  useTransferDetail,
+  transferDetail,
 } from "./CallParts";
 import {
   callStanding,
@@ -107,7 +107,6 @@ function CallRow(props: { readonly entry: MachineCall }) {
   const [ending, setEnding] = useState(false);
   const standing = callStanding(call);
   const asking = standing === "asking";
-  const transferDetail = useTransferDetail();
   // Once handed over, what was last said is the user's own call; the row says what to do instead.
   const detail = asking
     ? call.pendingQuestion

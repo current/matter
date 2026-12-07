@@ -5,6 +5,7 @@ import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "r
 
 import { useMachineBot } from "../api/matterBots";
 import { useMatterPhone } from "../api/matterPhone";
+import { useComposerQuietInk } from "../composer/ComposerRow";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -36,6 +37,7 @@ export function BotCallsSheet() {
   const { params } = useMatterRoute<MatterRootParamList, "BotCalls">();
   const entry = useMachineBot(params.environmentId, params.botId);
   const phone = useMatterPhone();
+  const captionInk = useComposerQuietInk();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Done is a native bar item
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -51,7 +53,9 @@ export function BotCallsSheet() {
     });
   }, [navigation, gt, tintFill]);
   const name = entry?.bot.name ?? "";
-  if (!phone.machines.some((id) => id === params.environmentId)) {
+  const on = phone.machines.some((id) => id === params.environmentId);
+  // Off is what the machine said of its add-ons, never what a slow or failed answer looks like.
+  if (!on && phone.answered.has(params.environmentId)) {
     return (
       <MGroupedScreen>
         <MEmptyState
@@ -62,7 +66,18 @@ export function BotCallsSheet() {
       </MGroupedScreen>
     );
   }
-  if (!phone.loaded.has(params.environmentId)) {
+  if (!on && !phone.asking) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="wifi.slash"
+          title={gt`Couldn’t Load Calls`}
+          description={gt`Matter couldn’t reach the machine that runs ${{ name }}. Check its connection and open Calls again.`}
+        />
+      </MGroupedScreen>
+    );
+  }
+  if (!on || !phone.loaded.has(params.environmentId)) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
@@ -83,7 +98,10 @@ export function BotCallsSheet() {
   }
   return (
     <MGroupedScreen>
-      <MSection footer={gt`${{ name }} asks for your approval in its chat before every call.`}>
+      <MSection
+        captionInk={captionInk}
+        footer={gt`${{ name }} asks for your approval in its chat before every call.`}
+      >
         {calls.map((item) => (
           <CallListRow
             key={item.call.id}

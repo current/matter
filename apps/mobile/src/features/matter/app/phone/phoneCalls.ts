@@ -1,11 +1,12 @@
 import {
   formatPhoneNumber,
+  isPhoneCallHungUpByUser,
   isPhoneCallLive,
   type PhoneCall,
   type PhoneTranscriptLine,
 } from "@t3tools/contracts";
 
-export { formatPhoneNumber };
+export { formatPhoneNumber, isPhoneCallHungUpByUser };
 
 /** A call and the machine that placed it. */
 export interface MachineCall {
@@ -75,8 +76,9 @@ export function callsForBot(
 
 /**
  * Where a call on the line stands, as the row and the sheet word it. After Take Over: the user's
- * phone rings, they are on the call, or it went unanswered and the call is ending. `transferred`
- * is a machine that doesn't report the transfer (an older Matter): handed over, answer unknown.
+ * phone rings, it picked up (the provider can't tell the user from their voicemail), it went
+ * unanswered, or it couldn't be reached; the last two mean the call is ending. `transferred` is a
+ * machine that doesn't report the transfer (an older Matter): handed over, answer unknown.
  */
 export type CallStanding =
   | "dialing"
@@ -87,7 +89,8 @@ export type CallStanding =
   | "transferred"
   | "ringing-you"
   | "with-you"
-  | "not-answered";
+  | "not-answered"
+  | "transfer-failed";
 
 export function callStanding(
   call: Pick<PhoneCall, "status" | "pendingQuestion" | "transfer">,
@@ -100,8 +103,10 @@ export function callStanding(
         return "ringing-you";
       case "answered":
         return "with-you";
-      default:
+      case "no-answer":
         return "not-answered";
+      case "failed":
+        return "transfer-failed";
     }
   }
   if (call.pendingQuestion !== null) return "asking";
@@ -144,11 +149,14 @@ export type CallOutcomeTone = "green" | "orange" | "red" | "gray";
  * A finished call's mark: it worked, it half worked, it failed, or it simply ended (nobody was
  * reached, the user hung up or took it). A transfer the user's phone never answered lost the call.
  */
-export function outcomeTone(call: Pick<PhoneCall, "outcome" | "transfer">): CallOutcomeTone {
+export function outcomeTone(
+  call: Pick<PhoneCall, "outcome" | "transfer" | "endedBy">,
+): CallOutcomeTone {
   switch (call.outcome) {
     case "success":
       return "green";
     case "partial":
+      return isPhoneCallHungUpByUser(call) ? "gray" : "orange";
     case "voicemail":
       return "orange";
     case "failed":
@@ -246,7 +254,8 @@ export function applyCallAction(call: PhoneCall, action: CallAction, now: string
             ? "taken-over"
             : call.answeredAt === null
               ? "canceled"
-              : "user-hung-up",
+              : "partial",
+        endedBy: "user",
       };
   }
 }
