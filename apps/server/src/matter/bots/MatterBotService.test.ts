@@ -2,6 +2,8 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  EnvironmentId,
+  NodeId,
   ProjectId,
   ProviderInstanceId,
   RuntimeRequestId,
@@ -20,6 +22,8 @@ import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.t
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
+import type { LinkedRequests } from "../../peer/RemoteDelegation.ts";
+import { requestWaitingIn } from "../requestWaiting.ts";
 import * as Bots from "./MatterBotService.ts";
 
 it.effect(
@@ -201,7 +205,8 @@ function familyThread(
 }
 
 it("finds what a bot waits on you for, in its main chat and the chats it owns", () => {
-  const waiting = (...family: OrchestrationV2ThreadShell[]) => Bots.botRequestWaiting(main, family);
+  const waiting = (...family: OrchestrationV2ThreadShell[]) =>
+    requestWaitingIn(main, family)?.kind ?? null;
   expect(waiting(familyThread("matter-bot-main"))).toBeNull();
   expect(waiting(familyThread("matter-bot-main", { asks: "command" }))).toBe("approval");
   expect(waiting(familyThread("matter-bot-main", { asks: "user_input" }))).toBe("question");
@@ -240,6 +245,21 @@ it("finds what a bot waits on you for, in its main chat and the chats it owns", 
       familyThread("done", { parent: "matter-bot-main", asks: "command", ended: true }),
     ),
   ).toBeNull();
+  // It names the request and the chat that asks, so Talk can show that card and no other.
+  expect(
+    requestWaitingIn(main, [
+      familyThread("matter-bot-main"),
+      familyThread("child", { parent: "matter-bot-main", asks: "user_input" }),
+    ]),
+  ).toEqual({ kind: "question", requestId: "request:child", threadId: "child" });
+  // A task delegated from another machine is held to the owned chats' rule there: once its run
+  // has ended, a request it left behind no longer asks.
+  const task = (ended: boolean) =>
+    requestWaitingIn(main, [familyThread("matter-bot-main", { asks: "command", ended })], {
+      rootIsTask: true,
+    });
+  expect(task(false)?.kind).toBe("approval");
+  expect(task(true)).toBeNull();
 });
 
 it.effect(
@@ -250,7 +270,10 @@ it.effect(
       const projectId = ProjectId.make("vm");
       let family: OrchestrationV2ThreadShell[] = [];
       // A request the bot raised after the host looked: the bot's chat refuses as it commits.
-      let raisedAsSent = false;
+      let raisedAsSent: EventSinkRequestPending | null = null;
+      // What the bot's tasks in linked environments say when read.
+      let linked: LinkedRequests = { clearedTaskIds: [], waiting: null, unreachable: null };
+      const linkedAskedFor: Array<ReadonlySet<ThreadId>> = [];
       const deps = Layer.mergeAll(
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
@@ -282,7 +305,7 @@ it.effect(
                 new OrchestratorDispatchError({
                   commandId: input.commandId,
                   commandType: "message.dispatch",
-                  cause: new EventSinkRequestPending({ kind: "approval" }),
+                  cause: raisedAsSent,
                 }),
               );
             }
@@ -325,7 +348,14 @@ it.effect(
           kind,
           createdAt: DateTime.makeUnsafe(0),
         });
-        const speak = (text: string) => bots.message(bot.id, text, "user", undefined, "voice");
+        const speak = (text: string) =>
+          bots.message(bot.id, text, "user", undefined, {
+            linkedRequests: (owned) =>
+              Effect.sync(() => {
+                linkedAskedFor.push(owned);
+                return linked;
+              }),
+          });
 
         // Nothing waits: spoken words are a message like any other.
         family = [thread(mainId, {})];
@@ -336,6 +366,11 @@ it.effect(
         family = [thread(mainId, { pendingRuntimeRequest: request("command") })];
         const refused = yield* Effect.flip(speak("yes go ahead"));
         expect([refused.reason, refused.waitingOn]).toEqual(["request_waiting", "approval"]);
+        expect(refused.request).toEqual({
+          id: "request:command",
+          environmentId: null,
+          threadId: mainId,
+        });
 
         // A question its subagent asks, which the client may not have heard of yet.
         family = [
@@ -351,17 +386,86 @@ it.effect(
         ];
         const asked = yield* Effect.flip(speak("production"));
         expect([asked.reason, asked.waitingOn]).toEqual(["request_waiting", "question"]);
+        expect(asked.request?.threadId).toBe("helper");
         expect(sent).toHaveLength(1);
+
+        // The same subagent after its run ended with the question never answered: its card is
+        // shown nowhere, so it no longer keeps spoken words from the bot.
+        family = [thread(mainId, {}), { ...family[1]!, activityRunStatus: null }];
+        expect((yield* speak("is it done")).delivery).toBe("started");
+        expect(sent).toHaveLength(2);
 
         // An approval raised between the host's look and the send: the chat refuses the words as
         // it takes them, and the host says why.
         family = [thread(mainId, {})];
-        raisedAsSent = true;
+        raisedAsSent = new EventSinkRequestPending({
+          kind: "approval",
+          requestId: RuntimeRequestId.make("request:raced"),
+          threadId: mainId,
+        });
         const raced = yield* Effect.flip(speak("go ahead"));
         expect([raced.reason, raced.waitingOn]).toEqual(["request_waiting", "approval"]);
-        expect(sent).toHaveLength(1);
-        expect(sent[0]?.refuseWhileRequestPending).toBe(true);
-        raisedAsSent = false;
+        expect(raced.request?.id).toBe("request:raced");
+        expect(sent).toHaveLength(2);
+        expect(sent[0]?.refuseWhileRequestPending).toEqual({ clearedRemoteTaskIds: [] });
+        raisedAsSent = null;
+
+        // A subagent on a linked machine asks: the host reads that machine for the bot's own
+        // chat and the chats it owns, and refuses with the chat that asks.
+        const there = {
+          environmentId: EnvironmentId.make("env-there"),
+          threadId: ThreadId.make("thread-there"),
+          label: "Studio",
+        };
+        family = [
+          thread(mainId, {}),
+          thread(ThreadId.make("helper"), {
+            lineage: {
+              rootThreadId: mainId,
+              parentThreadId: mainId,
+              relationshipToParent: "subagent",
+            },
+          }),
+        ];
+        linked = {
+          clearedTaskIds: [],
+          waiting: {
+            ...there,
+            kind: "question",
+            requestId: "request:there",
+            askingThreadId: ThreadId.make("thread-there-sub"),
+          },
+          unreachable: null,
+        };
+        const far = yield* Effect.flip(speak("ship it"));
+        expect([far.reason, far.waitingOn]).toEqual(["request_waiting", "question"]);
+        expect(far.request).toEqual({
+          id: "request:there",
+          environmentId: "env-there",
+          threadId: "thread-there-sub",
+          label: "Studio",
+        });
+        expect([...linkedAskedFor.at(-1)!]).toEqual([mainId, "helper"]);
+
+        // That machine does not answer: whether it asks is unknown, so the words are kept back.
+        linked = { clearedTaskIds: [], waiting: null, unreachable: there };
+        const unknown = yield* Effect.flip(speak("ship it"));
+        expect([unknown.reason, unknown.waitingOn]).toEqual(["request_unknown", undefined]);
+        expect(unknown.request).toEqual({ id: null, ...there });
+        expect(sent).toHaveLength(2);
+
+        // Read as waiting on nothing: the words go, naming the tasks that were read, and a task
+        // delegated there since (unread) still refuses them as they commit.
+        linked = { clearedTaskIds: [NodeId.make("task-there")], waiting: null, unreachable: null };
+        expect((yield* speak("ship it")).delivery).toBe("started");
+        expect(sent[2]?.refuseWhileRequestPending).toEqual({
+          clearedRemoteTaskIds: ["task-there"],
+        });
+        raisedAsSent = new EventSinkRequestPending({ kind: "unverified" });
+        expect((yield* Effect.flip(speak("and deploy"))).reason).toBe("request_unknown");
+        raisedAsSent = null;
+        linked = { clearedTaskIds: [], waiting: null, unreachable: null };
+        family = [thread(mainId, {})];
 
         // A client that says nothing of how the words came (typed, or an older build) still sends.
         expect((yield* bots.message(bot.id, "typed while it waits", "user")).delivery).toBe(
@@ -369,9 +473,11 @@ it.effect(
         );
         expect(sent.map((input) => input.text)).toEqual([
           "how is the build",
+          "is it done",
+          "ship it",
           "typed while it waits",
         ]);
-        expect(sent[1]?.refuseWhileRequestPending).toBeUndefined();
+        expect(sent[3]?.refuseWhileRequestPending).toBeUndefined();
       }).pipe(Effect.provide(services));
     }),
 );

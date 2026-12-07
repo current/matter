@@ -1,4 +1,4 @@
-import { getVoiceAssistantState, talkWaitingRequestId } from "../voiceAssistantStore";
+import { getVoiceAssistantState, talkWaitingRequest } from "../voiceAssistantStore";
 import { voiceThreadRelay } from "../voiceThreadRelay";
 
 /** The chat as Show sees it: what it renders now, and how to move it. */
@@ -15,6 +15,8 @@ export interface RequestCardChat<Card> {
   readonly reveal: (card: Card) => void;
   /** Calls back whenever the chat scrolls or renders something, until the returned cleanup runs. */
   readonly watch: (onChange: () => void) => () => void;
+  /** The chat never rendered the card: goes to where it can be answered, if that is elsewhere. */
+  readonly missing: () => void;
 }
 
 /** How long Show waits for the chat to bring the card on screen. */
@@ -27,7 +29,8 @@ export const SHOW_REQUEST_CARD_REST_MS = 400;
 /**
  * Shows the card that waits on you. Far away the chat may not render it, and its place is a guess
  * until the rows between are measured: Show sends the chat to its end and reveals the card once it
- * is on screen and the chat rests, going there itself where the chat stops short. Returns a cancel.
+ * is on screen and the chat rests, going there itself where the chat stops short. A card the chat
+ * never renders is `missing`; no other card stands in for it. Returns a cancel.
  */
 export function showRequestCard<Card>(
   chat: RequestCardChat<Card>,
@@ -40,6 +43,7 @@ export function showRequestCard<Card>(
   const revealNow = () => {
     const card = chat.findCard();
     if (card !== null) chat.reveal(card);
+    return card !== null;
   };
   if (shown() !== null) {
     revealNow();
@@ -57,10 +61,10 @@ export function showRequestCard<Card>(
     unwatch?.();
     unwatch = null;
   };
-  // Out of time: whatever card there is gets revealed from where the chat stands.
+  // Out of time: the card, if it rendered, is revealed from where the chat stands.
   const deadline = setTimeout(() => {
     stop();
-    revealNow();
+    if (!revealNow()) chat.missing();
   }, waitMs);
   const awaitRest = () => {
     if (rest !== null) clearTimeout(rest);
@@ -92,23 +96,18 @@ export function showRequestCard<Card>(
  * The chat `chat()` finds (none while it isn't there yet): a chat left open under this page stays
  * mounted, and its cards are not it.
  */
-const chatIn = (chat: () => ParentNode | null): RequestCardChat<HTMLElement> => ({
-  // The request Talk names, wherever the chat shows it (a subagent's in its own card or the
-  // Whisper Pill); else the last one waiting, as an answered one further up the chat is history.
+const chatIn = (
+  chat: () => ParentNode | null,
+  missing: () => void,
+): RequestCardChat<HTMLElement> => ({
+  missing,
+  // Only the request Talk names, wherever the chat shows it: a subagent's in its own card or the
+  // Whisper Pill, a question in the composer. Until the app has loaded it there is no card yet.
   findCard: () => {
-    const root = chat();
-    const id = talkWaitingRequestId();
-    const questions = root?.querySelector<HTMLElement>("[data-matter-questions]") ?? null;
-    if (questions && getVoiceAssistantState().relayWaiting === "question") return questions;
-    return (
-      (id ? root?.querySelector<HTMLElement>(`[data-request-id="${CSS.escape(id)}"]`) : null) ??
-      [
-        ...(root?.querySelectorAll<HTMLElement>(
-          "[data-pending-approval], [data-matter-child-approval], [data-matter-live-line][data-request-id]",
-        ) ?? []),
-      ].at(-1) ??
-      questions
-    );
+    const id = talkWaitingRequest()?.id;
+    return id
+      ? (chat()?.querySelector<HTMLElement>(`[data-request-id="${CSS.escape(id)}"]`) ?? null)
+      : null;
   },
   onScreen: (card) => {
     const rect = card.getBoundingClientRect();
@@ -156,25 +155,39 @@ const chatIn = (chat: () => ParentNode | null): RequestCardChat<HTMLElement> => 
 let cancelPending: (() => void) | null = null;
 
 /**
- * Shows the card that waits on you in the chat `orb` stands in: its approval row, else its
- * questions.
+ * Shows the card of the request Talk's line is about, in the chat `orb` stands in. Where that
+ * chat doesn't show it (a subagent's it never renders, or one on a linked machine), `openThread`
+ * opens the chat that asks instead.
  */
-export function showPendingRequestCard(orb: Element | null): void {
+export function showPendingRequestCard(
+  orb: Element | null,
+  openThread: (thread: { readonly environmentId: string; readonly threadId: string }) => void,
+): void {
   // A second Show replaces the wait of the first.
   cancelPending?.();
+  cancelPending = null;
+  const { sessionOpen, scopedThread } = getVoiceAssistantState();
   const inChat = orb?.closest("[data-chat-canvas]") ?? null;
+  const chat = chatIn(
+    () =>
+      inChat ??
+      document.querySelector("[data-voice-chat-orb]")?.closest("[data-chat-canvas]") ??
+      null,
+    () => {
+      const asker = talkWaitingRequest()?.asker;
+      if (asker) openThread(asker);
+    },
+  );
+  // A request on another machine has no card in this chat to wait for.
+  const asker = talkWaitingRequest()?.asker;
+  if (asker && asker.environmentId !== scopedThread?.environmentId && chat.findCard() === null) {
+    openThread(asker);
+    return;
+  }
   if (!inChat) {
     // Away from Talk's chat (another tab of the bot's page), Show opens it and finds the card there
     // once the orb stands in it, never in another chat left mounted underneath.
-    const { sessionOpen, scopedThread } = getVoiceAssistantState();
     voiceThreadRelay(sessionOpen ? scopedThread : null)?.openChat();
   }
-  cancelPending = showRequestCard(
-    chatIn(
-      () =>
-        inChat ??
-        document.querySelector("[data-voice-chat-orb]")?.closest("[data-chat-canvas]") ??
-        null,
-    ),
-  );
+  cancelPending = showRequestCard(chat);
 }

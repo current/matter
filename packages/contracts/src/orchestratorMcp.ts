@@ -492,6 +492,20 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   runCount: NonNegativeInt,
   itemCount: NonNegativeInt,
   pendingRequestCount: NonNegativeInt,
+  /**
+   * For a task delegated from a linked environment: what it, or a chat it owns, waits on the
+   * user for right now (null for nothing), so the delegating side can keep spoken words from a
+   * bot whose task asks here. Absent on other threads and from environments that predate it.
+   */
+  requestWaiting: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        kind: Schema.Literals(["approval", "question"]),
+        requestId: RuntimeRequestId,
+        threadId: ThreadId,
+      }),
+    ),
+  ),
   archived: Schema.Boolean,
   settled: Schema.Boolean,
   settledAt: Schema.NullOr(IsoDateTime),

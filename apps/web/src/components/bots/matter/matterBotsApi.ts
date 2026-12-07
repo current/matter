@@ -1,12 +1,14 @@
-import type {
-  MatterBotCreateRequest,
-  MatterBotMemoryFile,
-  MatterBotMessageResult,
-  MatterBotUpdateRequest,
-  MatterBotWithActivity,
-  MatterBot,
+import {
+  MatterBotVoiceRefusal,
+  type MatterBotCreateRequest,
+  type MatterBotMemoryFile,
+  type MatterBotMessageResult,
+  type MatterBotUpdateRequest,
+  type MatterBotWithActivity,
+  type MatterBot,
 } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
@@ -72,13 +74,12 @@ export function isMatterBotRepliesWaiting(error: unknown): boolean {
   return isMatterApiError(error) && error.code === "replies_waiting";
 }
 
-/**
- * What the bot waits on, when its host refused spoken words because a request waits there; null
- * for any other error.
- */
-export function matterBotRequestWaiting(error: unknown): "approval" | "question" | null {
-  if (!isMatterApiError(error) || error.code !== "request_waiting") return null;
-  return error.detail === "question" ? "question" : "approval";
+const voiceRefusal = Schema.decodeUnknownOption(MatterBotVoiceRefusal);
+
+/** Why the bot's host kept spoken words out; null for any other error. */
+export function matterBotVoiceRefusal(error: unknown): MatterBotVoiceRefusal | null {
+  if (!isMatterApiError(error)) return null;
+  return Option.getOrNull(voiceRefusal(error.body));
 }
 
 export function matterBotErrorMessage(error: unknown): string {

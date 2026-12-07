@@ -21,6 +21,7 @@ import {
   readJson,
   readQuery,
 } from "../../bots/matterHttp.ts";
+import { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
 import * as Scheduled from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
@@ -34,6 +35,7 @@ export const layer = Layer.unwrap(
     const rooms = yield* bots.rooms;
     const store = yield* Store.MatterBotStore;
     const tasks = yield* Scheduled.ScheduledTaskService;
+    const remoteDelegation = yield* RemoteDelegation;
     const route = <R>(
       method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
       suffix: string,
@@ -55,7 +57,11 @@ export const layer = Layer.unwrap(
               MatterBotError: (e) =>
                 Effect.succeed(
                   json(
-                    { error: e.reason, ...(e.waitingOn ? { detail: e.waitingOn } : {}) },
+                    {
+                      error: e.reason,
+                      ...(e.waitingOn ? { detail: e.waitingOn } : {}),
+                      ...(e.request ? { request: e.request } : {}),
+                    },
                     {
                       disabled: 404,
                       not_found: 404,
@@ -68,6 +74,7 @@ export const layer = Layer.unwrap(
                       storage: 500,
                       thread: 409,
                       request_waiting: 409,
+                      request_unknown: 409,
                     }[e.reason],
                   ),
                 ),
@@ -104,7 +111,17 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* body(MatterBotMessageRequest);
           return input
-            ? json(yield* bots.message(id, input.text, "user", input.clientNonce, input.source))
+            ? json(
+                yield* bots.message(
+                  id,
+                  input.text,
+                  "user",
+                  input.clientNonce,
+                  input.source === "voice"
+                    ? { linkedRequests: remoteDelegation.requestsWaiting }
+                    : undefined,
+                ),
+              )
             : INVALID_REQUEST;
         }),
       ),

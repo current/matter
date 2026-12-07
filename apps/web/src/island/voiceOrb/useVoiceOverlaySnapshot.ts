@@ -205,7 +205,15 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
         void navigate({ to: "/settings/voice" });
         return;
       case "show-request":
-        showPendingRequestCard(orb);
+        showPendingRequestCard(orb, (thread) => {
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: {
+              environmentId: EnvironmentId.make(thread.environmentId),
+              threadId: ThreadId.make(thread.threadId),
+            },
+          });
+        });
         return;
       case "review-approval": {
         const approval = view.approval;

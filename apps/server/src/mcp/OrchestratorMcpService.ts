@@ -158,6 +158,7 @@ import {
   withMatterDelegationRanks,
 } from "../matter/delegation/matterDelegationPolicy.ts";
 import * as MatterDelegationQueue from "../matter/delegation/matterDelegationQueueHooks.ts";
+import { requestWaitingIn } from "../matter/requestWaiting.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -3955,7 +3956,7 @@ const make = Effect.gen(function* () {
         { concurrency: 1 },
       );
       const messagesByThreadId = new Map(sourceMessages);
-      const thread = threadDetail(
+      let thread = threadDetail(
         scope,
         target,
         runCount,
@@ -3970,6 +3971,17 @@ const make = Effect.gen(function* () {
         .toSorted((left, right) => right.ordinal - left.ordinal)
         .slice(0, runLimit)
         .map((run) => threadRun(target, run));
+      // A task delegated from a linked environment: its delegator asks whether it waits on the
+      // user (a bot's Talk keeps spoken words from the bot meanwhile), by the one rule for that.
+      if (shell.delegatedFrom != null) {
+        const family = yield* Effect.flatten(
+          threadManagement.readShellSnapshot({ familyOf: input.threadId }),
+        ).pipe(Effect.mapError(threadManagementFailure));
+        thread = {
+          ...thread,
+          requestWaiting: requestWaitingIn(input.threadId, family.threads, { rootIsTask: true }),
+        };
+      }
       const { items, start } = timelineItemsWithinBudget(
         {
           thread,

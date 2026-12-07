@@ -93,8 +93,9 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
    * What a bot's Talk leaves on the orb's line after it spoke it: the reply was code, the run
    * ended with no answer to read out (`missing`, or `stopped` when it failed or was interrupted),
    * or the bot is still working past the wait. Stays a moment, or (`timeout`) until that run ends.
+   * `unreachable`: words were kept back because a machine the bot has work on did not answer.
    */
-  readonly relayNotice: "code" | "missing" | "stopped" | "timeout" | null;
+  readonly relayNotice: "code" | "missing" | "stopped" | "timeout" | "unreachable" | null;
 }
 
 export interface VoiceAssistantHostBridge {
@@ -466,12 +467,15 @@ let activeTurnCounter = 0;
 let activeTurnRunning = false;
 let activeBriefingRunning = false;
 let userSpeaking = false;
-/** What Talk's bot waits on you for now: its chat's live requests, or what its run last said. */
+/**
+ * What Talk's bot waits on you for now, as this app shows it: its chat's live requests, or what
+ * its run last said.
+ */
 function talkWaiting(relay: VoiceThreadRelay): VoiceRelayRequest | null {
   const live = relay.waiting();
   if (live) return live;
   return state.relayStatus === "approval" || state.relayStatus === "question"
-    ? { kind: state.relayStatus, id: null }
+    ? { kind: state.relayStatus, id: null, asker: null }
     : null;
 }
 
@@ -494,6 +498,16 @@ let talkScopeKey: string | null = null;
 let talkWaitKnown: VoiceRelayRequest | null = null;
 /** A new request came in, or words were said to one, and its line is still to be said. */
 let talkLineOwed = false;
+/** Words were kept back because the bot's host could not check a linked machine: say so once. */
+let talkUnreachableOwed = false;
+/**
+ * A request on a linked machine, which only the bot's host knows of (it refused words for it):
+ * this app can't see it clear, so it stands until the host takes words again or an answer lands.
+ */
+let talkLinkedWait: VoiceRelayRequest | null = null;
+/** The request ids this app shows waiting, and those it saw stop waiting. */
+let talkShownIds = new Set<string>();
+let talkResolvedIds = new Set<string>();
 /** Requests whose line Talk owed or said, by id: one back on top after a newer one is no news. */
 let talkAnnounced = new Set<string>();
 /** The request whose line is being said; the line stops if that request stops waiting. */
@@ -511,6 +525,17 @@ function talkCardWasUp(from: number, to: number): boolean {
   return talkWaitSpans.some((span) => span.from <= to && (span.to === null || span.to >= from));
 }
 
+function resetTalkRequests(): void {
+  talkWaitKnown = null;
+  talkLineOwed = false;
+  talkUnreachableOwed = false;
+  talkLinkedWait = null;
+  talkShownIds = new Set();
+  talkResolvedIds = new Set();
+  talkWaitSpans = [];
+  talkAnnounced = new Set();
+}
+
 /** Follows the relay of the chat Talk is open in, for as long as it is open there. */
 function syncTalkWatch(): void {
   const scope = state.sessionOpen ? state.scopedThread : null;
@@ -518,10 +543,7 @@ function syncTalkWatch(): void {
   const relay = talkRelay();
   if (key !== talkScopeKey) {
     talkScopeKey = key;
-    talkWaitKnown = null;
-    talkLineOwed = false;
-    talkWaitSpans = [];
-    talkAnnounced = new Set();
+    resetTalkRequests();
   }
   // The chat's relay registering again (its page re-rendered, its voice changed) keeps what Talk
   // knew of its requests.
@@ -536,21 +558,34 @@ function syncTalkWatch(): void {
 /** Notes what Talk's chat waits on now; a request new since the last look owes its line. */
 function syncTalkWaiting(): void {
   // Between one relay of the chat and the next, nothing is known to change.
-  const now = talkWatch ? talkWaiting(talkWatch.relay) : null;
+  const shown = talkWatch ? talkWaiting(talkWatch.relay) : null;
+  if (talkWatch) {
+    const ids = new Set(talkWatch.relay.waitingIds());
+    for (const id of talkShownIds) if (!ids.has(id)) talkResolvedIds.add(id);
+    talkShownIds = ids;
+    if (talkLinkedWait?.id != null && talkResolvedIds.has(talkLinkedWait.id)) talkLinkedWait = null;
+  }
+  // What this app shows comes first: its card is here to answer.
+  const now = shown ?? talkLinkedWait;
+  const cleared = state.relayWaiting !== null && now === null;
   if (state.relayWaiting !== (now?.kind ?? null)) emit({ relayWaiting: now?.kind ?? null });
   if (!talkWatch) return;
+  // A card was up only while this app showed one.
   const span = talkWaitSpans.at(-1);
-  if (now === null) {
+  if (shown === null) {
     if (span?.to === null) span.to = Date.now();
+  } else if (!span || span.to !== null) {
+    talkWaitSpans = [
+      ...talkWaitSpans.slice(1 - TALK_WAIT_SPANS_KEPT),
+      { from: Date.now(), to: null },
+    ];
+  }
+  if (now === null) {
     talkWaitKnown = null;
     talkLineOwed = false;
+    // The bot works again: its silence counts from here.
+    if (cleared) armRelayUpdate(RELAY_UPDATE_MS);
   } else {
-    if (!span || span.to !== null) {
-      talkWaitSpans = [
-        ...talkWaitSpans.slice(1 - TALK_WAIT_SPANS_KEPT),
-        { from: Date.now(), to: null },
-      ];
-    }
     if (talkRequestIsNews(now)) talkLineOwed = true;
     if (now.id !== null) talkAnnounced.add(now.id);
     talkWaitKnown = now;
@@ -580,9 +615,9 @@ function sameTalkRequest(line: VoiceRelayRequest, now: VoiceRelayRequest | null)
   return now !== null && now.kind === line.kind && (line.id === null || now.id === line.id);
 }
 
-/** The id of the request Talk's line is about, once the app has loaded it. */
-export function talkWaitingRequestId(): string | null {
-  return talkWaitKnown?.id ?? null;
+/** The request Talk's line is about; its id is null until the app has loaded it. */
+export function talkWaitingRequest(): VoiceRelayRequest | null {
+  return talkWaitKnown;
 }
 
 /** Whether Talk can speak now: its microphone isn't opening, and nothing else is heard or said. */
@@ -604,14 +639,20 @@ function canSpeakTalkLine(): boolean {
  */
 async function sayOwedTalkLine(): Promise<void> {
   const relay = talkWatch?.relay;
-  if (!talkLineOwed || !relay || !canSpeakTalkLine()) return;
-  talkLineOwed = false;
-  const now = talkWaiting(relay) ?? talkWaitKnown;
-  if (!now) return;
+  if (!(talkLineOwed || talkUnreachableOwed) || !relay || !canSpeakTalkLine()) return;
+  // Why the last words were kept back is said first; a card's line follows on the next turn.
+  const unreachable = talkUnreachableOwed;
+  talkUnreachableOwed = false;
+  if (!unreachable) talkLineOwed = false;
+  const now = unreachable ? null : (talkWaiting(relay) ?? talkWaitKnown);
+  if (!unreachable && !now) return;
   activeBriefingRunning = true;
   talkLineFor = now;
   try {
-    await speakForRelay(relay, talkWaitLine(now.kind, relay.name));
+    await speakForRelay(
+      relay,
+      now ? talkWaitLine(now.kind, relay.name) : relayNoticeText("unreachable", relay.name),
+    );
   } finally {
     talkLineFor = null;
     activeBriefingRunning = false;
@@ -634,6 +675,9 @@ let turnStreamUnsupported = false;
 // approvals, briefings and new words can be heard meanwhile.
 let relayWatch: AbortController | null = null;
 let relayUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+// The wait whose bot has yet to be said to be still working, and the relay that says it.
+let relayUpdateFor: { readonly watch: AbortController; readonly relay: VoiceThreadRelay } | null =
+  null;
 // The run a timed-out wait still follows, to take its notice down when the answer lands.
 let relayNoticeWatch: AbortController | null = null;
 // A bot's Talk cues "ready" once the microphone is live, not when the session opens.
@@ -1387,7 +1431,7 @@ function sortBriefingQueue(): void {
 
 async function drainBriefingQueue(): Promise<void> {
   // In a bot's Talk, the line that a card waits goes before any briefing.
-  if (talkLineOwed) {
+  if (talkLineOwed || talkUnreachableOwed) {
     if (canSpeakTalkLine()) void sayOwedTalkLine();
     return;
   }
@@ -2441,7 +2485,7 @@ export async function submitVoiceAssistantUtterance(
       keepUnsentWords(utterance);
       // Words said to a waiting card get its line once more, by the one path its line takes.
       if (waiting) {
-        talkWaitKnown ??= { kind: waiting, id: null };
+        talkWaitKnown ??= { kind: waiting, id: null, asker: null };
         talkLineOwed = true;
       }
       emit({ phase: idlePhaseForMode(), statusLabel: null });
@@ -2613,12 +2657,41 @@ export function speechSections(
 function endRelayWatch(): void {
   if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
   relayUpdateTimer = null;
+  relayUpdateFor = null;
   relayWatch?.abort();
   relayWatch = null;
 }
 
+/**
+ * Says once that the bot is still working, after `delay` of its silence. While a request waits
+ * on you, in its chat or under it, the bot isn't working: the update holds until that clears.
+ */
+function armRelayUpdate(delay: number): void {
+  if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
+  relayUpdateTimer = null;
+  const update = relayUpdateFor;
+  if (update === null || relayWatch !== update.watch) return;
+  relayUpdateTimer = setTimeout(() => {
+    relayUpdateTimer = null;
+    if (relayUpdateFor !== update || relayWatch !== update.watch) return;
+    // Waiting on you, or done and its answer on the way: `syncTalkWaiting` and the bot's progress
+    // arm it again once the bot works on.
+    if (state.relayStatus !== "working" || state.relayWaiting !== null) return;
+    // Something else is being said: the update waits its turn instead of being lost.
+    if (state.speaking || userSpeaking || activeTurnRunning || activeBriefingRunning) {
+      armRelayUpdate(RELAY_UPDATE_RETRY_MS);
+      return;
+    }
+    relayUpdateFor = null;
+    void speakForRelay(update.relay, m(msg("Still working on it.")));
+  }, delay);
+}
+
 function setRelayProgress(progress: VoiceRelayProgress): void {
+  const resumed = progress === "working" && state.relayStatus !== "working";
   emit({ relayStatus: progress });
+  // Back at work after it waited on you: its silence counts from here.
+  if (resumed) armRelayUpdate(RELAY_UPDATE_MS);
   // Between other speech, the orb follows the bot: thinking while it works, listening for you.
   if (!state.speaking && !activeTurnRunning && !activeBriefingRunning) {
     if (state.phase === "thinking" || state.phase === "listening" || state.phase === "idle") {
@@ -2641,6 +2714,10 @@ export function relayNoticeText(
       return m(msg`${{ name }} stopped before answering. Check the chat.`);
     case "timeout":
       return m(msg`Still working. ${{ name }}'s answer will appear in the chat.`);
+    case "unreachable":
+      return m(
+        msg`Not sent. ${{ name }} has work on a machine that isn't answering. Type instead.`,
+      );
   }
 }
 
@@ -2711,8 +2788,24 @@ async function submitRelayedUtterance(
     if (talkScopeKey !== scope) return null;
     keepUnsentWords(utterance);
     if (isCurrent()) emit({ relayStatus: null, phase: idlePhaseForMode() });
-    talkWaitKnown ??= { kind: sent.refused, id: null };
-    talkLineOwed = true;
+    const refused = sent.refused;
+    if (refused.kind === "unreachable") {
+      setRelayNotice("unreachable");
+      talkUnreachableOwed = true;
+    } else if (refused.id !== null && talkResolvedIds.has(refused.id)) {
+      // The host answered before it heard what this app saw since: that request was decided on
+      // its card. Its line would send you to a card that is gone.
+    } else {
+      if (refused.id !== null) talkAnnounced.add(refused.id);
+      talkLineOwed = true;
+      if (
+        refused.asker !== null &&
+        refused.asker.environmentId !== state.scopedThread?.environmentId
+      ) {
+        talkLinkedWait = refused;
+        syncTalkWaiting();
+      } else talkWaitKnown ??= refused;
+    }
     void drainBriefingQueue();
     return null;
   }
@@ -2722,22 +2815,16 @@ async function submitRelayedUtterance(
     return null;
   }
   appendTurn({ role: "user", text: utterance, relayed: true });
+  // The host took the words, so nothing waits on a linked machine any more.
+  if (talkLinkedWait !== null) {
+    talkLinkedWait = null;
+    syncTalkWaiting();
+  }
   // Sent: the turn is over, and the wait runs on beside whatever is said next.
   relayWatch = controller;
+  relayUpdateFor = { watch: controller, relay };
   if (early !== null) setRelayProgress(early);
-  const update = (delay: number) => {
-    relayUpdateTimer = setTimeout(() => {
-      relayUpdateTimer = null;
-      if (relayWatch !== controller || state.relayStatus !== "working") return;
-      // Something else is being said: the update waits its turn instead of being lost.
-      if (state.speaking || userSpeaking || activeTurnRunning || activeBriefingRunning) {
-        update(RELAY_UPDATE_RETRY_MS);
-        return;
-      }
-      void speakForRelay(relay, m(msg("Still working on it.")));
-    }, delay);
-  };
-  update(RELAY_UPDATE_MS);
+  armRelayUpdate(RELAY_UPDATE_MS);
   void finishRelayWatch(relay, outcome, controller);
   void drainBriefingQueue();
   return {
@@ -2760,7 +2847,10 @@ async function finishRelayWatch(
   if (result === null || relayWatch !== controller || controller.signal.aborted) return;
   if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
   relayUpdateTimer = null;
+  relayUpdateFor = null;
   relayWatch = null;
+  // Its run came to an end, so it waits on nothing: not on a linked machine either.
+  if (result.kind !== "timeout") talkLinkedWait = null;
   emit({ relayStatus: null });
   // The answer outranks a briefing still playing; new words or End stop it in turn.
   if (activeBriefingRunning) activeAbortController?.abort();
@@ -2780,6 +2870,8 @@ async function finishRelayWatch(
       void result.settled.then(() => {
         if (relayNoticeWatch === controller) setRelayNotice(null);
       });
+      // While a request waits on you its line stands: "still working" would say otherwise.
+      if (state.relayWaiting !== null) return;
       await speakForRelay(relay, relayNoticeText("timeout", relay.name));
       return;
     }
@@ -2864,11 +2956,9 @@ export function resetVoiceAssistantStoreForTests(): void {
   talkWatch?.off();
   talkWatch = null;
   talkScopeKey = null;
-  talkWaitKnown = null;
-  talkLineOwed = false;
+  resetTalkRequests();
   talkLineFor = null;
-  talkWaitSpans = [];
-  talkAnnounced = new Set();
+  relayUpdateFor = null;
   hostBridge = null;
   if (ttsPlayer) {
     ttsPlayer.stop();

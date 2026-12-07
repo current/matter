@@ -8,6 +8,7 @@ import {
   botChatActivity,
   botTalkBaseline,
   botTalkProgress,
+  botTalkRefusal,
   botTalkReply,
   botTalkWaiting,
   type BotTalkRuns,
@@ -82,7 +83,7 @@ describe("botTalkWaiting", () => {
         questions: [at("ask", "2026-12-07T10:01:00Z")],
         summary: ["approval"],
       }),
-    ).toEqual({ kind: "approval", id: "child" });
+    ).toMatchObject({ kind: "approval", id: "child" });
     // A question asked after an older approval is the one to answer now.
     expect(
       botTalkWaiting({
@@ -90,14 +91,14 @@ describe("botTalkWaiting", () => {
         questions: [at("ask", "2026-12-07T10:09:00Z")],
         summary: ["approval"],
       }),
-    ).toEqual({ kind: "question", id: "ask" });
+    ).toMatchObject({ kind: "question", id: "ask" });
     expect(
       botTalkWaiting({
         approvals: [],
         questions: [at("ask", "2026-12-07T10:09:00Z")],
         summary: [],
       }),
-    ).toEqual({ kind: "question", id: "ask" });
+    ).toMatchObject({ kind: "question", id: "ask" });
     // Of the questions, the one the composer shows first: the oldest.
     expect(
       botTalkWaiting({
@@ -105,7 +106,25 @@ describe("botTalkWaiting", () => {
         questions: [at("later", "2026-12-07T10:09:00Z"), at("first", "2026-12-07T10:02:00Z")],
         summary: ["question"],
       }),
-    ).toEqual({ kind: "question", id: "first" });
+    ).toMatchObject({ kind: "question", id: "first" });
+  });
+
+  it("names the chat that asks, when it is not the bot's own", () => {
+    const asker = { environmentId: "env-1", threadId: "child-thread" } as never;
+    expect(
+      botTalkWaiting({
+        approvals: [{ ...at("child", "2026-12-07T10:05:00Z"), asker }],
+        questions: [],
+        summary: [],
+      }),
+    ).toEqual({ kind: "approval", id: "child", asker });
+    expect(
+      botTalkWaiting({
+        approvals: [at("own", "2026-12-07T10:05:00Z")],
+        questions: [],
+        summary: [],
+      }),
+    ).toEqual({ kind: "approval", id: "own", asker: null });
   });
 
   it("counts a request the summaries know of before it loads", () => {
@@ -115,7 +134,7 @@ describe("botTalkWaiting", () => {
         questions: [at("ask", "2026-12-07T10:09:00Z")],
         summary: ["approval"],
       }),
-    ).toEqual({ kind: "approval", id: null });
+    ).toMatchObject({ kind: "approval", id: null });
     // A question not loaded yet is newer than a loaded approval.
     expect(
       botTalkWaiting({
@@ -123,11 +142,67 @@ describe("botTalkWaiting", () => {
         questions: [],
         summary: ["approval", "question"],
       }),
-    ).toEqual({ kind: "question", id: null });
+    ).toMatchObject({ kind: "question", id: null });
     expect(botTalkWaiting({ approvals: [], questions: [], summary: ["question"] })).toEqual({
       kind: "question",
       id: null,
+      asker: null,
     });
+  });
+});
+
+describe("botTalkRefusal", () => {
+  const ref = { environmentId: "env-1", threadId: "bot-thread" } as never;
+  it("names the request the host refused words for, and the chat that asks", () => {
+    // The bot's own chat asks: its card is in the chat Talk is in.
+    expect(
+      botTalkRefusal(
+        {
+          error: "request_waiting",
+          detail: "question",
+          request: { id: "ask-1", environmentId: null, threadId: "bot-thread" },
+        },
+        ref,
+      ),
+    ).toEqual({ kind: "question", id: "ask-1", asker: null });
+    // A subagent on the bot's host, and one on a linked machine.
+    expect(
+      botTalkRefusal(
+        {
+          error: "request_waiting",
+          detail: "approval",
+          request: { id: "req-1", environmentId: null, threadId: "child-thread" },
+        },
+        ref,
+      ),
+    ).toEqual({
+      kind: "approval",
+      id: "req-1",
+      asker: { environmentId: "env-1", threadId: "child-thread" },
+    });
+    expect(
+      botTalkRefusal(
+        {
+          error: "request_waiting",
+          detail: "approval",
+          request: { id: null, environmentId: "env-2", threadId: "thread-there", label: "Studio" },
+        },
+        ref,
+      ),
+    ).toEqual({
+      kind: "approval",
+      id: null,
+      asker: { environmentId: "env-2", threadId: "thread-there" },
+    });
+  });
+
+  it("takes a host too old to name the request, and one that could not tell", () => {
+    expect(botTalkRefusal({ error: "request_waiting", detail: "question" }, ref)).toEqual({
+      kind: "question",
+      id: null,
+      asker: null,
+    });
+    expect(botTalkRefusal({ error: "request_unknown" }, ref)).toEqual({ kind: "unreachable" });
   });
 });
 
@@ -323,8 +398,18 @@ describe("followBotTalkReply", () => {
   /** A bot's chat the test moves along by hand. */
   function chat(items: OrchestrationV2ProjectedTurnItem[], initial: Shell) {
     const listeners = new Set<() => void>();
-    let now = { items, shell: initial, runs: caughtUp(items, initial) };
+    let now: {
+      items: OrchestrationV2ProjectedTurnItem[];
+      shell: Shell;
+      runs: BotTalkRuns;
+      waiting?: "approval" | "question" | null;
+    } = { items, shell: initial, runs: caughtUp(items, initial) };
     return {
+      /** What the chat's subagents wait on you for. */
+      wait: (waiting: "approval" | "question" | null) => {
+        now = { ...now, waiting };
+        for (const listener of listeners) listener();
+      },
       read: () => now,
       subscribe: (listener: () => void) => {
         listeners.add(listener);
@@ -335,7 +420,7 @@ describe("followBotTalkReply", () => {
         nextShell: Shell = now.shell,
         runs: BotTalkRuns = caughtUp(next, nextShell),
       ) => {
-        now = { items: next, shell: nextShell, runs };
+        now = { ...now, items: next, shell: nextShell, runs };
         for (const listener of listeners) listener();
       },
       listeners,
@@ -507,5 +592,23 @@ describe("followBotTalkReply", () => {
     expect(settled).toBe(true);
     // Nothing more is reported of a wait that already gave up.
     expect(wait.progress).toEqual(["working"]);
+  });
+
+  it("stops the clock while a subagent's card waits, and runs it on from there after", async () => {
+    const source = chat([sent], shell({ active: true }));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    // The bot's own shell still says it works: its subagent is the one that asks.
+    source.wait("approval");
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(wait.outcome()).toBeUndefined();
+    expect(wait.progress).toEqual(["working", "approval"]);
+    source.wait(null);
+    // Four of its five minutes were spent before the card: one is left.
+    await vi.advanceTimersByTimeAsync(60_000 - 1);
+    expect(wait.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.outcome()?.kind).toBe("timeout");
+    expect(wait.progress).toEqual(["working", "approval", "working"]);
   });
 });

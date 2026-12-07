@@ -4,6 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
   MatterBot,
+  MatterBotVoiceRefusalRequest,
   type MatterBotCreateRequest,
   type MatterBotMemoryWriteRequest,
   type MatterBotUpdateRequest,
@@ -30,9 +31,16 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
     "thread",
     /** Spoken words (Talk) while the bot waits on a request: its card answers, never voice. */
     "request_waiting",
+    /**
+     * Spoken words while a task of the bot's in a linked environment could not be read, so
+     * whether it waits on a request is unknown: kept back rather than sent past one.
+     */
+    "request_unknown",
   ]),
   /** With `request_waiting`: what waits. */
   waitingOn: Schema.optional(Schema.Literals(["approval", "question"])),
+  /** With either request reason: the request and the chat that asks, or could not be read. */
+  request: Schema.optional(MatterBotVoiceRefusalRequest),
   cause: Schema.optional(Schema.Defect()),
 }) {}
 

@@ -13,6 +13,7 @@ import {
   registerHostBridge,
   resetVoiceAssistantStoreForTests,
   RELAY_UPDATE_MS,
+  talkWaitingRequest,
   setVoiceModeOpen,
   speechSections,
   submitQuickBriefing,
@@ -73,6 +74,9 @@ function connect(input: {
   });
 }
 
+/** A host's refusal for a request it could not name. */
+const REFUSED = { kind: "approval", id: null, asker: null } as const;
+
 function relay(overrides: Partial<VoiceThreadRelay> = {}): VoiceThreadRelay {
   return {
     name: "Rex",
@@ -81,6 +85,7 @@ function relay(overrides: Partial<VoiceThreadRelay> = {}): VoiceThreadRelay {
     voiceNote: null,
     apiConfig: null,
     waiting: () => null,
+    waitingIds: () => [],
     watchWaiting: () => () => {},
     openChat: () => {},
     send: async () => ({ outcome: Promise.resolve(null) }),
@@ -117,19 +122,23 @@ function replying(outcome: VoiceRelayOutcome) {
 }
 
 /** The bot's chat's live requests, its subagents' included; `set` changes them and tells Talk. */
-function liveRequests(initial: VoiceRelayRequest | null = null) {
-  let now = initial;
+type ShownRequest = Pick<VoiceRelayRequest, "kind" | "id"> & Partial<VoiceRelayRequest>;
+function liveRequests(initial: ShownRequest | null = null) {
+  const full = (request: ShownRequest | null): VoiceRelayRequest | null =>
+    request && { asker: null, ...request };
+  let now = full(initial);
   const listeners = new Set<() => void>();
   return {
     waiting: () => now,
+    waitingIds: () => (now?.id ? [now.id] : []),
     watchWaiting: (onChange: () => void) => {
       listeners.add(onChange);
       return () => {
         listeners.delete(onChange);
       };
     },
-    set: (next: VoiceRelayRequest | null) => {
-      now = next;
+    set: (next: ShownRequest | null) => {
+      now = full(next);
       for (const listener of listeners) listener();
     },
   };
@@ -574,9 +583,9 @@ describe("voice thread relay (a bot's Talk)", () => {
     const send = vi
       .fn<VoiceThreadRelay["send"]>()
       .mockImplementationOnce(
-        () => new Promise((resolve) => (refuseFirst = () => resolve({ refused: "approval" }))),
+        () => new Promise((resolve) => (refuseFirst = () => resolve({ refused: REFUSED }))),
       )
-      .mockImplementationOnce(async () => ({ refused: "approval" }));
+      .mockImplementationOnce(async () => ({ refused: REFUSED }));
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     // On a slow connection, the second words are said before the first ones' refusal is back.
@@ -595,7 +604,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     connect({ spoken });
     const requests = liveRequests();
     // The host knows of a subagent's question this client has yet to hear of.
-    const send = vi.fn(async () => ({ refused: "question" as const }));
+    const send = vi.fn(async () => ({ refused: { ...REFUSED, kind: "question" as const } }));
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...requests, send })));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await submitVoiceAssistantUtterance("use production", { modeOverride: "voice-mode" });
@@ -687,7 +696,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(bot.send).not.toHaveBeenCalled();
   });
 
-  it("drops words whose rough start may fall while a card was up", async () => {
+  it("drops words only Flux heard begin, whose rough start may fall while a card was up", async () => {
     connect({ spoken: [] });
     const bot = replying({ kind: "reply", text: null });
     const requests = liveRequests({ kind: "question", id: "ask-1" });
@@ -706,6 +715,111 @@ describe("voice thread relay (a bot's Talk)", () => {
       earliestStart: begun - 1500,
     });
     expect(bot.send).not.toHaveBeenCalled();
+  });
+
+  it("sends a follow-up begun after the card was answered, when the microphone heard it begin", async () => {
+    connect({ spoken: [] });
+    const bot = replying({ kind: "reply", text: null });
+    const requests = liveRequests({ kind: "question", id: "ask-1" });
+    const begun = 1_000_000;
+    vi.setSystemTime(begun - 2000);
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await settle();
+    vi.setSystemTime(begun - 1000);
+    requests.set(null);
+    // The microphone's level marked the start a second after the answer: no earlier one counts.
+    vi.setSystemTime(begun + 1500);
+    await submitVoiceAssistantUtterance("and then deploy it", {
+      modeOverride: "voice-mode",
+      startedAt: begun,
+    });
+    expect(bot.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("says no line for a refusal about a request it saw answered meanwhile", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const requests = liveRequests();
+    let refuse: () => void = () => {};
+    const send = vi.fn<VoiceThreadRelay["send"]>(
+      () =>
+        new Promise((resolve) => {
+          refuse = () => resolve({ refused: { kind: "approval", id: "req-1", asker: null } });
+        }),
+    );
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...requests, send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    const said = submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    // The card shows and is answered on screen before the host's refusal is back.
+    requests.set({ kind: "approval", id: "req-1" });
+    await settle();
+    requests.set(null);
+    await settle();
+    refuse();
+    await said;
+    await settle();
+    expect(spoken).toEqual([]);
+    expect(getVoiceAssistantState().relayWaiting).toBeNull();
+    expect(getVoiceAssistantState().recentTurns.find((turn) => turn.role === "user")).toMatchObject(
+      { text: "deploy it", unsent: true },
+    );
+    // A refusal for a request still waiting says its line as before.
+    vi.setSystemTime(Date.now() + 5000);
+    send.mockImplementationOnce(async () => ({
+      refused: { kind: "approval", id: "req-2", asker: null },
+    }));
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+  });
+
+  it("names a linked machine's request the host refused words for, until it takes words again", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "reply", text: null });
+    const asker = { environmentId: "env-2", threadId: "thread-there" };
+    const send = vi
+      .fn<VoiceThreadRelay["send"]>()
+      .mockImplementationOnce(async () => ({
+        refused: { kind: "approval", id: "req-there", asker },
+      }))
+      .mockImplementation(bot.send);
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    // This app can't see that card, so the host's word stands: the line shows, with its chat.
+    expect(getVoiceAssistantState().relayWaiting).toBe("approval");
+    expect(talkWaitingRequest()).toEqual({ kind: "approval", id: "req-there", asker });
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+    // Only the host knows when it is answered, so the next words go to it.
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(getVoiceAssistantState().relayWaiting).toBeNull();
+    expect(talkWaitingRequest()).toBeNull();
+  });
+
+  it("says the words weren't sent when the host can't reach a machine the bot works on", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const send = vi.fn(async () => ({ refused: { kind: "unreachable" as const } }));
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Not sent. Rex has work on a machine that isn't answering. Type instead.",
+    ]);
+    expect(getVoiceAssistantState()).toMatchObject({
+      relayNotice: "unreachable",
+      relayWaiting: null,
+    });
+    expect(getVoiceAssistantState().recentTurns.find((turn) => turn.role === "user")).toMatchObject(
+      { text: "deploy it", unsent: true },
+    );
   });
 
   it("says a card's line once when it came while you spoke to it", async () => {
@@ -992,7 +1106,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(getVoiceAssistantState().pendingBriefingCount).toBe(0);
   });
 
-  it("keeps the working update for after something else is said over its moment", async () => {
+  it("holds the working update while a card waits, then counts the bot's silence anew", async () => {
     vi.useFakeTimers();
     try {
       const spoken: VoiceSpeakRequest[] = [];
@@ -1032,7 +1146,10 @@ describe("voice thread relay (a bot's Talk)", () => {
       holding = false;
       requests.set(null);
       finish();
-      await vi.advanceTimersByTimeAsync(2000);
+      // Answered: the bot works on, and says so only after that much silence again.
+      await vi.advanceTimersByTimeAsync(RELAY_UPDATE_MS - 100);
+      expect(spoken.map((request) => request.text)).not.toContain("Still working on it.");
+      await vi.advanceTimersByTimeAsync(200);
       expect(spoken.at(-1)?.text).toBe("Still working on it.");
     } finally {
       vi.useRealTimers();

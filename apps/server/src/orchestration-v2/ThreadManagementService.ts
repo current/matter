@@ -22,6 +22,7 @@ import {
   type OrchestrationV2ForceStopThreadInput,
   type OrchestrationV2ForceStopThreadResult,
   type ModelSelection,
+  type NodeId,
   type OrchestrationV2Actor,
   type OrchestrationV2Command,
   type OrchestrationV2GetTurnItemResult,
@@ -170,8 +171,11 @@ export interface ThreadManagementSendInput {
   readonly freshContext?: boolean;
   /** Ask the run for a result as data matching this JSON Schema; it is queued, never steered. */
   readonly outputSchema?: Readonly<Record<string, Schema.Json>>;
-  /** Refused, atomically with the send, while the thread waits on an approval or a question. */
-  readonly refuseWhileRequestPending?: true;
+  /**
+   * Refused, atomically with the send, while the thread or a chat it owns waits on an approval
+   * or a question, or has an open task in a linked environment that is not named here as clear.
+   */
+  readonly refuseWhileRequestPending?: { readonly clearedRemoteTaskIds: ReadonlyArray<NodeId> };
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
 }
@@ -982,7 +986,9 @@ const make = Effect.gen(function* () {
       dispatchMode,
       ...(mode === "auto" ? { deliveryIntent: "auto" } : {}),
       ...(mode === "queue" ? { explicitQueue: true as const } : {}),
-      ...(input.refuseWhileRequestPending ? { refuseWhileRequestPending: true as const } : {}),
+      ...(input.refuseWhileRequestPending
+        ? { refuseWhileRequestPending: input.refuseWhileRequestPending }
+        : {}),
       createdBy: input.createdBy,
       creationSource: input.creationSource,
     });

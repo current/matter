@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type {
   MatterBotActivity,
+  MatterBotVoiceRefusal,
   MatterVoiceList,
   OrchestrationV2ProjectedTurnItem,
   ScopedThreadRef,
@@ -10,6 +11,7 @@ import type { Atom } from "effect/reactivity";
 import type {
   VoiceRelayOutcome,
   VoiceRelayProgress,
+  VoiceRelayRefusal,
   VoiceRelayRequest,
 } from "../../../island/voiceThreadRelay";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
@@ -240,7 +242,12 @@ export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
   );
 }
 
-type WaitingRequest = { readonly requestId: string; readonly createdAt: string };
+type WaitingRequest = {
+  readonly requestId: string;
+  readonly createdAt: string;
+  /** The chat that asks, when it is not the bot's own. */
+  readonly asker?: ScopedThreadRef;
+};
 
 /** What a bot's chat shows that waits on you, as far as the app knows. */
 export interface BotTalkRequests {
@@ -263,7 +270,7 @@ export interface BotTalkRequests {
 export function botTalkWaiting(requests: BotTalkRequests): VoiceRelayRequest | null {
   for (const kind of requests.summary) {
     if ((kind === "approval" ? requests.approvals : requests.questions).length === 0)
-      return { kind, id: null };
+      return { kind, id: null, asker: null };
   }
   const shownQuestion = requests.questions.toSorted((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
@@ -276,7 +283,7 @@ export function botTalkWaiting(requests: BotTalkRequests): VoiceRelayRequest | n
   ] as const) {
     for (const entry of list) {
       if (newest === null || entry.createdAt > newestAt) {
-        newest = { kind, id: entry.requestId };
+        newest = { kind, id: entry.requestId, asker: entry.asker ?? null };
         newestAt = entry.createdAt;
       }
     }
@@ -294,22 +301,26 @@ const waitingAtoms = (ref: ScopedThreadRef) =>
     environmentThreadShells.childThreadInputsAtom(ref),
   ] as const;
 
-/** What the bot's chat waits on you for right now, its subagents' requests included. */
-export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
+/** What the bot's chat shows that waits on you right now, its subagents' requests included. */
+function readBotTalkRequests(ref: ScopedThreadRef): BotTalkRequests {
   const [ownAtom, childApprovalsAtom, childQuestionsAtom, shellAtom, childrenAtom] =
     waitingAtoms(ref);
   const own = appAtomRegistry.get(ownAtom);
   const shell = appAtomRegistry.get(shellAtom);
   const children = appAtomRegistry.get(childrenAtom);
-  return botTalkWaiting({
+  return {
     approvals: [
       ...(own?.approvals ?? []),
-      ...appAtomRegistry.get(childApprovalsAtom).map((entry) => entry.approval),
+      ...appAtomRegistry
+        .get(childApprovalsAtom)
+        .map(({ approval, thread }) => ({ ...approval, asker: thread })),
     ],
     // The composer answers the chat's own questions before its subagents'.
     questions: own?.userInputs.length
       ? own.userInputs
-      : appAtomRegistry.get(childQuestionsAtom).map((entry) => entry.userInput),
+      : appAtomRegistry
+          .get(childQuestionsAtom)
+          .map(({ userInput, thread }) => ({ ...userInput, asker: thread })),
     summary: [
       ...(shell?.hasPendingApprovals ||
       shell?.pendingSubagentRequest === "approval" ||
@@ -322,7 +333,41 @@ export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | nu
         ? (["question"] as const)
         : []),
     ],
-  });
+  };
+}
+
+/** What the bot's chat waits on you for right now, its subagents' requests included. */
+export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
+  return botTalkWaiting(readBotTalkRequests(ref));
+}
+
+/** The ids of every request the bot's chat waits on you for right now, as far as they loaded. */
+export function readBotTalkWaitingIds(ref: ScopedThreadRef): ReadonlyArray<string> {
+  const { approvals, questions } = readBotTalkRequests(ref);
+  return [...approvals, ...questions].map((entry) => entry.requestId);
+}
+
+/**
+ * A host's refusal of spoken words, as Talk hears it. The chat that asks is named unless it is
+ * the bot's own (`ref`); a linked environment's chat is named in that environment.
+ */
+export function botTalkRefusal(
+  refusal: MatterBotVoiceRefusal,
+  ref: ScopedThreadRef,
+): VoiceRelayRefusal {
+  if (refusal.error === "request_unknown") return { kind: "unreachable" };
+  const request = refusal.request;
+  const own = !request || (request.environmentId === null && request.threadId === ref.threadId);
+  return {
+    kind: refusal.detail ?? "approval",
+    id: request?.id ?? null,
+    asker: own
+      ? null
+      : {
+          environmentId: request.environmentId ?? ref.environmentId,
+          threadId: request.threadId,
+        },
+  };
 }
 
 /** Calls back whenever `readBotTalkWaiting` may answer differently. */
@@ -338,12 +383,14 @@ export interface BotTalkChat {
     readonly items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
     readonly shell: TalkShell | null;
     readonly runs: BotTalkRuns | null;
+    /** What the chat's subagents wait on you for, which its own shell does not say. */
+    readonly waiting?: "approval" | "question" | null;
   };
   readonly subscribe: (onChange: () => void) => () => void;
 }
 
 export interface BotTalkWaits {
-  /** How long the bot may work before Talk stops waiting. */
+  /** How long the bot may work before Talk stops waiting; time it waits on you doesn't count. */
   readonly working: number;
   /** How long a finished run's answer may take to land. */
   readonly late: number;
@@ -373,12 +420,14 @@ export function waitForBotTalkReply(
         items: appAtomRegistry.get(itemsAtom),
         shell: appAtomRegistry.get(shellAtom),
         runs: appAtomRegistry.get(structureAtom)?.projection.runs ?? null,
+        waiting: readBotTalkWaiting(ref)?.kind ?? null,
       }),
       subscribe: (onChange) => {
         const offs = [
           appAtomRegistry.subscribe(itemsAtom, onChange),
           appAtomRegistry.subscribe(shellAtom, onChange),
           appAtomRegistry.subscribe(structureAtom, onChange),
+          watchBotTalkWaiting(ref, onChange),
         ];
         return () => offs.forEach((off) => off());
       },
@@ -417,6 +466,13 @@ export function followBotTalkReply(
     let arrived: number | undefined;
     // Set once the wait timed out: resolves the outcome's `settled` when the run ends after all.
     let settle: (() => void) | null = null;
+    // The clock on the bot's work: what is left of it, and since when it runs.
+    let workLeft = waits.working;
+    let workSince = 0;
+    const pauseWork = () => {
+      if (timer !== null) workLeft -= Date.now() - workSince;
+      timer = stop(timer);
+    };
     const stop = (pending: ReturnType<typeof setTimeout> | null) => {
       if (pending !== null) clearTimeout(pending);
       return null;
@@ -442,23 +498,29 @@ export function followBotTalkReply(
       });
     };
     const answerNow = () => {
-      const { items, shell, runs } = chat.read();
-      return { shell, answer: botTalkAnswer(items, shell, baseline, runs) };
+      const { items, shell, runs, waiting } = chat.read();
+      return { shell, waiting, answer: botTalkAnswer(items, shell, baseline, runs) };
     };
     const check = () => {
       if (done) return;
-      const { shell, answer } = answerNow();
+      const { shell, waiting, answer } = answerNow();
       if (answer === undefined) {
         // The run goes on (or goes again): nothing that waited on its end still stands.
         late = stop(late);
         unmarked = stop(unmarked);
         if (settle !== null) return;
-        const next = botTalkProgress(shell);
+        // The run also waits on you while a subagent of its chat does: the bot can't go on.
+        const own = botTalkProgress(shell);
+        const next = own === "working" ? (waiting ?? own) : own;
         if (next === progress) return;
         progress = next;
-        // The clock runs only while the bot works; an approval waits on you as long as it takes.
-        timer = stop(timer);
-        if (next === "working") timer = setTimeout(timeOut, waits.working);
+        // The clock runs only while the bot works: a request, in its chat or a subagent's, waits
+        // on you as long as it takes, and the clock goes on from where it stood once answered.
+        pauseWork();
+        if (next === "working") {
+          workSince = Date.now();
+          timer = setTimeout(timeOut, Math.max(0, workLeft));
+        }
         onProgress(next);
         return;
       }
@@ -480,7 +542,7 @@ export function followBotTalkReply(
       }
       // Ended, and its answer isn't in the chat: it may still be on its way.
       unmarked = stop(unmarked);
-      timer = stop(timer);
+      pauseWork();
       // Words still being written put the bound off: it counts from the last of them. Anything
       // else moving in the chat (another run's items) does not.
       if (answer.arriving !== undefined && answer.arriving !== arrived) late = stop(late);
