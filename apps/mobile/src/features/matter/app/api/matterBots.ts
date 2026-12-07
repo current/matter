@@ -398,3 +398,6 @@ export function liveBotActivity(
   if (family.find((shell) => shell.id === main)?.latestRun?.status === "failed") return "failed";
   return "idle";
 }
+
+/** The same authorized request path, for the rooms routes beside the bots' (`matterBotRooms.ts`). */
+export const matterBotsRequest = send;

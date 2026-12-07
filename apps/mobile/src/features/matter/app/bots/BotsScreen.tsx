@@ -16,13 +16,20 @@ import {
   useMatterBots,
   type MachineBot,
 } from "../api/matterBots";
+import {
+  matterBotRoomsActions,
+  useLoadMatterBotRooms,
+  useMatterBotRooms,
+  type MachineRoom,
+} from "../api/matterBotRooms";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSection } from "../ui/MList";
+import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { BotRow, type BotRowAction } from "./BotRow";
+import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
 /**
  * Every bot on every connected machine with Matter Bots on, as a grouped list: one section, or
@@ -36,25 +43,80 @@ export function BotsScreen() {
   const roster = useMatterBots();
   const shells = useThreadShells();
   const [refreshing, setRefreshing] = useState(false);
+  // Rooms live on the machines that host bots; a room needs two bots on one machine.
+  const hosts = [...new Set(roster.bots.map((entry) => entry.environmentId))];
+  useLoadMatterBotRooms(hosts);
+  const rooms = useMatterBotRooms();
+  const canRoom = hosts.some(
+    (id) =>
+      roster.bots.filter((entry) => entry.environmentId === id && entry.bot.enabled).length >= 2,
+  );
 
   const canAdd = roster.machines.length > 0;
   const newBot = useStableCallback(() => root.navigate("NewBot"));
+  const newRoom = useStableCallback(() => root.navigate("NewBotRoom"));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Bot is a native bar item, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
-        canAdd
-          ? [
-              {
-                type: "button",
-                label: gt`New Bot`,
-                icon: { type: "sfSymbol", name: "plus" },
-                onPress: () => newBot(),
-              },
-            ]
-          : [],
+        !canAdd
+          ? []
+          : canRoom
+            ? [
+                {
+                  type: "menu",
+                  label: gt`New`,
+                  icon: { type: "sfSymbol", name: "plus" },
+                  menu: {
+                    items: [
+                      {
+                        type: "action",
+                        label: gt`New Bot`,
+                        icon: { type: "sfSymbol", name: "person.badge.plus" },
+                        onPress: () => newBot(),
+                      },
+                      {
+                        type: "action",
+                        label: gt`New Room`,
+                        icon: { type: "sfSymbol", name: "bubble.left.and.bubble.right" },
+                        onPress: () => newRoom(),
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [
+                {
+                  type: "button",
+                  label: gt`New Bot`,
+                  icon: { type: "sfSymbol", name: "plus" },
+                  onPress: () => newBot(),
+                },
+              ],
     });
-  }, [navigation, gt, canAdd, newBot]);
+  }, [navigation, gt, canAdd, canRoom, newBot, newRoom]);
+
+  const onRoomAction = useStableCallback((entry: MachineRoom, action: RoomRowAction) => {
+    const params = { environmentId: entry.environmentId, roomId: entry.room.id };
+    switch (action) {
+      case "open":
+        return root.navigate("BotRoom", params);
+      case "settings":
+        return root.navigate("BotRoomSettings", params);
+      case "archive":
+        return Dialog.confirm({
+          title: gt`Archive This Room?`,
+          message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
+          cancelText: gt`Cancel`,
+          confirmText: gt`Archive Room`,
+          destructive: true,
+          onConfirm: () =>
+            matterBotRoomsActions
+              .archive(entry.environmentId, entry.room.id)
+              .catch(() => Dialog.alert(gt`Couldn’t Archive the Room`, gt`Try again in a moment.`)),
+        });
+    }
+  });
 
   const onAction = useStableCallback((entry: MachineBot, action: BotRowAction) => {
     const params = { environmentId: entry.environmentId, botId: entry.bot.id };
@@ -83,7 +145,9 @@ export function BotsScreen() {
 
   const refresh = () => {
     setRefreshing(true);
-    void matterBotsActions.refresh().finally(() => setRefreshing(false));
+    void Promise.allSettled([matterBotsActions.refresh(), matterBotRoomsActions.refresh()]).finally(
+      () => setRefreshing(false),
+    );
   };
 
   const several = roster.machines.length > 1;
@@ -137,6 +201,44 @@ export function BotsScreen() {
           ))}
         </MSection>
       )}
+      {empty === null && (canRoom || rooms.rooms.length > 0) ? (
+        <MSection
+          header={gt`Rooms`}
+          footer={
+            rooms.rooms.length === 0
+              ? gt`A room is a group chat with two to six of your bots, where they hand work to each other.`
+              : undefined
+          }
+        >
+          {[...rooms.rooms]
+            .sort((left, right) =>
+              (right.room.lastMessageAt ?? right.room.createdAt).localeCompare(
+                left.room.lastMessageAt ?? left.room.createdAt,
+              ),
+            )
+            .map((entry) => (
+              <RoomRow
+                key={`${entry.environmentId}:${entry.room.id}`}
+                entry={entry}
+                members={entry.room.memberIds.flatMap((id) => {
+                  const match = roster.bots.find(
+                    (bot) => bot.environmentId === entry.environmentId && bot.bot.id === id,
+                  );
+                  return match ? [match.bot] : [];
+                })}
+                machine={
+                  several
+                    ? (roster.machines.find(
+                        (machine) => machine.environmentId === entry.environmentId,
+                      )?.label ?? null)
+                    : null
+                }
+                onAction={onRoomAction}
+              />
+            ))}
+          {canRoom ? <MRow title={gt`New Room`} action accessory="none" onPress={newRoom} /> : null}
+        </MSection>
+      ) : null}
       {roster.failed.length > 0 && roster.bots.length > 0 ? (
         <MSection
           footer={gt`Couldn’t reach ${{ machines: roster.failed.join(", ") }}. Bots there show as they last were.`}

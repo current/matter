@@ -1,6 +1,7 @@
 import type { ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
+import { DynamicColorIOS } from "react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { pageSlideLayout } from "../navigation/PageSlideLayout";
@@ -16,6 +17,9 @@ import { BotRoutinesSheet } from "./BotRoutinesSheet";
 import { BotSettingsSheet } from "./BotSettingsSheet";
 import { BotsScreen } from "./BotsScreen";
 import { NewBotSheet } from "./NewBotSheet";
+import { BotRoomScreen } from "./rooms/BotRoomScreen";
+import { NewRoomSheet } from "./rooms/NewRoomSheet";
+import { RoomSettingsSheet } from "./rooms/RoomSettingsSheet";
 
 export type BotParams = { readonly environmentId: string; readonly botId: string };
 
@@ -28,7 +32,15 @@ export type BotSheetsParamList = {
   BotRoutines: BotParams;
   BotSettings: BotParams;
   BotEmail: BotParams;
+  NewBotRoom: { readonly environmentId?: string } | undefined;
+  BotRoom: RoomParams;
+  BotRoomSettings: RoomParams;
 };
+
+export type RoomParams = { readonly environmentId: string; readonly roomId: string };
+
+/** A room's page sits on the chat's ground (`chat/chatColors.ts`). */
+const ROOM_GROUND = DynamicColorIOS({ light: "#F4F4F4", dark: "#000000" });
 
 const BotsStack = createV5StackNavigator<MatterBotsStackParamList>();
 
@@ -67,7 +79,7 @@ export function botsPage<ParamList extends ParamListBase & { Bots: undefined }>(
   );
 }
 
-/** New Bot, Memory, Routines and Settings, as form sheets of the root stack. */
+/** New Bot, Memory, Routines and Settings as form sheets of the root stack, and the rooms. */
 export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
   Stack: StackWithBots<ParamList>,
   gt: ReturnType<typeof useGT>,
@@ -100,6 +112,24 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotEmail"
       component={BotEmailSheet}
       options={full(gt`Email`)}
+    />,
+    <Stack.Screen
+      key="BotRoom"
+      name="BotRoom"
+      component={BotRoomScreen}
+      options={{ ...pageOptions("", false), contentStyle: { backgroundColor: ROOM_GROUND } }}
+    />,
+    <Stack.Screen
+      key="NewBotRoom"
+      name="NewBotRoom"
+      component={NewRoomSheet}
+      options={full(gt`New Room`)}
+    />,
+    <Stack.Screen
+      key="BotRoomSettings"
+      name="BotRoomSettings"
+      component={RoomSettingsSheet}
+      options={full(gt`Room Settings`)}
     />,
   ];
 }
