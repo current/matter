@@ -9,7 +9,7 @@ const TONE_COLOR = {
   needs: MatterColors.orange,
   failed: MatterColors.red,
   unread: MatterColors.blue,
-  offline: MatterColors.gray,
+  offline: MatterColors.secondaryLabel,
 } as const;
 
 /**

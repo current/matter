@@ -26,6 +26,8 @@ const EDGE = {
 } as const;
 // The reference's one-pixel rim at 2x.
 const RIM_WIDTH = 0.5;
+// UIKit's own bar capsules in light mode: the glass's shadow alone and a fainter rim.
+const QUIET_LIGHT = { ...EDGE.light, rim: "rgba(0, 0, 0, 0.1)", shadow: "none" } as const;
 
 /**
  * The selected item's platter inside a glass capsule, measured at 3x on UIKit's tab capsule: a
@@ -41,16 +43,16 @@ export function useGlassPlatter(): string {
   return useColorScheme() === "dark" ? GLASS_PLATTER.dark : GLASS_PLATTER.light;
 }
 
-function useEdge() {
-  return useColorScheme() === "dark" ? EDGE.dark : EDGE.light;
+function useEdge(quiet = false) {
+  return useColorScheme() === "dark" ? EDGE.dark : quiet ? QUIET_LIGHT : EDGE.light;
 }
 
 function shapeOf(radius: number) {
   return { borderRadius: radius, borderCurve: "continuous" } as const;
 }
 
-function GlassRim(props: { readonly radius: number }) {
-  const edge = useEdge();
+function GlassRim(props: { readonly radius: number; readonly quiet?: boolean }) {
+  const edge = useEdge(props.quiet);
   return (
     <View
       pointerEvents="none"
@@ -108,21 +110,23 @@ export function GlassControl(props: {
    * overhang the capsule's rounded ends, as UIKit's do.
    */
   readonly overlay?: ReactNode;
+  /** A bar's capsule over a sidebar's ground: lighter in light mode, as UIKit's bar buttons. */
+  readonly quiet?: boolean;
 }) {
-  const edge = useEdge();
+  const edge = useEdge(props.quiet);
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   return (
     <View key={glass.key} style={[shape, { boxShadow: edge.shadow }]}>
       {NATIVE_LIQUID_GLASS_SUPPORTED ? (
         <GlassView glassEffectStyle={glass.style} isInteractive style={[shape, props.style]}>
-          <GlassRim radius={props.radius} />
+          <GlassRim radius={props.radius} quiet={props.quiet} />
           {props.children}
         </GlassView>
       ) : (
         <View style={[shape, props.style]}>
           <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-          <GlassRim radius={props.radius} />
+          <GlassRim radius={props.radius} quiet={props.quiet} />
           {props.children}
         </View>
       )}

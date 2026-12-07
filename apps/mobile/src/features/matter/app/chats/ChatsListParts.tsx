@@ -160,7 +160,7 @@ export function chatsFilterName(filter: ChatsFilter): string {
   return [filter.project?.title, machine].filter(Boolean).join(" · ");
 }
 
-/** The filter's pull-down: Project, then Machine while there is more than one. */
+/** The filter's pull-down: Show (all projects or one), then Machine while there is more than one. */
 export function useChatsFilterMenu(filter: ChatsFilter) {
   const gt = useGT();
   const choice = (id: string, title: string, on: boolean, subtitle?: string): MenuAction => ({
@@ -183,7 +183,7 @@ export function useChatsFilterMenu(filter: ChatsFilter) {
   const actions: MenuAction[] = [
     {
       id: "projects",
-      title: gt`Project`,
+      title: gt`Show`,
       displayInline: true,
       subactions: [
         choice("project:", gt`All Projects`, filter.project === null),
