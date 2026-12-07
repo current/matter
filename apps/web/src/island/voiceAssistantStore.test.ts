@@ -1114,6 +1114,22 @@ describe("voice barge-in guard", () => {
     expect(confirmsSpokenInterruption("actually no")).toBe(true);
   });
 
+  it("takes words of the reply being spoken for its echo, and anything else for the user", () => {
+    const speaking = "Done. I updated the read me file, and the tests pass.";
+    // The reply's own sound through the microphone, however it is cut or punctuated.
+    expect(confirmsSpokenInterruption("the read me file", speaking)).toBe(false);
+    expect(confirmsSpokenInterruption("Read me file and the tests", speaking)).toBe(false);
+    // Said over it: words it is not saying, or its words in another order, or with more.
+    expect(confirmsSpokenInterruption("how's it going", speaking)).toBe(true);
+    expect(confirmsSpokenInterruption("the tests updated", speaking)).toBe(true);
+    expect(confirmsSpokenInterruption("the read me file please", speaking)).toBe(true);
+    // Whole words only: "read" is not inside "thread".
+    expect(confirmsSpokenInterruption("a read", "open a thread")).toBe(true);
+    // One word stays as it was: a command word interrupts, anything else is ignored.
+    expect(confirmsSpokenInterruption("wait", "please wait here")).toBe(true);
+    expect(confirmsSpokenInterruption("status", speaking)).toBe(false);
+  });
+
   it("rejects short transients but accepts sustained speech in captured audio", () => {
     const clip = (voicedMs: number) => {
       const pcm = new Float32Array(16_000);

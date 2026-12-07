@@ -288,6 +288,10 @@ const make = Effect.gen(function* () {
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
+    // A run is memory upkeep's by its message id, and the host declines what such a run asks
+    // approval for. No other sender may name a message so.
+    if (from !== "upkeep" && nonce?.startsWith("upkeep:"))
+      return yield* new MatterBotError({ reason: "invalid_request" });
     const threadId = yield* ensureMainThread(id);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
@@ -334,18 +338,20 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(refusedAtCommit));
     let delivery = sent.delivery;
     if (voice !== undefined && hold) {
-      // The words are in the chat as of that commit, and no turn has them yet. Whatever a linked
-      // task asked up to then still waits now or was answered on its card, so a read begun after
-      // the commit sees every request the words must not pass. No clock of another machine is
-      // compared: anything that waits at this read keeps the words back.
+      // The words are in the chat, held, through two reads of every linked machine. The first
+      // ends once each has answered or timed out, so the second re-asks one that answered clear
+      // early and asked since. Clear in both: all were clear at the moment between, words
+      // already in the chat. Anything waiting at either read keeps them back, whenever raised.
       const settle = (send: false | { clearedRemoteTaskIds: ReadonlyArray<NodeId> }) =>
         threads.settleHeldMessage({ threadId, runId: sent.run.id, commandId, send });
-      const after = yield* voiceWait(id, threadId, voice.linkedRequests).pipe(
+      const read = voiceWait(id, threadId, voice.linkedRequests).pipe(
         // The read itself failing says nothing is known to be clear.
         Effect.catch((cause) =>
           Effect.succeed({ refusal: cause, clearedRemoteTaskIds: undefined }),
         ),
       );
+      const first = yield* read;
+      const after = first.refusal ? first : yield* read;
       if (after.refusal) {
         // Taken back out of the chat: Not sent. One that left the hold another way meanwhile
         // (sent from the chat's queue by hand) is sent, and is reported so.

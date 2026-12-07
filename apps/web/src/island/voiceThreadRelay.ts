@@ -47,7 +47,12 @@ export interface VoiceRelayRequest {
  * Why the agent's host kept spoken words out: a request waits there (which this client may not
  * have heard of yet), or it could not tell, because a machine the agent has work on did not answer.
  */
-export type VoiceRelayRefusal = VoiceRelayRequest | { readonly kind: "unreachable" };
+export type VoiceRelayRefusal =
+  | (VoiceRelayRequest & {
+      /** This app already saw that request answered: the host had yet to hear of it. */
+      readonly answered?: true;
+    })
+  | { readonly kind: "unreachable" };
 
 /**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter

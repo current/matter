@@ -12,6 +12,10 @@ import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
 
+/** What the bot is told when memory upkeep's request is declined for it. */
+const UPKEEP_DECLINED =
+  "Memory upkeep runs unattended and only writes your own memory, through your memory tools. This step needed the user's approval, so it was skipped. Leave it out and note it in today's journal.";
+
 export const make = Effect.gen(function* () {
   const events = yield* EventSink.EventSinkV2;
   const bots = yield* Service.MatterBotService;
@@ -101,6 +105,85 @@ export const make = Effect.gen(function* () {
       Stream.runForEach(process),
     );
   });
+  /**
+   * Memory upkeep is the host's own turn, with nobody there to approve anything. Its memory
+   * tools need no approval; whatever else it asks approval for is declined here at once and
+   * journaled, so no card comes up. Only ever a decline, so upkeep can do no more for it. A run
+   * the user steered works for the user too: its requests stay theirs to answer.
+   */
+  const declineUpkeepRequest = Effect.fn("MatterBotEventRouter.declineUpkeepRequest")(function* (
+    stored: OrchestrationV2StoredEvent,
+  ) {
+    const { event } = stored;
+    if (event.type !== "runtime-request.updated") return;
+    const request = event.payload;
+    if (
+      request.status !== "pending" ||
+      request.kind === "user_input" ||
+      request.kind === "auth_refresh"
+    )
+      return;
+    // The run that raised it, through the node that asks; where that node is not on record
+    // yet, the run that goes in its chat.
+    const [raised] = yield* sql<{ thread_id: string; run_id: string; message_id: string }>`
+      SELECT run.thread_id, run.run_id, json_extract(run.payload_json, '$.userMessageId') AS message_id
+      FROM orchestration_v2_projection_runs run
+      WHERE run.run_id = COALESCE(
+        (SELECT node.run_id FROM orchestration_v2_projection_nodes node
+          WHERE node.node_id = ${request.nodeId}),
+        (SELECT live.run_id FROM orchestration_v2_projection_runs live
+          WHERE live.thread_id = ${event.threadId}
+            AND live.status IN ('preparing', 'starting', 'running', 'waiting')
+          ORDER BY live.ordinal DESC LIMIT 1)
+      )`;
+    if (raised === undefined) return;
+    const threadId = ThreadId.make(raised.thread_id);
+    const bot = yield* bots.botForThread(threadId);
+    if (
+      !bot ||
+      bot.mainThreadId !== threadId ||
+      !raised.message_id.startsWith(`matter-bot:${bot.id}:upkeep:`)
+    )
+      return;
+    const steered = yield* sql`
+      SELECT 1 FROM orchestration_v2_projection_turn_items
+      WHERE run_id = ${raised.run_id} AND type = 'user_message'
+        AND json_extract(payload_json, '$.messageId') <> ${raised.message_id}
+      LIMIT 1`;
+    if (steered.length > 0) return;
+    const feedback =
+      request.responseCapability.type === "live" && request.responseCapability.supportsFeedback
+        ? { feedback: UPKEEP_DECLINED }
+        : {};
+    yield* threads.dispatch({
+      type: "runtime-request.respond",
+      commandId: CommandId.make(`matter-bot:upkeep-decline:${request.id}`),
+      threadId,
+      requestId: request.id,
+      decision: "decline",
+      ...feedback,
+    });
+    yield* memory.appendJournal(
+      bot.id,
+      DateTime.formatIso(request.createdAt).slice(0, 10),
+      `<!-- upkeep-declined:${request.id} -->`,
+      "Memory upkeep skipped a step that needed approval (it only writes memory).",
+    );
+  });
+  const declineUpkeepRequests = Effect.gen(function* () {
+    // From now on: a request from before a restart belongs to a run that restart ended.
+    const from = yield* events.latestSequence();
+    yield* events.stream({ afterSequence: from, eventType: "runtime-request.updated" }).pipe(
+      Stream.runForEach((stored) =>
+        declineUpkeepRequest(stored).pipe(
+          // Left as a card: the user can still answer it, and Talk's host check still sees it.
+          Effect.catchCause((cause) =>
+            Effect.logWarning("matter-bot.upkeep-request.undeclined", { cause }),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.retry(Schedule.spaced("5 seconds")));
   // Spoken words still held when this host last stopped have no sender left to send them on or
   // take them back, and the queue's Resume passes them by: they leave the chat, as Not sent.
   const takeBackStrandedHolds = Effect.gen(function* () {
@@ -122,6 +205,14 @@ export const make = Effect.gen(function* () {
     Effect.ignore,
   );
   return takeBackStrandedHolds.pipe(
-    Effect.andThen(follow().pipe(Effect.retry(Schedule.spaced("5 seconds")))),
+    Effect.andThen(
+      Effect.all(
+        [follow().pipe(Effect.retry(Schedule.spaced("5 seconds"))), declineUpkeepRequests],
+        {
+          concurrency: "unbounded",
+          discard: true,
+        },
+      ),
+    ),
   );
 });

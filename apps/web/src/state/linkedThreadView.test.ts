@@ -130,6 +130,7 @@ describe("linkedThreadRoute", () => {
   });
 
   it("opens the task on the machine between when nothing here reaches the asking chat", () => {
-    expect(route([])).toEqual({ thread: between, viaEnvironmentId: via });
+    // `leadsTo` is the asking chat: the caller says which machine the card is on.
+    expect(route([])).toEqual({ thread: between, viaEnvironmentId: via, leadsTo: thread });
   });
 });

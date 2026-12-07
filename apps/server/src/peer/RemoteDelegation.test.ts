@@ -3318,3 +3318,111 @@ it.effect(
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
+
+it.effect("a task still being launched on the box is not taken for clear", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const parents = new Set([parentThreadId]);
+      const clear = { clearedTaskIds: [], waiting: null, verified: true, unreachable: null };
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual(clear);
+
+      // The thread runs on the box, and may ask, before the laptop hears its launch answered:
+      // no task is on record here yet, and that is not the same as nothing waiting.
+      const launchedThere = yield* Deferred.make<void>();
+      const answerLaunch = yield* Deferred.make<void>();
+      yield* Ref.set(
+        thread.afterLaunch,
+        Deferred.succeed(launchedThere, undefined).pipe(
+          Effect.andThen(Deferred.await(answerLaunch)),
+        ),
+      );
+      const delegating = yield* delegateToBox(a).pipe(Effect.forkScoped);
+      yield* Deferred.await(launchedThere);
+      expect(yield* a.projections.getOpenRemoteDelegatedTasks).toEqual([]);
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual({ ...clear, verified: false });
+      // Another chat launches nothing.
+      expect(yield* a.remote.requestsWaiting(new Set([ThreadId.make("thread:other")]))).toEqual(
+        clear,
+      );
+
+      // Once it is on record, the box is read for it like any open task.
+      yield* Deferred.succeed(answerLaunch, undefined);
+      const delegated = yield* Fiber.join(delegating);
+      yield* Ref.set(thread.asking, true);
+      expect((yield* a.remote.requestsWaiting(parents)).waiting).toMatchObject({
+        threadId: delegated.remoteChild.threadId,
+        kind: "approval",
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a cancelled task whose stop on the box is still owed counts until the box says", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+      const parents = new Set([parentThreadId]);
+      const delegated = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const before = yield* makeLaptop(database, offers, linking);
+          yield* linkTo(before.links, b, "full-access");
+          yield* seedParent(before);
+          const task = yield* delegateToBox(before);
+          const there = {
+            environmentId: box.environmentId,
+            threadId: task.remoteChild.threadId,
+            label: "Box",
+          };
+          // Cancelled here while the box sleeps: its thread there was never stopped.
+          yield* Ref.set(b.descriptor, descriptorOf("environment-elsewhere", "Elsewhere"));
+          yield* before.call("task_cancel", { taskId: task.taskId });
+          expect(yield* taskResult(before, task.taskId)).toMatchObject({ status: "cancelled" });
+          // It may still run there and ask: unknown while the box does not answer.
+          expect(yield* before.remote.requestsWaiting(parents)).toEqual({
+            clearedTaskIds: [],
+            waiting: null,
+            verified: false,
+            unreachable: there,
+          });
+          // The box is back and its thread does ask: that request waits, cancelled here or not.
+          yield* Ref.set(b.descriptor, box);
+          yield* Ref.set(thread.asking, true);
+          expect((yield* before.remote.requestsWaiting(parents)).waiting).toEqual({
+            ...there,
+            kind: "approval",
+            requestId: null,
+            askingThreadId: there.threadId,
+          });
+          return task;
+        }),
+      );
+
+      // Stopped there after a restart: nothing is owed, so nothing of it is read any more.
+      const after = yield* makeLaptop(database, offers, linking);
+      yield* after.remote.start();
+      yield* Deferred.await(thread.interruptedOnce);
+      yield* stoppedThere(after, delegated.taskId, null);
+      expect(yield* after.remote.requestsWaiting(parents)).toEqual({
+        clearedTaskIds: [],
+        waiting: null,
+        verified: true,
+        unreachable: null,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);

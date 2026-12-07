@@ -697,6 +697,7 @@ export function createEnvironmentThreadShellAtoms(input: {
             thread.id === next[index]?.id &&
             thread.title === next[index]?.title &&
             thread.hasPendingApprovals === next[index]?.hasPendingApprovals &&
+            thread.pendingApprovalAt === next[index]?.pendingApprovalAt &&
             thread.hasPendingUserInput === next[index]?.hasPendingUserInput &&
             thread.pendingUserInputAt === next[index]?.pendingUserInputAt &&
             thread.runtime?.activityStartedAt === next[index]?.runtime?.activityStartedAt,

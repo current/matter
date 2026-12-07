@@ -169,8 +169,9 @@ export class RemoteDelegation extends Context.Service<
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | null>;
     /**
      * What the tasks these threads have open in linked environments wait on the user for, read
-     * there now. The host records such a task without a child thread, so its requests are in no
-     * table here. One that cannot be read in time is `unreachable`, never assumed clear.
+     * there now (no table here holds their requests). Never assumed clear: one not read in time
+     * is `unreachable`, and `verified` stays false for a task still being launched there or one
+     * stopped here whose stop there is still owed.
      */
     readonly requestsWaiting: (
       parentThreadIds: ReadonlySet<ThreadId>,
@@ -308,6 +309,19 @@ const make = Effect.gen(function* () {
     }
     return chosen.providerInstanceId;
   });
+
+  /**
+   * By parent thread, the tasks being launched in linked environments right now. A thread there
+   * can ask the user before its launch has answered and the task is on record here, so until
+   * then nothing here names it: what the parent's tasks wait on is not known to be nothing.
+   */
+  const launching = new Map<ThreadId, number>();
+  const launchingFor = (parentThreadId: ThreadId, by: 1 | -1) =>
+    Effect.sync(() => {
+      const count = (launching.get(parentThreadId) ?? 0) + by;
+      if (count > 0) launching.set(parentThreadId, count);
+      else launching.delete(parentThreadId);
+    });
 
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
     function* (scope, input) {
@@ -505,6 +519,13 @@ const make = Effect.gen(function* () {
       yield* followOne(scope.thread.threadId, taskId).pipe(Effect.forkIn(followers));
       return { taskId };
     },
+    // From before the launch is sent until the task is on record here, or the launch failed.
+    (effect, scope) =>
+      Effect.acquireUseRelease(
+        launchingFor(scope.thread.threadId, 1),
+        () => effect,
+        () => launchingFor(scope.thread.threadId, -1),
+      ),
   );
 
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
@@ -892,11 +913,7 @@ const make = Effect.gen(function* () {
     // machine or before a restart: it still has to be stopped there. So
     // does one its parent here was stopped after, for what followed there.
     if (task.result !== null) {
-      if (
-        remote.stoppedThere === false ||
-        ((task.status === "cancelled" || task.status === "interrupted") &&
-          remote.stoppedThere !== true)
-      ) {
+      if (owesStopThere(task, remote)) {
         const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
         // Named for its run too: a follow-up task shares the thread there and counts its own stops.
         const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
@@ -1163,8 +1180,11 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const { thread, task } = yield* readTask(parentThreadId, taskId);
           const remote = task?.remoteChild;
-          // It has its result (only a stop there is still owed): nothing there asks for it.
-          if (task === undefined || remote === undefined || task.result !== null) return null;
+          if (task === undefined || remote === undefined) return null;
+          // It has its result and nothing is left to stop there: nothing there asks for it. One
+          // cancelled or stopped here whose stop there is still owed may run on there, and ask:
+          // it is read like an open task, and counts until that machine says nothing waits.
+          if (task.result !== null && !owesStopThere(task, remote)) return null;
           const there: LinkedTaskThread = {
             environmentId: remote.environmentId,
             threadId: remote.threadId,
@@ -1230,12 +1250,15 @@ const make = Effect.gen(function* () {
     );
     const tasks = read.filter((task) => task !== null);
     const unread = tasks.find((task) => "unreachable" in task);
+    // A task still being launched is on no list read above, and its thread there may already
+    // ask. Looked at after the reads, so one whose launch began during them counts too.
+    const unrecorded = [...parentThreadIds].some((id) => launching.has(id));
     return {
       clearedTaskIds: tasks.flatMap((task) =>
         "waiting" in task || "unreachable" in task ? [] : [task.taskId],
       ),
       waiting: tasks.flatMap((task) => ("waiting" in task ? [task.waiting] : []))[0] ?? null,
-      verified: unread === undefined,
+      verified: unread === undefined && !unrecorded,
       unreachable:
         unread === undefined || !("unreachable" in unread) ? null : (unread.unreachable ?? null),
     } satisfies LinkedRequests;
@@ -1269,6 +1292,18 @@ const make = Effect.gen(function* () {
 
   return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, requestsWaiting, start });
 });
+
+/**
+ * Whether a task that has its result here still has to be stopped there: a Stop asked for one,
+ * or it was cancelled or interrupted here and no stop there is on record. Its thread there may
+ * still run meanwhile, and ask.
+ */
+const owesStopThere = (
+  task: Pick<OrchestrationV2Subagent, "status">,
+  remote: OrchestrationV2RemoteTaskChild,
+) =>
+  remote.stoppedThere === false ||
+  ((task.status === "cancelled" || task.status === "interrupted") && remote.stoppedThere !== true);
 
 /** A defect, logged, as a failure, so a retry covers it. */
 const failOnDefect = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

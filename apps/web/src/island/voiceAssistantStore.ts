@@ -928,6 +928,7 @@ async function speakText(text: string, voice: string | null = null): Promise<voi
   if (voiceSettings.ttsProvider === "off") return;
 
   const player = ensureTtsPlayer();
+  spokenAloud = trimmed;
   emit({ phase: "speaking", speaking: true });
   vadCapture?.setSpeakingDuck(true);
   try {
@@ -1112,14 +1113,25 @@ const COMMAND_WORDS = new Set([
   "shush",
 ]);
 
-/** Barge-in needs real speech: two words, or one command word like "stop" or "wait". */
-export function confirmsSpokenInterruption(text: string): boolean {
-  const words = text
+const spokenWords = (text: string) =>
+  text
     .toLowerCase()
     .split(/[^\p{L}\p{N}']+/u)
     .filter((word) => word.length > 0);
-  return words.length >= 2 || words.some((word) => COMMAND_WORDS.has(word));
+
+/**
+ * Barge-in needs real speech: two words, or one command word like "stop" or "wait". Two words or
+ * more that run, in order, inside `speaking` (what is being said aloud right now) are its own
+ * sound come back through the microphone, and interrupt nothing.
+ */
+export function confirmsSpokenInterruption(text: string, speaking = ""): boolean {
+  const words = spokenWords(text);
+  if (words.length < 2) return words.some((word) => COMMAND_WORDS.has(word));
+  return !` ${spokenWords(speaking).join(" ")} `.includes(` ${words.join(" ")} `);
 }
+
+/** The text being said aloud, for telling its echo from someone speaking over it. */
+let spokenAloud = "";
 
 const SUSTAINED_SPEECH_MS = 420;
 const MAX_SPEECH_GAP_MS = 140;
@@ -1334,9 +1346,11 @@ async function readTurnStream(
             },
           });
           activeReply = reply;
+          spokenAloud = "";
           vadCapture?.setSpeakingDuck(true);
           emit({ phase: "speaking", speaking: true, statusLabel: null });
         }
+        spokenAloud += ` ${event.text}`;
         reply.enqueue(decodeBase64Bytes(event.audioBase64), event.contentType);
         return;
       }
@@ -2118,7 +2132,7 @@ async function startHandsFree(): Promise<void> {
     onLiveTranscript: (transcript) => {
       if (!state.handsFreeActive || state.muted) return;
       if (replyGuardActive()) {
-        if (!confirmsSpokenInterruption(transcript)) {
+        if (!confirmsSpokenInterruption(transcript, spokenAloud)) {
           if (transcript.trim()) holdReply(FALSE_INTERRUPTION_MS);
           return;
         }
@@ -2137,7 +2151,7 @@ async function startHandsFree(): Promise<void> {
       if (!state.handsFreeActive || state.muted) return;
       const trimmed = transcript.trim();
       if (replyGuardActive()) {
-        if (!confirmsSpokenInterruption(trimmed)) {
+        if (!confirmsSpokenInterruption(trimmed, spokenAloud)) {
           releaseReplyHold();
           return;
         }
@@ -2788,7 +2802,7 @@ async function submitRelayedUtterance(
     if (refused.kind === "unreachable") {
       setRelayNotice("unreachable");
       talkUnreachableOwed = true;
-    } else if (refused.id !== null && talkResolvedIds.has(refused.id)) {
+    } else if (refused.answered || (refused.id !== null && talkResolvedIds.has(refused.id))) {
       // The host answered before it heard what this app saw since: that request was decided on
       // its card. Its line would send you to a card that is gone.
     } else {

@@ -13,8 +13,11 @@ import {
   botTalkBaseline,
   botTalkProgress,
   botTalkRefusal,
+  botTalkRefusedRequest,
   botTalkReply,
   botTalkRequests,
+  botTalkSawResolved,
+  botTalkUpkeepRuns,
   botTalkWaiting,
   botTalkWaitingNamed,
   type BotTalkRuns,
@@ -169,6 +172,8 @@ describe("botTalkRequests", () => {
   /** A subagent's chat: what its summary says, and when the run it works in began. */
   const child = (fields: {
     approvals?: boolean;
+    /** When the approval its summary names was raised. */
+    approvalAt?: string;
     question?: string;
     started?: string | null;
     /** No run goes in the chat, as its host says. */
@@ -178,6 +183,7 @@ describe("botTalkRequests", () => {
       environmentId: "env-1",
       id: "child",
       hasPendingApprovals: fields.approvals ?? false,
+      pendingApprovalAt: fields.approvalAt ?? null,
       hasPendingUserInput: fields.question !== undefined,
       pendingUserInputAt: fields.question ?? null,
       runtime: fields.idle
@@ -232,6 +238,50 @@ describe("botTalkRequests", () => {
     ).toEqual({ kind: "approval", id: "req-new", asker: thread });
   });
 
+  it("takes an approval an ended run left behind for stale from the summary alone", () => {
+    // Reopening the chat: the child's approvals have not loaded, only its summary is here.
+    const left = child({
+      approvals: true,
+      approvalAt: "2026-01-01T10:00:00.000Z",
+      started: "2026-01-01T10:05:00.000Z",
+    });
+    expect(read({ children: [left] })).toBeNull();
+    // No run goes there at all: the same.
+    expect(
+      read({
+        children: [child({ approvals: true, approvalAt: "2026-01-01T10:00:00.000Z", idle: true })],
+      }),
+    ).toBeNull();
+    // One the run that goes there raised waits, before it loads too.
+    const live = child({
+      approvals: true,
+      approvalAt: "2026-01-01T10:06:00.000Z",
+      started: "2026-01-01T10:05:00.000Z",
+    });
+    expect(read({ children: [live] })).toEqual({ kind: "approval", id: null, asker: null });
+  });
+
+  it("counts no approval of the chat's own while memory upkeep runs unsteered", () => {
+    const own = {
+      approvals: [{ requestId: "req-upkeep", createdAt: "2026-01-01T10:00:00.000Z" }],
+      userInputs: [],
+    } as never;
+    const asking = { hasPendingApprovals: true } as never;
+    expect(read({ own, shell: asking })?.id).toBe("req-upkeep");
+    // Upkeep's own run: its host declines that approval; it is no card to answer.
+    expect(read({ upkeep: true, own, shell: asking })).toBeNull();
+    // A question, and a subagent's approval, still wait on you.
+    const asked = {
+      approvals: [],
+      userInputs: [{ requestId: "ask", createdAt: "2026-01-01T10:00:00.000Z" }],
+    } as never;
+    expect(
+      read({ upkeep: true, own: asked, shell: { hasPendingUserInput: true } as never })?.id,
+    ).toBe("ask");
+    const sub = child({ approvals: true, started: "2026-01-01T09:59:00.000Z" });
+    expect(read({ upkeep: true, own, shell: asking, children: [sub] })?.kind).toBe("approval");
+  });
+
   it("judges a subagent's question the same way, and counts what it cannot date", () => {
     const old = "2026-01-01T10:00:00.000Z";
     const again = child({ question: old, started: "2026-01-01T10:05:00.000Z" });
@@ -279,6 +329,39 @@ describe("botTalkRequests in a chat no run goes in", () => {
     // A host too old to say when a run began leaves it counted.
     expect(read(side(undefined), true)?.id).toBe("req");
     expect(read(side(undefined), false)?.kind).toBe("approval");
+  });
+});
+
+describe("botTalkUpkeepRuns", () => {
+  const runs = [
+    { id: "run-ask", userMessageId: "matter-bot:bot-1:voice:abc" },
+    { id: "run-upkeep", userMessageId: "matter-bot:bot-1:upkeep:run-ask" },
+  ];
+  const message = (runId: string, messageId: string) =>
+    item(1, { type: "user_message", runId, messageId, text: "" });
+  it("is the run memory upkeep started, until anyone steers it", () => {
+    const own = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask");
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [own])).toBe(true);
+    // A run someone asked for, no run, and a chat whose runs are not here yet.
+    expect(botTalkUpkeepRuns("run-ask", runs, [])).toBe(false);
+    expect(botTalkUpkeepRuns(null, runs, [])).toBe(false);
+    expect(botTalkUpkeepRuns("run-upkeep", null, [])).toBe(false);
+    // Words steered into it make it the user's: what it asks then waits on them.
+    const steered = message("run-upkeep", "message-typed");
+    expect(botTalkUpkeepRuns("run-upkeep", runs, [own, steered])).toBe(false);
+  });
+});
+
+describe("botTalkRefusedRequest", () => {
+  const refused = { kind: "approval", id: "req-refused", asker: null } as const;
+  it("names the request a refusal named for as long as it waits", () => {
+    // Shown beside a newer card, or known only by the host's word: still the one named.
+    expect(botTalkRefusedRequest(refused, ["req-refused", "req-newer"], null)).toBe(refused);
+    expect(botTalkRefusedRequest(refused, [], refused)).toBe(refused);
+    // Answered: what else waits is named in its turn.
+    expect(botTalkRefusedRequest(refused, ["req-newer"], null)).toBeNull();
+    expect(botTalkRefusedRequest(null, ["req-newer"], null)).toBeNull();
+    expect(botTalkRefusedRequest({ ...refused, id: null }, [], null)).toBeNull();
   });
 });
 
@@ -492,6 +575,42 @@ describe("followBotTalkHostWait", () => {
     void askBotTalkHost(ref).then(() => (asked = true));
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_ASK_MS);
     expect(asked).toBe(true);
+  });
+
+  it("holds a card on the host's own machine when asked by name, as the wait gives up", async () => {
+    const here = {
+      error: "request_waiting",
+      detail: "approval",
+      request: { id: "req-late", environmentId: null, threadId: "host-wait-thread" },
+    } as const;
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
+    cleanups.push(followBotTalkHostWait(ref, () => answer()));
+    await vi.advanceTimersByTimeAsync(0);
+    // Raised a moment ago: its card has not reached the app. A poll alone holds nothing for it.
+    answer = async () => ({ waiting: here });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // The last ask before "Still working" does: Talk says the bot waits on you instead.
+    await askBotTalkHost(ref);
+    expect(readBotTalkWaiting(ref)).toEqual({ kind: "approval", id: "req-late", asker: null });
+  });
+
+  it("knows a request this app saw answered, so its refusal is not announced", async () => {
+    cleanups.push(followBotTalkHostWait(ref, async () => ({ waiting: null })));
+    await vi.advanceTimersByTimeAsync(0);
+    const announce = (pending: string[]) =>
+      noteBotTalkRequestsResolved({
+        environmentId: "env-1",
+        threadId: "host-wait-thread",
+        pendingRequestIds: pending,
+        unansweredRequestIds: [],
+      } as never);
+    announce(["req-answered"]);
+    expect(botTalkSawResolved(ref, "req-answered")).toBe(false);
+    announce([]);
+    expect(botTalkSawResolved(ref, "req-answered")).toBe(true);
+    expect(botTalkSawResolved(ref, "req-other")).toBe(false);
+    expect(botTalkSawResolved(ref, null)).toBe(false);
   });
 
   it("stops asking a host too old to say", async () => {

@@ -1,3 +1,4 @@
+import { useAtomSet } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
@@ -21,7 +22,11 @@ import {
   useVoiceAssistantState,
   type VoiceAssistantStoreState,
 } from "../voiceAssistantStore";
-import { openThreadOnLinkedEnvironment } from "../../state/linkedThreadView";
+import { toastManager } from "../../components/ui/toast";
+import {
+  addEnvironmentPrefillAtom,
+  openThreadOnLinkedEnvironment,
+} from "../../state/linkedThreadView";
 import { useIslandSettings } from "../islandSettingsStore";
 import { showPendingRequestCard } from "./showPendingRequestCard";
 import { voiceModeThreadKey } from "../voiceModeHost";
@@ -187,6 +192,8 @@ export function useVoiceException(
 
 export function useRunVoiceExceptionAction(view: VoiceSessionView) {
   const navigate = useNavigate();
+  const gt = useGT();
+  const setAddEnvironment = useAtomSet(addEnvironmentPrefillAtom);
   // `orb` is where the action was clicked: Show looks for the card in that orb's own chat.
   return (id: VoiceExceptionActionId, orb: Element | null = null) => {
     switch (id) {
@@ -222,6 +229,43 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
               label: thread.via.label ?? "",
             },
             navigate,
+            // Nothing here reads across two links: the task between opens, and a notice says
+            // where the card is. Pairing with that machine is the only way to open it there.
+            onOpenedBetween: (route) => {
+              const machine =
+                route.thread.label ||
+                gt({ context: "stands in for a computer whose name is unknown" })`another machine`;
+              toastManager.add({
+                type: "info",
+                title: gt({
+                  context: "the value is the name of a computer",
+                })`The request is on ${{ machine }}`,
+                description: route.between.label
+                  ? gt({
+                      context: "the values are names of computers",
+                    })`This device can't read it from here. This is the task on ${{
+                      between: route.between.label,
+                    }} that leads to it. Answer it on ${{ machine }}.`
+                  : gt({
+                      context: "the value is the name of a computer",
+                    })`This device can't read it from here. This is the task that leads to it. Answer it on ${{
+                      machine,
+                    }}.`,
+                actionProps: {
+                  children: gt({
+                    context: "verb, pairs this device with the computer a request waits on",
+                  })`Connect`,
+                  onClick: () => {
+                    setAddEnvironment({
+                      environmentId: route.thread.environmentId,
+                      label: route.thread.label,
+                      host: null,
+                    });
+                    void navigate({ to: "/settings/connections" });
+                  },
+                },
+              });
+            },
           }),
         );
         return;
