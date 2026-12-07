@@ -1,5 +1,6 @@
 import {
   MatterBotVoiceRefusal,
+  type MatterBotVoiceWait,
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
   type MatterBotMessageResult,
@@ -43,6 +44,9 @@ export const matterBotsApi = {
       method: "POST",
       body: { text, clientNonce: randomUUID(), ...(source ? { source } : {}) },
     }),
+  /** What the bot's host would refuse spoken words for now: it alone sees linked machines. */
+  voiceWait: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<MatterBotVoiceWait>(config, path(id, "/voice-wait")),
   memoryFiles: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, path(id, "/memory")).then(
       (r) => r.files,
@@ -80,6 +84,11 @@ const voiceRefusal = Schema.decodeUnknownOption(MatterBotVoiceRefusal);
 export function matterBotVoiceRefusal(error: unknown): MatterBotVoiceRefusal | null {
   if (!isMatterApiError(error)) return null;
   return Option.getOrNull(voiceRefusal(error.body));
+}
+
+/** The bot's host is too old to say what waits on linked machines. */
+export function isMatterBotRouteMissing(error: unknown): boolean {
+  return isMatterApiError(error) && error.status === 404;
 }
 
 export function matterBotErrorMessage(error: unknown): string {

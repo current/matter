@@ -26,7 +26,12 @@ export type VoiceRelayOutcome =
 export interface VoiceRelayRequest {
   readonly kind: "approval" | "question";
   readonly id: string | null;
-  readonly asker: { readonly environmentId: string; readonly threadId: string } | null;
+  readonly asker: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    /** A linked machine's name, as the agent's host calls it. */
+    readonly label?: string;
+  } | null;
 }
 
 /**
@@ -61,8 +66,9 @@ export interface VoiceThreadRelay {
     | { readonly refused: VoiceRelayRefusal }
   >;
   /**
-   * The newest request the agent's chat waits on you for right now, its subagents' included.
-   * Null for nothing.
+   * The newest request the agent's chat waits on you for right now, its subagents' included:
+   * what this app shows, else what the agent's host says waits on a linked machine. Null for
+   * nothing.
    */
   readonly waiting: () => VoiceRelayRequest | null;
   /** The ids of every request that waits there right now, as far as they have loaded. */

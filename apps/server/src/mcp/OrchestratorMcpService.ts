@@ -158,7 +158,7 @@ import {
   withMatterDelegationRanks,
 } from "../matter/delegation/matterDelegationPolicy.ts";
 import * as MatterDelegationQueue from "../matter/delegation/matterDelegationQueueHooks.ts";
-import { requestWaitingIn } from "../matter/requestWaiting.ts";
+import { ownedThreadIds, requestWaitingIn } from "../matter/requestWaiting.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -3977,9 +3977,23 @@ const make = Effect.gen(function* () {
         const family = yield* Effect.flatten(
           threadManagement.readShellSnapshot({ familyOf: input.threadId }),
         ).pipe(Effect.mapError(threadManagementFailure));
+        const here = requestWaitingIn(input.threadId, family.threads, { rootIsTask: true });
+        // Its own tasks on further machines ask there: read on, so no hop is taken for clear.
+        const beyond =
+          here === null
+            ? yield* remoteDelegation.requestsWaiting(
+                ownedThreadIds(input.threadId, family.threads),
+              )
+            : null;
         thread = {
           ...thread,
-          requestWaiting: requestWaitingIn(input.threadId, family.threads, { rootIsTask: true }),
+          requestWaiting:
+            here ??
+            (beyond?.waiting
+              ? { kind: beyond.waiting.kind, requestId: null, threadId: input.threadId }
+              : beyond?.verified === false
+                ? { kind: "unknown", requestId: null, threadId: input.threadId }
+                : null),
         };
       }
       const { items, start } = timelineItemsWithinBudget(

@@ -1,5 +1,5 @@
 import { getVoiceAssistantState, talkWaitingRequest } from "../voiceAssistantStore";
-import { voiceThreadRelay } from "../voiceThreadRelay";
+import { voiceThreadRelay, type VoiceRelayRequest } from "../voiceThreadRelay";
 
 /** The chat as Show sees it: what it renders now, and how to move it. */
 export interface RequestCardChat<Card> {
@@ -94,17 +94,18 @@ export function showRequestCard<Card>(
 
 /**
  * The chat `chat()` finds (none while it isn't there yet): a chat left open under this page stays
- * mounted, and its cards are not it.
+ * mounted, and its cards are not it. `requestId` names the one card Show looks for.
  */
 const chatIn = (
   chat: () => ParentNode | null,
+  requestId: () => string | null,
   missing: () => void,
 ): RequestCardChat<HTMLElement> => ({
   missing,
-  // Only the request Talk names, wherever the chat shows it: a subagent's in its own card or the
-  // Whisper Pill, a question in the composer. Until the app has loaded it there is no card yet.
+  // Only the request Show was asked for, wherever the chat shows it: a subagent's in its own card
+  // or the Whisper Pill, a question in the composer. Until the app has loaded it there is no card.
   findCard: () => {
-    const id = talkWaitingRequest()?.id;
+    const id = requestId();
     return id
       ? (chat()?.querySelector<HTMLElement>(`[data-request-id="${CSS.escape(id)}"]`) ?? null)
       : null;
@@ -154,34 +155,62 @@ const chatIn = (
 
 let cancelPending: (() => void) | null = null;
 
+type Asker = NonNullable<VoiceRelayRequest["asker"]>;
+
 /**
- * Shows the card of the request Talk's line is about, in the chat `orb` stands in. Where that
- * chat doesn't show it (a subagent's it never renders, or one on a linked machine), `openThread`
- * opens the chat that asks instead.
+ * The request Show was clicked for, fixed at the click out of what `waiting` says waits: one that
+ * takes its place meanwhile is never shown instead. Null when nothing waited.
+ */
+export function showTarget(waiting: () => VoiceRelayRequest | null) {
+  const asked = waiting();
+  if (asked === null) return null;
+  let id = asked.id;
+  const current = () => {
+    const now = waiting();
+    return now !== null && now.kind === asked.kind && (id === null || now.id === id) ? now : null;
+  };
+  return {
+    asked,
+    /** Its id; one still loading at the click is taken once it loads, while the request waits. */
+    id: () => (id ??= current()?.id ?? null),
+    /** The chat that asks, for as long as the request waits; null once it was answered. */
+    asker: () => current()?.asker ?? null,
+  };
+}
+
+/**
+ * Shows the card of the request Talk's line is about as Show is clicked, in the chat `orb` stands
+ * in; one that takes its place meanwhile is never shown instead. Where that chat doesn't show it
+ * (a subagent's it never renders, or one on a linked machine), `openThread` opens the chat that
+ * asks, told which environment Talk runs in.
  */
 export function showPendingRequestCard(
   orb: Element | null,
-  openThread: (thread: { readonly environmentId: string; readonly threadId: string }) => void,
+  openThread: (thread: Asker, talkEnvironmentId: string) => void,
 ): void {
   // A second Show replaces the wait of the first.
   cancelPending?.();
   cancelPending = null;
   const { sessionOpen, scopedThread } = getVoiceAssistantState();
+  const target = showTarget(talkWaitingRequest);
+  if (target === null || !scopedThread) return;
   const inChat = orb?.closest("[data-chat-canvas]") ?? null;
   const chat = chatIn(
     () =>
       inChat ??
       document.querySelector("[data-voice-chat-orb]")?.closest("[data-chat-canvas]") ??
       null,
+    target.id,
     () => {
-      const asker = talkWaitingRequest()?.asker;
-      if (asker) openThread(asker);
+      // Answered while Show looked for it: there is nowhere left to lead.
+      const asker = target.asker();
+      if (asker) openThread(asker, scopedThread.environmentId);
     },
   );
   // A request on another machine has no card in this chat to wait for.
-  const asker = talkWaitingRequest()?.asker;
-  if (asker && asker.environmentId !== scopedThread?.environmentId && chat.findCard() === null) {
-    openThread(asker);
+  const { asker } = target.asked;
+  if (asker && asker.environmentId !== scopedThread.environmentId && chat.findCard() === null) {
+    openThread(asker, scopedThread.environmentId);
     return;
   }
   if (!inChat) {

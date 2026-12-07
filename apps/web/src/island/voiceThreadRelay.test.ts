@@ -775,31 +775,85 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
   });
 
-  it("names a linked machine's request the host refused words for, until it takes words again", async () => {
+  it("holds a linked machine's request the host told of like a card, until the host says it cleared", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     connect({ spoken });
     const bot = replying({ kind: "reply", text: null });
-    const asker = { environmentId: "env-2", threadId: "thread-there" };
+    const requests = liveRequests();
+    const far = {
+      kind: "approval",
+      id: "req-there",
+      asker: { environmentId: "env-2", threadId: "thread-there", label: "Studio" },
+    } as const;
     const send = vi
       .fn<VoiceThreadRelay["send"]>()
-      .mockImplementationOnce(async () => ({
-        refused: { kind: "approval", id: "req-there", asker },
-      }))
+      // The relay holds what the host said, as this app has no card of its own for it.
+      .mockImplementationOnce(async () => {
+        requests.set(far);
+        return { refused: far };
+      })
       .mockImplementation(bot.send);
-    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    const begun = 1_000_000;
+    vi.setSystemTime(begun);
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...requests, send })));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
     await settle();
-    // This app can't see that card, so the host's word stands: the line shows, with its chat.
     expect(getVoiceAssistantState().relayWaiting).toBe("approval");
-    expect(talkWaitingRequest()).toEqual({ kind: "approval", id: "req-there", asker });
+    expect(talkWaitingRequest()).toEqual(far);
     expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
-    // Only the host knows when it is answered, so the next words go to it.
-    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    // Words said while it waits stay here: the host is not asked to take them.
+    vi.setSystemTime(begun + 3000);
+    await submitVoiceAssistantUtterance("yes approve it", {
+      modeOverride: "voice-mode",
+      startedAt: begun + 2000,
+    });
     await settle();
-    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    // Approved on that machine before words begun meanwhile came back: they were for the card.
+    vi.setSystemTime(begun + 4000);
+    requests.set(null);
     expect(getVoiceAssistantState().relayWaiting).toBeNull();
+    vi.setSystemTime(begun + 5000);
+    await submitVoiceAssistantUtterance("go ahead", {
+      modeOverride: "voice-mode",
+      startedAt: begun + 3500,
+    });
+    await settle();
+    expect(send).toHaveBeenCalledTimes(1);
+    // Words begun after it cleared go to the bot.
+    vi.setSystemTime(begun + 8000);
+    await submitVoiceAssistantUtterance("and then deploy", {
+      modeOverride: "voice-mode",
+      startedAt: begun + 7000,
+    });
+    expect(bot.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("hears nothing of a refusal that comes back after Talk ended and opened again on the bot", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    let refuse: () => void = () => {};
+    const send = vi.fn<VoiceThreadRelay["send"]>(
+      () =>
+        new Promise((resolve) => {
+          refuse = () => resolve({ refused: { kind: "approval", id: "req-1", asker: null } });
+        }),
+    );
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    const said = submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    setVoiceModeOpen(false);
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await settle();
+    // That request may be long decided: the new Talk owes no line for it.
+    refuse();
+    await said;
+    await settle();
+    expect(spoken).toEqual([]);
     expect(talkWaitingRequest()).toBeNull();
+    expect(getVoiceAssistantState().relayWaiting).toBeNull();
   });
 
   it("says the words weren't sent when the host can't reach a machine the bot works on", async () => {

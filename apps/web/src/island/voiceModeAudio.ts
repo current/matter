@@ -807,7 +807,9 @@ export function createDeepgramFluxCapture(
         if (turnStartedAt === null) {
           // A level that rose longer ago than Flux can trail was not this turn's voice.
           turnStartHeard = voiceSince !== null && voiceSince >= now - FLUX_ONSET_LEAD_MAX_MS;
-          turnStartedAt = Math.max(voiceSince ?? now, now - FLUX_ONSET_LEAD_MAX_MS);
+          // An onset too old to be this turn's (noise that never paused) is no evidence: the
+          // turn then dates from Flux's own event, and the lookback covers its lag.
+          turnStartedAt = turnStartHeard && voiceSince !== null ? voiceSince : now;
         }
         options.onSpeechStart();
         if (trimmed.length > 0) {

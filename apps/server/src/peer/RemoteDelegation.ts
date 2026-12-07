@@ -92,7 +92,7 @@ export interface LinkedTaskThread {
 export interface LinkedRequests {
   /** The open tasks read there as waiting on nothing. */
   readonly clearedTaskIds: ReadonlyArray<NodeId>;
-  /** One that asks. An environment too old to name its request gives the count alone (`null`). */
+  /** One that asks. Its request has no id when an older or a further environment holds it. */
   readonly waiting:
     | (LinkedTaskThread & {
         readonly kind: "approval" | "question";
@@ -101,7 +101,9 @@ export interface LinkedRequests {
         readonly askingThreadId: ThreadId;
       })
     | null;
-  /** One whose environment did not answer, so whether it asks is not known. */
+  /** False when some open task could not be read as clear or asking: it may wait unseen. */
+  readonly verified: boolean;
+  /** Such a task, where it can be named: its environment did not answer, or could not say. */
   readonly unreachable: LinkedTaskThread | null;
 }
 
@@ -1145,12 +1147,14 @@ const make = Effect.gen(function* () {
   const requestsWaiting: RemoteDelegation["Service"]["requestsWaiting"] = Effect.fn(
     "RemoteDelegation.requestsWaiting",
   )(function* (parentThreadIds) {
-    // A list that cannot be read names no task as clear, so the send's own check as it commits
-    // still refuses for any task open then.
     const open = yield* projections.getOpenRemoteDelegatedTasks.pipe(
       Effect.map((tasks) => tasks.filter((task) => parentThreadIds.has(task.parentThreadId))),
-      Effect.orElseSucceed(() => []),
+      Effect.orElseSucceed(() => undefined),
     );
+    // A list that cannot be read names no task as clear.
+    if (open === undefined) {
+      return { clearedTaskIds: [], waiting: null, verified: false, unreachable: null };
+    }
     const read = yield* Effect.forEach(
       open,
       ({ parentThreadId, taskId }) =>
@@ -1182,9 +1186,10 @@ const make = Effect.gen(function* () {
           if (detail === undefined) return { taskId, unreachable: there };
           const asks = detail.requestWaiting;
           if (asks === undefined) {
-            // An environment that predates `requestWaiting` says only how many requests are open.
+            // An environment that predates `requestWaiting` counts only the task thread's own
+            // requests, so none there says nothing of the chats that thread owns.
             return detail.pendingRequestCount === 0
-              ? { taskId }
+              ? { taskId, unreachable: there }
               : {
                   taskId,
                   waiting: {
@@ -1195,17 +1200,18 @@ const make = Effect.gen(function* () {
                   },
                 };
           }
-          return asks === null
-            ? { taskId }
-            : {
-                taskId,
-                waiting: {
-                  ...there,
-                  kind: asks.kind,
-                  requestId: asks.requestId,
-                  askingThreadId: asks.threadId,
-                },
-              };
+          if (asks === null) return { taskId };
+          // It could not read a task of its own on a further machine.
+          if (asks.kind === "unknown") return { taskId, unreachable: there };
+          return {
+            taskId,
+            waiting: {
+              ...there,
+              kind: asks.kind,
+              requestId: asks.requestId,
+              askingThreadId: asks.threadId,
+            },
+          };
         }).pipe(
           // A task that cannot even be read here is not known to be clear.
           Effect.catchCause(() => Effect.succeed({ taskId, unreachable: undefined })),
@@ -1219,6 +1225,7 @@ const make = Effect.gen(function* () {
         "waiting" in task || "unreachable" in task ? [] : [task.taskId],
       ),
       waiting: tasks.flatMap((task) => ("waiting" in task ? [task.waiting] : []))[0] ?? null,
+      verified: unread === undefined,
       unreachable:
         unread === undefined || !("unreachable" in unread) ? null : (unread.unreachable ?? null),
     } satisfies LinkedRequests;

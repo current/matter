@@ -247,10 +247,19 @@ describe("createDeepgramFluxCapture", () => {
     now += 800;
     socket.turn("EndOfTurn", "status");
     expect(finals[1]).toEqual(["status", flux, flux - 1500]);
+    // A level that rose too long before StartOfTurn (noise that never paused) is not this turn's
+    // voice: the turn dates from Flux's event, not from as far back as Flux could ever trail.
+    mic.hear(0.2);
+    now += 6000;
+    socket.turn("StartOfTurn", "");
+    const late = now;
+    now += 800;
+    socket.turn("EndOfTurn", "deploy");
+    expect(finals[2]).toEqual(["deploy", late, late - 1500]);
     // A turn with no words in it ends all the same, so what waited for it can go on.
     socket.turn("StartOfTurn", "");
     socket.turn("EndOfTurn", "");
-    expect(finals).toHaveLength(2);
+    expect(finals).toHaveLength(3);
     expect(ended).toBe(1);
     capture.stop();
     vi.restoreAllMocks();

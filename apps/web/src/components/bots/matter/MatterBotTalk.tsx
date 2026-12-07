@@ -29,14 +29,21 @@ import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
   botTalkRefusal,
+  followBotTalkHostWait,
   matterBotTalkVoice,
   readBotTalkBaseline,
   readBotTalkWaiting,
   readBotTalkWaitingIds,
+  setBotTalkHostWait,
   waitForBotTalkReply,
   watchBotTalkWaiting,
 } from "./matterBotTalkReply";
-import { matterBotVoiceRefusal, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
+import {
+  isMatterBotRouteMissing,
+  matterBotVoiceRefusal,
+  matterBotsApi,
+  useMatterBotsQuery,
+} from "./matterBotsApi";
 
 export interface MatterBotTalk {
   readonly environmentId: EnvironmentId;
@@ -81,8 +88,12 @@ export function useMatterBotTalk(
         // The bot's host knows of a request before this client does, and of its subagents'.
         const refusal = matterBotVoiceRefusal(error);
         if (refusal === null) throw error;
+        // A request on a linked machine shows nowhere in this app: Talk holds what the host said.
+        setBotTalkHostWait(ref, refusal);
         return { refused: botTalkRefusal(refusal, ref) };
       }
+      // The host took the words, so nothing waits on a linked machine.
+      setBotTalkHostWait(ref, null);
       return {
         outcome: waitForBotTalkReply(
           ref,
@@ -92,6 +103,14 @@ export function useMatterBotTalk(
         ),
       };
     },
+  );
+  const readHostWait = useEffectEvent(() =>
+    config && bot
+      ? matterBotsApi.voiceWait(config, bot.id).catch((error) => {
+          if (isMatterBotRouteMissing(error)) return undefined;
+          throw error;
+        })
+      : Promise.resolve(undefined),
   );
   const showChat = useEffectEvent(openChat);
   const botId = bot?.id ?? null;
@@ -129,6 +148,12 @@ export function useMatterBotTalk(
         setVoiceModeOpen(false);
     };
   }, [environmentId, threadId]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- while Talk runs, asks the bot's host what waits on linked machines: no thread state in this app holds that
+  useEffect(() => {
+    if (!active || !botId || !environmentId || !threadId) return;
+    return followBotTalkHostWait({ environmentId, threadId }, () => readHostWait());
+  }, [active, botId, environmentId, threadId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the bot's chat with the voice store, which lives outside React
   useEffect(() => {

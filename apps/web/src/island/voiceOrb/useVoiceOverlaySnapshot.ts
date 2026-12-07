@@ -21,6 +21,7 @@ import {
   useVoiceAssistantState,
   type VoiceAssistantStoreState,
 } from "../voiceAssistantStore";
+import { openThreadOnLinkedEnvironment } from "../../state/linkedThreadView";
 import { useIslandSettings } from "../islandSettingsStore";
 import { showPendingRequestCard } from "./showPendingRequestCard";
 import { voiceModeThreadKey } from "../voiceModeHost";
@@ -205,15 +206,18 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
         void navigate({ to: "/settings/voice" });
         return;
       case "show-request":
-        showPendingRequestCard(orb, (thread) => {
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: {
+        showPendingRequestCard(orb, (thread, talkEnvironmentId) =>
+          // The asking chat may be on a machine this client isn't connected to: Talk's reads it.
+          openThreadOnLinkedEnvironment({
+            viaEnvironmentId: EnvironmentId.make(talkEnvironmentId),
+            thread: {
               environmentId: EnvironmentId.make(thread.environmentId),
               threadId: ThreadId.make(thread.threadId),
+              label: thread.label ?? "",
             },
-          });
-        });
+            navigate,
+          }),
+        );
         return;
       case "review-approval": {
         const approval = view.approval;

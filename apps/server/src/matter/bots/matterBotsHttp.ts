@@ -27,6 +27,11 @@ import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
 
 const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
+const errorBody = (e: Store.MatterBotError) => ({
+  error: e.reason,
+  ...(e.waitingOn ? { detail: e.waitingOn } : {}),
+  ...(e.request ? { request: e.request } : {}),
+});
 const base = "/api/mattr/native-bots";
 const roomsBase = "/api/mattr/native-bot-rooms";
 export const layer = Layer.unwrap(
@@ -57,11 +62,7 @@ export const layer = Layer.unwrap(
               MatterBotError: (e) =>
                 Effect.succeed(
                   json(
-                    {
-                      error: e.reason,
-                      ...(e.waitingOn ? { detail: e.waitingOn } : {}),
-                      ...(e.request ? { request: e.request } : {}),
-                    },
+                    errorBody(e),
                     {
                       disabled: 404,
                       not_found: 404,
@@ -123,6 +124,13 @@ export const layer = Layer.unwrap(
                 ),
               )
             : INVALID_REQUEST;
+        }),
+      ),
+      // What a spoken message would be refused for now, so Talk shows a wait only this host sees.
+      route("GET", "/:id/voice-wait", (id) =>
+        Effect.gen(function* () {
+          const refusal = yield* bots.voiceWaiting(id, remoteDelegation.requestsWaiting);
+          return json({ waiting: refusal ? errorBody(refusal) : null });
         }),
       ),
       route("GET", "/:id/memory", (id) =>

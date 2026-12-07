@@ -142,10 +142,9 @@ export const MatterBotVoiceRefusalRequest = Schema.Struct({
 });
 export type MatterBotVoiceRefusalRequest = typeof MatterBotVoiceRefusalRequest.Type;
 /**
- * Why a spoken message was not sent. `request_waiting`: a request waits (`detail` says which
- * kind, `request` which one). `request_unknown`: a task of the bot's runs in a linked
- * environment that did not answer, so the host cannot tell whether it waits on one (`request`
- * names that chat when known); the host refuses rather than send words past a card it can't see.
+ * Why a spoken message was not sent. `request_waiting`: a request waits (`detail`: its kind,
+ * `request`: which). `request_unknown`: a task of the bot's runs in a linked environment that
+ * did not answer or could not say (`request` names its chat when known), so the host refuses.
  */
 export const MatterBotVoiceRefusal = Schema.Struct({
   error: Schema.Literals(["request_waiting", "request_unknown"]),
@@ -153,6 +152,9 @@ export const MatterBotVoiceRefusal = Schema.Struct({
   request: Schema.optional(MatterBotVoiceRefusalRequest),
 });
 export type MatterBotVoiceRefusal = typeof MatterBotVoiceRefusal.Type;
+/** What a spoken message to the bot would be refused for right now; null for nothing. */
+export const MatterBotVoiceWait = Schema.Struct({ waiting: Schema.NullOr(MatterBotVoiceRefusal) });
+export type MatterBotVoiceWait = typeof MatterBotVoiceWait.Type;
 export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,

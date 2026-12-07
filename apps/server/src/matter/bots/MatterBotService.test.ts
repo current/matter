@@ -272,7 +272,12 @@ it.effect(
       // A request the bot raised after the host looked: the bot's chat refuses as it commits.
       let raisedAsSent: EventSinkRequestPending | null = null;
       // What the bot's tasks in linked environments say when read.
-      let linked: LinkedRequests = { clearedTaskIds: [], waiting: null, unreachable: null };
+      let linked: LinkedRequests = {
+        clearedTaskIds: [],
+        waiting: null,
+        verified: true,
+        unreachable: null,
+      };
       const linkedAskedFor: Array<ReadonlySet<ThreadId>> = [];
       const deps = Layer.mergeAll(
         Addons.layer,
@@ -395,6 +400,28 @@ it.effect(
         expect((yield* speak("is it done")).delivery).toBe("started");
         expect(sent).toHaveLength(2);
 
+        // A new run goes in that subagent's chat. The question the ended run left there is not
+        // this run's, so it still keeps no words back; one this run raises does.
+        const again = {
+          ...family[1]!,
+          activityRunStatus: "running" as const,
+          activityRunStartedAt: DateTime.makeUnsafe(1000),
+        };
+        family = [thread(mainId, {}), again];
+        expect((yield* speak("and now")).delivery).toBe("started");
+        family = [
+          thread(mainId, {}),
+          {
+            ...again,
+            pendingRuntimeRequest: {
+              ...request("user_input"),
+              createdAt: DateTime.makeUnsafe(2000),
+            },
+          },
+        ];
+        expect((yield* Effect.flip(speak("production"))).reason).toBe("request_waiting");
+        expect(sent).toHaveLength(3);
+
         // An approval raised between the host's look and the send: the chat refuses the words as
         // it takes them, and the host says why.
         family = [thread(mainId, {})];
@@ -406,7 +433,7 @@ it.effect(
         const raced = yield* Effect.flip(speak("go ahead"));
         expect([raced.reason, raced.waitingOn]).toEqual(["request_waiting", "approval"]);
         expect(raced.request?.id).toBe("request:raced");
-        expect(sent).toHaveLength(2);
+        expect(sent).toHaveLength(3);
         expect(sent[0]?.refuseWhileRequestPending).toEqual({ clearedRemoteTaskIds: [] });
         raisedAsSent = null;
 
@@ -435,6 +462,7 @@ it.effect(
             requestId: "request:there",
             askingThreadId: ThreadId.make("thread-there-sub"),
           },
+          verified: true,
           unreachable: null,
         };
         const far = yield* Effect.flip(speak("ship it"));
@@ -446,25 +474,38 @@ it.effect(
           label: "Studio",
         });
         expect([...linkedAskedFor.at(-1)!]).toEqual([mainId, "helper"]);
+        // Talk asks the same of the host between sends, to show a wait this app cannot see.
+        const waits = () => bots.voiceWaiting(bot.id, () => Effect.succeed(linked));
+        expect((yield* waits())?.request?.id).toBe("request:there");
 
         // That machine does not answer: whether it asks is unknown, so the words are kept back.
-        linked = { clearedTaskIds: [], waiting: null, unreachable: there };
+        linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: there };
         const unknown = yield* Effect.flip(speak("ship it"));
         expect([unknown.reason, unknown.waitingOn]).toEqual(["request_unknown", undefined]);
         expect(unknown.request).toEqual({ id: null, ...there });
-        expect(sent).toHaveLength(2);
+        expect((yield* waits())?.reason).toBe("request_unknown");
+        // So are they when a task there could not even be named.
+        linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: null };
+        expect((yield* Effect.flip(speak("ship it"))).reason).toBe("request_unknown");
+        expect(sent).toHaveLength(3);
 
         // Read as waiting on nothing: the words go, naming the tasks that were read, and a task
         // delegated there since (unread) still refuses them as they commit.
-        linked = { clearedTaskIds: [NodeId.make("task-there")], waiting: null, unreachable: null };
+        linked = {
+          clearedTaskIds: [NodeId.make("task-there")],
+          waiting: null,
+          verified: true,
+          unreachable: null,
+        };
+        expect(yield* waits()).toBeNull();
         expect((yield* speak("ship it")).delivery).toBe("started");
-        expect(sent[2]?.refuseWhileRequestPending).toEqual({
+        expect(sent[3]?.refuseWhileRequestPending).toEqual({
           clearedRemoteTaskIds: ["task-there"],
         });
         raisedAsSent = new EventSinkRequestPending({ kind: "unverified" });
         expect((yield* Effect.flip(speak("and deploy"))).reason).toBe("request_unknown");
         raisedAsSent = null;
-        linked = { clearedTaskIds: [], waiting: null, unreachable: null };
+        linked = { clearedTaskIds: [], waiting: null, verified: true, unreachable: null };
         family = [thread(mainId, {})];
 
         // A client that says nothing of how the words came (typed, or an older build) still sends.
@@ -474,10 +515,11 @@ it.effect(
         expect(sent.map((input) => input.text)).toEqual([
           "how is the build",
           "is it done",
+          "and now",
           "ship it",
           "typed while it waits",
         ]);
-        expect(sent[3]?.refuseWhileRequestPending).toBeUndefined();
+        expect(sent[4]?.refuseWhileRequestPending).toBeUndefined();
       }).pipe(Effect.provide(services));
     }),
 );
