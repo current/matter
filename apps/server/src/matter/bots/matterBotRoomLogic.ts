@@ -29,6 +29,44 @@ export function withinCaps(caps: RoomCaps, depth: number) {
   return caps.used < caps.maxMessages && depth - caps.roundBase < caps.maxRounds;
 }
 
+type Routed = Pick<MatterBotRoomMessage, "id" | "seq" | "speaker" | "parentId" | "recipients">;
+
+/**
+ * The room messages one delivery hands a bot, oldest first: what it was sent since its last
+ * turn (`since`), the replies to the room under anything it was sent or said, and what a
+ * hand-off to it answers. A message for other members (the user's or a bot's hand-off) and the
+ * answers to it never ride along. `messages` is the room in order, up to the one delivered.
+ */
+export function roomDeliveryWindow<M extends Routed>(
+  botId: string,
+  messages: readonly M[],
+  since: number,
+): M[] {
+  const byId = new Map(messages.map((message) => [message.id, message]));
+  const parentOf = (message: M) => (message.parentId ? byId.get(message.parentId) : undefined);
+  // Sent to the bot, said by it, or a reply to the room under either: the conversations it is part of.
+  const heard = new Set<string>();
+  const window = new Set<string>();
+  for (const message of messages) {
+    const sent = message.recipients.includes(botId);
+    const reply =
+      message.parentId !== null && heard.has(message.parentId) && message.recipients.length === 0;
+    if (!sent && !reply && message.speaker !== botId) continue;
+    heard.add(message.id);
+    if (message.seq <= since) continue;
+    window.add(message.id);
+    if (!sent) continue;
+    // A hand-off brings what it answers, back to the part an earlier delivery already covered.
+    for (
+      let up = parentOf(message);
+      up && !(heard.has(up.id) && up.seq <= since);
+      up = parentOf(up)
+    )
+      window.add(up.id);
+  }
+  return messages.filter((message) => window.has(message.id) && message.speaker !== botId);
+}
+
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 

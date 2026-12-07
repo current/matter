@@ -26,7 +26,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
-import { deliveryText, isPass, recipientsFor, withinCaps } from "./matterBotRoomLogic.ts";
+import {
+  deliveryText,
+  isPass,
+  recipientsFor,
+  roomDeliveryWindow,
+  withinCaps,
+} from "./matterBotRoomLogic.ts";
 
 /** What rooms need from MatterBotService; passed in to keep one coordinator per service. */
 export interface RoomBots {
@@ -253,12 +259,26 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const [seen] = yield* sql<{
       seq: number;
     }>`SELECT seq FROM matter_bot_room_seen WHERE room_id=${room.id} AND bot_id=${bot.id}`;
-    const since = seen?.seq ?? 0;
+    // Only what this bot was sent, and the threads under it: never a turn addressed to others.
+    const routed = yield* sql<
+      Pick<MessageRow, "id" | "seq" | "speaker" | "parent_id" | "recipients">
+    >`SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages
+      WHERE room_id=${room.id} AND seq<=${message.seq} ORDER BY seq`;
+    const missed = roomDeliveryWindow(
+      bot.id,
+      routed.map((row) => ({
+        id: row.id,
+        seq: row.seq,
+        speaker: row.speaker,
+        parentId: row.parent_id,
+        recipients: parseIds(row.recipients),
+      })),
+      seen?.seq ?? 0,
+    ).map((row) => row.id);
+    // A delivery sent after a later one still carries its own message.
+    const ids = missed.includes(message.id) ? missed : [...missed, message.id];
     const window = yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages
-      WHERE room_id=${room.id} AND seq>${since} AND seq<=${message.seq} AND speaker<>${bot.id}
-      ORDER BY seq DESC LIMIT 30`;
-    const [count] = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM matter_bot_room_messages
-      WHERE room_id=${room.id} AND seq>${since} AND seq<=${message.seq} AND speaker<>${bot.id}`;
+      WHERE id IN ${sql.in(ids.slice(-30))} ORDER BY seq`;
     const all = yield* bots.all;
     const commandId = CommandId.make(`${ROOM_COMMAND_PREFIX}${delivery.id}`);
     const sent = yield* threads
@@ -277,8 +297,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           title: room.title,
           self: bot,
           members: parseIds(room.member_ids).flatMap((id) => all.filter((b) => b.id === id)),
-          messages: [...window].reverse(),
-          omitted: Math.max(0, (count?.n ?? 0) - window.length),
+          messages: window,
+          omitted: ids.length - window.length,
         }),
         attachments: [],
         mode: "queue",
@@ -357,6 +377,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       room,
       messages: messages.map(toMessage),
       deliveries: deliveries.map(toDelivery),
+      checksRecipients: true,
     } satisfies MatterBotRoomDetail;
   });
   const create = Effect.fn("MatterBotRooms.create")(function* (input: MatterBotRoomCreateRequest) {
