@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyCallAction,
+  callAnnouncement,
   callElapsedMs,
   callLengthMs,
   callStanding,
@@ -255,5 +256,53 @@ describe("an action's reply against the event stream", () => {
     const ended = applyCallAction(call(), { type: "hangup" }, now);
     expect(isPhoneCallBehind(call(), ended)).toBe(true);
     expect(isPhoneCallBehind({ ...ended, summary: null }, ended)).toBe(true);
+  });
+
+  it("doesn't let a reply with the same transcript hide a recording the stream delivered", () => {
+    const ended = { ...applyCallAction(call(), { type: "hangup" }, "2026-12-06T15:03:00.000Z") };
+    const summarized = {
+      ...ended,
+      summary: "Moved to Tuesday.",
+      updatedAt: "2026-12-06T15:03:01.000Z",
+    };
+    const recorded = { ...summarized, hasRecording: true, updatedAt: "2026-12-06T15:03:02.000Z" };
+    // The server's stamp decides, whatever else matches.
+    expect(isPhoneCallBehind(summarized, recorded)).toBe(true);
+    expect(isPhoneCallBehind(recorded, summarized)).toBe(false);
+    // From a server without the stamp, a recording once saved stays.
+    const { updatedAt: _a, ...oldSummarized } = summarized;
+    const { updatedAt: _b, ...oldRecorded } = recorded;
+    expect(isPhoneCallBehind(oldSummarized, oldRecorded)).toBe(true);
+  });
+});
+
+describe("what VoiceOver hears as a call moves on", () => {
+  it("speaks an answer, a transfer's result and the end, once each", () => {
+    const ringing = call({ status: "ringing", answeredAt: null });
+    const talking = call({ status: "in-progress" });
+    expect(callAnnouncement(undefined, talking)).toBeNull();
+    expect(callAnnouncement(ringing, talking)).toBe("standing");
+    expect(callAnnouncement(talking, talking)).toBeNull();
+    expect(callAnnouncement(talking, call({ status: "on-hold" }))).toBeNull();
+    expect(callAnnouncement(call({ status: "on-hold" }), talking)).toBeNull();
+    const handed = call({
+      status: "taken-over",
+      transfer: { to: "+16085550100", state: "ringing" },
+    });
+    expect(callAnnouncement(talking, handed)).toBeNull();
+    const picked = { ...handed, transfer: { to: "+16085550100", state: "answered" as const } };
+    expect(callAnnouncement(handed, picked)).toBe("standing");
+    const ended = {
+      ...picked,
+      status: "completed" as const,
+      endedAt: "2026-12-06T15:05:00.000Z",
+      outcome: "taken-over" as const,
+    };
+    expect(callAnnouncement(picked, ended)).toBe("ended");
+    expect(callAnnouncement(ended, { ...ended, summary: "Moved." })).toBeNull();
+    // Over before it was filed: spoken once the outcome arrives.
+    const unfiled = { ...ended, outcome: null };
+    expect(callAnnouncement(picked, unfiled)).toBeNull();
+    expect(callAnnouncement(unfiled, ended)).toBe("ended");
   });
 });

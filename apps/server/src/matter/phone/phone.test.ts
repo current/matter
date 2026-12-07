@@ -12,6 +12,7 @@ import {
 import {
   dialTwiml,
   formBody,
+  isLamlUnanswered,
   isValidLamlSignature,
   lamlSignature,
   makeLamlClient,
@@ -132,7 +133,7 @@ describe("LaML client", () => {
       timeLimitSeconds: 1200,
       record: true,
     });
-    expect(created).toEqual({ sid: "CA1", status: "queued" });
+    expect(created).toEqual({ sid: "CA1", status: "queued", endTime: null });
     const base = "https://example.signalwire.com/api/laml/2010-04-01/Accounts/acct";
     expect(calls[0]!.url).toBe(`${base}/Calls.json`);
     expect(calls[0]!.auth).toBe(`Basic ${Buffer.from("acct:secret-token").toString("base64")}`);
@@ -178,9 +179,45 @@ describe("LaML client", () => {
         }),
       );
     });
-    expect(await client.dialedCallStatus("CA1")).toBe("no-answer");
+    expect(await client.dialedCall("CA1")).toEqual({
+      sid: "CA2",
+      status: "no-answer",
+      endTime: null,
+    });
     expect(urls[0]).toContain("/Calls.json?ParentCallSid=CA1");
-    expect(await client.dialedCallStatus("CA7")).toBeNull();
+    expect(await client.dialedCall("CA7")).toBeNull();
+  });
+
+  it("reads when the provider ended a call, from its RFC 2822 date", async () => {
+    const client = makeLamlClient(credentials, async () =>
+      Response.json({
+        sid: "CA1",
+        status: "completed",
+        end_time: "Mon, 07 Dec 2026 15:02:00 +0000",
+      }),
+    );
+    expect(await client.getCall("CA1")).toEqual({
+      sid: "CA1",
+      status: "completed",
+      endTime: "2026-12-07T15:02:00.000Z",
+    });
+  });
+
+  it("gives up on a provider that stalls, as unanswered rather than refused", async () => {
+    const client = makeLamlClient(
+      credentials,
+      (_url, init) =>
+        new Promise((_resolve, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+        ),
+      20,
+    );
+    const stalled = await client.hangupCall("CA1").catch((error: unknown) => error);
+    expect(stalled).toMatchObject({
+      status: 0,
+      message: "The phone provider didn't answer in time.",
+    });
+    expect(isLamlUnanswered(stalled)).toBe(true);
   });
 
   it("surfaces provider errors without the credentials", async () => {
@@ -355,10 +392,20 @@ describe("call summary", () => {
   };
 
   it("builds the prompt from the goal and the speaker-labelled transcript", () => {
-    const prompt = callSummaryPrompt(call);
+    const prompt = callSummaryPrompt(call, "other");
+    expect(prompt).toContain("The other side hung up before the assistant ended the call.");
     expect(prompt).toContain("goal: Book a table for two at 7 pm");
     expect(prompt).toContain("Bistro: Booked, confirmation 4412.");
     expect(prompt).toContain("(Note: confirmation 4412)");
+  });
+
+  it("names who ended the call, so an agent's or the time limit's hang-up isn't the other side's", () => {
+    expect(callSummaryPrompt(call, "agent")).toContain(
+      "The agent that placed the call hung it up before the assistant ended the call.",
+    );
+    expect(callSummaryPrompt(call, "user")).toContain("The user hung up the call from their app");
+    expect(callSummaryPrompt(call, "limit")).toContain("time limit");
+    expect(callSummaryPrompt(call, "agent")).not.toContain("other side hung up");
   });
 
   it("parses the model's JSON and rejects unknown outcomes", () => {

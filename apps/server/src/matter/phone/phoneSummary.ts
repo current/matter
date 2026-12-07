@@ -17,7 +17,17 @@ export interface CallSummary {
   readonly outcome: PhoneCallOutcome;
 }
 
-export function callSummaryPrompt(call: PhoneCall): string {
+/** Who ended a call before the assistant's own `end_call`. */
+export type CallEnding = "user" | "agent" | "limit" | "other";
+
+const ENDINGS: Record<CallEnding, string> = {
+  user: "The user hung up the call from their app",
+  agent: "The agent that placed the call hung it up",
+  limit: "Matter hung up at the call's time limit",
+  other: "The other side hung up",
+};
+
+export function callSummaryPrompt(call: PhoneCall, ending: CallEnding): string {
   const transcript = call.transcript
     .map((line) =>
       line.speaker === "assistant"
@@ -28,11 +38,7 @@ export function callSummaryPrompt(call: PhoneCall): string {
     )
     .join("\n");
   return [
-    `An AI assistant phoned ${call.recipientName} (${call.to}) for the user. ${
-      call.endedBy === "user"
-        ? "The user hung up the call from their app"
-        : "The other side hung up"
-    } before the assistant ended the call.`,
+    `An AI assistant phoned ${call.recipientName} (${call.to}) for the user. ${ENDINGS[ending]} before the assistant ended the call.`,
     `The call's goal: ${call.objective}`,
     "",
     "Transcript (lines in parentheses are events or the assistant's notes):",

@@ -51,6 +51,7 @@ import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
+import { PhoneResultLink } from "../phone/PhoneResultLink";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
 import { hasMarkdownTable } from "./chatMarkdown";
 import {
@@ -91,7 +92,7 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 /** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
-  const { margin, columnWidth } = useChatTranscript();
+  const { margin, columnWidth, environmentId } = useChatTranscript();
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   switch (row.kind) {
@@ -114,6 +115,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 steer={row.steer}
               />
             )}
+            <PhoneResultLink environmentId={environmentId} messageId={row.item.messageId} />
           </View>
         </View>
       );

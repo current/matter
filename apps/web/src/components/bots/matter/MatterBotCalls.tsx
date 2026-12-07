@@ -60,7 +60,7 @@ const TRANSFER_TONES: Partial<Record<PhoneTransferState, string>> = {
  * A finished call's pill: its outcome; for a call the user took over, how the transfer went; and
  * for one they hung up, that, in place of "partly done".
  */
-const outcomePill = (call: PhoneCall & { readonly outcome: PhoneCallOutcome }) => {
+export const outcomePill = (call: PhoneCall & { readonly outcome: PhoneCallOutcome }) => {
   if (isPhoneCallHungUpByUser(call)) return { label: HUNG_UP_LABEL, tone: undefined };
   const transfer = call.outcome === "taken-over" ? call.transfer?.state : undefined;
   return {
@@ -69,7 +69,7 @@ const outcomePill = (call: PhoneCall & { readonly outcome: PhoneCallOutcome }) =
   };
 };
 
-const duration = (call: PhoneCall) => {
+export const callDuration = (call: PhoneCall) => {
   if (call.answeredAt === null || call.endedAt === null) return null;
   const seconds = Math.max(
     0,
@@ -142,7 +142,7 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
-  const length = duration(call);
+  const length = callDuration(call);
   // Nothing to open on a call that left no transcript or recording (no answer, busy).
   const hasDetails = call.transcript.length > 0 || call.hasRecording;
   // An unfinished call that is no longer on the line (Matter restarted mid-call) reads Ended.
@@ -190,35 +190,49 @@ function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall })
       {call.error ? <p className="text-destructive-foreground text-xs">{call.error}</p> : null}
       {open && hasDetails ? (
         <div className="flex flex-col gap-3">
-          {call.hasRecording ? <Recording config={config} callId={call.id} /> : null}
-          <ol className="flex flex-col gap-1 text-xs" aria-label={gt`Transcript`}>
-            {call.transcript.map((line, index) => (
-              // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
-              <li key={`${line.at}-${index}`} className="flex gap-2">
-                <span className="w-24 shrink-0 truncate text-muted-foreground">
-                  {/* A speaker's name leads each turn, as in the live row. */}
-                  {call.transcript[index - 1]?.speaker === line.speaker
-                    ? ""
-                    : line.speaker === "assistant"
-                      ? gt`Assistant`
-                      : line.speaker === "other"
-                        ? call.recipientName
-                        : ""}
-                </span>
-                <span className={line.speaker === "system" ? "text-muted-foreground" : undefined}>
-                  {line.text}
-                </span>
-              </li>
-            ))}
-          </ol>
+          {call.hasRecording ? <PhoneCallRecording config={config} callId={call.id} /> : null}
+          <PhoneCallTranscript call={call} />
         </div>
       ) : null}
     </li>
   );
 }
 
+/** A finished call's transcript, each turn led by its speaker. */
+export function PhoneCallTranscript({ call }: { call: PhoneCall }) {
+  const gt = useGT();
+  return (
+    <ol className="flex flex-col gap-1 text-xs" aria-label={gt`Transcript`}>
+      {call.transcript.map((line, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
+        <li key={`${line.at}-${index}`} className="flex gap-2">
+          <span className="w-24 shrink-0 truncate text-muted-foreground">
+            {/* A speaker's name leads each turn, as in the live row. */}
+            {call.transcript[index - 1]?.speaker === line.speaker
+              ? ""
+              : line.speaker === "assistant"
+                ? gt`Assistant`
+                : line.speaker === "other"
+                  ? call.recipientName
+                  : ""}
+          </span>
+          <span className={line.speaker === "system" ? "text-muted-foreground" : undefined}>
+            {line.text}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Loads the recording when the row opens; the route needs Matter's auth, so it plays from a blob. */
-function Recording({ config, callId }: { config: MatterApiConfig; callId: string }) {
+export function PhoneCallRecording({
+  config,
+  callId,
+}: {
+  config: MatterApiConfig;
+  callId: string;
+}) {
   const gt = useGT();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);

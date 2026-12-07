@@ -16,6 +16,7 @@ import {
   MATTER_PHONE_ADDON_ID,
   MessageId,
   PHONE_BLOCKED_REASON,
+  phoneResultMessageId,
   type PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
@@ -63,10 +64,14 @@ import {
   confirmCallerIdVerification,
   dialTwiml,
   hangupTwiml,
+  isLamlUnanswered,
   isValidLamlSignature,
+  LAML_REQUEST_MS,
+  LamlError,
   makeLamlClient,
   startCallerIdVerification,
   streamTwiml,
+  type LamlCall,
   type LamlClient,
   type LamlCredentials,
 } from "./laml.ts";
@@ -75,6 +80,7 @@ import {
   callSummaryPrompt,
   geminiCallSummary,
   parseCallSummary,
+  type CallEnding,
   type CallSummary,
 } from "./phoneSummary.ts";
 import { funnelArgs, readFunnelStatus, type RunTailscale } from "./phoneFunnel.ts";
@@ -82,6 +88,7 @@ import { GeminiLiveAgent } from "./geminiLiveAgent.ts";
 import {
   DeepgramVoiceAgent,
   type PhoneCallBrief,
+  type PhoneEngineOptions,
   type PhoneVoiceEngine,
 } from "./phoneVoiceAgent.ts";
 
@@ -123,6 +130,10 @@ export interface PlaceCallInput {
 
 interface StoredCall extends PhoneCall {
   readonly callSid?: string | null;
+  /** The SID the provider gave the call after Take over's redirect, when it gave a new one. */
+  readonly redirectSid?: string | null;
+  /** The leg Take over dialed, once a callback named it. */
+  readonly legSid?: string | null;
 }
 
 interface LiveCall {
@@ -133,6 +144,10 @@ interface LiveCall {
   readonly client: LamlClient;
   readonly publicBaseUrl: string;
   callSid: string | null;
+  /** Settles once the provider has returned the call's SID, or refused to place it. */
+  created: Promise<void>;
+  /** A second SID for the call itself, learned after Take over's redirect (see `ownSid`). */
+  redirectSid: string | null;
   providerStatus: string | null;
   agent: PhoneVoiceEngine | null;
   agentStarting: boolean;
@@ -150,8 +165,12 @@ interface LiveCall {
   legSettled: (() => void) | null;
   /** Take over's redirect, while the provider hasn't answered it: the call's end waits on it. */
   takingOver: Promise<PhoneError | null> | null;
+  /** The number of a redirect the provider never answered: it may have rung the phone anyway. */
+  lostRedirectTo: string | null;
   /** Who ended the call from Matter, once the provider took the request. */
   hungUp: "user" | "agent" | null;
+  /** Matter hung up at the time limit. */
+  timedOut: boolean;
   /** A Hang up still with the provider: the call's end waits on it to know who ended it. */
   hangingUp: Promise<PhoneError | null> | null;
   ended: { summary: string; outcome: PhoneCallOutcome } | null;
@@ -229,8 +248,40 @@ function settingsFromConfig(config: Record<string, unknown>): PhoneSettings {
 const LEG_GRACE_MS = 15_000;
 // How long one ask of the provider about that leg may take.
 const LEG_LOOKUP_MS = 5_000;
-// How far back a restart still asks the provider about a transfer left unsettled.
+// How far back Matter still asks the provider about a transfer or an end time left unsettled.
 const UNSETTLED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// A new event stream opens with the calls on the line and those changed this recently, so a
+// client that read its list a moment before the stream was up misses nothing.
+const SNAPSHOT_WINDOW_MS = 60_000;
+// How often a live transcript is saved, so a restart mid-call keeps what was said and when.
+const TRANSCRIPT_SAVE_MS = 5_000;
+
+/** The service's waits, shortened by tests. */
+export interface PhoneTimings {
+  /** How long a call that ended while the user's phone rang waits for the leg's own callback. */
+  readonly legGraceMs: number;
+  /** How long one request to the provider may take. */
+  readonly requestMs: number;
+  /**
+   * The wait before each ask about what a restart or an unanswered provider left unsettled (how
+   * a transfer went, when a call ended), by how many asks came before.
+   */
+  readonly reconcileDelayMs: (asked: number) => number;
+  /** The call's voice engine; tests put a scripted one here. */
+  readonly makeEngine: (
+    engine: PhoneCall["engine"],
+    options: PhoneEngineOptions,
+  ) => PhoneVoiceEngine;
+}
+
+const DEFAULT_TIMINGS: PhoneTimings = {
+  legGraceMs: LEG_GRACE_MS,
+  requestMs: LAML_REQUEST_MS,
+  // A phone rings for under a minute; a provider that can't be reached may be back much later.
+  reconcileDelayMs: (asked) => [0, 5_000, 20_000, 60_000][asked] ?? 5 * 60_000,
+  makeEngine: (engine, options) =>
+    engine === "gemini" ? new GeminiLiveAgent(options) : new DeepgramVoiceAgent(options),
+};
 
 // The lines hangup and the transfer callbacks add to a transcript.
 const HUNG_UP_LINE = "You hung up.";
@@ -248,7 +299,36 @@ const TRANSFER_SUMMARIES: Record<PhoneTransferState, string> = {
   failed: "The call couldn't be transferred to your phone.",
 };
 
-const publicCall = ({ callSid: _s, ...call }: StoredCall): PhoneCall => call;
+/**
+ * A handed-over call's summary: what the assistant had reached, when it said, then how the
+ * transfer went. Said again as the transfer settles, so the sentence about it is replaced.
+ */
+const transferSummary = (summary: string | null | undefined, state: PhoneTransferState) => {
+  const said = Object.values(TRANSFER_SUMMARIES).reduce(
+    (text, canned) => (text.endsWith(canned) ? text.slice(0, -canned.length).trimEnd() : text),
+    summary ?? "",
+  );
+  return said ? `${said} ${TRANSFER_SUMMARIES[state]}` : TRANSFER_SUMMARIES[state];
+};
+
+const publicCall = ({ callSid: _s, redirectSid: _r, legSid: _l, ...call }: StoredCall): PhoneCall =>
+  call;
+
+/** A time after `last`, so each change to a call is later than the one before it. */
+const stamp = (last: string | undefined) => {
+  const now = Date.now();
+  const before = last === undefined ? Number.NaN : Date.parse(last);
+  return new Date(Number.isFinite(before) && before >= now ? before + 1 : now).toISOString();
+};
+
+/** The last moment anything is known to have happened on a call. */
+const lastActivity = (call: PhoneCall) =>
+  [call.updatedAt, call.transcript.at(-1)?.at, call.answeredAt, call.createdAt]
+    .filter((at): at is string => typeof at === "string" && Number.isFinite(Date.parse(at)))
+    .reduce((latest, at) => (Date.parse(at) > Date.parse(latest) ? at : latest), call.createdAt);
+
+const isEndedAtProvider = (status: string) =>
+  ["completed", "busy", "no-answer", "failed", "canceled"].includes(status.toLowerCase());
 
 const clock = (iso: string, from: string | null) => {
   if (!from) return "";
@@ -256,23 +336,29 @@ const clock = (iso: string, from: string | null) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-/** The message the calling thread gets when a call ends. */
-function callResultMessage(call: PhoneCall): string {
+/**
+ * The message the calling thread gets when a call ends. `hungUpByAgent`: the agent ended it
+ * through its tool, which the call's public record doesn't carry.
+ */
+export function callResultMessage(call: PhoneCall, hungUpByAgent = false): string {
   const outcome = isPhoneCallHungUpByUser(call)
     ? "hung up by the user"
-    : (call.outcome ?? "partial");
-  const lines = call.transcript
-    .filter((line) => line.speaker !== "system" || line.text.startsWith("Note:"))
-    .map((line) => {
-      const who =
-        line.speaker === "assistant"
-          ? "Assistant"
-          : line.speaker === "other"
-            ? call.recipientName
-            : "Note";
-      const at = clock(line.at, call.answeredAt);
-      return `${at ? `[${at}] ` : ""}${who}: ${line.text.replace(/^Note: /, "")}`;
-    });
+    : hungUpByAgent && (call.outcome === "partial" || call.outcome === "canceled")
+      ? `${call.outcome}, hung up by the agent (phone_call_hangup)`
+      : (call.outcome ?? "partial");
+  const lines = call.transcript.map((line) => {
+    const at = clock(line.at, call.answeredAt);
+    const text =
+      line.speaker === "assistant"
+        ? `Assistant: ${line.text}`
+        : line.speaker === "other"
+          ? `${call.recipientName}: ${line.text}`
+          : line.text.startsWith("Note: ")
+            ? line.text
+            : // What happened on the line: keys pressed, holds, a transfer, who hung up.
+              `(${line.text})`;
+    return `${at ? `[${at}] ` : ""}${text}`;
+  });
   const duration = call.answeredAt && call.endedAt ? clock(call.endedAt, call.answeredAt) : null;
   return [
     `Phone call to ${call.recipientName} (${call.to}) ended: ${outcome}${duration ? `, ${duration}` : ""}.`,
@@ -282,7 +368,11 @@ function callResultMessage(call: PhoneCall): string {
     call.error ? `Problem: ${call.error}` : "",
     call.hasRecording ? "A recording is saved with the call in Matter." : "",
     "",
-    lines.length > 0 ? "Transcript:" : "No one spoke on the call.",
+    call.transcript.some((line) => line.speaker !== "system")
+      ? "Transcript:"
+      : lines.length > 0
+        ? "No one spoke on the call:"
+        : "No one spoke on the call.",
     ...lines,
   ]
     .filter((line, index, all) => line !== "" || (all[index - 1] ?? "") !== "")
@@ -334,7 +424,7 @@ export class PhoneCallService extends Context.Service<
 
 const make = Effect.fn("PhoneCallService.make")(function* (
   listenerPort: number,
-  legGraceMs: number,
+  timings: PhoneTimings,
 ) {
   const stateDir = (yield* ServerConfig.ServerConfig).stateDir;
   const addons = yield* AddonConfigService.AddonConfigService;
@@ -366,8 +456,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     }
   };
   const stored: StoredCall[] = yield* Effect.promise(loadCalls);
+  // Calls with something the provider still has to say: how a transfer went (it was ringing when
+  // Matter stopped, or no answer came), and when a call a restart cut off really ended.
+  const unsettled = new Map<string, { endTime: boolean }>();
+  const recent = (call: PhoneCall) =>
+    Date.now() - Date.parse(call.createdAt) < UNSETTLED_MAX_AGE_MS;
   // A call the server lost track of (restart mid-call) is over; say so instead of showing it live.
-  const unsettled: string[] = [];
   for (let i = 0; i < stored.length; i++) {
     const call = stored[i]!;
     // Before `endedBy` existed, the transcript's last line was the only sign the user hung up.
@@ -375,34 +469,40 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (call.outcome === "partial" && last?.speaker === "system" && last.text === HUNG_UP_LINE)
       stored[i] = { ...call, endedBy: "user" };
     // Any transfer left ringing, by a restart mid-call or one during the wait for its leg.
-    if (
-      call.transfer?.state === "ringing" &&
-      call.callSid &&
-      Date.now() - Date.parse(call.createdAt) < UNSETTLED_MAX_AGE_MS
-    )
-      unsettled.push(call.id);
-    if (call.status === "taken-over") {
-      // Handed to the user's phone, where it carries on without Matter: not a failure.
-      stored[i] = {
-        ...call,
-        status: "completed",
-        endedAt: call.endedAt ?? new Date().toISOString(),
-        outcome: "taken-over",
-        summary: call.summary ?? TRANSFER_SUMMARIES[call.transfer?.state ?? "ringing"],
-      };
-    } else if (isPhoneCallLive(call))
-      stored[i] = {
-        ...call,
-        status: "failed",
-        endedAt: call.endedAt ?? new Date().toISOString(),
-        error: call.error ?? "Matter restarted during the call.",
-      };
+    if (call.transfer?.state === "ringing" && call.callSid && recent(call))
+      unsettled.set(call.id, { endTime: false });
+    if (call.status !== "taken-over" && !isPhoneCallLive(call)) continue;
+    // It ended some time before now. Until the provider says when, the last thing known to
+    // have happened on it stands in: the time Matter came back would stretch the call.
+    const cutOff = {
+      endedAt: call.endedAt ?? lastActivity(call),
+      // Later than anything a client was shown before the restart.
+      updatedAt: stamp(call.updatedAt),
+    };
+    if (call.callSid && recent(call)) unsettled.set(call.id, { endTime: call.endedAt === null });
+    stored[i] =
+      call.status === "taken-over"
+        ? // Handed to the user's phone, where it carries on without Matter: not a failure.
+          {
+            ...call,
+            ...cutOff,
+            status: "completed",
+            outcome: "taken-over",
+            summary: transferSummary(call.summary, call.transfer?.state ?? "ringing"),
+          }
+        : {
+            ...call,
+            ...cutOff,
+            status: "failed",
+            error: call.error ?? "Matter restarted during the call.",
+          };
   }
   const live = new Map<string, LiveCall>();
   const byToken = new Map<string, LiveCall>();
   /** Ended calls whose transfer is unsettled: their token still takes the leg's callback. */
   const awaitingLeg = new Map<string, LiveCall>();
 
+  let saveSoon: ReturnType<typeof setTimeout> | null = null;
   const persist = () =>
     runFork(
       writeLock.withPermit(
@@ -583,8 +683,11 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     });
   });
 
+  /** Every change to a call goes out here, stamped later than the one before it. */
   const publish = (entry: LiveCall | StoredCall) => {
-    const call = "token" in entry ? entry.call : entry;
+    const changed = "token" in entry ? entry.call : entry;
+    const call = { ...changed, updatedAt: stamp(changed.updatedAt) };
+    if ("token" in entry) entry.call = call;
     const index = stored.findIndex((c) => c.id === call.id);
     if (index === -1) stored.push(call);
     else stored[index] = call;
@@ -600,6 +703,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const line = { at: new Date().toISOString(), speaker, text: text.slice(0, 2000) };
     const transcript = [...entry.call.transcript, line].slice(-MAX_TRANSCRIPT_LINES);
     update(entry, { transcript });
+    saveSoon ??= setTimeout(() => {
+      saveSoon = null;
+      persist();
+    }, TRANSCRIPT_SAVE_MS).unref();
   };
 
   const step = (entry: LiveCall, event: CallStep) => {
@@ -612,6 +719,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         : {}),
     });
     if (isTerminalStatus(status)) finalize(entry);
+    // Saved as it changes: a restart mid-call keeps when the call was answered.
+    else persist();
   };
 
   /** The dialed leg's status, from either transfer callback or the provider's call list. */
@@ -622,9 +731,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     log("transfer", { callId: entry.call.id, state });
     update(entry, {
       transfer: { ...transfer, state },
-      // A filed call's canned summary follows its transfer; one not yet filed gets it when it is.
-      ...(entry.call.outcome !== null && !entry.ended
-        ? { summary: TRANSFER_SUMMARIES[state] }
+      // A filed call's summary follows its transfer; one not yet filed gets it when it is.
+      ...(entry.call.outcome !== null
+        ? { summary: transferSummary(entry.call.summary, state) }
         : {}),
     });
     addLine(entry, "system", TRANSFER_LINES[state]);
@@ -641,18 +750,14 @@ const make = Effect.fn("PhoneCallService.make")(function* (
    */
   const settleLeg = async (entry: LiveCall) => {
     const ask = async () => {
-      // Bounded, so a provider that stalls can't hold the listener open or the result back.
-      const leg = await Promise.race([
-        entry.client.dialedCallStatus(entry.callSid!).catch(() => null),
-        new Promise<null>((resolve) => setTimeout(resolve, LEG_LOOKUP_MS, null).unref()),
-      ]);
-      const state = leg === null ? null : transferStateFor(leg);
+      const leg = await dialedLeg(entry.client, entry);
+      const state = leg === null ? null : transferStateFor(leg.status);
       if (state) settleTransfer(entry, state);
     };
     await ask();
     if (entry.call.transfer?.state === "ringing") {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, legGraceMs);
+        const timer = setTimeout(resolve, timings.legGraceMs);
         entry.legSettled = () => {
           clearTimeout(timer);
           resolve();
@@ -662,31 +767,107 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (entry.call.transfer?.state === "ringing") await ask();
     }
     awaitingLeg.delete(entry.token);
+    // Still unknown (the leg rings on, or the provider can't be reached): asked again later.
+    if (entry.call.transfer?.state === "ringing") reconcileLater(entry.call.id, { endTime: false });
   };
 
-  // Transfers that were ringing when Matter last stopped: the provider knows how they went.
-  if (unsettled.length > 0)
-    runFork(
-      Effect.gen(function* () {
-        const client = makeLamlClient((yield* credentials).credentials);
-        for (const id of unsettled) {
-          const call = stored.find((c) => c.id === id);
-          if (!call?.transfer || !call.callSid) continue;
-          const sid = call.callSid;
-          const leg = yield* Effect.promise(() => client.dialedCallStatus(sid).catch(() => null));
-          const state = leg === null ? null : transferStateFor(leg);
-          if (!state) continue;
-          const line = { at: new Date().toISOString(), speaker: "system" as const };
-          publish({
-            ...call,
-            transfer: { ...call.transfer, state },
-            summary: TRANSFER_SUMMARIES[state],
-            transcript: [...call.transcript, { ...line, text: TRANSFER_LINES[state] }],
-          });
-        }
-        persist();
-      }).pipe(Effect.ignoreCause),
+  /**
+   * The leg Take over dialed, from the provider: by its own SID once a callback named it, else
+   * as the call's child. Bounded, so a provider that stalls holds nothing back; null when the
+   * provider lists none or didn't answer.
+   */
+  const dialedLeg = (
+    client: LamlClient,
+    call: {
+      readonly callSid?: string | null;
+      readonly redirectSid?: string | null;
+      readonly legSid?: string | null;
+    },
+  ): Promise<LamlCall | null> => {
+    const find = async () => {
+      if (call.legSid) return client.getCall(call.legSid);
+      for (const parent of [call.callSid, call.redirectSid]) {
+        const leg = parent ? await client.dialedCall(parent) : null;
+        if (leg) return leg;
+      }
+      return null;
+    };
+    return Promise.race([
+      find().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(resolve, LEG_LOOKUP_MS, null).unref()),
+    ]);
+  };
+
+  const settled = <A, E>(effect: Effect.Effect<A, E>) =>
+    new Promise<A | null>((resolve) =>
+      runFork(effect).addObserver((exit) => resolve(exit._tag === "Success" ? exit.value : null)),
     );
+
+  /** Asks the provider what one call still lacks; true once nothing is left to ask. */
+  const reconcile = async (client: LamlClient, id: string, needs: { endTime: boolean }) => {
+    const call = stored.find((c) => c.id === id);
+    if (!call?.callSid || !recent(call)) return true;
+    let patch: Partial<StoredCall> = {};
+    if (needs.endTime) {
+      const own = await client.getCall(call.callSid).catch(() => null);
+      if (own && isEndedAtProvider(own.status)) {
+        needs.endTime = false;
+        // Never before the call was answered or placed: a provider clock can't shorten it to less than nothing.
+        if (own.endTime !== null && own.endTime >= (call.answeredAt ?? call.createdAt))
+          patch = { endedAt: own.endTime };
+      }
+    }
+    if (call.transfer?.state === "ringing") {
+      const leg = await dialedLeg(client, call);
+      const state = leg === null ? null : transferStateFor(leg.status);
+      if (state)
+        patch = {
+          ...patch,
+          transfer: { ...call.transfer, state },
+          summary: transferSummary(call.summary, state),
+          transcript: [
+            ...call.transcript,
+            { at: new Date().toISOString(), speaker: "system", text: TRANSFER_LINES[state] },
+          ],
+        };
+    }
+    // The call as it is now: anything saved while the provider was asked stays.
+    const current = stored.find((c) => c.id === id);
+    if (current && Object.keys(patch).length > 0) {
+      publish({ ...current, ...patch });
+      persist();
+    }
+    return !needs.endTime && (patch.transfer ?? call.transfer)?.state !== "ringing";
+  };
+
+  let closed = false;
+  let reconciling = false;
+  let asked = 0;
+  /** One loop for every unsettled call: it asks, waits longer each time, and ends when none is left. */
+  const reconcileLoop = async () => {
+    if (reconciling) return;
+    reconciling = true;
+    while (unsettled.size > 0 && !closed) {
+      await new Promise((resolve) => setTimeout(resolve, timings.reconcileDelayMs(asked)).unref());
+      asked += 1;
+      if (closed) break;
+      const client = await settled(
+        Effect.map(credentials, (c) => makeLamlClient(c.credentials, fetch, timings.requestMs)),
+      );
+      for (const [id, needs] of unsettled) {
+        const call = stored.find((c) => c.id === id);
+        if (!call || !recent(call) || (client !== null && (await reconcile(client, id, needs))))
+          unsettled.delete(id);
+      }
+    }
+    reconciling = false;
+  };
+  const reconcileLater = (id: string, needs: { endTime: boolean }) => {
+    unsettled.set(id, needs);
+    asked = 0;
+    void reconcileLoop();
+  };
+  if (unsettled.size > 0) void reconcileLoop();
 
   let listenerScope: Scope.Closeable | null = null;
   let listenerStarting: Promise<void> | null = null;
@@ -703,16 +884,17 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     }
   };
 
-  const postToThread = (threadId: ThreadId, key: string, text: string) =>
+  /** `id` names both the command and the message, so a repeat is the same message. */
+  const postToThread = (threadId: ThreadId, id: string, text: string) =>
     runFork(
       Effect.gen(function* () {
         const shell = yield* threads.getThreadShell(threadId);
         if (!shell || shell.deletedAt !== null) return;
         yield* threads.sendToThread({
           projectId: shell.projectId,
-          commandId: CommandId.make(`matter-phone:${key}`),
+          commandId: CommandId.make(id),
           threadId: shell.id,
-          messageId: MessageId.make(`matter-phone:${key}`),
+          messageId: MessageId.make(id),
           text,
           attachments: [],
           mode: "queue",
@@ -747,17 +929,27 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   );
 
   /** Gemini Flash on the call's free key first, then the text-generation provider. */
-  const writeSummary = async (call: PhoneCall): Promise<CallSummary | null> => {
-    const prompt = callSummaryPrompt(call);
+  const writeSummary = async (call: PhoneCall, ending: CallEnding): Promise<CallSummary | null> => {
+    const prompt = callSummaryPrompt(call, ending);
     const key = await readGeminiKey();
     const fromGemini = key ? await geminiCallSummary(key, prompt).catch(() => null) : null;
     if (fromGemini) return fromGemini;
     log("summary: Gemini unavailable, trying the text-generation provider", { callId: call.id });
-    return new Promise((resolve) =>
-      runFork(providerSummary(prompt)).addObserver((exit) =>
-        resolve(exit._tag === "Success" ? exit.value : null),
-      ),
-    );
+    return settled(providerSummary(prompt));
+  };
+
+  /** The redirect was taken: the assistant leaves and the call is the user's phone's. */
+  const handOver = (entry: LiveCall, target: string) => {
+    entry.tookOver = true;
+    entry.takeOverTo = target;
+    entry.lostRedirectTo = null;
+    entry.agent?.close();
+    entry.agent = null;
+    addLine(entry, "system", `Transferred to you at ${formatPhoneNumber(target)}.`);
+    step(entry, { type: "take-over" });
+    update(entry, { pendingQuestion: null, transfer: { to: target, state: "ringing" } });
+    if (entry.earlyLeg) settleTransfer(entry, entry.earlyLeg);
+    else persist();
   };
 
   const finalize = (entry: LiveCall) => {
@@ -774,22 +966,38 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (entry.callSid && (entry.call.transfer?.state === "ringing" || entry.takingOver))
       awaitingLeg.set(entry.token, entry);
     // A Hang up or Take over the provider hasn't answered yet decides how the call is filed.
+    // Each is given up at the request deadline, so a provider that stalls delays filing by
+    // that much at most; a redirect it never answered is then settled by whether it dialed.
     const pending = [entry.hangingUp, entry.takingOver].filter((p) => p !== null);
-    if (pending.length > 0) void Promise.all(pending).then(() => conclude(entry));
-    else conclude(entry);
+    if (pending.length === 0 && entry.lostRedirectTo === null) return conclude(entry);
+    void Promise.all(pending)
+      .then(async () => {
+        const target = entry.lostRedirectTo;
+        const leg = target === null ? null : await dialedLeg(entry.client, entry);
+        if (target !== null && leg !== null) {
+          // What the leg came to, when the provider already knows.
+          entry.earlyLeg = transferStateFor(leg.status);
+          handOver(entry, target);
+          awaitingLeg.set(entry.token, entry);
+        }
+      })
+      .then(() => conclude(entry));
   };
 
   const conclude = (entry: LiveCall) => {
     const status = isTerminalStatus(entry.call.status) ? entry.call.status : "completed";
-    const outcome =
-      entry.ended?.outcome ??
-      fallbackOutcome({
-        status,
-        providerStatus: entry.providerStatus,
-        answered: entry.call.answeredAt !== null,
-        tookOver: entry.tookOver,
-        hungUp: entry.hungUp !== null,
-      });
+    // A call handed to the user's phone is filed as that, whatever the assistant made of it
+    // first: its own result stays in the summary.
+    const outcome = entry.tookOver
+      ? "taken-over"
+      : (entry.ended?.outcome ??
+        fallbackOutcome({
+          status,
+          providerStatus: entry.providerStatus,
+          answered: entry.call.answeredAt !== null,
+          tookOver: false,
+          hungUp: entry.hungUp !== null,
+        }));
     // Someone hung up before end_call: the transcript gets a written summary below.
     const needsSummary =
       !entry.ended &&
@@ -798,7 +1006,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       entry.call.answeredAt !== null &&
       entry.call.transcript.some((line) => line.speaker !== "system");
     const cannedSummary = entry.tookOver
-      ? TRANSFER_SUMMARIES[entry.call.transfer?.state ?? "ringing"]
+      ? transferSummary(
+          entry.ended?.summary ?? entry.call.summary,
+          entry.call.transfer?.state ?? "ringing",
+        )
       : entry.hungUp && entry.call.answeredAt === null
         ? entry.hungUp === "user"
           ? "You hung up before anyone answered."
@@ -813,13 +1024,20 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       outcome,
       endedAt: entry.call.endedAt ?? new Date().toISOString(),
       pendingQuestion: null,
-      summary: needsSummary ? null : (entry.ended?.summary ?? entry.call.summary ?? cannedSummary),
+      summary: needsSummary
+        ? null
+        : entry.tookOver
+          ? cannedSummary
+          : (entry.ended?.summary ?? entry.call.summary ?? cannedSummary),
       ...(entry.hungUp === "user" ? { endedBy: "user" as const } : {}),
     });
     persist();
     const finish = async () => {
       if (needsSummary) {
-        const written = await writeSummary(publicCall(entry.call));
+        const written = await writeSummary(
+          publicCall(entry.call),
+          entry.hungUp ?? (entry.timedOut ? "limit" : "other"),
+        );
         // A call the user hung up stays "partial" with `endedBy`; the summary says what it reached.
         update(
           entry,
@@ -852,13 +1070,21 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (entry.call.threadId)
         postToThread(
           entry.call.threadId,
-          `result:${entry.call.id}`,
-          callResultMessage(publicCall(entry.call)),
+          phoneResultMessageId(entry.call.id),
+          callResultMessage(publicCall(entry.call), entry.hungUp === "agent"),
         );
       stopListenerIfIdle();
     };
     void finish();
   };
+
+  /** Ends the call at the provider, under whichever SID it still answers to. */
+  const hangUpAtProvider = (entry: LiveCall, sid: string) =>
+    entry.client.hangupCall(sid).catch((error: unknown) => {
+      if (entry.redirectSid && error instanceof LamlError && error.status === 404)
+        return entry.client.hangupCall(entry.redirectSid);
+      throw error;
+    });
 
   const bridgeMedia = (entry: LiveCall, sendFrame: (frame: string) => void, close: () => void) => {
     entry.sendMedia = sendFrame;
@@ -945,8 +1171,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           }),
         );
     };
-    const Engine = entry.call.engine === "gemini" ? GeminiLiveAgent : DeepgramVoiceAgent;
-    const agent = new Engine({
+    const agent = timings.makeEngine(entry.call.engine, {
       apiKey,
       brief: entry.brief,
       hooks: {
@@ -966,17 +1191,26 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           if (entry.call.threadId)
             postToThread(
               entry.call.threadId,
-              `ask:${entry.call.id}:${entry.call.transcript.length}`,
+              `matter-phone:ask:${entry.call.id}:${entry.call.transcript.length}`,
               `The phone call to ${entry.call.recipientName} needs an answer (call ${entry.call.id}): ${question}\n\nAnswer with phone_call_instruct, or the user answers in the call row above the composer. The assistant is keeping the line open.`,
             );
         },
         onEndCall: (summary, outcome) => {
+          // After a handover the call is the user's: the assistant doesn't end or file it.
+          if (entry.tookOver || entry.finalized) return;
           entry.ended = { summary, outcome };
-          update(entry, { summary, outcome });
-          if (entry.callSid)
-            void entry.client
-              .hangupCall(entry.callSid)
-              .catch((error: unknown) => log("hangup failed", { error: String(error) }));
+          const end = () => {
+            if (entry.tookOver || entry.finalized) return;
+            update(entry, { summary, outcome });
+            if (entry.callSid)
+              void hangUpAtProvider(entry, entry.callSid).catch((error: unknown) =>
+                log("hangup failed", { error: String(error) }),
+              );
+          };
+          // Take over is with the provider: if it is taken, the call goes to the user's phone
+          // and must not be hung up under it; if not, the assistant's ending stands.
+          if (entry.takingOver) void entry.takingOver.then(end);
+          else end();
         },
         onError: (message) => {
           addLine(entry, "system", message);
@@ -988,6 +1222,25 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     });
     entry.agent = agent;
     agent.start();
+  };
+
+  const isOwnSid = (entry: LiveCall, sid: string) =>
+    sid === entry.callSid || sid === entry.redirectSid;
+
+  /**
+   * Whether `sid` names the call. SignalWire's `CallSid` is a leg's segment, and Take over's
+   * redirect starts a new one (signalwire.com/docs/platform/voice/call-legs): after a redirect,
+   * the first other SID on the call's token is kept as its second, any later one refused.
+   */
+  const ownSid = (entry: LiveCall, sid: string | undefined) => {
+    if (!sid || !entry.callSid) return false;
+    if (isOwnSid(entry, sid)) return true;
+    const redirected = entry.takeOverTo !== null || entry.lostRedirectTo !== null;
+    if (!redirected || entry.redirectSid !== null || sid === entry.legSid) return false;
+    entry.redirectSid = sid;
+    entry.call = { ...entry.call, redirectSid: sid };
+    persist();
+    return true;
   };
 
   const tokenOf = (path: string, prefix: string) => {
@@ -1053,7 +1306,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         if (!entry) return HttpServerResponse.empty({ status: 204 });
         const params = yield* readForm;
         if (!(yield* signatureOk(entry, path, params))) return forbidden;
-        if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
+        if (params.CallSid && !ownSid(entry, params.CallSid)) return forbidden;
         const status = (params.CallStatus ?? "").toLowerCase();
         if (status) {
           log("provider status", { callId: entry.call.id, status });
@@ -1077,17 +1330,31 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const params = yield* readForm;
         if (!(yield* signatureOk(entry, path, params))) return forbidden;
         // The action carries the call's own SID and the leg's as DialCallSid; the leg's callbacks
-        // carry their own and the call's as their parent. One leg per call: another's is refused.
+        // carry their own and the call's as their parent. One leg per call: another's is refused,
+        // and a callback has to name the call (by a SID that is its own) or the leg already known.
         const isAction = params.DialCallStatus !== undefined;
         const parent = isAction ? params.CallSid : params.ParentCallSid;
         const leg = isAction ? params.DialCallSid : params.CallSid;
-        if (!entry.callSid || parent !== entry.callSid) return forbidden;
+        if (leg && isOwnSid(entry, leg)) return forbidden;
         if (leg && entry.legSid && leg !== entry.legSid) return forbidden;
-        if (leg) entry.legSid = leg;
+        if (!(leg && leg === entry.legSid) && !ownSid(entry, parent)) return forbidden;
+        if (leg && !entry.legSid) {
+          entry.legSid = leg;
+          entry.call = { ...entry.call, legSid: leg };
+        }
         const state = transferStateFor(params.DialCallStatus ?? params.CallStatus ?? "");
+        if (entry.call.transfer) {
+          if (state) settleTransfer(entry, state);
+        }
         // Before Take over's redirect has returned there is no transfer to settle yet: kept for it.
-        if (state && entry.call.transfer) settleTransfer(entry, state);
-        else if (state && entry.takeOverTo) entry.earlyLeg ??= state;
+        else if (entry.takingOver) {
+          if (state) entry.earlyLeg ??= state;
+        }
+        // The provider never answered the redirect, and here is the leg it dialed all the same.
+        else if (entry.lostRedirectTo && !entry.finalized) {
+          entry.earlyLeg = state;
+          handOver(entry, entry.lostRedirectTo);
+        }
         // The action's reply is what the call does next: with the dial over, it ends.
         return isAction
           ? HttpServerResponse.text(hangupTwiml, { contentType: "text/xml" })
@@ -1247,8 +1514,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const { settings, credentials: creds } = yield* credentials;
     const publicBaseUrl = yield* resolvePublicBase(settings);
     yield* ensureListener();
-    const client = makeLamlClient(creds);
+    const client = makeLamlClient(creds, fetch, timings.requestMs);
     const now = new Date().toISOString();
+    const created = Promise.withResolvers<void>();
     const entry: LiveCall = {
       call: {
         id: NodeCrypto.randomUUID(),
@@ -1284,6 +1552,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       client,
       publicBaseUrl,
       callSid: null,
+      created: created.promise,
+      redirectSid: null,
       providerStatus: null,
       agent: null,
       agentStarting: false,
@@ -1296,7 +1566,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       legSid: null,
       legSettled: null,
       takingOver: null,
+      lostRedirectTo: null,
       hungUp: null,
+      timedOut: false,
       hangingUp: null,
       ended: null,
       finalized: false,
@@ -1306,17 +1578,25 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     live.set(entry.call.id, entry);
     byToken.set(entry.token, entry);
     publish(entry);
-    const created = yield* Effect.tryPromise({
+    const sid = yield* Effect.tryPromise({
       try: () =>
-        client.createCall({
-          to,
-          from: callerId,
-          url: `${publicBaseUrl}/twiml/${entry.token}`,
-          statusCallback: `${publicBaseUrl}/status/${entry.token}`,
-          timeLimitSeconds: settings.maxMinutes * 60,
-          // Matter records from the media stream itself (see CallRecorder).
-          record: false,
-        }),
+        client
+          .createCall({
+            to,
+            from: callerId,
+            url: `${publicBaseUrl}/twiml/${entry.token}`,
+            statusCallback: `${publicBaseUrl}/status/${entry.token}`,
+            timeLimitSeconds: settings.maxMinutes * 60,
+            // Matter records from the media stream itself (see CallRecorder).
+            record: false,
+          })
+          .then((call) => {
+            // Set before a Hang up waiting on the SID wakes.
+            entry.callSid = call.sid;
+            update(entry, { callSid: call.sid });
+            return call.sid;
+          })
+          .finally(created.resolve),
       catch: providerError,
     }).pipe(
       Effect.tapError((error) =>
@@ -1326,21 +1606,16 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         }),
       ),
     );
-    entry.callSid = created.sid;
-    update(entry, { callSid: created.sid });
-    if (entry.finalized) {
-      // Hung up before the provider returned the call: it is dialing all the same, so end it.
-      void client.hangupCall(created.sid).catch(() => undefined);
-      persist();
-      return publicCall(entry.call);
-    }
-    entry.timeLimit = setTimeout(
-      () => {
-        addLine(entry, "system", `Hung up at the ${settings.maxMinutes}-minute limit.`);
-        void client.hangupCall(created.sid).catch(() => undefined);
-      },
-      (settings.maxMinutes * 60 + 15) * 1000,
-    );
+    // A Hang up that waited on the SID may already have ended the call.
+    if (!entry.finalized)
+      entry.timeLimit = setTimeout(
+        () => {
+          entry.timedOut = true;
+          addLine(entry, "system", `Hung up at the ${settings.maxMinutes}-minute limit.`);
+          void hangUpAtProvider(entry, sid).catch(() => undefined);
+        },
+        (settings.maxMinutes * 60 + 15) * 1000,
+      );
     log("call placed", { callId: entry.call.id });
     persist();
     return publicCall(entry.call);
@@ -1385,17 +1660,25 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       addLine(entry, "system", by === "user" ? HUNG_UP_LINE : AGENT_HUNG_UP_LINE);
       return null;
     };
+    if (!entry.callSid) {
+      // The provider hasn't returned the call yet, and is dialing all the same. The hang-up
+      // waits for the SID, so a refusal is the caller's to see: saying "canceled" now would
+      // leave the business's phone ringing behind a call Matter shows as over.
+      yield* Effect.promise(() => entry.created);
+      // Placing it failed: there was never a call to end.
+      if (entry.finalized || !entry.callSid) return publicCall(entry.call);
+    }
     const sid = entry.callSid;
-    if (sid) {
-      const asking = (entry.hangingUp ??= entry.client
-        .hangupCall(sid)
-        .then(ended, providerError)
-        .finally(() => {
-          entry.hangingUp = null;
-        }));
-      const failure = yield* Effect.promise(() => asking);
-      if (failure) return yield* failure;
-    } else ended();
+    const asking = (entry.hangingUp ??= hangUpAtProvider(entry, sid)
+      .then(ended, (error: unknown) =>
+        // No answer isn't a refusal: when the call ended while the request was out, it took.
+        isLamlUnanswered(error) && entry.finalized ? ended() : providerError(error),
+      )
+      .finally(() => {
+        entry.hangingUp = null;
+      }));
+    const failure = yield* Effect.promise(() => asking);
+    if (failure) return yield* failure;
     step(entry, { type: "hangup" });
     return publicCall(entry.call);
   });
@@ -1411,37 +1694,40 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       );
     if (!entry.callSid || entry.call.answeredAt === null)
       return yield* fail("not_live", "The call hasn't been answered yet.");
+    // The assistant has said goodbye and its hang-up is with the provider: nothing to hand over.
+    if (entry.ended) return yield* fail("not_live", "The assistant has already ended the call.");
     // One transfer per call: a second Take over would ring the phone again over the first leg.
     if (entry.takeOverTo)
       return yield* fail("busy", "This call is already being transferred to your phone.");
     // Set before the redirect, so a leg that fails faster than the redirect replies is kept.
     entry.takeOverTo = target;
+    entry.lostRedirectTo = null;
     // The call can end before the provider answers the redirect; its end waits on this, so the
     // call is filed as handed over (or not) by what the provider said, not by which came first.
-    const redirecting = entry.client
-      .redirectCall(
-        entry.callSid,
-        dialTwiml(
-          target,
-          settings.fromNumber || entry.call.callerId,
-          `${entry.publicBaseUrl}/transfer/${entry.token}`,
+    const sid = entry.callSid;
+    // Asked on the next tick, so `takingOver` is set before anything the request sets off.
+    const redirecting = Promise.resolve()
+      .then(() =>
+        entry.client.redirectCall(
+          sid,
+          dialTwiml(
+            target,
+            settings.fromNumber || entry.call.callerId,
+            `${entry.publicBaseUrl}/transfer/${entry.token}`,
+          ),
         ),
       )
       .then(
         () => {
-          entry.tookOver = true;
-          entry.agent?.close();
-          entry.agent = null;
-          addLine(entry, "system", `Transferred to you at ${formatPhoneNumber(target)}.`);
-          step(entry, { type: "take-over" });
-          update(entry, { pendingQuestion: null, transfer: { to: target, state: "ringing" } });
-          if (entry.earlyLeg) settleTransfer(entry, entry.earlyLeg);
-          else persist();
+          handOver(entry, target);
           return null;
         },
         (error: unknown) => {
           entry.takeOverTo = null;
-          entry.earlyLeg = null;
+          // No answer isn't a refusal: the provider may have rung the phone all the same, and a
+          // leg it reports later, or lists when the call ends, still makes this a handover.
+          if (isLamlUnanswered(error)) entry.lostRedirectTo = target;
+          else entry.earlyLeg = null;
           return providerError(error);
         },
       )
@@ -1475,8 +1761,31 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         .reverse(),
     );
 
+  /**
+   * Every change to a call from here on. A reader first gets the calls on the line and those
+   * that changed in the last minute, taken after it is subscribed: the stream has no replay, so
+   * a change between a client reading its list and this stream opening would otherwise be lost.
+   */
+  const events = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(pubsub);
+      const since = Date.now() - SNAPSHOT_WINDOW_MS;
+      const current = stored
+        .filter(
+          (call) =>
+            isPhoneCallLive(call) ||
+            (call.status === "taken-over" && call.endedAt === null) ||
+            Date.parse(call.updatedAt ?? "") >= since,
+        )
+        .map((call) => ({ type: "call" as const, call: publicCall(call) }));
+      return Stream.concat(Stream.fromIterable(current), Stream.fromSubscription(subscription));
+    }),
+  );
+
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
+      closed = true;
+      if (saveSoon) clearTimeout(saveSoon);
       for (const entry of live.values()) {
         entry.agent?.close();
         if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);
@@ -1503,13 +1812,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     hangup,
     takeOver,
     recording,
-    events: Stream.fromPubSub(pubsub),
+    events,
   });
 });
 
-/** The service with its provider listener on `port`; tests take a free one. */
-export const layerOnPort = (port: number, legGraceMs = LEG_GRACE_MS) =>
-  Layer.effect(PhoneCallService, make(port, legGraceMs));
+/** The service with its provider listener on `port`; tests take a free one and shorter waits. */
+export const layerOnPort = (port: number, timings: Partial<PhoneTimings> = {}) =>
+  Layer.effect(PhoneCallService, make(port, { ...DEFAULT_TIMINGS, ...timings }));
 
 /** One instance for the /api/mattr/phone routes and the MCP tools, by layer memoization. */
 export const layerLive = layerOnPort(PHONE_LISTENER_DEFAULT_PORT).pipe(
